@@ -1,0 +1,33 @@
+{
+  "name": "codefactory-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @codefactory/server --filter @codefactory/web run dev",
+    "build": "pnpm -r --filter=!codefactory-monorepo run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:slow": "vitest run --mode slow",
+    "e2e": "pnpm build && pnpm --filter @codefactory/web e2e",
+    "desktop:dev": "pnpm --filter @codefactory/web build && pnpm --filter @codefactory/desktop build && pnpm --filter @codefactory/desktop dev",
+    "desktop:build": "pnpm build && pnpm --filter @codefactory/desktop package --dir",
+    "desktop:dist": "pnpm build && pnpm --filter @codefactory/desktop package",
+    "e2e:desktop": "pnpm desktop:build && pnpm --filter @codefactory/desktop e2e",
+    "db:generate": "pnpm --filter @codefactory/server run db:generate",
+    "changelog:preview": "node scripts/release/bump-version.mjs patch --dry-run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
