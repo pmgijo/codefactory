@@ -10,7 +10,8 @@ import { LoadedConfig } from "./loaded-config";
 interface DocRow {
   slug: string;
   title: string;
-  reason: "always" | "match" | "added";
+  reason: "always" | "match" | "similar" | "added";
+  similarity?: number | undefined;
   matched: string[];
   /** Known for a plan's entry only: a recorded one was sent before anyone could tell. */
   overdue: boolean;
@@ -74,7 +75,9 @@ function ProjectContext({ session }: { session: Session }) {
                   ? "Sent in every brief"
                   : d.reason === "added"
                     ? "Added by you"
-                    : `Matches: ${d.matched.join(", ")}`}
+                    : d.reason === "similar"
+                      ? `Similar to the work${d.similarity !== undefined ? ` (${d.similarity.toFixed(2)})` : ""}`
+                      : `Matches: ${d.matched.join(", ")}`}
                 {d.overdue && <span className="text-status-waiting"> · review overdue</span>}
               </p>
             </li>

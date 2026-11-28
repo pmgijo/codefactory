@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ContextDocMeta, Project } from "@codefactory/contracts";
 import { type Database, openDatabase } from "../../src/db/client";
-import { ContextService } from "../../src/services/context/context-service";
+import {
+  ContextService,
+  type ContextServiceDeps,
+} from "../../src/services/context/context-service";
 import { ContextStatsStore } from "../../src/services/context/stats";
 import { removeTree } from "./remove-tree";
 
@@ -50,7 +53,9 @@ export const CDD_DOC = [
   "",
 ].join("\n");
 
-export function createContextEnv(): ContextEnv {
+export function createContextEnv(
+  opts: { similarity?: ContextServiceDeps["similarity"] } = {},
+): ContextEnv {
   const dir = mkdtempSync(join(tmpdir(), "codefactory-context-"));
   const repo = join(dir, "repo");
   mkdirSync(repo);
@@ -63,6 +68,7 @@ export function createContextEnv(): ContextEnv {
     context: new ContextService({
       projects: { get: () => ({ id: "p1", name: "Loans", path: repo }) as Project },
       stats: new ContextStatsStore(db.db),
+      similarity: opts.similarity,
       now: () => CONTEXT_NOW,
     }),
     put(path, text) {
