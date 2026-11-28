@@ -52,7 +52,7 @@ function RenameField({
  * A session in a project group. Right-click, the ⋯ button (on hover or focus) or Shift+F10
  * open its menu; the ⋯ takes the age's place while it shows.
  */
-export function SessionRow({ session, nested }: { session: Session; nested?: boolean }) {
+export function SessionRow({ session }: { session: Session }) {
   const actions = useSessionActions(session);
   const menu = useRowMenu();
   const [renaming, setRenaming] = useState(false);
@@ -61,8 +61,7 @@ export function SessionRow({ session, nested }: { session: Session; nested?: boo
   const settled = tone === "done" || tone === "idle";
   const title = session.title ?? session.purpose;
   const entries = sessionMenuEntries(actions, () => setRenaming(true));
-  // Under an Assistant the row sits one level deeper, on the group's own guide line.
-  const rowClass = nested ? "pl-2 before:-left-[6px]" : childRow;
+  const rowClass = childRow;
 
   return (
     <RowMenu menu={menu} entries={entries}>
