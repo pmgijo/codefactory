@@ -153,7 +153,7 @@ export class AutomationExecutor {
         ...run,
         status: "failed",
         finishedAt: now.toISOString(),
-        error: { message: "The PM did not report a triage decision within 30 minutes" },
+        error: { message: "The Assistant did not report a triage decision within 30 minutes" },
       });
     }
   }
@@ -231,7 +231,10 @@ export class AutomationExecutor {
           const waiting = this.deps.runs.save({
             ...run,
             sessionId: pmId,
-            progress: { text: "Waiting for the PM's triage decision", at: now.toISOString() },
+            progress: {
+              text: "Waiting for the Assistant's triage decision",
+              at: now.toISOString(),
+            },
           });
           return { status: "started", run: waiting, sessionId: pmId };
         }

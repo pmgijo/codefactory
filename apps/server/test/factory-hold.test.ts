@@ -138,7 +138,7 @@ describe("stops the PM makes with a reason (#593)", () => {
     await s.tick();
     expect(s.item(a.id)).toMatchObject({
       stage: "failed",
-      reason: "Stopped by the PM: superseded by #9",
+      reason: "Stopped by the Assistant: superseded by #9",
     });
     expect(loop()).toMatchObject({
       consecutiveFailures: 0,
@@ -156,7 +156,7 @@ describe("stops the PM makes with a reason (#593)", () => {
     await s.tick();
     expect(s.item(b.id)).toMatchObject({
       stage: "failed",
-      reason: "Stopped by the PM: waiting on #8",
+      reason: "Stopped by the Assistant: waiting on #8",
     });
     expect(loop().consecutiveFailures).toBe(0);
 
@@ -198,7 +198,10 @@ describe("stops the PM makes with a reason (#593)", () => {
     }) as typeof send;
     await s.tick();
     const stopped = items.map((i) => s.item(i.id)).find((i) => i.builderSessionId === other);
-    expect(stopped).toMatchObject({ stage: "failed", reason: "Stopped by the PM: waiting on #30" });
+    expect(stopped).toMatchObject({
+      stage: "failed",
+      reason: "Stopped by the Assistant: waiting on #30",
+    });
     expect(loop()).toMatchObject({
       consecutiveFailures: 0,
       state: expect.not.stringMatching(/paused/),

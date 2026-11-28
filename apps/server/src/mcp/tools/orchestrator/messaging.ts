@@ -8,7 +8,7 @@ import { projectFor } from "../shared/helpers";
 export const getOverview = defineTool({
   name: "get_overview",
   description:
-    "Current state of every project: running and queued work (work key, purpose, status, progress, age), upcoming scheduled runs, open inbox items, recent finishes and failures, work running in several projects, and informational PM messages.",
+    "Current state of every project: running and queued work (work key, purpose, status, progress, age), upcoming scheduled runs, open inbox items, recent finishes and failures, work running in several projects, and informational Assistant messages.",
   roles: ["orchestrator"],
   scope: "global",
   alwaysLoad: true,
@@ -53,11 +53,11 @@ export const listInbox = defineTool({
   },
 });
 
-/** `message_pm` (§8.3): hand a PM a task or information without waiting. */
+/** `message_pm` (§8.3): hand an Assistant a task or information without waiting. */
 export const messagePm = defineTool({
   name: "message_pm",
   description:
-    "Send a message to a project's PM without waiting for the answer (it reports back later with a message). Use ask_pm when you need the answer now.",
+    "Send a message to a project's Assistant without waiting for the answer (it reports back later with a message). Use ask_pm when you need the answer now.",
   roles: ["orchestrator"],
   scope: "global",
   alwaysLoad: true,
@@ -71,7 +71,7 @@ export const messagePm = defineTool({
     if (res.status === "held") {
       return `${heldNote(project.name, res.until)} Its reply arrives as a later message.`;
     }
-    return `Message ${res.status} to the PM of ${project.name} (session ${res.sessionId}). Its reply arrives as a later message.`;
+    return `Message ${res.status} to the Assistant of ${project.name} (session ${res.sessionId}). Its reply arrives as a later message.`;
   },
 });
 
@@ -82,9 +82,9 @@ export const messagePm = defineTool({
 export function heldNote(projectName: string, until: number, now = Date.now()): string {
   const when = until - now <= 60_000 ? "within a minute" : `at about ${clock(until)} (local time)`;
   return [
-    `Queued: CodeFactory delivers this to the PM of ${projectName} automatically ${when}, or sooner if the PM wakes up for something else.`,
+    `Queued: CodeFactory delivers this to the Assistant of ${projectName} automatically ${when}, or sooner if the Assistant wakes up for something else.`,
     "Nothing else to do: do not send it again or plan a retry.",
-    "(CodeFactory paces automatic back-and-forth between you and a PM while the user has not stepped in.)",
+    "(CodeFactory paces automatic back-and-forth between you and an Assistant while the user has not stepped in.)",
   ].join(" ");
 }
 
@@ -94,11 +94,11 @@ const clock = (at: number) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/** `ask_pm` (§8.3): ask a PM and wait for its answer. */
+/** `ask_pm` (§8.3): ask an Assistant and wait for its answer. */
 export const askPm = defineTool({
   name: "ask_pm",
   description:
-    "Ask a project's PM a question or pass it a request and wait for its answer (default up to 3 minutes). The PM knows everything running and scheduled in its project, so ask it before any work is started there. If the answer does not arrive in time the call returns 'pending' and the answer arrives later as a message.",
+    "Ask a project's Assistant a question or pass it a request and wait for its answer (default up to 3 minutes). The Assistant knows everything running and scheduled in its project, so ask it before any work is started there. If the answer does not arrive in time the call returns 'pending' and the answer arrives later as a message.",
   roles: ["orchestrator"],
   scope: "global",
   alwaysLoad: true,
@@ -115,11 +115,11 @@ export const askPm = defineTool({
       signal,
     });
     if (outcome.status === "held") {
-      return `pending: ${heldNote(project.name, outcome.until)} Do not ask again; the PM's answer arrives as a message.`;
+      return `pending: ${heldNote(project.name, outcome.until)} Do not ask again; the Assistant's answer arrives as a message.`;
     }
     if (outcome.status === "answered") {
-      return `The PM of ${project.name} answered:\n${outcome.text}`;
+      return `The Assistant of ${project.name} answered:\n${outcome.text}`;
     }
-    return `pending: the PM of ${project.name} is still working on it. Do not ask again; its answer will arrive as a message.`;
+    return `pending: the Assistant of ${project.name} is still working on it. Do not ask again; its answer will arrive as a message.`;
   },
 });

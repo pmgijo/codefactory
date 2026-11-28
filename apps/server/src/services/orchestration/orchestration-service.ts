@@ -401,7 +401,7 @@ export class OrchestrationService {
         projectId,
         target: "orchestrator",
         sessionId: fromSessionId,
-        title: `${informational ? "Update" : "Message"} from the PM of ${name}`,
+        title: `${informational ? "Update" : "Message"} from the Assistant of ${name}`,
         data: { fromSessionId, text, informational },
       },
       !informational,

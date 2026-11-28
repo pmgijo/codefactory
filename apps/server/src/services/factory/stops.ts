@@ -4,6 +4,7 @@ import {
   type FactoryItemStage,
   type FactoryLoop,
   factoryStopReason,
+  isFactoryStopReason,
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { failItem } from "./outcomes";
@@ -15,7 +16,7 @@ const STOPPABLE: FactoryItemStage[] = ["building", "verifying"];
  * Stops made on purpose (§10.1, Held work). `stop_session` with a reason on a factory item's
  * builder or reviewer records the stop on the item (`FactoryItem.stop`) before the session stops.
  * When the building or verifying step then finds that session stopped, the item stops as that
- * call: failed with the reason ("Stopped by the PM: waiting on #412"), outside the failure streak
+ * call: failed with the reason ("Stopped by the Assistant: waiting on #412"), outside the failure streak
  * that pauses the loop (`countsAsFailure: false`), with no notice back to the PM, who made the
  * call, and it doesn't come back by itself (only Retry runs it again). A stop without a reason
  * still counts as a failure, as before. An automatic revert is never stopped this way: the default
@@ -79,6 +80,6 @@ export function endStopped(ctx: FactoryContext, loop: FactoryLoop, item: Factory
 /** Whether a failed item ended by a stop made on purpose: it never goes back by itself. */
 export function endedByStop(item: FactoryItem): boolean {
   return (
-    item.stage === "failed" && item.stop !== null && item.reason === factoryStopReason(item.stop)
+    item.stage === "failed" && item.stop !== null && isFactoryStopReason(item.stop, item.reason)
   );
 }

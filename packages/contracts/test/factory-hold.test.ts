@@ -11,6 +11,7 @@ import {
   FactoryStatus,
   FactoryStop,
   factoryStopReason,
+  isFactoryStopReason,
 } from "../src";
 
 const at = "2026-11-23T10:00:00.000Z";
@@ -50,7 +51,11 @@ describe("holding work out of the factory loop (#593)", () => {
     const stop = { sessionId: "s-1", reason: "superseded by #14", by: "pm" as const, at };
     roundTrip(FactoryStop, stop);
     expect(FactoryStop.safeParse({ ...stop, reason: "" }).success).toBe(false);
-    expect(factoryStopReason(stop)).toBe("Stopped by the PM: superseded by #14");
+    expect(factoryStopReason(stop)).toBe("Stopped by the Assistant: superseded by #14");
+    // An item stopped before the rename keeps its old wording and still counts as stopped.
+    expect(isFactoryStopReason(stop, "Stopped by the PM: superseded by #14")).toBe(true);
+    expect(isFactoryStopReason(stop, factoryStopReason(stop))).toBe(true);
+    expect(isFactoryStopReason(stop, "Merge checks failed")).toBe(false);
     expect(FACTORY_HOLD_LABEL).toBe("factory:hold");
   });
 

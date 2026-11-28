@@ -55,6 +55,6 @@ export function allowLargeChange(
     stage: "verifying",
     reason: null,
     finishedAt: null,
-    note: "Allowed over the size limit by the PM; checking again",
+    note: "Allowed over the size limit by the Assistant; checking again",
   }));
 }

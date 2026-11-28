@@ -18,7 +18,7 @@ export function freshRefusal(
   session: Session,
   state: { delivering: boolean; openRequests: number },
 ): ServiceError | null {
-  const name = session.role === "pm" ? "PM" : "orchestrator";
+  const name = session.role === "pm" ? "Assistant" : "orchestrator";
   if (STARTING.has(session.status)) {
     return conflict(`The ${name} is still starting. Try again once it's ready.`, "turn_running");
   }

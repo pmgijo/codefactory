@@ -39,7 +39,7 @@ const SPEAKERS: Readonly<Record<MessageSender, string>> = {
   user: "User",
   factory: "Factory",
   automation: "Automation",
-  pm: "PM",
+  pm: "Assistant",
   orchestrator: "Orchestrator",
   codefactory: "CodeFactory",
 };

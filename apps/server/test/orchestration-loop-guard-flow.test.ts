@@ -88,7 +88,7 @@ describe("orchestration loop guard (§8.2) with a real runner", () => {
     await idle(orchestratorId);
     const res = await pmMessage("Please fix the login bug");
     expect(res.isError).toBe(false);
-    expect(res.text).toContain("Message sent to the PM");
+    expect(res.text).toContain("Message sent to the Assistant");
     expect(res.text).not.toContain("loop guard");
     await received(pmId, "Please fix the login bug");
     await idle(pmId);
@@ -105,14 +105,14 @@ describe("orchestration loop guard (§8.2) with a real runner", () => {
 
     for (const text of ["Decision: go ahead", "Also update the docs"]) {
       const res = await pmMessage(text);
-      expect(res.text).toContain("Message sent to the PM");
+      expect(res.text).toContain("Message sent to the Assistant");
       await received(pmId, text);
       await idle(pmId);
     }
     // A third automatic message in the window is held back, not refused.
     const held = await pmMessage("And add a changelog entry");
     expect(held.isError).toBe(false);
-    expect(held.text).toContain("Queued: CodeFactory delivers this to the PM");
+    expect(held.text).toContain("Queued: CodeFactory delivers this to the Assistant");
     expect(held.text).toContain("do not send it again");
     expect(held.text).not.toMatch(/ask the user|wait a few minutes|try again later/i);
     // So is a question, which then returns at once instead of waiting for the PM.
