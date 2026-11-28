@@ -1,6 +1,7 @@
 import {
   type AutonomyLevel,
   type ConflictRecord,
+  type ContextChoiceInit,
   DEFAULT_CHECK_ROUNDS,
   type ProviderInfo,
   type ReasoningEffort,
@@ -8,6 +9,8 @@ import {
   type StartWorkResult,
   type UserInputInit,
 } from "@codefactory/contracts";
+
+import { startChoice } from "./context-choice";
 
 /**
  * The New session draft (§13): a session view whose first send starts the session. These are
@@ -163,11 +166,15 @@ export function buildStartRequest(
   input: UserInputInit,
   resolved: ResolvedDraft,
   workKey: string,
+  context?: ContextChoiceInit,
 ): StartSessionRequestInit {
   const key = workKey.trim();
+  const choice = startChoice(context);
   return {
     projectId,
     input,
+    // What the strip under the composer showed: documents left out and added.
+    ...(choice ? { context: choice } : {}),
     autonomy: resolved.autonomy,
     ...(resolved.planMode ? { planMode: true } : {}),
     // The server freezes the project's checks; without any it ignores these.

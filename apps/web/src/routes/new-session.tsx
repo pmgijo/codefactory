@@ -3,6 +3,7 @@ import { FolderX, MessageSquareDashed } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { Composer } from "@/components/composer/composer";
+import { ContextStrip } from "@/components/composer/context-strip";
 import { DraftOptions } from "@/components/composer/draft-options";
 import { useProjectProviders } from "@/components/composer/model-picker/use-project-models";
 import { ConflictCard } from "@/components/project/conflict-card";
@@ -84,6 +85,7 @@ export function NewSessionPage({ projectId }: { projectId: string }) {
           />
         </div>
       )}
+      <ContextStrip projectId={projectId} />
       <Composer
         draftKey={newSessionDraftKey(projectId)}
         source={{ kind: "project", projectId, provider: resolved.provider?.id ?? null }}

@@ -1,4 +1,10 @@
-import type { ContextPlan, FactoryItem, Project } from "@codefactory/contracts";
+import type {
+  ContextPlan,
+  FactoryItem,
+  Project,
+  SessionStartMeta,
+  UserInput,
+} from "@codefactory/contracts";
 import { CONTEXT_DIR } from "@codefactory/contracts";
 
 /**
@@ -58,6 +64,37 @@ export function contextBlock(plan: ContextPlan, total: number): string {
   }
   lines.push("</context>");
   return lines.join("\n");
+}
+
+/**
+ * What a session's first message carries of the library (§12.7): the `<context>` block for the
+ * message the person wrote, and a record of what it holds for the session's Context tab. Null when
+ * the project has no library. The block goes ahead of the message, in the CodeFactory's own words,
+ * so it is never taken for something the person typed.
+ */
+export function sessionContext(
+  plan: ContextPlan,
+  total: number,
+): { block: string; record: NonNullable<SessionStartMeta["context"]> } | null {
+  if (total === 0) return null;
+  return {
+    block: contextBlock(plan, total),
+    record: {
+      sent: plan.injected.map((d) => ({
+        slug: d.slug,
+        title: d.title,
+        reason: d.reason,
+        matched: d.matched,
+      })),
+      named: plan.listed,
+      tokens: plan.tokens,
+    },
+  };
+}
+
+/** The message with its context block ahead of it; the message itself is left as written. */
+export function withContextBlock(input: UserInput, block: string): UserInput {
+  return { ...input, text: `${block}\n\n${input.text}` };
 }
 
 /**

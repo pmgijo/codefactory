@@ -1,8 +1,9 @@
-import type { Session, Usage } from "@codefactory/contracts";
+import type { Session, SessionStartMeta, Usage } from "@codefactory/contracts";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ContextMeter } from "@/components/thread/context-meter";
 import { ContextPanel } from "@/components/workbench/context-panel";
+import { createMockClient } from "@/lib/api/mock";
 import { makeSession } from "@/lib/api/mock/fixtures/helpers";
 import { emptyTranscript } from "@/lib/transcript/reducer";
 import { useLayoutStore } from "@/stores/layout";
@@ -58,16 +59,71 @@ describe("context meter", () => {
   });
 });
 
+/** A mock client whose session has the given start record, as the server answers for it. */
+function clientWith(context: SessionStartMeta["context"]) {
+  const client = createMockClient();
+  client.getSessionDetail = async () => ({
+    session: session(),
+    usage: null,
+    followups: null,
+    startMeta: {
+      workspaceMode: "worktree",
+      workspaceFallback: null,
+      forced: null,
+      queuedBehind: [],
+      ...(context ? { context } : {}),
+    },
+    queuedMessages: 0,
+  });
+  return client;
+}
+
 describe("Context tab", () => {
-  it("lists the project documents a brief for the task would carry, and why", async () => {
-    renderWithClient(<ContextPanel session={session()} />, undefined, { withRouter: true });
+  it("lists what the first message really carried, with the person's changes", async () => {
+    const client = clientWith({
+      sent: [
+        { slug: "security/pii-handling", title: "PII handling", reason: "always", matched: [] },
+        { slug: "domain/fees", title: "Fee rules", reason: "added", matched: [] },
+        { slug: "regulatory/kyc", title: "KYC", reason: "match", matched: ["kyc", "onboarding"] },
+      ],
+      named: [{ slug: "a/b", title: "Further" }],
+      tokens: 210,
+    });
+    renderWithClient(<ContextPanel session={session()} />, client, { withRouter: true });
     const docs = await screen.findAllByTestId("session-context-doc");
-    expect(docs.length).toBeGreaterThan(0);
-    const text = docs.map((d) => d.textContent).join(" ");
-    expect(text).toMatch(/Sent in every brief|Matches:/);
+    expect(docs.map((d) => d.textContent)).toEqual([
+      "PII handlingSent in every brief",
+      "Fee rulesAdded by you",
+      "KYCMatches: kyc, onboarding",
+    ]);
+    const note = await screen.findByTestId("session-context-sent");
+    expect(note.textContent).toContain("about 210 tokens");
+    expect(note.textContent).toContain("1 more named");
+    // Recorded, so no preview is shown or asked for.
+    expect(screen.queryByTestId("session-context-preview")).toBeNull();
     expect(screen.getByRole("link", { name: "Open library" }).getAttribute("href")).toContain(
       "/context",
     );
+  });
+
+  it("says nothing was sent when a message carried no document", async () => {
+    renderWithClient(
+      <ContextPanel session={session()} />,
+      clientWith({ sent: [], named: [], tokens: 0 }),
+      { withRouter: true },
+    );
+    expect((await screen.findByText(/No document was sent/)).textContent).toBeTruthy();
+    expect(screen.queryAllByTestId("session-context-doc")).toHaveLength(0);
+  });
+
+  it("falls back to a preview, and says it is one, for a session that recorded nothing", async () => {
+    renderWithClient(<ContextPanel session={session()} />, clientWith(undefined), {
+      withRouter: true,
+    });
+    const preview = await screen.findByTestId("session-context-preview");
+    expect(preview.textContent).toContain("Not recorded for this session");
+    expect((await screen.findAllByTestId("session-context-doc")).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("session-context-sent")).toBeNull();
   });
 
   it("says so when no document matches, and has no library section for a session outside a project", async () => {

@@ -6,20 +6,39 @@ import { useClient } from "@/lib/api";
 import { ContextWindow } from "./context-window";
 import { LoadedConfig } from "./loaded-config";
 
+/** One row of the list: a recorded document, or one of a plan's. */
+interface DocRow {
+  slug: string;
+  title: string;
+  reason: "always" | "match" | "added";
+  matched: string[];
+  /** Known for a plan's entry only: a recorded one was sent before anyone could tell. */
+  overdue: boolean;
+}
+
 /**
- * The project documents a brief for this session's task would carry, and why (§12.7): the same
- * plan "Try a brief" shows, for the session's purpose. Nothing is sent or counted by looking.
+ * The project documents this session's first message carried and why (§12.7), as recorded when
+ * it started. A session that recorded none (an older one, or one an Assistant or an automation
+ * started) shows what a brief for its task would carry now, the same plan "Try a brief" shows,
+ * and says so. Nothing is sent or counted by looking.
  */
 function ProjectContext({ session }: { session: Session }) {
   const client = useClient();
   const projectId = session.projectId;
+  const detail = useQuery({
+    queryKey: ["session-detail", session.id],
+    queryFn: () => client.getSessionDetail(session.id),
+  });
+  const sent = detail.data?.startMeta?.context;
   const plan = useQuery({
     queryKey: ["context", "plan", projectId, session.purpose, "session"],
     queryFn: () => client.context.plan(projectId ?? "", { text: session.purpose }),
-    enabled: projectId !== null,
+    enabled: projectId !== null && detail.isSuccess && !sent,
   });
   if (projectId === null) return null;
-  const injected = plan.data?.plan.injected ?? [];
+  const injected: DocRow[] = sent
+    ? sent.sent.map((d) => ({ ...d, overdue: false }))
+    : (plan.data?.plan.injected ?? []);
   return (
     <section className="space-y-2" data-testid="session-project-context">
       <div className="flex items-baseline justify-between">
@@ -34,9 +53,9 @@ function ProjectContext({ session }: { session: Session }) {
           Open library
         </Link>
       </div>
-      {plan.data && injected.length === 0 ? (
+      {(sent || plan.data) && injected.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-3 text-2xs text-muted-foreground">
-          No document matches this task.
+          {sent ? "No document was sent with the first message." : "No document matches this task."}
         </p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
@@ -51,17 +70,29 @@ function ProjectContext({ session }: { session: Session }) {
                 {d.title}
               </Link>
               <p className="text-3xs text-muted-foreground">
-                {d.reason === "always" ? "Sent in every brief" : `Matches: ${d.matched.join(", ")}`}
+                {d.reason === "always"
+                  ? "Sent in every brief"
+                  : d.reason === "added"
+                    ? "Added by you"
+                    : `Matches: ${d.matched.join(", ")}`}
                 {d.overdue && <span className="text-status-waiting"> · review overdue</span>}
               </p>
             </li>
           ))}
         </ul>
       )}
-      {plan.data && (
-        <p className="text-3xs text-muted-foreground">
-          What a brief for this task would carry, about {plan.data.plan.tokens} tokens;{" "}
-          {plan.data.plan.more} more in the library for the agent to read when it needs them.
+      {sent && (
+        <p className="text-3xs text-muted-foreground" data-testid="session-context-sent">
+          Sent with the first message, about {sent.tokens} tokens
+          {sent.named.length > 0 && `; ${sent.named.length} more named for the agent to read`}. The
+          agent reads the rest of the library when it needs it.
+        </p>
+      )}
+      {!sent && plan.data && (
+        <p className="text-3xs text-muted-foreground" data-testid="session-context-preview">
+          Not recorded for this session. What a brief for its task would carry now: about{" "}
+          {plan.data.plan.tokens} tokens; {plan.data.plan.more} more in the library for the agent to
+          read when it needs them.
         </p>
       )}
     </section>
