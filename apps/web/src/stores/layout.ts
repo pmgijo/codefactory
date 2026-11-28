@@ -13,6 +13,8 @@ export type RightTab =
 
 export const SIDEBAR = { min: 220, max: 420, default: 268, rail: 56 } as const;
 export const RIGHT = { min: 340, max: 900, default: 460 } as const;
+/** Chief's panel beside Home, and a project's Assistant beside its pages (one width for both). */
+export const CHIEF = { min: 340, max: 800, default: 480 } as const;
 export const DRAWER = { min: 140, max: 600, default: 260 } as const;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -39,6 +41,8 @@ interface LayoutState {
   assistantOpen: boolean;
   /** Chief docked beside Home (§13). Open the first time, so a new install has someone to ask. */
   chiefOpen: boolean;
+  /** Width of Chief's panel, set by dragging its divider. */
+  chiefWidth: number;
   expandedProjects: Record<string, boolean>;
   setSidebarWidth: (w: number) => void;
   toggleSidebar: () => void;
@@ -50,6 +54,7 @@ interface LayoutState {
   toggleDrawer: (open?: boolean) => void;
   toggleAssistant: (open?: boolean) => void;
   toggleChief: (open?: boolean) => void;
+  setChiefWidth: (w: number) => void;
   toggleProject: (id: string, open?: boolean) => void;
 }
 
@@ -68,6 +73,7 @@ export const useLayoutStore = create<LayoutState>()(
       drawerHeight: DRAWER.default,
       assistantOpen: false,
       chiefOpen: true,
+      chiefWidth: CHIEF.default,
       expandedProjects: { "p-storefront": true, "p-billing": true },
       setSidebarWidth: (w) => set({ sidebarWidth: clamp(w, SIDEBAR.min, SIDEBAR.max) }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -89,6 +95,7 @@ export const useLayoutStore = create<LayoutState>()(
       toggleDrawer: (open) => set((s) => ({ drawerOpen: open ?? !s.drawerOpen })),
       toggleAssistant: (open) => set((s) => ({ assistantOpen: open ?? !s.assistantOpen })),
       toggleChief: (open) => set((s) => ({ chiefOpen: open ?? !s.chiefOpen })),
+      setChiefWidth: (w) => set({ chiefWidth: clamp(w, CHIEF.min, CHIEF.max) }),
       toggleProject: (id, open) =>
         set((s) => ({
           expandedProjects: { ...s.expandedProjects, [id]: open ?? !s.expandedProjects[id] },

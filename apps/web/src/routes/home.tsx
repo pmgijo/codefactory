@@ -5,13 +5,14 @@ import { HomeProjects } from "@/components/home/home-projects";
 import { NeedsYou } from "@/components/home/needs-you";
 import { useWorkingSessions, WorkingNow } from "@/components/home/working-now";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
+import { ResizeHandle } from "@/components/shell/resize-handle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useSnapshotData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 import { useComposerStore } from "@/stores/composer";
-import { useLayoutStore } from "@/stores/layout";
+import { CHIEF, useLayoutStore } from "@/stores/layout";
 
 /** Suggestions that fill the composer; shared by the Assistant's empty state. */
 export function SuggestionGrid({
@@ -65,6 +66,8 @@ export function HomePage() {
   const viewport = useViewport();
   const dockOpen = useLayoutStore((s) => s.chiefOpen);
   const toggleDock = useLayoutStore((s) => s.toggleChief);
+  const chiefWidth = useLayoutStore((s) => s.chiefWidth);
+  const setChiefWidth = useLayoutStore((s) => s.setChiefWidth);
   // Where there is no room beside the page, Chief opens over it, and starts closed.
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = viewport.sheetPanels;
@@ -101,7 +104,19 @@ export function HomePage() {
             <HomeProjects />
           </div>
         </div>
-        {docked && <ChiefDock onHide={() => toggleChief(false)} />}
+        {docked && (
+          <>
+            {/* Dragging left widens Chief; double-click puts it back, as for the sidebar. */}
+            <ResizeHandle
+              label="Resize Chief"
+              value={chiefWidth}
+              direction={-1}
+              onResize={setChiefWidth}
+              onReset={() => setChiefWidth(CHIEF.default)}
+            />
+            <ChiefDock onHide={() => toggleChief(false)} />
+          </>
+        )}
       </div>
       {sheet && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

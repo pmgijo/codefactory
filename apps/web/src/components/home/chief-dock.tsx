@@ -10,6 +10,7 @@ import { Transcript } from "@/components/thread/transcript";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranscript } from "@/lib/queries";
 import { activeTurn } from "@/lib/transcript/reducer";
+import { useLayoutStore } from "@/stores/layout";
 
 /** Turns the dock shows; the full chat has the rest. */
 const LATEST_TURNS = 4;
@@ -64,14 +65,12 @@ function ChiefThread({ session }: { session: Session }) {
  */
 export function ChiefDock({ onHide, wide = false }: { onHide: () => void; wide?: boolean }) {
   const session = useRoleSession("orchestrator", null);
+  const width = useLayoutStore((s) => s.chiefWidth);
   return (
     <aside
       aria-label="Chief"
-      className={
-        wide
-          ? "flex h-full w-full flex-col bg-panel"
-          : "flex w-96 shrink-0 flex-col border-l border-border bg-panel"
-      }
+      style={wide ? undefined : { width }}
+      className={wide ? "flex h-full w-full flex-col bg-panel" : "flex shrink-0 flex-col bg-panel"}
       data-testid="home-chief-dock"
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
