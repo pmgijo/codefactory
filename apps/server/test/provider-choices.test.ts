@@ -85,7 +85,7 @@ describe("start_session's provider parameter", () => {
         "signedout",
         "limited",
         "backoff",
-        "codex",
+        "copilot",
         "unsure",
         "untested",
         "soon",
@@ -125,7 +125,7 @@ describe("start_session's provider parameter", () => {
     // (`provider-failure.ts`): a usage limit until its reset, a sign-in until the login changes.
     const sessions = env.factory.ctx.sessions;
     sessions.providerFailed("backoff", { reason: "at its usage limit", until: resets });
-    sessions.providerFailed("codex", { reason: "not signed in", until: null, signin: true });
+    sessions.providerFailed("copilot", { reason: "not signed in", until: null, signin: true });
     // Detection found nothing that stops new work, so these read "ready" (as the factory counts
     // them): a sign-in it couldn't read, a version outside the tested range, a login about to end.
     env.detected.unsure = {
@@ -146,7 +146,7 @@ describe("start_session's provider parameter", () => {
       "`signedout`: not signed in, fix: `x login`",
       `\`limited\`: at its usage limit${untilText(resets)}`,
       `\`backoff\`: at its usage limit${untilText(resets)}`,
-      "`codex`: not signed in, fix: `codex login`",
+      "`copilot`: not signed in, fix: `copilot login`",
       "`unsure`: ready",
       "`untested`: ready",
       "`soon`: ready",

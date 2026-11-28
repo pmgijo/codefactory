@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "../src/codex/policy";
+import { levelAllows } from "./support/risk";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
 
 /**

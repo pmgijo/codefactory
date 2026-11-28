@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { ExecutableLookup } from "@codefactory/providers";
@@ -130,6 +130,9 @@ function service(
     shell: "/bin/bash",
     settings,
     platform: "linux",
+    // No login of the machine's own (a token variable, `~/.copilot`) leaks into the checks.
+    env: {},
+    userHome: dir,
     ...rest,
   });
 }
@@ -153,8 +156,7 @@ const happy: Record<string, Partial<ExecResult>> = {
       loginExpiresAt: "2026-11-08T00:00:00Z",
     }),
   },
-  "codex --version": { stdout: "codex-cli 0.160.1" },
-  "codex login status": { code: 1, stdout: "Not logged in" },
+  "copilot --version": { stdout: "GitHub Copilot CLI 1.0.3" },
   "git --version": { stdout: "git version 2.50.1" },
   "git config --get user.name": { stdout: "Ada" },
   "git config --get user.email": { stdout: "ada@example.com" },
@@ -172,7 +174,8 @@ describe("SetupService", () => {
     expect(by.claude).toMatchObject({ state: "warning", loggedIn: true, version: "2.1.318" });
     // Sign in runs the copy that was found, by its full path.
     expect(by.claude?.fix?.command).toBe("/bin/claude auth login");
-    expect(by.codex).toMatchObject({ state: "missing", installed: true, loggedIn: false });
+    expect(by.copilot).toMatchObject({ state: "missing", installed: true, loggedIn: false });
+    expect(by.copilot?.fix?.command).toBe("/bin/copilot login");
     expect(by.gh).toMatchObject({ state: "missing", installed: false });
     expect(by.git).toMatchObject({ state: "ok", account: "Ada <ada@example.com>" });
     expect(by.node).toMatchObject({ state: "ok", version: "24.16.0" });
@@ -217,171 +220,6 @@ describe("SetupService", () => {
     expect(status.ready).toBe(false);
   });
 
-  it("checks OpenCode: version, providers, the free tier and OpenCode 1", async () => {
-    const run = async (extra: Record<string, Partial<ExecResult>>) => {
-      const calls: string[] = [];
-      const status = await service({ ...extra }, { calls }).status();
-      return { status, check: status.checks.find((c) => c.id === "opencode"), calls };
-    };
-    const connected = await run({
-      "opencode --version": { stdout: "opencode v2.2.7" },
-      "opencode auth list --standalone --format json": {
-        stdout: JSON.stringify([
-          { id: "openai", name: "OpenAI", connections: [{ type: "oauth", label: "OAuth" }] },
-        ]),
-      },
-    });
-    expect(connected.check).toMatchObject({
-      label: "OpenCode",
-      state: "ok",
-      installed: true,
-      version: "2.2.7",
-      loggedIn: true,
-      authMethod: "oauth",
-      account: "OpenAI",
-    });
-    // Ready with only OpenCode signed in; detection never uses the user's background service.
-    expect(connected.status.ready).toBe(true);
-    expect(connected.calls).toContain("opencode auth list --standalone --format json");
-
-    const free = await run({
-      "opencode --version": { stdout: "opencode v2.2.7" },
-      "opencode auth list --standalone --format json": { stdout: "[]" },
-    });
-    expect(free.check).toMatchObject({ state: "warning", loggedIn: true, authMethod: "free" });
-    // Sign in runs the copy that was found, by its full path.
-    expect(free.check?.fix?.command).toBe("/bin/opencode auth login");
-
-    const v1 = await run({ "opencode --version": { stdout: "1.19.5" } });
-    expect(v1.check).toMatchObject({ state: "missing", installed: true, version: "1.19.5" });
-    expect(v1.check?.fix?.command).toBe("npm install -g @opencode/cli");
-
-    const missing = await run({});
-    expect(missing.check).toMatchObject({ state: "missing", installed: false });
-    expect(missing.check?.fix?.command).toBe("npm install -g @opencode/cli");
-  });
-
-  it("checks Cursor: a Cursor-versioned `agent`, its ACP server and its login", async () => {
-    const run = async (extra: Record<string, Partial<ExecResult>>) => {
-      const status = await service({ ...extra }).status();
-      return { status, check: status.checks.find((c) => c.id === "cursor") };
-    };
-    const version = { "agent --version": { stdout: "2026.10.22-abc1234" } };
-    const signedIn = await run({
-      ...version,
-      "agent acp --help": { stdout: "Start the ACP server" },
-      "agent status": { stdout: "✓ Logged in as dev@example.com" },
-    });
-    expect(signedIn.check).toMatchObject({
-      label: "Cursor",
-      state: "ok",
-      version: expect.stringMatching(/^2026\.10\.22/),
-      loggedIn: true,
-      account: "dev@example.com",
-    });
-    expect(signedIn.status.ready).toBe(true);
-
-    const signedOut = await run({
-      ...version,
-      "agent acp --help": { stdout: "Start the ACP server" },
-      "agent status": { stdout: "Not logged in", code: 1 },
-    });
-    expect(signedOut.check).toMatchObject({ state: "missing", loggedIn: false });
-    expect(signedOut.check?.fix).toEqual({ kind: "login", command: "/bin/agent login" });
-
-    // `agent status` reads only that a login was stored; when the CLI's own check asks for a
-    // login, so would every session (and Cursor's ACP sign-in would open the browser).
-    const stale = await run({
-      ...version,
-      "agent acp --help": { stdout: "Start the ACP server" },
-      "agent status": { stdout: "✓ Login successful!\nLogged in (unable to fetch user details)" },
-      "agent --list-models": {
-        stderr: "Error: Authentication required. Run 'agent login', pass --api-key/--auth-token.",
-        code: 1,
-      },
-    });
-    expect(stale.check).toMatchObject({ state: "missing", installed: true, loggedIn: false });
-    expect(stale.check?.message).toContain("sign in again");
-    expect(stale.check?.fix).toEqual({ kind: "login", command: "/bin/agent login" });
-
-    const old = await run({
-      ...version,
-      "agent acp --help": { stderr: "error: unknown command 'acp'", code: 1 },
-    });
-    expect(old.check).toMatchObject({ state: "missing", installed: true });
-    expect(old.check?.fix).toEqual({ kind: "upgrade", command: "/bin/agent update" });
-
-    // Another tool called `agent` is not Cursor's.
-    const other = await run({ "agent --version": { stdout: "agent 1.2.3" } });
-    expect(other.check).toMatchObject({ state: "missing", installed: false });
-    expect(other.check?.fix?.command).toBe("curl https://cursor.com/install -fsS | bash");
-  });
-
-  it("checks Gemini CLI: its version and the login in its own settings, never the credentials", async () => {
-    const home = mkdtempSync(join(tmpdir(), "codefactory-gemini-home-"));
-    mkdirSync(join(home, ".gemini"));
-    const settings = (selectedType: string) =>
-      writeFileSync(
-        join(home, ".gemini", "settings.json"),
-        JSON.stringify({ security: { auth: { selectedType } } }),
-      );
-    const run = async (version: string | null, env: NodeJS.ProcessEnv = {}) => {
-      const table: Record<string, Partial<ExecResult>> = version
-        ? { "gemini --version": { stdout: version } }
-        : {};
-      const status = await service(table, { userHome: home, env }).status();
-      return { status, check: status.checks.find((c) => c.id === "gemini") };
-    };
-
-    settings("oauth-personal");
-    writeFileSync(
-      join(home, ".gemini", "google_accounts.json"),
-      JSON.stringify({ active: "dev@example.com" }),
-    );
-    writeFileSync(join(home, ".gemini", "oauth_creds.json"), '{"refresh_token":"secret"}');
-    const signedIn = await run("0.68.0");
-    expect(signedIn.check).toMatchObject({
-      label: "Gemini CLI",
-      state: "ok",
-      version: "0.68.0",
-      loggedIn: true,
-      authMethod: "oauth-personal",
-      account: "dev@example.com",
-    });
-    expect(JSON.stringify(signedIn.check)).not.toContain("secret");
-    expect(signedIn.status.ready).toBe(true);
-
-    // An API key login without the key in CodeFactory's environment can't be confirmed.
-    settings("gemini-api-key");
-    const unknown = await run("0.68.0");
-    expect(unknown.check).toMatchObject({ state: "warning", loggedIn: null });
-    expect(unknown.check?.fix).toEqual({ kind: "login", command: "/bin/gemini" });
-    expect((await run("0.68.0", { GEMINI_API_KEY: "k" })).check).toMatchObject({
-      state: "ok",
-      authMethod: "gemini-api-key",
-    });
-
-    rmSync(join(home, ".gemini"), { recursive: true });
-    const signedOut = await run("0.69.0-preview.1");
-    expect(signedOut.check).toMatchObject({ state: "missing", installed: true, loggedIn: false });
-
-    const old = await run("0.67.0");
-    expect(old.check).toMatchObject({
-      state: "missing",
-      installed: true,
-      version: "0.67.0",
-      message: "Gemini CLI 0.67.0 is too old (needs 0.68.0+)",
-    });
-    expect(old.check?.fix).toEqual({
-      kind: "upgrade",
-      command: "npm install -g @google/gemini-cli@latest",
-    });
-
-    const missing = await run(null);
-    expect(missing.check).toMatchObject({ state: "missing", installed: false });
-    expect(missing.check?.fix?.command).toBe("npm install -g @google/gemini-cli");
-  });
-
   it("persists completion in settings and hands out login commands", () => {
     const setup = service({});
     setup.complete();
@@ -390,10 +228,10 @@ describe("SetupService", () => {
     expect(setup.loginCommand("gh")).toMatchObject({
       command: "gh auth login --web --git-protocol https",
     });
-    expect(setup.loginCommand("opencode")).toEqual({
-      tool: "opencode",
-      command: "opencode auth login",
-      args: ["auth", "login"],
+    expect(setup.loginCommand("copilot")).toEqual({
+      tool: "copilot",
+      command: "copilot login",
+      args: ["login"],
     });
   });
 });
@@ -419,7 +257,7 @@ describe("installed but broken, and the resolved sign-in command", () => {
     const claude = (await setup.status()).checks.find((c) => c.id === "claude");
     expect(claude).toMatchObject({ state: "missing", installed: false, loggedIn: null });
     expect(claude?.message).toBe(
-      `Claude Code is installed but broken: \`${BROKEN_SHIM}\` points at a missing package (and 1 more). Reinstall it, or remove the leftover shim.`,
+      "Claude Code looks half-removed: a leftover file is still on this computer. Reinstall it, or delete the leftover.",
     );
     expect(claude?.broken).toHaveLength(2);
     expect(claude?.fix?.kind).toBe("install");
@@ -470,7 +308,7 @@ describe("installed but broken, and the resolved sign-in command", () => {
       command: `& '${native}' auth login`,
       args: ["auth", "login"],
     });
-    expect(setup.loginCommand("codex").command).toBe("& '/bin/codex' login");
+    expect(setup.loginCommand("copilot").command).toBe("& '/bin/copilot' login");
   });
 
   it("looks tools up through an injected exec, so fake CLIs never reach real ones", async () => {

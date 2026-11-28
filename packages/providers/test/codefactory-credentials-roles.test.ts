@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { commandRisk, levelAllows } from "../src/codex/policy";
-import { OpenCodePolicy, type PermissionCall } from "../src/opencode/policy";
+import { commandRisk, levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 
 /**
@@ -78,22 +77,12 @@ describe("an option's value is never read as an option", () => {
   });
 
   it("asks at every level, refuses read-only roles, and Codex never approves it", () => {
-    const opencode = (command: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "bash",
-      toolInput: { command },
-    });
     for (const level of ["supervised", "auto", "full"] as const) {
       const claude = new ClaudePolicy(level, posix);
-      const open = new OpenCodePolicy(level, posix);
       for (const command of valueLookalikes) {
         const label = `${level}: ${command}`;
         expect(claude.gate("Bash", { command }), label).toMatchObject({
           ask: true,
-          action: "secrets",
-        });
-        expect(open.decide(opencode(command)), label).toMatchObject({
-          kind: "ask",
           action: "secrets",
         });
       }
@@ -111,14 +100,6 @@ describe("an option's value is never read as an option", () => {
     ]) {
       for (const command of valueLookalikes) {
         expect(readOnly.denial("Bash", { command }), command).toMatch(/off limits/);
-      }
-    }
-    for (const readOnly of [
-      new OpenCodePolicy("read_only", posix),
-      new OpenCodePolicy("auto", posix, true),
-    ]) {
-      for (const command of valueLookalikes) {
-        expect(readOnly.decide(opencode(command)), command).toMatchObject({ kind: "deny" });
       }
     }
   });
@@ -161,18 +142,10 @@ describe("a PowerShell list keeps its argument's role", () => {
   });
 
   it("no provider asks about or refuses a pattern list", () => {
-    const opencode = (command: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "bash",
-      toolInput: { command },
-    });
     for (const command of patternLists) {
       expect(new ClaudePolicy("auto", win).gate("PowerShell", { command }).ask, command).toBe(
         false,
       );
-      expect(new OpenCodePolicy("auto", win).decide(opencode(command)), command).toEqual({
-        kind: "allow",
-      });
       expect(levelAllows("auto", commandRisk([command], win)), command).toBe(true);
       for (const readOnly of [
         new ClaudePolicy("read_only", win),

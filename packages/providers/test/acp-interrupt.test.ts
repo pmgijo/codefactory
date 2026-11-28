@@ -2,14 +2,14 @@ import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AgentEvent, SessionOptions } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
+import type { AcpAgentSpec } from "../src/acp/extensions";
 import { AcpSession } from "../src/acp/session";
-import { CURSOR_AGENT } from "../src/cursor/adapter";
 import { chunk, fakeAcp, fakeAgent, isTurnEnd, Reader } from "./support/fake-acp";
 
-/**
- * Issue #243: Stop pressed while `send()` is still starting the agent CLI. Stopping a running
- * prompt (`session/cancel`) is covered in `cursor-session.test.ts`.
- */
+/** Issue #243: Stop pressed while `send()` is still starting the agent CLI. */
+
+/** The scripted agent's own command line (`agent.mjs acp`). */
+const FAKE_SPEC: AcpAgentSpec = { label: "Fake ACP", args: ["acp"], modes: { agent: "agent" } };
 
 const acp = fakeAcp();
 const sessions: AcpSession[] = [];
@@ -39,7 +39,7 @@ function slowStart(hold: string, extra: Partial<SessionOptions> = {}) {
     ...extra,
     env: { FAKE_ACP_HOLD: hold, FAKE_ACP_GATE: gate },
   });
-  const session = new AcpSession(opts, { executable: fakeAgent, spec: CURSOR_AGENT });
+  const session = new AcpSession(opts, { executable: fakeAgent, spec: FAKE_SPEC });
   sessions.push(session);
   /** Answer the held request; "exit" makes the agent exit instead. */
   const release = (content = "") => {

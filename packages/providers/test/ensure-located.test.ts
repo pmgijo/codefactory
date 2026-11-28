@@ -1,12 +1,4 @@
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Options, Query } from "@anthropic-ai/claude-agent-sdk";
@@ -15,11 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderSession } from "../src/adapter";
 import { ClaudeAdapter } from "../src/claude/adapter";
 import type { ClaudeSdkModule } from "../src/claude/sdk";
-import { CodexAdapter } from "../src/codex/adapter";
-import { OpenCodeAdapter } from "../src/opencode/adapter";
 import { clearExecutableCache, ensureLocated, quickLocate } from "../src/util/locate";
-
-const fixture = (...parts: string[]) => path.join(import.meta.dirname, "fixtures", ...parts);
 
 const ENV_KEYS = ["PATH", "HOME", "CODEX_HOME"] as const;
 let saved: Record<string, string | undefined>;
@@ -52,9 +40,6 @@ afterEach(async () => {
 });
 
 const ranLog = () => path.join(dir, "ran.log");
-/** Which copies were started for anything but `--version`, in order. */
-const ran = (): string[] =>
-  existsSync(ranLog()) ? readFileSync(ranLog(), "utf8").trim().split("\n") : [];
 
 /**
  * A copy of a CLI: prints `version` for `--version`; for anything else it notes `label` in
@@ -144,38 +129,5 @@ describe.skipIf(process.platform === "win32")("a runner's first session and mode
     const listing = stubSdk();
     await new ClaudeAdapter({ loadSdk: listing.load }).refreshModels();
     expect(listing.launches.map((o) => o.pathToClaudeCodeExecutable)).toEqual([current]);
-  });
-
-  it("Codex: both start the supported copy with no detection before", async () => {
-    const appServer = fixture("fake-codex", "app-server.mjs");
-    fakeCli(path.join(pathDir, "codex"), "codex-cli 0.42.0", "old", appServer);
-    fakeCli(path.join(home, ".local", "bin", "codex"), "codex-cli 0.167.0", "supported", appServer);
-    sessions.push(await new CodexAdapter().openSession(sessionOptions()));
-    expect(ran()).toEqual(["supported"]);
-
-    clearExecutableCache();
-    const adapter = new CodexAdapter();
-    await adapter.refreshModels();
-    expect(ran()).toEqual(["supported", "supported"]);
-    expect(adapter.models().map((m) => m.id)).not.toEqual(["default"]);
-  });
-
-  it("OpenCode: both start the supported copy with no detection before", async () => {
-    const opencode = fixture("fake-opencode", "opencode.mjs");
-    process.env.FAKE_OPENCODE_STATE = path.join(dir, "state.json");
-    fakeCli(path.join(pathDir, "opencode"), "1.19.5", "old", opencode);
-    fakeCli(
-      path.join(home, ".opencode", "bin", "opencode"),
-      "opencode v2.2.7",
-      "supported",
-      opencode,
-    );
-    const options = { noGuardPlugin: true, catalog: { pollMs: 10, settlePolls: 2 } };
-    sessions.push(await new OpenCodeAdapter(options).openSession(sessionOptions()));
-    expect(ran()).toEqual(["supported"]);
-
-    clearExecutableCache();
-    await new OpenCodeAdapter(options).refreshModels();
-    expect(ran()).toEqual(["supported", "supported"]);
   });
 });

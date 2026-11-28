@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "../src/codex/policy";
+import { levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 import { workdirRisk } from "../src/policy/workdir";
 

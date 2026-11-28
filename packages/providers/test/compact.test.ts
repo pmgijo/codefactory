@@ -1,12 +1,8 @@
 import { AgentEvent, type SessionOptions } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudeEventMapper } from "../src/claude/mapper";
-import { startedItem } from "../src/codex/items";
-import { TurnStartWatch } from "../src/codex/turn-start-watch";
 import { FAKE_COMPACTED_CONTEXT_TOKENS } from "../src/fake/compact";
 import { FakeSession } from "../src/fake/session";
-import { OpenCodeEventMapper } from "../src/opencode/mapper";
-import type { OcEvent } from "../src/opencode/protocol";
 
 const notices = (events: AgentEvent[]) =>
   events.flatMap((e) =>
@@ -46,51 +42,6 @@ describe("Compact now, per provider", () => {
     expect(events.some((e) => e.type === "item.completed" && e.item.kind === "user_message")).toBe(
       false,
     );
-  });
-
-  it("Codex: a running compaction says so, and its completion replaces the notice", () => {
-    const item = { type: "contextCompaction", id: "cc-1" } as Parameters<typeof startedItem>[0];
-    expect(startedItem(item)).toMatchObject({ id: "cc-1", kind: "notice", code: "compacting" });
-  });
-
-  it("Codex: waits for the turn the compaction starts, counting one that came first", async () => {
-    const watch = new TurnStartWatch();
-    const before = watch.count;
-    const waiting = watch.startedSince(before, 60_000);
-    watch.note();
-    expect(await waiting).toBe(true);
-    // The turn started before the request's answer arrived.
-    expect(await watch.startedSince(before, 0)).toBe(true);
-    // No turn in time: the session is free again.
-    expect(await watch.startedSince(watch.count, 1)).toBe(false);
-  });
-
-  it("OpenCode: one notice per compaction, replaced by its outcome", () => {
-    const events: AgentEvent[] = [];
-    const m = new OpenCodeEventMapper({
-      sessionId: "s1",
-      emit: (e) => events.push(e),
-      tools: { cwd: "/repo", mcpServers: [] },
-    });
-    m.rootSession = "ses_1";
-    m.pendingTurnId = "turn-c";
-    const run: OcEvent[] = [
-      { type: "session.execution.started", data: { sessionID: "ses_1" } },
-      {
-        type: "session.compaction.started",
-        data: { sessionID: "ses_1", reason: "manual", inputID: "msg_1" },
-      },
-      {
-        type: "session.compaction.ended",
-        data: { sessionID: "ses_1", reason: "manual", inputID: "msg_1" },
-      },
-      { type: "session.execution.succeeded", data: { sessionID: "ses_1" } },
-    ];
-    for (const event of run) m.handle(event);
-    const [compacting, compacted] = notices(events);
-    expect(compacting).toMatchObject({ id: "compaction-msg_1", code: "compacting" });
-    expect(compacted).toMatchObject({ id: "compaction-msg_1", code: "context_compacted" });
-    expect(events.at(-1)).toMatchObject({ type: "turn.completed", turnId: "turn-c" });
   });
 
   it("Fake: compacts as a turn of its own, and refuses while a turn runs", async () => {

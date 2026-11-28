@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "../src/codex/policy";
+import { levelAllows } from "./support/risk";
 import { fromDevicePath } from "../src/policy/device-paths";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 
