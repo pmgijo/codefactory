@@ -38,6 +38,16 @@ describe("compaction contracts", () => {
     expect(roundTrip(ProviderCapabilities, { ...capabilities, compact: true }).compact).toBe(true);
   });
 
+  it("keeps computerUse optional on capabilities (absent counts as false)", () => {
+    expect(ProviderCapabilities.parse(capabilities).computerUse).toBeUndefined();
+    expect(
+      roundTrip(ProviderCapabilities, { ...capabilities, computerUse: true }).computerUse,
+    ).toBe(true);
+    expect(
+      roundTrip(ProviderCapabilities, { ...capabilities, computerUse: false }).computerUse,
+    ).toBe(false);
+  });
+
   it("round-trips the runner's session.compact and its result", () => {
     expect(roundTrip(RunnerCommand, { name: "session.compact", sessionId: "s1" })).toEqual({
       name: "session.compact",
