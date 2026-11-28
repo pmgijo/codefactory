@@ -1,4 +1,10 @@
-import type { CustomModel, ModelRef, Settings, SettingsPatch, Snapshot } from "@codefactory/contracts";
+import type {
+  CustomModel,
+  ModelRef,
+  Settings,
+  SettingsPatch,
+  Snapshot,
+} from "@codefactory/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useClient } from "@/lib/api";

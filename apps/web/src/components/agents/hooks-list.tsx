@@ -218,8 +218,8 @@ export function HooksList({ projectId }: { projectId: string | null }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this disabled hook?</AlertDialogTitle>
             <AlertDialogDescription>
-              It is no longer in {forgetting?.file ?? "its settings file"}, so only CodeFactory's copy
-              is removed. This can't be undone.
+              It is no longer in {forgetting?.file ?? "its settings file"}, so only CodeFactory's
+              copy is removed. This can't be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

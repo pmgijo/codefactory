@@ -16,7 +16,8 @@ declare const __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__: boolean | undefined;
 export function claudeSdkSource(): "deps" | "workspace" {
   const forced = process.env.CODEFACTORY_CLAUDE_SDK;
   if (forced === "deps" || forced === "workspace") return forced;
-  return typeof __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__ !== "undefined" && __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__
+  return typeof __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__ !== "undefined" &&
+    __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__
     ? "deps"
     : "workspace";
 }

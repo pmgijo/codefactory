@@ -110,5 +110,7 @@ export function selectPlatform(
 }
 
 export const platform: PlatformBridge = selectPlatform(
-  typeof window !== "undefined" ? (window as { codefactoryDesktop?: CodeFactoryDesktopApi }) : undefined,
+  typeof window !== "undefined"
+    ? (window as { codefactoryDesktop?: CodeFactoryDesktopApi })
+    : undefined,
 );

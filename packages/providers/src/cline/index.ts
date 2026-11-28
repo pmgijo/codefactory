@@ -20,7 +20,12 @@ export function readClineLogin(env: NodeJS.ProcessEnv = process.env, home = home
     }
     return { loggedIn: false, authMethod: null, account: null };
   } catch {
-    return { loggedIn: null, authMethod: null, account: null, note: "its data folder is unreadable" };
+    return {
+      loggedIn: null,
+      authMethod: null,
+      account: null,
+      note: "its data folder is unreadable",
+    };
   }
 }
 

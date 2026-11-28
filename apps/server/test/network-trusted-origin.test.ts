@@ -70,8 +70,11 @@ describe("trusted origin through a proxy on this machine", () => {
   it("never accepts the install token: header, cookie or ?token=", async () => {
     expect((await proxied("/api/snapshot", { headers: auth })).status).toBe(401);
     expect(
-      (await proxied("/api/snapshot", { headers: { cookie: `codefactory_token_${PORT}=${TOKEN}` } }))
-        .status,
+      (
+        await proxied("/api/snapshot", {
+          headers: { cookie: `codefactory_token_${PORT}=${TOKEN}` },
+        })
+      ).status,
     ).toBe(401);
     expect((await proxied(`/api/snapshot?token=${TOKEN}`)).status).toBe(401);
     expect((await proxied("/ws", { headers: auth })).status).toBe(401);

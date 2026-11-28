@@ -7,7 +7,8 @@ import { ensureHome } from "./paths";
 import { startServer } from "./server";
 import { ensureInstallToken } from "./token";
 
-const home = process.env.CODEFACTORY_HOME ?? resolve(import.meta.dirname, "../../../.codefactory-dev");
+const home =
+  process.env.CODEFACTORY_HOME ?? resolve(import.meta.dirname, "../../../.codefactory-dev");
 const port = Number(process.env.CODEFACTORY_PORT ?? 4318);
 const token = ensureInstallToken(ensureHome(home).token);
 

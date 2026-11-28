@@ -42,7 +42,10 @@ export function forkTurn(repo: SessionRepo, source: Session, turnId: string): Fo
   }
   const checkpoint = repo.turnCheckpoint(source.id, turnId);
   if (checkpoint === null) {
-    throw conflict("CodeFactory has no snapshot of the code at the end of this turn", "no_checkpoint");
+    throw conflict(
+      "CodeFactory has no snapshot of the code at the end of this turn",
+      "no_checkpoint",
+    );
   }
   return { turnId, turnNumber, latest: false, upTo: turn.forkPoint, checkpoint };
 }
@@ -53,7 +56,10 @@ export function forkTurn(repo: SessionRepo, source: Session, turnId: string): Fo
  */
 export function confirmedCheckpoint(at: ForkTurn & { latest: false }, indexes: number[]): number {
   if (!indexes.includes(at.checkpoint)) {
-    throw conflict("CodeFactory has no snapshot of the code at the end of this turn", "no_checkpoint");
+    throw conflict(
+      "CodeFactory has no snapshot of the code at the end of this turn",
+      "no_checkpoint",
+    );
   }
   return at.checkpoint;
 }

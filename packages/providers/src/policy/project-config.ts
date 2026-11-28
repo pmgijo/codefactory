@@ -52,7 +52,10 @@ const REASONS: Record<CodeFactoryFile, (target: string) => string> = {
 };
 
 /** The verdict on writing one of CodeFactory's protected files (the project config by default). */
-export function projectConfigRisk(target: string, file: CodeFactoryFile = "config"): RiskAssessment {
+export function projectConfigRisk(
+  target: string,
+  file: CodeFactoryFile = "config",
+): RiskAssessment {
   return risky("file_change", REASONS[file](target));
 }
 

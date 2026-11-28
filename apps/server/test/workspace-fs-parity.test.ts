@@ -87,7 +87,11 @@ describe("WorkspaceFs guards (local and runner alike)", () => {
     ["an absolute path outside", (fs) => fs.read(join(outside, "secret.txt")), "path_outside_root"],
     ["a link pointing outside", (fs) => fs.read("escape/secret.txt"), "path_outside_root"],
     ["a NUL byte", (fs) => fs.read("src/a.ts\0.png"), "path_outside_root"],
-    ["CodeFactory's install token", (fs) => fs.read(".codefactory-home/install-token"), "credential_file"],
+    [
+      "CodeFactory's install token",
+      (fs) => fs.read(".codefactory-home/install-token"),
+      "credential_file",
+    ],
     [
       "the runner lock",
       (fs) => fs.readFile(".codefactory-home/runner/runner.json", 1000),

@@ -1,4 +1,8 @@
-import type { AutomationRun, AutomationRunStatus, RunAutomationResponse } from "@codefactory/contracts";
+import type {
+  AutomationRun,
+  AutomationRunStatus,
+  RunAutomationResponse,
+} from "@codefactory/contracts";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAutomationActions } from "@/components/automations/use-automation-actions";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Commands run through something else (§11.2): a file tool a package manager runs by name,
@@ -130,9 +130,11 @@ describe("more wrappers", () => {
       "echo 'rm -rf /other' | batch",
     ]);
     expectLevels("auto/full", ["wsl rm -rf /mnt/c/other", "wsl cp x /mnt/d/y"], ps);
-    expect(classifyCommand("wsl cat /mnt/c/Users/me/.codefactory/install-token", ps)).toMatchObject({
-      codefactory: true,
-    });
+    expect(classifyCommand("wsl cat /mnt/c/Users/me/.codefactory/install-token", ps)).toMatchObject(
+      {
+        codefactory: true,
+      },
+    );
   });
 
   it("leave ordinary runs alone", () => {

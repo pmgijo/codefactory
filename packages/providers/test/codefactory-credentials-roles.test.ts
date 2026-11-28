@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { commandRisk, levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows } from "./support/risk";
 
 /**
  * A search command's words keep the role the tool gives them (§11.2): an option's value is never

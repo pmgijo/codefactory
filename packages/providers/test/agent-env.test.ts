@@ -78,7 +78,9 @@ function envDumpScript(): { exe: ResolvedCommand; read: () => Record<string, str
   };
 }
 
-type AcpCli = new (options: AcpCliAdapterOptions) => {
+type AcpCli = new (
+  options: AcpCliAdapterOptions,
+) => {
   openSession(opts: SessionOptions): Promise<unknown>;
 };
 

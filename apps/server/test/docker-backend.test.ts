@@ -235,7 +235,11 @@ describe("the Docker backend", () => {
               }
             : {};
     const docker = backend();
-    await docker.remove({ backend: "docker", container: "codefactory-x", volume: "codefactory-x-data" });
+    await docker.remove({
+      backend: "docker",
+      container: "codefactory-x",
+      volume: "codefactory-x-data",
+    });
     expect(calls.map((c) => c.args.join(" "))).toEqual([
       "rm --force codefactory-x",
       "volume rm --force codefactory-x-data",

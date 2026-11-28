@@ -45,7 +45,10 @@ async function approve(id: string): Promise<void> {
 }
 
 /** The session's root turn fails with `error`. */
-function turnFails(sessionId: string, error: Extract<AgentEvent, { type: "turn.failed" }>["error"]) {
+function turnFails(
+  sessionId: string,
+  error: Extract<AgentEvent, { type: "turn.failed" }>["error"],
+) {
   const threadId = `t-${sessionId.slice(0, 8)}`;
   const events: AgentEvent[] = [
     { type: "thread.started", thread: { id: threadId } } as AgentEvent,

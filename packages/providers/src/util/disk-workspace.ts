@@ -13,7 +13,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { FS_CHUNK_MAX_BYTES, FS_LIST_MAX_ENTRIES, type SessionFileEntry } from "@codefactory/contracts";
+import {
+  FS_CHUNK_MAX_BYTES,
+  FS_LIST_MAX_ENTRIES,
+  type SessionFileEntry,
+} from "@codefactory/contracts";
 import {
   assertWorkspaceReadable,
   assertWorkspaceWritable,
@@ -195,5 +199,8 @@ export class DiskWorkspace {
 
 /** A temp file next to `target`, for a write renamed into place. */
 export function tempPathFor(target: string): string {
-  return join(dirname(target), `.${basename(target)}.codefactory-${randomBytes(4).toString("hex")}`);
+  return join(
+    dirname(target),
+    `.${basename(target)}.codefactory-${randomBytes(4).toString("hex")}`,
+  );
 }

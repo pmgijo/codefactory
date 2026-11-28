@@ -61,7 +61,11 @@ describe("workspace.prepare", () => {
       prepare("3f2a9c1e-7b4d-4e2a-9c1e-000000000001", repo, { projectSlug: "demo" }),
       ctx,
     );
-    expect(again).toMatchObject({ cwd: result.cwd, created: false, branch: "codefactory/3f2a9c1e" });
+    expect(again).toMatchObject({
+      cwd: result.cwd,
+      created: false,
+      branch: "codefactory/3f2a9c1e",
+    });
   });
 
   it("respects a provided branch and base ref, and avoids taken default names", async () => {

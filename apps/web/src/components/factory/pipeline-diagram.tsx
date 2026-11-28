@@ -1,4 +1,9 @@
-import type { FactoryStatus, FactoryWorkItem, PipelineStep, WorkType } from "@codefactory/contracts";
+import type {
+  FactoryStatus,
+  FactoryWorkItem,
+  PipelineStep,
+  WorkType,
+} from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, RotateCcw, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";

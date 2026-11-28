@@ -99,7 +99,9 @@ describe("a session's own artifacts: what still asks (#338)", () => {
     ]) {
       expect(guarded(cmd, posix), cmd).toBe(true);
     }
-    expect(assessClaudeTool("Read", { file_path: other }, posix)).toMatchObject({ codefactory: true });
+    expect(assessClaudeTool("Read", { file_path: other }, posix)).toMatchObject({
+      codefactory: true,
+    });
   });
 
   it("the artifacts root, .incoming and shared ask", () => {
@@ -198,9 +200,11 @@ describe("a session's own artifacts: what still asks (#338)", () => {
       "/home/me",
     ]) {
       const ctx = { ...posix, artifactsDir };
-      expect(classifyRead("/home/me/.codefactory/codefactory.db", ctx), artifactsDir).toMatchObject({
-        codefactory: true,
-      });
+      expect(classifyRead("/home/me/.codefactory/codefactory.db", ctx), artifactsDir).toMatchObject(
+        {
+          codefactory: true,
+        },
+      );
       expect(guarded("ls ~/.codefactory/artifacts", ctx), artifactsDir).toBe(true);
       expect(guarded("cat ~/.codefactory/runner/runner.log", ctx), artifactsDir).toBe(true);
     }

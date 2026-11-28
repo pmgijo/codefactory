@@ -2,7 +2,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GithubIssue, Project, ProjectDetection, RawEventEnvelope } from "@codefactory/contracts";
+import type {
+  GithubIssue,
+  Project,
+  ProjectDetection,
+  RawEventEnvelope,
+} from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Database, openDatabase } from "../src/db/client";
 import { EventStore } from "../src/events/store";

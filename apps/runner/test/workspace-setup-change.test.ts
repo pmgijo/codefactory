@@ -60,7 +60,9 @@ describe("setup commands changed by a merged pull request", () => {
     // The next worktree comes from origin/main: the changed command waits for a person, and the
     // explicit setup commands still run.
     const next = await prepare("sess-next", [[marker("a.done")]]);
-    expect(readFileSync(join(next.cwd, ".codefactory", "project.json"), "utf8")).toContain("b.done");
+    expect(readFileSync(join(next.cwd, ".codefactory", "project.json"), "utf8")).toContain(
+      "b.done",
+    );
     expect(existsSync(join(next.cwd, "b.done"))).toBe(false);
     expect(next.setup).toEqual([{ command: "echo explicit", exitCode: 0, ok: true }]);
     expect(next.heldSetup).toEqual({

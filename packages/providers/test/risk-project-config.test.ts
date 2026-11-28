@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "./support/risk";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Issue #371: `.codefactory/project.json` holds the setup and check commands CodeFactory runs. A
@@ -104,7 +104,10 @@ describe("CodeFactory's project config (#371)", () => {
       expect(isConfigRisk(command), command).toBe(true);
     }
     expect(
-      isConfigRisk("Copy-Item evil.json .CodeFactory\\project.json", { ...win, shell: "powershell" }),
+      isConfigRisk("Copy-Item evil.json .CodeFactory\\project.json", {
+        ...win,
+        shell: "powershell",
+      }),
     ).toBe(true);
   });
 

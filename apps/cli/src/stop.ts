@@ -1,5 +1,10 @@
 import { stopRunner } from "@codefactory/runner";
-import { ensureInstallToken, homePaths, isProcessAlive, readLiveRunnerLock } from "@codefactory/server";
+import {
+  ensureInstallToken,
+  homePaths,
+  isProcessAlive,
+  readLiveRunnerLock,
+} from "@codefactory/server";
 import { findRunningServer } from "./running";
 
 /** How long to keep watching for a runner the server was starting as it shut down. */

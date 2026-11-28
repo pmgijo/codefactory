@@ -76,7 +76,9 @@ export function permissionsRisk(permissions: FolderPermissions, ctx: RiskContext
     ...(fs.entries ?? []).map((entry) => {
       if (!("path" in entry.path)) return unknown;
       if (entry.access === "write") return classifyWrite(entry.path.path, ctx);
-      return entry.access === "read" ? classifyRead(entry.path.path, ctx) : { risky: false as const };
+      return entry.access === "read"
+        ? classifyRead(entry.path.path, ctx)
+        : { risky: false as const };
     }),
   ]);
 }

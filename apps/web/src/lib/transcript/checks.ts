@@ -1,4 +1,9 @@
-import { CHECK_RUN_NOTICE, CheckRunData, checkRunItemId, type ItemOf } from "@codefactory/contracts";
+import {
+  CHECK_RUN_NOTICE,
+  CheckRunData,
+  checkRunItemId,
+  type ItemOf,
+} from "@codefactory/contracts";
 import type { TranscriptState } from "./reducer";
 
 /** The check run a card shows (§9 Project checks), or null for any other notice. */

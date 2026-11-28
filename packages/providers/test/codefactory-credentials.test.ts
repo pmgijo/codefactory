@@ -2,8 +2,8 @@ import type { AutonomyLevel } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows, patchRisk, permissionsRisk } from "./support/risk";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows, patchRisk, permissionsRisk } from "./support/risk";
 
 /**
  * CodeFactory's own credentials live as plain files in its home (§15): the install token the
@@ -60,9 +60,11 @@ describe("CodeFactory's own credential files: the classifier", () => {
       });
     }
     // Searching the home (or its runner folder) reads the files in it.
-    expect(assessClaudeTool("Grep", { pattern: ".", path: "~/.codefactory" }, posix)).toMatchObject({
-      codefactory: true,
-    });
+    expect(assessClaudeTool("Grep", { pattern: ".", path: "~/.codefactory" }, posix)).toMatchObject(
+      {
+        codefactory: true,
+      },
+    );
     expect(
       assessClaudeTool("Grep", { pattern: ".", path: "/home/me/.codefactory/runner" }, posix),
     ).toMatchObject({ codefactory: true });
@@ -130,7 +132,9 @@ describe("CodeFactory's own credential files: the classifier", () => {
   });
 
   it("classifyRead and classifyWrite flag them (Codex and OpenCode paths)", () => {
-    expect(classifyRead("/home/me/.codefactory/install-token", posix)).toMatchObject({ codefactory: true });
+    expect(classifyRead("/home/me/.codefactory/install-token", posix)).toMatchObject({
+      codefactory: true,
+    });
     expect(classifyRead("/home/me/.codefactory/runner/runner.json", posix)).toMatchObject({
       codefactory: true,
     });
@@ -224,7 +228,10 @@ describe("CodeFactory's own credential files: the classifier", () => {
       expect(guarded(cmd, posix), cmd).toBe(true);
     }
     expect(
-      guarded("Get-Content .env; Get-Content -LiteralPath:$env:CODEFACTORY_HOME\\install-token", win),
+      guarded(
+        "Get-Content .env; Get-Content -LiteralPath:$env:CODEFACTORY_HOME\\install-token",
+        win,
+      ),
     ).toBe(true);
   });
 
@@ -347,14 +354,20 @@ describe("CodeFactory's own credential files: the classifier", () => {
       expect(classifyWrite(file, posix), file).toEqual({ risky: false });
       expect(assessClaudeTool("Read", { file_path: file }, posix), file).toEqual({ risky: false });
       expect(
-        assessClaudeTool("Read", { file_path: `/home/me/.codefactory/wt/repo/abc123/${file}` }, posix),
+        assessClaudeTool(
+          "Read",
+          { file_path: `/home/me/.codefactory/wt/repo/abc123/${file}` },
+          posix,
+        ),
         file,
       ).toEqual({ risky: false });
     }
     expect(action("Get-Content install-token", win)).toBeNull();
     // Without the session's home the rule is off.
     const { codefactoryHome: _, ...noHome } = posix;
-    expect(classifyRead("/home/me/.codefactory/runner/runner.json", noHome)).toEqual({ risky: false });
+    expect(classifyRead("/home/me/.codefactory/runner/runner.json", noHome)).toEqual({
+      risky: false,
+    });
   });
 });
 
@@ -423,9 +436,9 @@ describe("CodeFactory's own credential files: every level", () => {
       expect(p.denial("Bash", cat)).toMatch(/credential files are off limits/);
       expect(p.denial("Grep", { pattern: "x", path: "~/.codefactory" })).toMatch(/off limits/);
       expect(p.denial("Glob", { pattern: "/home/me/.codefactory/*" })).toMatch(/off limits/);
-      expect(p.denial("Glob", { path: "/home/me/.codefactory", pattern: "**/install-token" })).toMatch(
-        /off limits/,
-      );
+      expect(
+        p.denial("Glob", { path: "/home/me/.codefactory", pattern: "**/install-token" }),
+      ).toMatch(/off limits/);
       for (const command of [...masked, ...searches]) {
         expect(p.denial("Bash", { command }), command).toMatch(/off limits/);
       }
@@ -465,7 +478,9 @@ describe("CodeFactory's own credential files: every level", () => {
     expect(auto.gate("Read", read).ask).toBe(true);
     auto.allowForSession("Read", read);
     expect(auto.gate("Read", read).ask).toBe(false);
-    expect(auto.gate("Read", { file_path: "/home/me/.codefactory/remote-access.json" }).ask).toBe(true);
+    expect(auto.gate("Read", { file_path: "/home/me/.codefactory/remote-access.json" }).ask).toBe(
+      true,
+    );
   });
 
   it("Codex: requests that reach CodeFactory are never approved by policy", () => {

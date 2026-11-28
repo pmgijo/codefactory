@@ -98,7 +98,8 @@ function HideHistoryDialog({ provider, onClose }: { provider: ProviderInfo; onCl
           </div>
         ) : preview.isPending ? (
           <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Looking for CodeFactory's sessions in {app}...
+            <Loader2 className="size-4 animate-spin" /> Looking for CodeFactory's sessions in {app}
+            ...
           </p>
         ) : preview.isError ? (
           <p className="text-[13px] text-status-failed">{preview.error.message}</p>

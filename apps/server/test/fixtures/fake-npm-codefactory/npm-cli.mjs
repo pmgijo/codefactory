@@ -19,7 +19,9 @@ writeFileSync(
 );
 await new Promise((r) => setTimeout(r, Number(process.env.FAKE_NPM_DELAY_MS ?? 0)));
 if (process.env.FAKE_NPM_FAIL === "1") {
-  console.error("npm error code E404\nnpm error 404 Not Found - GET http://registry.test/codefactory");
+  console.error(
+    "npm error code E404\nnpm error 404 Not Found - GET http://registry.test/codefactory",
+  );
   process.exit(1);
 }
 const spec = args[args.indexOf("install") + 1];

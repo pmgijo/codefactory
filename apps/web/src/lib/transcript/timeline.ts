@@ -1,4 +1,10 @@
-import type { FollowupSuggestion, Item, ItemOf, ToolCallItem, ToolKind } from "@codefactory/contracts";
+import type {
+  FollowupSuggestion,
+  Item,
+  ItemOf,
+  ToolCallItem,
+  ToolKind,
+} from "@codefactory/contracts";
 import type { ItemEntry, TranscriptState, TurnState } from "./reducer";
 import { threadItems } from "./reducer";
 

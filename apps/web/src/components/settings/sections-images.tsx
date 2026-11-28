@@ -1,4 +1,8 @@
-import type { ImageGenerationOverride, ImageTestResponse, SettingsPatch } from "@codefactory/contracts";
+import type {
+  ImageGenerationOverride,
+  ImageTestResponse,
+  SettingsPatch,
+} from "@codefactory/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { NumberField } from "@/components/common/number-field";

@@ -6,7 +6,12 @@ import {
   TRANSFER_CHUNK_BYTES,
   WorkspaceFsErrorCode,
 } from "@codefactory/contracts";
-import { type DiskStat, lexicalTarget, platformPath, WorkspaceFsError } from "@codefactory/providers";
+import {
+  type DiskStat,
+  lexicalTarget,
+  platformPath,
+  WorkspaceFsError,
+} from "@codefactory/providers";
 import { type RunnerPort, runnerErrorCode } from "../runner-port";
 import type { WorkspaceFs } from "./workspace-fs";
 

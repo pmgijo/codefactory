@@ -54,7 +54,8 @@ if (!provider) {
   console.error("usage: record.ts claude [scenario]");
   process.exit(1);
 }
-const model = process.env.CODEFACTORY_RECORD_MODEL ?? (providerId === "claude" ? "haiku" : undefined);
+const model =
+  process.env.CODEFACTORY_RECORD_MODEL ?? (providerId === "claude" ? "haiku" : undefined);
 
 const isRootEnd = (e: AgentEvent, root: string) =>
   (e.type === "turn.completed" || e.type === "turn.failed" || e.type === "turn.interrupted") &&
