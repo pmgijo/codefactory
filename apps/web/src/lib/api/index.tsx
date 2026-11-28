@@ -11,10 +11,12 @@ export { ApiRequestError } from "./http";
  * Mock mode only when `VITE_CODEFACTORY_MOCK=1` is set explicitly (UI work without a server).
  * Everything else, and every production build, talks to the real server.
  */
-export const isMockMode: boolean = import.meta.env.VITE_CODEFACTORY_MOCK === "1" && import.meta.env.DEV;
+export const isMockMode: boolean =
+  import.meta.env.VITE_CODEFACTORY_MOCK === "1" && import.meta.env.DEV;
 
 /** Base URL of the CodeFactory server (same origin by default; configurable for a desktop shell). */
-export const serverOrigin: string = import.meta.env.VITE_CODEFACTORY_SERVER ?? window.location.origin;
+export const serverOrigin: string =
+  import.meta.env.VITE_CODEFACTORY_SERVER ?? window.location.origin;
 
 export function createClient(): CodeFactoryClient {
   if (isMockMode) return createMockClient({ ambient: true });

@@ -78,10 +78,16 @@ describe("AcpPolicy", () => {
   });
 
   it("trusts CodeFactory's own MCP tools and remembers session approvals until read-only", () => {
-    const policy = new AcpPolicy("supervised", ctx, false, ["codefactory"], ["codefactory", "github"]);
-    expect(policy.decide({ toolCallId: "m", kind: "other", title: "codefactory: finish" }).kind).toBe(
-      "allow",
+    const policy = new AcpPolicy(
+      "supervised",
+      ctx,
+      false,
+      ["codefactory"],
+      ["codefactory", "github"],
     );
+    expect(
+      policy.decide({ toolCallId: "m", kind: "other", title: "codefactory: finish" }).kind,
+    ).toBe("allow");
     expect(
       policy.decide({ toolCallId: "m", kind: "other", title: "github: create_issue" }),
     ).toMatchObject({
@@ -118,9 +124,9 @@ describe("AcpPolicy", () => {
           level === "read_only" ? "deny" : "ask",
         );
       }
-      expect(policy.decide({ toolCallId: "m", kind: "other", title: "codefactory: finish" }).kind).toBe(
-        "allow",
-      );
+      expect(
+        policy.decide({ toolCallId: "m", kind: "other", title: "codefactory: finish" }).kind,
+      ).toBe("allow");
     }
   });
 

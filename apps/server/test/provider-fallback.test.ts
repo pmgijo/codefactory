@@ -80,10 +80,10 @@ describe("start_session without a provider", () => {
   });
 
   it("with the Settings default on auto, takes the first ready provider, in auto's order", async () => {
-    env = createFactoryEnv({ providers: ["fake", "gemini", "codex"] });
-    env.detected.codex = SIGNED_OUT;
-    // Codex comes before Gemini in auto's order, but it is signed out.
-    expect(await startWithoutProvider()).toBe("gemini");
+    env = createFactoryEnv({ providers: ["fake", "cline", "copilot"] });
+    env.detected.copilot = SIGNED_OUT;
+    // Copilot comes before Cline in auto's order, but it is signed out.
+    expect(await startWithoutProvider()).toBe("cline");
   });
 
   it("is refused, naming the loaded providers, when no default is ready", async () => {

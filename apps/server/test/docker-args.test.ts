@@ -266,7 +266,9 @@ describe("the link and the lifecycle", () => {
     expect(parseState('"exited"')).toBe("exited");
     expect(parseState("created")).toBe("exited");
     expect(parseState('"paused"')).toBe("other");
-    expect(isNoSuchObject("Error response from daemon: No such container: codefactory-x")).toBe(true);
+    expect(isNoSuchObject("Error response from daemon: No such container: codefactory-x")).toBe(
+      true,
+    );
     expect(isNoSuchObject("Error: No such object: codefactory-x")).toBe(true);
     expect(isNoSuchObject("permission denied")).toBe(false);
   });

@@ -135,7 +135,7 @@ describe("findExecutable", () => {
     expect(found.broken.map((b) => b.path)).toEqual(shims);
     expect(found.broken[0]?.target).toContain(path.join("@anthropic-ai", "claude-code"));
     expect(brokenInstallMessage("Claude Code", found.broken)).toMatch(
-      /^Claude Code is installed but broken: `.+` points at a missing (package|file).*\. Reinstall it, or remove the leftover shim\.$/,
+      /^Claude Code looks half-removed: a leftover file is still on this computer\. Reinstall it, or delete the leftover\.$/,
     );
   });
 
@@ -213,7 +213,7 @@ describe("findExecutable", () => {
     const broken = await detectClaude({ locate: opts([npm]) });
     expect(broken.installed).toBe(false);
     expect(broken.issues[0]?.code).toBe("broken_install");
-    expect(broken.issues[0]?.message).toContain("installed but broken");
+    expect(broken.issues[0]?.message).toContain("looks half-removed");
   });
 });
 

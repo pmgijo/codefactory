@@ -168,7 +168,11 @@ export async function decideSpec(
       note: "Spec approved: the builder implements it next",
     }));
     closeSpecInbox(ctx, item.id, "Spec approved");
-    await comment(ctx, item, "**CodeFactory software factory**: spec approved.\n\nNext: Implement.");
+    await comment(
+      ctx,
+      item,
+      "**CodeFactory software factory**: spec approved.\n\nNext: Implement.",
+    );
     return updated;
   }
   const updated = ctx.store.updateItem(item.id, (i) => ({

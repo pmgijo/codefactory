@@ -1,7 +1,12 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Automation, AutomationGuards, FactoryLimits, type Project } from "@codefactory/contracts";
+import {
+  type Automation,
+  AutomationGuards,
+  FactoryLimits,
+  type Project,
+} from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Database, openDatabase } from "../src/db/client";
 import { EventStore } from "../src/events/store";

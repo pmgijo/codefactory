@@ -12,7 +12,6 @@
     "test": "vitest run",
     "codex:protocol": "node scripts/generate-codex-protocol.mjs",
     "record:claude": "tsx scripts/record.ts claude",
-    "record:codex": "tsx scripts/record.ts codex",
     "test:live": "node scripts/test-live.mjs"
   },
   "dependencies": {

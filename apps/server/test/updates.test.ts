@@ -252,7 +252,13 @@ describe("side-by-side installs", () => {
     expect(calls).toHaveLength(1);
     const args = JSON.parse(calls[0] ?? "[]") as string[];
     expect(args).toEqual(
-      expect.arrayContaining(["install", "codefactory@0.2.0", "--omit=dev", "--no-audit", "--no-fund"]),
+      expect.arrayContaining([
+        "install",
+        "codefactory@0.2.0",
+        "--omit=dev",
+        "--no-audit",
+        "--no-fund",
+      ]),
     );
     expect(args.slice(-2)).toEqual(["--registry", REGISTRY]);
     expect(progress).toContain("Installed codefactory@0.2.0");

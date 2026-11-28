@@ -16,7 +16,7 @@ const base = { prompt: "a cat", outputDir: path.resolve("/tmp/out") };
 
 describe("request validation", () => {
   it("applies defaults", () => {
-    expect(normalizeRequest("codex", base)).toMatchObject({
+    expect(normalizeRequest("openai", base)).toMatchObject({
       count: 1,
       fileStem: "image",
       referenceImages: [],
@@ -83,9 +83,9 @@ describe("reference images", () => {
 
 describe("deadline", () => {
   it("aborts with a timeout error", async () => {
-    const { signal, dispose } = deadline("codex", 5);
+    const { signal, dispose } = deadline("openai", 5);
     await new Promise((r) => setTimeout(r, 30));
-    expect(signal.reason).toMatchObject({ code: "timeout", engine: "codex", retryable: true });
+    expect(signal.reason).toMatchObject({ code: "timeout", engine: "openai", retryable: true });
     dispose();
   });
 

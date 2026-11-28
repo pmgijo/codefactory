@@ -1,4 +1,8 @@
-import { FACTORY_HOLD_LABEL, FactoryHoldRequest, FactoryReleaseRequest } from "@codefactory/contracts";
+import {
+  FACTORY_HOLD_LABEL,
+  FactoryHoldRequest,
+  FactoryReleaseRequest,
+} from "@codefactory/contracts";
 import { defineTool } from "../../define";
 import { asTool, inFactoryProject } from "./shared";
 

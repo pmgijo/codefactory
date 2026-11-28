@@ -102,7 +102,11 @@ describe("codefactory:// links", () => {
     ["codefactory://session/s_123", { kind: "session", sessionId: "s_123" }, "/sessions/s_123"],
     ["codefactory://project/p-9", { kind: "project", projectId: "p-9" }, "/projects/p-9"],
     ["codefactory://settings", { kind: "settings", section: null }, "/settings"],
-    ["codefactory://settings/desktop", { kind: "settings", section: "desktop" }, "/settings/desktop"],
+    [
+      "codefactory://settings/desktop",
+      { kind: "settings", section: "desktop" },
+      "/settings/desktop",
+    ],
   ];
 
   it("parses links into targets and routes", () => {
@@ -114,7 +118,10 @@ describe("codefactory:// links", () => {
   });
 
   it("accepts trailing slashes and the scheme in any case", () => {
-    expect(parseDeepLink("codefactory://session/abc/")).toEqual({ kind: "session", sessionId: "abc" });
+    expect(parseDeepLink("codefactory://session/abc/")).toEqual({
+      kind: "session",
+      sessionId: "abc",
+    });
     expect(parseDeepLink("CODEFACTORY://inbox")).toEqual({ kind: "inbox" });
   });
 

@@ -6,7 +6,7 @@ import {
 } from "../../src/image/registry";
 import type { ImageEngine, ImageEngineAvailability, ImageEngineId } from "../../src/image/types";
 
-function engine(id: ImageEngineId, available: boolean, requiresApiKey = id !== "codex") {
+function engine(id: ImageEngineId, available: boolean, requiresApiKey = true) {
   let detects = 0;
   const e: ImageEngine & { detects: () => number } = {
     id,
@@ -27,33 +27,24 @@ const avail = (entries: [ImageEngineId, boolean][]) =>
   new Map<ImageEngineId, ImageEngineAvailability>(entries.map(([id, a]) => [id, { available: a }]));
 
 describe("chooseImageEngine", () => {
-  const engines = [engine("codex", true), engine("gemini", true), engine("openai", true)];
+  const engines = [engine("gemini", true), engine("openai", true)];
 
-  it("auto prefers Codex, then the first key engine", () => {
+  it("auto takes the first available engine in registration order", () => {
     const all = avail([
-      ["codex", true],
       ["gemini", true],
       ["openai", true],
     ]);
-    expect(chooseImageEngine("auto", engines, all)).toMatchObject({ engine: { id: "codex" } });
-    const noCodex = avail([
-      ["codex", false],
+    expect(chooseImageEngine("auto", engines, all)).toMatchObject({ engine: { id: "gemini" } });
+    const noGemini = avail([
       ["gemini", false],
       ["openai", true],
     ]);
-    expect(chooseImageEngine("auto", engines, noCodex)).toMatchObject({ engine: { id: "openai" } });
+    expect(chooseImageEngine("auto", engines, noGemini)).toMatchObject({
+      engine: { id: "openai" },
+    });
     // A keyless engine registered later still wins over key engines.
-    const reordered = [engine("gemini", true), engine("codex", true)];
-    expect(
-      chooseImageEngine(
-        "auto",
-        reordered,
-        avail([
-          ["gemini", true],
-          ["codex", true],
-        ]),
-      ),
-    ).toMatchObject({ engine: { id: "codex" } });
+    const keyless = [engine("gemini", true), engine("openai", true, false)];
+    expect(chooseImageEngine("auto", keyless, all)).toMatchObject({ engine: { id: "openai" } });
   });
 
   it("explicit choices are never swapped for another engine", () => {
@@ -62,7 +53,7 @@ describe("chooseImageEngine", () => {
       engines,
       avail([
         ["gemini", false],
-        ["codex", true],
+        ["openai", true],
       ]),
     );
     expect(res).toMatchObject({ engine: null });
@@ -84,28 +75,27 @@ describe("chooseImageEngine", () => {
 
 describe("ImageEngineRegistry", () => {
   it("only detects the engines it needs", async () => {
-    const codex = engine("codex", false);
-    const gemini = engine("gemini", true);
+    const gemini = engine("gemini", false);
     const openai = engine("openai", true);
-    const registry = new ImageEngineRegistry([codex, gemini, openai]);
-    expect((await registry.pickDefault({ engine: "auto" })).engine?.id).toBe("gemini");
-    expect(codex.detects() + gemini.detects() + openai.detects()).toBe(3);
+    const registry = new ImageEngineRegistry([gemini, openai]);
+    expect((await registry.pickDefault({ engine: "auto" })).engine?.id).toBe("openai");
+    expect(gemini.detects() + openai.detects()).toBe(2);
     expect((await registry.pickDefault({ engine: "openai" })).engine?.id).toBe("openai");
-    expect(codex.detects()).toBe(1);
+    expect(gemini.detects()).toBe(1);
     expect((await registry.pickDefault({ engine: "none" })).engine).toBeNull();
-    expect(codex.detects()).toBe(1);
-    expect([...(await registry.detectAll()).keys()]).toEqual(["codex", "gemini", "openai"]);
-    expect(registry.get("gemini")).toBe(gemini);
+    expect(gemini.detects()).toBe(1);
+    expect([...(await registry.detectAll()).keys()]).toEqual(["gemini", "openai"]);
+    expect(registry.get("openai")).toBe(openai);
   });
 
   it("rejects duplicates and builds the default set", () => {
-    expect(() => new ImageEngineRegistry([engine("codex", true), engine("codex", true)])).toThrow(
+    expect(() => new ImageEngineRegistry([engine("gemini", true), engine("gemini", true)])).toThrow(
       /Duplicate/,
     );
     expect(
       createImageEngineRegistry()
         .list()
         .map((e) => e.id),
-    ).toEqual(["codex", "gemini", "openai"]);
+    ).toEqual(["gemini", "openai"]);
   });
 });

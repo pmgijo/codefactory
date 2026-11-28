@@ -1,5 +1,9 @@
 import { basename } from "node:path";
-import { isCodeFactoryCredentialFile, isProviderLoginFile, isSecretPath } from "@codefactory/providers";
+import {
+  isCodeFactoryCredentialFile,
+  isProviderLoginFile,
+  isSecretPath,
+} from "@codefactory/providers";
 import { forbidden } from "./errors";
 import { safeFileName } from "./github/evidence";
 

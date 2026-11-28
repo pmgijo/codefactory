@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "../src/codex/policy";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Issue #389: `.codefactory/automations/*.md` defines what project automations run (prompt,
@@ -75,7 +75,10 @@ describe("CodeFactory's automation files and vision (#389)", () => {
   });
 
   it("asks at Auto and Supervised, runs at Full, for every provider", () => {
-    for (const path of ["/work/repo/.codefactory/automations/x.md", "/work/repo/.codefactory/VISION.md"]) {
+    for (const path of [
+      "/work/repo/.codefactory/automations/x.md",
+      "/work/repo/.codefactory/VISION.md",
+    ]) {
       const edit: AcpToolState = { toolCallId: "e", kind: "edit", locations: [{ path }] };
       expect(new AcpPolicy("auto", posix).decide(edit).kind, path).toBe("ask");
       expect(new AcpPolicy("full", posix).decide(edit).kind, path).toBe("allow");

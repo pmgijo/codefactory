@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLAUDE_MIN_VERSION, detectClaude } from "../src/claude/detect";
-import { CODEX_MIN_VERSION, detectCodex } from "../src/codex/detect";
 import {
   clearExecutableCache,
   findExecutable,
@@ -157,21 +156,6 @@ describe("detection with an old copy first on PATH", () => {
       `Claude Code 2.0.8 (\`${old}\`) is older than the tested minimum ${CLAUDE_MIN_VERSION}.`,
     );
     expect(status.issues[0]?.fix?.kind).toBe("upgrade");
-  });
-
-  it("codex: the same, with its own minimum", async () => {
-    const old = fakeTool(path.join(dir, "usr-local-bin"), "codex", "codex-cli 0.42.0");
-    const current = fakeTool(path.join(dir, "local-bin"), "codex", "codex-cli 0.170.0");
-    const both = await detectCodex({ locate: opts([path.dirname(old)], [current]) });
-    expect(both).toMatchObject({ version: "0.170.0", executablePath: current, supported: true });
-
-    clearExecutableCache();
-    const only = await detectCodex({ locate: opts([path.dirname(old)]) });
-    expect(only).toMatchObject({ version: "0.42.0", executablePath: old, supported: false });
-    expect(only.loggedIn).toBeNull();
-    expect(only.issues.map((i) => i.code)).toEqual(["version_unsupported"]);
-    expect(only.issues[0]?.message).toContain(`\`${old}\``);
-    expect(only.issues[0]?.message).toContain(CODEX_MIN_VERSION);
   });
 
   it("no copy at all is still 'not installed'", async () => {

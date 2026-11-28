@@ -1,4 +1,10 @@
-import type { FactoryItem, FactoryLoop, GitHubPrRef, MergePath, Project } from "@codefactory/contracts";
+import type {
+  FactoryItem,
+  FactoryLoop,
+  GitHubPrRef,
+  MergePath,
+  Project,
+} from "@codefactory/contracts";
 import { errorMessage, ServiceError } from "../errors";
 import { type FactoryContext, factoryNotice, raiseInbox } from "./context";
 import { followUpsAtMerge } from "./follow-ups";

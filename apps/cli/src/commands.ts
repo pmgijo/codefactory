@@ -24,7 +24,9 @@ import { updateCommand } from "./update-command";
 
 /** What the launcher recorded; a plain workspace run (tests) counts as a source checkout. */
 function launchInfo(home: string): LaunchInfo {
-  const info = (globalThis as Record<string, unknown>).__CODEFACTORY_LAUNCH__ as LaunchInfo | undefined;
+  const info = (globalThis as Record<string, unknown>).__CODEFACTORY_LAUNCH__ as
+    | LaunchInfo
+    | undefined;
   return (
     info ?? {
       binEntry: process.argv[1] ?? "",

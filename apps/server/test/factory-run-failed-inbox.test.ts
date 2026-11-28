@@ -302,7 +302,10 @@ describe("what doesn't settle (#275 review)", () => {
     turnCompletes(builder.id);
     const settled = settler().sweep();
     expect(settled.map((i) => i.id)).toEqual(["inbox:flagged"]);
-    expect(settled[0]?.resolution).toMatchObject({ by: "codefactory", note: "The session ran again" });
+    expect(settled[0]?.resolution).toMatchObject({
+      by: "codefactory",
+      note: "The session ran again",
+    });
     expect(env.inbox.get(stuck.id).status).toBe("open");
   });
 });

@@ -1,4 +1,9 @@
-import type { FactoryTuning, ProviderInfo, ReviewerFallback, SetupCheck } from "@codefactory/contracts";
+import type {
+  FactoryTuning,
+  ProviderInfo,
+  ReviewerFallback,
+  SetupCheck,
+} from "@codefactory/contracts";
 import { type ReactNode, useId } from "react";
 import { Field } from "@/components/automations/form-bits";
 import {

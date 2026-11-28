@@ -68,7 +68,10 @@ export async function startUpdateEnv(): Promise<UpdateEnv> {
     output += c.toString();
   });
   const launchUrl = await new Promise<string>((done, fail) => {
-    const timer = setTimeout(() => fail(new Error(`CodeFactory did not start:\n${output}`)), 90_000);
+    const timer = setTimeout(
+      () => fail(new Error(`CodeFactory did not start:\n${output}`)),
+      90_000,
+    );
     const poll = setInterval(() => {
       const match = /Open: (\S+)/.exec(output);
       if (match) {

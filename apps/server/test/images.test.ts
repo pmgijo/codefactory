@@ -17,10 +17,10 @@ const PNG = Buffer.from(
   "base64",
 );
 
-/** A keyless engine that writes 1x1 PNGs, standing in for Codex. */
+/** A keyless engine that writes 1x1 PNGs, standing in for a real engine. */
 class FakeImageEngine implements ImageEngine {
-  readonly id = "codex" as const;
-  readonly label = "Fake Codex";
+  readonly id = "openai" as const;
+  readonly label = "Fake OpenAI";
   readonly capabilities = { referenceImages: true, exactSize: false, requiresApiKey: false };
   readonly defaultModel = "fake-image";
   readonly requests: ImageGenerateRequest[] = [];
@@ -154,10 +154,10 @@ describe("generate_image and the image settings", () => {
     const engines = ImageEnginesResponse.parse(
       (await h.api("GET", `/images/engines?projectId=${h.projectId}`)).body,
     );
-    expect(engines.active).toEqual({ engine: "codex" });
-    expect(engines.engines[0]).toMatchObject({ id: "codex", available: true });
+    expect(engines.active).toEqual({ engine: "openai" });
+    expect(engines.engines[0]).toMatchObject({ id: "openai", available: true });
     const test = ImageTestResponse.parse((await h.api("POST", "/images/test", {})).body);
-    expect(test).toMatchObject({ ok: true, engine: "codex", model: "fake-image" });
+    expect(test).toMatchObject({ ok: true, engine: "openai", model: "fake-image" });
     expect(test.artifact?.mediaType).toBe("image/png");
   });
 

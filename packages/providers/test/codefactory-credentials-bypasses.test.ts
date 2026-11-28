@@ -1,10 +1,8 @@
-import type { AutonomyLevel } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows } from "../src/codex/policy";
-import { OpenCodePolicy, type PermissionCall } from "../src/opencode/policy";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows } from "./support/risk";
 
 /**
  * Ordinary command syntax that names CodeFactory's own credential files (§11.2, §15) must not slip
@@ -143,10 +141,13 @@ describe("PowerShell path lists", () => {
     }
     // PowerShell on macOS or Linux.
     expect(
-      guarded("Get-Content /home/me/.codefactory/install-token,/home/me/.codefactory/runner/runner.json", {
-        ...posix,
-        shell: "powershell",
-      }),
+      guarded(
+        "Get-Content /home/me/.codefactory/install-token,/home/me/.codefactory/runner/runner.json",
+        {
+          ...posix,
+          shell: "powershell",
+        },
+      ),
     ).toBe(true);
     // An ordinary secrets file in a list asks like one on its own.
     expect(action("Get-Content README.md,.env", { ...win, shell: "powershell" })).toBe("secrets");
@@ -193,7 +194,10 @@ describe("a CodeFactory home with glob characters in its name", () => {
       for (const file of FILES) {
         const target = `${home}${sep}${file.replace("/", sep)}`;
         expect(classifyRead(target, ctx), target).toMatchObject({ risky: true, codefactory: true });
-        expect(classifyWrite(target, ctx), target).toMatchObject({ risky: true, codefactory: true });
+        expect(classifyWrite(target, ctx), target).toMatchObject({
+          risky: true,
+          codefactory: true,
+        });
         expect(assessClaudeTool("Read", { file_path: target }, ctx), target).toMatchObject({
           codefactory: true,
         });
@@ -219,7 +223,10 @@ describe("a CodeFactory home with glob characters in its name", () => {
       ).toMatchObject({ codefactory: true });
       const commands =
         ctx.platform === "win32"
-          ? ["Get-Content $env:CODEFACTORY_HOME\\install-token", `Get-Content '${home}\\install-token'`]
+          ? [
+              "Get-Content $env:CODEFACTORY_HOME\\install-token",
+              `Get-Content '${home}\\install-token'`,
+            ]
           : [
               'cat "$CODEFACTORY_HOME/install-token"',
               `cat '${home}/runner/runner.json'`,
@@ -256,7 +263,11 @@ describe("a CodeFactory home with glob characters in its name", () => {
 
   it("files next to that home stay safe; other files in it ask as the home (#320)", () => {
     const ctx: RiskContext = { ...posix, codefactoryHome: "/tmp/CodeFactory [dev]" };
-    for (const target of ["/tmp/CodeFactory d/install-token", "/tmp/CodeFactory d/x", "install-token"]) {
+    for (const target of [
+      "/tmp/CodeFactory d/install-token",
+      "/tmp/CodeFactory d/x",
+      "install-token",
+    ]) {
       expect(classifyRead(target, ctx), target).toEqual({ risky: false });
     }
     const asHome = { risky: true, codefactory: true, reason: expect.stringMatching(/own home/) };
@@ -270,9 +281,9 @@ describe("a CodeFactory home with glob characters in its name", () => {
     expect(classifyRead("C:\\Users\\me\\CodeFactory d\\settings.json", onWindows)).toEqual({
       risky: false,
     });
-    expect(classifyRead("C:\\Users\\me\\CodeFactory [dev]\\settings.json", onWindows)).toMatchObject(
-      asHome,
-    );
+    expect(
+      classifyRead("C:\\Users\\me\\CodeFactory [dev]\\settings.json", onWindows),
+    ).toMatchObject(asHome);
     expect(
       assessClaudeTool(
         "Glob",
@@ -334,41 +345,6 @@ describe("every level asks, read-only refuses, Codex never auto-approves", () =>
       expect(new ClaudePolicy(level, bracketHome, isPm).denial("Read", bracketRead)).toMatch(
         /off limits/,
       );
-    }
-  });
-
-  it("OpenCode", () => {
-    const shell = (command: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "bash",
-      toolInput: { command },
-    });
-    for (const level of ["supervised", "auto", "full"] as AutonomyLevel[]) {
-      for (const command of posixCommands) {
-        expect(new OpenCodePolicy(level, posix).decide(shell(command)), command).toMatchObject({
-          kind: "ask",
-          action: "secrets",
-        });
-      }
-      for (const command of pwshCommands) {
-        expect(new OpenCodePolicy(level, win).decide(shell(command)), command).toMatchObject({
-          kind: "ask",
-          action: "secrets",
-        });
-      }
-    }
-    for (const p of [
-      new OpenCodePolicy("read_only", posix),
-      new OpenCodePolicy("auto", posix, true),
-    ]) {
-      for (const command of posixCommands) {
-        expect(p.decide(shell(command)), command).toMatchObject({ kind: "deny" });
-      }
-    }
-    for (const p of [new OpenCodePolicy("read_only", win), new OpenCodePolicy("auto", win, true)]) {
-      for (const command of pwshCommands) {
-        expect(p.decide(shell(command)), command).toMatchObject({ kind: "deny" });
-      }
     }
   });
 

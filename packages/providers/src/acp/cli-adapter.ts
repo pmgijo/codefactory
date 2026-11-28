@@ -23,8 +23,8 @@ import { DEFAULT_MODEL_ID } from "../util/model";
 import { modelsOf } from "./config";
 import { classifyAcpError } from "./errors";
 import type { AcpAgentSpec } from "./extensions";
-import type { AcpInitializeResult, AcpSessionSetup } from "./protocol";
 import { startAgent } from "./process";
+import type { AcpInitializeResult, AcpSessionSetup } from "./protocol";
 import { AcpRpcError, METHOD_NOT_FOUND } from "./rpc";
 import { AcpSession } from "./session";
 import { openOrLoad } from "./setup";
@@ -133,7 +133,9 @@ export class AcpCliAdapter implements ProviderAdapter {
       ...this.options.locate,
     });
     if (!lookup.command) {
-      throw new Error(`${this.displayName} is not installed (no \`${this.config.binary}\` on PATH)`);
+      throw new Error(
+        `${this.displayName} is not installed (no \`${this.config.binary}\` on PATH)`,
+      );
     }
     this.found = lookup.command;
     return this.found;
@@ -233,7 +235,6 @@ export class AcpCliAdapter implements ProviderAdapter {
       issues,
     };
   }
-
 
   /**
    * Ask the CLI for its models without a turn: start its ACP server in a scratch folder, open one
@@ -351,4 +352,3 @@ export class AcpCliAdapter implements ProviderAdapter {
     );
   }
 }
-

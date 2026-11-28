@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { levelAllows } from "../src/codex/policy";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 import { gitWrites, toolWrites } from "../src/policy/write-tools";
+import { levelAllows } from "./support/risk";
 
 /**
  * Commands and writes that go through something else: PowerShell without a cmdlet, the commands

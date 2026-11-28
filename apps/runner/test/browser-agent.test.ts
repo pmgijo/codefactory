@@ -45,7 +45,11 @@ describe.skipIf(!hasBrowser)("browser agent primitives", { timeout: 30_000 }, ()
       name: "browser.snapshot",
       sessionId,
     });
-    expect(snap).toMatchObject({ tabId: "t1", title: "CodeFactory browser test", truncated: false });
+    expect(snap).toMatchObject({
+      tabId: "t1",
+      title: "CodeFactory browser test",
+      truncated: false,
+    });
     expect(snap.snapshot).toContain('button "Press me"');
     const name = refOf(snap.snapshot, /textbox "Name"/);
     const greet = refOf(snap.snapshot, /button "Greet"/);

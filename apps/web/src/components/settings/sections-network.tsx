@@ -253,8 +253,8 @@ export function NetworkSettings() {
         {status.trustedOrigins.length === 0 ? (
           <p className="px-4 py-3.5 text-[13px] text-muted-foreground">
             None. Add one with{" "}
-            <code className="font-mono">codefactory network origin add https://&lt;host&gt;</code> on
-            this computer.
+            <code className="font-mono">codefactory network origin add https://&lt;host&gt;</code>{" "}
+            on this computer.
           </p>
         ) : (
           status.trustedOrigins.map((origin) => (

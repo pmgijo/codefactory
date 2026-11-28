@@ -48,7 +48,10 @@ function loadError(mod: string): string | null {
 async function claudeSupport(depsDir: string): Promise<[string, string]> {
   if (claudeSdkSource() === "workspace") return ["ok", `SDK ${CLAUDE_SDK_VERSION} (workspace)`];
   if (!isClaudeSdkInstalled(depsDir)) {
-    return ["--", "not installed yet; installs on first use, or run `codefactory doctor --install`"];
+    return [
+      "--",
+      "not installed yet; installs on first use, or run `codefactory doctor --install`",
+    ];
   }
   try {
     await importClaudeSdkFrom(depsDir);

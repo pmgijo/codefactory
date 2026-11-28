@@ -55,7 +55,11 @@ function refuseRevertStarts() {
 async function mergedThenRed(opts: { issueClosed?: boolean } = {}) {
   s.enable("dark_factory");
   const issue = opts.issueClosed
-    ? env.gh.openIssue({ projectId: env.project.id, title: "Group the list", author: "codefactory" })
+    ? env.gh.openIssue({
+        projectId: env.project.id,
+        title: "Group the list",
+        author: "codefactory",
+      })
     : null;
   const created = s.backlogItem("Group the list", issue?.number);
   await s.tick();
