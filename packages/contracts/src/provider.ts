@@ -90,6 +90,13 @@ export const ProviderCapabilities = z.object({
    * through `SessionOptions.projectDir`. False or absent: `ProviderInfo.models` holds everywhere.
    */
   projectModels: z.boolean().optional(),
+  /**
+   * The provider supports computer use (the §12.2 computer-use tooling: `browser_mouse`,
+   * `browser_select`, `browser_upload`), so a session can let the agent drive the local browser.
+   * False or absent: computer use isn't available on this provider (relevant for remote runners,
+   * where the browser is screencast-only in containers).
+   */
+  computerUse: z.boolean().optional(),
 });
 export type ProviderCapabilities = z.infer<typeof ProviderCapabilities>;
 
