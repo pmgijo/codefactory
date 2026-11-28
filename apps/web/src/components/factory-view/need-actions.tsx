@@ -68,7 +68,7 @@ export function NeedActions({
       {need.kind === "retry_or_dismiss" && (
         <Button
           size="xs"
-          variant="ghost"
+          variant="outline"
           onClick={() => dismiss.mutate()}
           disabled={busy}
           aria-label={`Dismiss ${name}`}

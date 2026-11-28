@@ -218,7 +218,7 @@ function HandoffForm({
         )}
       </div>
       <DialogFooter>
-        <Button variant="ghost" onClick={onDone}>
+        <Button variant="outline" onClick={onDone}>
           Cancel
         </Button>
         <Button onClick={submit} disabled={problem !== null || handoff.isPending}>

@@ -300,7 +300,7 @@ export function HookDialog({
             </Field>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button disabled={!valid} onClick={() => void preview()}>
