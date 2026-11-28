@@ -1,4 +1,5 @@
 import type { Role } from "@codefactory/contracts";
+import { Loader2, RotateCw } from "lucide-react";
 import { ProviderMark } from "@/components/common/bits";
 import { NumberField } from "@/components/common/number-field";
 import { PickerFooterChoice } from "@/components/composer/model-picker/footer";
@@ -6,14 +7,16 @@ import { providerAvailability } from "@/components/composer/model-picker/logic";
 import { ModelPicker } from "@/components/composer/model-picker/model-picker";
 import { KillSwitchButton } from "@/components/factory/kill-switch";
 import { AUTONOMY } from "@/components/thread/autonomy";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useSetupStatus, useSnapshotData } from "@/lib/queries";
+import { useRecheckSetup, useSetupStatus, useSnapshotData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { type ThemePreference, useThemeStore } from "@/stores/theme";
 import { AgentEnvironmentSettings } from "./agent-environment";
 import { CustomModelSettings } from "./custom-models";
 import { ModelVisibilitySettings } from "./model-visibility";
 import { ProviderHistorySettings } from "./provider-history";
+import { useRecheckOnReturn } from "./recheck-on-return";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { TokenSaverSettingsSection } from "./token-saver";
 import { UpdateModeSetting } from "./update-mode";
@@ -151,11 +154,30 @@ export function ProviderSettings() {
   const providers = useSnapshotData((s) => s.runner.providers, []);
   // The same checks as the setup checklist, so the two screens never disagree.
   const checks = useSetupStatus({ staleTime: 60_000 }).data?.checks;
+  // Detection runs again on request, and when the person comes back from signing in elsewhere.
+  const recheck = useRecheckSetup();
+  useRecheckOnReturn(() => recheck.mutate(), recheck.isPending);
   return (
     <>
       <SettingsSection
         title="Installed providers"
         description="Detected on this machine and reused with their own logins."
+        action={
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={recheck.isPending}
+            onClick={() => recheck.mutate()}
+            title={recheck.isError ? `Last check failed: ${recheck.error.message}` : undefined}
+          >
+            {recheck.isPending ? (
+              <Loader2 className="animate-spin" aria-hidden />
+            ) : (
+              <RotateCw aria-hidden />
+            )}
+            {recheck.isPending ? "Checking…" : "Check again"}
+          </Button>
+        }
       >
         {providers.map((p) => {
           const availability = providerAvailability(p.id, checks);
