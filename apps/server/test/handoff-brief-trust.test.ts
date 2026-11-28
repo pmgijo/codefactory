@@ -192,7 +192,7 @@ describe("a hand-off of a session that works on an issue (#248)", () => {
       [user("Fix the crash", "factory"), sent(messageFrom("pm", "Also the logout"))],
       null,
     );
-    expect(text).toBe("Factory: Fix the crash\nPM: Also the logout");
+    expect(text).toBe("Factory: Fix the crash\nAssistant: Also the logout");
   });
 });
 
