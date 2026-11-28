@@ -157,7 +157,7 @@ export function ConflictCard({
             >
               Start anyway
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setForcing(false)}>
+            <Button size="sm" variant="outline" onClick={() => setForcing(false)}>
               Cancel
             </Button>
           </div>

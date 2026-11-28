@@ -29,6 +29,8 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-button-edge: var(--button-edge);
+  --color-secondary-fill: var(--secondary-fill);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -93,6 +95,9 @@
   --destructive: oklch(0.58 0.22 27);
   --border: oklch(0.905 0.006 260);
   --input: oklch(0.89 0.006 260);
+  /* Buttons need to be seen against a page; --border is for quiet dividers. 3:1 or better. */
+  --button-edge: oklch(0.64 0.012 260);
+  --secondary-fill: oklch(0.915 0.006 260);
   --ring: oklch(0.66 0.165 58 / 55%);
 
   --chart-1: oklch(0.66 0.165 58);
@@ -144,6 +149,8 @@
   --destructive: oklch(0.68 0.19 24);
   --border: oklch(1 0 0 / 7.5%);
   --input: oklch(1 0 0 / 11%);
+  --button-edge: oklch(1 0 0 / 34%);
+  --secondary-fill: oklch(0.285 0.011 264);
   --ring: oklch(0.8 0.15 70 / 50%);
 
   --chart-1: oklch(0.8 0.15 70);

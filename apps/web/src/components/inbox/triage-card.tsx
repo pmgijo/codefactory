@@ -123,7 +123,7 @@ export function TriageCard({ item }: { item: InboxItem }) {
             >
               Decline
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDeclining(false)}>
+            <Button size="sm" variant="outline" onClick={() => setDeclining(false)}>
               Cancel
             </Button>
           </div>

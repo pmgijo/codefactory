@@ -84,7 +84,7 @@ export function ResumeImportDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button

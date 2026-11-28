@@ -52,7 +52,7 @@ export function ContextFormPage({
       </div>
       <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background/90 px-4 py-2.5 sm:px-6">
         <p className="mr-auto hidden text-2xs text-muted-foreground sm:block">{note}</p>
-        <Button variant="ghost" asChild>
+        <Button variant="outline" asChild>
           <Link to="/projects/$projectId/context" params={{ projectId }}>
             Cancel
           </Link>

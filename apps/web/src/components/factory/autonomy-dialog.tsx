@@ -255,7 +255,7 @@ function AutonomyForm({
       )}
       <DialogFooter>
         {onDone && (
-          <Button variant="ghost" onClick={onDone}>
+          <Button variant="outline" onClick={onDone}>
             Cancel
           </Button>
         )}

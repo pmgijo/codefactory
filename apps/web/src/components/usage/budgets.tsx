@@ -203,7 +203,7 @@ export function BudgetsPanel() {
             placeholder="Alert %"
           />
           <div className="col-span-2 flex justify-end gap-1 md:col-span-1">
-            <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+            <Button size="sm" variant="outline" onClick={() => setAdding(false)}>
               Cancel
             </Button>
             <Button size="sm" onClick={add} disabled={save.isPending}>

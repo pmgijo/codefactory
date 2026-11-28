@@ -87,7 +87,7 @@ function RunRow({
       </span>
       <span className="flex justify-end">
         {run.status === "queued" ? (
-          <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={onCancel}>
+          <Button size="xs" variant="outline" onClick={onCancel}>
             <X /> Cancel
           </Button>
         ) : run.sessionId ? (

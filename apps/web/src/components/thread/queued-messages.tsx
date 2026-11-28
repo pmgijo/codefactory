@@ -134,7 +134,7 @@ function QueuedRow({
               <Button size="xs" onClick={save} disabled={busy}>
                 Save
               </Button>
-              <Button size="xs" variant="ghost" onClick={() => setDraft(null)}>
+              <Button size="xs" variant="outline" onClick={() => setDraft(null)}>
                 Cancel
               </Button>
             </div>

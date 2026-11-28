@@ -182,7 +182,7 @@ export function SetupPage() {
         )}
 
         <div className="mt-6 flex items-center justify-between">
-          <Button variant="ghost" className="text-muted-foreground" onClick={() => void finish()}>
+          <Button variant="outline" onClick={() => void finish()}>
             Skip setup
           </Button>
           {step < 2 ? (

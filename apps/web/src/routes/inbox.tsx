@@ -39,7 +39,7 @@ function DismissFailedRuns({ items }: { items: InboxItem[] }) {
   return (
     <Button
       size="sm"
-      variant="ghost"
+      variant="outline"
       className="ml-auto h-6 px-2 text-2xs text-muted-foreground"
       onClick={() => dismiss.mutate(notices)}
       disabled={dismiss.isPending}
