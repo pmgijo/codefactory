@@ -26,7 +26,9 @@ export function UnauthorizedScreen() {
             <TerminalSquare className="mt-0.5 size-4 shrink-0 text-primary" />
             <span>
               Run{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">npx codefactory</code>{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+                npx codefactory
+              </code>{" "}
               again. It finds the running server and opens an authenticated tab.
             </span>
           </div>

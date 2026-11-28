@@ -49,10 +49,10 @@ function DismissFailedRuns({ items }: { items: InboxItem[] }) {
   );
 }
 
-/** Placeholder rows while the inbox loads: never a count or "all caught up" before it has. */
+/** Placeholder rows while Needs Attention loads: never a count or "all caught up" before it has. */
 function InboxLoading() {
   return (
-    <div role="status" aria-label="Loading the inbox" aria-busy className="space-y-5">
+    <div role="status" aria-label="Loading Needs Attention" aria-busy className="space-y-5">
       <Skeleton className="h-3 w-28" />
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />
@@ -62,10 +62,17 @@ function InboxLoading() {
 }
 
 /**
- * Inbox (§11.1): everything waiting on you, answerable in place. `focusItemId` (a toast's Open)
+ * Needs Attention (§11.1, the inbox): everything waiting on you, answerable in place. `focusItemId` (a toast's Open)
  * scrolls that item into view and highlights it.
  */
-export function InboxPage({ focusItemId }: { focusItemId?: string }) {
+export function InboxPage({
+  focusItemId,
+  embedded = false,
+}: {
+  focusItemId?: string;
+  /** Drawn as a panel of the Home page: its own slim header, and no menu button. */
+  embedded?: boolean;
+}) {
   const client = useClient();
   // Not `useSnapshotData`: its empty fallback would read as "nothing waiting" until the snapshot
   // arrives (a direct load, a deep link, a slow connection), so loading is told apart (#400).
@@ -126,14 +133,32 @@ export function InboxPage({ focusItemId }: { focusItemId?: string }) {
 
   return (
     <>
-      <PageHeader
-        icon={<Inbox />}
-        title="Inbox"
-        meta={countKnown("all") ? `${counts.all} waiting on you` : "Loading…"}
-        actions={<DismissView items={viewItems} alsoStaying={viewConflicts} />}
-      />
+      {embedded ? (
+        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+          <Inbox className="size-4 text-muted-foreground" />
+          <h2 className="text-[14px] font-medium">Needs Attention</h2>
+          <span className="truncate text-2xs text-muted-foreground">
+            {countKnown("all") ? `${counts.all} waiting on you` : "Loading…"}
+          </span>
+          <div className="ml-auto flex items-center gap-1.5">
+            <DismissView items={viewItems} alsoStaying={viewConflicts} />
+          </div>
+        </header>
+      ) : (
+        <PageHeader
+          icon={<Inbox />}
+          title="Needs Attention"
+          meta={countKnown("all") ? `${counts.all} waiting on you` : "Loading…"}
+          actions={<DismissView items={viewItems} alsoStaying={viewConflicts} />}
+        />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-        <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-6">
+        <div
+          className={cn(
+            "mx-auto w-full px-4 py-5 sm:px-6 sm:py-6",
+            embedded ? "max-w-none" : "max-w-3xl",
+          )}
+        >
           <div className="mb-6 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card/50 p-0.5 text-xs">
             {FILTERS.map((f) => (
               <button

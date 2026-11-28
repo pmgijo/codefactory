@@ -33,8 +33,8 @@ const PAGE = 50;
 const ALL = "all";
 const ROLES: { value: Role; label: string }[] = [
   { value: "agent", label: "Agents" },
-  { value: "pm", label: "PMs" },
-  { value: "orchestrator", label: "Orchestrator" },
+  { value: "pm", label: "Assistants" },
+  { value: "orchestrator", label: "Chief" },
 ];
 
 function Badge({ children }: { children: string }) {

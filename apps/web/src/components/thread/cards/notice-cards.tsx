@@ -53,11 +53,11 @@ const look: Record<NoticeType, { icon: LucideIcon; tone: string; label: string }
   "automation.skipped": { icon: SkipForward, tone: "text-muted-foreground", label: "Skipped" },
   "factory.update": { icon: Factory, tone: "text-primary", label: "Factory" },
   conflict: { icon: Swords, tone: "text-chart-5", label: "Conflict" },
-  "pm.message": { icon: MessageSquare, tone: "text-primary", label: "From the PM" },
+  "pm.message": { icon: MessageSquare, tone: "text-primary", label: "From the Assistant" },
   "orchestrator.message": {
     icon: MessageSquare,
     tone: "text-primary",
-    label: "From the orchestrator",
+    label: "From Chief",
   },
   reminder: { icon: AlarmClock, tone: "text-primary", label: "Wake-up" },
 };

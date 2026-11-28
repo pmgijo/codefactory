@@ -17,7 +17,7 @@ function shortTitle(title: string): string {
 
 /**
  * Who a read-aloud message is from (§11.3), built from the session itself so it is instant and
- * always right: "Orchestrator", "codefactory project manager", "codefactory-website, Improve FAQ".
+ * always right: "Chief", "codefactory assistant", "codefactory-website, Improve FAQ".
  */
 export function speakerName(
   session: { role: Role; title: string | null },
@@ -27,9 +27,9 @@ export function speakerName(
   const title = session.title?.trim() ? shortTitle(session.title) : null;
   switch (session.role) {
     case "orchestrator":
-      return "Orchestrator";
+      return "Chief";
     case "pm":
-      return project ? `${project} project manager` : "Project manager";
+      return project ? `${project} assistant` : "Assistant";
     default:
       if (project && title) return `${project}, ${title}`;
       return project ? `${project} agent` : (title ?? "Agent");

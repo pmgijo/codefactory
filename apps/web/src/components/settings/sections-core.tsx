@@ -66,7 +66,7 @@ export function GeneralSettings() {
       >
         <SettingRow
           label="Pass on pull request feedback"
-          help="In sessions you start, tells the agent when its pull request's checks fail, a reviewer requests changes or it has merge conflicts. Once per commit, up to three times per pull request. The project manager follows up on work it started."
+          help="In sessions you start, tells the agent when its pull request's checks fail, a reviewer requests changes or it has merge conflicts. Once per commit, up to three times per pull request. The Assistant follows up on work it started."
         >
           <Switch
             checked={settings.sessions.prFeedback}
@@ -141,8 +141,8 @@ export function GeneralSettings() {
 }
 
 const roles: { role: Role; label: string; help: string }[] = [
-  { role: "orchestrator", label: "Orchestrator", help: "Your front door across projects." },
-  { role: "pm", label: "Project managers", help: "Triage, planning and follow-up per project." },
+  { role: "orchestrator", label: "Chief", help: "Your front door across projects." },
+  { role: "pm", label: "Assistants", help: "Triage, planning and follow-up per project." },
   { role: "agent", label: "Agent sessions", help: "Default for new coding sessions." },
 ];
 
@@ -188,7 +188,7 @@ export function ProviderSettings() {
       </SettingsSection>
       <SettingsSection
         title="Defaults per role"
-        description="Each role can run on any provider. Changing the provider of the orchestrator or of project managers starts a fresh conversation for them on their next message."
+        description="Each role can run on any provider. Changing the provider of Chief or of the Assistants starts a fresh conversation for them on their next message."
       >
         {roles.map(({ role, label, help }) => {
           const current = settings.providers[role];
@@ -226,7 +226,7 @@ export function ProviderSettings() {
         })}
         <SettingRow
           label="Switch provider automatically when a limit is hit"
-          help="When the orchestrator's or a project manager's provider reaches its usage limit, CodeFactory moves them to another ready provider, sends your message again and says so in their chat and the inbox. They move back once the limit has reset. Off: the turn fails and waits for you."
+          help="When Chief's or an Assistant's provider reaches its usage limit, CodeFactory moves them to another ready provider, sends your message again and says so in their chat and Needs Attention. They move back once the limit has reset. Off: the turn fails and waits for you."
         >
           <Switch
             checked={settings.providers.autoSwitchOnLimit}
@@ -280,7 +280,7 @@ export function AutonomySettings() {
       </div>
       <SettingRow
         label="Risky actions"
-        help="Writes outside the worktree, force pushes, deleting branches, global installs, unlisted network hosts and secrets access always go to your inbox in Auto."
+        help="Writes outside the worktree, force pushes, deleting branches, global installs, unlisted network hosts and secrets access always go to Needs Attention in Auto."
       >
         <span className="text-2xs text-muted-foreground">Always ask</span>
       </SettingRow>
@@ -294,7 +294,7 @@ export function UtilitySettings() {
   const jobs = [
     ["followups", "Follow-up suggestions", "When the agent didn't suggest any itself."],
     ["sessionTitles", "Session titles", "Short titles from the first message."],
-    ["noticeSummaries", "Notice summaries", "One-line summaries in PM wake-ups."],
+    ["noticeSummaries", "Notice summaries", "One-line summaries in Assistant wake-ups."],
     [
       "handoffSummaries",
       "Handoff summaries",

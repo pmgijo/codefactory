@@ -190,13 +190,13 @@ describe("notice cards", () => {
       projectId: null,
       target: "pm",
       sessionId: "orch1",
-      title: "Message from the orchestrator",
+      title: "Message from Chief",
       createdAt: ts,
       deliveredAt: ts,
       data: { fromSessionId: "orch1", text: "Please add a changelog entry" },
     };
     renderWithClient(<NoticeBatchCard notices={[held]} />, undefined, { withRouter: true });
-    expect(await screen.findByText("From the orchestrator")).toBeTruthy();
+    expect(await screen.findByText("From Chief")).toBeTruthy();
     expect(screen.getByText("Please add a changelog entry")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Session/ }).getAttribute("href")).toBe(
       "/sessions/orch1",

@@ -72,12 +72,12 @@ describe("inbox focus from a toast", () => {
       listConflicts: async () => fixtureConflicts,
     });
     renderWithClient(<InboxPage focusItemId="cf-audit" />, client, { withRouter: true });
-    await screen.findByRole("status", { name: "Loading the inbox" });
+    await screen.findByRole("status", { name: "Loading Needs Attention" });
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     await frame();
-    expect(screen.getByRole("status", { name: "Loading the inbox" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading Needs Attention" })).toBeTruthy();
     expect(scrolledTo()).toEqual([]);
 
     await act(async () => release(snapshot));

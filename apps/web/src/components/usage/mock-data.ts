@@ -84,8 +84,8 @@ export function mockReport(q: UsageQuery): UsageReport {
     ]),
     role: series(dayList, [
       { key: "agent", label: "Agent", weight: 0.82 },
-      { key: "pm", label: "Project manager", weight: 0.12 },
-      { key: "orchestrator", label: "Orchestrator", weight: 0.06 },
+      { key: "pm", label: "Assistant", weight: 0.12 },
+      { key: "orchestrator", label: "Chief", weight: 0.06 },
     ]),
     source: series(dayList, [
       { key: "user", label: "You", weight: 0.7 },

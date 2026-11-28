@@ -9,7 +9,7 @@ import { useArchivedSessions } from "@/lib/archived-sessions";
 import { ageShort, statusLabel } from "@/lib/format";
 import { useSessionActions } from "@/lib/session-actions";
 
-const startedBy = { user: "You", orchestrator: "Orchestrator", pm: "PM", automation: "Automation" };
+const startedBy = { user: "You", orchestrator: "Chief", pm: "Assistant", automation: "Automation" };
 
 /** Unarchive from the list; sits above the row's stretched link. */
 function UnarchiveButton({ session }: { session: Session }) {

@@ -1,4 +1,9 @@
-import { type FactoryStatus, isFactoryMode, type Session, type Snapshot } from "@codefactory/contracts";
+import {
+  type FactoryStatus,
+  isFactoryMode,
+  type Session,
+  type Snapshot,
+} from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { Bot, Factory, MessageSquare } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
@@ -244,7 +249,7 @@ export function FactoryViewPage({ projectId }: { projectId: string }) {
           {chatColumn && chatOpen && !scene && (
             <aside
               className="flex w-[340px] shrink-0 flex-col border-l border-border bg-surface/40 2xl:w-[400px]"
-              aria-label="Project manager chat"
+              aria-label="Assistant chat"
             >
               <QuickChat projectId={projectId} onCollapse={() => setChatOpen(false)} />
             </aside>
@@ -256,7 +261,7 @@ export function FactoryViewPage({ projectId }: { projectId: string }) {
                 scene ? setSceneOverlay(true) : chatColumn ? setChatOpen(true) : setChatSheet(true)
               }
               className="flex w-10 shrink-0 flex-col items-center gap-2 border-l border-border py-3 text-2xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              aria-label="Show the PM chat"
+              aria-label="Show the Assistant chat"
               data-testid="factory-view-chat-show"
             >
               <Bot className="size-4 text-primary" aria-hidden />

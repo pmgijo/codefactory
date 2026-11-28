@@ -84,7 +84,7 @@ export function QuickChat({
         }
       >
         <Bot className="size-4 text-primary" aria-hidden />
-        <h2 className="text-[13px] font-medium">Project manager</h2>
+        <h2 className="text-[13px] font-medium">Assistant</h2>
         {session && (
           <span className="text-3xs text-muted-foreground">
             {session.status === "running" ? "answering…" : null}
@@ -112,8 +112,8 @@ export function QuickChat({
       ) : (
         <>
           <p className="flex-1 p-3 text-2xs text-muted-foreground">
-            Ask the PM what the factory is doing, or to let an issue in. Your first message starts
-            it.
+            Ask the Assistant what the factory is doing, or to let an issue in. Your first message
+            starts it.
           </p>
           <StartComposer kind="pm" projectId={projectId} />
         </>
