@@ -382,6 +382,7 @@ describe("PM tools and untrusted issues in turns the user didn't start (#137)", 
 
     // The user's turn ran last: the PM carries their authority.
     const asked = "What is the project status?";
+    await pmSettled();
     await h.api("POST", `/orchestration/projects/${GH}/pm/messages`, { input: { text: asked } });
     await pmTurnDone(asked);
     expect(userLedAfterRestart()).toBe(true);

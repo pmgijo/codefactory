@@ -1,6 +1,6 @@
 /**
  * Runner process entry. Started detached by the server:
- *   node main.js --home <dir> [--fake] [--no-builtin] [--replay <fixture.json>] [--mcp-upstream <url>]
+ *   node main.js --home <dir> [--fake] [--fake-delay-ms <n>] [--no-builtin] [--replay <fixture.json>] [--mcp-upstream <url>]
  *     [--backend <local|docker|upstash-box>]
  */
 import { parseArgs } from "node:util";
@@ -11,6 +11,8 @@ const { values } = parseArgs({
   options: {
     home: { type: "string" },
     fake: { type: "boolean", default: false },
+    /** Delay between the Fake provider's streamed events in ms (tests pass 0). */
+    "fake-delay-ms": { type: "string" },
     /** Skip the real Claude Code / Codex adapters (tests that only use Fake or Replay). */
     "no-builtin": { type: "boolean", default: false },
     /** Serve a recorded fixture as the `replay` provider (repeatable). */
@@ -33,6 +35,13 @@ if (!backend.success) {
   process.exit(2);
 }
 
+const fakeDelayMs =
+  values["fake-delay-ms"] === undefined ? undefined : Number(values["fake-delay-ms"]);
+if (fakeDelayMs !== undefined && !(Number.isInteger(fakeDelayMs) && fakeDelayMs >= 0)) {
+  console.error(`codefactory runner: --fake-delay-ms must be a whole number of ms`);
+  process.exit(2);
+}
+
 const log = (m: string) => console.log(`[${new Date().toISOString()}] ${m}`);
 
 try {
@@ -40,6 +49,7 @@ try {
     home,
     backend: backend.data,
     enableFakeProvider: values.fake,
+    fakeDelayMs,
     builtinProviders: !values["no-builtin"],
     replayFixtures: values.replay,
     mcpUpstreamUrl: values["mcp-upstream"],
