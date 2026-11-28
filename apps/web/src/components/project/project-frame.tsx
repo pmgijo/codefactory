@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AutonomyModeButton } from "@/components/factory/autonomy-dialog";
 import { QuickChat } from "@/components/factory-view/quick-chat";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
+import { ResizeHandle } from "@/components/shell/resize-handle";
 import { ProjectTile } from "@/components/shell/sidebar/project-group";
 import { Button } from "@/components/ui/button";
 import { useAutomations } from "@/lib/automations";
@@ -13,7 +14,7 @@ import { useProject, useSnapshotData } from "@/lib/queries";
 import { activeSessions } from "@/lib/session-filter";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
-import { useLayoutStore } from "@/stores/layout";
+import { CHIEF, useLayoutStore } from "@/stores/layout";
 import { type ProjectSection, ProjectTabs } from "./project-tabs";
 
 /**
@@ -39,6 +40,8 @@ export function ProjectFrame({
   const viewport = useViewport();
   const assistantOpen = useLayoutStore((s) => s.assistantOpen);
   const toggleAssistant = useLayoutStore((s) => s.toggleAssistant);
+  const dockWidth = useLayoutStore((s) => s.chiefWidth);
+  const setDockWidth = useLayoutStore((s) => s.setChiefWidth);
   const sessions = useSnapshotData((s) => activeSessions(s.sessions, projectId).length, 0);
   const automations = useAutomations(projectId).data?.automations;
   const toReview = useContextDrafts(projectId).data?.drafts.length ?? 0;
@@ -100,13 +103,23 @@ export function ProjectFrame({
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
         {docked && (
-          <aside
-            aria-label="Assistant"
-            className="flex w-96 shrink-0 flex-col border-l border-border bg-panel"
-            data-testid="project-assistant-dock"
-          >
-            <QuickChat projectId={projectId} onCollapse={() => toggleAssistant(false)} />
-          </aside>
+          <>
+            <ResizeHandle
+              label="Resize Assistant"
+              value={dockWidth}
+              direction={-1}
+              onResize={setDockWidth}
+              onReset={() => setDockWidth(CHIEF.default)}
+            />
+            <aside
+              aria-label="Assistant"
+              style={{ width: dockWidth }}
+              className="flex shrink-0 flex-col bg-panel"
+              data-testid="project-assistant-dock"
+            >
+              <QuickChat projectId={projectId} onCollapse={() => toggleAssistant(false)} />
+            </aside>
+          </>
         )}
       </div>
     </>
