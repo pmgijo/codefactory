@@ -57,8 +57,9 @@ jobs:
     name: Build, test and install
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # About 4 minutes: fail a hang in minutes instead of waiting for GitHub.
-    timeout-minutes: 15
+    # The full suite takes about 14 minutes on ubuntu-latest: fail a hang in minutes instead of
+    # waiting for GitHub.
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
