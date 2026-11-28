@@ -64,7 +64,7 @@ export async function admit(
   if (item.stage !== "ignored") {
     throw conflict(`Item ${item.id} is ${item.stage}, not ignored`, "not_ignored");
   }
-  const who = by === "user" ? "you" : "the PM";
+  const who = by === "user" ? "you" : "the Assistant";
   const classification = req.type
     ? chosen(ctx, req.type, by, `Type chosen by ${who} when letting it in`)
     : null;
@@ -97,7 +97,7 @@ export async function setType(
   if (item.trust === "untrusted") {
     throw conflict("Let the issue in first", "untrusted");
   }
-  const who = by === "user" ? "you" : "the PM";
+  const who = by === "user" ? "you" : "the Assistant";
   const classification = chosen(ctx, req.type, by, req.reason ?? `Set by ${who}`);
   const updated = ctx.store.updateItem(item.id, (i) => ({
     ...i,
@@ -143,7 +143,7 @@ export function retry(
         "no_open_pr",
       );
     }
-    const who = by === "user" ? "you" : "the PM";
+    const who = by === "user" ? "you" : "the Assistant";
     return resumeReview(ctx, item, pr, {
       note: `Retried by ${who}: #${pr.number} goes back to a fresh review`,
       retry: true,
@@ -203,7 +203,7 @@ export function dismiss(
       "pr_open",
     );
   }
-  const who = by === "user" ? "you" : "the PM";
+  const who = by === "user" ? "you" : "the Assistant";
   const why = item.reason ? ` (it had stopped: ${item.reason})` : "";
   const dismissed = ctx.store.updateItem(item.id, (i) => ({
     ...i,

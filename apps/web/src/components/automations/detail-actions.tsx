@@ -19,7 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useClient } from "@/lib/api";
 import { automationKeys } from "@/lib/automations";
 
-/** "From file", "Created by the PM" and "Imported" badges of an automation. */
+/** "From file", "Created by the Assistant" and "Imported" badges of an automation. */
 export function OriginBadges({ item }: { item: AutomationListItem }) {
   const by = item.automation.createdBy;
   return (
@@ -41,7 +41,7 @@ export function OriginBadges({ item }: { item: AutomationListItem }) {
       )}
       {by === "pm" && (
         <span className="flex items-center gap-1 rounded bg-primary/10 px-1.5 py-px text-3xs text-primary">
-          <Bot className="size-3" /> Created by the PM
+          <Bot className="size-3" /> Created by the Assistant
         </span>
       )}
       {by === "import" && (

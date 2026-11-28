@@ -150,8 +150,8 @@ export class PmAsks {
           const text =
             this.finalMessage(w.pmSessionId, event.turnId) ??
             (e.type === "agent.turn.completed"
-              ? "(The PM finished without a reply.)"
-              : "(The PM's turn ended before it replied.)");
+              ? "(The Assistant finished without a reply.)"
+              : "(The Assistant's turn ended before it replied.)");
           this.finish(w, text);
         }
       }
@@ -198,7 +198,8 @@ export class PmAsks {
     }
     const untracked = [...askIds].filter((id) => !this.waiters.has(id) && !this.settled.has(id));
     if (untracked.length === 0) return;
-    const text = this.finalMessage(sessionId, turnId) ?? "(The PM finished without a reply.)";
+    const text =
+      this.finalMessage(sessionId, turnId) ?? "(The Assistant finished without a reply.)";
     for (const askId of untracked) {
       this.settle(askId);
       setImmediate(() => this.deps.onLateReply({ askId, projectId, pmSessionId: sessionId, text }));

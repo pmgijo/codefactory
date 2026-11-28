@@ -244,7 +244,7 @@ export function renderOverviewDigest(
     );
   }
   if (o.pmMessages.length) {
-    lines.push("Informational PM messages:");
+    lines.push("Informational Assistant messages:");
     for (const m of o.pmMessages) lines.push(`- ${m.projectId ?? "?"}: ${quote(m.text, 300)}`);
   }
   return block(
