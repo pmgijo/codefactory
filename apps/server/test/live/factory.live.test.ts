@@ -57,7 +57,9 @@ describe.skipIf(!LIVE)("live factory", () => {
   // Reuse a leftover sandbox (`CODEFACTORY_LIVE_FACTORY_REPO=codefactory-factory-sandbox-xxxxxx`).
   const reuse = process.env.CODEFACTORY_LIVE_FACTORY_REPO;
   if (reuse && !/^codefactory-factory-sandbox-[a-z0-9]+$/.test(reuse)) {
-    throw new Error("CODEFACTORY_LIVE_FACTORY_REPO must name a codefactory-factory-sandbox-* repository");
+    throw new Error(
+      "CODEFACTORY_LIVE_FACTORY_REPO must name a codefactory-factory-sandbox-* repository",
+    );
   }
   const name = reuse ?? `codefactory-factory-sandbox-${randomBytes(3).toString("hex")}`;
   let owner = "";

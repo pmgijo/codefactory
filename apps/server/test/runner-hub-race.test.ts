@@ -4,7 +4,11 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
-import { CODEFACTORY_VERSION, RUNNER_PROTOCOL_VERSION, type RunnerLock } from "@codefactory/contracts";
+import {
+  CODEFACTORY_VERSION,
+  RUNNER_PROTOCOL_VERSION,
+  type RunnerLock,
+} from "@codefactory/contracts";
 import { type RunningRunner, startRunner } from "@codefactory/runner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";

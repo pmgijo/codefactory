@@ -1,4 +1,8 @@
-import type { FactoryDrainStatus, KillSwitchMode, KillSwitchResponse } from "@codefactory/contracts";
+import type {
+  FactoryDrainStatus,
+  KillSwitchMode,
+  KillSwitchResponse,
+} from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Play, Power } from "lucide-react";
 import { type ReactNode, useState } from "react";

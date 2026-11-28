@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { commandRisk, levelAllows, patchRisk } from "./support/risk";
 import type { RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows, patchRisk } from "./support/risk";
 
 /**
  * Ordinary work in the session's own worktree asks at neither Full nor Auto, through every

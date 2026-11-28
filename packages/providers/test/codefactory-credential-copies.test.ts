@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows } from "./support/risk";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
 import { wildcardMatchesNumbered } from "../src/policy/wildcard";
+import { commandRisk, levelAllows } from "./support/risk";
 
 /**
  * Before CodeFactory resets a damaged `remote-access.json` it keeps a copy next to it,
@@ -222,7 +222,6 @@ describe("copies of CodeFactory's credential files: every level", () => {
       levelAllows("full", classifyRead("/home/me/project/remote-access.json.invalid-1", posix)),
     ).toBe(true);
   });
-
 });
 
 describe("wildcardMatchesNumbered", () => {

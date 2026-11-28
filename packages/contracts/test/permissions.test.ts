@@ -57,7 +57,10 @@ describe("permission levels (§11.2)", () => {
   it("round-trips the session's own artifacts folder, and leaves it out by default", () => {
     const base = { sessionId: "s1", role: "agent", cwd: "/repo", autonomy: "auto" } as const;
     expect(SessionOptions.parse(base).artifactsDir).toBeUndefined();
-    const opts = SessionOptions.parse({ ...base, artifactsDir: "/home/me/.codefactory/artifacts/s1" });
+    const opts = SessionOptions.parse({
+      ...base,
+      artifactsDir: "/home/me/.codefactory/artifacts/s1",
+    });
     expect(SessionOptions.parse(JSON.parse(JSON.stringify(opts)))).toEqual(opts);
     expect(opts.artifactsDir).toBe("/home/me/.codefactory/artifacts/s1");
     expect(SessionOptions.safeParse({ ...base, artifactsDir: "" }).success).toBe(false);

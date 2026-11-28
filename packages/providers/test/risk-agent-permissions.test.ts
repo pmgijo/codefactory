@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "./support/risk";
 import { classifyCommand, classifyWrite, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Issue #232: Cursor and Gemini CLI run what their own allow-lists permit without asking, so

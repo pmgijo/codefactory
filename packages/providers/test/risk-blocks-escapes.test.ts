@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 import { parseShell } from "../src/policy/shell";
+import { levelAllows } from "./support/risk";
 
 /**
  * Commands inside script blocks and function bodies are classified like the commands around them,

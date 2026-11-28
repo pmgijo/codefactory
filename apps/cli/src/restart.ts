@@ -1,6 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { HealthResponse } from "@codefactory/contracts";
-import { applyRollback, cliEntry, type RunningServer, writeUpdateResult } from "@codefactory/server";
+import {
+  applyRollback,
+  cliEntry,
+  type RunningServer,
+  writeUpdateResult,
+} from "@codefactory/server";
 import type { LaunchInfo } from "./launcher";
 
 /** How long the new version has to answer `/api/health` before we stop watching it. */
@@ -64,7 +69,10 @@ export async function handOver(opts: {
   console.error(`${error}; going back to ${opts.fromVersion}.`);
   applyRollback(home, opts.launch.binVersion);
   writeUpdateResult(home, { from: opts.fromVersion, to: expected, ok: false, error });
-  child = start(opts.selfEntry, args, { CODEFACTORY_NO_SWITCH: "1", CODEFACTORY_LAUNCHED_BY: launchedBy });
+  child = start(opts.selfEntry, args, {
+    CODEFACTORY_NO_SWITCH: "1",
+    CODEFACTORY_LAUNCHED_BY: launchedBy,
+  });
   return exitCode(child);
 }
 

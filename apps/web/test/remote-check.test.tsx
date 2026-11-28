@@ -1,4 +1,9 @@
-import type { EventEnvelope, Project, RefreshProjectResponse, Snapshot } from "@codefactory/contracts";
+import type {
+  EventEnvelope,
+  Project,
+  RefreshProjectResponse,
+  Snapshot,
+} from "@codefactory/contracts";
 import type { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";

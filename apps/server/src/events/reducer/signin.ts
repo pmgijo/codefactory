@@ -1,4 +1,9 @@
-import { type ErrorInfo, type InboxItem, inboxAttempts, type Session } from "@codefactory/contracts";
+import {
+  type ErrorInfo,
+  type InboxItem,
+  inboxAttempts,
+  type Session,
+} from "@codefactory/contracts";
 import { isFactorySession } from "../../services/factory/starter";
 import { providerLoginCommand } from "../../services/setup/tool-lookup";
 import type { Draft } from "./draft";

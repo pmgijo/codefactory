@@ -1,8 +1,8 @@
 import type { SetupToolId } from "@codefactory/contracts";
 import { CLAUDE_MIN_VERSION, isElectronRuntime } from "@codefactory/providers";
 import { detectBrowser } from "./browsers";
-import { base, type CheckEnv, type CheckResult, installFix, MIN_NODE_MAJOR } from "./check-base";
 import { checkCline, checkCopilot } from "./check-acp-cli";
+import { base, type CheckEnv, type CheckResult, installFix, MIN_NODE_MAJOR } from "./check-base";
 import {
   expiresWithin,
   parseClaudeAuth,

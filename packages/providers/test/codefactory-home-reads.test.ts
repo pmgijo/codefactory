@@ -154,7 +154,11 @@ describe("CodeFactory's whole home: the classifier (#320)", () => {
       expect(classifyCommand(cmd, posix), cmd).toEqual({ risky: false });
     }
     expect(
-      assessClaudeTool("Read", { file_path: "/home/me/.codefactory/wt/repo/abc123/src/a.ts" }, posix),
+      assessClaudeTool(
+        "Read",
+        { file_path: "/home/me/.codefactory/wt/repo/abc123/src/a.ts" },
+        posix,
+      ),
     ).toEqual({ risky: false });
     expect(
       assessClaudeTool(
@@ -180,11 +184,15 @@ describe("CodeFactory's whole home: the classifier (#320)", () => {
       expect(guarded(cmd, posix), cmd).toBe(true);
     }
     expect(
-      assessClaudeTool("Read", { file_path: "/home/me/.codefactory/wt/repo/zzz999/src/a.ts" }, posix),
+      assessClaudeTool(
+        "Read",
+        { file_path: "/home/me/.codefactory/wt/repo/zzz999/src/a.ts" },
+        posix,
+      ),
     ).toMatchObject({ codefactory: true });
-    expect(guarded("Get-Content C:\\Users\\me\\.codefactory\\wt\\repo\\zzz999\\src\\a.ts", win)).toBe(
-      true,
-    );
+    expect(
+      guarded("Get-Content C:\\Users\\me\\.codefactory\\wt\\repo\\zzz999\\src\\a.ts", win),
+    ).toBe(true);
   });
 
   it("leaves the rest of the machine alone", () => {
@@ -204,7 +212,10 @@ describe("CodeFactory's whole home: every level (#320)", () => {
       for (const command of POSIX_READS) {
         expect(p.gate("Bash", { command }), `${level}: ${command}`).toMatchObject({ ask: true });
       }
-      expect(p.gate("Read", { file_path: "/home/me/.codefactory/codefactory.db" }), level).toMatchObject({
+      expect(
+        p.gate("Read", { file_path: "/home/me/.codefactory/codefactory.db" }),
+        level,
+      ).toMatchObject({
         ask: true,
       });
       expect(p.gate("Bash", { command: "cat src/a.ts" }), level).toMatchObject({ ask: false });
@@ -214,9 +225,9 @@ describe("CodeFactory's whole home: every level (#320)", () => {
       ).toMatchObject({ ask: true });
     }
     const readOnly = new ClaudePolicy("read_only", posix);
-    expect(readOnly.denial("Bash", { command: "sqlite3 ~/.codefactory/codefactory.db .tables" })).toMatch(
-      /off limits/,
-    );
+    expect(
+      readOnly.denial("Bash", { command: "sqlite3 ~/.codefactory/codefactory.db .tables" }),
+    ).toMatch(/off limits/);
     expect(readOnly.denial("Read", { file_path: "src/a.ts" })).toBeUndefined();
   });
 });

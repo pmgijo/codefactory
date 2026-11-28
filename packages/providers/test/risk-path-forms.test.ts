@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "./support/risk";
 import { fromDevicePath } from "../src/policy/device-paths";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Path forms that name another place than they seem to (#663 review): Windows device paths

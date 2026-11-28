@@ -88,7 +88,10 @@ function mockAgentConfig(world: MockWorld): AgentConfigApi {
       const hadFile = content(l) !== "";
       world.files.set(key(l), next);
       return delay(
-        { file: read(l), backupPath: hadFile ? `~/.codefactory/backups/agent-config/${l.path}` : null },
+        {
+          file: read(l),
+          backupPath: hadFile ? `~/.codefactory/backups/agent-config/${l.path}` : null,
+        },
         200,
       );
     },
@@ -104,13 +107,21 @@ function mockAgentConfig(world: MockWorld): AgentConfigApi {
         (s) => !(s.provider === t.provider && s.scope === t.scope && s.name === t.name),
       );
       servers.push({ ...t, spec, file: "mock", projectId: t.projectId ?? null });
-      return delay({ file: "mock", backupPath: "~/.codefactory/backups/agent-config/mock", servers });
+      return delay({
+        file: "mock",
+        backupPath: "~/.codefactory/backups/agent-config/mock",
+        servers,
+      });
     },
     removeMcp: (t) => {
       servers = servers.filter(
         (s) => !(s.provider === t.provider && s.scope === t.scope && s.name === t.name),
       );
-      return delay({ file: "mock", backupPath: "~/.codefactory/backups/agent-config/mock", servers });
+      return delay({
+        file: "mock",
+        backupPath: "~/.codefactory/backups/agent-config/mock",
+        servers,
+      });
     },
     diffMcp: (req) => {
       const before = servers.find((s) => s.name === req.name && s.provider === req.provider);
@@ -294,7 +305,10 @@ function mockSecrets(): SecretsApi {
   };
 }
 
-type FeatureApis = Pick<CodeFactoryClient, "browser" | "agentConfig" | "images" | "voice" | "secrets">;
+type FeatureApis = Pick<
+  CodeFactoryClient,
+  "browser" | "agentConfig" | "images" | "voice" | "secrets"
+>;
 
 /** Browser, agent configuration, images, voice and secrets for the mock client. */
 export function mockFeatureApis(world: MockWorld): FeatureApis {

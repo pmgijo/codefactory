@@ -30,7 +30,9 @@ type HookFns = Record<string, () => unknown>;
 const hook = <K extends keyof Hooks>(app: ElectronApplication, name: K) =>
   app.evaluate(
     (_e, n: string) =>
-      (globalThis as unknown as { __codefactoryDesktopTest: HookFns }).__codefactoryDesktopTest[n]?.(),
+      (globalThis as unknown as { __codefactoryDesktopTest: HookFns }).__codefactoryDesktopTest[
+        n
+      ]?.(),
     name as string,
   ) as Promise<Awaited<ReturnType<Hooks[K]>>>;
 

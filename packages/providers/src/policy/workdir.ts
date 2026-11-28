@@ -119,7 +119,10 @@ export function unknownWorkdirRisk(
   ctx: WorkdirContext,
 ): RiskAssessment {
   if (onlyReads(commands, ctx)) return SAFE;
-  return risky("outside_worktree", "Types into a running command, in a folder CodeFactory can't tell");
+  return risky(
+    "outside_worktree",
+    "Types into a running command, in a folder CodeFactory can't tell",
+  );
 }
 
 /** True when every command line given only reads (`./read-only`), and at least one is given. */

@@ -10,7 +10,12 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
-import type { FileContent, FileReadQuery, FileRoot, FileWriteRequest } from "@codefactory/contracts";
+import type {
+  FileContent,
+  FileReadQuery,
+  FileRoot,
+  FileWriteRequest,
+} from "@codefactory/contracts";
 import { badRequest, conflict, forbidden, ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
 import { resolveInside } from "./path-guard";

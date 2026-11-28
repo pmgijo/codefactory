@@ -45,7 +45,9 @@ export function httpUpdatesApi(http: Fetcher, origin: string): UpdatesApi {
 /** The mock client is always up to date and running from source. */
 export function mockUpdatesApi(): UpdatesApi {
   const unavailable = () =>
-    Promise.reject(new Error("You're running CodeFactory from source: pull and rebuild to update."));
+    Promise.reject(
+      new Error("You're running CodeFactory from source: pull and rebuild to update."),
+    );
   return {
     install: unavailable,
     restart: unavailable,

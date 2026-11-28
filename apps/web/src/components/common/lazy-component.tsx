@@ -67,7 +67,9 @@ export function ReloadPrompt() {
       role="alert"
       className="flex h-full min-h-0 flex-col items-center justify-center gap-2 p-4 text-center text-xs text-muted-foreground"
     >
-      <p>This part of CodeFactory didn't load. CodeFactory may have been updated since you opened it.</p>
+      <p>
+        This part of CodeFactory didn't load. CodeFactory may have been updated since you opened it.
+      </p>
       <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
         <RefreshCw /> Reload
       </Button>

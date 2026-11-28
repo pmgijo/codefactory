@@ -213,7 +213,9 @@ describe("checks are frozen when the session is created (#371)", () => {
 
 describe("the loop's words", () => {
   it("counts rounds from the loop's own messages, and only others start the count again", () => {
-    expect(roundAfter({ ...user("x"), from: "codefactory", checksRound: 2 }, "codefactory")).toBe(2);
+    expect(roundAfter({ ...user("x"), from: "codefactory", checksRound: 2 }, "codefactory")).toBe(
+      2,
+    );
     // CodeFactory's other messages (auto-retry's and recovery's "continue") keep the count.
     expect(roundAfter({ ...user("continue"), from: "codefactory" }, "codefactory")).toBeUndefined();
     expect(roundAfter(user("continue"), "codefactory")).toBeUndefined();

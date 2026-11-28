@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows } from "./support/risk";
 import { asksAtEveryLevel } from "../src/policy/assessment";
 import { isSecretPath } from "../src/policy/paths";
 import { classifyCommand, classifyRead, type RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows } from "./support/risk";
 
 /**
  * #283: the agent CLIs' own logins (OAuth refresh tokens, API keys) are plain files in the

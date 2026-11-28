@@ -109,11 +109,15 @@ async function viaServer(port: number, token: string, rollback: boolean): Promis
       return 1;
     }
     if (status.state === "restarting") {
-      console.log(`CodeFactory is restarting as ${status.target}; the browser reconnects on its own.`);
+      console.log(
+        `CodeFactory is restarting as ${status.target}; the browser reconnects on its own.`,
+      );
       return 0;
     }
     if (status.state === "installed" && !status.canRestart) {
-      console.log(`CodeFactory ${status.target} is installed. Restart it: ${status.restartCommand}`);
+      console.log(
+        `CodeFactory ${status.target} is installed. Restart it: ${status.restartCommand}`,
+      );
       return 0;
     }
     await new Promise((r) => setTimeout(r, 500));

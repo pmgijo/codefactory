@@ -1,4 +1,10 @@
-import type { FactoryItem, FactoryTuning, ModelInfo, Project, Session } from "@codefactory/contracts";
+import type {
+  FactoryItem,
+  FactoryTuning,
+  ModelInfo,
+  Project,
+  Session,
+} from "@codefactory/contracts";
 import { earliestUntil, untilText } from "./availability";
 import type { FactoryContext } from "./context";
 

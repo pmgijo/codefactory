@@ -200,7 +200,13 @@ export const pmStorefrontTranscript = buildTranscript(
           "info",
           "wake",
         ),
-        mcp("pm-t1", "codefactory", "triage_issue", "Triage #151", "ready · labels: enhancement, ui"),
+        mcp(
+          "pm-t1",
+          "codefactory",
+          "triage_issue",
+          "Triage #151",
+          "ready · labels: enhancement, ui",
+        ),
         mcp("pm-t2", "codefactory", "ask_user", "Ask the user about #151", "Inbox item created"),
         assistant(
           "pm-a1",

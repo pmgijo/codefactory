@@ -45,8 +45,9 @@ function ForkedEmpty({ origin }: { origin: ForkOrigin }) {
         >
           {source ? (source.title ?? source.purpose) : "another session"}
         </Link>{" "}
-        with its code so far, in its own worktree and branch. Once the worktree is ready, CodeFactory
-        sends the agent a brief of the work as its first message. The original session is unchanged.
+        with its code so far, in its own worktree and branch. Once the worktree is ready,
+        CodeFactory sends the agent a brief of the work as its first message. The original session
+        is unchanged.
       </EmptyState>
     );
   }

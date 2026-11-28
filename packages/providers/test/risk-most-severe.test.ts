@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { commandRisk, levelAllows, patchRisk } from "./support/risk";
 import { mostSevere, type RiskAssessment, risky } from "../src/policy/assessment";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows, patchRisk } from "./support/risk";
 
 /**
  * Every part of a command is weighed, and the most severe verdict wins (#627): at Full, a risk the

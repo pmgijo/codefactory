@@ -1,4 +1,8 @@
-import { defaultSettings, type RunnerCommandName, type RunnerCommandOf } from "@codefactory/contracts";
+import {
+  defaultSettings,
+  type RunnerCommandName,
+  type RunnerCommandOf,
+} from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { RunnerCommandError } from "../src/runner/client";
 import type { ProjectService } from "../src/services/projects/project-service";

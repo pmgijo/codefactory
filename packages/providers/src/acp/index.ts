@@ -3,6 +3,12 @@
  * stdio. Vendor layers (Cursor, Gemini CLI) add discovery, models and their extensions on top.
  */
 export { answerPermission, approvalItem, select } from "./approvals";
+export {
+  AcpCliAdapter,
+  type AcpCliAdapterOptions,
+  type AcpCliConfig,
+  type CliLogin,
+} from "./cli-adapter";
 export { acpMcpServers, findOption, modeIds, modelsOf, optionId, optionValues } from "./config";
 export { classifyAcpError, failedPrompt, stopOutcome } from "./errors";
 export type {
@@ -26,9 +32,3 @@ export * from "./protocol";
 export { AcpRpc, AcpRpcError, METHOD_NOT_FOUND } from "./rpc";
 export { AcpSession } from "./session";
 export { AcpSubagents, type AcpTaskReport, agentTypeOf } from "./subagents";
-export {
-  AcpCliAdapter,
-  type AcpCliAdapterOptions,
-  type AcpCliConfig,
-  type CliLogin,
-} from "./cli-adapter";

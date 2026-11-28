@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Where the shell is, as a command names it (#663): `$(pwd)`, `$PWD`, `(Get-Location)` and cmd's
