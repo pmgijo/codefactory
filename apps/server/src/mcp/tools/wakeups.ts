@@ -3,7 +3,7 @@ import { localDateTime } from "../../services/automations/cron";
 import type { WakeupOwner } from "../../services/orchestration/reminders";
 import { type AnyServerTool, defineTool, ToolError } from "../define";
 
-/** The orchestrator, or the PM of the caller's project. */
+/** The orchestrator, or the Assistant of the caller's project. */
 function ownerOf(ctx: {
   role: string;
   projectId: string | null;
@@ -12,7 +12,8 @@ function ownerOf(ctx: {
   if (ctx.role === "orchestrator") {
     return { target: "orchestrator", projectId: null, sessionId: ctx.sessionId };
   }
-  if (!ctx.projectId) throw new ToolError("Only the orchestrator or a project's PM has wake-ups");
+  if (!ctx.projectId)
+    throw new ToolError("Only the orchestrator or a project's Assistant has wake-ups");
   return { target: "pm", projectId: ctx.projectId, sessionId: ctx.sessionId };
 }
 
@@ -91,5 +92,5 @@ export const cancelWakeup = defineTool({
   },
 });
 
-/** The wake-up tools of the orchestrator and PMs. */
+/** The wake-up tools of the orchestrator and Assistants. */
 export const wakeupTools: AnyServerTool[] = [scheduleWakeup, listWakeups, cancelWakeup];

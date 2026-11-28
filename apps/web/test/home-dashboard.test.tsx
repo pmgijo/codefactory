@@ -34,7 +34,7 @@ describe("home dashboard", () => {
   it("never says all caught up before the snapshot has loaded, and caps the list it answers in place", async () => {
     render();
     const needs = await screen.findByTestId("home-needs-you");
-    const open = needs.querySelectorAll("article").length;
+    const open = needs.querySelectorAll("li[data-kind]").length;
     expect(open).toBeLessThanOrEqual(3);
     if (open === 3) expect(screen.queryByTestId("home-needs-you-more")).not.toBeNull();
   });

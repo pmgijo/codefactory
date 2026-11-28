@@ -351,7 +351,7 @@ export class RoleSessions {
     sessionId: string,
   ): Promise<{ session: Session; archived: Session }> {
     const key = keyOf(role, projectId);
-    const name = role === "pm" ? "PM" : "orchestrator";
+    const name = role === "pm" ? "Assistant" : "orchestrator";
     if (this.changing.has(key)) {
       throw conflict(`The ${name}'s session is changing right now. Try again in a moment.`);
     }
@@ -381,7 +381,7 @@ export class RoleSessions {
   ): Promise<Session> {
     const project = role === "pm" && projectId ? this.deps.projects.get(projectId) : null;
     if (role === "pm" && !project) {
-      throw new ServiceError(400, "project_required", "A PM needs a project");
+      throw new ServiceError(400, "project_required", "An Assistant needs a project");
     }
     const request = StartSessionRequest.parse({
       projectId: role === "pm" ? (projectId as string) : null,
@@ -390,7 +390,7 @@ export class RoleSessions {
       purpose: project ? `Project manager for ${project.name}` : "Orchestrator",
       workKey: project ? `pm:${project.slug}` : "orchestrator:main",
       startedBy: { kind: "user" },
-      title: project ? `PM · ${project.name}` : "Orchestrator",
+      title: project ? `Assistant · ${project.name}` : "Orchestrator",
       autonomy: "auto",
       ...(plan.provider && this.loaded(plan.provider) && { provider: plan.provider }),
     });

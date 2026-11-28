@@ -8,7 +8,7 @@ import { assertProviderLoaded, describeProviderParam } from "../shared/provider-
 const describeDefaultProvider = describeProviderParam(
   "defaultProvider",
   "The provider this project's sessions use unless one is named.",
-  "An id that isn't loaded is refused while the runner is connected. A session uses it only while it is loaded (one the PM starts without naming a provider, only while it is ready), and otherwise falls back to the Settings default. Pick one that is ready.",
+  "An id that isn't loaded is refused while the runner is connected. A session uses it only while it is loaded (one the Assistant starts without naming a provider, only while it is ready), and otherwise falls back to the Settings default. Pick one that is ready.",
 );
 
 function compactProject(p: Project) {

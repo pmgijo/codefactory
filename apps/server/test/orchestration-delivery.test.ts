@@ -79,7 +79,7 @@ const pmMessage = (id: string, informational: boolean, over: Partial<NoticeDraft
     projectId: "p1",
     target: "orchestrator",
     sessionId: pm.id,
-    title: "Message from the PM",
+    title: "Message from the Assistant",
     data: { fromSessionId: pm.id, text: `text of ${id}`, informational },
     ...over,
   }) as NoticeDraft;

@@ -202,7 +202,9 @@ describe("loop guard (§8.2): only agent-to-agent loops are paced", () => {
 
   it("tells the orchestrator a held message is queued, with nothing to retry or ask", () => {
     const soon = heldNote("codefactory", 30_000, 0);
-    expect(soon).toContain("Queued: CodeFactory delivers this to the PM of codefactory automatically");
+    expect(soon).toContain(
+      "Queued: CodeFactory delivers this to the Assistant of codefactory automatically",
+    );
     expect(soon).toContain("within a minute");
     const later = heldNote("codefactory", 5 * 60_000, 0);
     expect(later).toMatch(/at about \d\d:\d\d \(local time\)/);

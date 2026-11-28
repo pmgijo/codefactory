@@ -225,7 +225,7 @@ function noteRelease(
   by: FactoryHoldBy,
   reason: string,
 ): FactoryItem {
-  const note = `Released by ${by === "pm" ? "the PM" : "you"}: ${reason}`;
+  const note = `Released by ${by === "pm" ? "the Assistant" : "you"}: ${reason}`;
   return ctx.store.updateItem(item.id, (i) => ({ ...i, note }), { touch: false });
 }
 

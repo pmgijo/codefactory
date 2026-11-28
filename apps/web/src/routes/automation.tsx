@@ -137,7 +137,7 @@ export function AutomationPage({
             )}
             {a.createdBy === "pm" && (
               <p className="rounded-lg border border-primary/20 bg-primary/[0.04] px-3 py-2 text-2xs text-muted-foreground">
-                Created by the PM. It stays off until you switch it on; check the prompt and
+                Created by the Assistant. It stays off until you switch it on; check the prompt and
                 permissions first.
               </p>
             )}

@@ -151,7 +151,8 @@ export function buildDigest(opts: {
       itemId: i.id,
       title: i.title,
       stage: i.stage,
-      reason: i.reason ?? (i.stage === "rejected" ? "Rejected by the PM" : "Merge checks failed"),
+      reason:
+        i.reason ?? (i.stage === "rejected" ? "Rejected by the Assistant" : "Merge checks failed"),
     }));
   // The inbox items about those items (ready, protected area, stuck, a spec to approve) are
   // listed with them.
