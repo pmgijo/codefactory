@@ -9,10 +9,9 @@ import { useSnapshotData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useLayoutStore } from "@/stores/layout";
 import { ArchiveProjectDialog } from "./archive-project-dialog";
-import { AssistantTree } from "./assistant-tree";
 import { childGroup, childRow, rowBase, useIsActive } from "./nav-row";
-import { ProjectAutomations } from "./project-automations";
 import { type GroupPosition, useProjectMenu } from "./project-menu";
+import { ProjectSessions } from "./project-sessions";
 import { RowMenu, RowMenuButton, useRowMenu } from "./row-menu";
 
 const order: Record<string, number> = { waiting: 0, running: 1, starting: 1, failed: 2, queued: 3 };
@@ -77,9 +76,6 @@ export function ProjectGroup({
   const menu = useRowMenu();
   const [archiving, setArchiving] = useState(false);
   const entries = useProjectMenu(project, position, () => setArchiving(true));
-  const pm = sessions
-    .filter((s) => s.role === "pm" && !s.archivedAt)
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
   const agents = sortSessions(sessions.filter((s) => s.role === "agent" && !s.archivedAt));
   // Counted by the server: the snapshot carries only the recently archived sessions.
   const archived = useSnapshotData((s) => s.archivedSessionCounts[project.id] ?? 0, 0);
@@ -170,13 +166,12 @@ export function ProjectGroup({
 
       {open && (
         <div className={childGroup}>
-          <AssistantTree project={project} assistant={pm} workers={agents} />
-          <ProjectAutomations projectId={project.id} />
+          <ProjectSessions sessions={agents} />
           {archived > 0 && (
             <Link
               to="/projects/$projectId"
               params={{ projectId: project.id }}
-              search={{ archived: true }}
+              search={{ tab: "sessions", archived: true }}
               className={cn(rowBase, childRow, "h-7 text-xs text-muted-foreground/70")}
             >
               <Archive className="size-3.5 shrink-0" />
