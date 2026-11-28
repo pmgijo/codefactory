@@ -77,6 +77,7 @@ export async function startHarness(
     dataDir: join(home, "data"),
     token: TOKEN,
     enableFakeProvider: true,
+    fakeDelayMs: 0,
     waitForRunner: true,
     secrets: "memory",
     checkSetupOnStart: false,

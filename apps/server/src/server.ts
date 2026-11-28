@@ -70,6 +70,11 @@ export interface StartServerOptions {
   /** Load the scripted Fake provider in the runner (development and tests). */
   enableFakeProvider?: boolean;
   /**
+   * Delay between the Fake provider's streamed events in a runner this server starts, in ms.
+   * Default: `CODEFACTORY_FAKE_DELAY_MS` (the server test suite sets 0), else the runner's 15.
+   */
+  fakeDelayMs?: number;
+  /**
    * Load the real Claude Code, Codex and OpenCode adapters in a runner this server starts.
    * Default true, unless `CODEFACTORY_BUILTIN_PROVIDERS=0` (the server test suite sets it).
    */
@@ -414,8 +419,13 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   }
 
   if (opts.runner !== false) {
+    const envDelay = process.env.CODEFACTORY_FAKE_DELAY_MS;
+    const fakeDelayMs = opts.fakeDelayMs ?? (envDelay ? Number(envDelay) : undefined);
     const args = [
       ...(opts.enableFakeProvider ? ["--fake"] : []),
+      ...(opts.enableFakeProvider && fakeDelayMs !== undefined
+        ? ["--fake-delay-ms", String(fakeDelayMs)]
+        : []),
       ...(builtin ? [] : ["--no-builtin"]),
       ...(opts.openCodeExecutable ? ["--opencode", opts.openCodeExecutable] : []),
     ];
