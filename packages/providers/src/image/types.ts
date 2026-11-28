@@ -4,7 +4,7 @@
  */
 
 /** Built-in engine ids; matches `settings.imageGeneration.engine` minus `auto`/`none`. */
-export type ImageEngineId = "codex" | "gemini" | "openai";
+export type ImageEngineId = "gemini" | "openai";
 
 /** Aspect ratios accepted by `generate()`. Engines map them to what their API supports. */
 export const IMAGE_ASPECT_RATIOS = [

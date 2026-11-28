@@ -590,15 +590,13 @@ export type InboxCounts = z.infer<typeof InboxCounts>;
 // ---------------------------------------------------------------- first-run setup
 
 /**
- * A first-run check (§14): the agent CLIs (`claude`, `codex`, `opencode`, `cursor`: the Cursor
- * CLI, `agent`; `gemini`: Gemini CLI), then `gh`, `git`, the browser and Node.js.
+ * A first-run check (§14): the agent CLIs (`claude`, `copilot`: GitHub Copilot CLI; `cline`:
+ * Cline), then `gh`, `git`, the browser and Node.js.
  */
 export const SetupToolId = z.enum([
   "claude",
-  "codex",
-  "opencode",
-  "cursor",
-  "gemini",
+  "copilot",
+  "cline",
   "gh",
   "git",
   "browser",
@@ -607,10 +605,10 @@ export const SetupToolId = z.enum([
 export type SetupToolId = z.infer<typeof SetupToolId>;
 
 /**
- * Setup checks whose sign-in command the UI can run in its embedded terminal (`cursor` runs
- * `agent login`; `gemini` runs `gemini`, which asks how to sign in when it has no login).
+ * Setup checks whose sign-in command the UI can run in its embedded terminal (`copilot` runs
+ * `copilot login`; `cline` runs `cline auth`).
  */
-export const LoginToolId = z.enum(["claude", "codex", "opencode", "cursor", "gemini", "gh"]);
+export const LoginToolId = z.enum(["claude", "copilot", "cline", "gh"]);
 export type LoginToolId = z.infer<typeof LoginToolId>;
 
 /** A command the UI runs in its embedded terminal to fix a check (§14 step 3). */

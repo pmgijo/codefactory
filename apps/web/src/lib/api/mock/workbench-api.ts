@@ -77,7 +77,7 @@ type WorkbenchApi = Pick<
 
 /** Setup, workbench and agent-configuration parts of the mock client. */
 export function workbenchApi(world: MockWorld): WorkbenchApi {
-  let codexFixed = false;
+  let clineFixed = false;
   // Claude Code support "installs" over ~2.5s so the setup screen shows its progress.
   let sdkInstallStarted: number | null = null;
   const sdkStatus = (): ClaudeSdkStatus => {
@@ -108,7 +108,7 @@ export function workbenchApi(world: MockWorld): WorkbenchApi {
 
   const setupStatus = (): SetupStatus => {
     const checks = setupChecks.map((check) =>
-      check.id === "codex" && codexFixed
+      check.id === "cline" && clineFixed
         ? {
             ...check,
             state: "ok" as const,
@@ -195,13 +195,11 @@ export function workbenchApi(world: MockWorld): WorkbenchApi {
     network: mockNetworkApi(),
     auth: mockAuthApi(),
     loginCommand: (tool) => {
-      if (tool === "codex") codexFixed = true;
+      if (tool === "cline") clineFixed = true;
       const command = {
         claude: "claude auth login",
-        codex: "codex login",
-        opencode: "opencode auth login",
-        cursor: "agent login",
-        gemini: "gemini",
+        copilot: "copilot login",
+        cline: "cline auth",
         gh: "gh auth login",
       }[tool];
       const [bin = tool, ...args] = command.split(" ");

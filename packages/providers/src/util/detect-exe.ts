@@ -50,17 +50,16 @@ export function outdatedVersionMessage(
 const SHIM = /\.(cmd|bat|ps1)$/i;
 
 /**
- * "Claude Code is installed but broken: `C:\...\npm\claude.cmd` points at a missing package.
- * Reinstall it, or remove the leftover shim." Names the first broken copy; the rest are in
- * the status's `broken` list.
+ * "Claude Code is installed, but the copy on this computer doesn't run. Reinstall it."
+ * Plain words only: the broken files and why each one fails are in the status's `broken`
+ * list, which the setup page shows under Details.
  */
 export function brokenInstallMessage(label: string, broken: readonly BrokenExecutable[]): string {
-  const [first, ...rest] = broken;
-  if (!first) return `${label} is installed but broken.`;
-  const more = rest.length > 0 ? ` (and ${rest.length} more)` : "";
+  const [first] = broken;
+  if (!first) return `${label} doesn't run on this computer. Reinstall it.`;
   const leftover =
     SHIM.test(path.win32.basename(first.path)) || first.reason === "points at a missing file";
-  return `${label} is installed but broken: \`${first.path}\` ${first.reason}${more}. ${
-    leftover ? "Reinstall it, or remove the leftover shim." : "Reinstall it."
-  }`;
+  return leftover
+    ? `${label} looks half-removed: a leftover file is still on this computer. Reinstall it, or delete the leftover.`
+    : `${label} is installed, but it doesn't run. Reinstall it.`;
 }
