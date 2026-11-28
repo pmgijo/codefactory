@@ -28,7 +28,13 @@ describe("context drafts", () => {
     expect(screen.getByTestId("context-to-review").textContent).toContain("2 to review");
     // The library itself is unchanged: three documents, none of them the new draft.
     expect(screen.getAllByTestId("context-doc-row")).toHaveLength(3);
-    expect(screen.getByRole("button", { name: /Import from site/ })).toBeTruthy();
+    // Adding and importing are pages of their own, so these are links.
+    expect(screen.getByRole("link", { name: /Import from site/ }).getAttribute("href")).toContain(
+      "/context/import",
+    );
+    expect(screen.getByRole("link", { name: /Add document/ }).getAttribute("href")).toContain(
+      "/context/add",
+    );
   });
 
   it("approves a draft into the library and rejects another", async () => {

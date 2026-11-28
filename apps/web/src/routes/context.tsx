@@ -1,15 +1,13 @@
 import { contextFreshness } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, BookOpen, ChevronLeft, FlaskConical } from "lucide-react";
+import { AlertTriangle, BookOpen, ChevronLeft, FlaskConical, Globe, Plus } from "lucide-react";
 import { EmptyState } from "@/components/common/bits";
 import { ContextBriefTester } from "@/components/context/brief-tester";
 import { ContextDocEditor } from "@/components/context/doc-editor";
 import { ContextDocList } from "@/components/context/doc-list";
 import { ContextDraftList } from "@/components/context/draft-list";
 import { ContextDraftReview } from "@/components/context/draft-review";
-import { ImportSiteDialog } from "@/components/context/import-site-dialog";
 import { ImportStrip } from "@/components/context/import-strip";
-import { NewContextDocDialog } from "@/components/context/new-doc-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useContextDrafts, useContextLibrary } from "@/lib/context";
@@ -54,8 +52,16 @@ export function ContextPage({
   const selected = !reviewing && slug && docs.some((d) => d.slug === slug) ? slug : null;
   const add = (
     <>
-      <ImportSiteDialog projectId={projectId} />
-      <NewContextDocDialog projectId={projectId} dir={dir} onCreated={open} />
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/projects/$projectId/context/import" params={{ projectId }}>
+          <Globe /> Import from site
+        </Link>
+      </Button>
+      <Button size="sm" asChild>
+        <Link to="/projects/$projectId/context/add" params={{ projectId }}>
+          <Plus /> Add document
+        </Link>
+      </Button>
     </>
   );
 
