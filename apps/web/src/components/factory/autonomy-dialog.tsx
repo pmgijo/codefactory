@@ -274,20 +274,46 @@ function AutonomyForm({
 export function AutonomyModeButton({
   project,
   onClick,
+  toSettings,
 }: {
   project: Project;
-  onClick: () => void;
+  /** Run this when pressed. */
+  onClick?: () => void;
+  /** Or go to the project's Settings tab, where the mode is set. */
+  toSettings?: boolean;
 }) {
+  const className =
+    "flex items-center gap-1 rounded-full border border-border px-1.5 py-px hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3";
+  const label = `Autonomy mode: ${MODE_LABEL[project.autonomyMode]}`;
+  const content = (
+    <>
+      {MODE_LABEL[project.autonomyMode]}
+      {isFactoryMode(project.autonomyMode) && <span className="text-primary">· exp</span>}
+    </>
+  );
+  if (toSettings) {
+    return (
+      <Link
+        to="/projects/$projectId"
+        params={{ projectId: project.id }}
+        search={{ tab: "settings" }}
+        className={className}
+        aria-label={label}
+        data-testid="autonomy-mode-button"
+      >
+        {content}
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1 rounded-full border border-border px-1.5 py-px hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3"
-      aria-label={`Autonomy mode: ${MODE_LABEL[project.autonomyMode]}`}
+      className={className}
+      aria-label={label}
       data-testid="autonomy-mode-button"
     >
-      {MODE_LABEL[project.autonomyMode]}
-      {isFactoryMode(project.autonomyMode) && <span className="text-primary">· exp</span>}
+      {content}
     </button>
   );
 }

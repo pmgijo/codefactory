@@ -161,7 +161,12 @@ const projectRoute = createRoute({
     s: Record<string, unknown>,
   ): { newSession?: boolean; tab?: ProjectTab; archived?: boolean } => ({
     ...(s.newSession ? { newSession: true } : {}),
-    ...(s.tab === "github" || s.tab === "mode" || s.tab === "settings" ? { tab: s.tab } : {}),
+    // The autonomy mode moved from its own Mode tab into Settings.
+    ...(s.tab === "sessions" || s.tab === "github" || s.tab === "settings"
+      ? { tab: s.tab }
+      : s.tab === "mode"
+        ? { tab: "settings" as const }
+        : {}),
     // The sessions list shows archived sessions (from the sidebar's "N archived" row).
     ...(s.archived ? { archived: true } : {}),
   }),

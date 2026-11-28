@@ -1,6 +1,6 @@
 import { contextFreshness } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, BookOpen, ChevronLeft, FlaskConical, Globe, Plus } from "lucide-react";
+import { AlertTriangle, BookOpen, FlaskConical, Globe, Plus } from "lucide-react";
 import { EmptyState } from "@/components/common/bits";
 import { ContextBriefTester } from "@/components/context/brief-tester";
 import { ContextDocEditor } from "@/components/context/doc-editor";
@@ -8,12 +8,12 @@ import { ContextDocList } from "@/components/context/doc-list";
 import { ContextDraftList } from "@/components/context/draft-list";
 import { ContextDraftReview } from "@/components/context/draft-review";
 import { ImportStrip } from "@/components/context/import-strip";
+import { ProjectFrame } from "@/components/project/project-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useContextDrafts, useContextLibrary } from "@/lib/context";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "./page-header";
 
 /**
  * A project's context library (§12.7): the reference documents agents work to, by folder, with
@@ -66,13 +66,13 @@ export function ContextPage({
   );
 
   return (
-    <>
-      <PageHeader
-        icon={<BookOpen />}
-        title={`${project.name} context`}
-        meta={
-          data && (
-            <span className="flex items-center gap-2">
+    <ProjectFrame
+      projectId={projectId}
+      section="context"
+      actions={
+        <>
+          {data && (
+            <span className="hidden items-center gap-2 text-2xs text-muted-foreground lg:flex">
               {docs.length} {docs.length === 1 ? "document" : "documents"}
               {drafts.length > 0 && (
                 <span className="text-status-waiting" data-testid="context-to-review">
@@ -85,19 +85,11 @@ export function ContextPage({
                 </span>
               )}
             </span>
-          )
-        }
-        actions={
-          <>
-            <Button size="sm" variant="ghost" asChild>
-              <Link to="/projects/$projectId" params={{ projectId }}>
-                <ChevronLeft /> Project
-              </Link>
-            </Button>
-            {add}
-          </>
-        }
-      />
+          )}
+          {add}
+        </>
+      }
+    >
       <ImportStrip projectId={projectId} />
       {data && data.errors.length > 0 && (
         <details
@@ -179,6 +171,6 @@ export function ContextPage({
           </div>
         </div>
       )}
-    </>
+    </ProjectFrame>
   );
 }
