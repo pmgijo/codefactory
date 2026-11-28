@@ -336,7 +336,7 @@ describe("factory pipelines with the Fake provider (§10.1)", () => {
     await approve(reviewer, "The app starts");
     await tick();
     const size = item(itemId).checks.find((c) => c.name === "size");
-    expect(size?.detail).toMatch(/allowed by the PM: Initial scaffold/);
+    expect(size?.detail).toMatch(/allowed by the Assistant: Initial scaffold/);
     expect(gh.merges.some((m) => m.title.startsWith("Scaffold the app"))).toBe(true);
   });
 

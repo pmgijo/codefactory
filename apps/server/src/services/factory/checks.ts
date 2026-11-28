@@ -182,7 +182,8 @@ export function evaluateChecks(i: CheckInputs): { checks: MergeCheck[]; outcome:
   const measured = `${size.lines.toLocaleString("en")} lines in ${size.files} files${size.uncounted ? ` (${size.uncounted} lockfiles or generated files not counted)` : ""}`;
   if (i.revert) set("size", "skipped", `A revert: not counted (${measured})`);
   else if (!overSizeLimit(size, i.tuning)) set("size", "pass", measured);
-  else if (i.largeChange) set("size", "pass", `${measured}; allowed by the PM: ${i.largeChange}`);
+  else if (i.largeChange)
+    set("size", "pass", `${measured}; allowed by the Assistant: ${i.largeChange}`);
   else set("size", "fail", `${measured}, over the limit of ${sizeLimitText(i.tuning)}`);
 
   // A PR with merge conflicts can't merge and gets no new CI: it waits for the author's rebase

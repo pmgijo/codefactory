@@ -8,11 +8,11 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+        default: "bg-primary text-primary-foreground hover:brightness-[1.06]",
         // A visible edge (the stronger `--button-edge`, not the hairline `--border`) and a faint
         // lift, so an outlined button reads as a button on a page and on a card.
         outline:
-          "border-button-edge bg-background text-foreground shadow-xs hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-input/30 dark:hover:bg-input/50",
+          "border-button-edge bg-background text-foreground shadow-xs hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-card dark:hover:bg-accent",
         // A real fill, a step darker than the page, with its own edge.
         secondary:
           "border-button-edge/60 bg-secondary-fill text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary-fill),var(--foreground)_6%)] aria-expanded:bg-secondary-fill aria-expanded:text-secondary-foreground",

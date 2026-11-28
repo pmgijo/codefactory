@@ -1,7 +1,7 @@
 import type { Session } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
+import { Bot } from "lucide-react";
 import { SectionLabel } from "@/components/common/bits";
-import { StatusDot } from "@/components/common/status-dot";
 import { ProjectTile } from "@/components/shell/sidebar/project-group";
 import { ageShort, statusTone } from "@/lib/format";
 import { useSnapshotData } from "@/lib/queries";
@@ -44,15 +44,21 @@ export function WorkingNow({ sessions }: { sessions: Session[] }) {
                 params={{ sessionId: s.id }}
                 className="flex items-center gap-3 px-3.5 py-3 transition-colors hover:bg-accent/40"
               >
-                <StatusDot status={s.status} />
+                <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-status-running/13 text-status-running">
+                  <Bot className="size-4" />
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium">
                     {s.title ?? s.purpose}
                   </span>
-                  <span className="flex items-center gap-1.5 truncate text-2xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                     {project && <ProjectTile project={project} />}
                     {project?.name}
-                    {s.progress?.text && <span className="truncate">· {s.progress.text}</span>}
+                    {s.progress?.text && (
+                      <span className="truncate">
+                        · <span className="text-shine">{s.progress.text}</span>
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">

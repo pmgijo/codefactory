@@ -106,7 +106,21 @@ export const FactoryStop = z.object({
 });
 export type FactoryStop = z.infer<typeof FactoryStop>;
 
-/** The item's reason once a stop made on purpose ended it: "Stopped by the PM: waiting on #412". */
+/** The item's reason once a stop made on purpose ended it: "Stopped by the Assistant: waiting on #412". */
 export function factoryStopReason(stop: Pick<FactoryStop, "by" | "reason">): string {
-  return `Stopped by ${stop.by === "pm" ? "the PM" : "you"}: ${stop.reason}`;
+  return `Stopped by ${stop.by === "pm" ? "the Assistant" : "you"}: ${stop.reason}`;
+}
+
+/**
+ * Whether `reason` is the one a stop ended its item with. Items stopped before the PM was called
+ * the Assistant carry "Stopped by the PM: …", so that wording still counts.
+ */
+export function isFactoryStopReason(
+  stop: Pick<FactoryStop, "by" | "reason">,
+  reason: string | null,
+): boolean {
+  return (
+    reason === factoryStopReason(stop) ||
+    (stop.by === "pm" && reason === `Stopped by the PM: ${stop.reason}`)
+  );
 }
