@@ -12,7 +12,7 @@ import {
 import { useEffect, useRef } from "react";
 import { AutomationsPanel } from "@/components/automations/automations-panel";
 import { SectionLabel } from "@/components/common/bits";
-import { AutonomyModeButton } from "@/components/factory/autonomy-dialog";
+import { AutonomyModeButton, AutonomyPanel } from "@/components/factory/autonomy-dialog";
 import { OpenFactoryViewButton } from "@/components/factory/factory-actions";
 import { FactoryPanel } from "@/components/factory/factory-panel";
 import { ProjectGithub } from "@/components/github/project-github";
@@ -29,11 +29,12 @@ import { activeSessions, type SessionView, sessionCounts } from "@/lib/session-f
 import { cn } from "@/lib/utils";
 import { PageHeader } from "./page-header";
 
-export type ProjectTab = "overview" | "github" | "settings";
+export type ProjectTab = "overview" | "github" | "mode" | "settings";
 
 const TAB_LABELS: Record<ProjectTab, string> = {
   overview: "Overview",
   github: "GitHub",
+  mode: "Mode",
   settings: "Settings",
 };
 
@@ -98,7 +99,7 @@ export function ProjectPage({
                 <FolderGit2 className="size-3" /> Local folder
               </span>
             )}
-            <AutonomyModeButton project={project} />
+            <AutonomyModeButton project={project} onClick={() => go({ tab: "mode" })} />
           </span>
         }
         actions={
@@ -131,7 +132,7 @@ export function ProjectPage({
         className="flex h-10 shrink-0 items-end gap-4 border-b border-border px-6"
         role="tablist"
       >
-        {(["overview", "github", "settings"] as const).map((t) => (
+        {(["overview", "github", "mode", "settings"] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -151,6 +152,8 @@ export function ProjectPage({
         <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-6">
           {tab === "github" ? (
             <ProjectGithub project={project} />
+          ) : tab === "mode" ? (
+            <AutonomyPanel project={project} />
           ) : tab === "settings" ? (
             <div className="max-w-3xl">
               <ProjectSettings project={project} />

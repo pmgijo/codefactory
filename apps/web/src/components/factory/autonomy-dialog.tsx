@@ -6,7 +6,7 @@ import {
 } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckRemoteButton } from "@/components/github/remote-check";
@@ -70,6 +70,59 @@ export function AutonomyDialog({
   onOpenChange: (open: boolean) => void;
   initialMode?: AutonomyMode;
 }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Autonomy mode</DialogTitle>
+          <DialogDescription>
+            How much {project.name} runs on its own. Climb one step at a time; protected areas
+            always come back to you.
+          </DialogDescription>
+        </DialogHeader>
+        <AutonomyForm
+          project={project}
+          open={open}
+          initialMode={initialMode}
+          onDone={() => onOpenChange(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The mode picker as a page section: the project home's Mode tab. */
+export function AutonomyPanel({ project }: { project: Project }) {
+  return (
+    <section
+      className="max-w-3xl space-y-4"
+      aria-label="Autonomy mode"
+      data-testid="autonomy-panel"
+    >
+      <div>
+        <h2 className="text-sm font-medium">Autonomy mode</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          How much {project.name} runs on its own. Climb one step at a time; protected areas always
+          come back to you.
+        </p>
+      </div>
+      <AutonomyForm project={project} open />
+    </section>
+  );
+}
+
+function AutonomyForm({
+  project,
+  open,
+  initialMode,
+  onDone,
+}: {
+  project: Project;
+  open: boolean;
+  initialMode?: AutonomyMode;
+  /** Called after a save and by Cancel; only the dialog passes it (the tab has nothing to close). */
+  onDone?: () => void;
+}) {
   const client = useClient();
   const queryClient = useQueryClient();
   const vision = useVision(project.id);
@@ -107,142 +160,134 @@ export function AutonomyDialog({
         same ? "Settings saved" : `${project.name} is now a ${MODE_LABEL[res.mode].toLowerCase()}`,
       );
       void queryClient.invalidateQueries({ queryKey: factoryKeys.all });
-      onOpenChange(false);
+      onDone?.();
     },
     onError: (e) => toast.error("Couldn't change the mode", { description: modeErrorText(e) }),
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Autonomy mode</DialogTitle>
-          <DialogDescription>
-            How much {project.name} runs on its own. Climb one step at a time; protected areas
-            always come back to you.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-2 sm:grid-cols-2" data-testid="autonomy-modes">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              aria-pressed={mode === m.id}
-              onClick={() => setMode(m.id)}
-              className={cn(
-                "flex flex-col gap-1 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40",
-                mode === m.id && "border-primary/60 bg-primary/[0.05] ring-1 ring-primary/30",
+    <>
+      <div className="grid gap-2 sm:grid-cols-2" data-testid="autonomy-modes">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            aria-pressed={mode === m.id}
+            onClick={() => setMode(m.id)}
+            className={cn(
+              "flex flex-col gap-1 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40",
+              mode === m.id && "border-primary/60 bg-primary/[0.05] ring-1 ring-primary/30",
+            )}
+          >
+            <span className="flex items-center gap-2 text-[13px] font-medium">
+              {m.label}
+              {m.experimental && <ExperimentalBadge />}
+              {project.autonomyMode === m.id && (
+                <span className="ml-auto text-3xs font-normal text-muted-foreground">Current</span>
               )}
-            >
-              <span className="flex items-center gap-2 text-[13px] font-medium">
-                {m.label}
-                {m.experimental && <ExperimentalBadge />}
-                {project.autonomyMode === m.id && (
-                  <span className="ml-auto text-3xs font-normal text-muted-foreground">
-                    Current
-                  </span>
+            </span>
+            <span className="text-2xs leading-relaxed text-muted-foreground">{m.summary}</span>
+            <span className="mt-1 text-3xs text-muted-foreground/80">
+              Finds work: {m.finds} · Merges: {m.merges}
+            </span>
+          </button>
+        ))}
+      </div>
+      {factory && (
+        <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
+          <div>
+            <p className="text-[13px] font-medium">
+              Before {MODE_LABEL[mode].toLowerCase()} can run
+            </p>
+            <ul className="mt-2 space-y-1.5" data-testid="mode-requirements">
+              <Requirement ok={github}>
+                A GitHub project{" "}
+                <span className="text-muted-foreground">
+                  {project.kind === "github"
+                    ? `(${project.github.owner}/${project.github.repo})`
+                    : "— this folder has no GitHub remote, so there are no issues or PRs to merge"}
+                </span>
+                {project.kind !== "github" && (
+                  <CheckRemoteButton projectId={project.id} layout="inline" className="mt-1.5" />
                 )}
-              </span>
-              <span className="text-2xs leading-relaxed text-muted-foreground">{m.summary}</span>
-              <span className="mt-1 text-3xs text-muted-foreground/80">
-                Finds work: {m.finds} · Merges: {m.merges}
-              </span>
-            </button>
-          ))}
-        </div>
-        {factory && (
-          <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
-            <div>
-              <p className="text-[13px] font-medium">
-                Before {MODE_LABEL[mode].toLowerCase()} can run
-              </p>
-              <ul className="mt-2 space-y-1.5" data-testid="mode-requirements">
-                <Requirement ok={github}>
-                  A GitHub project{" "}
-                  <span className="text-muted-foreground">
-                    {project.kind === "github"
-                      ? `(${project.github.owner}/${project.github.repo})`
-                      : "— this folder has no GitHub remote, so there are no issues or PRs to merge"}
-                  </span>
-                  {project.kind !== "github" && (
-                    <CheckRemoteButton projectId={project.id} layout="inline" className="mt-1.5" />
-                  )}
-                </Requirement>
-                <Requirement ok={visionOk}>
-                  A vision file{" "}
-                  <code className="font-mono text-3xs text-muted-foreground">
-                    {project.visionPath}
-                  </code>{" "}
-                  {!visionOk && (
-                    <Link
-                      to="/projects/$projectId/vision"
-                      params={{ projectId: project.id }}
-                      className="text-primary hover:underline"
-                    >
-                      Write the vision →
-                    </Link>
-                  )}
-                </Requirement>
-                <Requirement ok={budgetOk}>
-                  A daily budget <span className="text-muted-foreground">(set below)</span>
-                </Requirement>
-              </ul>
-              <p className="mt-3 text-3xs leading-relaxed text-muted-foreground">
-                Issues are classified as a bug, a feature or a docs change and each runs its own
-                pipeline: reproduce, fix and review a bug; analyze, implement and review a feature;
-                change the docs. Every pull request carries its test results, and screenshots for UI
-                changes.
-              </p>
-            </div>
-            <LimitsEditor
-              limits={limits}
-              onChange={setLimits}
-              tuning={tuning ?? undefined}
-              onTuningChange={setTuning}
-              githubLogin={status.data?.githubLogin ?? null}
-              dark={mode === "dark_factory"}
-            />
+              </Requirement>
+              <Requirement ok={visionOk}>
+                A vision file{" "}
+                <code className="font-mono text-3xs text-muted-foreground">
+                  {project.visionPath}
+                </code>{" "}
+                {!visionOk && (
+                  <Link
+                    to="/projects/$projectId/vision"
+                    params={{ projectId: project.id }}
+                    className="text-primary hover:underline"
+                  >
+                    Write the vision →
+                  </Link>
+                )}
+              </Requirement>
+              <Requirement ok={budgetOk}>
+                A daily budget <span className="text-muted-foreground">(set below)</span>
+              </Requirement>
+            </ul>
+            <p className="mt-3 text-3xs leading-relaxed text-muted-foreground">
+              Issues are classified as a bug, a feature or a docs change and each runs its own
+              pipeline: reproduce, fix and review a bug; analyze, implement and review a feature;
+              change the docs. Every pull request carries its test results, and screenshots for UI
+              changes.
+            </p>
           </div>
-        )}
-        {!factory && isFactoryMode(project.autonomyMode) && (
-          <p className="text-2xs text-muted-foreground">
-            Leaving the {MODE_LABEL[project.autonomyMode].toLowerCase()} stops the factory loop; its
-            open pull requests stay open for you.
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <LimitsEditor
+            limits={limits}
+            onChange={setLimits}
+            tuning={tuning ?? undefined}
+            onTuningChange={setTuning}
+            githubLogin={status.data?.githubLogin ?? null}
+            dark={mode === "dark_factory"}
+          />
+        </div>
+      )}
+      {!factory && isFactoryMode(project.autonomyMode) && (
+        <p className="text-2xs text-muted-foreground">
+          Leaving the {MODE_LABEL[project.autonomyMode].toLowerCase()} stops the factory loop; its
+          open pull requests stay open for you.
+        </p>
+      )}
+      <DialogFooter>
+        {onDone && (
+          <Button variant="ghost" onClick={onDone}>
             Cancel
           </Button>
-          <Button
-            disabled={!ready || save.isPending || (same && !factory)}
-            onClick={() => save.mutate()}
-          >
-            {same ? "Save settings" : `Switch to ${MODE_LABEL[mode]}`}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+        <Button
+          disabled={!ready || save.isPending || (same && !factory)}
+          onClick={() => save.mutate()}
+        >
+          {same ? "Save settings" : `Switch to ${MODE_LABEL[mode]}`}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
-/** The project's mode as a button that opens the autonomy dialog. */
-export function AutonomyModeButton({ project }: { project: Project }) {
-  const [open, setOpen] = useState(false);
+/** The project's mode as a chip in the project header; `onClick` opens the Mode tab. */
+export function AutonomyModeButton({
+  project,
+  onClick,
+}: {
+  project: Project;
+  onClick: () => void;
+}) {
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex items-center gap-1 rounded-full border border-border px-1.5 py-px hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3"
-        aria-label={`Autonomy mode: ${MODE_LABEL[project.autonomyMode]}`}
-        data-testid="autonomy-mode-button"
-      >
-        {MODE_LABEL[project.autonomyMode]}
-        {isFactoryMode(project.autonomyMode) && <span className="text-primary">· exp</span>}
-        <ChevronDown className="size-3 opacity-60" />
-      </button>
-      <AutonomyDialog project={project} open={open} onOpenChange={setOpen} />
-    </>
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1 rounded-full border border-border px-1.5 py-px hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3"
+      aria-label={`Autonomy mode: ${MODE_LABEL[project.autonomyMode]}`}
+      data-testid="autonomy-mode-button"
+    >
+      {MODE_LABEL[project.autonomyMode]}
+      {isFactoryMode(project.autonomyMode) && <span className="text-primary">· exp</span>}
+    </button>
   );
 }
