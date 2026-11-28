@@ -1,4 +1,9 @@
-import type { ContextDoc } from "@codefactory/contracts";
+import {
+  type ContextDoc,
+  type ContextImportState,
+  type EventEnvelope,
+  isActiveImportState,
+} from "@codefactory/contracts";
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useClient } from "./api";
 
@@ -9,7 +14,55 @@ export const contextKeys = {
   doc: (projectId: string, slug: string) => ["context", "doc", projectId, slug] as const,
   drafts: (projectId: string) => ["context", "drafts", projectId] as const,
   draft: (projectId: string, slug: string) => ["context", "draft", projectId, slug] as const,
+  imports: (projectId: string) => ["context", "imports", projectId] as const,
+  import: (projectId: string, importId: string) =>
+    ["context", "import", projectId, importId] as const,
 };
+
+/**
+ * A site import changed (`context.import.updated`): its views and the project's drafts are read
+ * again, so the import view and To review follow it live. Open documents and their editors are
+ * left alone.
+ */
+export function invalidateContextImports(queryClient: QueryClient, env: EventEnvelope): void {
+  if (env.type !== "context.import.updated") return;
+  const projectId = env.payload.import.projectId;
+  for (const key of [
+    contextKeys.imports(projectId),
+    contextKeys.import(projectId, env.payload.import.id),
+    contextKeys.drafts(projectId),
+  ]) {
+    void queryClient.invalidateQueries({ queryKey: key });
+  }
+}
+
+/** How often an open import view reads again while agents work: their spend arrives without an event. */
+export const IMPORT_BUSY_REFRESH_MS = 15_000;
+
+const busy = (state: ContextImportState | undefined) =>
+  state !== undefined && isActiveImportState(state);
+
+/** A project's imports, newest first; kept current by events, and polled while one is running. */
+export function useContextImports(projectId: string) {
+  const client = useClient();
+  return useQuery({
+    queryKey: contextKeys.imports(projectId),
+    queryFn: () => client.context.imports(projectId),
+    refetchInterval: (query) =>
+      query.state.data?.imports.some((i) => busy(i.state)) ? IMPORT_BUSY_REFRESH_MS : false,
+  });
+}
+
+/** One import with what it cost; kept current by events, and polled while it is running. */
+export function useContextImport(projectId: string, importId: string) {
+  const client = useClient();
+  return useQuery({
+    queryKey: contextKeys.import(projectId, importId),
+    queryFn: () => client.context.importView(projectId, importId),
+    refetchInterval: (query) =>
+      busy(query.state.data?.import.state) ? IMPORT_BUSY_REFRESH_MS : false,
+  });
+}
 
 /**
  * Read the context views again after a change. `gone` is the query of a document or draft that
@@ -24,15 +77,15 @@ export function refreshContext(queryClient: QueryClient, gone?: readonly unknown
 }
 
 /**
- * Drafts waiting for review. An import adds them from its own session, with no event to tell
- * the page, so the list is read again every few seconds while it is open.
+ * Drafts waiting for review. An import adds one as its check ends, which arrives as an event
+ * (`invalidateContextImports`); a slow poll also catches a file somebody put there by hand.
  */
 export function useContextDrafts(projectId: string) {
   const client = useClient();
   return useQuery({
     queryKey: contextKeys.drafts(projectId),
     queryFn: () => client.context.drafts(projectId),
-    refetchInterval: 5_000,
+    refetchInterval: 60_000,
   });
 }
 

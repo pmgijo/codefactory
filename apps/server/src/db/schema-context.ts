@@ -1,4 +1,28 @@
-import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { ContextImport } from "@codefactory/contracts";
+import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+/**
+ * Site imports of the context library (§12.7): one row per import, written in the same
+ * transaction as its `context.import.updated` event, so an import can be rebuilt from the log
+ * and carried on after a restart. Page text is not here: it is files in the data folder.
+ */
+export const contextImports = sqliteTable(
+  "context_imports",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id").notNull(),
+    /** The site's host: one unfinished import per project and host. */
+    host: text("host").notNull(),
+    state: text("state").notNull(),
+    import: text("import", { mode: "json" }).$type<ContextImport>().notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    index("context_imports_project").on(t.projectId, t.createdAt),
+    index("context_imports_state").on(t.state),
+  ],
+);
 
 /**
  * How often each context document reached agents (§12.7). Operational counters like

@@ -8,6 +8,7 @@ import { ContextDocList } from "@/components/context/doc-list";
 import { ContextDraftList } from "@/components/context/draft-list";
 import { ContextDraftReview } from "@/components/context/draft-review";
 import { ImportSiteDialog } from "@/components/context/import-site-dialog";
+import { ImportStrip } from "@/components/context/import-strip";
 import { NewContextDocDialog } from "@/components/context/new-doc-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,6 +92,7 @@ export function ContextPage({
           </>
         }
       />
+      <ImportStrip projectId={projectId} />
       {data && data.errors.length > 0 && (
         <details
           className="border-b border-status-waiting/25 bg-status-waiting/[0.06] px-5 py-2 text-2xs"

@@ -9,6 +9,7 @@ import {
   projects,
   sessions,
 } from "../db/schema";
+import { applyContextImportProjection } from "../services/context/import/projection";
 import { applyFactoryProjection } from "../services/factory/projection";
 import {
   applyGithubProjection,
@@ -131,6 +132,9 @@ export function applyProjection(tx: Tx, e: EventEnvelope): NewEvent[] {
     case "factory.digest.created":
     case "factory.lesson.updated":
       applyFactoryProjection(tx, e);
+      return [];
+    case "context.import.updated":
+      applyContextImportProjection(tx, e);
       return [];
     case "runner.registered":
     case "runner.deleted":

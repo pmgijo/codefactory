@@ -17,6 +17,7 @@ import {
   parseMockContext,
   serializeMockContext,
 } from "./context-files";
+import { mockImports } from "./context-imports";
 
 const delay = <T>(value: T, ms = 90): Promise<T> =>
   new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
@@ -76,9 +77,14 @@ export function mockContextApi(): ContextApi {
     }
     return text;
   };
+  const imports = mockImports((projectId) => new Set(draftsOf(projectId).keys()));
   const toDraft = (projectId: string, slug: string, contents: string): ContextDraft => {
     const { stats: _stats, ...doc } = toDoc(slug, contents).doc;
-    return { ...doc, replaces: of(projectId).has(slug) };
+    return {
+      ...doc,
+      replaces: of(projectId).has(slug),
+      check: imports.checkOf(projectId, slug),
+    };
   };
   const write = (projectId: string, slug: string, contents: string) => {
     let saved: ContextDocContent;
@@ -160,13 +166,19 @@ export function mockContextApi(): ContextApi {
       const reviewed = { ...meta, lastReviewedAt: new Date().toISOString() };
       const saved = write(id, slug, serializeMockContext(reviewed, body));
       draftsOf(id).delete(slug);
+      imports.decided(id, slug, "approved");
       return delay(saved);
     },
     async rejectDraft(id, slug) {
       needDraft(id, slug);
       draftsOf(id).delete(slug);
+      imports.decided(id, slug, "rejected");
     },
-    // The mock has no agent to read a site: it answers as if one were already at work.
-    importSite: async () => delay({ status: "already_running" as const, sessionId: null }),
+    importSite: imports.importSite,
+    imports: imports.imports,
+    importView: imports.importView,
+    stopImport: imports.stopImport,
+    resumeImport: imports.resumeImport,
+    retryImportTopic: imports.retryImportTopic,
   };
 }

@@ -38,6 +38,11 @@ export function ContextDraftList({
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate text-[13px] font-medium">{d.meta.title}</span>
+              {d.check?.verdict === "fail" && (
+                <span className="shrink-0 rounded bg-status-failed/12 px-1 py-px text-3xs text-status-failed">
+                  check failed
+                </span>
+              )}
               {d.replaces && (
                 <span className="shrink-0 rounded bg-muted px-1 py-px text-3xs text-muted-foreground">
                   update

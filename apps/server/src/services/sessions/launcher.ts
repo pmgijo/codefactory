@@ -14,6 +14,7 @@ import type { SandboxService } from "../../execution/sandboxes";
 import { codefactorySystemPrompt, MCP_SERVER_NAME } from "../../mcp/prompt";
 import type { McpTokenStore } from "../../mcp/tokens";
 import type { ArtifactService } from "../artifacts";
+import { isImportSession } from "../context/import/sessions";
 import { errorMessage, ServiceError } from "../errors";
 import type { GitBroker } from "../git-broker";
 import type { InboxService } from "../inbox-service";
@@ -407,6 +408,11 @@ export class SessionLauncher {
    * compaction; the others get CodeFactory's prompt unchanged.
    */
   private systemPrompt(session: Session, project: Project | null): string {
+    // A site import's stage session has one job and its own short prompt (§12.7): no library
+    // note either, since most stages aren't listed the library's tools.
+    if (isImportSession(session)) {
+      return codefactorySystemPrompt(session, project, { importStage: true });
+    }
     const base = this.withContextNote(codefactorySystemPrompt(session, project), session, project);
     const settings = this.deps.tokenSaver?.();
     if (!settings) return base;
