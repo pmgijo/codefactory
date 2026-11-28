@@ -46,6 +46,7 @@ import { hasRightPanel } from "@/lib/session-workspace";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 import { useLayoutStore } from "@/stores/layout";
+import { ContextMeter } from "./context-meter";
 import { SessionGithubBadges } from "./session-github-badges";
 
 function Chip({
@@ -182,7 +183,8 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
         {session.forkedFrom && (
           <ForkedFromChip origin={session.forkedFrom} className="hidden @[48rem]:inline-flex" />
         )}
-        <SessionCostChip sessionId={session.id} className="hidden @[40rem]:inline-flex" />
+        <ContextMeter sessionId={session.id} className="hidden @[40rem]:inline-flex" />
+        <SessionCostChip sessionId={session.id} className="hidden @[44rem]:inline-flex" />
         {/* Agents show their model and permissions under the message box; the PM and the
             orchestrator have no permission picker there, so their read-only badge stays. */}
         {session.role !== "agent" && <ReadOnlyBadge />}
