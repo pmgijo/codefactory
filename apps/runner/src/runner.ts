@@ -44,6 +44,8 @@ export interface StartRunnerOptions {
   backend?: RunnerBackendId;
   /** Load the scripted Fake provider (development and tests). */
   enableFakeProvider?: boolean;
+  /** Delay between the Fake provider's streamed events in ms. Default 15 (tests pass 0). */
+  fakeDelayMs?: number;
   /** Extra adapters (tests). */
   adapters?: ProviderAdapter[];
   /** Load the real Claude Code, GitHub Copilot and Cline adapters (the runner process does; tests opt in). */
@@ -119,7 +121,7 @@ export async function startRunner(opts: StartRunnerOptions): Promise<RunningRunn
   });
   const registry = new ProviderRegistry(opts.adapters ?? []);
   if (opts.enableFakeProvider && !registry.get("fake"))
-    registry.register(new FakeProvider({ delayMs: 15 }));
+    registry.register(new FakeProvider({ delayMs: opts.fakeDelayMs ?? 15 }));
   if (opts.builtinProviders) {
     for (const adapter of builtinProviders())
       if (!registry.get(adapter.id)) registry.register(adapter);
