@@ -21,7 +21,8 @@ export type ShortcutId =
   | "tab3"
   | "tab4"
   | "tab5"
-  | "tab6";
+  | "tab6"
+  | "tab7";
 
 export interface Shortcut {
   id: ShortcutId;
@@ -40,12 +41,13 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "sidebar", combo: "mod+b", label: "Toggle sidebar", group: "Panels" },
   { id: "rightPanel", combo: "mod+\\", label: "Toggle right panel", group: "Panels" },
   { id: "terminal", combo: "mod+j", label: "Toggle terminal drawer", group: "Panels" },
-  { id: "tab1", combo: "alt+1", label: "Diff tab", group: "Panels" },
-  { id: "tab2", combo: "alt+2", label: "Files tab", group: "Panels" },
-  { id: "tab3", combo: "alt+3", label: "Browser tab", group: "Panels" },
-  { id: "tab4", combo: "alt+4", label: "Terminal tab", group: "Panels" },
-  { id: "tab5", combo: "alt+5", label: "Issue / PR tab", group: "Panels" },
-  { id: "tab6", combo: "alt+6", label: "Details tab", group: "Panels" },
+  { id: "tab1", combo: "alt+1", label: "Changes tab", group: "Panels" },
+  { id: "tab2", combo: "alt+2", label: "Context tab", group: "Panels" },
+  { id: "tab3", combo: "alt+3", label: "Files tab", group: "Panels" },
+  { id: "tab4", combo: "alt+4", label: "Browser tab", group: "Panels" },
+  { id: "tab5", combo: "alt+5", label: "Terminal tab", group: "Panels" },
+  { id: "tab6", combo: "alt+6", label: "Pull request tab", group: "Panels" },
+  { id: "tab7", combo: "alt+7", label: "Details tab", group: "Panels" },
   { id: "focusComposer", combo: "/", label: "Focus the composer", group: "Composer" },
   { id: "send", combo: "enter", label: "Send (queue while running)", group: "Composer" },
   { id: "newline", combo: "shift+enter", label: "New line", group: "Composer" },
