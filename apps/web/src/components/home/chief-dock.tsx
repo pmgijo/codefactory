@@ -1,0 +1,115 @@
+import type { Session } from "@codefactory/contracts";
+import { Link } from "@tanstack/react-router";
+import { ArrowUpRight, Bot } from "lucide-react";
+import { useMemo } from "react";
+import { SessionComposer } from "@/components/composer/composer";
+import { latestTurns } from "@/components/factory-view/latest-turns";
+import { StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
+import { QueuedMessages } from "@/components/thread/queued-messages";
+import { Transcript } from "@/components/thread/transcript";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useTranscript } from "@/lib/queries";
+import { activeTurn } from "@/lib/transcript/reducer";
+
+/** Turns the dock shows; the full chat has the rest. */
+const LATEST_TURNS = 4;
+
+function ChiefThread({ session }: { session: Session }) {
+  const { transcript, isLoading } = useTranscript(session.id, { turns: LATEST_TURNS });
+  const threadId = transcript?.rootThreadId ?? session.rootThreadId ?? null;
+  const running = Boolean(transcript && threadId && activeTurn(transcript, threadId));
+  const latest = useMemo(
+    () => (transcript && threadId ? latestTurns(transcript, threadId, LATEST_TURNS) : null),
+    [transcript, threadId],
+  );
+  const hasItems = Boolean(
+    latest && threadId && (latest.transcript.threads[threadId]?.itemIds.length ?? 0) > 0,
+  );
+  return (
+    <>
+      {latest && latest.hidden > 0 && (
+        <Link
+          to="/sessions/$sessionId"
+          params={{ sessionId: session.id }}
+          className="shrink-0 border-b border-border px-3 py-1.5 text-center text-3xs text-muted-foreground hover:text-foreground"
+          data-testid="chief-dock-earlier"
+        >
+          {latest.hidden} earlier {latest.hidden === 1 ? "turn" : "turns"} in the full chat
+        </Link>
+      )}
+      {hasItems && latest && threadId ? (
+        <Transcript
+          transcript={latest.transcript}
+          threadId={threadId}
+          sessionId={session.id}
+          contentClassName="max-w-none px-3 pt-3 pb-2 text-[13px]"
+        />
+      ) : isLoading ? (
+        <div className="flex-1 space-y-3 p-3">
+          <Skeleton className="ml-auto h-8 w-2/3 rounded-xl" />
+          <Skeleton className="h-4 w-5/6" />
+        </div>
+      ) : (
+        <p className="flex-1 p-3 text-2xs text-muted-foreground">No messages yet.</p>
+      )}
+      <QueuedMessages session={session} running={running} />
+      <SessionComposer session={session} running={running} />
+    </>
+  );
+}
+
+/**
+ * Chief beside Home (§8.1, §13): its latest messages and the session composer, or the start
+ * composer while Chief has not started. The whole conversation is one click away.
+ */
+export function ChiefDock({ onHide, wide = false }: { onHide: () => void; wide?: boolean }) {
+  const session = useRoleSession("orchestrator", null);
+  return (
+    <aside
+      aria-label="Chief"
+      className={
+        wide
+          ? "flex h-full w-full flex-col bg-panel"
+          : "flex w-96 shrink-0 flex-col border-l border-border bg-panel"
+      }
+      data-testid="home-chief-dock"
+    >
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
+        <Bot className="size-4 text-primary" aria-hidden />
+        <h2 className="text-[13px] font-medium">Chief</h2>
+        <span className="text-2xs text-muted-foreground">
+          {session?.status === "running" ? "answering…" : "all projects"}
+        </span>
+        {session && (
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId: session.id }}
+            className="ml-auto inline-flex items-center gap-0.5 text-2xs text-primary hover:underline"
+          >
+            Open full chat <ArrowUpRight className="size-3" aria-hidden />
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={onHide}
+          className={`text-2xs text-muted-foreground hover:text-foreground ${session ? "" : "ml-auto"}`}
+        >
+          Hide
+        </button>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {session ? (
+          <ChiefThread session={session} />
+        ) : (
+          <>
+            <p className="flex-1 p-3 text-2xs text-muted-foreground">
+              Chief knows what is running in every project and hands work to the Assistants. Your
+              first message starts it.
+            </p>
+            <StartComposer kind="orchestrator" projectId={null} />
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}

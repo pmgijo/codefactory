@@ -226,7 +226,7 @@ export function ProviderSettings() {
         })}
         <SettingRow
           label="Switch provider automatically when a limit is hit"
-          help="When Chief's or an Assistant's provider reaches its usage limit, CodeFactory moves them to another ready provider, sends your message again and says so in their chat and Needs Attention. They move back once the limit has reset. Off: the turn fails and waits for you."
+          help="When Chief's or an Assistant's provider reaches its usage limit, CodeFactory moves them to another ready provider, sends your message again and says so in their chat and the Inbox. They move back once the limit has reset. Off: the turn fails and waits for you."
         >
           <Switch
             checked={settings.providers.autoSwitchOnLimit}
@@ -280,7 +280,7 @@ export function AutonomySettings() {
       </div>
       <SettingRow
         label="Risky actions"
-        help="Writes outside the worktree, force pushes, deleting branches, global installs, unlisted network hosts and secrets access always go to Needs Attention in Auto."
+        help="Writes outside the worktree, force pushes, deleting branches, global installs, unlisted network hosts and secrets access always go to the Inbox in Auto."
       >
         <span className="text-2xs text-muted-foreground">Always ask</span>
       </SettingRow>

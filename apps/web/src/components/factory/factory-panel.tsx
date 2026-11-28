@@ -97,7 +97,7 @@ export function FactoryPanel({ project }: { project: Project }) {
   const digest = useMutation({
     mutationFn: () => client.factory.digest(projectId),
     onSuccess: (d) => {
-      toast.success("Digest ready in Needs Attention", {
+      toast.success("Digest ready in the Inbox", {
         description: `${d.shipped.length} shipped, ${d.rejected.length} rejected, ${d.waiting.length} waiting`,
       });
       refresh();

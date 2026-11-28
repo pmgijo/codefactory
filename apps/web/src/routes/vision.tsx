@@ -54,7 +54,7 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
           <ShieldAlert className="size-3.5" /> Protected areas
         </SectionLabel>
         <p className="mb-2 text-2xs text-muted-foreground">
-          Changes that touch these are never merged by the factory; they come to Needs Attention.
+          Changes that touch these are never merged by the factory; they come to the Inbox.
         </p>
         <div className="flex flex-wrap gap-1" data-testid="protected-globs">
           {globs.map((g) => (

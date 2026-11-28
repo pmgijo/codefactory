@@ -29,6 +29,8 @@ interface LayoutState {
   drawerHeight: number;
   /** The project's Assistant docked beside a project page (§13). Shared by every project. */
   assistantOpen: boolean;
+  /** Chief docked beside Home (§13). Open the first time, so a new install has someone to ask. */
+  chiefOpen: boolean;
   expandedProjects: Record<string, boolean>;
   setSidebarWidth: (w: number) => void;
   toggleSidebar: () => void;
@@ -39,6 +41,7 @@ interface LayoutState {
   setDrawerHeight: (h: number) => void;
   toggleDrawer: (open?: boolean) => void;
   toggleAssistant: (open?: boolean) => void;
+  toggleChief: (open?: boolean) => void;
   toggleProject: (id: string, open?: boolean) => void;
 }
 
@@ -56,6 +59,7 @@ export const useLayoutStore = create<LayoutState>()(
       drawerOpen: false,
       drawerHeight: DRAWER.default,
       assistantOpen: false,
+      chiefOpen: true,
       expandedProjects: { "p-storefront": true, "p-billing": true },
       setSidebarWidth: (w) => set({ sidebarWidth: clamp(w, SIDEBAR.min, SIDEBAR.max) }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -76,6 +80,7 @@ export const useLayoutStore = create<LayoutState>()(
       setDrawerHeight: (h) => set({ drawerHeight: clamp(h, DRAWER.min, DRAWER.max) }),
       toggleDrawer: (open) => set((s) => ({ drawerOpen: open ?? !s.drawerOpen })),
       toggleAssistant: (open) => set((s) => ({ assistantOpen: open ?? !s.assistantOpen })),
+      toggleChief: (open) => set((s) => ({ chiefOpen: open ?? !s.chiefOpen })),
       toggleProject: (id, open) =>
         set((s) => ({
           expandedProjects: { ...s.expandedProjects, [id]: open ?? !s.expandedProjects[id] },

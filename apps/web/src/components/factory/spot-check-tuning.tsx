@@ -5,7 +5,7 @@ import { NumberField } from "@/components/common/number-field";
 
 /** What the share does, for the field's help. */
 const SPOT_CHECK_HELP =
-  "A share of the pull requests the factory merges by itself is set aside for a quick look by a person, picked the same way every time for the same work. Merges of work let in from an untrusted author or allowed past the size limit are always included. One Needs Attention item says how many wait; record Looks good or Found a problem on the factory panel's Spot-checks list. Nothing waits on a spot-check.";
+  "A share of the pull requests the factory merges by itself is set aside for a quick look by a person, picked the same way every time for the same work. Merges of work let in from an untrusted author or allowed past the size limit are always included. One Inbox item says how many wait; record Looks good or Found a problem on the factory panel's Spot-checks list. Nothing waits on a spot-check.";
 
 /**
  * "Spot-check share of automatic merges" (`FactoryTuning.spotCheckPercent`): a percentage, or

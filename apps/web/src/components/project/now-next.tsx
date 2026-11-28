@@ -22,7 +22,7 @@ const starterLabel = {
 /** Body text while the work has not reported progress yet. */
 function idleText(status: string): string {
   if (status === "queued") return "Queued behind running work";
-  if (status === "waiting") return "Waiting for your answer in Needs Attention";
+  if (status === "waiting") return "Waiting for your answer in the Inbox";
   if (status === "starting" || status === "created") return "Starting…";
   return "Working…";
 }
