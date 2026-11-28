@@ -2,6 +2,7 @@ import { isFactoryMode } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  BookOpen,
   Bot,
   FileText,
   FolderGit2,
@@ -106,6 +107,11 @@ export function ProjectPage({
             <Button size="sm" variant="ghost" asChild>
               <Link to="/projects/$projectId/vision" params={{ projectId }}>
                 <FileText /> Vision
+              </Link>
+            </Button>
+            <Button size="sm" variant="ghost" asChild>
+              <Link to="/projects/$projectId/context" params={{ projectId }}>
+                <BookOpen /> Context
               </Link>
             </Button>
             <Button size="sm" variant="outline" asChild>

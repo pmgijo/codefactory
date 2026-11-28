@@ -66,6 +66,7 @@ import type {
   UserInputInit,
 } from "@codefactory/contracts";
 import type { AutomationsApi } from "./automations-api";
+import type { ContextApi } from "./context-api";
 import type { FactoryApi } from "./factory-api";
 import type {
   AgentConfigApi,
@@ -259,6 +260,8 @@ export interface CodeFactoryClient {
   readonly automations: AutomationsApi;
   /** Autonomy modes, the vision, the factory panel and kill switches (§10.1, experimental). */
   readonly factory: FactoryApi;
+  /** The project's context library: reference documents agents get in briefs (§12.7). */
+  readonly context: ContextApi;
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;

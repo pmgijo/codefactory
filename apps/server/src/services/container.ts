@@ -15,6 +15,10 @@ import { reportedCommands } from "./agent-config/slash-commands";
 import { ArtifactService } from "./artifacts";
 import { AutomationService, type AutomationServiceDeps } from "./automations/automation-service";
 import { BrowserService } from "./browser/browser-service";
+import { contextBlock, contextNote, itemContextText } from "./context/brief";
+import { ContextService } from "./context/context-service";
+import { ContextDrafts } from "./context/drafts";
+import { ContextStatsStore } from "./context/stats";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
@@ -191,6 +195,10 @@ export interface AppServices {
   automations: AutomationService;
   /** Autonomy modes and the dark-factory loop (§10.1). */
   factory: FactoryService;
+  /** Each project's context library: its documents, briefs' context and the agents' reads (§12.7). */
+  context: ContextService;
+  /** Context documents an import proposed, until a person approves or rejects them (§12.7). */
+  contextDrafts: ContextDrafts;
   /** Session archive and worktree cleanup (§9). */
   worktreeCleanup: WorktreeCleanup;
   /** Denies approvals nobody is there to answer, so unattended work never waits forever. */
@@ -228,6 +236,12 @@ export function createServices(opts: ServicesOptions): AppServices {
     projectsDir: opts.projectsDir ?? join(userHome, "codefactory-projects"),
   });
   const sessionRepo = new SessionRepo(opts.db, opts.store);
+  const context = new ContextService({
+    projects,
+    stats: new ContextStatsStore(opts.db),
+    now: opts.factory?.now,
+    log: opts.log,
+  });
   const artifacts = new ArtifactService(opts.db, opts.store, opts.paths.artifacts);
   const outbox = new Outbox(opts.db, opts.store);
   const mcpTokens = new McpTokenStore(opts.db);
@@ -264,6 +278,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     git: gitBroker,
     sandboxes,
     tokenSaver: () => opts.settings.get().tokenSaver,
+    contextNote: (project) => contextNote(project, context.docs(project.id).length),
     log: opts.log,
   });
   // Before the session service: a start in a project the start-up check hasn't reached checks it.
@@ -432,6 +447,13 @@ export function createServices(opts: ServicesOptions): AppServices {
     github: factoryGithub,
     complete: (job, system, prompt) => utility.complete(job, system, prompt),
     archiveSession: (id) => worktreeCleanup.archive(id),
+    contextBlock: (item) => {
+      const { plan, total } = context.planForBrief(item.projectId, {
+        text: itemContextText(item),
+        workType: item.type,
+      });
+      return contextBlock(plan, total);
+    },
     options: opts.factory,
     log: opts.log,
   });
@@ -509,6 +531,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     claudeSdk,
     usage,
     factory,
+    context,
+    contextDrafts: new ContextDrafts({ projects, library: context, log: opts.log }),
     worktreeCleanup,
     unwatchedApprovals,
     generatedImages: new GeneratedImages({

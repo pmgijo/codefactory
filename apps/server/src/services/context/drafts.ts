@@ -1,0 +1,158 @@
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import {
+  CONTEXT_DRAFTS_DIR,
+  CONTEXT_FILE_MAX_BYTES,
+  CONTEXT_MAX_DRAFTS,
+  type ContextDocContent,
+  ContextDocMeta,
+  type ContextDraft,
+  type ContextDraftContent,
+  type ContextDraftList,
+  type ContextDraftSubmission,
+  redactAndCount,
+} from "@codefactory/contracts";
+import { badRequest, conflict, errorMessage, notFound, ServiceError } from "../errors";
+import type { ProjectService } from "../projects/project-service";
+import type { ContextService } from "./context-service";
+import {
+  assertInsideContext,
+  contextFile,
+  loadContextDoc,
+  NO_STATS,
+  readContextDir,
+  removeContextFile,
+} from "./files";
+import { parseContextMarkdown, serializeContextMarkdown } from "./markdown";
+
+export interface ContextDraftsDeps {
+  projects: Pick<ProjectService, "get">;
+  /** The library a draft is approved into. */
+  library: Pick<ContextService, "accept">;
+  log?: (message: string) => void;
+}
+
+/**
+ * Context drafts (§12.7): documents an import proposed, kept in `.codefactory/context-drafts/`
+ * until a person decides. Nothing reads this folder for a brief or an agent tool, so text taken
+ * from a website reaches no agent before a person approved it. Approving writes the document
+ * into the library and removes the draft; rejecting removes it.
+ */
+export class ContextDrafts {
+  constructor(private readonly deps: ContextDraftsDeps) {}
+
+  private path(projectId: string): string {
+    return this.deps.projects.get(projectId).path;
+  }
+
+  private file(projectPath: string, slug: string): string {
+    const file = contextFile(projectPath, slug, CONTEXT_DRAFTS_DIR);
+    try {
+      assertInsideContext(projectPath, file, CONTEXT_DRAFTS_DIR);
+    } catch (error) {
+      throw badRequest(errorMessage(error), "context_outside_folder");
+    }
+    return file;
+  }
+
+  list(projectId: string): ContextDraftList {
+    const path = this.path(projectId);
+    const { docs, errors } = readContextDir(path, undefined, CONTEXT_DRAFTS_DIR);
+    const drafts = docs.map(
+      ({ stats: _stats, ...doc }): ContextDraft => ({
+        ...doc,
+        replaces: existsSync(contextFile(path, doc.slug)),
+      }),
+    );
+    return { dir: CONTEXT_DRAFTS_DIR, drafts, errors };
+  }
+
+  get(projectId: string, slug: string): ContextDraftContent {
+    const path = this.path(projectId);
+    if (!existsSync(this.file(path, slug))) {
+      throw notFound(`No context draft ${slug}`, "context_draft_not_found");
+    }
+    let loaded: ReturnType<typeof loadContextDoc>;
+    try {
+      loaded = loadContextDoc(path, slug, NO_STATS, CONTEXT_DRAFTS_DIR);
+    } catch (error) {
+      throw new ServiceError(422, "context_invalid", `${slug}: ${errorMessage(error)}`);
+    }
+    const { stats: _stats, ...doc } = loaded.doc;
+    let current: string | null = null;
+    try {
+      current = existsSync(contextFile(path, slug)) ? loadContextDoc(path, slug).contents : null;
+    } catch {
+      // The document it would replace doesn't parse: shown as new, and approving replaces it.
+    }
+    return { draft: { ...doc, replaces: current !== null }, contents: loaded.contents, current };
+  }
+
+  /**
+   * An import's proposal becomes a draft file (replacing an earlier draft of the same slug).
+   * Secret-looking values in it are masked: the text comes from a website.
+   */
+  submit(projectId: string, submission: ContextDraftSubmission): ContextDraft {
+    const path = this.path(projectId);
+    const file = this.file(path, submission.slug);
+    const existing = this.list(projectId).drafts;
+    if (existing.length >= CONTEXT_MAX_DRAFTS && !existsSync(file)) {
+      throw conflict(
+        `${CONTEXT_MAX_DRAFTS} drafts already wait for review: approve or reject some first`,
+        "context_drafts_full",
+      );
+    }
+    const clean = (text: string) => redactAndCount(text).text;
+    const meta = ContextDocMeta.parse({
+      title: clean(submission.title),
+      summary: clean(submission.summary),
+      keywords: submission.keywords,
+      sourceUrl: clean(submission.sourceUrl),
+      ...(submission.reviewEveryDays ? { reviewEveryDays: submission.reviewEveryDays } : {}),
+    });
+    const text = serializeContextMarkdown(meta, clean(submission.body));
+    if (Buffer.byteLength(text, "utf8") > CONTEXT_FILE_MAX_BYTES) {
+      throw new ServiceError(
+        413,
+        "context_too_large",
+        `A context document is limited to ${CONTEXT_FILE_MAX_BYTES / 1000} KB: split it by topic`,
+      );
+    }
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, text, "utf8");
+    renameSync(tmp, file);
+    return this.get(projectId, submission.slug).draft;
+  }
+
+  /**
+   * A person approved the draft, as it is or as they edited it: it becomes the library document
+   * of its slug, and the draft is removed. The draft stays when the library refuses the text.
+   */
+  approve(projectId: string, slug: string, contents?: string): ContextDocContent {
+    const draft = this.get(projectId, slug);
+    const text = contents ?? draft.contents;
+    try {
+      parseContextMarkdown(text);
+    } catch (error) {
+      throw badRequest(errorMessage(error), "context_invalid");
+    }
+    const saved = this.deps.library.accept(projectId, slug, text);
+    this.remove(projectId, slug);
+    return saved;
+  }
+
+  /** A person rejected the draft: its file is removed. */
+  reject(projectId: string, slug: string): void {
+    const path = this.path(projectId);
+    if (!existsSync(this.file(path, slug))) {
+      throw notFound(`No context draft ${slug}`, "context_draft_not_found");
+    }
+    this.remove(projectId, slug);
+  }
+
+  private remove(projectId: string, slug: string): void {
+    const path = this.path(projectId);
+    removeContextFile(path, this.file(path, slug), CONTEXT_DRAFTS_DIR);
+  }
+}

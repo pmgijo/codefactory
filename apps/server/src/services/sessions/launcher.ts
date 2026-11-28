@@ -66,6 +66,11 @@ export interface LauncherDeps extends RunnerDeps {
   sandboxes?: Pick<SandboxService, "wants" | "place" | "release">;
   /** The token saver settings (`Settings.tokenSaver`, #602); absent means off. */
   tokenSaver?: () => TokenSaverSettings;
+  /**
+   * The note that tells a project's agents and PM about its context library (§12.7); null when
+   * the project has none.
+   */
+  contextNote?: (project: Project) => string | null;
 }
 
 /**
@@ -402,7 +407,7 @@ export class SessionLauncher {
    * compaction; the others get CodeFactory's prompt unchanged.
    */
   private systemPrompt(session: Session, project: Project | null): string {
-    const base = codefactorySystemPrompt(session, project);
+    const base = this.withContextNote(codefactorySystemPrompt(session, project), session, project);
     const settings = this.deps.tokenSaver?.();
     if (!settings) return base;
     const provider = runnerForSession(this.deps, session.id)
@@ -411,6 +416,21 @@ export class SessionLauncher {
     if (!provider?.capabilities.systemPrompt) return base;
     const note = tokenSaverNote(tokenSaverLevel(settings, session.role, session.projectId));
     return note ? `${base}\n\n${note}` : base;
+  }
+
+  /**
+   * The prompt with the project's context library note (§12.7), for the roles that have its
+   * tools. A library that can't be read leaves the prompt as it is.
+   */
+  private withContextNote(base: string, session: Session, project: Project | null): string {
+    if (!project || session.role === "orchestrator") return base;
+    try {
+      const note = this.deps.contextNote?.(project);
+      return note ? `${base}\n\n${note}` : base;
+    } catch (error) {
+      this.deps.log?.(`context: no library note for ${session.id}: ${errorMessage(error)}`);
+      return base;
+    }
   }
 
   /** A fork's workspace plan while its worktree doesn't exist yet (`ForkStart`). */
