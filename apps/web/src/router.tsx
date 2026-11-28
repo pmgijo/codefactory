@@ -43,6 +43,7 @@ const FactoryViewPage = lazyRouteComponent(
   () => import("@/routes/factory-view"),
   "FactoryViewPage",
 );
+const ContextPage = lazyRouteComponent(() => import("@/routes/context"), "ContextPage");
 const HomePage = lazyRouteComponent(() => import("@/routes/home"), "HomePage");
 const InboxPage = lazyRouteComponent(() => import("@/routes/inbox"), "InboxPage");
 const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), "NewSessionPage");
@@ -270,6 +271,29 @@ const visionRoute = createRoute({
   }),
 });
 
+const contextRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context",
+  // `?doc=` opens that document and `?draft=` a draft to review; without either the page shows
+  // "Try a brief".
+  validateSearch: (s: Record<string, unknown>): { doc?: string; draft?: string } => ({
+    ...(text(s.doc) ? { doc: text(s.doc) } : {}),
+    ...(text(s.draft) ? { draft: text(s.draft) } : {}),
+  }),
+  component: withPage(ContextPage, function Context() {
+    const { projectId } = contextRoute.useParams();
+    const { doc, draft } = contextRoute.useSearch();
+    return (
+      <ContextPage
+        key={projectId}
+        projectId={projectId}
+        slug={doc ?? null}
+        draftSlug={draft ?? null}
+      />
+    );
+  }),
+});
+
 const settingsSectionRoute = createRoute({
   getParentRoute: () => shell,
   path: "/settings/$section",
@@ -330,6 +354,7 @@ const routeTree = rootRoute.addChildren([
     automationRoute,
     factoryItemRoute,
     visionRoute,
+    contextRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

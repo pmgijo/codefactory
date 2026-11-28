@@ -236,12 +236,13 @@ describe("templates and automation files", () => {
     });
   });
 
-  it("ships seven built-in templates with work keys and a starter set", () => {
+  it("ships eight built-in templates with work keys and a starter set", () => {
     const dir = findTemplatesDir();
     expect(dir).not.toBeNull();
     const { files, errors } = readAutomationDir(dir ?? "");
     expect(errors).toEqual([]);
     expect(files.map((f) => f.parsed.id).sort()).toEqual([
+      "context-review",
       "dependency-updates",
       "issue-triage",
       "refactor-sweep",

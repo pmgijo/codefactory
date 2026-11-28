@@ -124,6 +124,8 @@ export interface FactoryServiceDeps {
   complete?: (job: string, system: string, prompt: string) => Promise<string | null>;
   /** The session archive path (`WorktreeCleanup.archive`): hides it and removes its worktree. */
   archiveSession: (sessionId: string) => Promise<unknown>;
+  /** The `<context>` block of a brief, from the project's context library (§12.7). */
+  contextBlock?: (item: FactoryItem) => string;
   options?: FactoryOptions;
   log?: (message: string) => void;
 }
@@ -194,6 +196,7 @@ export class FactoryService {
       upToDateRequired: new Set(),
       mainCi: new MainCiReads(),
       settle: () => wait(deps.options?.settleMs ?? 2_000),
+      contextBlock: deps.contextBlock,
       setKillSwitch: (projectId, on) => this.writeKillSwitch(projectId, on),
       now: deps.options?.now ?? (() => new Date()),
       ciGraceMs: deps.options?.ciGraceMs ?? 10 * 60_000,

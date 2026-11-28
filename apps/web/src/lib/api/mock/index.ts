@@ -11,6 +11,7 @@ import { startAmbient } from "./ambient";
 import { mockArchivedPage } from "./archived";
 import { mockAutomationsApi } from "./automations";
 import { scriptedCompaction } from "./compact";
+import { mockContextApi } from "./context";
 import { mockExportSession } from "./export-session";
 import { mockFactoryApi } from "./factory";
 import { startFactoryDemo } from "./factory-demo";
@@ -442,6 +443,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     ...mockProjectApi(world),
     automations: mockAutomationsApi(world),
     factory: mockFactoryApi(world),
+    context: mockContextApi(),
 
     async updateSettings(patch: SettingsPatch) {
       const settings = Settings.parse(deepMerge(world.snapshot.settings, patch));

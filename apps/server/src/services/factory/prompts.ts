@@ -43,6 +43,11 @@ export interface BriefLessons {
   lessons: readonly string[];
   learn: boolean;
   untrusted?: readonly UntrustedCommenter[];
+  /**
+   * The `<context>` block for this work from the project's context library (§12.7,
+   * `context/brief.ts`), already rendered; empty or absent when the project has none.
+   */
+  context?: string;
 }
 
 export const NO_LESSONS: BriefLessons = { lessons: [], learn: false };
@@ -240,6 +245,7 @@ export function builderPrompt(
       : []),
     "",
     visionBlock(vision),
+    ...(lessons.context ? ["", lessons.context] : []),
     ...(learned ? ["", learned] : []),
     "",
     step,
@@ -308,6 +314,7 @@ export function reviewerPrompt(
       : "",
     "",
     visionBlock(vision),
+    lessons.context ? ["", lessons.context].join("\n") : "",
     lessons.lessons.length > 0 ? ["", lessonsBlock(lessons.lessons)].join("\n") : "",
     "",
     read,
