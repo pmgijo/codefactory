@@ -43,8 +43,8 @@ describe("queue labels", () => {
       "22nd",
     ]);
     expect(senderLabel("user")).toBeNull();
-    expect(senderLabel("orchestrator")).toBe("From the orchestrator");
-    expect(senderLabel("pm")).toBe("From the PM");
+    expect(senderLabel("orchestrator")).toBe("From Chief");
+    expect(senderLabel("pm")).toBe("From the Assistant");
   });
 });
 
@@ -71,7 +71,7 @@ describe("QueuedMessages", () => {
     expect(within(first as HTMLElement).getByText("Next")).toBeTruthy();
     expect(within(first as HTMLElement).getByText("Fix the tests too")).toBeTruthy();
     expect(within(second as HTMLElement).getByText("2nd")).toBeTruthy();
-    expect(within(second as HTMLElement).getByText("From the orchestrator")).toBeTruthy();
+    expect(within(second as HTMLElement).getByText("From Chief")).toBeTruthy();
     // The mock Claude provider can steer, so send-now is offered.
     await waitFor(() =>
       expect(within(first as HTMLElement).getByRole("button", { name: "Send now" })).toBeTruthy(),

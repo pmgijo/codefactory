@@ -75,13 +75,17 @@ function Cards({
   );
 }
 
-/** One stage: a labelled region, a column on wide screens and a collapsible section below. */
-function Stage({
+/**
+ * One stage: a labelled region, a column on wide screens and a collapsible section below. Also
+ * the columns of a site import's view (§12.7), under its own `testId`.
+ */
+export function Stage({
   label,
   hint,
   count,
   wide,
   last,
+  testId = "factory-view-stage",
   children,
 }: {
   label: string;
@@ -89,6 +93,7 @@ function Stage({
   count: number;
   wide: boolean;
   last?: boolean;
+  testId?: string;
   children: ReactNode;
 }) {
   const headingId = useId();
@@ -108,7 +113,7 @@ function Stage({
       <section
         aria-labelledby={headingId}
         className="relative flex min-h-0 min-w-0 flex-col rounded-xl border border-border bg-surface/60"
-        data-testid="factory-view-stage"
+        data-testid={testId}
         data-stage={label}
       >
         {/* The flow, left to right: an arrow in the gap to the next stage. */}
@@ -133,7 +138,7 @@ function Stage({
     <section
       aria-labelledby={headingId}
       className="rounded-xl border border-border bg-surface/60"
-      data-testid="factory-view-stage"
+      data-testid={testId}
       data-stage={label}
     >
       <button

@@ -15,14 +15,14 @@ const starterIcon = { user: User, orchestrator: Bot, pm: Bot, automation: Workfl
 const starterLabel = {
   user: "you",
   orchestrator: "orchestrator",
-  pm: "PM",
+  pm: "Assistant",
   automation: "automation",
 };
 
 /** Body text while the work has not reported progress yet. */
 function idleText(status: string): string {
   if (status === "queued") return "Queued behind running work";
-  if (status === "waiting") return "Waiting for your answer in the inbox";
+  if (status === "waiting") return "Waiting for your answer in the Inbox";
   if (status === "starting" || status === "created") return "Starting…";
   return "Working…";
 }

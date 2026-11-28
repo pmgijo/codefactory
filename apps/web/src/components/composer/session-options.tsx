@@ -104,7 +104,7 @@ export function SessionOptions({ session, running }: { session: Session; running
             ? undefined
             : (close) => (
                 <PickerFooterAction
-                  note={`${session.role === "orchestrator" ? "The orchestrator" : "Project managers"} can run on another provider.`}
+                  note={`${session.role === "orchestrator" ? "Chief" : "Assistants"} can run on another provider.`}
                   action="Change provider"
                   onClick={() => {
                     close();

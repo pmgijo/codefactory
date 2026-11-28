@@ -174,7 +174,7 @@ export function WhisperModelStatus({
         </Button>
       )}
       {downloading && (
-        <Button size="sm" variant="ghost" onClick={() => void actions.remove(model.id)}>
+        <Button size="sm" variant="outline" onClick={() => void actions.remove(model.id)}>
           <Loader2 className="animate-spin" /> Cancel
         </Button>
       )}

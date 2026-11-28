@@ -61,12 +61,13 @@ export function SessionRow({ session }: { session: Session }) {
   const settled = tone === "done" || tone === "idle";
   const title = session.title ?? session.purpose;
   const entries = sessionMenuEntries(actions, () => setRenaming(true));
+  const rowClass = childRow;
 
   return (
     <RowMenu menu={menu} entries={entries}>
       <div ref={row} className="group/session relative" data-session-id={session.id}>
         {renaming ? (
-          <div className={cn(rowBase, childRow, "hover:bg-transparent")}>
+          <div className={cn(rowBase, rowClass, "hover:bg-transparent")}>
             <StatusDot status={session.status} />
             <RenameField
               title={title}
@@ -82,7 +83,7 @@ export function SessionRow({ session }: { session: Session }) {
           <NavRow
             href={`/sessions/${session.id}`}
             link={{ to: "/sessions/$sessionId", params: { sessionId: session.id } }}
-            className={childRow}
+            className={rowClass}
             title={session.progress?.text ?? session.purpose}
           >
             <StatusDot status={session.status} />

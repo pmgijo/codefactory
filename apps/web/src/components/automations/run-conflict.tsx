@@ -49,13 +49,7 @@ export function RunConflictCard({
         }}
         onResolved={onClose}
       />
-      <Button
-        size="xs"
-        variant="ghost"
-        className="text-muted-foreground"
-        aria-label="Dismiss conflict"
-        onClick={onClose}
-      >
+      <Button size="xs" variant="outline" aria-label="Dismiss conflict" onClick={onClose}>
         <X /> Not now
       </Button>
     </div>

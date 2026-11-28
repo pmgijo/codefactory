@@ -142,9 +142,9 @@ function ActionApprovalCard({
           {item.options.includes("deny") && (
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               disabled={busy}
-              className="text-muted-foreground hover:text-status-failed"
+              className="hover:text-status-failed"
               onClick={() => decide.mutate("deny")}
             >
               Deny

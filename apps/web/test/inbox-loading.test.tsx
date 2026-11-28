@@ -40,13 +40,13 @@ describe("inbox while the snapshot is loading", () => {
 
     expect(screen.queryByText("You're all caught up")).toBeNull();
     expect(screen.queryByText("0 waiting on you")).toBeNull();
-    expect(screen.getByRole("status", { name: "Loading the inbox" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading Inbox" })).toBeTruthy();
 
     // Once the snapshot lands, the waiting items show.
     await act(async () => pending.release(snapshot));
     await screen.findByText("Security audit (Billing API) flagged 2 medium findings");
     expect(screen.queryByText("You're all caught up")).toBeNull();
-    expect(screen.queryByRole("status", { name: "Loading the inbox" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Loading Inbox" })).toBeNull();
   });
 
   it("waits for the conflicts too before saying you're all caught up", async () => {
@@ -61,7 +61,7 @@ describe("inbox while the snapshot is loading", () => {
     await settle();
 
     expect(screen.queryByText("You're all caught up")).toBeNull();
-    expect(screen.getByRole("status", { name: "Loading the inbox" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading Inbox" })).toBeTruthy();
     // No count yet beside the loading rows: All counts conflicts too.
     expect(screen.queryByText("0 waiting on you")).toBeNull();
     expect(screen.getByText("Loading…")).toBeTruthy();

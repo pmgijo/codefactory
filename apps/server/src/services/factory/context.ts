@@ -73,6 +73,11 @@ export interface FactoryContext {
    * moved (the merge before it), so merges follow each other within seconds (`queue.ts`).
    */
   settle: () => Promise<void>;
+  /**
+   * The `<context>` block of a new builder's or reviewer's brief, from the project's context
+   * library (§12.7); empty when the project has none. Absent: briefs carry no context.
+   */
+  contextBlock?: (item: FactoryItem) => string;
   /** Turn a project's kill switch on or off (a `project.updated` event); no-op when it is already. */
   setKillSwitch: (projectId: string, on: boolean) => void;
   now: () => Date;

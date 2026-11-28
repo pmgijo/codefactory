@@ -11,6 +11,8 @@ import {
   Role,
   Timestamp,
 } from "./common";
+import { ContextSlug } from "./context";
+import { ContextChoice } from "./context-select";
 import { InboxItem, InboxItemKind, InboxItemStatus } from "./entities/inbox";
 import { GitHubRepo, Project } from "./entities/project";
 import { ItemRecord, Session, SessionStatus, Thread, Turn } from "./entities/session";
@@ -200,6 +202,13 @@ export const StartSessionRequest = z.object({
   issue: GitHubIssueRef.optional(),
   /** First message; the session starts idle when omitted. */
   input: UserInput.optional(),
+  /**
+   * The project's context documents the first message carries (§12.7): the selector's choice for
+   * the message, with these removed and added. Agent sessions a person starts, with a first
+   * message, in a project that has a library; ignored otherwise. Omitted: the selector's choice
+   * as it is.
+   */
+  context: ContextChoice.optional(),
   /** The caller's decision when a previous attempt returned `conflict`. */
   conflict: ConflictDecision.optional(),
   /**
@@ -331,6 +340,27 @@ export const SessionStartMeta = z.object({
   queuedBehind: z.array(Id),
   /** Worktree setup commands (`.codefactory/project.json`) and their output, in order. */
   setup: z.array(SetupStep).optional(),
+  /**
+   * The context documents the first message carried (§12.7), with why each was chosen: what the
+   * session was really sent, for its Context tab. Absent when none was sent.
+   */
+  context: z
+    .object({
+      sent: z.array(
+        z.object({
+          slug: ContextSlug,
+          title: z.string(),
+          reason: z.enum(["always", "match", "similar", "added"]),
+          matched: z.array(z.string()),
+          /** How close its text was to the work's (0 to 1), for a `similar` document. */
+          similarity: z.number().min(-1).max(1).optional(),
+        }),
+      ),
+      /** Further matches named for the agent to read on demand. */
+      named: z.array(z.object({ slug: ContextSlug, title: z.string() })),
+      tokens: z.int().nonnegative(),
+    })
+    .optional(),
 });
 export type SessionStartMeta = z.infer<typeof SessionStartMeta>;
 
@@ -590,27 +620,17 @@ export type InboxCounts = z.infer<typeof InboxCounts>;
 // ---------------------------------------------------------------- first-run setup
 
 /**
- * A first-run check (§14): the agent CLIs (`claude`, `codex`, `opencode`, `cursor`: the Cursor
- * CLI, `agent`; `gemini`: Gemini CLI), then `gh`, `git`, the browser and Node.js.
+ * A first-run check (§14): the agent CLIs (`claude`, `copilot`: GitHub Copilot CLI; `cline`:
+ * Cline), then `gh`, `git`, the browser and Node.js.
  */
-export const SetupToolId = z.enum([
-  "claude",
-  "codex",
-  "opencode",
-  "cursor",
-  "gemini",
-  "gh",
-  "git",
-  "browser",
-  "node",
-]);
+export const SetupToolId = z.enum(["claude", "copilot", "cline", "gh", "git", "browser", "node"]);
 export type SetupToolId = z.infer<typeof SetupToolId>;
 
 /**
- * Setup checks whose sign-in command the UI can run in its embedded terminal (`cursor` runs
- * `agent login`; `gemini` runs `gemini`, which asks how to sign in when it has no login).
+ * Setup checks whose sign-in command the UI can run in its embedded terminal (`copilot` runs
+ * `copilot login`; `cline` runs `cline auth`).
  */
-export const LoginToolId = z.enum(["claude", "codex", "opencode", "cursor", "gemini", "gh"]);
+export const LoginToolId = z.enum(["claude", "copilot", "cline", "gh"]);
 export type LoginToolId = z.infer<typeof LoginToolId>;
 
 /** A command the UI runs in its embedded terminal to fix a check (§14 step 3). */

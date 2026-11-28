@@ -1,5 +1,5 @@
 import type { SetupCheck, SetupCommand, SetupToolId } from "@codefactory/contracts";
-import { cursorInstallCommand, GEMINI_INSTALL_COMMAND } from "@codefactory/providers";
+import { CLINE_INSTALL_COMMAND, COPILOT_INSTALL_COMMAND } from "@codefactory/providers";
 import type { Exec } from "../exec";
 import type { BrowserProbe } from "./browsers";
 import type { Locate } from "./tool-lookup";
@@ -8,10 +8,8 @@ export const MIN_NODE_MAJOR = 24;
 
 const LABELS: Record<SetupToolId, string> = {
   claude: "Claude Code",
-  codex: "Codex",
-  opencode: "OpenCode",
-  cursor: "Cursor",
-  gemini: "Gemini CLI",
+  copilot: "GitHub Copilot",
+  cline: "Cline",
   gh: "GitHub CLI",
   git: "git",
   browser: "Browser",
@@ -23,22 +21,14 @@ export function installFix(id: SetupToolId, platform: NodeJS.Platform): SetupCom
   switch (id) {
     case "claude":
       return { kind: "install", command: "npm install -g @anthropic-ai/claude-code" };
-    case "codex":
-      return { kind: "install", command: "npm install -g @openai/codex" };
-    case "opencode":
+    case "copilot":
       return {
         kind: "install",
-        command: "npm install -g @opencode/cli",
-        url: "https://opencode.ai/docs",
+        command: COPILOT_INSTALL_COMMAND,
+        url: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
       };
-    case "cursor":
-      return {
-        kind: "install",
-        command: cursorInstallCommand(platform),
-        url: "https://cursor.com/docs/cli/installation",
-      };
-    case "gemini":
-      return { kind: "install", command: GEMINI_INSTALL_COMMAND, url: "https://geminicli.com" };
+    case "cline":
+      return { kind: "install", command: CLINE_INSTALL_COMMAND, url: "https://cline.bot" };
     case "gh":
       return {
         kind: "install",

@@ -23,7 +23,7 @@ export interface SetupServiceDeps {
   nodeVersion?: string;
   browserProbe?: Partial<BrowserProbe>;
   now?: () => number;
-  /** Finds claude, codex and gh (default: PATH, then their known install locations). */
+  /** Finds claude, copilot, cline and gh (default: PATH, then their known install locations). */
   locate?: Locate;
   /**
    * The user's home folder, for known install locations and the CLIs' own settings (default:
@@ -48,10 +48,8 @@ export interface SetupServiceDeps {
 
 const ORDER: SetupToolId[] = [
   "claude",
-  "codex",
-  "opencode",
-  "cursor",
-  "gemini",
+  "copilot",
+  "cline",
   "gh",
   "git",
   "browser",
@@ -60,10 +58,8 @@ const ORDER: SetupToolId[] = [
 /** Agent providers: setup is ready when at least one is installed and signed in. */
 export const PROVIDER_CHECKS: readonly SetupToolId[] = [
   "claude",
-  "codex",
-  "opencode",
-  "cursor",
-  "gemini",
+  "copilot",
+  "cline",
 ];
 
 /**

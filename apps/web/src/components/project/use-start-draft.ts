@@ -21,7 +21,7 @@ import {
 } from "@/lib/new-session";
 import { snapshotKey } from "@/lib/queries";
 import { getDraft, newSessionDraftKey, useComposerStore } from "@/stores/composer";
-import { useNewSessionStore } from "@/stores/new-session";
+import { getNewSessionDraft, useNewSessionStore } from "@/stores/new-session";
 import type { ConflictOutcome } from "./conflict-card";
 
 /**
@@ -60,6 +60,8 @@ export function useStartDraft(projectId: string, resolved: ResolvedDraft, workKe
   const navigate = useNavigate();
   const draftKey = newSessionDraftKey(projectId);
   const draft = useComposerStore((s) => getDraft(s, draftKey));
+  // The documents the strip under the composer left out or added: read when sending.
+  const contextChoice = () => getNewSessionDraft(useNewSessionStore.getState(), projectId).context;
   const [conflict, setConflict] = useState<{
     record: ConflictRecord;
     request: StartSessionRequestInit;
@@ -81,14 +83,14 @@ export function useStartDraft(projectId: string, resolved: ResolvedDraft, workKe
   const currentRequest = (): StartSessionRequestInit => {
     const now = getDraft(useComposerStore.getState(), draftKey);
     if (!canSendDraft(now)) throw new Error("Write the task in the composer first");
-    return buildStartRequest(projectId, draftInput(now), resolved, workKey);
+    return buildStartRequest(projectId, draftInput(now), resolved, workKey, contextChoice());
   };
 
   const start = useMutation({
     mutationFn: async (input: UserInputInit) => {
       // Sent again while the card is up: the server closes the conflict this replaces.
       const replaced = conflict && isPersisted(conflict.record) ? conflict.record.id : undefined;
-      const request = buildStartRequest(projectId, input, resolved, workKey);
+      const request = buildStartRequest(projectId, input, resolved, workKey, contextChoice());
       const result = await client.startSession(
         replaced ? { ...request, replacesConflict: replaced } : request,
       );

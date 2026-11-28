@@ -1,22 +1,20 @@
 import type { Project, Session } from "@codefactory/contracts";
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { Link } from "@tanstack/react-router";
-import { Archive, Bot, ChevronRight, GripVertical, House, Plus } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Archive, ChevronRight, GripVertical, Plus } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import { StatusDot } from "@/components/common/status-dot";
+import { ProjectMonthSpend } from "@/components/usage/spend-chip";
 import { statusTone } from "@/lib/format";
 import { useSnapshotData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useLayoutStore } from "@/stores/layout";
 import { ArchiveProjectDialog } from "./archive-project-dialog";
-import { childGroup, childRow, NavRow, rowBase, useIsActive } from "./nav-row";
-import { ProjectAutomations } from "./project-automations";
+import { childGroup, childRow, rowBase, useIsActive } from "./nav-row";
 import { type GroupPosition, useProjectMenu } from "./project-menu";
+import { ProjectSessions } from "./project-sessions";
 import { RowMenu, RowMenuButton, useRowMenu } from "./row-menu";
-import { SessionRow } from "./session-row";
 
 const order: Record<string, number> = { waiting: 0, running: 1, starting: 1, failed: 2, queued: 3 };
-const LIMIT = 5;
 
 function sortSessions(list: Session[]): Session[] {
   return [...list].sort(
@@ -54,7 +52,8 @@ export interface ProjectDrag {
 }
 
 /**
- * One project in the sidebar: header, PM, sessions, automations and archived sessions. The
+ * One project in the sidebar: header, the Assistant with its sessions beneath it as a tree,
+ * automations and archived sessions. The
  * header row drags after a few pixels (so clicks still expand and open), a grip in the gutter
  * starts a keyboard move, and its row menu pins, unpins, moves and archives the project.
  */
@@ -71,18 +70,15 @@ export function ProjectGroup({
 }) {
   const open = useLayoutStore((s) => s.expandedProjects[project.id] ?? false);
   const toggle = useLayoutStore((s) => s.toggleProject);
-  const [showAll, setShowAll] = useState(false);
+  const navigate = useNavigate();
   const homeActive = useIsActive(`/projects/${project.id}`, false);
+  const onHome = useIsActive(`/projects/${project.id}`);
   const menu = useRowMenu();
   const [archiving, setArchiving] = useState(false);
   const entries = useProjectMenu(project, position, () => setArchiving(true));
-  const pm = sessions
-    .filter((s) => s.role === "pm" && !s.archivedAt)
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
   const agents = sortSessions(sessions.filter((s) => s.role === "agent" && !s.archivedAt));
   // Counted by the server: the snapshot carries only the recently archived sessions.
   const archived = useSnapshotData((s) => s.archivedSessionCounts[project.id] ?? 0, 0);
-  const visible = showAll ? agents : agents.slice(0, LIMIT);
   const attention = agents.some((s) => s.status === "waiting");
   const running = agents.filter((s) => statusTone[s.status] === "running").length;
 
@@ -114,7 +110,15 @@ export function ProjectGroup({
           </button>
           <button
             type="button"
-            onClick={() => toggle(project.id)}
+            onClick={() => {
+              // Opens the project home and expands the project; a second click on the home
+              // collapses it again.
+              if (onHome) toggle(project.id);
+              else {
+                toggle(project.id, true);
+                void navigate({ to: "/projects/$projectId", params: { projectId: project.id } });
+              }
+            }}
             className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
             aria-expanded={open}
           >
@@ -126,8 +130,9 @@ export function ProjectGroup({
             />
             <ProjectTile project={project} />
             <span className="truncate font-medium">{project.name}</span>
+            <ProjectMonthSpend projectId={project.id} className="ml-auto shrink-0 pr-1" />
             {!open && (attention || running > 0) && (
-              <span className="ml-auto flex items-center gap-1 pr-1">
+              <span className="flex shrink-0 items-center gap-1 pr-1">
                 {attention && <span className="size-1.5 rounded-full bg-status-waiting" />}
                 {running > 0 && (
                   <span className="text-3xs text-muted-foreground tabular-nums">{running}</span>
@@ -140,14 +145,6 @@ export function ProjectGroup({
             onPointerDown={(e) => e.stopPropagation()}
             className="flex items-center opacity-0 transition-opacity group-hover/head:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 touch:opacity-100"
           >
-            <Link
-              to="/projects/$projectId"
-              params={{ projectId: project.id }}
-              className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-border hover:text-foreground"
-              title="Project home"
-            >
-              <House className="size-3.5" />
-            </Link>
             <Link
               to="/projects/$projectId/new"
               params={{ projectId: project.id }}
@@ -169,36 +166,12 @@ export function ProjectGroup({
 
       {open && (
         <div className={childGroup}>
-          <NavRow
-            href={`/projects/${project.id}/pm`}
-            link={{ to: "/projects/$projectId/pm", params: { projectId: project.id } }}
-            className={childRow}
-          >
-            <Bot className="size-3.5 shrink-0 text-primary/80" />
-            <span className="flex-1 truncate">Project manager</span>
-            <span className="rounded-full bg-primary/10 px-1.5 text-3xs font-medium text-primary">
-              PM
-            </span>
-            {pm && <StatusDot status={pm.status} />}
-          </NavRow>
-          {visible.map((s) => (
-            <SessionRow key={s.id} session={s} />
-          ))}
-          {agents.length > LIMIT && (
-            <button
-              type="button"
-              onClick={() => setShowAll((v) => !v)}
-              className={cn(rowBase, childRow, "h-7 text-xs text-muted-foreground")}
-            >
-              {showAll ? "Show less" : `Show ${agents.length - LIMIT} more`}
-            </button>
-          )}
-          <ProjectAutomations projectId={project.id} />
+          <ProjectSessions sessions={agents} />
           {archived > 0 && (
             <Link
               to="/projects/$projectId"
               params={{ projectId: project.id }}
-              search={{ archived: true }}
+              search={{ tab: "sessions", archived: true }}
               className={cn(rowBase, childRow, "h-7 text-xs text-muted-foreground/70")}
             >
               <Archive className="size-3.5 shrink-0" />

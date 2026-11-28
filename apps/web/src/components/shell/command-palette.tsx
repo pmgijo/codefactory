@@ -202,7 +202,7 @@ export function CommandPalette() {
           <CommandGroup heading="Go to">
             <Row
               icon={<Bot className="text-primary" />}
-              label="Orchestrator"
+              label="Home"
               keys="orchestrator"
               onSelect={run(() => navigate({ to: "/" }))}
             />

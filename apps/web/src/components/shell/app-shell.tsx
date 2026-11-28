@@ -25,10 +25,9 @@ import { UpdateBanner } from "./update-banner";
 export function useCurrentSessionId(): string | undefined {
   const params = useParams({ strict: false }) as { sessionId?: string; projectId?: string };
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const orchestrator = useRoleSession("orchestrator", null);
   const pm = useRoleSession("pm", params.projectId ?? null);
   if (params.sessionId) return params.sessionId;
-  if (pathname === "/") return orchestrator?.id;
+  // Home is a dashboard with Chief docked beside it, not Chief's session: no session panel.
   if (params.projectId && pathname.endsWith("/pm")) return pm?.id;
   return undefined;
 }

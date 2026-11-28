@@ -1,0 +1,10 @@
+{
+  "name": "potion-base-8M",
+  "source": "https://huggingface.co/minishlab/potion-base-8M",
+  "revision": "bf8b056651a2c21b8d2565580b8569da283cab23",
+  "license": "MIT",
+  "rows": 29528,
+  "dim": 256,
+  "format": "model.q8: rows float32 scales (little endian), then rows x dim int8",
+  "sha256": "dabf964fbe20ef37369e42702e7bd4050766cc92c2f323327af00d2c16eb6e24"
+}

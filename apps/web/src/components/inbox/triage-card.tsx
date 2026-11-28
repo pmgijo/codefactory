@@ -15,7 +15,7 @@ function questionOf(item: InboxItem): string {
 }
 
 /**
- * A triage decision (§10, §11.1): the PM classified a new issue as ready and asks whether to
+ * A triage decision (§10, §11.1): the Assistant classified a new issue as ready and asks whether to
  * take it on. Shows its classification and rationale; accept starts a session for the issue,
  * decline closes the decision with an optional reason.
  */
@@ -71,9 +71,9 @@ export function TriageCard({ item }: { item: InboxItem }) {
         <span
           className="ml-auto rounded-full bg-status-done/12 px-2 py-px font-medium text-status-done"
           data-testid="triage-classification"
-          title="The PM's triage classification"
+          title="The Assistant's triage classification"
         >
-          PM: Ready
+          Assistant: Ready
         </span>
       </div>
       <div className="space-y-3 px-4 py-3">
@@ -94,7 +94,7 @@ export function TriageCard({ item }: { item: InboxItem }) {
         {item.body && (
           <div className="rounded-lg border border-border bg-surface px-3 py-2">
             <div className="text-3xs font-medium tracking-wider text-muted-foreground uppercase">
-              PM's rationale
+              Assistant's rationale
             </div>
             <p className="mt-1 text-[13px] leading-relaxed" data-testid="triage-rationale">
               {item.body}
@@ -123,7 +123,7 @@ export function TriageCard({ item }: { item: InboxItem }) {
             >
               Decline
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDeclining(false)}>
+            <Button size="sm" variant="outline" onClick={() => setDeclining(false)}>
               Cancel
             </Button>
           </div>

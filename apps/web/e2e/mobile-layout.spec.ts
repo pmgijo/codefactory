@@ -122,7 +122,7 @@ for (const size of SIZES) {
       }
       const drawer = page.getByTestId("mobile-nav");
       await expect(drawer).toBeVisible();
-      await drawer.getByRole("link", { name: /Orchestrator/ }).click();
+      await drawer.getByRole("link", { name: /Home/ }).click();
       await expect(drawer).toBeHidden();
       await expect(page).toHaveURL(/\/$/);
 
@@ -145,7 +145,7 @@ for (const size of SIZES) {
       // Row actions are visible without hover on touch screens.
       if (size.nav === "drawer") {
         await page.getByTestId("mobile-nav-button").click();
-        const home = page.getByTestId("mobile-nav").locator('a[title="Project home"]').first();
+        const home = page.getByTestId("mobile-nav").locator('a[title="New session"]').first();
         await expect(home).toBeVisible();
         const opacity = await home.evaluate(
           (el) => getComputedStyle(el.parentElement as Element).opacity,

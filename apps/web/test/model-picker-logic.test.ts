@@ -268,7 +268,7 @@ describe("tabs", () => {
     const reason = tabs.find((t) => t.id === "claude")?.lockedReason;
     expect(reason).toContain(ROLE_PROVIDER_SETTING);
     expect(reason).not.toMatch(/Start a new session/);
-    expect(roleSwitchHint("orchestrator")).toMatch(/^The orchestrator runs/);
+    expect(roleSwitchHint("orchestrator")).toMatch(/^Chief runs/);
   });
 
   it("moves between open tabs, skipping locked ones and wrapping", () => {

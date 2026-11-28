@@ -1,5 +1,4 @@
 import type { Settings } from "@codefactory/contracts";
-import { CodexImageEngine, type CodexImageEngineOptions } from "./codex";
 import { GeminiImageEngine, type GeminiImageEngineOptions } from "./gemini";
 import { OpenAIImageEngine, type OpenAIImageEngineOptions } from "./openai";
 import type { ImageEngine, ImageEngineAvailability, ImageEngineId } from "./types";
@@ -12,8 +11,7 @@ export type ImageEnginePick =
 
 /**
  * Pure selection rule (§12.5): `none` hides the tool; an explicit engine is used only when
- * available (never silently swapped); `auto` prefers an engine that needs no API key (Codex
- * when logged in), then the first configured key engine in registration order.
+ * available (never silently swapped); `auto` uses the first engine with a configured key, in registration order.
  */
 export function chooseImageEngine(
   choice: ImageEngineChoice,
@@ -94,17 +92,15 @@ export class ImageEngineRegistry {
 }
 
 export interface DefaultImageEnginesOptions {
-  codex?: CodexImageEngineOptions;
   gemini?: GeminiImageEngineOptions;
   openai?: OpenAIImageEngineOptions;
 }
 
-/** Codex, Gemini and OpenAI Images, in that order. API keys are read through the options. */
+/** Gemini and OpenAI Images, in that order. API keys are read through the options. */
 export function createImageEngineRegistry(
   opts: DefaultImageEnginesOptions = {},
 ): ImageEngineRegistry {
   return new ImageEngineRegistry([
-    new CodexImageEngine(opts.codex),
     new GeminiImageEngine(opts.gemini),
     new OpenAIImageEngine(opts.openai),
   ]);

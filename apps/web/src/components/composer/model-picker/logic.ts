@@ -212,7 +212,7 @@ export const ROLE_PROVIDER_SETTING = "Settings → Providers → Defaults per ro
  * default in settings, and changing that starts a fresh session (§8.1).
  */
 export function roleSwitchHint(role: "orchestrator" | "pm"): string {
-  const who = role === "orchestrator" ? "The orchestrator" : "A project manager";
+  const who = role === "orchestrator" ? "Chief" : "An Assistant";
   return `${who} runs on its role's provider: change it in ${ROLE_PROVIDER_SETTING}, and the next message starts a fresh conversation there.`;
 }
 

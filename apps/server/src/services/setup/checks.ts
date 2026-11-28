@@ -1,25 +1,19 @@
 import type { SetupToolId } from "@codefactory/contracts";
-import { CLAUDE_MIN_VERSION, CODEX_MIN_VERSION, isElectronRuntime } from "@codefactory/providers";
+import { CLAUDE_MIN_VERSION, isElectronRuntime } from "@codefactory/providers";
 import { detectBrowser } from "./browsers";
 import { base, type CheckEnv, type CheckResult, installFix, MIN_NODE_MAJOR } from "./check-base";
-import { checkCursor } from "./check-cursor";
-import { checkGemini } from "./check-gemini";
+import { checkCline, checkCopilot } from "./check-acp-cli";
 import {
   expiresWithin,
   parseClaudeAuth,
-  parseCodexLogin,
   parseGhAuthJson,
   parseGhAuthText,
-  parseOpenCodeAuth,
   parseVersion,
 } from "./parse";
 import { LOGIN_COMMANDS, loginFix, lookupTool, runDetail } from "./tool-lookup";
 
 export type { CheckEnv };
 export { LOGIN_COMMANDS, MIN_NODE_MAJOR };
-
-/** Oldest OpenCode with the v2 server API the adapter uses (OpenCode 1 is a different API). */
-export const OPENCODE_MIN_VERSION = "2.2.0";
 
 /** Days before `loginExpiresAt` at which a Claude login is flagged. */
 export const LOGIN_EXPIRY_WARNING_DAYS = 3;
@@ -38,8 +32,8 @@ function outdated(
   return {
     ...installed,
     state: "warning",
-    message: `${installed.label} ${version} is older than ${minVersion}; update it`,
-    detail: `Found at \`${file}\`. No copy of version ${minVersion} or newer was found on PATH or in the usual install folders. Update this copy, or remove it if a newer one is installed elsewhere.`,
+    message: `${installed.label} needs an update: you have ${version}, and ${minVersion} or newer is required`,
+    detail: `Found at ${file}. No copy of version ${minVersion} or newer was found on PATH or in the usual install folders. Update this copy, or remove it if a newer one is installed elsewhere.`,
     fix: { kind: "upgrade", command: upgrade },
   };
 }
@@ -93,133 +87,6 @@ export async function checkClaude({
     };
   }
   return { ...withAuth, state: "ok", message: "Signed in" };
-}
-
-export async function checkCodex({
-  exec,
-  locate,
-  shell,
-  platform,
-}: CheckEnv): Promise<CheckResult> {
-  const tool = await lookupTool(
-    locate,
-    "codex",
-    base("codex"),
-    { message: "Codex is not installed", fix: installFix("codex", platform) },
-    { minVersion: CODEX_MIN_VERSION },
-  );
-  if (!tool.found) return tool.result;
-  const installed = {
-    ...base("codex"),
-    ...tool.extra,
-    installed: true,
-    version: tool.version,
-    executablePath: tool.path,
-  };
-  const old = outdated(installed, CODEX_MIN_VERSION, "npm install -g @openai/codex@latest");
-  if (old) return old;
-  const status = await exec(tool.path, ["login", "status"], { timeoutMs: 10_000 });
-  const login = parseCodexLogin(
-    status.code,
-    `${status.stdout}
-${status.stderr}`,
-  );
-  if (!login.loggedIn) {
-    return {
-      ...installed,
-      loggedIn: false,
-      state: "missing",
-      message: "Not signed in to Codex",
-      ...(status.code !== 0 && !/not logged in/i.test(`${status.stdout}${status.stderr}`)
-        ? { detail: runDetail("codex login status", status) }
-        : {}),
-      fix: loginFix("codex", shell, tool.path),
-    };
-  }
-  return {
-    ...installed,
-    loggedIn: true,
-    authMethod: login.authMethod,
-    state: "ok",
-    message: "Signed in",
-  };
-}
-
-/**
- * A working `opencode` (PATH, then its installer's folders), then `opencode auth list` on a
- * private server (`--standalone`), never the user's background service.
- */
-export async function checkOpenCode({
-  exec,
-  locate,
-  shell,
-  platform,
-}: CheckEnv): Promise<CheckResult> {
-  const tool = await lookupTool(
-    locate,
-    "opencode",
-    base("opencode"),
-    { message: "OpenCode is not installed", fix: installFix("opencode", platform) },
-    { minVersion: OPENCODE_MIN_VERSION },
-  );
-  if (!tool.found) return tool.result;
-  const found = tool.version;
-  const installed = {
-    ...base("opencode"),
-    ...tool.extra,
-    installed: true,
-    version: found,
-    executablePath: tool.path,
-  };
-  if (found && compareVersions(found, "2.0.0") < 0) {
-    return {
-      ...installed,
-      state: "missing",
-      message: `OpenCode ${found} is OpenCode 1, which CodeFactory does not support; install OpenCode 2`,
-      fix: installFix("opencode", platform),
-    };
-  }
-  if (found && compareVersions(found, OPENCODE_MIN_VERSION) < 0) {
-    return {
-      ...installed,
-      state: "warning",
-      message: `OpenCode ${found} is older than ${OPENCODE_MIN_VERSION}; update it`,
-      fix: { kind: "upgrade", command: "opencode upgrade" },
-    };
-  }
-  const login = loginFix("opencode", shell, tool.path);
-  const list = await exec(tool.path, ["auth", "list", "--standalone", "--format", "json"], {
-    timeoutMs: 15_000,
-  });
-  const auth = list.code === 0 ? parseOpenCodeAuth(list.stdout) : null;
-  if (!auth) {
-    return {
-      ...installed,
-      state: "warning",
-      message: "Could not read OpenCode's providers",
-      detail: runDetail("opencode auth list --standalone --format json", list),
-      fix: login,
-    };
-  }
-  if (!auth.providers.length) {
-    // OpenCode's own free models work without an account.
-    return {
-      ...installed,
-      loggedIn: true,
-      authMethod: "free",
-      state: "warning",
-      message: "Only OpenCode's free models: connect a provider for more",
-      fix: login,
-    };
-  }
-  return {
-    ...installed,
-    loggedIn: true,
-    authMethod: auth.authMethod,
-    account: auth.providers.join(", "),
-    state: "ok",
-    message: `Connected: ${auth.providers.join(", ")}`,
-  };
 }
 
 /** Compare `x.y.z` versions numerically. */
@@ -361,10 +228,8 @@ export async function checkNode({ nodeVersion, platform }: CheckEnv): Promise<Ch
 
 export const CHECKS: Record<SetupToolId, (env: CheckEnv) => Promise<CheckResult>> = {
   claude: checkClaude,
-  codex: checkCodex,
-  opencode: checkOpenCode,
-  cursor: checkCursor,
-  gemini: checkGemini,
+  copilot: checkCopilot,
+  cline: checkCline,
   gh: checkGh,
   git: checkGit,
   browser: checkBrowser,

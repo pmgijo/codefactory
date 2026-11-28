@@ -77,6 +77,13 @@ const TEMPLATES: AutomationTemplate[] = [
     true,
   ),
   template("stale-pr-follow-up", "Stale PR follow-up", "Nudge idle PRs.", cron("0 10 * * *"), true),
+  template(
+    "context-review",
+    "Context review",
+    "Check context documents due for review.",
+    cron("0 4 * * 1"),
+    false,
+  ),
 ];
 
 function cron(expression: string): AutomationTemplate["trigger"] {

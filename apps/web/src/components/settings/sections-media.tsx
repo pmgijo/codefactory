@@ -43,7 +43,7 @@ export function NotificationSettings() {
     >
       <SettingRow
         label="Toasts"
-        help="In-app toasts for new inbox items in the categories below. Several at once become one toast."
+        help="In-app toasts for new Inbox items in the categories below. Several at once become one toast."
       >
         <Switch
           checked={settings.notifications.toasts}
@@ -52,7 +52,7 @@ export function NotificationSettings() {
       </SettingRow>
       <SettingRow
         label="Notify me about"
-        help="For toasts and desktop notifications. Approvals and questions always notify; everything still lands in the inbox."
+        help="For toasts and desktop notifications. Approvals and questions always notify; everything still lands in the Inbox."
         stacked
       >
         <div className="grid gap-2 sm:grid-cols-2">
@@ -134,7 +134,9 @@ export function NotificationSettings() {
           size="sm"
           variant="outline"
           onClick={() => {
-            toast("Approval needed", { description: "Force push to codefactory/fix-checkout-flake" });
+            toast("Approval needed", {
+              description: "Force push to codefactory/fix-checkout-flake",
+            });
             platform.notify("Approval needed", {
               body: "Force push to codefactory/fix-checkout-flake",
             });

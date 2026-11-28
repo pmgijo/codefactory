@@ -229,7 +229,7 @@ function CommentCard({
             >
               Comment
             </Button>
-            <Button size="xs" variant="ghost" onClick={() => cancel(sessionId, comment.id)}>
+            <Button size="xs" variant="outline" onClick={() => cancel(sessionId, comment.id)}>
               Cancel
             </Button>
           </div>

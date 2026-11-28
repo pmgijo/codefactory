@@ -34,6 +34,8 @@ export const browserNavigate = defineTool({
   scope: "session",
   input: z.object({ url: z.string().min(1).max(8_000), tabId }),
   handler: async (input, { services, sessionId }) => {
+    // A site import's collector stays on the site it was given (§12.7).
+    services.contextImports.assertMayNavigate(sessionId, input.url);
     const result = await services.browser.agentNavigate(sessionId, input.url, input.tabId);
     const { tabs } = await services.browser.tabs(sessionId);
     const status = result.status ? ` (HTTP ${result.status})` : "";

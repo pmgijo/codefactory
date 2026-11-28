@@ -146,7 +146,7 @@ export function GitBar({ sessionId, title }: { sessionId: string; title: string 
             aria-label="Commit message"
           />
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button disabled={!message.trim() || commit.isPending} onClick={() => commit.mutate()}>

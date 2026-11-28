@@ -39,7 +39,7 @@ function DismissFailedRuns({ items }: { items: InboxItem[] }) {
   return (
     <Button
       size="sm"
-      variant="ghost"
+      variant="outline"
       className="ml-auto h-6 px-2 text-2xs text-muted-foreground"
       onClick={() => dismiss.mutate(notices)}
       disabled={dismiss.isPending}
@@ -49,10 +49,10 @@ function DismissFailedRuns({ items }: { items: InboxItem[] }) {
   );
 }
 
-/** Placeholder rows while the inbox loads: never a count or "all caught up" before it has. */
+/** Placeholder rows while Inbox loads: never a count or "all caught up" before it has. */
 function InboxLoading() {
   return (
-    <div role="status" aria-label="Loading the inbox" aria-busy className="space-y-5">
+    <div role="status" aria-label="Loading Inbox" aria-busy className="space-y-5">
       <Skeleton className="h-3 w-28" />
       <Skeleton className="h-24 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />
@@ -62,7 +62,7 @@ function InboxLoading() {
 }
 
 /**
- * Inbox (§11.1): everything waiting on you, answerable in place. `focusItemId` (a toast's Open)
+ * Inbox (§11.1, the inbox): everything waiting on you, answerable in place. `focusItemId` (a toast's Open)
  * scrolls that item into view and highlights it.
  */
 export function InboxPage({ focusItemId }: { focusItemId?: string }) {

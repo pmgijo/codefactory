@@ -1,19 +1,16 @@
 import type { ForkOrigin, Session, SessionChecks } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { Brain, FoldVertical } from "lucide-react";
+import { Brain } from "lucide-react";
 import type { ReactNode } from "react";
 import { ProviderMark } from "@/components/common/bits";
 import { AutonomyBadge } from "@/components/thread/autonomy";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { SessionCostText } from "@/components/usage/session-cost";
-import { useCompactSession } from "@/lib/compact-session";
 import { forkOriginLabel, forkOriginText } from "@/lib/fork-origin";
-import { ago, compact, duration, statusLabel } from "@/lib/format";
+import { ago, duration, statusLabel } from "@/lib/format";
 import { useSession } from "@/lib/queries";
-import { useTranscriptsStore } from "@/stores/transcripts";
+import { useLayoutStore } from "@/stores/layout";
 import { useVoiceStore } from "@/stores/voice";
-import { LoadedConfig } from "./loaded-config";
+import { ContextWindow } from "./context-window";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -26,8 +23,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 const startedByLabel = {
   user: "You",
-  orchestrator: "Orchestrator",
-  pm: "Project manager",
+  orchestrator: "Chief",
+  pm: "Assistant",
   automation: "Automation",
 };
 
@@ -87,70 +84,11 @@ function ForkedFromRow({ origin }: { origin: ForkOrigin }) {
   );
 }
 
-/**
- * "Compact now": the provider summarizes the conversation to free up context, as a turn of its
- * own. Shown only where the provider can (`capabilities.compact`); disabled with the reason while
- * it can't run.
- */
-function CompactNow({ session }: { session: Session }) {
-  const action = useCompactSession(session);
-  if (!action.supported) return null;
-  return (
-    <Button
-      size="xs"
-      variant="ghost"
-      className="-my-1 text-muted-foreground"
-      onClick={action.compact}
-      disabled={action.blocked !== null}
-      title={
-        action.blocked ??
-        "Summarize the conversation to free up context. The agent keeps a summary of the work so far."
-      }
-      data-testid="compact-now"
-    >
-      <FoldVertical /> {action.pending ? "Compacting…" : "Compact now"}
-    </Button>
-  );
-}
-
-/**
- * How full the context window is, as the provider last reported it in this view, and the
- * session's cost from the usage ledger. A figure that wasn't reported shows as "—" (§12.6).
- */
-function ContextWindow({ session }: { session: Session }) {
-  const usage = useTranscriptsStore((s) => s.byId[session.id]?.usage ?? null);
-  const used = usage?.contextTokens;
-  const size = usage?.contextWindow;
-  const pct = used !== undefined && size ? Math.min(100, (used / size) * 100) : null;
-  const reading =
-    used === undefined && size === undefined
-      ? "—"
-      : `${used !== undefined ? compact(used) : "—"} / ${size ? compact(size) : "—"} tokens`;
-  return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
-          Context window
-        </h3>
-        <CompactNow session={session} />
-      </div>
-      {pct !== null && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-        </div>
-      )}
-      <div className="flex justify-between gap-3 text-2xs text-muted-foreground tabular-nums">
-        <span title={pct === null ? "Not reported by the provider yet" : undefined}>{reading}</span>
-        <SessionCostText sessionId={session.id} />
-      </div>
-    </section>
-  );
-}
-
 /** Session metadata, usage and what's loaded into its context (§8.4, §12.4). */
 export function DetailsPanel({ session }: { session: Session }) {
   const muted = useVoiceStore((s) => Boolean(s.muted[session.id]));
   const setMuted = useVoiceStore((s) => s.setMuted);
+  const openTab = useLayoutStore((s) => s.openRightTab);
 
   return (
     <div className="h-full space-y-5 overflow-y-auto p-4 scroll-thin">
@@ -208,8 +146,17 @@ export function DetailsPanel({ session }: { session: Session }) {
       </section>
 
       <ContextWindow session={session} />
-
-      <LoadedConfig session={session} />
+      <p className="text-3xs text-muted-foreground">
+        The documents and files this session works from are on the{" "}
+        <button
+          type="button"
+          className="underline underline-offset-2 hover:text-foreground"
+          onClick={() => openTab("context")}
+        >
+          Context tab
+        </button>
+        .
+      </p>
       <div className="flex items-center justify-between gap-3 text-[13px]">
         <span>
           Read this session aloud

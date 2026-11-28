@@ -204,7 +204,7 @@ export function SpotCheckDecision({
             </span>
           </label>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setAsking(false)}>
+            <Button variant="outline" onClick={() => setAsking(false)}>
               Cancel
             </Button>
             <Button

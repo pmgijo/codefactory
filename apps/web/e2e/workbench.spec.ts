@@ -68,8 +68,8 @@ test("the browser panel streams a page the session's browser opened", async ({ p
   await test.step("a closed browser offers to open it", async () => {
     await page.goto(`${new URL(env("CODEFACTORY_E2E_URL")).origin}/sessions/${id}`);
     await expect(page.getByText("No messages yet")).toBeVisible();
-    // Alt+3 opens the right panel on its Browser tab.
-    await page.keyboard.press("Alt+3");
+    // Alt+4 opens the right panel on its Browser tab.
+    await page.keyboard.press("Alt+4");
     await expect(page.getByTestId("browser-closed")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open browser" })).toBeVisible();
   });

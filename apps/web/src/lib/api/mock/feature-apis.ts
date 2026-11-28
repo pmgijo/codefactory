@@ -193,16 +193,6 @@ function mockImages(): ImagesApi {
   const engines: ImageEnginesResponse = {
     engines: [
       {
-        id: "codex",
-        label: "Codex",
-        available: true,
-        reason: "Signed in with ChatGPT",
-        requiresApiKey: false,
-        referenceImages: true,
-        exactSize: false,
-        defaultModel: "gpt-image-1",
-      },
-      {
         id: "gemini",
         label: "Gemini",
         available: false,
@@ -223,7 +213,7 @@ function mockImages(): ImagesApi {
         defaultModel: "gpt-image-1",
       },
     ],
-    active: { engine: "codex" },
+    active: { engine: null, reason: "Add a Google AI API key" },
     usage: { date: new Date().toISOString().slice(0, 10), total: 3, byProject: {} },
     dailyCap: 50,
   };
@@ -233,7 +223,7 @@ function mockImages(): ImagesApi {
       delay(
         {
           ok: true,
-          engine: "codex" as const,
+          engine: "gemini" as const,
           model: "gpt-image-1",
           durationMs: 7200,
           artifact: {

@@ -74,11 +74,9 @@ describe("readAloudText", () => {
 
 describe("speakerName", () => {
   it("names each role from the session, deterministically", () => {
-    expect(speakerName({ role: "orchestrator", title: "Daily standup" }, null)).toBe(
-      "Orchestrator",
-    );
-    expect(speakerName({ role: "pm", title: "Project manager" }, "codefactory")).toBe(
-      "codefactory project manager",
+    expect(speakerName({ role: "orchestrator", title: "Daily standup" }, null)).toBe("Chief");
+    expect(speakerName({ role: "pm", title: "Assistant" }, "codefactory")).toBe(
+      "codefactory assistant",
     );
     expect(speakerName({ role: "agent", title: "Improve FAQ" }, "codefactory-website")).toBe(
       "codefactory-website, Improve FAQ",
@@ -86,7 +84,7 @@ describe("speakerName", () => {
   });
 
   it("copes with missing projects and titles", () => {
-    expect(speakerName({ role: "pm", title: null }, null)).toBe("Project manager");
+    expect(speakerName({ role: "pm", title: null }, null)).toBe("Assistant");
     expect(speakerName({ role: "agent", title: null }, "codefactory")).toBe("codefactory agent");
     expect(speakerName({ role: "agent", title: "  " }, null)).toBe("Agent");
     expect(speakerName({ role: "agent", title: "Fix login." }, null)).toBe("Fix login");
@@ -111,6 +109,6 @@ describe("speakerName", () => {
       "codefactory project manager: Fixed it; nothing needs you.",
     );
     const full = await readAloudText(c, settings("full"), "**Done.** All green.");
-    expect(withSpeaker("Orchestrator", full)).toBe("Orchestrator: Done. All green.");
+    expect(withSpeaker("Chief", full)).toBe("Chief: Done. All green.");
   });
 });

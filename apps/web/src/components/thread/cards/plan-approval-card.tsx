@@ -119,13 +119,7 @@ export function PlanApprovalCard({
               <Button size="sm" disabled={busy} onClick={keepPlanning}>
                 <PencilLine /> Keep planning
               </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                className="text-muted-foreground"
-                onClick={() => setFeedback(null)}
-              >
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => setFeedback(null)}>
                 Cancel
               </Button>
             </>

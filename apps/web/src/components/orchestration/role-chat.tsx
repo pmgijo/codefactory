@@ -24,7 +24,7 @@ export const roleDraftKey = (role: OrchestrationRole, projectId: string | null) 
   role === "orchestrator" ? "role:orchestrator" : `role:pm:${projectId}`;
 
 /**
- * The orchestrator or a project's PM session from the snapshot (`roleSessions` first). A retired
+ * Chief or a project's Assistant session from the snapshot (`roleSessions` first). A retired
  * one (archived when the role moved to another provider, §8.1) doesn't count: the role shows as
  * not started until its next message starts a fresh session.
  */
@@ -89,7 +89,7 @@ export function StartComposer({
       }}
       options={
         <span className="px-2 text-2xs text-muted-foreground">
-          The first message starts the {role === "orchestrator" ? "orchestrator" : "PM"}.
+          The first message starts {role === "orchestrator" ? "Chief" : "the Assistant"}.
         </span>
       }
     >
@@ -107,7 +107,7 @@ export function StartComposer({
 }
 
 /**
- * The orchestrator chat or a project's PM chat (§8.1). Uses the role session when it exists;
+ * Chief's chat or a project's Assistant chat (§8.1). Uses the role session when it exists;
  * otherwise the first message creates it through `/api/orchestration`.
  */
 export function RoleChat({
@@ -130,9 +130,7 @@ export function RoleChat({
         <MobileNavButton />
         <RoleBadge role={role} />
         <h1 className="truncate text-[14px] font-medium">
-          {role === "orchestrator"
-            ? "Orchestrator"
-            : `${project?.name ?? "Project"} · Project manager`}
+          {role === "orchestrator" ? "Chief" : `${project?.name ?? "Project"} · Assistant`}
         </h1>
         <span className="text-2xs text-muted-foreground">Not started</span>
         <ReadOnlyBadge className="ml-auto" />
