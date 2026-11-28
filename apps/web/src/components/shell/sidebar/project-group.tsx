@@ -1,7 +1,7 @@
 import type { Project, Session } from "@codefactory/contracts";
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { Link } from "@tanstack/react-router";
-import { Archive, ChevronRight, GripVertical, House, Plus } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Archive, ChevronRight, GripVertical, Plus } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { ProjectMonthSpend } from "@/components/usage/spend-chip";
 import { statusTone } from "@/lib/format";
@@ -71,7 +71,9 @@ export function ProjectGroup({
 }) {
   const open = useLayoutStore((s) => s.expandedProjects[project.id] ?? false);
   const toggle = useLayoutStore((s) => s.toggleProject);
+  const navigate = useNavigate();
   const homeActive = useIsActive(`/projects/${project.id}`, false);
+  const onHome = useIsActive(`/projects/${project.id}`);
   const menu = useRowMenu();
   const [archiving, setArchiving] = useState(false);
   const entries = useProjectMenu(project, position, () => setArchiving(true));
@@ -112,7 +114,15 @@ export function ProjectGroup({
           </button>
           <button
             type="button"
-            onClick={() => toggle(project.id)}
+            onClick={() => {
+              // Opens the project home and expands the project; a second click on the home
+              // collapses it again.
+              if (onHome) toggle(project.id);
+              else {
+                toggle(project.id, true);
+                void navigate({ to: "/projects/$projectId", params: { projectId: project.id } });
+              }
+            }}
             className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
             aria-expanded={open}
           >
@@ -139,14 +149,6 @@ export function ProjectGroup({
             onPointerDown={(e) => e.stopPropagation()}
             className="flex items-center opacity-0 transition-opacity group-hover/head:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 touch:opacity-100"
           >
-            <Link
-              to="/projects/$projectId"
-              params={{ projectId: project.id }}
-              className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-border hover:text-foreground"
-              title="Project home"
-            >
-              <House className="size-3.5" />
-            </Link>
             <Link
               to="/projects/$projectId/new"
               params={{ projectId: project.id }}
