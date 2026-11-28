@@ -48,6 +48,11 @@ const ContextImportPage = lazyRouteComponent(
   () => import("@/routes/context-import"),
   "ContextImportPage",
 );
+const ContextAddPage = lazyRouteComponent(() => import("@/routes/context-add"), "ContextAddPage");
+const ContextImportNewPage = lazyRouteComponent(
+  () => import("@/routes/context-import-new"),
+  "ContextImportNewPage",
+);
 const HomePage = lazyRouteComponent(() => import("@/routes/home"), "HomePage");
 const InboxPage = lazyRouteComponent(() => import("@/routes/inbox"), "InboxPage");
 const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), "NewSessionPage");
@@ -298,6 +303,26 @@ const contextRoute = createRoute({
   }),
 });
 
+/** Add a document to the context library, as a page of its own (§12.7). */
+const contextAddRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context/add",
+  component: withPage(ContextAddPage, function ContextAdd() {
+    const { projectId } = contextAddRoute.useParams();
+    return <ContextAddPage key={projectId} projectId={projectId} />;
+  }),
+});
+
+/** Start a site import of the context library, as a page of its own (§12.7). */
+const contextImportNewRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context/import",
+  component: withPage(ContextImportNewPage, function ContextImportNew() {
+    const { projectId } = contextImportNewRoute.useParams();
+    return <ContextImportNewPage key={projectId} projectId={projectId} />;
+  }),
+});
+
 /** The live board of one site import of the context library (§12.7). */
 const contextImportRoute = createRoute({
   getParentRoute: () => shell,
@@ -369,6 +394,8 @@ const routeTree = rootRoute.addChildren([
     factoryItemRoute,
     visionRoute,
     contextRoute,
+    contextAddRoute,
+    contextImportNewRoute,
     contextImportRoute,
     createRoute({
       getParentRoute: () => shell,

@@ -4,31 +4,26 @@ import { useNavigate } from "@tanstack/react-router";
 import { Globe } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { ContextFormPage } from "@/components/context/form-page";
+import { EMPTY_IMPORT, type ImportSiteDraft, limitsText } from "@/components/context/import-limits";
+import { ImportSiteFields } from "@/components/context/import-site-fields";
+import { ImportSteps } from "@/components/context/import-steps";
 import { useClient } from "@/lib/api";
 import { contextKeys, slugFromInput } from "@/lib/context";
-import { EMPTY_IMPORT, type ImportSiteDraft, ImportSiteFields } from "./import-site-fields";
+import { useProject } from "@/lib/queries";
 
 /**
- * Import from a website (§12.7): starts the staged import (collect, plan, write, check) and opens
- * its live view. Checked drafts arrive under To review; nothing reaches the library, or any
- * other agent, until a person approves it.
+ * Import from a website (§12.7), as a page of its own: starts the staged import (collect, plan,
+ * write, check) and opens its live view. The steps and the promise that a person approves every
+ * draft sit beside the form. Checked drafts arrive under To review; nothing reaches the library,
+ * or any other agent, until a person approves it.
  */
-export function ImportSiteDialog({ projectId }: { projectId: string }) {
+export function ContextImportNewPage({ projectId }: { projectId: string }) {
   const client = useClient();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const project = useProject(projectId);
   const [form, setForm] = useState<ImportSiteDraft>(EMPTY_IMPORT);
   const dir = slugFromInput(form.folder);
   const request = ContextImportRequest.safeParse({
@@ -46,10 +41,8 @@ export function ImportSiteDialog({ projectId }: { projectId: string }) {
       return client.context.importSite(projectId, request.data);
     },
     onSuccess: (res) => {
-      setOpen(false);
       void queryClient.invalidateQueries({ queryKey: contextKeys.imports(projectId) });
       if (res.status === "started") {
-        setForm(EMPTY_IMPORT);
         toast.success("Import started", {
           description:
             "Watch it here. If the site needs a sign-in, do it in the collector's browser when it asks.",
@@ -65,29 +58,31 @@ export function ImportSiteDialog({ projectId }: { projectId: string }) {
     },
     onError: (e) => toast.error("Couldn't start the import", { description: e.message }),
   });
+  const ready = request.success && !start.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Globe /> Import from site
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>Import context from a website</DialogTitle>
-          <DialogDescription>
-            One agent reads the page and its child pages, another groups them into topics, one per
-            topic writes a draft, and a separate one checks each draft against its pages. You review
-            every draft before any agent sees it.
-          </DialogDescription>
-        </DialogHeader>
+    <ContextFormPage
+      projectId={projectId}
+      icon={<Globe />}
+      title="Import context from a website"
+      meta={project?.name}
+      intro="Agents read a site and propose documents. You review every draft before any agent sees it."
+      note={`${limitsText(form)}. It stops and asks you if the budget is reached.`}
+      submit={{
+        form: `${id}-form`,
+        label: "Start import",
+        busyLabel: "Starting…",
+        disabled: !ready,
+        busy: start.isPending,
+      }}
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <form
           id={`${id}-form`}
-          className="space-y-3"
+          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (request.success) start.mutate();
+            if (ready) start.mutate();
           }}
         >
           <ImportSiteFields
@@ -96,15 +91,8 @@ export function ImportSiteDialog({ projectId }: { projectId: string }) {
             onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
           />
         </form>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" form={`${id}-form`} disabled={!request.success || start.isPending}>
-            {start.isPending ? "Starting…" : "Start import"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <ImportSteps />
+      </div>
+    </ContextFormPage>
   );
 }
