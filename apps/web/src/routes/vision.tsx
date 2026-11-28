@@ -1,19 +1,18 @@
 import { type ParsedVision, parseVision } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ChevronLeft, FileWarning, ShieldAlert, Target } from "lucide-react";
+import { FileWarning, ShieldAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { SectionLabel } from "@/components/common/bits";
 import { SaveDiffDialog } from "@/components/editor/save-diff-dialog";
 import { CodeEditor } from "@/components/on-demand";
+import { ProjectFrame } from "@/components/project/project-frame";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { factoryKeys, useVision } from "@/lib/factory";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "./page-header";
 
 const SECTIONS: { key: keyof Omit<ParsedVision, "protectedAreas">; label: string }[] = [
   { key: "goals", label: "Goals" },
@@ -55,7 +54,7 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
           <ShieldAlert className="size-3.5" /> Protected areas
         </SectionLabel>
         <p className="mb-2 text-2xs text-muted-foreground">
-          Changes that touch these are never merged by the factory; they come to your inbox.
+          Changes that touch these are never merged by the factory; they come to the Inbox.
         </p>
         <div className="flex flex-wrap gap-1" data-testid="protected-globs">
           {globs.map((g) => (
@@ -118,24 +117,20 @@ export function VisionPage({ projectId }: { projectId: string }) {
   const dirty = draft !== null && (draft !== saved || !exists);
 
   return (
-    <>
-      <PageHeader
-        icon={<Target />}
-        title={`${project?.name ?? "Project"} vision`}
-        meta={<code className="font-mono">{data?.path ?? project?.visionPath}</code>}
-        actions={
-          <>
-            <Button size="sm" variant="ghost" asChild>
-              <Link to="/projects/$projectId" params={{ projectId }}>
-                <ChevronLeft /> Project
-              </Link>
-            </Button>
-            <Button size="sm" disabled={!dirty} onClick={() => setReview(true)}>
-              {exists ? "Review & save" : "Create vision file"}
-            </Button>
-          </>
-        }
-      />
+    <ProjectFrame
+      projectId={projectId}
+      section="vision"
+      actions={
+        <>
+          <code className="hidden font-mono text-2xs text-muted-foreground lg:block">
+            {data?.path ?? project?.visionPath}
+          </code>
+          <Button size="sm" disabled={!dirty} onClick={() => setReview(true)}>
+            {exists ? "Review & save" : "Create vision file"}
+          </Button>
+        </>
+      }
+    >
       {data && !exists && (
         <div className="flex items-center gap-2 border-b border-status-waiting/25 bg-status-waiting/[0.06] px-5 py-2 text-2xs">
           <FileWarning className="size-3.5 text-status-waiting" />
@@ -160,8 +155,8 @@ export function VisionPage({ projectId }: { projectId: string }) {
         </div>
         <aside className="hidden w-80 shrink-0 overflow-y-auto p-5 scroll-thin lg:block">
           <p className="mb-5 text-[13px] text-muted-foreground">
-            The PM scores every candidate against this file and the reviewer checks changes against
-            it. Keep it short and concrete.
+            The Assistant scores every candidate against this file and the reviewer checks changes
+            against it. Keep it short and concrete.
           </p>
           <VisionPreview parsed={parsed} extraPaths={project?.factoryLimits.protectedPaths ?? []} />
         </aside>
@@ -175,6 +170,6 @@ export function VisionPage({ projectId }: { projectId: string }) {
         onConfirm={() => save.mutate()}
         saving={save.isPending}
       />
-    </>
+    </ProjectFrame>
   );
 }

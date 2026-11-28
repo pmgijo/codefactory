@@ -87,16 +87,10 @@ test("the sidebar truncates long titles and keeps trailing details at its narrow
     expect(await endsBefore(age, right)).toBe(true);
   });
 
-  await test.step("the PM badge and the automations count stay inside the sidebar", async () => {
-    const pm = group.getByRole("link", { name: /Project manager/ });
-    const badge = pm.getByText("PM", { exact: true });
-    await expect(badge).toBeVisible();
-    expect(await endsBefore(badge, right)).toBe(true);
-    const on = group.getByTestId("sidebar-automations-on");
-    await expect(on).toBeVisible();
-    expect(await endsBefore(on, right)).toBe(true);
-    const chevron = group.getByRole("button", { name: /automations/ });
-    expect(await endsBefore(chevron, right)).toBe(true);
+  await test.step("sessions sit directly under the project, with no Assistant or automations rows", async () => {
+    await expect(group.getByRole("link", { name: /^Assistant/ })).toHaveCount(0);
+    await expect(group.getByRole("link", { name: /^Automations/ })).toHaveCount(0);
+    expect(await endsBefore(row, right)).toBe(true);
   });
 
   await test.step("project rows with the drag grip and menu keep the same bounds", async () => {

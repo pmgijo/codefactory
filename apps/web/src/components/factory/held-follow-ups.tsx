@@ -118,7 +118,7 @@ export function HeldFollowUps({
                   </Button>
                   <Button
                     size="xs"
-                    variant="ghost"
+                    variant="outline"
                     disabled={busy}
                     onClick={() => act.mutate({ h, action: "dismiss" })}
                     aria-label={`Dismiss "${h.title}"`}

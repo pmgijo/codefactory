@@ -4,8 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 
 const roleText: Record<Exclude<Role, "agent">, { label: string; short: string }> = {
-  orchestrator: { label: "Orchestrator", short: "Orchestrator" },
-  pm: { label: "Project manager", short: "PM" },
+  orchestrator: { label: "Chief", short: "Chief" },
+  pm: { label: "Assistant", short: "Assistant" },
 };
 
 /** The pill a role badge is drawn in (also used for the other message senders). */

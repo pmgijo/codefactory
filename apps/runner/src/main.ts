@@ -1,7 +1,7 @@
 /**
  * Runner process entry. Started detached by the server:
  *   node main.js --home <dir> [--fake] [--no-builtin] [--replay <fixture.json>] [--mcp-upstream <url>]
- *     [--opencode <path to the opencode executable>] [--backend <local|docker|upstash-box>]
+ *     [--backend <local|docker|upstash-box>]
  */
 import { parseArgs } from "node:util";
 import { RunnerBackendId } from "@codefactory/contracts";
@@ -16,8 +16,6 @@ const { values } = parseArgs({
     /** Serve a recorded fixture as the `replay` provider (repeatable). */
     replay: { type: "string", multiple: true },
     "mcp-upstream": { type: "string" },
-    /** Run OpenCode from this executable (an install outside PATH, or the fake in tests). */
-    opencode: { type: "string" },
     /** Where this runner runs (a sandbox backend starts it with its own id). Default `local`. */
     backend: { type: "string" },
   },
@@ -44,7 +42,6 @@ try {
     enableFakeProvider: values.fake,
     builtinProviders: !values["no-builtin"],
     replayFixtures: values.replay,
-    openCodeExecutable: values.opencode,
     mcpUpstreamUrl: values["mcp-upstream"],
     sweepDescendants: true,
     log,

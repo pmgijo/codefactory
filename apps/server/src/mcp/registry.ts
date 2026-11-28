@@ -43,6 +43,14 @@ export class ToolRegistry {
     tools: AnyServerTool[],
     private readonly services: AppServices,
     private readonly log?: (message: string) => void,
+    /**
+     * The only tools a caller may be listed and call, by name, or null when it isn't limited
+     * (a site import's stage sessions, §12.7). Applied on top of roles and `isAvailable`.
+     */
+    private readonly limit?: (
+      services: AppServices,
+      caller?: ToolAvailabilityContext,
+    ) => ReadonlySet<string> | null,
   ) {
     for (const tool of tools) {
       if (this.byName.has(tool.name)) throw new Error(`Duplicate tool ${tool.name}`);
@@ -52,8 +60,12 @@ export class ToolRegistry {
 
   /** Tools visible to a role (and caller, when known), in registration order. */
   forRole(role: McpTokenClaims["role"], caller?: ToolAvailabilityContext): AnyServerTool[] {
+    const only = this.limit?.(this.services, caller) ?? null;
     return [...this.byName.values()].filter(
-      (t) => t.roles.includes(role) && (t.isAvailable?.(this.services, caller) ?? true),
+      (t) =>
+        t.roles.includes(role) &&
+        (only === null || only.has(t.name)) &&
+        (t.isAvailable?.(this.services, caller) ?? true),
     );
   }
 

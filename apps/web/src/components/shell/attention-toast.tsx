@@ -68,7 +68,7 @@ export function AttentionToast(props: AttentionToastProps) {
           </Button>
           <Button
             size="xs"
-            variant="ghost"
+            variant="outline"
             onClick={() => {
               props.onDeclineNotifications();
               setOffer("none");

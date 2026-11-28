@@ -22,15 +22,21 @@ export function useSettings(): { settings: Settings; update: (patch: SettingsPat
 export function SettingsSection({
   title,
   description,
+  action,
   children,
 }: {
   title: string;
   description?: string;
+  /** A control beside the title, such as a re-check button. */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className="mb-10">
-      <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        {action}
+      </div>
       {description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
       <div className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
         {children}

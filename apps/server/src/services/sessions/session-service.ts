@@ -18,6 +18,7 @@ import type {
   SendMessageResponse,
   Session,
   SessionDetail,
+  SessionStartMeta,
   StartSessionRequest,
   StartSessionResponse,
   UpdateSessionRequest,
@@ -28,6 +29,8 @@ import type { SandboxService } from "../../execution/sandboxes";
 import type { McpTokenStore } from "../../mcp/tokens";
 import type { SettingsStore } from "../../settings-store";
 import type { ArtifactService } from "../artifacts";
+import { sessionContext, withContextBlock } from "../context/brief";
+import type { ContextService } from "../context/context-service";
 import { badRequest, conflict, ServiceError } from "../errors";
 import type { InboxService } from "../inbox-service";
 import { projectDefaultProvider } from "../projects/project-config";
@@ -82,6 +85,11 @@ export interface SessionServiceDeps extends RunnerDeps {
    * hasn't reached it yet (#425). Without it, starts trust the record as it is.
    */
   projectChecks?: Pick<ProjectRedetector, "current">;
+  /**
+   * The project's context library (§12.7): what the first message of an agent session a person
+   * starts carries of it. Without it, a start sends the message as written.
+   */
+  context?: Pick<ContextService, "planForBrief">;
 }
 
 /** What the session service needs from the checks loop (`ChecksLoop`). */
@@ -246,14 +254,16 @@ export class SessionService {
 
     const queued = queuedBehind.length > 0;
     const session = this.buildSession(req, project, { purpose, workKey, scope, queued });
+    const carried = this.withProjectContext(req);
     const meta: StoredStartMeta = {
+      ...(carried.record ? { context: carried.record } : {}),
       workspaceMode: workspace.mode,
       workspaceFallback: null,
       forced,
       queuedBehind,
       // A pending start keeps its pasted images and files as artifacts, like a queued message.
       pending: queued
-        ? { input: req.input && this.externalize(session, req.input), workspace }
+        ? { input: carried.input && this.externalize(session, carried.input), workspace }
         : null,
       // What a role session is compared with when its role's provider setting changes.
       ...(req.role !== "agent" && {
@@ -264,8 +274,39 @@ export class SessionService {
     if (queued) {
       return { status: "queued", sessionId: session.id, behind: queuedBehind };
     }
-    this.launchInBackground(session.id, req.input, workspace);
+    this.launchInBackground(session.id, carried.input, workspace);
     return { status: "started", sessionId: session.id };
+  }
+
+  /**
+   * The first message of an agent session a person starts, with the project's context documents
+   * for it ahead of it (§12.7), as `req.context` changed them, and a record of what it carries.
+   * Counted as sent, so the library's use figures follow. A session started by anyone else (the
+   * factory brings its own block, an Assistant or an automation starts work in its own words), a
+   * start without a message and a project without a library send the message as it is. A library
+   * that can't be read does too: the session starts either way.
+   */
+  private withProjectContext(req: StartSessionRequest): {
+    input: UserInput | undefined;
+    record: SessionStartMeta["context"] | undefined;
+  } {
+    const { context } = this.deps;
+    if (!context || !req.projectId || !req.input) return { input: req.input, record: undefined };
+    if (req.role !== "agent" || req.startedBy.kind !== "user") {
+      return { input: req.input, record: undefined };
+    }
+    try {
+      const { plan, total } = context.planForBrief(
+        req.projectId,
+        { text: req.input.text },
+        req.context,
+      );
+      const carried = sessionContext(plan, total);
+      if (!carried) return { input: req.input, record: undefined };
+      return { input: withContextBlock(req.input, carried.block), record: carried.record };
+    } catch {
+      return { input: req.input, record: undefined };
+    }
   }
 
   /**

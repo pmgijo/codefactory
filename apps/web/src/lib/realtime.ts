@@ -11,6 +11,7 @@ import { useTranscriptsStore } from "@/stores/transcripts";
 import type { CodeFactoryClient } from "./api/client";
 import { syncSessionQueries } from "./archived-sessions";
 import { invalidateAutomations } from "./automations";
+import { invalidateContextImports } from "./context";
 import { invalidateFactory } from "./factory";
 import { snapshotKey } from "./queries";
 import { applyDomainEvent } from "./snapshot-reducer";
@@ -78,6 +79,7 @@ export function startRealtime(client: CodeFactoryClient, queryClient: QueryClien
       invalidateWorkbench(queryClient, env);
       invalidateAutomations(queryClient, env);
       invalidateFactory(queryClient, env);
+      invalidateContextImports(queryClient, env);
     }
     if (env.seq > conn().seq) conn().setSeq(env.seq);
     for (const l of listeners) l(env);

@@ -184,9 +184,8 @@ export function QuestionCard({
         {item.mcpServer && (
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             disabled={submit.isPending || submit.isSuccess}
-            className="text-muted-foreground"
             onClick={() => submit.mutate({ kind: "cancel" })}
           >
             Dismiss

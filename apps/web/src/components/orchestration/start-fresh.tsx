@@ -21,7 +21,7 @@ type RoleSession = Session & { role: "orchestrator" | "pm" };
 
 const isRole = (session: Session): session is RoleSession => session.role !== "agent";
 
-const roleName = (session: Session) => (session.role === "pm" ? "PM" : "orchestrator");
+const roleName = (session: Session) => (session.role === "pm" ? "Assistant" : "Chief");
 
 /**
  * Why "Start fresh" can't run now, or null when it can. The server refuses the same: archiving
@@ -32,7 +32,7 @@ export function startFreshBlocked(
   running: boolean,
   openRequests: number,
 ): string | null {
-  const name = session.role === "pm" ? "PM" : "orchestrator";
+  const name = session.role === "pm" ? "Assistant" : "Chief";
   if (session.status === "waiting" || openRequests > 0) {
     return `Answer the ${name}'s open question or approval first`;
   }
@@ -42,7 +42,7 @@ export function startFreshBlocked(
   return null;
 }
 
-/** The role chat's own page: the orchestrator's home or the project's PM. */
+/** The role chat's own page: Chief's page or the project's Assistant. */
 function useOpenRoleChat() {
   const navigate = useNavigate();
   return (session: Session) =>
@@ -164,7 +164,7 @@ function StartFreshDialog({
 }
 
 /**
- * In place of the composer on an archived orchestrator or PM conversation: it is read-only
+ * In place of the composer on an archived Chief or Assistant conversation: it is read-only
  * (a newer session holds the role), with a link to the current one.
  */
 export function ArchivedRoleNotice({ session }: { session: Session }) {
@@ -194,6 +194,6 @@ export function ArchivedRoleNotice({ session }: { session: Session }) {
   );
 }
 
-/** An archived orchestrator or PM conversation: read-only (§8.1). */
+/** An archived Chief or Assistant conversation: read-only (§8.1). */
 export const isArchivedRole = (session: Pick<Session, "role" | "archivedAt">) =>
   session.role !== "agent" && Boolean(session.archivedAt);

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Workflow } from "lucide-react";
+import { Plus } from "lucide-react";
 import { AutomationsPanel } from "@/components/automations/automations-panel";
 import { ExportAllButton } from "@/components/automations/export-menu";
 import { ImportDialog } from "@/components/automations/import-dialog";
@@ -7,12 +7,11 @@ import { RunsTable } from "@/components/automations/runs-table";
 import { TemplatesGallery } from "@/components/automations/templates-gallery";
 import { SectionLabel } from "@/components/common/bits";
 import { NextRuns } from "@/components/project/now-next";
-import { ProjectTile } from "@/components/shell/sidebar/project-group";
+import { ProjectFrame } from "@/components/project/project-frame";
 import { Button } from "@/components/ui/button";
 import { useAutomations } from "@/lib/automations";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "./page-header";
 
 export type AutomationsTab = "automations" | "runs" | "templates";
 
@@ -38,28 +37,24 @@ export function AutomationsPage({ projectId, tab }: { projectId: string; tab: Au
     });
 
   return (
-    <>
-      <PageHeader
-        icon={<ProjectTile project={project} className="size-5 text-2xs" />}
-        title={
-          <span className="flex items-center gap-1.5">
-            {project.name} <span className="text-muted-foreground">/</span>
-            <Workflow className="size-3.5 text-muted-foreground" /> Automations
+    <ProjectFrame
+      projectId={projectId}
+      section="automations"
+      actions={
+        <>
+          <span className="hidden text-2xs text-muted-foreground lg:block">
+            {on} of {data?.automations.length ?? 0} on
           </span>
-        }
-        meta={`${on} of ${data?.automations.length ?? 0} on`}
-        actions={
-          <>
-            <ExportAllButton projectId={projectId} />
-            <ImportDialog projectId={projectId} />
-            <Button size="sm" asChild>
-              <Link to="/projects/$projectId/automations/new" params={{ projectId }}>
-                <Plus /> New automation
-              </Link>
-            </Button>
-          </>
-        }
-      />
+          <ExportAllButton projectId={projectId} />
+          <ImportDialog projectId={projectId} />
+          <Button size="sm" asChild>
+            <Link to="/projects/$projectId/automations/new" params={{ projectId }}>
+              <Plus /> New automation
+            </Link>
+          </Button>
+        </>
+      }
+    >
       <div
         className="flex h-10 shrink-0 items-end gap-4 overflow-x-auto border-b border-border px-4 sm:px-6"
         role="tablist"
@@ -97,6 +92,6 @@ export function AutomationsPage({ projectId, tab }: { projectId: string; tab: Au
           )}
         </div>
       </div>
-    </>
+    </ProjectFrame>
   );
 }

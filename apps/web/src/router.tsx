@@ -43,6 +43,16 @@ const FactoryViewPage = lazyRouteComponent(
   () => import("@/routes/factory-view"),
   "FactoryViewPage",
 );
+const ContextPage = lazyRouteComponent(() => import("@/routes/context"), "ContextPage");
+const ContextImportPage = lazyRouteComponent(
+  () => import("@/routes/context-import"),
+  "ContextImportPage",
+);
+const ContextAddPage = lazyRouteComponent(() => import("@/routes/context-add"), "ContextAddPage");
+const ContextImportNewPage = lazyRouteComponent(
+  () => import("@/routes/context-import-new"),
+  "ContextImportNewPage",
+);
 const HomePage = lazyRouteComponent(() => import("@/routes/home"), "HomePage");
 const InboxPage = lazyRouteComponent(() => import("@/routes/inbox"), "InboxPage");
 const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), "NewSessionPage");
@@ -151,7 +161,12 @@ const projectRoute = createRoute({
     s: Record<string, unknown>,
   ): { newSession?: boolean; tab?: ProjectTab; archived?: boolean } => ({
     ...(s.newSession ? { newSession: true } : {}),
-    ...(s.tab === "github" || s.tab === "settings" ? { tab: s.tab } : {}),
+    // The autonomy mode moved from its own Mode tab into Settings.
+    ...(s.tab === "sessions" || s.tab === "github" || s.tab === "settings"
+      ? { tab: s.tab }
+      : s.tab === "mode"
+        ? { tab: "settings" as const }
+        : {}),
     // The sessions list shows archived sessions (from the sidebar's "N archived" row).
     ...(s.archived ? { archived: true } : {}),
   }),
@@ -270,6 +285,59 @@ const visionRoute = createRoute({
   }),
 });
 
+const contextRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context",
+  // `?doc=` opens that document and `?draft=` a draft to review; without either the page shows
+  // "Try a brief".
+  validateSearch: (s: Record<string, unknown>): { doc?: string; draft?: string } => ({
+    ...(text(s.doc) ? { doc: text(s.doc) } : {}),
+    ...(text(s.draft) ? { draft: text(s.draft) } : {}),
+  }),
+  component: withPage(ContextPage, function Context() {
+    const { projectId } = contextRoute.useParams();
+    const { doc, draft } = contextRoute.useSearch();
+    return (
+      <ContextPage
+        key={projectId}
+        projectId={projectId}
+        slug={doc ?? null}
+        draftSlug={draft ?? null}
+      />
+    );
+  }),
+});
+
+/** Add a document to the context library, as a page of its own (§12.7). */
+const contextAddRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context/add",
+  component: withPage(ContextAddPage, function ContextAdd() {
+    const { projectId } = contextAddRoute.useParams();
+    return <ContextAddPage key={projectId} projectId={projectId} />;
+  }),
+});
+
+/** Start a site import of the context library, as a page of its own (§12.7). */
+const contextImportNewRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context/import",
+  component: withPage(ContextImportNewPage, function ContextImportNew() {
+    const { projectId } = contextImportNewRoute.useParams();
+    return <ContextImportNewPage key={projectId} projectId={projectId} />;
+  }),
+});
+
+/** The live board of one site import of the context library (§12.7). */
+const contextImportRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context/imports/$importId",
+  component: withPage(ContextImportPage, function ContextImport() {
+    const { projectId, importId } = contextImportRoute.useParams();
+    return <ContextImportPage key={importId} projectId={projectId} importId={importId} />;
+  }),
+});
+
 const settingsSectionRoute = createRoute({
   getParentRoute: () => shell,
   path: "/settings/$section",
@@ -330,6 +398,10 @@ const routeTree = rootRoute.addChildren([
     automationRoute,
     factoryItemRoute,
     visionRoute,
+    contextRoute,
+    contextAddRoute,
+    contextImportNewRoute,
+    contextImportRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

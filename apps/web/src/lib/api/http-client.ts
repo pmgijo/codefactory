@@ -48,6 +48,7 @@ import {
 } from "@codefactory/contracts";
 import { httpAutomationsApi } from "./automations-api";
 import type { CodeFactoryClient, SendMode } from "./client";
+import { httpContextApi } from "./context-api";
 import { httpFactoryApi } from "./factory-api";
 import { createFetcher } from "./http";
 import {
@@ -198,6 +199,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     },
     automations: httpAutomationsApi(http),
     factory: httpFactoryApi(http),
+    context: httpContextApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
     secrets: httpSecretsApi(http),

@@ -7,7 +7,7 @@ import { Artifact } from "./entities/artifact";
  * itself is described in the server's tool registry.
  */
 
-export const ImageEngineId = z.enum(["codex", "gemini", "openai"]);
+export const ImageEngineId = z.enum(["gemini", "openai"]);
 export type ImageEngineId = z.infer<typeof ImageEngineId>;
 
 /** One engine as the Settings screen shows it. */
@@ -50,7 +50,7 @@ export type ImageEnginesResponse = z.infer<typeof ImageEnginesResponse>;
  * the daily cap.
  */
 export const ImageTestRequest = z.object({
-  engine: z.enum(["auto", "codex", "gemini", "openai"]).optional(),
+  engine: z.enum(["auto", "gemini", "openai"]).optional(),
   projectId: Id.optional(),
   generate: z.boolean().optional(),
   prompt: z.string().min(1).max(2_000).optional(),

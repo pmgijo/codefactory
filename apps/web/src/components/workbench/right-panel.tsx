@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Bot,
   FileDiff,
   Files,
@@ -16,15 +17,18 @@ import { cn } from "@/lib/utils";
 import { type RightTab, useLayoutStore } from "@/stores/layout";
 import { BrowserPanel } from "./browser-panel";
 import { ChildThreadPanel } from "./child-thread-panel";
+import { ContextPanel } from "./context-panel";
 import { DetailsPanel } from "./details-panel";
+import { useGitStatus } from "./git-bar";
 import { GitHubPanel } from "./github-panel";
 
 const TABS: { id: RightTab; label: string; icon: LucideIcon }[] = [
-  { id: "diff", label: "Diff", icon: FileDiff },
+  { id: "diff", label: "Changes", icon: FileDiff },
+  { id: "context", label: "Context", icon: BookOpen },
   { id: "files", label: "Files", icon: Files },
   { id: "browser", label: "Browser", icon: Globe },
   { id: "terminal", label: "Terminal", icon: SquareTerminal },
-  { id: "github", label: "Issue / PR", icon: GitPullRequest },
+  { id: "github", label: "Pull request", icon: GitPullRequest },
   { id: "details", label: "Details", icon: Info },
 ];
 
@@ -35,6 +39,8 @@ export function RightPanel({ sessionId, width }: { sessionId: string; width: num
   const toggleRight = useLayoutStore((s) => s.toggleRight);
   const child = useLayoutStore((s) => s.childThread);
   const session = useSession(sessionId);
+  // The same query the Changes tab's git bar polls, so the count costs no request of its own.
+  const changed = useGitStatus(sessionId).data?.files.length ?? 0;
   const showChild = child && child.sessionId === sessionId;
   const active = tab === "thread" && !showChild ? "diff" : tab;
 
@@ -61,6 +67,7 @@ export function RightPanel({ sessionId, width }: { sessionId: string; width: num
               onClick={() => openTab(t.id)}
               icon={t.icon}
               label={t.label}
+              count={t.id === "diff" ? changed : 0}
               compact={typeof width === "number" && width < 470}
             />
           ))}
@@ -77,6 +84,7 @@ export function RightPanel({ sessionId, width }: { sessionId: string; width: num
       </div>
       <div className="relative min-h-0 flex-1">
         {active === "diff" && <DiffPanel sessionId={sessionId} />}
+        {active === "context" && session && <ContextPanel session={session} />}
         {active === "files" && <FilesPanel sessionId={sessionId} />}
         {active === "browser" && <BrowserPanel sessionId={sessionId} />}
         {active === "terminal" && <TerminalView key={sessionId} sessionId={sessionId} />}
@@ -100,6 +108,7 @@ function TabButton({
   onClick,
   icon: Icon,
   label,
+  count = 0,
   compact,
   accent,
 }: {
@@ -107,6 +116,8 @@ function TabButton({
   onClick: () => void;
   icon: LucideIcon;
   label: string;
+  /** Shown beside the label when above zero (the files changed, on Changes). */
+  count?: number;
   compact?: boolean;
   accent?: boolean;
 }) {
@@ -125,6 +136,11 @@ function TabButton({
     >
       <Icon className="size-3.5" />
       {(!compact || active) && label}
+      {count > 0 && (
+        <span className="text-3xs text-muted-foreground tabular-nums" data-testid="tab-count">
+          {count}
+        </span>
+      )}
     </button>
   );
 }

@@ -33,11 +33,8 @@ export function execLocate(exec: Exec): Locate {
 /** Tools whose sign-in runs in the setup terminal, with the arguments that sign them in. */
 export const LOGIN_COMMANDS = {
   claude: ["claude", "auth", "login"],
-  codex: ["codex", "login"],
-  opencode: ["opencode", "auth", "login"],
-  cursor: ["agent", "login"],
-  // Gemini CLI has no login command: started on its own, it asks how to sign in.
-  gemini: ["gemini"],
+  copilot: ["copilot", "login"],
+  cline: ["cline", "auth"],
   gh: ["gh", "auth", "login", "--web", "--git-protocol", "https"],
 } as const satisfies Record<LoginToolId, readonly string[]>;
 

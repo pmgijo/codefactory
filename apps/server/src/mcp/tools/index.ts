@@ -16,6 +16,8 @@ import { browserMouse } from "./browser-mouse";
 import { browserScreenshot } from "./browser-screenshot";
 import { browserSelect } from "./browser-select";
 import { browserUpload } from "./browser-upload";
+import { contextTools } from "./context";
+import { contextImportTools } from "./context-import";
 import { factoryTools } from "./factory";
 import { finish } from "./finish";
 import { generateImage } from "./generate-image";
@@ -54,4 +56,6 @@ export const allTools: AnyServerTool[] = [
   ...wakeupTools,
   ...githubTools,
   ...factoryTools,
+  ...contextTools,
+  ...contextImportTools,
 ];

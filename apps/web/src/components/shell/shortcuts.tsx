@@ -16,11 +16,12 @@ import { useUiStore } from "@/stores/ui";
 
 const tabs: Record<string, RightTab> = {
   tab1: "diff",
-  tab2: "files",
-  tab3: "browser",
-  tab4: "terminal",
-  tab5: "github",
-  tab6: "details",
+  tab2: "context",
+  tab3: "files",
+  tab4: "browser",
+  tab5: "terminal",
+  tab6: "github",
+  tab7: "details",
 };
 
 /** Bind app-wide shortcuts. Composer-only shortcuts are handled in the composer. */

@@ -160,9 +160,9 @@ const TOOL_LABELS: Record<string, string> = {
   other: "Tool",
 };
 
-/** "PM" and "Orchestrator" for role sessions; null for ordinary agent sessions. */
+/** "Assistant" and "Chief" for role sessions; null for ordinary agent sessions. */
 export function roleBadge(role: Session["role"]): string | null {
-  if (role === "pm") return "PM";
-  if (role === "orchestrator") return "Orchestrator";
+  if (role === "pm") return "Assistant";
+  if (role === "orchestrator") return "Chief";
   return null;
 }

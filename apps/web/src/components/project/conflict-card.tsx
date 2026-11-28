@@ -19,7 +19,7 @@ import { LOCAL_CONFLICT_PREFIX } from "@/lib/new-session";
 const startedBy = {
   user: "You",
   orchestrator: "The orchestrator",
-  pm: "The PM",
+  pm: "The Assistant",
   automation: "An automation",
 };
 
@@ -157,7 +157,7 @@ export function ConflictCard({
             >
               Start anyway
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setForcing(false)}>
+            <Button size="sm" variant="outline" onClick={() => setForcing(false)}>
               Cancel
             </Button>
           </div>

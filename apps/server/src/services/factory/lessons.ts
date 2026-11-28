@@ -50,14 +50,28 @@ function lessonsInBriefs(ctx: FactoryContext, projectId: string): string[] {
 }
 
 /**
- * What a new builder's or reviewer's brief gets: the lessons in briefs (if learning), and who
+ * What a new builder's or reviewer's brief gets: the lessons in briefs (if learning), who
  * commented on the item's issue or pull request without the project's trust (none named when
- * GitHub can't be read; the brief's rules still cover them).
+ * GitHub can't be read; the brief's rules still cover them), and the documents of the project's
+ * context library that match the work (§12.7).
  */
 export async function briefLessons(ctx: FactoryContext, item: FactoryItem): Promise<BriefLessons> {
   const untrusted = (await untrustedCommenters(ctx, item)) ?? [];
-  if (!learnsFromReviews(ctx, item.projectId)) return { lessons: [], learn: false, untrusted };
-  return { lessons: lessonsInBriefs(ctx, item.projectId), learn: true, untrusted };
+  const context = briefContext(ctx, item);
+  if (!learnsFromReviews(ctx, item.projectId)) {
+    return { lessons: [], learn: false, untrusted, context };
+  }
+  return { lessons: lessonsInBriefs(ctx, item.projectId), learn: true, untrusted, context };
+}
+
+/** The brief's `<context>` block; a library that can't be read never holds up a brief. */
+function briefContext(ctx: FactoryContext, item: FactoryItem): string {
+  try {
+    return ctx.contextBlock?.(item) ?? "";
+  } catch (error) {
+    ctx.log?.(`factory: ${item.id}: no context in its brief: ${String(error)}`);
+    return "";
+  }
 }
 
 /** What became of a verdict's lessons: how many were kept, or why none were. */

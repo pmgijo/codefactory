@@ -7,6 +7,7 @@ const root = resolve(import.meta.dirname, "..");
 const assets = [
   ["../server/drizzle", "dist/drizzle"],
   ["../server/templates", "dist/templates"],
+  ["../server/models", "dist/models"],
   ["../web/dist", "dist/web"],
   ["assets", "dist/assets"],
 ];

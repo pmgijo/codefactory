@@ -12,7 +12,6 @@ import { useClient } from "@/lib/api";
 
 const ENGINE_OPTIONS: { value: ImageEngineSetting; label: string }[] = [
   { value: "auto", label: "Auto" },
-  { value: "codex", label: "Codex (your login)" },
   { value: "gemini", label: "Gemini image models" },
   { value: "openai", label: "OpenAI Images" },
   { value: "none", label: "None (hide the tool)" },

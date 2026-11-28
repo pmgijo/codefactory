@@ -1,15 +1,16 @@
 # Workbench
 
-Everything an agent touches sits next to its chat. Open the right panel with **Ctrl/Cmd+\\** and switch tabs with **Alt+1** to **Alt+6**.
+Everything an agent touches sits next to its chat. Open the right panel with **Ctrl/Cmd+\\** and switch tabs with **Alt+1** to **Alt+7**. The session's header shows how full its context window is; pressing it opens the **Context** tab.
 
 | Tab | Shortcut | What's there |
 |---|---|---|
-| Diff | Alt+1 | Session, uncommitted and per-turn diffs, comparison with a fork or its source, file restore, commit and push |
-| Files | Alt+2 | The worktree's file tree and a file viewer |
-| Browser | Alt+3 | The session's browser, shared with the agent |
-| Terminal | Alt+4 | Terminals in the worktree |
-| Issue / PR | Alt+5 | The linked issue and pull request (see [GitHub](github.md)) |
-| Details | Alt+6 | Status, purpose, work key, who started it, what it was forked or handed off from, provider, autonomy, branch, worktree, scope, what's loaded, read-aloud mute |
+| Changes | Alt+1 | Session, uncommitted and per-turn diffs, comparison with a fork or its source, file restore, commit and push |
+| Context | Alt+2 | How full the context window is (with **Compact now**), the project's context documents a brief for this task would carry and why each matched, and what else is loaded: memory, skills, subagents, MCP servers and hooks |
+| Files | Alt+3 | The worktree's file tree and a file viewer |
+| Browser | Alt+4 | The session's browser, shared with the agent |
+| Terminal | Alt+5 | Terminals in the worktree |
+| Pull request | Alt+6 | The linked issue and pull request (see [GitHub](github.md)) |
+| Details | Alt+7 | Status, purpose, work key, who started it, what it was forked or handed off from, provider, autonomy, branch, worktree, scope, read-aloud mute, and the context window |
 
 ## The transcript
 
@@ -208,7 +209,7 @@ The runner launches one Chromium (your installed **Edge** or **Chrome**; Edge fi
 | Ctrl/Cmd+B | Toggle the sidebar |
 | Ctrl/Cmd+\\ | Toggle the right panel |
 | Ctrl/Cmd+J | Toggle the terminal drawer |
-| Alt+1 ... Alt+6 | Right-panel tabs |
+| Alt+1 ... Alt+7 | Right-panel tabs |
 | / | Focus the composer |
 | Enter / Shift+Enter | Send (queue while running) / new line |
 | Ctrl/Cmd+. | Stop the running turn |

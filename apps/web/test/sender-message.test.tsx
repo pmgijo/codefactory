@@ -50,21 +50,21 @@ const reducedMotion = (reduce: boolean) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe("messages from a PM, the orchestrator, the factory, an automation or CodeFactory", () => {
-  it("renders a PM's message as Markdown under a Project manager header", () => {
+  it("renders a PM's message as Markdown under an Assistant header", () => {
     render(messageFrom("pm", body));
-    const card = expectSenderCard("Message from the project manager", "Project manager");
+    const card = expectSenderCard("Message from the Assistant", "Assistant");
     expect(card.getAttribute("data-sender")).toBe("pm");
   });
 
   it("gives an older message that only has the text line the same card", () => {
     render({ text: `Message from the orchestrator:\n${body}`, attachments: [] });
-    expectSenderCard("Message from the orchestrator", "Orchestrator");
+    expectSenderCard("Message from Chief", "Chief");
   });
 
   it("keeps folding the status digest of a role session above the card", () => {
     const { text, from } = messageFrom("orchestrator", body);
     render({ text: `${digest}\n\n${text}`, attachments: [], from });
-    expectSenderCard("Message from the orchestrator", "Orchestrator");
+    expectSenderCard("Message from Chief", "Chief");
     expect(screen.getByRole("button", { name: /Status sent to agent/ })).toBeTruthy();
     expect(screen.queryByText(/codefactory_status/)).toBeNull();
   });

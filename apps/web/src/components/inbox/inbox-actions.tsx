@@ -100,13 +100,7 @@ export function InboxActions({ item }: { item: InboxItem }) {
   const busy =
     dismiss.isPending || merge.isPending || removeAgain.isPending || allowSetup.isPending;
   const dismissButton = (
-    <Button
-      size="sm"
-      variant="ghost"
-      className="text-muted-foreground"
-      onClick={() => dismiss.mutate()}
-      disabled={busy}
-    >
+    <Button size="sm" variant="outline" onClick={() => dismiss.mutate()} disabled={busy}>
       Dismiss
     </Button>
   );
