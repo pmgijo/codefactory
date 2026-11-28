@@ -30,6 +30,8 @@ export function homePaths(home: string) {
     worktrees: join(home, "wt"),
     artifacts: join(home, "artifacts"),
     logs: join(home, "logs"),
+    /** Page text and unchecked drafts of site imports of the context library (§12.7). */
+    contextImports: join(home, "context-imports"),
     /** The orchestrator's working directory (§8.1). */
     orchestrator: join(home, "orchestrator"),
     /** Copies of config files taken before the editors overwrite them (§12.4). */

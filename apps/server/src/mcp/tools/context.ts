@@ -1,21 +1,18 @@
 import {
   type ContextDoc,
-  ContextDraftSubmission,
   ContextSlug,
   contextFreshness,
   matchedTerms,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import type { AppServices } from "../../services/container";
-import { isContextImport } from "../../services/context/import";
-import { ServiceError } from "../../services/errors";
 import { type AnyServerTool, defineTool, type ToolAvailabilityContext, ToolError } from "../define";
 
 /**
  * The context library's tools (§12.7): agents browse the project's reference documents and read
  * the ones their work needs, instead of every brief carrying them. Read-only: documents are
- * written by people. An import session can also propose drafts (`submit_context_draft`), which
- * wait outside the library for a person.
+ * written by people. A site import's sessions propose drafts with tools of their own
+ * (`context-import.ts`), which wait outside the library for a person.
  */
 
 /** Listed only to callers in a project that has documents, so other projects' lists stay short. */
@@ -115,36 +112,4 @@ const getContext = defineTool({
   },
 });
 
-/** Listed only to a context import session: no other agent can propose documents. */
-function isImportSession(services: AppServices, caller?: ToolAvailabilityContext): boolean {
-  if (!caller) return true;
-  if (!caller.sessionId) return false;
-  const session = services.sessionRepo.find(caller.sessionId)?.session;
-  return session !== undefined && isContextImport(session);
-}
-
-const submitContextDraft = defineTool({
-  name: "submit_context_draft",
-  description:
-    "Propose one context document from what you read. It is saved as a draft for a person to review; it reaches no other agent until they approve it. One call per document, one topic each. Call it again with the same slug to replace your earlier draft.",
-  roles: ["agent"],
-  scope: "session",
-  alwaysLoad: true,
-  isAvailable: isImportSession,
-  input: ContextDraftSubmission,
-  handler: async (input, { services, sessionId }) => {
-    const session = services.sessionRepo.get(sessionId);
-    if (!session.projectId || !isContextImport(session)) {
-      throw new ToolError("Only a context import session can submit drafts");
-    }
-    try {
-      const draft = services.contextDrafts.submit(session.projectId, input);
-      return `Draft saved for review: ${draft.slug}${draft.replaces ? " (proposes an update to the existing document)" : ""}.`;
-    } catch (error) {
-      if (error instanceof ServiceError) throw new ToolError(error.message);
-      throw error;
-    }
-  },
-});
-
-export const contextTools: AnyServerTool[] = [listContext, getContext, submitContextDraft];
+export const contextTools: AnyServerTool[] = [listContext, getContext];

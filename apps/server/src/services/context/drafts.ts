@@ -7,6 +7,7 @@ import {
   type ContextDocContent,
   ContextDocMeta,
   type ContextDraft,
+  type ContextDraftCheck,
   type ContextDraftContent,
   type ContextDraftList,
   type ContextDraftSubmission,
@@ -29,6 +30,13 @@ export interface ContextDraftsDeps {
   projects: Pick<ProjectService, "get">;
   /** The library a draft is approved into. */
   library: Pick<ContextService, "accept">;
+  /**
+   * How each waiting draft's check against its source pages went, by slug: the site import that
+   * wrote it knows (`ContextImportService.draftChecks`). Absent: no draft has a check.
+   */
+  checks?: (projectId: string) => ReadonlyMap<string, ContextDraftCheck>;
+  /** A person approved or rejected a draft: its import records the decision. */
+  onDecided?: (projectId: string, slug: string, decision: "approved" | "rejected") => void;
   log?: (message: string) => void;
 }
 
@@ -55,13 +63,34 @@ export class ContextDrafts {
     return file;
   }
 
+  /** The check of each waiting draft, by slug; empty when it can't be read. */
+  private checks(projectId: string): ReadonlyMap<string, ContextDraftCheck> {
+    try {
+      return this.deps.checks?.(projectId) ?? new Map();
+    } catch (error) {
+      this.deps.log?.(`context: draft checks of ${projectId}: ${errorMessage(error)}`);
+      return new Map();
+    }
+  }
+
+  private decided(projectId: string, slug: string, decision: "approved" | "rejected"): void {
+    try {
+      this.deps.onDecided?.(projectId, slug, decision);
+    } catch (error) {
+      // The decision itself stands: the file is already moved or removed.
+      this.deps.log?.(`context: recording the decision on ${slug}: ${errorMessage(error)}`);
+    }
+  }
+
   list(projectId: string): ContextDraftList {
     const path = this.path(projectId);
     const { docs, errors } = readContextDir(path, undefined, CONTEXT_DRAFTS_DIR);
+    const checks = this.checks(projectId);
     const drafts = docs.map(
       ({ stats: _stats, ...doc }): ContextDraft => ({
         ...doc,
         replaces: existsSync(contextFile(path, doc.slug)),
+        check: checks.get(doc.slug) ?? null,
       }),
     );
     return { dir: CONTEXT_DRAFTS_DIR, drafts, errors };
@@ -85,12 +114,17 @@ export class ContextDrafts {
     } catch {
       // The document it would replace doesn't parse: shown as new, and approving replaces it.
     }
-    return { draft: { ...doc, replaces: current !== null }, contents: loaded.contents, current };
+    const check = this.checks(projectId).get(slug) ?? null;
+    return {
+      draft: { ...doc, replaces: current !== null, check },
+      contents: loaded.contents,
+      current,
+    };
   }
 
   /**
-   * An import's proposal becomes a draft file (replacing an earlier draft of the same slug).
-   * Secret-looking values in it are masked: the text comes from a website.
+   * A site import's checked draft becomes a draft file (replacing an earlier draft of the same
+   * slug). Secret-looking values in it are masked: the text comes from a website.
    */
   submit(projectId: string, submission: ContextDraftSubmission): ContextDraft {
     const path = this.path(projectId);
@@ -139,6 +173,7 @@ export class ContextDrafts {
     }
     const saved = this.deps.library.accept(projectId, slug, text);
     this.remove(projectId, slug);
+    this.decided(projectId, slug, "approved");
     return saved;
   }
 
@@ -149,6 +184,7 @@ export class ContextDrafts {
       throw notFound(`No context draft ${slug}`, "context_draft_not_found");
     }
     this.remove(projectId, slug);
+    this.decided(projectId, slug, "rejected");
   }
 
   private remove(projectId: string, slug: string): void {

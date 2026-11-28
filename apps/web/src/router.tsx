@@ -44,6 +44,10 @@ const FactoryViewPage = lazyRouteComponent(
   "FactoryViewPage",
 );
 const ContextPage = lazyRouteComponent(() => import("@/routes/context"), "ContextPage");
+const ContextImportPage = lazyRouteComponent(
+  () => import("@/routes/context-import"),
+  "ContextImportPage",
+);
 const HomePage = lazyRouteComponent(() => import("@/routes/home"), "HomePage");
 const InboxPage = lazyRouteComponent(() => import("@/routes/inbox"), "InboxPage");
 const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), "NewSessionPage");
@@ -294,6 +298,16 @@ const contextRoute = createRoute({
   }),
 });
 
+/** The live board of one site import of the context library (§12.7). */
+const contextImportRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/context/imports/$importId",
+  component: withPage(ContextImportPage, function ContextImport() {
+    const { projectId, importId } = contextImportRoute.useParams();
+    return <ContextImportPage key={importId} projectId={projectId} importId={importId} />;
+  }),
+});
+
 const settingsSectionRoute = createRoute({
   getParentRoute: () => shell,
   path: "/settings/$section",
@@ -355,6 +369,7 @@ const routeTree = rootRoute.addChildren([
     factoryItemRoute,
     visionRoute,
     contextRoute,
+    contextImportRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

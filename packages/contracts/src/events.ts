@@ -14,6 +14,7 @@ import {
   UsageUpdatedEvent,
 } from "./agent-events";
 import { Id, Timestamp } from "./common";
+import { CONTEXT_IMPORT_EVENT_PAYLOADS } from "./context-import";
 import { Artifact } from "./entities/artifact";
 import { Automation, AutomationRun } from "./entities/automation";
 import { InboxItem } from "./entities/inbox";
@@ -178,6 +179,8 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   globalEvent("factory.item.updated", FACTORY_EVENT_PAYLOADS["factory.item.updated"]),
   globalEvent("factory.digest.created", FACTORY_EVENT_PAYLOADS["factory.digest.created"]),
   globalEvent("factory.lesson.updated", FACTORY_EVENT_PAYLOADS["factory.lesson.updated"]),
+  // A site import of the context library (§12.7): the whole record after every step.
+  globalEvent("context.import.updated", CONTEXT_IMPORT_EVENT_PAYLOADS["context.import.updated"]),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 export type EventType = EventEnvelope["type"];

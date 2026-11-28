@@ -8,6 +8,7 @@ import { noSandboxes, type SandboxService } from "../execution/sandboxes";
 import { ToolRegistry } from "../mcp/registry";
 import { McpTokenStore } from "../mcp/tokens";
 import { allTools } from "../mcp/tools";
+import { importToolLimit } from "../mcp/tools/context-import";
 import type { HomePaths } from "../paths";
 import type { SettingsStore } from "../settings-store";
 import { AgentConfigService } from "./agent-config/agent-config-service";
@@ -18,6 +19,10 @@ import { BrowserService } from "./browser/browser-service";
 import { contextBlock, contextNote, itemContextText } from "./context/brief";
 import { ContextService } from "./context/context-service";
 import { ContextDrafts } from "./context/drafts";
+import { ImportFiles } from "./context/import/files";
+import { type ContextImportOptions, ContextImportService } from "./context/import/import-service";
+import { browserPageReader } from "./context/import/page-reader";
+import { ContextImportStore } from "./context/import/store";
 import { ContextStatsStore } from "./context/stats";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
@@ -36,6 +41,7 @@ import {
   OrchestrationService,
 } from "./orchestration/orchestration-service";
 import type { AutomationPort, GithubPort } from "./orchestration/ports";
+import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
 import { ProviderHistoryService } from "./providers/history";
@@ -124,6 +130,8 @@ export interface ServicesOptions {
   >;
   /** Factory loop timings and its GitHub port (§10.1; tests pass a scripted GitHub). */
   factory?: FactoryOptions & { github?: FactoryGithub };
+  /** Site import loop timings (§12.7; tests drive it by hand). */
+  contextImports?: ContextImportOptions;
   /** How the hosting process was started and how it restarts into another version (§16). */
   selfUpdate?: SelfUpdateHost;
   /** Update check transport (tests). */
@@ -199,6 +207,8 @@ export interface AppServices {
   context: ContextService;
   /** Context documents an import proposed, until a person approves or rejects them (§12.7). */
   contextDrafts: ContextDrafts;
+  /** Site imports: the staged pipeline that writes and checks those drafts (§12.7). */
+  contextImports: ContextImportService;
   /** Session archive and worktree cleanup (§9). */
   worktreeCleanup: WorktreeCleanup;
   /** Denies approvals nobody is there to answer, so unattended work never waits forever. */
@@ -466,6 +476,43 @@ export function createServices(opts: ServicesOptions): AppServices {
     ...opts.unwatchedApprovals,
     log: opts.log,
   });
+  const browser = new BrowserService({
+    runner: opts.runner,
+    runners,
+    repo: sessionRepo,
+    settings: () => opts.settings.get(),
+    log: opts.log,
+  });
+  // The import reads a draft's check and the drafts read the import's: each asks when needed.
+  const contextDrafts: ContextDrafts = new ContextDrafts({
+    projects,
+    library: context,
+    checks: (projectId) => contextImports.draftChecks(projectId),
+    onDecided: (projectId, slug, decision) =>
+      contextImports.draftDecided(projectId, slug, decision),
+    log: opts.log,
+  });
+  const contextImports: ContextImportService = new ContextImportService({
+    store: new ContextImportStore(opts.db, opts.store),
+    files: new ImportFiles(opts.paths.contextImports),
+    repo: sessionRepo,
+    sessions,
+    turnsOf: (ids) => usage.turnsOf(ids),
+    inbox,
+    drafts: contextDrafts,
+    librarySlugs: (projectId) => context.docs(projectId).map((d) => d.slug),
+    readPage: browserPageReader(browser),
+    providers: () => opts.runner.providers(),
+    configuredProvider: (projectId) =>
+      sessions.configuredProvider("agent", projectDefaultProvider(projects.get(projectId))),
+    providerReady: (providerId) => factory.providerRunnableNow(providerId),
+    archive: (id) => worktreeCleanup.archive(id),
+    subscribe: (listener) => opts.store.subscribe(listener),
+    assertProject: (projectId) => void projects.get(projectId),
+    now: opts.factory?.now ?? (() => new Date()),
+    options: opts.contextImports,
+    log: opts.log,
+  });
   const services: AppServices = {
     db: opts.db,
     store: opts.store,
@@ -500,13 +547,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       log: opts.log,
     }),
     artifacts,
-    browser: new BrowserService({
-      runner: opts.runner,
-      runners,
-      repo: sessionRepo,
-      settings: () => opts.settings.get(),
-      log: opts.log,
-    }),
+    browser,
     updates: createUpdates(opts),
     images: new ImageService({
       registry: opts.imageEngines ?? defaultImageEngines(opts.secrets),
@@ -532,7 +573,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     usage,
     factory,
     context,
-    contextDrafts: new ContextDrafts({ projects, library: context, log: opts.log }),
+    contextDrafts,
+    contextImports,
     worktreeCleanup,
     unwatchedApprovals,
     generatedImages: new GeneratedImages({
@@ -599,7 +641,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     workspaceFs: (session) =>
       workspaceFsFor({ runner: opts.runner, runners, home: opts.paths.home }, session),
   };
-  services.tools = new ToolRegistry(allTools, services, opts.log);
+  services.tools = new ToolRegistry(allTools, services, opts.log, importToolLimit);
   return services;
 }
 

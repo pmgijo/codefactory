@@ -22,7 +22,8 @@ describe("context drafts", () => {
     const rows = await screen.findAllByTestId("context-draft-row");
     expect(rows.map((r) => r.textContent)).toEqual([
       `Serviceability standards${NEW}`,
-      `PII handlingupdate${UPDATE}`,
+      // Its import's check failed twice: the row says so before it is opened.
+      `PII handlingcheck failedupdate${UPDATE}`,
     ]);
     expect(screen.getByTestId("context-to-review").textContent).toContain("2 to review");
     // The library itself is unchanged: three documents, none of them the new draft.

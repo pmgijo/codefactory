@@ -9,6 +9,7 @@ import { useClient } from "@/lib/api";
 import { contextKeys, refreshContext, useContextDraft } from "@/lib/context";
 import { useDebouncedValue } from "@/lib/search";
 import { useResolvedTheme } from "@/stores/theme";
+import { DraftCheckBanner } from "./draft-check";
 
 /**
  * Review one draft an import proposed (§12.7): its text, editable, with its source and, for an
@@ -118,6 +119,7 @@ export function ContextDraftReview({
           )}
         </span>
       </div>
+      <DraftCheckBanner projectId={projectId} check={data.draft.check} />
       {problem && (
         <p className="border-b border-status-failed/30 bg-status-failed/[0.06] px-4 py-2 text-2xs whitespace-pre-wrap text-status-failed">
           {problem}

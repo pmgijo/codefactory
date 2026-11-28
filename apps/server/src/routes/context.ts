@@ -4,8 +4,10 @@ import {
   ContextDocQuery,
   type ContextDraftContent,
   type ContextDraftList,
+  type ContextImportList,
   ContextImportRequest,
   type ContextImportResponse,
+  type ContextImportView,
   type ContextLibrary,
   ContextPlanRequest,
   type ContextPlanResponse,
@@ -14,10 +16,11 @@ import {
   CreateContextDocRequest,
   type DeleteContextDocResponse,
   PutContextDocRequest,
+  ResumeContextImportRequest,
+  RetryContextImportTopicRequest,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
-import { startImport } from "../services/context/import";
 import { jsonBody, queryOf } from "./validate";
 
 /**
@@ -30,9 +33,13 @@ import { jsonBody, queryOf } from "./validate";
  *
  * `drafts` lists the documents an import proposed (`.codefactory/context-drafts/`); `drafts/doc`
  * reads one with the document it would replace (404 `context_draft_not_found`) and, with DELETE,
- * rejects it; `drafts/approve` moves one into the library, optionally as edited. `import` starts
- * the agent session that reads a website and proposes drafts (`already_running` while an import
- * of the same site is under way).
+ * rejects it; `drafts/approve` moves one into the library, optionally as edited.
+ *
+ * `import` starts a site import, the staged pipeline that writes and checks those drafts
+ * (`already_running` with its id while one of the same site hasn't finished; 409
+ * `context_import_no_provider` when no provider can run it). `imports` lists a project's imports
+ * and `imports/:importId` reads one with its spend (404 `context_import_not_found`); `stop`,
+ * `resume` and `retry` are what a person does to one.
  */
 export function projectContextRoutes(s: AppServices) {
   const ctx = s.context;
@@ -81,16 +88,44 @@ export function projectContextRoutes(s: AppServices) {
       s.contextDrafts.reject(c.req.param("id"), slug);
       return c.json<DeleteContextDocResponse>({ slug });
     })
-    .post("/:id/context/import", jsonBody(ContextImportRequest), async (c) => {
-      const projectId = c.req.param("id");
-      const result = await startImport(
-        {
-          start: (req) => s.sessions.start(req),
-          slugs: (id) => ctx.docs(id).map((d) => d.slug),
-        },
-        projectId,
-        c.req.valid("json"),
-      );
-      return c.json<ContextImportResponse>(result);
-    });
+    .post("/:id/context/import", jsonBody(ContextImportRequest), async (c) =>
+      c.json<ContextImportResponse>(
+        await s.contextImports.begin(c.req.param("id"), c.req.valid("json")),
+      ),
+    )
+    .get("/:id/context/imports", (c) =>
+      c.json<ContextImportList>(s.contextImports.list(c.req.param("id"))),
+    )
+    .get("/:id/context/imports/:importId", (c) =>
+      c.json<ContextImportView>(s.contextImports.view(c.req.param("id"), c.req.param("importId"))),
+    )
+    .post("/:id/context/imports/:importId/stop", async (c) =>
+      c.json<ContextImportView>(
+        await s.contextImports.stopImport(c.req.param("id"), c.req.param("importId")),
+      ),
+    )
+    .post(
+      "/:id/context/imports/:importId/resume",
+      jsonBody(ResumeContextImportRequest),
+      async (c) =>
+        c.json<ContextImportView>(
+          await s.contextImports.resumeImport(
+            c.req.param("id"),
+            c.req.param("importId"),
+            c.req.valid("json"),
+          ),
+        ),
+    )
+    .post(
+      "/:id/context/imports/:importId/retry",
+      jsonBody(RetryContextImportTopicRequest),
+      async (c) =>
+        c.json<ContextImportView>(
+          await s.contextImports.retry(
+            c.req.param("id"),
+            c.req.param("importId"),
+            c.req.valid("json").topicId,
+          ),
+        ),
+    );
 }

@@ -1,5 +1,5 @@
 import { ContextImportRequest } from "@codefactory/contracts";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Globe } from "lucide-react";
 import { useId, useState } from "react";
@@ -15,16 +15,17 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useClient } from "@/lib/api";
-import { slugFromInput } from "@/lib/context";
+import { contextKeys, slugFromInput } from "@/lib/context";
 import { EMPTY_IMPORT, type ImportSiteDraft, ImportSiteFields } from "./import-site-fields";
 
 /**
- * Import from a website (§12.7): an agent session reads the site and its child pages in its
- * browser and proposes context documents. They arrive as drafts to review on this page; nothing
- * reaches the library, or any other agent, until a person approves it.
+ * Import from a website (§12.7): starts the staged import (collect, plan, write, check) and opens
+ * its live view. Checked drafts arrive under To review; nothing reaches the library, or any
+ * other agent, until a person approves it.
  */
 export function ImportSiteDialog({ projectId }: { projectId: string }) {
   const client = useClient();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -34,6 +35,8 @@ export function ImportSiteDialog({ projectId }: { projectId: string }) {
     url: form.url,
     maxPages: form.maxPages,
     maxDepth: form.maxDepth,
+    maxAgents: form.maxAgents,
+    budget: { usd: form.budgetUsd },
     ...(dir ? { dir } : {}),
     ...(form.notes.trim() ? { notes: form.notes } : {}),
   });
@@ -43,24 +46,21 @@ export function ImportSiteDialog({ projectId }: { projectId: string }) {
       return client.context.importSite(projectId, request.data);
     },
     onSuccess: (res) => {
-      const sessionId = res.sessionId;
-      const action = sessionId
-        ? {
-            label: "Open session",
-            onClick: () => void navigate({ to: "/sessions/$sessionId", params: { sessionId } }),
-          }
-        : undefined;
-      if (res.status !== "started") {
-        toast.info("An import of this site is already running", { action });
-        return;
-      }
       setOpen(false);
-      setForm(EMPTY_IMPORT);
-      toast.success("Import started", {
-        description:
-          "An agent is reading the site. Its drafts appear here under To review. If the site needs a sign-in, do it in the session's browser.",
-        action,
-        duration: 12_000,
+      void queryClient.invalidateQueries({ queryKey: contextKeys.imports(projectId) });
+      if (res.status === "started") {
+        setForm(EMPTY_IMPORT);
+        toast.success("Import started", {
+          description:
+            "Watch it here. If the site needs a sign-in, do it in the collector's browser when it asks.",
+        });
+      } else {
+        toast.info("An import of this site hasn't finished: here it is");
+      }
+      // Either way, the import's live view is where to look.
+      void navigate({
+        to: "/projects/$projectId/context/imports/$importId",
+        params: { projectId, importId: res.importId },
       });
     },
     onError: (e) => toast.error("Couldn't start the import", { description: e.message }),
@@ -77,8 +77,9 @@ export function ImportSiteDialog({ projectId }: { projectId: string }) {
         <DialogHeader>
           <DialogTitle>Import context from a website</DialogTitle>
           <DialogDescription>
-            An agent reads the page and its child pages in its own browser and proposes one document
-            per topic. You review every proposal before any agent sees it.
+            One agent reads the page and its child pages, another groups them into topics, one per
+            topic writes a draft, and a separate one checks each draft against its pages. You review
+            every draft before any agent sees it.
           </DialogDescription>
         </DialogHeader>
         <form

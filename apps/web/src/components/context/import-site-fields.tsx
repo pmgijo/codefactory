@@ -1,4 +1,4 @@
-import { CONTEXT_IMPORT_MAX_PAGES } from "@codefactory/contracts";
+import { CONTEXT_IMPORT_MAX_AGENTS, CONTEXT_IMPORT_MAX_PAGES } from "@codefactory/contracts";
 import { Field } from "@/components/automations/form-bits";
 import { NumberField } from "@/components/common/number-field";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,8 @@ export interface ImportSiteDraft {
   url: string;
   maxPages: number;
   maxDepth: number;
+  maxAgents: number;
+  budgetUsd: number;
   folder: string;
   notes: string;
 }
@@ -17,6 +19,8 @@ export const EMPTY_IMPORT: ImportSiteDraft = {
   url: "",
   maxPages: 15,
   maxDepth: 1,
+  maxAgents: 2,
+  budgetUsd: 3,
   folder: "",
   notes: "",
 };
@@ -36,7 +40,7 @@ export function ImportSiteFields({
       <Field
         label="Start page"
         htmlFor={`${id}-url`}
-        help="The agent stays on this site. For a site behind a sign-in, sign in yourself in the session's browser when the agent asks."
+        help="The collector stays on this site. For a site behind a sign-in, sign in yourself in its session's browser when it asks."
       >
         <Input
           id={`${id}-url`}
@@ -67,10 +71,35 @@ export function ImportSiteFields({
           />
         </Field>
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Agents at once" htmlFor={`${id}-agents`}>
+          <NumberField
+            id={`${id}-agents`}
+            value={value.maxAgents}
+            min={1}
+            max={CONTEXT_IMPORT_MAX_AGENTS}
+            onChange={(maxAgents) => onChange({ maxAgents })}
+          />
+        </Field>
+        <Field
+          label="Budget in dollars"
+          htmlFor={`${id}-budget`}
+          help="The import stops and asks you when it is reached."
+        >
+          <NumberField
+            id={`${id}-budget`}
+            value={value.budgetUsd}
+            min={0.1}
+            max={500}
+            decimal
+            onChange={(budgetUsd) => onChange({ budgetUsd })}
+          />
+        </Field>
+      </div>
       <Field
         label="Folder (optional)"
         htmlFor={`${id}-folder`}
-        help="Where the documents go in the library. Empty: the agent chooses by topic."
+        help="Where the documents go in the library. Empty: the planner chooses by topic."
       >
         <Input
           id={`${id}-folder`}

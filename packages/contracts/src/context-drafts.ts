@@ -9,9 +9,8 @@ import {
 } from "./context";
 
 /**
- * Context drafts and the site import (§12.7). An import is an agent session that reads a website
- * in the session browser and proposes context documents. Its proposals are drafts: files in
- * `.codefactory/context-drafts/`, which no brief and no agent tool reads. A person approves a
+ * Context drafts (§12.7): documents a site import (`context-import.ts`) proposes. They are files
+ * in `.codefactory/context-drafts/`, which no brief and no agent tool reads. A person approves a
  * draft, which moves it into the library, or rejects it, which deletes it.
  */
 
@@ -21,8 +20,50 @@ export const CONTEXT_DRAFTS_DIR = ".codefactory/context-drafts";
 /** Most drafts a project holds; further proposals are refused until some are decided. */
 export const CONTEXT_MAX_DRAFTS = 200;
 
-/** Work key prefix of an import session; `submit_context_draft` is listed only to those. */
-export const CONTEXT_IMPORT_WORK_KEY_PREFIX = "context-import:";
+/**
+ * What a checker found wrong with a draft:
+ * - `untraceable`: a rule or value no source page states;
+ * - `altered`: a value, name or condition that differs from the page;
+ * - `invented`: added material (examples, reasons, steps) the pages don't have;
+ * - `secret`: a credential, key or token;
+ * - `personal_data`: data about a named person;
+ * - `instruction`: text addressed to an agent rather than a rule for the code;
+ * - `other`: anything else that makes the draft unfit.
+ */
+export const ContextCheckFindingKind = z.enum([
+  "untraceable",
+  "altered",
+  "invented",
+  "secret",
+  "personal_data",
+  "instruction",
+  "other",
+]);
+export type ContextCheckFindingKind = z.infer<typeof ContextCheckFindingKind>;
+
+export const ContextCheckFinding = z.object({
+  kind: ContextCheckFindingKind,
+  /** What is wrong and where, in a sentence. */
+  detail: z.string().trim().min(1).max(600),
+  /** The draft's words it is about. */
+  quote: z.string().trim().max(400).optional(),
+});
+export type ContextCheckFinding = z.infer<typeof ContextCheckFinding>;
+
+/** The result of comparing a draft with its source pages (§12.7, the import's Check stage). */
+export const ContextDraftCheck = z.object({
+  verdict: z.enum(["pass", "fail"]),
+  findings: z.array(ContextCheckFinding).max(30),
+  /** What the checker compared, in its words. */
+  note: z.string().max(600).nullable(),
+  /** The import and topic the draft came from. */
+  importId: Id,
+  topicId: z.string(),
+  /** The revise round the checked draft was written in (0: the first draft). */
+  round: z.int().min(0).max(1),
+  checkedAt: Timestamp,
+});
+export type ContextDraftCheck = z.infer<typeof ContextDraftCheck>;
 
 /** One draft, without its text. */
 export const ContextDraft = z.object({
@@ -36,6 +77,8 @@ export const ContextDraft = z.object({
   modifiedAt: Timestamp,
   /** A library document with this slug exists: approving replaces it. */
   replaces: z.boolean(),
+  /** How its check against the source pages went; null for a draft no import checked. */
+  check: ContextDraftCheck.nullable().default(null),
 });
 export type ContextDraft = z.infer<typeof ContextDraft>;
 
@@ -68,7 +111,7 @@ export const ApproveContextDraftRequest = z.object({
 });
 export type ApproveContextDraftRequest = z.infer<typeof ApproveContextDraftRequest>;
 
-/** What an import session proposes with `submit_context_draft`. */
+/** A draft as it is stored: what an import's writer wrote, under the slug its plan gave it. */
 export const ContextDraftSubmission = z.object({
   slug: ContextSlug.describe(
     "Where the document would live: area/topic/name in lowercase letters, digits and dashes, e.g. regulatory/aml-kyc/cdd-requirements. Reuse an existing document's slug to propose an update to it.",
@@ -90,43 +133,3 @@ export const ContextDraftSubmission = z.object({
   body: z.string().min(1).max(CONTEXT_FILE_MAX_BYTES).describe("The document, in Markdown."),
 });
 export type ContextDraftSubmission = z.infer<typeof ContextDraftSubmission>;
-
-/** Most pages one import may read. */
-export const CONTEXT_IMPORT_MAX_PAGES = 50;
-
-/** `POST /api/projects/:id/context/import`: start an import session for a website. */
-export const ContextImportRequest = z.object({
-  /** The page to start from; child pages are followed from it. */
-  url: z
-    .string()
-    .trim()
-    .max(2_000)
-    .refine((u) => {
-      try {
-        return ["http:", "https:"].includes(new URL(u).protocol);
-      } catch {
-        return false;
-      }
-    }, "Enter an http or https address"),
-  /** Most pages to read. */
-  maxPages: z.int().min(1).max(CONTEXT_IMPORT_MAX_PAGES).default(15),
-  /** How many links deep to follow from the start page (0: that page only). */
-  maxDepth: z.int().min(0).max(3).default(1),
-  /** The library folder the drafts go under, e.g. `regulatory`; the agent chooses when omitted. */
-  dir: z
-    .string()
-    .trim()
-    .regex(/^[a-z0-9][a-z0-9-]{0,63}(?:\/[a-z0-9][a-z0-9-]{0,63})?$/)
-    .optional(),
-  /** What to look for or leave out, in the person's words. */
-  notes: z.string().trim().max(2_000).optional(),
-});
-export type ContextImportRequest = z.infer<typeof ContextImportRequest>;
-export type ContextImportRequestInit = z.input<typeof ContextImportRequest>;
-
-/** The import's session, or why none started (an import of the same site is running). */
-export const ContextImportResponse = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("started"), sessionId: Id }),
-  z.object({ status: z.literal("already_running"), sessionId: Id.nullable() }),
-]);
-export type ContextImportResponse = z.infer<typeof ContextImportResponse>;
