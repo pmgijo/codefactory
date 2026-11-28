@@ -1,4 +1,4 @@
-import type { UserInputInit } from "@codefactory/contracts";
+import type { ContextChoiceInit, UserInputInit } from "@codefactory/contracts";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { type DraftChoice, emptyChoice } from "@/lib/new-session";
@@ -8,6 +8,11 @@ export interface NewSessionDraft {
   choice: DraftChoice;
   /** Optional §8.4 work key; sessions with the same key are flagged as duplicates. */
   workKey: string;
+  /**
+   * The project's context documents taken out of, and put into, what the first message carries
+   * (§12.7), over the selector's choice for the text. Absent on drafts saved before it existed.
+   */
+  context?: ContextChoiceInit;
 }
 
 export const emptyNewSessionDraft: NewSessionDraft = { choice: emptyChoice, workKey: "" };
@@ -23,6 +28,8 @@ interface NewSessionState {
   firstMessages: Record<string, UserInputInit>;
   setChoice: (projectId: string, choice: Partial<DraftChoice>) => void;
   setWorkKey: (projectId: string, workKey: string) => void;
+  /** Take a document out of the first message, or put it back, or add one (`ContextChoice`). */
+  setContext: (projectId: string, context: ContextChoiceInit) => void;
   /** Forget a project's draft options and work key (after its session started). */
   reset: (projectId: string) => void;
   setFirstMessage: (sessionId: string, input: UserInputInit) => void;
@@ -51,6 +58,10 @@ export const useNewSessionStore = create<NewSessionState>()(
       setWorkKey: (projectId, workKey) =>
         set((s) => ({
           drafts: { ...s.drafts, [projectId]: { ...getNewSessionDraft(s, projectId), workKey } },
+        })),
+      setContext: (projectId, context) =>
+        set((s) => ({
+          drafts: { ...s.drafts, [projectId]: { ...getNewSessionDraft(s, projectId), context } },
         })),
       reset: (projectId) =>
         set((s) => {

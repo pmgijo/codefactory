@@ -11,6 +11,8 @@ import {
   Role,
   Timestamp,
 } from "./common";
+import { ContextSlug } from "./context";
+import { ContextChoice } from "./context-select";
 import { InboxItem, InboxItemKind, InboxItemStatus } from "./entities/inbox";
 import { GitHubRepo, Project } from "./entities/project";
 import { ItemRecord, Session, SessionStatus, Thread, Turn } from "./entities/session";
@@ -200,6 +202,13 @@ export const StartSessionRequest = z.object({
   issue: GitHubIssueRef.optional(),
   /** First message; the session starts idle when omitted. */
   input: UserInput.optional(),
+  /**
+   * The project's context documents the first message carries (§12.7): the selector's choice for
+   * the message, with these removed and added. Agent sessions a person starts, with a first
+   * message, in a project that has a library; ignored otherwise. Omitted: the selector's choice
+   * as it is.
+   */
+  context: ContextChoice.optional(),
   /** The caller's decision when a previous attempt returned `conflict`. */
   conflict: ConflictDecision.optional(),
   /**
@@ -331,6 +340,25 @@ export const SessionStartMeta = z.object({
   queuedBehind: z.array(Id),
   /** Worktree setup commands (`.codefactory/project.json`) and their output, in order. */
   setup: z.array(SetupStep).optional(),
+  /**
+   * The context documents the first message carried (§12.7), with why each was chosen: what the
+   * session was really sent, for its Context tab. Absent when none was sent.
+   */
+  context: z
+    .object({
+      sent: z.array(
+        z.object({
+          slug: ContextSlug,
+          title: z.string(),
+          reason: z.enum(["always", "match", "added"]),
+          matched: z.array(z.string()),
+        }),
+      ),
+      /** Further matches named for the agent to read on demand. */
+      named: z.array(z.object({ slug: ContextSlug, title: z.string() })),
+      tokens: z.int().nonnegative(),
+    })
+    .optional(),
 });
 export type SessionStartMeta = z.infer<typeof SessionStartMeta>;
 
@@ -593,15 +621,7 @@ export type InboxCounts = z.infer<typeof InboxCounts>;
  * A first-run check (§14): the agent CLIs (`claude`, `copilot`: GitHub Copilot CLI; `cline`:
  * Cline), then `gh`, `git`, the browser and Node.js.
  */
-export const SetupToolId = z.enum([
-  "claude",
-  "copilot",
-  "cline",
-  "gh",
-  "git",
-  "browser",
-  "node",
-]);
+export const SetupToolId = z.enum(["claude", "copilot", "cline", "gh", "git", "browser", "node"]);
 export type SetupToolId = z.infer<typeof SetupToolId>;
 
 /**

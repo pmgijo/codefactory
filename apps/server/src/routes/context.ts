@@ -69,7 +69,9 @@ export function projectContextRoutes(s: AppServices) {
       return c.json<ContextPreview>(ctx.preview(c.req.valid("json").contents));
     })
     .post("/:id/context/plan", jsonBody(ContextPlanRequest), (c) =>
-      c.json<ContextPlanResponse>(ctx.plan(c.req.param("id"), c.req.valid("json"))),
+      c.json<ContextPlanResponse>(
+        ctx.plan(c.req.param("id"), c.req.valid("json"), c.req.valid("json").choice),
+      ),
     )
     .get("/:id/context/drafts", (c) =>
       c.json<ContextDraftList>(s.contextDrafts.list(c.req.param("id"))),

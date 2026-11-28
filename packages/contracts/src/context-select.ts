@@ -16,11 +16,27 @@ export const CONTEXT_BRIEF_MAX_DOCS = 12;
 /** Most further matches a brief names by title, for the agent to read on demand. */
 export const CONTEXT_BRIEF_LISTED = 10;
 
+/**
+ * What a person changed in the documents a new session would get (§12.7): documents taken out of
+ * the plan, and documents added to it. Sent with the start request, and applied the same way by
+ * the server and by the composer's preview (`adjustContextPlan`).
+ */
+export const ContextChoice = z.object({
+  /** Slugs the selector chose that the person removed. */
+  exclude: z.array(ContextSlug).max(100).default([]),
+  /** Slugs the person added whether or not the work mentions them. */
+  include: z.array(ContextSlug).max(100).default([]),
+});
+export type ContextChoice = z.infer<typeof ContextChoice>;
+export type ContextChoiceInit = z.input<typeof ContextChoice>;
+
 /** `POST /api/projects/:id/context/plan`: the work a brief would be written for. */
 export const ContextPlanRequest = z.object({
   /** The work's text: an issue's title and body, a task description. */
   text: z.string().max(20_000),
   workType: WorkType.nullable().optional(),
+  /** A person's changes to the choice, as a new session's composer previews them. */
+  choice: ContextChoice.optional(),
 });
 export type ContextPlanRequest = z.infer<typeof ContextPlanRequest>;
 
@@ -30,7 +46,8 @@ export const ContextPlanEntry = z.object({
   title: z.string(),
   summary: z.string(),
   tokens: z.int().nonnegative(),
-  reason: z.enum(["always", "match"]),
+  /** `added`: a person put it in this brief (`ContextChoice.include`); no keyword brought it. */
+  reason: z.enum(["always", "match", "added"]),
   /** The keywords and tags found in the work's text. */
   matched: z.array(z.string()),
   /** Its review is overdue: the brief says so next to it. */
@@ -164,4 +181,46 @@ export function selectContext(
   }
   plan.more = docs.length - plan.injected.length - plan.listed.length;
   return plan;
+}
+
+/**
+ * A plan with a person's choice applied (§12.7). A removed document leaves the plan, and is not
+ * named as further reading either. An added document joins as `added`, with no keywords, in the
+ * order added, while there is room within the brief's limits; one that is in the plan already,
+ * doesn't exist, has no summary to carry or doesn't fit is left out. Pure, so the server and the
+ * composer's preview give the same answer.
+ */
+export function adjustContextPlan(
+  plan: ContextPlan,
+  docs: readonly ContextDoc[],
+  choice: ContextChoiceInit,
+  now: Date,
+): ContextPlan {
+  const exclude = new Set(choice.exclude ?? []);
+  const injected = plan.injected.filter((d) => !exclude.has(d.slug));
+  const listed = plan.listed.filter((d) => !exclude.has(d.slug));
+  let tokens = injected.reduce((n, d) => n + d.tokens, 0);
+  for (const slug of choice.include ?? []) {
+    if (exclude.has(slug) || injected.some((d) => d.slug === slug)) continue;
+    const doc = docs.find((d) => d.slug === slug);
+    if (!doc || doc.summary === "") continue;
+    if (injected.length >= CONTEXT_BRIEF_MAX_DOCS) break;
+    if (tokens + doc.summaryTokens > CONTEXT_BRIEF_TOKENS) continue;
+    injected.push({
+      slug: doc.slug,
+      title: doc.meta.title,
+      summary: doc.summary,
+      tokens: doc.summaryTokens,
+      reason: "added",
+      matched: [],
+      overdue: contextFreshness(doc.meta, now) === "overdue",
+    });
+    tokens += doc.summaryTokens;
+  }
+  const further = listed.filter((d) => !injected.some((i) => i.slug === d.slug));
+  const named = injected.length + further.length;
+  // Documents the brief neither names nor was told to leave out: an agent can still find them
+  // with `list_context`.
+  const left = docs.filter((d) => !exclude.has(d.slug)).length - named;
+  return { injected, listed: further, more: Math.max(0, left), tokens };
 }

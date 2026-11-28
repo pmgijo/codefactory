@@ -1,4 +1,5 @@
 import {
+  adjustContextPlan,
   type ContextDoc,
   type ContextDocContent,
   ContextDocMeta,
@@ -136,7 +137,10 @@ export function mockContextApi(): ContextApi {
     },
     plan: async (id, req) => {
       const all = docs(id);
-      return delay({ plan: selectContext(all, req, { now: new Date() }), total: all.length });
+      const now = new Date();
+      const chosen = selectContext(all, req, { now });
+      const plan = req.choice ? adjustContextPlan(chosen, all, req.choice, now) : chosen;
+      return delay({ plan, total: all.length });
     },
     drafts: async (id) =>
       delay({

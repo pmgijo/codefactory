@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
+  adjustContextPlan,
   CONTEXT_DIR,
   CONTEXT_FILE_MAX_BYTES,
+  type ContextChoiceInit,
   type ContextDoc,
   type ContextDocContent,
   type ContextLibrary,
@@ -207,15 +209,28 @@ export class ContextService {
     this.deps.stats.remove(projectId, slug);
   }
 
-  /** What a brief for this work would carry. Changes nothing. */
-  plan(projectId: string, request: ContextPlanRequest): ContextPlanResponse {
+  /**
+   * What a brief for this work would carry, with a person's choice applied when there is one
+   * (`ContextChoice`: documents removed and added). Changes nothing.
+   */
+  plan(
+    projectId: string,
+    request: ContextPlanRequest,
+    choice?: ContextChoiceInit,
+  ): ContextPlanResponse {
     const docs = this.docs(projectId);
-    return { plan: selectContext(docs, request, { now: this.now() }), total: docs.length };
+    const chosen = selectContext(docs, request, { now: this.now() });
+    const plan = choice ? adjustContextPlan(chosen, docs, choice, this.now()) : chosen;
+    return { plan, total: docs.length };
   }
 
   /** `plan`, and count its documents as sent: for a brief that is about to go out. */
-  planForBrief(projectId: string, request: ContextPlanRequest): ContextPlanResponse {
-    const result = this.plan(projectId, request);
+  planForBrief(
+    projectId: string,
+    request: ContextPlanRequest,
+    choice?: ContextChoiceInit,
+  ): ContextPlanResponse {
+    const result = this.plan(projectId, request, choice);
     try {
       this.deps.stats.injected(
         projectId,
