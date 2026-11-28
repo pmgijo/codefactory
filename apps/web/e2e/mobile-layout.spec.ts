@@ -145,7 +145,7 @@ for (const size of SIZES) {
       // Row actions are visible without hover on touch screens.
       if (size.nav === "drawer") {
         await page.getByTestId("mobile-nav-button").click();
-        const home = page.getByTestId("mobile-nav").locator('a[title="Project home"]').first();
+        const home = page.getByTestId("mobile-nav").locator('a[title="New session"]').first();
         await expect(home).toBeVisible();
         const opacity = await home.evaluate(
           (el) => getComputedStyle(el.parentElement as Element).opacity,
