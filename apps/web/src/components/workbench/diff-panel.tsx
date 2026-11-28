@@ -11,7 +11,7 @@ import {
   Rows2,
   WrapText,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ import {
   useReviewAnchors,
 } from "./diff-review";
 import { GitBar, useGitStatus } from "./git-bar";
+import { LazyInView } from "./lazy-in-view";
 
 const noFiles: DiffFile[] = [];
 const noComments: CommentAnchor[] = [];
@@ -62,6 +63,11 @@ const hoverReveal = "opacity-0 group-hover:opacity-100 focus-visible:opacity-100
  * keep their accessible names and tooltips.
  */
 const cardLabel = "hidden @lg/file:inline";
+
+/** About how tall a file's diff draws (changed lines plus context), capped: a placeholder's height. */
+function estimatedDiffHeight(file: DiffFile): number {
+  return Math.min(1200, 40 + (file.additions + file.deletions + 6) * 20);
+}
 
 function scopeLabel(
   scope: DiffScope,
@@ -327,6 +333,7 @@ export function DiffPanel({ sessionId }: { sessionId: string }) {
             {files.map((f) => (
               <FilePatch
                 key={f.path}
+                scrollRef={body}
                 sessionId={sessionId}
                 scopeKey={scopeKey}
                 file={f}
@@ -353,9 +360,12 @@ function FilePatch({
   options,
   commentable,
   onRestore,
+  scrollRef,
 }: {
   sessionId: string;
   scopeKey: string;
+  /** The panel's scroll area: a file renders once it is near the visible part of it. */
+  scrollRef: RefObject<HTMLElement | null>;
   file: DiffFile;
   /** This file's lines with comments under them (`useReviewAnchors`). */
   annotations: CommentAnchor[];
@@ -432,25 +442,41 @@ function FilePatch({
           {actions}
         </div>
       ) : (
-        <PatchDiff
-          patch={file.patch}
-          options={{
-            theme: { dark: "pierre-dark", light: "pierre-light" },
-            themeType: options.theme,
-            diffStyle: options.split ? "split" : "unified",
-            overflow: options.wrap ? "wrap" : "scroll",
-            stickyHeader: true,
-            // A "+" by the hovered line (or the picked lines) starts a comment; drag it for a range.
-            // It needs a pointer: `DiffLinePicker` above is the keyboard way in.
-            enableGutterUtility: commentable,
-            enableLineSelection: commentable,
-            ...(commentable ? { onGutterUtilityClick: onComment, onLineSelected: setPicked } : {}),
-          }}
-          selectedLines={picked ?? editingRange ?? null}
-          lineAnnotations={annotations}
-          renderAnnotation={(a) => <LineComments sessionId={sessionId} ids={a.metadata} />}
-          renderHeaderMetadata={() => actions}
-        />
+        <LazyInView
+          scrollRef={scrollRef}
+          placeholder={
+            <div
+              className="flex items-center gap-2 px-3 font-mono text-xs text-muted-foreground"
+              style={{ height: estimatedDiffHeight(file) }}
+            >
+              <span className="min-w-0 flex-1 truncate">{file.path}</span>
+              <span className="text-diff-add">+{file.additions}</span>
+              <span className="text-diff-del">−{file.deletions}</span>
+            </div>
+          }
+        >
+          <PatchDiff
+            patch={file.patch}
+            options={{
+              theme: { dark: "pierre-dark", light: "pierre-light" },
+              themeType: options.theme,
+              diffStyle: options.split ? "split" : "unified",
+              overflow: options.wrap ? "wrap" : "scroll",
+              stickyHeader: true,
+              // A "+" by the hovered line (or the picked lines) starts a comment; drag it for a range.
+              // It needs a pointer: `DiffLinePicker` above is the keyboard way in.
+              enableGutterUtility: commentable,
+              enableLineSelection: commentable,
+              ...(commentable
+                ? { onGutterUtilityClick: onComment, onLineSelected: setPicked }
+                : {}),
+            }}
+            selectedLines={picked ?? editingRange ?? null}
+            lineAnnotations={annotations}
+            renderAnnotation={(a) => <LineComments sessionId={sessionId} ids={a.metadata} />}
+            renderHeaderMetadata={() => actions}
+          />
+        </LazyInView>
       )}
     </div>
   );
