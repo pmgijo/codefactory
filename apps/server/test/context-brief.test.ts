@@ -65,7 +65,7 @@ describe("context in briefs", () => {
   it("says a library exists when nothing matched, and nothing without a library", () => {
     const text = block("Rename a variable");
     expect(text).toContain("context library of 3 documents");
-    expect(text).toContain("None matched this work by keyword.");
+    expect(text).toContain("None matched this work.");
     expect(contextBlock({ injected: [], listed: [], more: 0, tokens: 0 }, 0)).toBe("");
     expect(contextNote({ name: "Loans" }, 0)).toBeNull();
     expect(contextNote({ name: "Loans" }, 3)).toContain("Loans keeps 3 reference documents");

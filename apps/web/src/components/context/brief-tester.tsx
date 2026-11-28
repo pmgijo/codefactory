@@ -76,7 +76,8 @@ export function ContextBriefTester({
             </SectionLabel>
             {plan.injected.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-2xs text-muted-foreground">
-                No document matches this work. Documents sent in every brief would still be here.
+                No document matches or is close to this work. Documents sent in every brief would
+                still be here.
               </p>
             ) : (
               <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
@@ -93,7 +94,9 @@ export function ContextBriefTester({
                     <p className="mt-0.5 text-3xs text-muted-foreground/90">
                       {d.reason === "always"
                         ? "Sent in every brief"
-                        : `Matched: ${d.matched.join(", ")}`}
+                        : d.reason === "similar"
+                          ? `No keyword matched, but its text is close to this work${d.similarity !== undefined ? ` (similarity ${d.similarity.toFixed(2)})` : ""}`
+                          : `Matched: ${d.matched.join(", ")}`}
                       {d.overdue && <span className="text-status-waiting"> · review overdue</span>}
                     </p>
                   </li>
