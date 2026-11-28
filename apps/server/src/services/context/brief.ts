@@ -40,7 +40,7 @@ export function contextBlock(plan: ContextPlan, total: number): string {
   const lines = ["<context>"];
   if (plan.injected.length === 0) {
     lines.push(
-      `This project keeps a context library of ${total} ${total === 1 ? "document" : "documents"} (\`${CONTEXT_DIR}/\`). None matched this work by keyword. ${HOW_TO_READ}`,
+      `This project keeps a context library of ${total} ${total === 1 ? "document" : "documents"} (\`${CONTEXT_DIR}/\`). None matched this work. ${HOW_TO_READ}`,
     );
   } else {
     lines.push(
@@ -85,6 +85,9 @@ export function sessionContext(
         title: d.title,
         reason: d.reason,
         matched: d.matched,
+        ...(d.reason === "similar" && d.similarity !== undefined
+          ? { similarity: d.similarity }
+          : {}),
       })),
       named: plan.listed,
       tokens: plan.tokens,

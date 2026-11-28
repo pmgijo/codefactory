@@ -16,7 +16,9 @@ const how = (d: ContextPlanEntry) =>
     ? "always"
     : d.reason === "added"
       ? "added"
-      : `matches ${d.matched.join(", ")}`;
+      : d.reason === "similar"
+        ? "similar text"
+        : `matches ${d.matched.join(", ")}`;
 
 /** Adding a document the message doesn't mention: the library's documents, less those in it. */
 function AddDocument({ projectId, taken }: { projectId: string; taken: Set<string> }) {
