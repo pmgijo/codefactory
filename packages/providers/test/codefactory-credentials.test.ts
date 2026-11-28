@@ -2,8 +2,7 @@ import type { AutonomyLevel } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows, patchRisk, permissionsRisk } from "../src/codex/policy";
-import { OpenCodePolicy, type PermissionCall } from "../src/opencode/policy";
+import { commandRisk, levelAllows, patchRisk, permissionsRisk } from "./support/risk";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
 
 /**
@@ -467,84 +466,6 @@ describe("CodeFactory's own credential files: every level", () => {
     auto.allowForSession("Read", read);
     expect(auto.gate("Read", read).ask).toBe(false);
     expect(auto.gate("Read", { file_path: "/home/me/.codefactory/remote-access.json" }).ask).toBe(true);
-  });
-
-  describe("OpenCode", () => {
-    const shell = (command: string, workdir?: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "bash",
-      toolInput: { command, ...(workdir ? { workdir } : {}) },
-    });
-    const outside = (resource: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "external_directory", resources: [resource] },
-    });
-    const edit = (file: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "edit", resources: [file] },
-    });
-
-    it("asks at every level", () => {
-      for (const level of ["supervised", "auto", "full"] as AutonomyLevel[]) {
-        const p = new OpenCodePolicy(level, posix);
-        expect(p.decide(shell("cat ~/.codefactory/install-token")), level).toMatchObject({
-          kind: "ask",
-          action: "secrets",
-        });
-        for (const command of [...masked, ...searches]) {
-          expect(p.decide(shell(command)), `${level}: ${command}`).toMatchObject({
-            kind: "ask",
-            action: "secrets",
-          });
-        }
-        // OpenCode names the folder of a file outside the worktree.
-        expect(p.decide(outside("/home/me/.codefactory/*")), level).toMatchObject({ kind: "ask" });
-        expect(p.decide(outside("/home/me/.codefactory/runner/*")), level).toMatchObject({
-          kind: "ask",
-        });
-        expect(p.decide(edit("/home/me/.codefactory/remote-access.json")), level).toMatchObject({
-          kind: "ask",
-        });
-        const onWindows = new OpenCodePolicy(level, win);
-        for (const command of colonBound) {
-          expect(onWindows.decide(shell(command)), `${level}: ${command}`).toMatchObject({
-            kind: "ask",
-          });
-        }
-      }
-      expect(new OpenCodePolicy("full", posix).decide(outside("/home/me/other/*"))).toEqual({
-        kind: "allow",
-      });
-      expect(new OpenCodePolicy("full", posix).decide(shell("cat .env"))).toEqual({
-        kind: "allow",
-      });
-    });
-
-    it("refuses read-only sessions, the orchestrator and PMs", () => {
-      for (const p of [
-        new OpenCodePolicy("read_only", posix),
-        new OpenCodePolicy("auto", posix, true),
-      ]) {
-        expect(p.decide(shell("cat ~/.codefactory/install-token"))).toMatchObject({
-          kind: "deny",
-          message: expect.stringMatching(/off limits/),
-        });
-        for (const command of [...masked, ...searches]) {
-          expect(p.decide(shell(command)), command).toMatchObject({ kind: "deny" });
-        }
-        expect(p.decide(outside("/home/me/.codefactory/*"))).toMatchObject({ kind: "deny" });
-        expect(p.decide(shell("cat README.md"))).toEqual({ kind: "allow" });
-      }
-    });
-
-    it("a command approved for the session covers it in that directory only", () => {
-      const p = new OpenCodePolicy("supervised", posix);
-      const repoRead = shell("cat runner/runner.json");
-      p.allowForSession(repoRead);
-      expect(p.decide(repoRead)).toEqual({ kind: "allow" });
-      expect(p.decide(shell("cat runner/runner.json", "/home/me/.codefactory"))).toMatchObject({
-        kind: "ask",
-        action: "secrets",
-      });
-    });
   });
 
   it("Codex: requests that reach CodeFactory are never approved by policy", () => {

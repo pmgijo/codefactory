@@ -11,7 +11,7 @@ import { renderWithClient } from "./utils";
 
 /**
  * #255: the provider pickers outside the model picker don't say which providers can run. In the
- * mock world Codex is installed but not signed in (`fixtures/ops.ts`), and every other agent
+ * mock world Cline is installed but not signed in (`fixtures/ops.ts`), and every other agent
  * provider is ready.
  */
 
@@ -46,7 +46,7 @@ const storefront = projects.find((p) => p.id === "p-storefront") as Project;
 /** Wait until the mock's setup checks have loaded, so availability is known. */
 async function setupLoaded(client: ReturnType<typeof createMockClient>) {
   const status = await client.getSetupStatus();
-  expect(status.checks.find((c) => c.id === "codex")?.loggedIn).toBe(false);
+  expect(status.checks.find((c) => c.id === "cline")?.loggedIn).toBe(false);
 }
 
 describe("hand-off dialog and provider availability (#255)", () => {
@@ -61,7 +61,7 @@ describe("hand-off dialog and provider availability (#255)", () => {
     await waitFor(
       () => {
         const submit = within(dialog).getByRole("button", { name: /^Continue in new/ });
-        expect(submit.textContent).not.toMatch(/Codex/);
+        expect(submit.textContent).not.toMatch(/Cline/);
       },
       { timeout: 2000 },
     );
@@ -71,16 +71,16 @@ describe("hand-off dialog and provider availability (#255)", () => {
     const client = createMockClient();
     const handoff = vi.spyOn(client, "handoffSession");
     renderWithClient(<HandoffDialog />, client, { withRouter: true });
-    act(() => useUiStore.getState().setHandoff({ sessionId: claudeSession.id, provider: "codex" }));
+    act(() => useUiStore.getState().setHandoff({ sessionId: claudeSession.id, provider: "cline" }));
     const dialog = await screen.findByTestId("handoff-dialog");
 
     await waitFor(() => expect(within(dialog).getByText(/not signed in/i)).toBeTruthy(), {
       timeout: 2000,
     });
     // The fix is named, and the check can be run again.
-    expect(within(dialog).getByText("codex login")).toBeTruthy();
+    expect(within(dialog).getByText("cline auth")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Check again" })).toBeTruthy();
-    const submit = within(dialog).getByRole("button", { name: /^Continue in new Codex/ });
+    const submit = within(dialog).getByRole("button", { name: /^Continue in new Cline/ });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(submit);
     expect(handoff).not.toHaveBeenCalled();
@@ -113,21 +113,21 @@ describe("factory builder and reviewer providers and availability (#255)", () =>
     const reviewer = (await screen.findByLabelText("Reviewer provider")) as HTMLSelectElement;
     await waitFor(
       () => {
-        const codex = within(reviewer).getByRole("option", { name: /Codex/ });
-        expect(codex.textContent).toMatch(/not signed in/i);
+        const cline = within(reviewer).getByRole("option", { name: /Cline/ });
+        expect(cline.textContent).toMatch(/not signed in/i);
       },
       { timeout: 2000 },
     );
     const builder = screen.getByLabelText("Builder provider") as HTMLSelectElement;
-    expect(within(builder).getByRole("option", { name: /Codex/ }).textContent).toMatch(
+    expect(within(builder).getByRole("option", { name: /Cline/ }).textContent).toMatch(
       /not signed in/i,
     );
     // Ready providers are listed by name alone.
-    expect(within(reviewer).getByRole("option", { name: "OpenCode" })).toBeTruthy();
+    expect(within(reviewer).getByRole("option", { name: "GitHub Copilot" })).toBeTruthy();
 
-    fireEvent.change(reviewer, { target: { value: "codex" } });
-    expect(screen.getByText(/codex login/)).toBeTruthy();
-    // It says what happens until Codex can run: the fallback chosen below.
+    fireEvent.change(reviewer, { target: { value: "cline" } });
+    expect(screen.getByText(/cline auth/)).toBeTruthy();
+    // It says what happens until Cline can run: the fallback chosen below.
     expect(
       screen.getByText(/Until it can run, reviews run on the builder's provider/),
     ).toBeTruthy();

@@ -1,14 +1,12 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SessionOptions } from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { AcpAgentSpec } from "../src/acp/extensions";
-import { startAgent } from "../src/acp/process";
+import type { AcpCliAdapterOptions } from "../src/acp/cli-adapter";
 import { claudeEnv } from "../src/claude/options";
-import { startAppServer } from "../src/codex/process";
-import { CURSOR_AGENT } from "../src/cursor/adapter";
-import { GEMINI_AGENT } from "../src/gemini/adapter";
-import { openCodeServerEnv } from "../src/opencode/server";
+import { ClineAdapter } from "../src/cline";
+import { CopilotAdapter } from "../src/copilot";
 import { builtinProviders } from "../src/registry";
 import { agentEnv } from "../src/util/agent-env";
 import type { ResolvedCommand } from "../src/util/exec";
@@ -80,26 +78,24 @@ function envDumpScript(): { exe: ResolvedCommand; read: () => Record<string, str
   };
 }
 
-const handlers = { onNotification: () => {}, onRequest: async () => null, onExit: () => {} };
+type AcpCli = new (options: AcpCliAdapterOptions) => {
+  openSession(opts: SessionOptions): Promise<unknown>;
+};
 
-/** Spawn Codex's app server as the env-dump script; the handshake fails when it exits. */
-async function codexAppServerEnv(): Promise<Record<string, string>> {
+/** Open a session through an ACP CLI adapter on the env-dump script; the start fails when it exits. */
+async function acpCliEnv(Adapter: AcpCli): Promise<Record<string, string>> {
   const { exe, read } = envDumpScript();
-  await expect(startAppServer(exe, handlers, { env: SESSION_EXTRAS })).rejects.toThrow(/exited/);
-  return read();
-}
-
-/** Spawn an ACP agent with its real spec (arguments, login method) as the env-dump script. */
-async function acpAgentEnv(spec: AcpAgentSpec): Promise<Record<string, string>> {
-  const { exe, read } = envDumpScript();
-  await expect(
-    startAgent(exe, handlers, {
-      args: spec.args,
-      label: spec.label,
-      ...(spec.authMethod ? { authMethod: spec.authMethod } : {}),
-      env: SESSION_EXTRAS,
-    }),
-  ).rejects.toThrow(/exited/);
+  const session: SessionOptions = {
+    sessionId: "s1",
+    role: "agent",
+    cwd: tmpdir(),
+    autonomy: "auto",
+    mcpServers: [],
+    additionalDirectories: [],
+    planMode: false,
+    env: SESSION_EXTRAS,
+  };
+  await expect(new Adapter({ executable: exe }).openSession(session)).rejects.toThrow();
   return read();
 }
 
@@ -110,10 +106,8 @@ async function acpAgentEnv(spec: AcpAgentSpec): Promise<Record<string, string>> 
 type Env = Record<string, string | undefined>;
 const SPAWN_ENV: Record<string, () => Env | Promise<Env>> = {
   claude: () => claudeEnv(SESSION_EXTRAS),
-  codex: codexAppServerEnv,
-  opencode: () => openCodeServerEnv(process.env, SESSION_EXTRAS, "pw", {}),
-  cursor: () => acpAgentEnv(CURSOR_AGENT),
-  gemini: () => acpAgentEnv(GEMINI_AGENT),
+  copilot: () => acpCliEnv(CopilotAdapter),
+  cline: () => acpCliEnv(ClineAdapter),
 };
 
 describe("agent session environment", () => {

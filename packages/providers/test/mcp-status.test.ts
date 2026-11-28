@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { ClaudeEventMapper } from "../src/claude/mapper";
 import { McpStatusRefresher } from "../src/claude/mcp-refresh";
 import { toMcpServerStates } from "../src/claude/mcp-status";
-import { CodexEventMapper } from "../src/codex/mapper";
-import type { ServerNotification } from "../src/codex/protocol";
 
 const mcpUpdates = (events: AgentEvent[]) =>
   events.flatMap((e) => (e.type === "session.updated" && e.mcpServers ? [e.mcpServers] : []));
@@ -177,70 +175,5 @@ describe("Claude MCP server states", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe("Codex MCP server states", () => {
-  const T = "thread-x";
-
-  function setup() {
-    const events: AgentEvent[] = [];
-    const mapper = new CodexEventMapper("s1", (e) => events.push(AgentEvent.parse(e)));
-    mapper.codexThreadId = T;
-    const status = (params: object) =>
-      mapper.handle({
-        method: "mcpServer/startupStatus/updated",
-        params: { threadId: T, error: null, failureReason: null, ...params },
-      } as unknown as ServerNotification);
-    return { events, status };
-  }
-
-  it("maps each startup status for the session's thread", () => {
-    const { events, status } = setup();
-    status({ name: "codefactory", status: "starting" });
-    status({ name: "codefactory", status: "ready" });
-    status({ name: "db", status: "failed", error: "No such file or directory (os error 2)" });
-    status({
-      name: "linear",
-      status: "failed",
-      error: "OAuth token expired",
-      failureReason: "reauthenticationRequired",
-    });
-    status({ name: "slow", status: "cancelled" });
-    expect(mcpUpdates(events)).toEqual([
-      [{ name: "codefactory", state: "starting" }],
-      [{ name: "codefactory", state: "connected" }],
-      [
-        { name: "codefactory", state: "connected" },
-        { name: "db", state: "failed", error: "No such file or directory (os error 2)" },
-      ],
-      [
-        { name: "codefactory", state: "connected" },
-        { name: "db", state: "failed", error: "No such file or directory (os error 2)" },
-        { name: "linear", state: "needs_sign_in", error: "OAuth token expired" },
-      ],
-      [
-        { name: "codefactory", state: "connected" },
-        { name: "db", state: "failed", error: "No such file or directory (os error 2)" },
-        { name: "linear", state: "needs_sign_in", error: "OAuth token expired" },
-        { name: "slow", state: "disabled" },
-      ],
-    ]);
-  });
-
-  it("ignores other threads, repeats and unknown statuses", () => {
-    const { events, status } = setup();
-    status({ name: "codefactory", status: "ready" });
-    // A sub-agent's thread starts its own servers.
-    status({ threadId: "sub-agent-thread", name: "db", status: "failed", error: "boom" });
-    status({ name: "codefactory", status: "ready" });
-    status({ name: "codefactory", status: "rebooting" });
-    expect(mcpUpdates(events)).toEqual([[{ name: "codefactory", state: "connected" }]]);
-    // The app-server as a whole (no thread) is the session's own process.
-    status({ threadId: null, name: "db", status: "starting" });
-    expect(mcpUpdates(events).at(-1)).toEqual([
-      { name: "codefactory", state: "connected" },
-      { name: "db", state: "starting" },
-    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { levelAllows } from "../src/codex/policy";
+import { levelAllows } from "./support/risk";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 import { gitWrites, toolWrites } from "../src/policy/write-tools";
 

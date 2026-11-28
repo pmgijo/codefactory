@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { commandRisk, levelAllows, patchRisk } from "../src/codex/policy";
-import { OpenCodePolicy, type PermissionCall } from "../src/opencode/policy";
+import { commandRisk, levelAllows, patchRisk } from "./support/risk";
 import { mostSevere, type RiskAssessment, risky } from "../src/policy/assessment";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 
@@ -100,20 +99,11 @@ describe("a risk Full allows doesn't hide a later one it asks about (#627)", () 
       kind: "execute",
       rawInput: { command },
     });
-    const shell = (command: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "shell",
-      toolInput: { command },
-    });
     for (const command of [...ISSUE, ...REVERSED]) {
       // Codex: the command line, and the parsed form it sends beside it.
       const codex = commandRisk([`bash -lc '${command}'`, command], posix);
       expect(levelAllows("full", codex), command).toBe(false);
       expect(new ClaudePolicy("full", posix).gate("Bash", { command }).ask, command).toBe(true);
-      expect(
-        new OpenCodePolicy("full", posix, false).decide(shell(command)),
-        command,
-      ).toMatchObject({ kind: "ask", action: "outside_worktree" });
       expect(new AcpPolicy("full", posix).decide(acpRun(command)), command).toMatchObject({
         kind: "ask",
         action: "outside_worktree",

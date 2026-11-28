@@ -13,10 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderSession } from "../src/adapter";
 import { buildQueryOptions } from "../src/claude/options";
 import { ClaudeSession } from "../src/claude/session";
-import { CodexSession } from "../src/codex/session";
-import { CursorAdapter } from "../src/cursor/adapter";
-import { GeminiAdapter } from "../src/gemini/adapter";
-import { OpenCodeAdapter } from "../src/opencode/adapter";
+import { ClineAdapter } from "../src/cline";
+import { CopilotAdapter } from "../src/copilot";
 
 /**
  * MCP bearer tokens never go on an agent CLI's command line (§15): any local process can read a
@@ -64,9 +62,6 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await Promise.all(sessions.splice(0).map((s) => s.close()));
-  for (const name of ["FAKE_CODEX_LOG", "FAKE_OPENCODE_LOG", "FAKE_OPENCODE_STATE"]) {
-    delete process.env[name];
-  }
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -201,52 +196,16 @@ describe("MCP tokens stay off provider command lines", () => {
     expect(opts.extraArgs).toEqual({ "mcp-config": "/private/mcp.json" });
   });
 
-  it("Codex: the token goes over stdin (thread/start config)", async () => {
-    const log = join(dir, "codex.log");
-    process.env.FAKE_CODEX_LOG = log;
-    const session = new CodexSession(options(), {
-      executable: fixture("fake-codex", "app-server.mjs"),
-    });
-    sessions.push(session);
-    await session.start();
-    expectNoTokenIn(spawned);
-    expect(readFileSync(log, "utf8")).toContain(TOKEN);
-  });
-
-  it("OpenCode: the token goes in the server's environment", async () => {
-    const log = join(dir, "opencode.log");
-    process.env.FAKE_OPENCODE_LOG = log;
-    process.env.FAKE_OPENCODE_STATE = join(dir, "state.json");
-    const adapter = new OpenCodeAdapter({
-      executable: fixture("fake-opencode", "opencode.mjs"),
-      noGuardPlugin: true,
-    });
-    sessions.push(await adapter.openSession(options()));
-    expectNoTokenIn(spawned);
-    expect(readFileSync(log, "utf8")).toContain(TOKEN);
-  });
-
-  it("Cursor (ACP): the token goes over stdin (session/new)", async () => {
+  it.each([
+    ["GitHub Copilot", CopilotAdapter],
+    ["Cline", ClineAdapter],
+  ])("%s (ACP): the token goes over stdin (session/new)", async (_, Adapter) => {
     const log = join(dir, "acp.log");
     const script = join(dir, "script.json");
     writeFileSync(script, "[]");
-    const adapter = new CursorAdapter({ executable: fixture("fake-acp", "agent.mjs") });
+    const adapter = new Adapter({ executable: fixture("fake-acp", "agent.mjs") });
     sessions.push(
       await adapter.openSession(options({ env: { FAKE_ACP_LOG: log, FAKE_ACP_SCRIPT: script } })),
-    );
-    expectNoTokenIn(spawned);
-    expect(readFileSync(log, "utf8")).toContain(TOKEN);
-  });
-
-  it("Gemini (ACP): the token goes over stdin (session/new)", async () => {
-    const log = join(dir, "gemini.log");
-    const script = join(dir, "script.json");
-    writeFileSync(script, "[]");
-    const adapter = new GeminiAdapter({ executable: fixture("fake-gemini", "gemini.mjs") });
-    sessions.push(
-      await adapter.openSession(
-        options({ env: { FAKE_GEMINI_LOG: log, FAKE_GEMINI_SCRIPT: script } }),
-      ),
     );
     expectNoTokenIn(spawned);
     expect(readFileSync(log, "utf8")).toContain(TOKEN);

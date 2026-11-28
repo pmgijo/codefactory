@@ -1,12 +1,11 @@
 import { type AgentEvent, agentEventToNewEvent } from "@codefactory/contracts";
-import { OpenCodeEventMapper } from "@codefactory/providers";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
-// Issue #218: with Codex at its limit, the reviewer fell back to OpenCode on an `openai/*`
-// model whose OpenAI login had expired. Its turn failed with `Request failed: 401`, which
-// counted as an ordinary reviewer failure, so the next reviewer started on OpenCode again.
+// Issue #218: with one provider at its limit, the reviewer fell back to another whose login had
+// expired. Its turn failed with `Request failed: 401`, which counted as an ordinary reviewer
+// failure, so the next reviewer started on the same signed-out provider again.
 
 let env: FactoryEnv;
 afterEach(() => env?.close());
@@ -17,14 +16,14 @@ const HOUR = 60 * 60_000;
 /** Let the background provider detection a tick started finish. */
 const settle = () => new Promise((r) => setImmediate(r));
 
-/** A feature under review: Claude built it, Codex is at its weekly limit. */
+/** A feature under review: Claude built it, Cline is at its weekly limit. */
 async function underReview(): Promise<string> {
-  env = createFactoryEnv({ providers: ["claude", "codex", "opencode"] });
+  env = createFactoryEnv({ providers: ["claude", "cline", "copilot"] });
   enable("software_factory");
   const created = backlogItem();
   await tick();
   env.rateLimits.push({
-    provider: "codex",
+    provider: "cline",
     status: "limited",
     resetsAt: new Date(env.now().getTime() + 30 * HOUR).toISOString(),
     observedAt: env.now().toISOString(),
@@ -35,64 +34,56 @@ async function underReview(): Promise<string> {
   return created.id;
 }
 
-/** The OpenCode session's turn fails the way OpenCode reports it, through the real mapper. */
-function openCodeTurnFails(sessionId: string, message: string): void {
-  const events: AgentEvent[] = [];
-  const mapper = new OpenCodeEventMapper({
-    sessionId,
-    emit: (e) => events.push(e),
-    tools: { cwd: "/repo", mcpServers: [] },
-  });
-  mapper.rootSession = "ses_review";
-  events.push({ type: "thread.started", thread: { id: mapper.rootThreadId } } as AgentEvent);
-  mapper.beginTurn("turn-1");
-  mapper.handle({ type: "session.execution.started", data: { sessionID: "ses_review" } });
-  mapper.handle({
-    type: "session.execution.failed",
-    data: { sessionID: "ses_review", error: { type: "unknown", message } },
-  });
+/** The session's root turn fails because its login expired. */
+function turnNeedsSignIn(sessionId: string, message: string): void {
+  const threadId = `t-${sessionId.slice(0, 8)}`;
+  const events: AgentEvent[] = [
+    { type: "thread.started", thread: { id: threadId } } as AgentEvent,
+    { type: "turn.started", threadId, turnId: "u1" },
+    { type: "turn.failed", threadId, turnId: "u1", error: { message, kind: "auth" } },
+  ];
   env.store.append(events.map((e) => agentEventToNewEvent(sessionId, e)));
 }
 
 describe("factory reviewer on a provider whose sign-in expired", () => {
-  it("restarts the review on another provider after OpenCode's `Request failed: 401`", async () => {
+  it("restarts the review on another provider after `Request failed: 401`", async () => {
     const id = await underReview();
     const first = item(id).reviewerSessionId as string;
-    expect(item(id).reviewerProvider).toBe("opencode");
+    expect(item(id).reviewerProvider).toBe("copilot");
 
-    openCodeTurnFails(first, "Request failed: 401");
+    turnNeedsSignIn(first, "Request failed: 401");
     await tick();
     const note = item(id).note;
     await tick();
     const current = item(id);
     expect(current.reviewerSessionId).not.toBe(first);
-    // A provider failure, not a dead reviewer: OpenCode is skipped, the review moves to Claude,
+    // A provider failure, not a dead reviewer: Copilot is skipped, the review moves to Claude,
     // and neither a reviewer restart nor a revise round is used.
     expect({
       note,
       stage: current.stage,
       reviewerProvider: current.reviewerProvider,
-      skipsOpenCode: Boolean(current.nudges.reviewer_skip_opencode),
+      skipsCopilot: Boolean(current.nudges.reviewer_skip_copilot),
       reviewerFailed: current.nudges.reviewer_failed_1 ?? null,
       attempts: current.attempts,
     }).toEqual({
-      note: expect.stringMatching(/^The reviewer stopped: opencode is not signed in/),
+      note: expect.stringMatching(/^The reviewer stopped: copilot is not signed in/),
       stage: "verifying",
       reviewerProvider: "claude",
-      skipsOpenCode: true,
+      skipsCopilot: true,
       reviewerFailed: null,
       attempts: 0,
     });
   });
 
-  it("keeps reviews off OpenCode until its login changes (#342)", async () => {
+  it("keeps reviews off the provider until its login changes (#342)", async () => {
     const id = await underReview();
-    openCodeTurnFails(item(id).reviewerSessionId as string, "Request failed: 401");
+    turnNeedsSignIn(item(id).reviewerSessionId as string, "Request failed: 401");
     await tick();
     await tick();
     expect(item(id).reviewerProvider).toBe("claude");
 
-    // The Claude reviewer dies for another reason: its replacement still avoids OpenCode.
+    // The Claude reviewer dies for another reason: its replacement still avoids Copilot.
     await env.setStatus(item(id).reviewerSessionId as string, "failed");
     await tick();
     await tick();
@@ -109,8 +100,8 @@ describe("factory reviewer on a provider whose sign-in expired", () => {
     expect(item(id).nudges.reviewer_failed_2).toBeDefined();
     expect(item(id).reviewerProvider).toBe("claude");
 
-    // Detection reports a different login (the user signed in again): OpenCode is tried again.
-    env.detected.opencode = { account: "openai" };
+    // Detection reports a different login (the user signed in again): Copilot is tried again.
+    env.detected.copilot = { account: "octocat" };
     later(6 * 60_000);
     await tick();
     await settle();
@@ -118,6 +109,6 @@ describe("factory reviewer on a provider whose sign-in expired", () => {
     await tick();
     await tick();
     expect(item(id).nudges.reviewer_failed_3).toBeDefined();
-    expect(item(id).reviewerProvider).toBe("opencode");
+    expect(item(id).reviewerProvider).toBe("copilot");
   });
 });

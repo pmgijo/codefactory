@@ -195,99 +195,72 @@ describe("api schemas", () => {
     expect(ProjectModelsQuery.safeParse({ projectId: "" }).success).toBe(false);
   });
 
-  it("round-trips Cursor's setup check and sign-in command", () => {
-    expect(SetupToolId.options).toContain("cursor");
+  it("round-trips GitHub Copilot's setup check and sign-in command", () => {
+    expect(SetupToolId.options).toContain("copilot");
     const check = roundTrip(SetupCheck, {
-      id: "cursor",
-      label: "Cursor",
-      state: "missing",
-      installed: true,
-      version: "2026.10.22-abc1234",
-      executablePath: "/home/me/.local/bin/agent",
-      loggedIn: false,
-      authMethod: null,
-      account: null,
-      loginExpiresAt: null,
-      message: "Not signed in to Cursor",
-      fix: { kind: "login", command: "'/home/me/.local/bin/agent' login" },
-      durationMs: 400,
-    });
-    expect(check.fix?.kind).toBe("login");
-    expect(
-      roundTrip(LoginCommandResponse, { tool: "cursor", command: "agent", args: ["login"] }).tool,
-    ).toBe("cursor");
-  });
-
-  it("round-trips Gemini CLI's setup check and sign-in command", () => {
-    expect(SetupToolId.options).toContain("gemini");
-    const check = roundTrip(SetupCheck, {
-      id: "gemini",
-      label: "Gemini CLI",
+      id: "copilot",
+      label: "GitHub Copilot",
       state: "ok",
       installed: true,
-      version: "0.68.0",
-      executablePath: "/usr/local/bin/gemini",
+      version: "0.0.394",
+      executablePath: "/usr/local/bin/copilot",
       loggedIn: true,
-      authMethod: "oauth-personal",
-      account: "dev@example.com",
+      authMethod: "github",
+      account: "octocat",
       loginExpiresAt: null,
       message: "Signed in",
       fix: null,
       durationMs: 120,
     });
-    expect(check.authMethod).toBe("oauth-personal");
-    // Gemini CLI has no login command: run on its own, it asks how to sign in.
+    expect(check.authMethod).toBe("github");
     expect(
-      roundTrip(LoginCommandResponse, { tool: "gemini", command: "gemini", args: [] }),
-    ).toEqual({ tool: "gemini", command: "gemini", args: [] });
+      roundTrip(LoginCommandResponse, { tool: "copilot", command: "copilot", args: ["login"] })
+        .tool,
+    ).toBe("copilot");
   });
 
-  it("round-trips OpenCode's setup check, sign-in command and provider info", () => {
-    expect(SetupToolId.options).toContain("opencode");
-    expect(LoginToolId.options).toEqual(["claude", "codex", "opencode", "cursor", "gemini", "gh"]);
+  it("round-trips Cline's setup check, sign-in command and provider info", () => {
+    expect(SetupToolId.options).toContain("cline");
+    expect(LoginToolId.options).toEqual(["claude", "copilot", "cline", "gh"]);
     const check = roundTrip(SetupCheck, {
-      id: "opencode",
-      label: "OpenCode",
-      state: "ok",
+      id: "cline",
+      label: "Cline",
+      state: "missing",
       installed: true,
-      version: "2.2.7",
-      executablePath: "C:UsersmeAppDataRoaming\npm\node_modules@opencodecli\binopencode.exe",
-      loggedIn: true,
-      authMethod: "credentials",
-      account: "anthropic, openai",
+      version: "3.0.76",
+      executablePath: "C:\\Users\\me\\AppData\\Roaming\\npm\\cline.cmd",
+      loggedIn: false,
+      authMethod: null,
+      account: null,
       loginExpiresAt: null,
-      message: "OpenCode 2.2.7, connected to anthropic, openai",
-      fix: null,
-      durationMs: 900,
+      message: "Not signed in to Cline",
+      fix: { kind: "login", command: "cline auth" },
+      durationMs: 400,
     });
-    expect(check.id).toBe("opencode");
+    expect(check.fix?.kind).toBe("login");
     expect(
-      roundTrip(LoginCommandResponse, {
-        tool: "opencode",
-        command: "opencode",
-        args: ["auth", "login"],
-      }).tool,
-    ).toBe("opencode");
+      roundTrip(LoginCommandResponse, { tool: "cline", command: "cline", args: ["auth"] }).tool,
+    ).toBe("cline");
     expect(LoginCommandResponse.safeParse({ tool: "rm", command: "rm", args: [] }).success).toBe(
       false,
     );
     const info = roundTrip(RefreshModelsResponse, {
       providers: [
         {
-          id: "opencode",
-          displayName: "OpenCode",
+          id: "cline",
+          displayName: "Cline",
           capabilities: {
             resume: true,
-            steer: true,
+            steer: false,
             interrupt: true,
             approvals: true,
-            userQuestions: true,
-            subagents: true,
+            userQuestions: false,
+            subagents: false,
             rollback: false,
             fork: false,
             images: true,
             planMode: false,
-            reasoningEffort: true,
+            reasoningEffort: false,
             mcp: true,
             skills: false,
             liveAutonomy: true,
@@ -295,17 +268,17 @@ describe("api schemas", () => {
           },
           models: [
             {
-              id: "lmstudio/openai/gpt-oss-20b",
-              label: "GPT OSS 20B",
-              description: "LM Studio",
-              efforts: ["low", "medium", "high"],
-              contextWindow: 131072,
+              id: "anthropic/claude-sonnet-4.5",
+              label: "Claude Sonnet 4.5",
+              description: "Anthropic",
+              efforts: [],
+              contextWindow: 200000,
             },
           ],
         },
       ],
     });
-    expect(info.providers[0]?.models[0]?.id).toBe("lmstudio/openai/gpt-oss-20b");
+    expect(info.providers[0]?.models[0]?.id).toBe("anthropic/claude-sonnet-4.5");
   });
 
   it("accepts every start outcome", () => {

@@ -2,7 +2,6 @@ import type { SessionOptions } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { buildQueryOptions } from "../src/claude/options";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { codexPolicy } from "../src/codex/config";
 import { FakeProvider } from "../src/fake/adapter";
 import type { FakeSession } from "../src/fake/session";
 import { readOnlyCommandDenial } from "../src/policy/read-only";
@@ -301,15 +300,6 @@ describe("read-only sessions (orchestrator and PMs, §11.2)", () => {
       abortController: new AbortController(),
     });
     expect(agentOpts.disallowedTools).toBeUndefined();
-  });
-
-  it("uses Codex's read-only sandbox", () => {
-    expect(codexPolicy("full", true)).toEqual({
-      approvalPolicy: "never",
-      sandbox: "read-only",
-      networkAccess: false,
-    });
-    expect(codexPolicy("auto").sandbox).toBe("workspace-write");
   });
 });
 

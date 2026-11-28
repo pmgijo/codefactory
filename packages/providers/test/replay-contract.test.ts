@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import type { AgentEvent, SessionOptions } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudeAdapter } from "../src/claude/adapter";
-import { CodexAdapter } from "../src/codex/adapter";
 import { ReplayProvider } from "../src/replay/adapter";
 import { instantiateFixture, loadFixture } from "../src/replay/fixture";
 import { validateEventStream } from "../src/replay/validate";
@@ -13,7 +12,6 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 const realCapabilities: Record<string, ReturnType<ClaudeAdapter["capabilities"]>> = {
   claude: new ClaudeAdapter().capabilities(),
-  codex: new CodexAdapter().capabilities(),
 };
 
 const options = (cwd: string): SessionOptions => ({
@@ -27,9 +25,9 @@ const options = (cwd: string): SessionOptions => ({
 });
 
 describe("recorded fixtures", () => {
-  it("covers both providers, approvals and subagents", () => {
+  it("covers approvals and subagents", () => {
     const fixtures = files.map((f) => loadFixture(path.join(dir, f)));
-    expect(new Set(fixtures.map((f) => f.provider))).toEqual(new Set(["claude", "codex"]));
+    expect(new Set(fixtures.map((f) => f.provider))).toEqual(new Set(["claude"]));
     const all = fixtures.flatMap((f) => f.turns.flatMap((t) => t.events));
     expect(all.some((e) => e.type === "item.started" && e.item.kind === "approval_request")).toBe(
       true,

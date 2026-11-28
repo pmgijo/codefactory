@@ -1,9 +1,7 @@
-import type { AutonomyLevel } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows } from "../src/codex/policy";
-import { OpenCodePolicy, type PermissionCall } from "../src/opencode/policy";
+import { commandRisk, levelAllows } from "./support/risk";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
 
 /**
@@ -334,41 +332,6 @@ describe("every level asks, read-only refuses, Codex never auto-approves", () =>
       expect(new ClaudePolicy(level, bracketHome, isPm).denial("Read", bracketRead)).toMatch(
         /off limits/,
       );
-    }
-  });
-
-  it("OpenCode", () => {
-    const shell = (command: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "bash",
-      toolInput: { command },
-    });
-    for (const level of ["supervised", "auto", "full"] as AutonomyLevel[]) {
-      for (const command of posixCommands) {
-        expect(new OpenCodePolicy(level, posix).decide(shell(command)), command).toMatchObject({
-          kind: "ask",
-          action: "secrets",
-        });
-      }
-      for (const command of pwshCommands) {
-        expect(new OpenCodePolicy(level, win).decide(shell(command)), command).toMatchObject({
-          kind: "ask",
-          action: "secrets",
-        });
-      }
-    }
-    for (const p of [
-      new OpenCodePolicy("read_only", posix),
-      new OpenCodePolicy("auto", posix, true),
-    ]) {
-      for (const command of posixCommands) {
-        expect(p.decide(shell(command)), command).toMatchObject({ kind: "deny" });
-      }
-    }
-    for (const p of [new OpenCodePolicy("read_only", win), new OpenCodePolicy("auto", win, true)]) {
-      for (const command of pwshCommands) {
-        expect(p.decide(shell(command)), command).toMatchObject({ kind: "deny" });
-      }
     }
   });
 

@@ -1,16 +1,7 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { AgentEvent, SessionOptions } from "@codefactory/contracts";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ClaudePolicy, permissionModeFor } from "../src/claude/permissions";
-import {
-  codexConfigOverrides,
-  codexPolicy,
-  codexSandboxPolicy,
-  codexWritableRoots,
-} from "../src/codex/config";
-import { CodexSession } from "../src/codex/session";
 import { FakeProvider } from "../src/fake/adapter";
 import type { FakeSession } from "../src/fake/session";
 import { readOnlyCommandDenial } from "../src/policy/read-only";
@@ -104,76 +95,6 @@ describe("the read_only permission level on Claude (stubbed, §11.2)", () => {
     expect(pm.denial("Bash", { command: "pnpm test" })).toBeTruthy();
   });
 });
-
-describe("the read_only permission level on Codex (stubbed, §11.2)", () => {
-  it("maps to the read-only sandbox with no approvals and no network", () => {
-    expect(codexPolicy("read_only")).toEqual({
-      approvalPolicy: "never",
-      sandbox: "read-only",
-      networkAccess: false,
-    });
-    expect(codexSandboxPolicy(agent, ["/tmp"])).toEqual({ type: "readOnly", networkAccess: false });
-    expect(codexWritableRoots(agent, ["/tmp"])).toEqual([]);
-    expect(codexConfigOverrides(agent, ["/tmp"])).toEqual({
-      "sandbox_workspace_write.network_access": false,
-    });
-  });
-
-  it("starts a thread in the read-only sandbox and switches on the next turn", async () => {
-    const log = join(mkdtempSync(join(tmpdir(), "codefactory-codex-readonly-")), "requests.log");
-    process.env.FAKE_CODEX_LOG = log;
-    const session = new CodexSession(agent, {
-      executable: {
-        kind: "node-script",
-        path: process.execPath,
-        script: join(import.meta.dirname, "fixtures", "fake-codex", "app-server.mjs"),
-      },
-    });
-    sessions.push(session);
-    let completed = 0;
-    void (async () => {
-      for await (const e of session.events as AsyncIterable<AgentEvent>) {
-        if (e.type === "turn.completed") completed++;
-      }
-    })();
-    const turn = async (text: string) => {
-      const target = completed + 1;
-      await session.send({ text, attachments: [] });
-      const deadline = Date.now() + 5000;
-      while (completed < target) {
-        if (Date.now() > deadline) throw new Error(`turn "${text}" did not complete`);
-        await new Promise((r) => setTimeout(r, 10));
-      }
-    };
-    await session.start();
-    const logged = () =>
-      existsSync(log)
-        ? readFileSync(log, "utf8")
-            .trim()
-            .split("\n")
-            .map((l) => JSON.parse(l) as { method: string; params: Record<string, unknown> })
-        : [];
-    expect(logged().find((r) => r.method === "thread/start")?.params).toMatchObject({
-      approvalPolicy: "never",
-      sandbox: "read-only",
-    });
-    await turn("look around");
-    await session.setAutonomy("auto");
-    await turn("now fix it");
-    const turns = logged().filter((r) => r.method === "turn/start");
-    expect(turns[1]?.params).toMatchObject({
-      approvalPolicy: "on-request",
-      sandboxPolicy: { type: "workspaceWrite" },
-    });
-  });
-});
-
-const sessions: CodexSession[] = [];
-afterEach(async () => {
-  await Promise.all(sessions.splice(0).map((s) => s.close()));
-  delete process.env.FAKE_CODEX_LOG;
-});
-
 describe("the read_only permission level on the Fake provider", () => {
   it("never runs the scripted command or asks for approval", async () => {
     const session = (await new FakeProvider().openSession(agent)) as FakeSession;
