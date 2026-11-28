@@ -8,7 +8,7 @@ export const rowActive =
   "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-[5px] before:w-[3px] before:rounded-full before:bg-primary";
 
 /**
- * The rows under a project (PM, sessions, automations, archived): a guide line drawn under the
+ * The rows under a project (Assistant, sessions, automations, archived): a guide line drawn under the
  * project's chevron, with the rows a little to its right.
  */
 export const childGroup = "ml-3.5 flex flex-col gap-px border-l border-sidebar-foreground/15 pl-1";

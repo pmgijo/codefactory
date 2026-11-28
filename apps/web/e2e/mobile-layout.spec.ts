@@ -122,7 +122,7 @@ for (const size of SIZES) {
       }
       const drawer = page.getByTestId("mobile-nav");
       await expect(drawer).toBeVisible();
-      await drawer.getByRole("link", { name: /Orchestrator/ }).click();
+      await drawer.getByRole("link", { name: /Home/ }).click();
       await expect(drawer).toBeHidden();
       await expect(page).toHaveURL(/\/$/);
 

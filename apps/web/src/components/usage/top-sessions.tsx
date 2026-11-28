@@ -15,8 +15,8 @@ import { money, tokens } from "./format";
 
 const SOURCE_LABELS: Record<UsageSessionRow["source"], string> = {
   user: "You",
-  orchestrator: "Orchestrator",
-  pm: "PM",
+  orchestrator: "Chief",
+  pm: "Assistant",
   automation: "Automation",
   factory: "Factory",
 };
@@ -58,7 +58,7 @@ export function TopSessionsTable({
                 {s.title}
               </Link>
               <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-                {s.projectName ?? (s.role === "orchestrator" ? "Orchestrator" : "No project")}
+                {s.projectName ?? (s.role === "orchestrator" ? "Chief" : "No project")}
                 <span className="text-muted-foreground/50">·</span>
                 {ago(s.lastAt)}
                 {s.pr && (

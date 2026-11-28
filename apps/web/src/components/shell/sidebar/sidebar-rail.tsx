@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Bot, Inbox, PanelLeftOpen, Search } from "lucide-react";
+import { Bot, PanelLeftOpen, Search } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSnapshot } from "@/lib/queries";
@@ -44,8 +44,7 @@ export function SidebarRail({ onExpand }: { onExpand?: () => void } = {}) {
   // On touch tablets the rail stays, and expanding opens the drawer over the page.
   const toggleSidebar = onExpand ?? toggleLayout;
   const openPalette = useUiStore((s) => s.setPaletteOpen);
-  const orchestratorActive = useIsActive("/");
-  const inboxActive = useIsActive("/inbox");
+  const homeActive = useIsActive("/");
   const inboxCount = data?.inbox.filter((i) => i.status === "open").length ?? 0;
 
   return (
@@ -67,14 +66,12 @@ export function SidebarRail({ onExpand }: { onExpand?: () => void } = {}) {
             <Search className="size-4" />
           </button>
         </RailItem>
-        <RailItem label="Orchestrator" active={orchestratorActive}>
-          <Link to="/" aria-label="Orchestrator">
+        <RailItem
+          label={inboxCount > 0 ? `Home · ${inboxCount} need attention` : "Home"}
+          active={homeActive}
+        >
+          <Link to="/" aria-label="Home">
             <Bot className="size-4 text-primary" />
-          </Link>
-        </RailItem>
-        <RailItem label={`Inbox · ${inboxCount}`} active={inboxActive}>
-          <Link to="/inbox" aria-label="Inbox">
-            <Inbox className="size-4" />
             {inboxCount > 0 && (
               <span className="absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-status-waiting px-1 text-[9px] font-bold text-black/80">
                 {inboxCount}

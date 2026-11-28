@@ -31,8 +31,8 @@ export function queuePosition(index: number): string {
 
 const SENDERS: Record<QueueSender, string | null> = {
   user: null,
-  orchestrator: "From the orchestrator",
-  pm: "From the PM",
+  orchestrator: "From Chief",
+  pm: "From the Assistant",
   factory: "From the factory",
   automation: "From an automation",
   codefactory: "From CodeFactory",

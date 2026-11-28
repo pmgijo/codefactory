@@ -28,7 +28,7 @@ export function PmChat({
   return (
     <aside
       ref={ref}
-      aria-label="Project manager chat"
+      aria-label="Assistant chat"
       className={cn(
         "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-md",
         className,
@@ -38,7 +38,7 @@ export function PmChat({
     >
       <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2.5 text-xs">
         <Bot className="size-3.5 text-primary" aria-hidden />
-        <h2 className="font-medium">PM chat</h2>
+        <h2 className="font-medium">Assistant chat</h2>
         <span
           aria-hidden
           className={cn(
@@ -58,7 +58,7 @@ export function PmChat({
           type="button"
           onClick={onFold}
           className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-          aria-label="Fold the PM chat"
+          aria-label="Fold the Assistant chat"
           data-testid="factory-view-pm-chat-fold"
         >
           <Minus className="size-3.5" aria-hidden />

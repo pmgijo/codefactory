@@ -55,7 +55,7 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
           <ShieldAlert className="size-3.5" /> Protected areas
         </SectionLabel>
         <p className="mb-2 text-2xs text-muted-foreground">
-          Changes that touch these are never merged by the factory; they come to your inbox.
+          Changes that touch these are never merged by the factory; they come to Needs Attention.
         </p>
         <div className="flex flex-wrap gap-1" data-testid="protected-globs">
           {globs.map((g) => (
@@ -160,8 +160,8 @@ export function VisionPage({ projectId }: { projectId: string }) {
         </div>
         <aside className="hidden w-80 shrink-0 overflow-y-auto p-5 scroll-thin lg:block">
           <p className="mb-5 text-[13px] text-muted-foreground">
-            The PM scores every candidate against this file and the reviewer checks changes against
-            it. Keep it short and concrete.
+            The Assistant scores every candidate against this file and the reviewer checks changes
+            against it. Keep it short and concrete.
           </p>
           <VisionPreview parsed={parsed} extraPaths={project?.factoryLimits.protectedPaths ?? []} />
         </aside>

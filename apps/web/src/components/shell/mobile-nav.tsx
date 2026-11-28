@@ -49,7 +49,7 @@ export function MobileNavDrawer() {
         data-testid="mobile-nav"
       >
         <SheetTitle className="sr-only">Navigation</SheetTitle>
-        <SheetDescription className="sr-only">Orchestrator, inbox and projects</SheetDescription>
+        <SheetDescription className="sr-only">Home and projects</SheetDescription>
         <Sidebar width="100%" onClose={() => setOpen(false)} />
       </SheetContent>
     </Sheet>

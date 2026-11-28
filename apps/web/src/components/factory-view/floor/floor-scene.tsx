@@ -313,10 +313,10 @@ export function FloorScene({
               type="button"
               onClick={focusChat}
               className="flex w-8 shrink-0 flex-col items-center gap-2 rounded-lg border border-border bg-surface/40 py-2 text-2xs text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-              aria-label="Show the PM chat"
+              aria-label="Show the Assistant chat"
               data-testid="factory-view-chat-show"
             >
-              <span className="[writing-mode:vertical-rl]">PM chat</span>
+              <span className="[writing-mode:vertical-rl]">Assistant chat</span>
             </button>
           ))}
       </div>

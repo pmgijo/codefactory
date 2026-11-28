@@ -19,7 +19,7 @@ import { LOCAL_CONFLICT_PREFIX } from "@/lib/new-session";
 const startedBy = {
   user: "You",
   orchestrator: "The orchestrator",
-  pm: "The PM",
+  pm: "The Assistant",
   automation: "An automation",
 };
 

@@ -26,8 +26,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 const startedByLabel = {
   user: "You",
-  orchestrator: "Orchestrator",
-  pm: "Project manager",
+  orchestrator: "Chief",
+  pm: "Assistant",
   automation: "Automation",
 };
 
