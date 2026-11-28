@@ -9,7 +9,7 @@ export const ProviderChoice = z.union([z.literal("auto"), ProviderId]);
 export type ProviderChoice = z.infer<typeof ProviderChoice>;
 
 /** Image engine choice (§12.5): `auto` picks Codex when logged in, `none` hides the tool. */
-export const ImageEngineSetting = z.enum(["auto", "codex", "gemini", "openai", "none"]);
+export const ImageEngineSetting = z.enum(["auto", "gemini", "openai", "none"]);
 export type ImageEngineSetting = z.infer<typeof ImageEngineSetting>;
 
 /**
