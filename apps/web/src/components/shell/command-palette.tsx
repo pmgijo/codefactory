@@ -208,7 +208,7 @@ export function CommandPalette() {
             />
             <Row
               icon={<Inbox />}
-              label="Needs Attention"
+              label="Inbox"
               keys="inbox"
               onSelect={run(() => navigate({ to: "/inbox" }))}
             />

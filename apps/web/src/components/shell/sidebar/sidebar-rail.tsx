@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Bot, PanelLeftOpen, Search } from "lucide-react";
+import { House, Inbox, PanelLeftOpen, Search } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSnapshot } from "@/lib/queries";
@@ -45,6 +45,7 @@ export function SidebarRail({ onExpand }: { onExpand?: () => void } = {}) {
   const toggleSidebar = onExpand ?? toggleLayout;
   const openPalette = useUiStore((s) => s.setPaletteOpen);
   const homeActive = useIsActive("/");
+  const inboxActive = useIsActive("/inbox");
   const inboxCount = data?.inbox.filter((i) => i.status === "open").length ?? 0;
 
   return (
@@ -66,12 +67,17 @@ export function SidebarRail({ onExpand }: { onExpand?: () => void } = {}) {
             <Search className="size-4" />
           </button>
         </RailItem>
-        <RailItem
-          label={inboxCount > 0 ? `Home · ${inboxCount} need attention` : "Home"}
-          active={homeActive}
-        >
+        <RailItem label="Home" active={homeActive}>
           <Link to="/" aria-label="Home">
-            <Bot className="size-4 text-primary" />
+            <House className="size-4" />
+          </Link>
+        </RailItem>
+        <RailItem
+          label={inboxCount > 0 ? `Inbox · ${inboxCount} need attention` : "Inbox"}
+          active={inboxActive}
+        >
+          <Link to="/inbox" aria-label="Inbox">
+            <Inbox className="size-4" />
             {inboxCount > 0 && (
               <span className="absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-status-waiting px-1 text-[9px] font-bold text-black/80">
                 {inboxCount}

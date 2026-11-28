@@ -1,9 +1,10 @@
 import type { Session } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import {
-  Bot,
   ChartColumnBig,
   FolderPlus,
+  House,
+  Inbox,
   PanelLeftClose,
   Pin,
   Plus,
@@ -15,6 +16,7 @@ import { StatusDot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TodaySpend } from "@/components/usage/today-spend";
 import { splitPinned } from "@/lib/project-order";
 import { useSnapshot } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -65,7 +67,7 @@ function WaitingOnYou({
 }
 
 /**
- * Left sidebar (§13): Chief, Needs Attention, waiting work, projects, runner status. In the
+ * Left sidebar (§13): Chief, Inbox, waiting work, projects, runner status. In the
  * phone/tablet drawer, `onClose` replaces the collapse button.
  */
 export function Sidebar({ width, onClose }: { width: number | string; onClose?: () => void }) {
@@ -131,13 +133,16 @@ export function Sidebar({ width, onClose }: { width: number | string; onClose?: 
 
       <nav className="flex flex-col gap-px px-3">
         <NavRow href="/" link={{ to: "/" }}>
-          <span className="flex size-4 items-center justify-center rounded-[5px] bg-primary/15 text-primary">
-            <Bot className="size-3" />
-          </span>
+          <House className="size-4 text-muted-foreground" />
           <span className="flex-1 font-medium">Home</span>
           {orchestrator && <StatusDot status={orchestrator.status} />}
+        </NavRow>
+        <NavRow href="/inbox" link={{ to: "/inbox" }}>
+          <Inbox className="size-4 text-muted-foreground" />
+          <span className="flex-1">Inbox</span>
           {inbox.length > 0 && (
             <span
+              data-testid="sidebar-inbox-count"
               className={cn(
                 "flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-3xs font-semibold tabular-nums",
                 urgent
@@ -152,6 +157,7 @@ export function Sidebar({ width, onClose }: { width: number | string; onClose?: 
         <NavRow href="/reports" link={{ to: "/reports" }}>
           <ChartColumnBig className="size-4 text-muted-foreground" />
           <span className="flex-1">Usage</span>
+          <TodaySpend />
         </NavRow>
       </nav>
 

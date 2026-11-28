@@ -36,7 +36,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "theme", combo: "mod+shift+l", label: "Toggle light / dark", group: "General" },
   { id: "settings", combo: "mod+,", label: "Settings", group: "General" },
   { id: "orchestrator", combo: "alt+o", label: "Go to Home", group: "Navigation" },
-  { id: "inbox", combo: "alt+i", label: "Go to Needs Attention", group: "Navigation" },
+  { id: "inbox", combo: "alt+i", label: "Go to Inbox", group: "Navigation" },
   { id: "sidebar", combo: "mod+b", label: "Toggle sidebar", group: "Panels" },
   { id: "rightPanel", combo: "mod+\\", label: "Toggle right panel", group: "Panels" },
   { id: "terminal", combo: "mod+j", label: "Toggle terminal drawer", group: "Panels" },

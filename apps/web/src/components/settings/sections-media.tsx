@@ -43,7 +43,7 @@ export function NotificationSettings() {
     >
       <SettingRow
         label="Toasts"
-        help="In-app toasts for new Needs Attention items in the categories below. Several at once become one toast."
+        help="In-app toasts for new Inbox items in the categories below. Several at once become one toast."
       >
         <Switch
           checked={settings.notifications.toasts}
@@ -52,7 +52,7 @@ export function NotificationSettings() {
       </SettingRow>
       <SettingRow
         label="Notify me about"
-        help="For toasts and desktop notifications. Approvals and questions always notify; everything still lands in Needs Attention."
+        help="For toasts and desktop notifications. Approvals and questions always notify; everything still lands in the Inbox."
         stacked
       >
         <div className="grid gap-2 sm:grid-cols-2">

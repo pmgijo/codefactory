@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
-import { SpendChip } from "@/components/usage/spend-chip";
 
 /** Top bar of non-thread pages, matching the thread header height. */
 export function PageHeader({
@@ -23,7 +22,6 @@ export function PageHeader({
         <div className="hidden truncate text-2xs text-muted-foreground sm:block">{meta}</div>
       )}
       <div className="ml-auto flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto">
-        <SpendChip />
         {actions}
       </div>
     </header>
