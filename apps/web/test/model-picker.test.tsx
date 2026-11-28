@@ -211,12 +211,12 @@ describe("ModelPicker", () => {
       initial: { provider: "claude", model: "opus", effort: null },
     });
     const picker = await openPicker(trigger);
-    const codex = await within(picker).findByRole("button", { name: /^Codex: Not signed in/ });
-    fireEvent.click(codex);
-    expect(within(picker).getByText(/codex login/)).toBeTruthy();
+    const cline = await within(picker).findByRole("button", { name: /^Cline: Not signed in/ });
+    fireEvent.click(cline);
+    expect(within(picker).getByText(/cline auth/)).toBeTruthy();
     expect(within(picker).getByRole("button", { name: /Open setup/ })).toBeTruthy();
     // Models stay pickable: detection can lag behind a fresh login.
-    expect(option("gpt-6.1-sol")).toBeTruthy();
+    expect(option("Default")).toBeTruthy();
   });
 
   it("searches every provider and hides the rail while searching", async () => {

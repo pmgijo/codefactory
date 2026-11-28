@@ -1,4 +1,9 @@
-import type { FactoryDigest, FactoryItem, FactoryLesson, FactoryLoop } from "@codefactory/contracts";
+import type {
+  FactoryDigest,
+  FactoryItem,
+  FactoryLesson,
+  FactoryLoop,
+} from "@codefactory/contracts";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**

@@ -4,44 +4,24 @@ import { getProvider, listProviders, providerInfo } from "../src";
 
 describe("provider registry", () => {
   it("lists the built-in providers with honest capabilities", () => {
-    expect(listProviders().map((p) => p.id)).toEqual([
-      "claude",
-      "codex",
-      "opencode",
-      "cursor",
-      "gemini",
-    ]);
+    expect(listProviders().map((p) => p.id)).toEqual(["claude", "copilot", "cline"]);
     const claude = getProvider("claude");
-    const codex = getProvider("codex");
     expect(claude?.capabilities()).toMatchObject({ subagents: true, planMode: true, steer: true });
-    expect(codex?.capabilities()).toMatchObject({ subagents: true, planMode: false, steer: true });
-    expect(getProvider("opencode")?.capabilities()).toMatchObject({
-      subagents: true,
-      planMode: false,
-      steer: true,
-      liveAutonomy: true,
-    });
-    // Cursor: ACP has no steering, and subagents are not wired up yet.
-    expect(getProvider("cursor")?.capabilities()).toMatchObject({
-      subagents: false,
-      planMode: true,
-      steer: false,
-      readOnly: true,
-      liveAutonomy: true,
-    });
-    // Gemini CLI: no questions over ACP (it drops its ask_user tool), no steering.
-    const gemini = getProvider("gemini");
-    expect(gemini?.displayName).toBe("Gemini CLI");
-    expect(gemini?.capabilities()).toMatchObject({
-      userQuestions: false,
-      planMode: true,
-      steer: false,
-      readOnly: true,
-      liveAutonomy: true,
-    });
+    // The ACP CLIs: no steering, questions or subagents; approvals and read-only by policy.
+    for (const id of ["copilot", "cline"]) {
+      expect(getProvider(id)?.capabilities(), id).toMatchObject({
+        steer: false,
+        userQuestions: false,
+        subagents: false,
+        approvals: true,
+        readOnly: true,
+        liveAutonomy: true,
+      });
+    }
+    expect(getProvider("copilot")?.displayName).toBe("GitHub Copilot");
     for (const p of listProviders()) {
       ProviderInfo.parse(providerInfo(p));
-      // Cursor and Gemini CLI offer no one-shot calls for the utility model.
+      // Providers without one-shot calls offer no utility model.
       if (p.utilityModel) expect(p.utilityModel().providerId).toBe(p.id);
     }
     expect(getProvider("nope")).toBeUndefined();

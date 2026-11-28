@@ -80,8 +80,8 @@ export function McpNotice({ session }: { session: Session }) {
           {ownTools && (
             <>
               {" "}
-              Without CodeFactory's own server (codefactory) the agent can't ask you questions or report
-              back here; fork the session to carry on with a fresh agent.
+              Without CodeFactory's own server (codefactory) the agent can't ask you questions or
+              report back here; fork the session to carry on with a fresh agent.
             </>
           )}
         </p>

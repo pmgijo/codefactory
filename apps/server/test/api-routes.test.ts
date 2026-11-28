@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -31,14 +31,19 @@ const fakeExec: Exec = async (command, args) => {
     timedOut: false,
     path: command,
   });
-  if (key === "codex --version") return ok("codex-cli 0.160.1");
-  if (key === "codex login status") return ok("Logged in using ChatGPT");
+  if (key === "copilot --version") return ok("GitHub Copilot CLI 1.0.3");
   return { code: null, stdout: "", stderr: "", notFound: true, timedOut: false, path: null };
 };
 
 beforeEach(async () => {
   home = mkdtempSync(join(tmpdir(), "codefactory-routes-"));
   mkdirSync(join(home, "user", "work", "app"), { recursive: true });
+  // GitHub Copilot's own record of a signed-in user (no credential).
+  mkdirSync(join(home, "user", ".copilot"));
+  writeFileSync(
+    join(home, "user", ".copilot", "config.json"),
+    JSON.stringify({ last_logged_in_user: { login: "ada" } }),
+  );
   server = await startServer({
     port: 0,
     dataDir: join(home, "data"),
@@ -152,17 +157,17 @@ describe("api routes", () => {
   it("serves first-run setup status, login commands and completion", async () => {
     const status = SetupStatus.parse((await call("GET", "/setup/status")).json());
     expect(status.ready).toBe(true);
-    expect(status.checks.find((c) => c.id === "codex")).toMatchObject({
+    expect(status.checks.find((c) => c.id === "copilot")).toMatchObject({
       state: "ok",
       loggedIn: true,
     });
     expect(status.checks.find((c) => c.id === "claude")?.fix?.kind).toBe("install");
-    expect((await call("POST", "/setup/login/codex")).json()).toMatchObject({
-      command: "codex login",
+    expect((await call("POST", "/setup/login/copilot")).json()).toMatchObject({
+      command: "copilot login",
     });
-    expect((await call("POST", "/setup/login/opencode")).json()).toMatchObject({
-      tool: "opencode",
-      command: "opencode auth login",
+    expect((await call("POST", "/setup/login/cline")).json()).toMatchObject({
+      tool: "cline",
+      command: "cline auth",
     });
     expect((await call("POST", "/setup/login/rm")).status).toBe(400);
     const seen: string[] = [];

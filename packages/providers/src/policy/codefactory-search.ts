@@ -334,5 +334,7 @@ export function listsCodeFactoryHome(
     : listingWalk(bin, args)?.roots;
   if (!roots) return undefined;
   const listed = roots.length || bin === "stat" ? roots : ["."];
-  return listed.find((root) => braceAlternatives(root).some((alt) => touchesCodeFactoryHome(alt, ctx)));
+  return listed.find((root) =>
+    braceAlternatives(root).some((alt) => touchesCodeFactoryHome(alt, ctx)),
+  );
 }

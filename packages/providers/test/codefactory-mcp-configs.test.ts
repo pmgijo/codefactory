@@ -75,7 +75,11 @@ describe("the sessions' private MCP configs: the classifier", () => {
     const file = "/home/me/.codefactory/runner/mcp/session-s2-AbC123/mcp.json";
     expect(assessClaudeTool("Read", { file_path: file }, posix)).toMatchObject(codefactory);
     expect(
-      assessClaudeTool("Grep", { pattern: "cdm_", path: "/home/me/.codefactory/runner/mcp" }, posix),
+      assessClaudeTool(
+        "Grep",
+        { pattern: "cdm_", path: "/home/me/.codefactory/runner/mcp" },
+        posix,
+      ),
     ).toMatchObject(codefactory);
     expect(
       assessClaudeTool("Grep", { pattern: "cdm_", path: "/home/me", glob: "mcp.json" }, posix),
@@ -87,7 +91,9 @@ describe("the sessions' private MCP configs: the classifier", () => {
       { path: "/home/me/.codefactory/runner", pattern: "*/session-*" },
       { pattern: "/home/me/.codefactory/runner/*/*/mcp.json" },
     ]) {
-      expect(assessClaudeTool("Glob", input, posix), JSON.stringify(input)).toMatchObject(codefactory);
+      expect(assessClaudeTool("Glob", input, posix), JSON.stringify(input)).toMatchObject(
+        codefactory,
+      );
     }
     expect(
       assessClaudeTool(

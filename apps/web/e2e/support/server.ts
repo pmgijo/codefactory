@@ -33,7 +33,10 @@ export function makeTempRepo(parent: string): string {
   git("config", "user.email", "e2e@codefactory.test");
   git("config", "user.name", "CodeFactory E2E");
   git("config", "core.autocrlf", "false");
-  writeFileSync(join(repo, "README.md"), "# Demo repo\n\nUsed by the CodeFactory end-to-end tests.\n");
+  writeFileSync(
+    join(repo, "README.md"),
+    "# Demo repo\n\nUsed by the CodeFactory end-to-end tests.\n",
+  );
   writeFileSync(join(repo, "package.json"), '{ "name": "demo-repo", "version": "1.0.0" }\n');
   git("add", ".");
   git("commit", "-q", "-m", "Initial commit");

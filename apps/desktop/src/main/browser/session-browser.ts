@@ -133,7 +133,8 @@ export class SessionBrowser implements RelayHost {
     openerId?: string;
   }): Promise<NativeTab> {
     const win = this.host.window();
-    if (!win || win.isDestroyed() || this.disposed) throw new Error("The CodeFactory window is closed");
+    if (!win || win.isDestroyed() || this.disposed)
+      throw new Error("The CodeFactory window is closed");
     const view = opts.popup ?? this.newView();
     view.setBackgroundColor("#ffffff");
     view.setVisible(false);

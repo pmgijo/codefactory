@@ -26,7 +26,9 @@ type TestHooks = {
 const hook = <K extends keyof TestHooks>(app: ElectronApplication, name: K) =>
   app.evaluate(
     (_electron, n) =>
-      (globalThis as unknown as { __codefactoryDesktopTest: TestHooks }).__codefactoryDesktopTest[n](),
+      (globalThis as unknown as { __codefactoryDesktopTest: TestHooks }).__codefactoryDesktopTest[
+        n
+      ](),
     name,
   ) as Promise<ReturnType<TestHooks[K]>>;
 
@@ -98,7 +100,9 @@ test("the desktop app starts, bridges, tracks, follows links and quits cleanly",
 
   await test.step("exposes only the typed bridge to the page", async () => {
     const shape = await page.evaluate(() => ({
-      bridge: Object.keys((window as unknown as { codefactoryDesktop: object }).codefactoryDesktop).sort(),
+      bridge: Object.keys(
+        (window as unknown as { codefactoryDesktop: object }).codefactoryDesktop,
+      ).sort(),
       node: typeof (window as unknown as { require?: unknown }).require,
       process: typeof (window as unknown as { process?: unknown }).process,
     }));
@@ -127,7 +131,9 @@ test("the desktop app starts, bridges, tracks, follows links and quits cleanly",
   await test.step("the tray reads live counts from the server", async () => {
     await expect
       .poll(() => hook(app as ElectronApplication, "trayLabels"), { timeout: 30_000 })
-      .toEqual(expect.arrayContaining(["No agents running", "Open CodeFactory", "Quit CodeFactory"]));
+      .toEqual(
+        expect.arrayContaining(["No agents running", "Open CodeFactory", "Quit CodeFactory"]),
+      );
     expect(await (await api("/api/activity")).json()).toEqual({ running: 0, waiting: 0, inbox: 0 });
     expect(await hook(app as ElectronApplication, "keepAwake")).toBe(false);
   });

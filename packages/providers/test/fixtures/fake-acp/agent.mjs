@@ -48,7 +48,7 @@ if (args[0] === "--list-models") {
   console.log("Available models\n\nauto - Auto (current)\ngpt-5 - GPT-5\nsonnet-4.5 - Claude 4.5 Sonnet");
   process.exit(0);
 }
-if (args[0] !== "acp" || process.env.FAKE_ACP_NO_ACP === "1") {
+if ((args[0] !== "acp" && args[0] !== "--acp") || process.env.FAKE_ACP_NO_ACP === "1") {
   console.error(`error: unknown command '${args[0] ?? ""}'`);
   process.exit(1);
 }

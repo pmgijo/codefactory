@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { commandRisk, levelAllows, patchRisk } from "../src/codex/policy";
-import { OpenCodePolicy } from "../src/opencode/policy";
 import type { RiskContext } from "../src/policy/risk";
+import { commandRisk, levelAllows, patchRisk } from "./support/risk";
 
 /**
  * Ordinary work in the session's own worktree asks at neither Full nor Auto, through every
@@ -154,35 +153,6 @@ describe("ordinary work in a worktree under CodeFactory's home asks at no level 
       for (const command of shellWork(POSIX_TREE)) {
         const risk = commandRisk([command], posix, { cwd: POSIX_TREE });
         expect(levelAllows(level, risk), `${level} ${command}`).toBe(true);
-      }
-    }
-  });
-
-  it("OpenCode: shell and edit asks", () => {
-    for (const level of LEVELS) {
-      for (const [ctx, forms] of [
-        [win, WIN_FORMS.slice(0, 3)],
-        [posix, [POSIX_TREE]],
-      ] as const) {
-        const p = new OpenCodePolicy(level, ctx);
-        for (const w of forms) {
-          for (const command of shellWork(w)) {
-            const decision = p.decide({
-              request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-              toolName: "bash",
-              toolInput: { command, workdir: ctx.cwd },
-            });
-            expect(decision, `${level} ${command}`).toEqual({ kind: "allow" });
-          }
-          for (const file of files(w)) {
-            const decision = p.decide({
-              request: { id: "p", sessionID: "s", action: "edit", resources: [file] },
-              toolName: "edit",
-              toolInput: { path: file },
-            });
-            expect(decision, `${level} ${file}`).toEqual({ kind: "allow" });
-          }
-        }
       }
     }
   });

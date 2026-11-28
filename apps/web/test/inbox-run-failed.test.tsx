@@ -7,8 +7,8 @@ import { renderWithClient } from "./utils";
 
 /**
  * #275: Retry on a failed run re-ran the same dead provider and said "Couldn't update the item";
- * stale failed runs piled up with no way to clear them. In the mock world Codex is installed but
- * not signed in (`fixtures/ops.ts`): `ib-failed` is a failed run of a Codex session,
+ * stale failed runs piled up with no way to clear them. In the mock world Cline is installed but
+ * not signed in (`fixtures/ops.ts`): `ib-failed` is a failed run of a Cline session,
  * `ib-failed-a11y` one of a Claude session that failed twice.
  */
 
@@ -39,8 +39,8 @@ describe("failed runs in the inbox (#275)", () => {
       expect(within(codex).getByRole("button", { name: /Retry/ })).toHaveProperty("disabled", true),
     );
     const why = within(codex).getByTestId("retry-blocked").textContent;
-    expect(why).toMatch(/Codex is not signed in/);
-    expect(why).toMatch(/codex login/);
+    expect(why).toMatch(/Cline is not signed in/);
+    expect(why).toMatch(/cline auth/);
     expect(
       within(codex).getByRole("button", { name: /Continue on another provider/ }),
     ).toBeTruthy();

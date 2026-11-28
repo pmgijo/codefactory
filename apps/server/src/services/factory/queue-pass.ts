@@ -1,4 +1,9 @@
-import { checksPassed, type FactoryItem, type FactoryLoop, type Project } from "@codefactory/contracts";
+import {
+  checksPassed,
+  type FactoryItem,
+  type FactoryLoop,
+  type Project,
+} from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { type ClashGroup, clashGroups, clashLabel, sharedClashGroup } from "./fast-merge";
 import { mayMerge } from "./policy";

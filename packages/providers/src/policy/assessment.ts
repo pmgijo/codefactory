@@ -1,4 +1,4 @@
-import type { ApprovalAction } from "@codefactory/contracts";
+import type { ApprovalAction, AutonomyLevel } from "@codefactory/contracts";
 
 /** The classifier's verdict on one action: safe, or risky with the approval it needs. */
 export type RiskAssessment =
@@ -40,6 +40,19 @@ export const touchesCodeFactory = (risk: RiskAssessment): boolean =>
  */
 export const asksAtEveryLevel = (risk: RiskAssessment): boolean =>
   risk.risky && (risk.codefactory === true || risk.always === true);
+
+/**
+ * True when the permission level allows, without asking, an action the classifier assessed as
+ * `risk`: Auto allows what isn't risky, Full also allows risky work inside the worktree, except
+ * what every level asks about. Supervised and read-only sessions decide elsewhere, so never here.
+ */
+export function levelAllows(autonomy: AutonomyLevel, risk: RiskAssessment): boolean {
+  if (autonomy === "auto") return !risk.risky;
+  if (autonomy === "full") {
+    return !risk.risky || (risk.action !== "outside_worktree" && !asksAtEveryLevel(risk));
+  }
+  return false;
+}
 
 /**
  * How severe a verdict is: the highest permission level that still asks about it. CodeFactory's own

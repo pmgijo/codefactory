@@ -1,4 +1,8 @@
-import { type FactoryAnalysisReport, type FactoryItem, ReviewVerdict } from "@codefactory/contracts";
+import {
+  type FactoryAnalysisReport,
+  type FactoryItem,
+  ReviewVerdict,
+} from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { APPROVE } from "./support/factory-steps";

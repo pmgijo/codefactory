@@ -2,12 +2,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent, ItemOf, RuntimeResponse, SessionOptions } from "@codefactory/contracts";
-import { afterEach, beforeEach } from "vitest";
+import { beforeEach } from "vitest";
 import type { ProviderSession } from "../../src/adapter";
-import { CursorAdapter } from "../../src/cursor/adapter";
 import { readJsonLines } from "./json-lines";
 
-/** The scripted ACP agent (`test/fixtures/fake-acp/agent.mjs`) as the Cursor CLI. */
+/** The scripted ACP agent (`test/fixtures/fake-acp/agent.mjs`), started as `agent.mjs acp`. */
 export const fakeAgent = {
   kind: "node-script" as const,
   path: process.execPath,
@@ -82,17 +81,13 @@ export class Reader {
 }
 
 /**
- * A temporary worktree per test, sessions on the fake agent that are closed after each test,
- * and the agent's log (every message CodeFactory sent, and every answer to the agent's requests).
+ * A temporary worktree per test and the agent's log (every message CodeFactory sent, and every
+ * answer to the agent's requests).
  */
 export function fakeAcp() {
   let dir = "";
-  const sessions: ProviderSession[] = [];
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "codefactory-cursor-"));
-  });
-  afterEach(async () => {
-    await Promise.all(sessions.splice(0).map((s) => s.close()));
+    dir = mkdtempSync(join(tmpdir(), "codefactory-acp-"));
   });
   const logFile = () => join(dir, "acp.log");
 
@@ -118,12 +113,6 @@ export function fakeAcp() {
         ...extra,
         env: { FAKE_ACP_LOG: logFile(), FAKE_ACP_SCRIPT: file, ...extra.env },
       };
-    },
-    async open(script: Step[], extra: Partial<SessionOptions> = {}) {
-      const adapter = new CursorAdapter({ executable: fakeAgent });
-      const session = await adapter.openSession(acp.options(script, extra));
-      sessions.push(session);
-      return { session, reader: new Reader(session), adapter };
     },
   };
   return acp;

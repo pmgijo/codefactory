@@ -1,7 +1,7 @@
-import { CLAUDE_MIN_VERSION, CODEX_MIN_VERSION } from "@codefactory/providers";
+import { CLAUDE_MIN_VERSION } from "@codefactory/providers";
 import { describe, expect, it } from "vitest";
 import type { Exec } from "../src/services/exec";
-import { type CheckEnv, checkClaude, checkCodex } from "../src/services/setup/checks";
+import { type CheckEnv, checkClaude } from "../src/services/setup/checks";
 import type { Locate } from "../src/services/setup/tool-lookup";
 
 /** A check environment whose look-up finds `version` at `file` and records what was run. */
@@ -40,24 +40,10 @@ describe("setup checks on a copy older than the provider's minimum", () => {
       version: "2.0.8",
       executablePath: "/usr/local/bin/claude",
       loggedIn: null,
-      message: `Claude Code 2.0.8 is older than ${CLAUDE_MIN_VERSION}; update it`,
+      message: `Claude Code needs an update: you have 2.0.8, and ${CLAUDE_MIN_VERSION} or newer is required`,
       fix: { kind: "upgrade", command: "claude update" },
     });
-    expect(check.detail).toContain("`/usr/local/bin/claude`");
-    expect(e.ran).toEqual([]);
-  });
-
-  it("codex: the same, instead of 'Not signed in to Codex'", async () => {
-    const e = env("/usr/local/bin/codex", "0.42.0");
-    const check = await checkCodex(e);
-    expect(e.asked).toEqual([{ minVersion: CODEX_MIN_VERSION }]);
-    expect(check).toMatchObject({
-      state: "warning",
-      loggedIn: null,
-      message: `Codex 0.42.0 is older than ${CODEX_MIN_VERSION}; update it`,
-      fix: { kind: "upgrade" },
-    });
-    expect(check.detail).toContain("`/usr/local/bin/codex`");
+    expect(check.detail).toContain("Found at /usr/local/bin/claude.");
     expect(e.ran).toEqual([]);
   });
 

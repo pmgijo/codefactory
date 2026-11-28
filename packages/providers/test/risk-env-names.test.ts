@@ -69,7 +69,10 @@ const CMD_NAMES = [
 
 /** Unsetting variables in the agent's own shell: it only affects that process. */
 const UNSETS: Array<[string, RiskContext]> = [
-  ["Remove-Item Env:CODEFACTORY_HOME, Env:CODEFACTORY_DEPS_INSTALLER -ErrorAction SilentlyContinue", ps],
+  [
+    "Remove-Item Env:CODEFACTORY_HOME, Env:CODEFACTORY_DEPS_INSTALLER -ErrorAction SilentlyContinue",
+    ps,
+  ],
   ["Remove-Item Env:CODEFACTORY_*", ps],
   ["Remove-Item -Path Env:\\CODEFACTORY_HOME", ps],
   ["Remove-Item Env:CODEFACTORY_HOME; pnpm test", ps],

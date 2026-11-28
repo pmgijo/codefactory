@@ -46,21 +46,9 @@ export interface SetupServiceDeps {
   onChecked?: (status: SetupStatus) => void;
 }
 
-const ORDER: SetupToolId[] = [
-  "claude",
-  "copilot",
-  "cline",
-  "gh",
-  "git",
-  "browser",
-  "node",
-];
+const ORDER: SetupToolId[] = ["claude", "copilot", "cline", "gh", "git", "browser", "node"];
 /** Agent providers: setup is ready when at least one is installed and signed in. */
-export const PROVIDER_CHECKS: readonly SetupToolId[] = [
-  "claude",
-  "copilot",
-  "cline",
-];
+export const PROVIDER_CHECKS: readonly SetupToolId[] = ["claude", "copilot", "cline"];
 
 /**
  * First-run setup and re-checks on launch (§14). Runs every detection in parallel with a

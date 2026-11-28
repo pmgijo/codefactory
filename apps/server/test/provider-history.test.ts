@@ -45,7 +45,9 @@ afterEach(() => {
  * threads plus the user's own `users-own`, which CodeFactory never recorded.
  */
 function setup(visible = ["t-reviewer", "t-builder", "t-running", "users-own"]) {
-  const db = openDatabase(join(mkdtempSync(join(tmpdir(), "codefactory-history-")), "codefactory.db"));
+  const db = openDatabase(
+    join(mkdtempSync(join(tmpdir(), "codefactory-history-")), "codefactory.db"),
+  );
   open.push(db);
   const store = new EventStore(db.db);
   const session = (id: string, patch: Partial<Session>) =>
@@ -256,7 +258,9 @@ describe("the sweep when a runner starts", () => {
 
 describe("which sessions the sweep covers", () => {
   it("marks a session when it is started on a provider that hides as it goes", async () => {
-    const db = openDatabase(join(mkdtempSync(join(tmpdir(), "codefactory-history-")), "codefactory.db"));
+    const db = openDatabase(
+      join(mkdtempSync(join(tmpdir(), "codefactory-history-")), "codefactory.db"),
+    );
     open.push(db);
     const repo = new SessionRepo(db.db, new EventStore(db.db));
     const meta = {

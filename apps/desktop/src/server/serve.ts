@@ -1,4 +1,8 @@
-import { CODEFACTORY_VERSION, DesktopHostMessage, type DesktopServerMessage } from "@codefactory/contracts";
+import {
+  CODEFACTORY_VERSION,
+  DesktopHostMessage,
+  type DesktopServerMessage,
+} from "@codefactory/contracts";
 import { ensureHome, ensureInstallToken, resolveHome, startServer } from "@codefactory/server";
 import { serverLog } from "./log";
 import { IpcDesktopUpdater } from "./update-bridge";

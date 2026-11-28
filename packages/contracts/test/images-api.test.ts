@@ -6,16 +6,16 @@ describe("image generation contracts", () => {
     const engines = {
       engines: [
         {
-          id: "codex",
-          label: "Codex",
+          id: "openai",
+          label: "OpenAI",
           available: true,
-          requiresApiKey: false,
+          requiresApiKey: true,
           referenceImages: true,
-          exactSize: false,
-          defaultModel: "",
+          exactSize: true,
+          defaultModel: "gpt-image-1",
         },
       ],
-      active: { engine: "codex" },
+      active: { engine: "openai" },
       usage: { date: "2026-11-07", total: 3, byProject: { p1: 2 } },
       dailyCap: 50,
     } as const;

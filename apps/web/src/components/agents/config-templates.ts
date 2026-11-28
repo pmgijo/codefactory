@@ -1,4 +1,8 @@
-import type { AgentConfigLocator, AgentConfigProvider, AgentConfigScope } from "@codefactory/contracts";
+import type {
+  AgentConfigLocator,
+  AgentConfigProvider,
+  AgentConfigScope,
+} from "@codefactory/contracts";
 
 export type NewConfigKind = "skill" | "subagent";
 

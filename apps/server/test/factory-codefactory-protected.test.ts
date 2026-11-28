@@ -76,13 +76,16 @@ function checksFor(files: string[]) {
 }
 
 describe("merge checks: .codefactory/ is always protected", () => {
-  it.each(CODEFACTORY_FILES)("escalates a change to %s with no protected areas configured", (file) => {
-    const r = checksFor([file, "src/counter.ts", "test/counter.test.ts"]);
-    expect(r.outcome).toBe("escalate");
-    const check = r.checks.find((c) => c.name === "protected_paths");
-    expect(check).toMatchObject({ state: "fail", escalate: true });
-    expect(check?.detail).toContain(file);
-  });
+  it.each(CODEFACTORY_FILES)(
+    "escalates a change to %s with no protected areas configured",
+    (file) => {
+      const r = checksFor([file, "src/counter.ts", "test/counter.test.ts"]);
+      expect(r.outcome).toBe("escalate");
+      const check = r.checks.find((c) => c.name === "protected_paths");
+      expect(check).toMatchObject({ state: "fail", escalate: true });
+      expect(check?.detail).toContain(file);
+    },
+  );
 
   it("leaves other paths unchanged", () => {
     const r = checksFor(["src/counter.ts", "test/counter.test.ts", "docs/codefactory.md"]);

@@ -85,7 +85,7 @@ describe("start_session's provider parameter", () => {
         "signedout",
         "limited",
         "backoff",
-        "codex",
+        "copilot",
         "unsure",
         "untested",
         "soon",
@@ -125,7 +125,7 @@ describe("start_session's provider parameter", () => {
     // (`provider-failure.ts`): a usage limit until its reset, a sign-in until the login changes.
     const sessions = env.factory.ctx.sessions;
     sessions.providerFailed("backoff", { reason: "at its usage limit", until: resets });
-    sessions.providerFailed("codex", { reason: "not signed in", until: null, signin: true });
+    sessions.providerFailed("copilot", { reason: "not signed in", until: null, signin: true });
     // Detection found nothing that stops new work, so these read "ready" (as the factory counts
     // them): a sign-in it couldn't read, a version outside the tested range, a login about to end.
     env.detected.unsure = {
@@ -146,7 +146,7 @@ describe("start_session's provider parameter", () => {
       "`signedout`: not signed in, fix: `x login`",
       `\`limited\`: at its usage limit${untilText(resets)}`,
       `\`backoff\`: at its usage limit${untilText(resets)}`,
-      "`codex`: not signed in, fix: `codex login`",
+      "`copilot`: not signed in, fix: `copilot login`",
       "`unsure`: ready",
       "`untested`: ready",
       "`soon`: ready",
@@ -192,7 +192,7 @@ describe("the orchestrator's defaultProvider parameter", () => {
     env = createFactoryEnv({ providers: ["fake", "gemini"] });
     env.detected.gemini = NOT_INSTALLED;
     const expected =
-      "Provider id. The provider this project's sessions use unless one is named. Loaded providers when this list was made: `fake`: ready; `gemini`: not installed, fix: `npm install -g @google/gemini-cli`. An id that isn't loaded is refused while the runner is connected. A session uses it only while it is loaded (one the PM starts without naming a provider, only while it is ready), and otherwise falls back to the Settings default. Pick one that is ready. The states are from the last check and may have changed since.";
+      "Provider id. The provider this project's sessions use unless one is named. Loaded providers when this list was made: `fake`: ready; `gemini`: not installed, fix: `npm install -g @google/gemini-cli`. An id that isn't loaded is refused while the runner is connected. A session uses it only while it is loaded (one the Assistant starts without naming a provider, only while it is ready), and otherwise falls back to the Settings default. Pick one that is ready. The states are from the last check and may have changed since.";
     for (const tool of [createProject, updateProject]) {
       const param = await listed(tool as AnyServerTool, "orchestrator", "defaultProvider");
       expect(param.description).toBe(expected);

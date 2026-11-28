@@ -509,6 +509,35 @@ export const providers: ProviderInfo[] = [
       { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", efforts: [] },
     ],
   },
+  // The ACP CLIs of the setup checks (`ops.ts`): Copilot signed in, Cline not.
+  ...(["copilot", "cline"] as const).map(
+    (id): ProviderInfo => ({
+      id,
+      displayName: id === "copilot" ? "GitHub Copilot" : "Cline",
+      capabilities: {
+        ...caps,
+        compact: false,
+        steer: false,
+        userQuestions: false,
+        subagents: false,
+        rollback: false,
+        fork: false,
+        planMode: false,
+        reasoningEffort: false,
+        skills: false,
+        liveAutonomy: true,
+      },
+      models: [
+        {
+          id: "default",
+          label: "Default",
+          description: "The model selected in the CLI (its own setting)",
+          efforts: [],
+          isDefault: true,
+        },
+      ],
+    }),
+  ),
 ];
 
 export const runner: RunnerConnectionStatus = {

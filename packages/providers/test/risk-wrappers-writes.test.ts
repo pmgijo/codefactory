@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { levelAllows } from "../src/codex/policy";
 import { unwrap } from "../src/policy/command-words";
 import { inlineCodeWrites } from "../src/policy/inline-code";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 import { gitWrites, toolWrites } from "../src/policy/write-tools";
+import { levelAllows } from "./support/risk";
 
 /**
  * The command a wrapper, `sudo` or `eval` runs is classified, and so are the files that tools, git
@@ -178,7 +178,9 @@ describe("tools that write through their operands", () => {
       "unzip a.zip -d /home/me/x",
       "sudo chown -R me /home/me/p",
     ]);
-    expect(classifyCommand("ln -s a /home/me/.codefactory/x", posix)).toMatchObject({ codefactory: true });
+    expect(classifyCommand("ln -s a /home/me/.codefactory/x", posix)).toMatchObject({
+      codefactory: true,
+    });
   });
 
   it("leaves the same tools alone inside the worktree and temp folders", () => {

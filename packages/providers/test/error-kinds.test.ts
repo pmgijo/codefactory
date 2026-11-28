@@ -1,9 +1,6 @@
 import { AgentEvent } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { ClaudeEventMapper } from "../src/claude/mapper";
-import { classifyCodexError, usageLimitResetsAt } from "../src/codex/errors";
-import { CodexEventMapper } from "../src/codex/mapper";
-import type { ServerNotification } from "../src/codex/protocol";
 
 function claude() {
   const events: AgentEvent[] = [];
@@ -102,68 +99,5 @@ describe("Claude turn failures", () => {
     mapper.beginTurn();
     mapper.handle(errorResult({ subtype: "error_max_budget_usd" }));
     expect(failure()).toMatchObject({ kind: "fatal", code: "error_max_budget_usd" });
-  });
-});
-
-describe("Codex turn failures", () => {
-  const T = "thread-x";
-  function codex() {
-    const events: AgentEvent[] = [];
-    const mapper = new CodexEventMapper("s1", (e) => events.push(AgentEvent.parse(e)));
-    mapper.codexThreadId = T;
-    const feed = (method: string, params: object) =>
-      mapper.handle({
-        method,
-        params: { threadId: T, ...params },
-      } as unknown as ServerNotification);
-    const fail = (codexErrorInfo: unknown) => {
-      feed("turn/started", {
-        turn: { id: "turn-1", items: [], status: "inProgress", error: null },
-      });
-      feed("turn/completed", {
-        turn: {
-          id: "turn-1",
-          items: [],
-          status: "failed",
-          error: { message: "Boom", codexErrorInfo, additionalDetails: null },
-        },
-      });
-      const last = events.at(-1);
-      if (last?.type !== "turn.failed") throw new Error("expected turn.failed");
-      return last.error;
-    };
-    return { feed, fail };
-  }
-
-  it("classifies codexErrorInfo", () => {
-    expect(codex().fail("serverOverloaded")).toMatchObject({
-      code: "serverOverloaded",
-      kind: "transient",
-      retryable: true,
-    });
-    expect(codex().fail({ responseStreamDisconnected: { httpStatusCode: null } })).toMatchObject({
-      code: "responseStreamDisconnected",
-      kind: "transient",
-    });
-    expect(codex().fail("contextWindowExceeded")).toMatchObject({ kind: "context_full" });
-    expect(codex().fail("unauthorized")).toMatchObject({ kind: "auth", retryable: false });
-    expect(codex().fail("cyberPolicy")).toMatchObject({ kind: "fatal" });
-    expect(classifyCodexError(null)).toBe("fatal");
-  });
-
-  it("gives a usage limit the reset time of the window that is used up", () => {
-    const { feed, fail } = codex();
-    feed("account/rateLimits/updated", {
-      rateLimits: {
-        primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1794330000 },
-        secondary: { usedPercent: 40, windowDurationMins: 10080, resetsAt: 1794900000 },
-        rateLimitReachedType: "primary",
-      },
-    });
-    expect(fail("usageLimitExceeded")).toMatchObject({
-      kind: "usage_limit",
-      retryAt: "2026-11-10T17:00:00.000Z",
-    });
-    expect(usageLimitResetsAt(undefined)).toBeUndefined();
   });
 });

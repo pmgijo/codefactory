@@ -6,7 +6,11 @@ import {
   touchesCodeFactoryCredentials,
   touchesCodeFactoryHome,
 } from "./codefactory-home";
-import { listsCodeFactoryHome, reachesHomeThroughFolder, reachesThroughFolder } from "./codefactory-search";
+import {
+  listsCodeFactoryHome,
+  reachesHomeThroughFolder,
+  reachesThroughFolder,
+} from "./codefactory-search";
 import { binName, CD, DISCARD, unwrap } from "./command-words";
 import type { PathContext } from "./paths";
 import { onlyReads } from "./read-only";

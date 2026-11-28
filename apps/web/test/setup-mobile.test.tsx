@@ -30,9 +30,9 @@ afterEach(() => vi.restoreAllMocks());
 describe("first-run setup on a phone", () => {
   it("shows a failed check's whole reason instead of cutting it off", async () => {
     renderWithClient(<SetupChecklist />);
-    const reason = await screen.findByText("Installed (0.58.0) but not signed in");
-    // On a 390 px screen a single-line, truncated reason shows as "Installe…".
-    expect(reason.closest("[data-check]")?.getAttribute("data-check")).toBe("codex");
+    const reason = await screen.findByText("Not signed in to Cline");
+    // On a 390 px screen a single-line, truncated reason shows as "Not sign…".
+    expect(reason.closest("[data-check]")?.getAttribute("data-check")).toBe("cline");
     expect(reason.className).not.toMatch(/\btruncate\b/);
   });
 

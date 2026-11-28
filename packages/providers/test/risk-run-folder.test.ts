@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "../src/codex/policy";
 import { classifyCommand, type RiskContext } from "../src/policy/risk";
 import { workdirRisk } from "../src/policy/workdir";
+import { levelAllows } from "./support/risk";
 
 /**
  * Commands that change something in the folder they run in, without naming a path (#614): after a
@@ -285,7 +285,9 @@ describe("commands run outside the worktree (#614)", () => {
     const ctx: RiskContext = { ...posix, codefactoryHome: home };
     // CodeFactory's home may be caught by another check first, with its own reason.
     const verdict = (r: ReturnType<typeof classifyCommand>) =>
-      r.risky ? { action: r.action, codefactory: r.codefactory, reason: r.codefactory ? "" : r.reason } : r;
+      r.risky
+        ? { action: r.action, codefactory: r.codefactory, reason: r.codefactory ? "" : r.reason }
+        : r;
     for (const dir of ["/other", "/tmp", "/tmp/x", "/work/repo/src", home, `${home}/wt/p/b`]) {
       const asProvider = verdict(workdirRisk(["make clean"], dir, ctx));
       expect(verdict(classifyCommand(`cd ${dir} && make clean`, ctx)), dir).toEqual(asProvider);

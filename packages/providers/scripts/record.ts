@@ -1,7 +1,6 @@
 /**
  * Record live provider sessions as Replay fixtures (§7.2, §18):
  *   pnpm --filter @codefactory/providers record:claude [scenario]
- *   pnpm --filter @codefactory/providers record:codex [scenario]
  * Runs tiny real prompts in a temp dir (costs a few cents of the user's subscription) and
  * writes test/fixtures/<provider>-<scenario>.json. Approvals are answered `allow_once`.
  */
@@ -12,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import type { AgentEvent, AutonomyLevel, SessionOptions } from "@codefactory/contracts";
 import type { ProviderAdapter } from "../src/adapter";
 import { ClaudeAdapter } from "../src/claude/adapter";
-import { CodexAdapter } from "../src/codex/adapter";
 import { saveFixture } from "../src/replay/fixture";
 import { RecordingSession } from "../src/replay/recorder";
 
@@ -51,16 +49,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const providerId = process.argv[2];
 const only = process.argv[3];
 const provider: ProviderAdapter | undefined =
-  providerId === "claude"
-    ? new ClaudeAdapter()
-    : providerId === "codex"
-      ? new CodexAdapter()
-      : undefined;
+  providerId === "claude" ? new ClaudeAdapter() : undefined;
 if (!provider) {
-  console.error("usage: record.ts <claude|codex> [scenario]");
+  console.error("usage: record.ts claude [scenario]");
   process.exit(1);
 }
-const model = process.env.CODEFACTORY_RECORD_MODEL ?? (providerId === "claude" ? "haiku" : undefined);
+const model =
+  process.env.CODEFACTORY_RECORD_MODEL ?? (providerId === "claude" ? "haiku" : undefined);
 
 const isRootEnd = (e: AgentEvent, root: string) =>
   (e.type === "turn.completed" || e.type === "turn.failed" || e.type === "turn.interrupted") &&
@@ -75,7 +70,6 @@ async function record(adapter: ProviderAdapter, scenario: Scenario): Promise<voi
     cwd,
     autonomy: scenario.autonomy,
     ...(model ? { model } : {}),
-    ...(adapter.id === "codex" ? { effort: "low" as const } : {}),
     mcpServers: [],
     additionalDirectories: [],
     planMode: false,

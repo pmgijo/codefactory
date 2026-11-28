@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AcpToolState } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
-import { levelAllows } from "../src/codex/policy";
-import { OpenCodePolicy } from "../src/opencode/policy";
 import { classifyCommand, classifyWrite, type RiskContext } from "../src/policy/risk";
+import { levelAllows } from "./support/risk";
 
 /**
  * Issue #232: Cursor and Gemini CLI run what their own allow-lists permit without asking, so
@@ -141,17 +140,6 @@ describe("agent permission files (#232)", () => {
       expect(claude.gate("Write", { file_path: "/work/repo/src/a.ts" }).ask).toBe(false);
 
       expect(levelAllows(level, classifyWrite(".cursor/cli.json", posix)), level).toBe(false);
-
-      const opencode = new OpenCodePolicy(level, posix);
-      const decision = opencode.decide({
-        request: {
-          id: "p",
-          sessionID: "s",
-          action: "edit",
-          resources: ["/work/repo/.gemini/settings.json"],
-        },
-      } as Parameters<OpenCodePolicy["decide"]>[0]);
-      expect(decision.kind, level).toBe("ask");
     }
   });
 

@@ -158,7 +158,8 @@ function expand(target: string, ctx: PathContext): string {
   }
   value = value.replace(HOME_VARS, home);
   const codefactory = ctx.codefactoryHome;
-  if (codefactory) for (const vars of CODEFACTORY_HOME_VARS) value = value.replace(vars, codefactory);
+  if (codefactory)
+    for (const vars of CODEFACTORY_HOME_VARS) value = value.replace(vars, codefactory);
   const temp = tempRootsOf(ctx)[0];
   if (temp) for (const vars of TEMP_VARS) value = value.replace(vars, temp);
   return isWin(ctx) ? fromGitBash(value, temp) : value;

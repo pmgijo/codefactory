@@ -1,4 +1,9 @@
-import type { CheckRunData, ItemOf, ProviderCapabilities, ProviderInfo } from "@codefactory/contracts";
+import type {
+  CheckRunData,
+  ItemOf,
+  ProviderCapabilities,
+  ProviderInfo,
+} from "@codefactory/contracts";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CheckRunCard } from "@/components/thread/cards/check-run-card";

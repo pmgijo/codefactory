@@ -136,7 +136,11 @@ describe("the factory loop with auto-merge on", () => {
       ["notes/x.md", ...CODE],
       [".codefactory/automations/x.md"] as string[],
     ],
-    ["a rename into .codefactory/", [".codefactory/automations/x.md", ...CODE], ["notes/x.md"] as string[]],
+    [
+      "a rename into .codefactory/",
+      [".codefactory/automations/x.md", ...CODE],
+      ["notes/x.md"] as string[],
+    ],
   ])("never merges %s", async (_what, files, renamedFrom) => {
     const done = await build(files, renamedFrom);
     expect(env.gh.merges).toEqual([]);

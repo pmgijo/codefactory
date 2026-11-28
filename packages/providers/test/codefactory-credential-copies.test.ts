@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
-import { commandRisk, levelAllows } from "../src/codex/policy";
-import { OpenCodePolicy, type PermissionCall } from "../src/opencode/policy";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
 import { wildcardMatchesNumbered } from "../src/policy/wildcard";
+import { commandRisk, levelAllows } from "./support/risk";
 
 /**
  * Before CodeFactory resets a damaged `remote-access.json` it keeps a copy next to it,
@@ -222,23 +221,6 @@ describe("copies of CodeFactory's credential files: every level", () => {
     expect(
       levelAllows("full", classifyRead("/home/me/project/remote-access.json.invalid-1", posix)),
     ).toBe(true);
-  });
-
-  it("OpenCode asks at every level and denies read-only sessions", () => {
-    const shell = (command: string): PermissionCall => ({
-      request: { id: "p", sessionID: "s", action: "shell", resources: [command] },
-      toolName: "bash",
-      toolInput: { command },
-    });
-    for (const level of ["supervised", "auto", "full"] as const) {
-      expect(new OpenCodePolicy(level, posix).decide(shell(`cat ${COPY}`)), level).toMatchObject({
-        kind: "ask",
-        action: "secrets",
-      });
-    }
-    expect(new OpenCodePolicy("read_only", posix).decide(shell(`cat ${COPY}`))).toMatchObject({
-      kind: "deny",
-    });
   });
 });
 

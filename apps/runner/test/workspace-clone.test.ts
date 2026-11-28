@@ -75,7 +75,9 @@ describe("workspace.prepare clone", () => {
       ctx,
     );
     expect(existsSync(join(first.cwd, "pushed.txt"))).toBe(true);
-    expect(sh(first.cwd, "rev-parse", "--abbrev-ref", "@{upstream}")).toBe("origin/codefactory/pushed");
+    expect(sh(first.cwd, "rev-parse", "--abbrev-ref", "@{upstream}")).toBe(
+      "origin/codefactory/pushed",
+    );
 
     const again = await prepareWorkspace(
       clone("sess-clone-2", bare, { branch: "codefactory/pushed", fetch: true }),
@@ -133,7 +135,10 @@ describe("workspace.prepare clone", () => {
 
   it("pushes the session's branch with a brokered credential", async () => {
     const { bare, ctx } = setup();
-    const ws = await prepareWorkspace(clone("sess-clone-5", bare, { branch: "codefactory/five" }), ctx);
+    const ws = await prepareWorkspace(
+      clone("sess-clone-5", bare, { branch: "codefactory/five" }),
+      ctx,
+    );
     sh(ws.cwd, "config", "user.name", "Test");
     sh(ws.cwd, "config", "user.email", "test@example.com");
     write(ws.cwd, "five.txt", "5\n");

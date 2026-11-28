@@ -47,7 +47,11 @@ describe("searchable item text", () => {
       { ...tool, toolKind: "web", url: "https://example.com/docs", query: "fts5 trigram" },
       "https://example.com/docs\nfts5 trigram",
     ],
-    ["mcp", { ...tool, toolKind: "mcp", server: "codefactory", tool: "finish" }, "codefactory finish"],
+    [
+      "mcp",
+      { ...tool, toolKind: "mcp", server: "codefactory", tool: "finish" },
+      "codefactory finish",
+    ],
     [
       "browser",
       { ...tool, toolKind: "browser", action: "navigate", url: "http://localhost:5173" },

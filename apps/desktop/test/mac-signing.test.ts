@@ -66,7 +66,15 @@ async function packedApp() {
     prepareNativeModules: AfterPack;
   };
   const out = mkdtempSync(join(tmpdir(), "codefactory-afterpack-"));
-  const modules = join(out, "mac", "CodeFactory.app", "Contents", "Resources", "app", "node_modules");
+  const modules = join(
+    out,
+    "mac",
+    "CodeFactory.app",
+    "Contents",
+    "Resources",
+    "app",
+    "node_modules",
+  );
   const stage = join(out, "stage");
   mkdirSync(modules, { recursive: true });
   const context = {

@@ -2,7 +2,11 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { RUNNER_PROTOCOL_VERSION, type RunnerLock, type SessionOptions } from "@codefactory/contracts";
+import {
+  RUNNER_PROTOCOL_VERSION,
+  type RunnerLock,
+  type SessionOptions,
+} from "@codefactory/contracts";
 import { FakeProvider, type ProviderSession } from "@codefactory/providers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isAlive, Journal, type RunningRunner, readLock, startRunner } from "../src";

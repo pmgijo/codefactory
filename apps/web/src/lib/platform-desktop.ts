@@ -10,7 +10,10 @@ const MAX_PENDING_CLICKS = 50;
  * in the system browser and `codefactory://` navigation. Clipboard and focus use the web APIs,
  * which work the same inside the app window.
  */
-export function createDesktopPlatform(api: CodeFactoryDesktopApi, web: PlatformBridge): PlatformBridge {
+export function createDesktopPlatform(
+  api: CodeFactoryDesktopApi,
+  web: PlatformBridge,
+): PlatformBridge {
   const clicks = new Map<string, () => void>();
   let counter = 0;
   api.onNotificationClick((tag) => {
