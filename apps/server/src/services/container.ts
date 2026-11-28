@@ -19,6 +19,7 @@ import { BrowserService } from "./browser/browser-service";
 import { contextBlock, contextNote, itemContextText } from "./context/brief";
 import { ContextService } from "./context/context-service";
 import { ContextDrafts } from "./context/drafts";
+import { createSimilarityScorer } from "./context/embedding/similarity";
 import { ImportFiles } from "./context/import/files";
 import { type ContextImportOptions, ContextImportService } from "./context/import/import-service";
 import { browserPageReader } from "./context/import/page-reader";
@@ -249,6 +250,7 @@ export function createServices(opts: ServicesOptions): AppServices {
   const context = new ContextService({
     projects,
     stats: new ContextStatsStore(opts.db),
+    similarity: createSimilarityScorer({ onError: opts.log }),
     now: opts.factory?.now,
     log: opts.log,
   });

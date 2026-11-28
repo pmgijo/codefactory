@@ -1,5 +1,6 @@
 // Copies runtime assets next to the bundle: drizzle migrations, automation templates, the
-// prebuilt web UI and the Dockerfile the Docker backend builds the runner image from.
+// context similarity model (shipped, never downloaded), the prebuilt web UI and the Dockerfile
+// the Docker backend builds the runner image from.
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -7,6 +8,7 @@ const root = resolve(import.meta.dirname, "..");
 const assets = [
   ["../server/drizzle", "dist/drizzle"],
   ["../server/templates", "dist/templates"],
+  ["../server/models", "dist/models"],
   ["../web/dist", "dist/web"],
   ["docker", "dist/docker"],
 ];

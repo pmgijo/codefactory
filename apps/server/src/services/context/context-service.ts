@@ -17,6 +17,7 @@ import {
 } from "@codefactory/contracts";
 import { badRequest, conflict, errorMessage, notFound, ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
+import type { SimilarityScorer } from "./embedding/similarity";
 import {
   assertInsideContext,
   contextFile,
@@ -38,6 +39,8 @@ import type { ContextStatsStore } from "./stats";
 export interface ContextServiceDeps {
   projects: Pick<ProjectService, "get">;
   stats: ContextStatsStore;
+  /** Measures how close documents are to a piece of work; without it only keywords choose. */
+  similarity?: SimilarityScorer | null;
   now?: () => Date;
   log?: (message: string) => void;
 }
@@ -219,7 +222,8 @@ export class ContextService {
     choice?: ContextChoiceInit,
   ): ContextPlanResponse {
     const docs = this.docs(projectId);
-    const chosen = selectContext(docs, request, { now: this.now() });
+    const similarity = this.deps.similarity?.forWork(request.text) ?? undefined;
+    const chosen = selectContext(docs, request, { now: this.now(), similarity });
     const plan = choice ? adjustContextPlan(chosen, docs, choice, this.now()) : chosen;
     return { plan, total: docs.length };
   }

@@ -350,8 +350,10 @@ export const SessionStartMeta = z.object({
         z.object({
           slug: ContextSlug,
           title: z.string(),
-          reason: z.enum(["always", "match", "added"]),
+          reason: z.enum(["always", "match", "similar", "added"]),
           matched: z.array(z.string()),
+          /** How close its text was to the work's (0 to 1), for a `similar` document. */
+          similarity: z.number().min(-1).max(1).optional(),
         }),
       ),
       /** Further matches named for the agent to read on demand. */
