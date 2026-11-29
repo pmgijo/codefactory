@@ -132,6 +132,32 @@ describe("the default-branch guard's worktree", () => {
   });
 });
 
+describe("resetting a work's worktree", () => {
+  it("is one runner command, with the checkpoint it took in its answer", () => {
+    const reset = {
+      name: "workspace.reset" as const,
+      cwd: "/home/wt/app/a1b2c3d4",
+      sessionId: "s1",
+      ref: "origin/codefactory/pr-7",
+      fetch: true,
+    };
+    expect(roundTrip(RunnerCommand, reset)).toEqual(reset);
+    const { fetch: _fetch, ...plain } = reset;
+    expect(roundTrip(RunnerCommand, plain)).toEqual(plain);
+    for (const bad of [{ cwd: "" }, { ref: "" }, { sessionId: "" }])
+      expect(RunnerCommand.safeParse({ ...reset, ...bad }).success).toBe(false);
+    const done = {
+      head: "abc1234",
+      checkpoint: { index: 4, ref: "refs/codefactory/checkpoints/s1/4", commit: "def5678" },
+      changed: true,
+    };
+    expect(roundTrip(RunnerCommandResults["workspace.reset"], done)).toEqual(done);
+    expect(
+      RunnerCommandResults["workspace.reset"].safeParse({ ...done, checkpoint: null }).success,
+    ).toBe(false);
+  });
+});
+
 describe("the default-branch guard's records", () => {
   it("has an inbox kind, and a loop from before the breaker reads as never tripped", () => {
     expect(InboxItemKind.options).toContain("gate_guard");

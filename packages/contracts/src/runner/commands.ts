@@ -320,6 +320,26 @@ export const RunnerCommand = z.discriminatedUnion("name", [
     branch: z.string().min(1).max(250),
     seenSetups: z.array(z.array(z.string())).optional(),
   }),
+  /**
+   * Reset a work's worktree to a commit, in place (§10.1, One worktree per piece of work): a
+   * checkpoint of what is there first (under `sessionId`, so nothing is lost), then its branch
+   * and tracked files to `ref`, then untracked files removed. Ignored files (dependencies, build
+   * caches) are kept. Only a CodeFactory worktree (`<home>/wt/<project>/<session>`) is reset,
+   * never the project's own checkout (`not_a_worktree`). Refused, with nothing touched, while a
+   * session hosted in the folder has a turn running (`turn_running`) or a check runs in it
+   * (`check_running`). A runner from before this command refuses it (`bad_request`).
+   */
+  z.object({
+    name: z.literal("workspace.reset"),
+    /** The worktree's folder. */
+    cwd: z.string().min(1),
+    /** The session whose checkpoints get the one taken before the reset. */
+    sessionId: Id,
+    /** The commit to reset to: a sha, or a ref such as `origin/<branch>`. */
+    ref: z.string().min(1).max(250),
+    /** `git fetch origin` first (when an `origin` remote exists), so `ref` is current. */
+    fetch: z.boolean().optional(),
+  }),
   /** Kill the session's running check, if any (`cancelled` says whether one ran). */
   z.object({ name: z.literal("check.cancel"), sessionId: Id }),
   /** Snapshot the worktree into `refs/codefactory/checkpoints/<session>/<n>` (§9). */
@@ -520,6 +540,14 @@ export const RunnerCommandResults = {
     truncated: z.boolean(),
   }),
   "check.cancel": z.object({ cancelled: z.boolean() }),
+  "workspace.reset": z.object({
+    /** The commit the worktree is at now. */
+    head: z.string(),
+    /** The checkpoint taken before the reset: what was there, to get back with a restore. */
+    checkpoint: z.object({ index: CheckpointIndex, ref: z.string(), commit: z.string() }),
+    /** Whether there was anything to reset: uncommitted changes, or another commit. */
+    changed: z.boolean(),
+  }),
   "workspace.remove": z.object({
     removed: z.boolean(),
     /** A forced removal deleted uncommitted changes (absent from older runners). */
