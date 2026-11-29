@@ -469,6 +469,9 @@ const ITEM_DEFAULTS = {
   spotCheck: null,
   lessonsNote: null,
   stop: null,
+  gates: [],
+  diffRules: null,
+  allowances: [],
 } satisfies Partial<FactoryItem>;
 
 /** An item as read from the projection, with the fields newer versions added. */

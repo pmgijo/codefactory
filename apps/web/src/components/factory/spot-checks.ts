@@ -31,6 +31,10 @@ export const SPOT_CHECK_REASON: Record<SpotCheckReason, { label: string; title: 
     label: "Large change",
     title: "It was allowed past the size limit: always checked",
   },
+  allowance: {
+    label: "Allowed finding",
+    title: "A person allowed a diff-rule finding on it and it merged automatically: always checked",
+  },
 };
 
 /** What a person found. */

@@ -200,6 +200,11 @@ export const PipelineStep = z.enum([
   "reproduce",
   "analyze",
   "implement",
+  /**
+   * The gates on the pull request: a step of the flows and the gate rail only. `pipelineStep`
+   * never returns it; an item whose gates run or failed is at `review`.
+   */
+  "gates",
   "review",
   "merge",
   "done",
