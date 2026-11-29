@@ -527,6 +527,9 @@ Issue ─► Identify type ┼─ Feature:  Analyze ───► Implement ─�
                                          └────────────────┘
 ```
 
+**One definition of the flows** (added 2026-11-29). The steps of the bug, feature and docs flows are defined once, as data, in the contracts (`packages/contracts/src/factory-flows.ts`): each step with its worker and the gate that lets work leave it. The live diagram, the Factory view's side sheet and the item page read that definition, and `gateTrail` turns a piece of work into its steps with a gate state each. The **gate rail** shows them: the flow left to right, the worker under each step and a gate mark between steps. It is computed in the UI from what the status and the item already carry; nothing is added to the wire.
+
+
 1. **Intake.** New issues (opened after the mode was switched on, or labelled `codefactory-factory`) become work items.
 2. **Trust.** Only issues by **trusted authors** are taken on: the logins in the project's `trustedAuthors` and the account CodeFactory uses on GitHub. On a public repository anyone can open an issue, and an issue is a prompt for an agent, so everyone else's issues are **ignored**: listed, with no model call, session or comment. A person can **let one in** (the UI, or the PM when the user asks it to); such work runs through its pipeline but is **never merged automatically**. Labels never grant trust. The factory never acts on pull requests other people open.
 3. **Identify type.** One call to the utility model (§7.4) classifies each trusted issue as a **bug**, a **feature** or a **docs** change; a GitHub label settles it first, keywords decide when no model answers. The issue is labelled and told its pipeline.
