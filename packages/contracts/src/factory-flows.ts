@@ -108,6 +108,8 @@ export interface GateTrailInput {
   approvalPending?: boolean;
   /** Its merge waits for a person. */
   mergeWaitsOnPerson?: boolean;
+  /** It stopped because its merge was reverted: it stopped at Merge. */
+  reverted?: boolean;
   /** Its flow's first working step (reproduce, analyze) cleared, so it may be built. */
   prepared?: boolean;
   /** Its pull request, when it has one. */
@@ -135,21 +137,35 @@ export interface GateTrailStep {
 
 /**
  * The step stopped work stopped at. Nothing records it, so it is read from what the work has: a
- * merged pull request means it stopped after the merge, any other pull request means Review, a
+ * reverted merge or a merged pull request means it stopped at Merge, any other pull request means Review, a
  * cleared first step means Implement, and otherwise the flow's first step after Intake.
  */
 function stoppedAt(input: GateTrailInput, steps: readonly FlowStep[]): number {
   const index = (id: PipelineStep) => steps.findIndex((s) => s.id === id);
-  if (input.pr?.state === "merged") return index("merge");
+  if (input.reverted || input.pr?.state === "merged") return index("merge");
   if (input.pr) return index("review");
   if (input.prepared) return index("implement");
   return 1;
 }
 
-function sessionOf(step: FlowStep, current: boolean, input: GateTrailInput): string | null {
-  if (step.id === "review") return input.reviewerSessionId;
-  if (step.id === "intake" || step.id === "merge") return null;
-  return current ? (input.activeSessionId ?? input.builderSessionId) : input.builderSessionId;
+/**
+ * The session of a step's worker. A step that hasn't started has none: nobody worked on it yet,
+ * so there is nothing to open.
+ */
+function sessionOf(
+  step: FlowStep,
+  at: "before" | "current" | "after",
+  input: GateTrailInput,
+): string | null {
+  if (at === "after" || step.id === "intake" || step.id === "merge") return null;
+  if (step.id === "review") {
+    // While it is reviewed, the session at work is the reviewer's, also before its id is known.
+    const active = at === "current" && step.worker === "reviewer" ? input.activeSessionId : null;
+    return input.reviewerSessionId ?? active;
+  }
+  return at === "current"
+    ? (input.activeSessionId ?? input.builderSessionId)
+    : input.builderSessionId;
 }
 
 /** Each step of the work's flow with its gate state, its worker's session and a line of detail. */
@@ -177,7 +193,7 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       detail = "Waiting for a free agent";
     } else if (here && stopped) {
       state = "failed";
-      detail = "Stopped here";
+      detail = input.reverted ? "Reverted" : "Stopped here";
     } else if (here && step.id === "analyze" && input.approvalPending) {
       state = "waiting_person";
       detail = "Waiting for you to approve the spec";
@@ -189,7 +205,9 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       worker = "person";
     }
     const current = here && !stopped;
-    const sessionId = sessionOf(step, current, input);
+    // A queued step waits for an agent, and a step past the current one hasn't started.
+    const started = i < at || (here && !queued);
+    const sessionId = sessionOf(step, !started ? "after" : current ? "current" : "before", input);
     // A docs change that touches more than documentation gets a reviewer after all.
     if (step.id === "review" && sessionId && worker === "nobody") worker = "reviewer";
     return { step: step.id, worker, gate: step.gate, state, current, sessionId, detail };

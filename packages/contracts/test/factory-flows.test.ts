@@ -215,6 +215,41 @@ describe("the gate trail (§10.1)", () => {
     expect(at({ type: "docs", step: "review", ...sessions }, "review").worker).toBe("reviewer");
   });
 
+  it("links no session on a step that hasn't started", () => {
+    const sessions = { builderSessionId: "b", reviewerSessionId: "r", activeSessionId: "b" };
+    // At Reproduce: Create fix and Review haven't started, whoever will do them.
+    const early = gateTrail(work({ type: "bug", step: "reproduce", ...sessions }));
+    expect(early.map((s) => s.sessionId)).toEqual([null, "b", null, null, null]);
+    // Queued: nobody has it yet, even with a builder from an earlier attempt on record.
+    const queued = gateTrail(work({ type: "bug", step: "queued", ...sessions }));
+    expect(queued.every((s) => s.sessionId === null)).toBe(true);
+    // Stopped at Review: the steps before it, and the one it stopped at, keep their sessions.
+    const stopped = gateTrail(work({ step: "stopped", pr: { state: "open" }, ...sessions }));
+    expect(stopped.map((s) => s.sessionId)).toEqual([null, "b", "b", "r", null]);
+  });
+
+  it("opens the session at work on Review before the reviewer's id is known", () => {
+    const active = { builderSessionId: "b", reviewerSessionId: null, activeSessionId: "a" };
+    expect(at({ type: "bug", step: "review", ...active }, "review").sessionId).toBe("a");
+    // Only while it is reviewed: a review that passed without a reviewer on record links none.
+    expect(at({ type: "bug", step: "merge", ...active }, "review").sessionId).toBeNull();
+    // A docs change's checks have no worker, so the session at work isn't shown as one.
+    expect(at({ type: "docs", step: "review", ...active }, "review")).toMatchObject({
+      worker: "nobody",
+      sessionId: null,
+    });
+  });
+
+  it("fails a reverted item at Merge and says it was reverted", () => {
+    for (const pr of [{ state: "merged" as const }, null]) {
+      const trail = gateTrail(work({ step: "stopped", reverted: true, pr }));
+      expect(trail.at(-1)).toMatchObject({ step: "merge", state: "failed", detail: "Reverted" });
+      expect(trail.slice(0, -1).every((s) => s.state === "passed")).toBe(true);
+    }
+    // Any other stop still says where it stopped.
+    expect(at({ step: "stopped" }, "analyze").detail).toBe("Stopped here");
+  });
+
   it("never returns the states of gates that don't exist yet", () => {
     const seen = new Set<string>();
     const offFlow: PipelineStep[] = ["queued", "ignored", "done", "stopped"];
