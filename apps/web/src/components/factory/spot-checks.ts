@@ -46,7 +46,7 @@ export const SPOT_CHECK_STATE: Record<SpotCheckState, string> = {
 
 /** "10% of automatic merges, plus untrusted-author work and large changes", or that it is off. */
 export function spotCheckShareText(percent: number): string {
-  if (percent === 0) return "Off: no merge is set aside";
+  if (percent === 0) return "Off: only merges with an allowed finding are set aside";
   return `${percent}% of automatic merges, plus untrusted-author work and large changes`;
 }
 
