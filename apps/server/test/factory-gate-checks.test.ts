@@ -169,6 +169,23 @@ describe("the gates check", () => {
     });
   });
 
+  it("is skipped for a revert that is exactly the reverse of its merge", () => {
+    // No worktree exists for such a revert, and the default branch is red until it merges.
+    const exact = { defined: [BUILD, TESTS, AUDIT], results: [], waiting: null, exactRevert: true };
+    const r = checks({ gates: exact, revert: true });
+    expect(r.by.gates).toMatchObject({
+      state: "skipped",
+      detail: "An exact revert: its own CI run is the evidence",
+    });
+    // Its other checks don't wait on gates that never run.
+    expect(r.by.test_results?.detail).toMatch(/^A revert: its own CI run/);
+    expect(r.by.security?.state).toBe("pass");
+    expect(r.outcome).toBe("pass");
+    // A revert that isn't exact waits for its gates like any change.
+    const inexact = checks({ ...gates([BUILD], []), revert: true });
+    expect(inexact.by.gates?.state).toBe("pending");
+  });
+
   it("reads only results of the project's own gates", () => {
     // The audit command's result is a `security` gate of another source: it isn't a `pr` gate.
     const audit = result({ command: "pnpm build" }, { source: "audit" });

@@ -24,6 +24,11 @@ export interface GateInputs {
   results: GateResult[];
   /** While some haven't run on the head: what they wait for, or that they are running. */
   waiting: string | null;
+  /**
+   * The head is a revert that is exactly the reverse of the merge it reverts: the gates aren't
+   * run on it. It restores code they passed on before, and its own CI run is the evidence.
+   */
+  exactRevert?: boolean;
 }
 
 /** What the diff rules found on the pull request's head, and what a person allowed. */
@@ -97,6 +102,9 @@ const onBaseNote = (results: GateResult[]) =>
 export function gatesCheck(g: GateInputs): CheckVerdict {
   const n = g.defined.length;
   if (n === 0) return { state: "skipped", detail: "The project defines no pull request gates" };
+  if (g.exactRevert) {
+    return { state: "skipped", detail: "An exact revert: its own CI run is the evidence" };
+  }
   const s = standing(g.defined, g.results);
   if (s.failed.length > 0) {
     const first = s.failed[0] as GateResult;
@@ -126,7 +134,7 @@ function kindCheck(
   waiting: string,
 ): CheckVerdict | null {
   const gates = g.defined.filter((c) => c.kind === kind);
-  if (gates.length === 0) return null;
+  if (gates.length === 0 || g.exactRevert) return null;
   const s = standing(gates, g.results);
   if (s.failed.length > 0) {
     return { state: "fail", detail: `The ${kind} gate failed: ${list(s.failed.map(how))}` };
