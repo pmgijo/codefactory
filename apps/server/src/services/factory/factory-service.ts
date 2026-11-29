@@ -2,6 +2,7 @@ import {
   DRAIN_PER_PROJECT,
   DRAIN_UNAVAILABLE,
   type FactoryAdmitRequest,
+  type FactoryAllowFindingRequest,
   type FactoryAllowLargeChangeRequest,
   type FactoryAnalysisReport,
   type FactoryDecisionRequest,
@@ -54,6 +55,7 @@ import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
 import { seenSetups } from "../sessions/setup-gate";
 import { flagAllowList, isAllowListNotice } from "./allow-lists";
+import { allowFinding } from "./allowances";
 import { ProviderAvailability, type ProviderRunnable } from "./availability";
 import { SessionArchiver } from "./cleanup";
 import type { FactoryContext } from "./context";
@@ -675,6 +677,22 @@ export class FactoryService {
     return this.serialize(projectId, "spot-check", () =>
       decideSpotCheck(this.ctx, this.deps.projects.get(projectId), itemId, req),
     );
+  }
+
+  /**
+   * A person allows one diff-rule finding of an item's pull request (`allowances.ts`). Reached
+   * only through the UI's route: no agent tool calls it.
+   */
+  allowFinding(
+    projectId: string,
+    itemId: string,
+    req: FactoryAllowFindingRequest,
+  ): Promise<FactoryItem> {
+    return this.serialize(projectId, "allow finding", () => {
+      const item = allowFinding(this.ctx, projectId, itemId, req);
+      this.soon(projectId);
+      return item;
+    });
   }
 
   /** "File issue": the follow-up issue of a spot-check problem recorded without one. */
