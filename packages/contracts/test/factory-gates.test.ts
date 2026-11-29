@@ -86,6 +86,13 @@ describe("what the diff rules found", () => {
       unchecked: [],
       partial: false,
     });
+    // A revert that is exactly the reverse of its merge isn't read at all.
+    const exact = { head: "abc1234", findings: [], unchecked: [], partial: false, at: ts };
+    expect(roundTrip(DiffRulesResult, { ...exact, exactRevert: true })).toEqual({
+      ...exact,
+      exactRevert: true,
+    });
+    expect(roundTrip(DiffRulesResult, exact)).toEqual(exact);
   });
 });
 
