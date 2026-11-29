@@ -76,6 +76,7 @@ import { PrFiles } from "./overlap";
 import { reportReproduction, submitAnalysis } from "./pipeline";
 import { localDay } from "./policy";
 import { assertNoMergedPr } from "./pr-gone";
+import { itemRail } from "./pr-status";
 import { ProviderBackoffStore } from "./provider-backoffs";
 import { revertsOnResume } from "./revert";
 import { buildScorecard } from "./scorecard";
@@ -524,11 +525,15 @@ export class FactoryService {
     return item;
   }
 
-  /** An item with what it cost so far (`FactoryItemResponse`; `item-cost.ts`). */
+  /**
+   * An item with what it cost so far (`item-cost.ts`) and what its gate rail needs beyond the
+   * item: the step and the session at work as the status reports them, and whether its pull
+   * request waits for a person to merge it (`FactoryItemResponse`).
+   */
   async itemResponse(projectId: string, item: FactoryItem): Promise<FactoryItemResponse> {
-    const limits = this.deps.projects.get(projectId).factoryLimits;
-    const costs = await itemCosts(this.ctx, projectId, limits, [item]);
-    return { item, cost: costs.get(item.id) ?? null };
+    const project = this.deps.projects.get(projectId);
+    const costs = await itemCosts(this.ctx, projectId, project.factoryLimits, [item]);
+    return { item, cost: costs.get(item.id) ?? null, rail: itemRail(this.ctx, project, item) };
   }
 
   /**

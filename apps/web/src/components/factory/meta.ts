@@ -184,6 +184,8 @@ export function stepLabel(step: PipelineStep, type: WorkType | null): string {
         : type === "docs"
           ? "Implement docs change"
           : "Implement feature";
+    case "gates":
+      return "Gates";
     case "review":
       return type === "bug" ? "Review fix" : type === "docs" ? "Checks" : "Review feature";
     case "merge":
@@ -232,6 +234,8 @@ export function stepHelp(step: PipelineStep, type: WorkType | null, autoMerge: b
         : type === "docs"
           ? "An agent makes the documentation change in its own worktree and opens a pull request. The pull request moves it on to the checks."
           : "The same agent builds the feature to the spec in its own worktree and opens a pull request with test results, and screenshots for UI changes. The pull request moves it on to review.";
+    case "gates":
+      return "CodeFactory runs the project's pull request gates on each head the agent pushes, and reads the changed lines for shortcuts: a new suppression, a switched-off test, a weakened gate config, a placeholder. A failure goes back to the agent; only you can allow a finding.";
     case "review":
       return type === "docs"
         ? "The merge checks run on the pull request; a change that touches only documentation skips the agent review. With every check green it moves on to Merge."
@@ -296,6 +300,8 @@ export const CHECK_LABEL: Record<MergeCheckName, string> = {
   ui_evidence: "Screenshots",
   size: "Size",
   protected_paths: "Protected areas",
+  gates: "Gates",
+  diff_rules: "Diff rules",
 };
 
 export const CHECK_HELP: Record<MergeCheckName, string> = {
@@ -307,4 +313,7 @@ export const CHECK_HELP: Record<MergeCheckName, string> = {
   ui_evidence: "UI changes have screenshots attached.",
   size: "Small enough for the factory.",
   protected_paths: "Touches no protected area from the vision or the limits.",
+  gates: "The project's pull request gates passed on the head, or fail on the default branch too.",
+  diff_rules:
+    "No new suppression, switched-off test, weakened gate config or placeholder, unless a person allowed it.",
 };

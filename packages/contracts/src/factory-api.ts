@@ -3,6 +3,13 @@ import { GitHubIssueRef, GitHubPrRef, Id, ProviderId, Timestamp } from "./common
 import { AutonomyMode, FactoryLimits, FactoryLoopState, MergePath } from "./factory";
 import { FactoryItemCost } from "./factory-cost";
 import { DigestFollowUps, FactoryFollowUp, ReviewFollowUps } from "./factory-follow-ups";
+import {
+  DiffRulesResult,
+  FactoryItemRail,
+  GATE_RESULTS_MAX,
+  GateAllowance,
+  GateResult,
+} from "./factory-gates";
 import { FactoryHeldIssue, FactoryHold, FactoryStop } from "./factory-hold";
 import {
   DigestLesson,
@@ -85,6 +92,10 @@ export const MergeCheckName = z.enum([
   "ui_evidence",
   "size",
   "protected_paths",
+  /** The project's `pr` gates passed on the head (§10.1, Gates on the pull request). */
+  "gates",
+  /** The diff rules found nothing a person hasn't allowed. */
+  "diff_rules",
 ]);
 export type MergeCheckName = z.infer<typeof MergeCheckName>;
 
@@ -291,6 +302,15 @@ export const FactoryItem = z.object({
    * work that can't be split). The size check then passes; every other check still applies.
    */
   largeChange: z.string().nullable().default(null),
+  /**
+   * The results of the project's `pr` gates and of the audit command, per head of the pull
+   * request (`factory-gates.ts`). A head with no results hasn't been checked.
+   */
+  gates: z.array(GateResult).max(GATE_RESULTS_MAX).default([]),
+  /** What the diff rules found on the head they last read; null until they read one. */
+  diffRules: DiffRulesResult.nullable().default(null),
+  /** The diff-rule findings a person allowed, each for that exact finding. */
+  allowances: z.array(GateAllowance).default([]),
   /**
    * When the factory archived the item's builder and reviewer sessions after it finished, which
    * removes their worktrees (the branch and transcript stay); null until then. Set once, so a
@@ -972,6 +992,8 @@ export const FactoryItemResponse = z.object({
   item: FactoryItem,
   /** What the item cost so far (all its sessions, all time); null when not computed. */
   cost: FactoryItemCost.nullable().default(null),
+  /** What the gate rail needs beyond the item; null from a server that doesn't send it. */
+  rail: FactoryItemRail.nullable().default(null),
 });
 export type FactoryItemResponse = z.infer<typeof FactoryItemResponse>;
 

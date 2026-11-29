@@ -376,6 +376,9 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       triageRequestedAt: null,
       nudges: {},
       largeChange: null,
+      gates: [],
+      diffRules: null,
+      allowances: [],
       sessionsArchivedAt: null,
       earlierSessionIds: [],
       sessionIds: w.sessionId ? [w.sessionId] : [],
@@ -405,7 +408,14 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
 
   return {
     status: (id) => delay(status(id), 140),
-    item: (id, itemId) => delay({ item: item(id, itemId), cost: find(id, itemId).cost }),
+    item: (id, itemId) => {
+      const w = find(id, itemId);
+      const waits = status(id).pullRequests.some(
+        (p) => p.itemId === itemId && p.state === "waiting_for_you",
+      );
+      const rail = { step: w.step, activeSessionId: w.activeSessionId, mergeWaitsOnPerson: waits };
+      return delay({ item: item(id, itemId), cost: w.cost, rail });
+    },
     scorecard: (id, days) =>
       delay(demoScorecard(id, days, isFactoryMode(project(id)?.autonomyMode ?? "assisted"))),
     async setMode(projectId, req) {
