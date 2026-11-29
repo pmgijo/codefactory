@@ -121,7 +121,7 @@ export function SettingsPage({ section }: { section: string }) {
         </select>
       </div>
       <div className="flex min-h-0 flex-1">
-        <nav className="hidden w-56 shrink-0 space-y-0.5 border-r border-border p-3 md:block">
+        <nav className="hidden w-52 shrink-0 space-y-0.5 border-r border-border p-2.5 md:block">
           {SECTIONS.map((s) => (
             <Link
               key={s.id}
@@ -151,7 +151,8 @@ export function SettingsPage({ section }: { section: string }) {
           </Link>
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-          <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-8">
+          {/* Wide screens: sections flow into two columns, each kept whole. */}
+          <div className="mx-auto w-full max-w-[1400px] px-4 py-4 sm:px-6 sm:py-5 min-[1280px]:columns-2 min-[1280px]:gap-6">
             {active?.render()}
           </div>
         </div>
