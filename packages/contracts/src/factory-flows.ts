@@ -1,0 +1,197 @@
+import { z } from "zod";
+import { PipelineStep, type WorkType } from "./factory-pipeline";
+
+/**
+ * The flows of agent work (§10.1), defined once: each kind of work is an ordered list of steps,
+ * and every step names its worker and the gate that lets the work leave it. The pipeline
+ * diagram, the step trail and the gate rail all read this, so a new step is one edit.
+ *
+ * `gateTrail` turns a piece of work into its steps with a gate state each. Its input names only
+ * what the trail needs, so a factory item supplies it today and a session's work can later.
+ */
+
+/**
+ * Who works on a step: `nobody` (code does it, or the work waits), the `analyst` and the
+ * `builder` (the session that carries the work), the independent `reviewer`, or a `person`.
+ */
+export const WorkerRole = z.enum(["nobody", "analyst", "builder", "reviewer", "person"]);
+export type WorkerRole = z.infer<typeof WorkerRole>;
+
+/** One step of a flow. */
+export const FlowStep = z.object({
+  id: PipelineStep,
+  /** Who normally works on it. */
+  worker: WorkerRole,
+  /** What must hold before the work leaves the step, in plain words. */
+  gate: z.string().min(1).max(200),
+});
+export type FlowStep = z.infer<typeof FlowStep>;
+
+/**
+ * The state of a step's gate:
+ * - `locked`: an earlier step hasn't cleared;
+ * - `working`: the step is the current one and its worker (or CodeFactory) is on it;
+ * - `checking`: CodeFactory is running the gate's commands;
+ * - `waiting_person`: it waits for a person;
+ * - `passed`: the gate cleared;
+ * - `passed_assumed`: it cleared with at least one flagged assumption;
+ * - `failed`: the work stopped at this step;
+ * - `skipped`: the flow has the step but this work doesn't need it;
+ * - `off`: the gate exists but is turned off for this work, so nothing checked it.
+ *
+ * `checking`, `passed_assumed` and `off` are defined for the gates to come: nothing produces
+ * them for a factory item yet, and `gateTrail` never returns them today.
+ */
+export const GateState = z.enum([
+  "locked",
+  "working",
+  "checking",
+  "waiting_person",
+  "passed",
+  "passed_assumed",
+  "failed",
+  "skipped",
+  "off",
+]);
+export type GateState = z.infer<typeof GateState>;
+
+const INTAKE: FlowStep = { id: "intake", worker: "nobody", gate: "The work's type is identified" };
+const MERGE: FlowStep = { id: "merge", worker: "nobody", gate: "Every merge check passes" };
+
+/** The steps of each flow, in order. */
+export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
+  bug: [
+    INTAKE,
+    { id: "reproduce", worker: "builder", gate: "A reproduction is reported" },
+    { id: "implement", worker: "builder", gate: "The fix is pushed as a pull request" },
+    { id: "review", worker: "reviewer", gate: "An approval that covers the head" },
+    MERGE,
+  ],
+  feature: [
+    INTAKE,
+    { id: "analyze", worker: "analyst", gate: "The analysis is submitted and its spec accepted" },
+    { id: "implement", worker: "builder", gate: "The feature is pushed as a pull request" },
+    { id: "review", worker: "reviewer", gate: "An approval that covers the head" },
+    MERGE,
+  ],
+  docs: [
+    INTAKE,
+    { id: "implement", worker: "builder", gate: "The change is pushed as a pull request" },
+    // A change that touches only documentation has no agent review.
+    { id: "review", worker: "nobody", gate: "The checks pass on the pull request" },
+    MERGE,
+  ],
+};
+
+/** The steps of a type's flow. Work without a type (from before the flows) runs as a feature. */
+export function flowSteps(type: WorkType | null): readonly FlowStep[] {
+  return FLOWS[type ?? "feature"];
+}
+
+/** The flow's first step after Intake: where queued work waits for a free agent. */
+export function firstWorkStep(type: WorkType | null): PipelineStep {
+  return (flowSteps(type)[1] ?? INTAKE).id;
+}
+
+/** What `gateTrail` needs to know about a piece of work. */
+export interface GateTrailInput {
+  /** Its flow; null runs as a feature. */
+  type: WorkType | null;
+  /**
+   * Where it is: a step of its flow, or `queued` (waits for a free agent), `ignored` (not taken
+   * on), `done` (merged) or `stopped`.
+   */
+  step: PipelineStep;
+  /** It merged and CI on the default branch is still watched. */
+  watching?: boolean;
+  /** A person's approval is pending at its analysis. */
+  approvalPending?: boolean;
+  /** Its merge waits for a person. */
+  mergeWaitsOnPerson?: boolean;
+  /** Its flow's first working step (reproduce, analyze) cleared, so it may be built. */
+  prepared?: boolean;
+  /** Its pull request, when it has one. */
+  pr: { state: "draft" | "open" | "closed" | "merged" } | null;
+  builderSessionId: string | null;
+  reviewerSessionId: string | null;
+  /** The session working on it right now. */
+  activeSessionId: string | null;
+}
+
+/** One step of a piece of work's flow, as the gate rail shows it. */
+export interface GateTrailStep {
+  step: PipelineStep;
+  /** Who did, does or will do the step. */
+  worker: WorkerRole;
+  gate: string;
+  state: GateState;
+  /** The work is at this step now (a queued one: the step it waits to start). */
+  current: boolean;
+  /** The worker's session, when one is known. */
+  sessionId: string | null;
+  /** What the step waits on or why it stands out, when it isn't plain work. */
+  detail: string | null;
+}
+
+/**
+ * The step stopped work stopped at. Nothing records it, so it is read from what the work has: a
+ * merged pull request means it stopped after the merge, any other pull request means Review, a
+ * cleared first step means Implement, and otherwise the flow's first step after Intake.
+ */
+function stoppedAt(input: GateTrailInput, steps: readonly FlowStep[]): number {
+  const index = (id: PipelineStep) => steps.findIndex((s) => s.id === id);
+  if (input.pr?.state === "merged") return index("merge");
+  if (input.pr) return index("review");
+  if (input.prepared) return index("implement");
+  return 1;
+}
+
+function sessionOf(step: FlowStep, current: boolean, input: GateTrailInput): string | null {
+  if (step.id === "review") return input.reviewerSessionId;
+  if (step.id === "intake" || step.id === "merge") return null;
+  return current ? (input.activeSessionId ?? input.builderSessionId) : input.builderSessionId;
+}
+
+/** Each step of the work's flow with its gate state, its worker's session and a line of detail. */
+export function gateTrail(input: GateTrailInput): GateTrailStep[] {
+  const steps = flowSteps(input.type);
+  const queued = input.step === "queued";
+  const stopped = input.step === "stopped";
+  let at: number;
+  if (input.step === "done") at = steps.length;
+  else if (input.step === "ignored") at = -1;
+  else if (queued) at = 1;
+  else if (stopped) at = stoppedAt(input, steps);
+  else {
+    at = steps.findIndex((s) => s.id === input.step);
+    // A step its flow doesn't have (its type changed since): its first working step.
+    if (at === -1) at = 1;
+  }
+  return steps.map((step, i) => {
+    const here = i === at;
+    let state: GateState = at === -1 || i > at ? "locked" : i < at ? "passed" : "working";
+    let detail: string | null = null;
+    let worker = step.worker;
+    if (here && queued) {
+      state = "locked";
+      detail = "Waiting for a free agent";
+    } else if (here && stopped) {
+      state = "failed";
+      detail = "Stopped here";
+    } else if (here && step.id === "analyze" && input.approvalPending) {
+      state = "waiting_person";
+      detail = "Waiting for you to approve the spec";
+    } else if (here && step.id === "merge" && input.watching) {
+      detail = "Merged; watching CI on the default branch";
+    } else if (here && step.id === "merge" && input.mergeWaitsOnPerson) {
+      state = "waiting_person";
+      detail = "Waiting for you to merge";
+      worker = "person";
+    }
+    const current = here && !stopped;
+    const sessionId = sessionOf(step, current, input);
+    // A docs change that touches more than documentation gets a reviewer after all.
+    if (step.id === "review" && sessionId && worker === "nobody") worker = "reviewer";
+    return { step: step.id, worker, gate: step.gate, state, current, sessionId, detail };
+  });
+}
