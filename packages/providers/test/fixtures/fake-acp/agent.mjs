@@ -23,6 +23,11 @@
 // Subagents: a client that opts in (`clientCapabilities.subagents` or `_meta.subagents`) gets
 // `sessionCapabilities.subagents` back, as Cursor 2026.09.15+ does; FAKE_ACP_SUBAGENTS=0 acts
 // like an older CLI that never reports it.
+// { "mcpCall": { server, tool, arguments } } as a step starts that stdio MCP server from
+// session/new, calls the tool and sends its text back as a message chunk (logged as
+// `mcp:<tool>`), as an agent with stdio-only MCP support does.
+// FAKE_ACP_MCP_HTTP=0 leaves `mcpCapabilities.http` out of `initialize`, as Cline 3.0.76 does.
+import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -61,6 +66,34 @@ const waiting = new Map();
 let nextId = 1000;
 let session = "sess-1";
 let cancel = () => {};
+let mcpServers = [];
+
+/** Start a stdio MCP server, call one tool, and return the result (or the error). */
+async function callMcp({ server, tool, arguments: args = {} }) {
+  const spec = mcpServers.find((s) => s.name === server && s.command);
+  if (!spec) return { error: `no stdio MCP server ${server}` };
+  const env = { ...process.env, ...Object.fromEntries(spec.env.map((e) => [e.name, e.value])) };
+  const child = spawn(spec.command, spec.args, { env, stdio: ["pipe", "pipe", "inherit"] });
+  const pending = new Map();
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    const m = JSON.parse(line);
+    pending.get(m.id)?.(m);
+    pending.delete(m.id);
+  });
+  let id = 0;
+  const rpc = (method, params) =>
+    new Promise((resolve) => {
+      pending.set(++id, resolve);
+      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    });
+  await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake-acp", version: "1" } });
+  child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+  const listed = await rpc("tools/list", {});
+  const known = (listed.result?.tools ?? []).some((t) => t.name === tool);
+  const called = known ? await rpc("tools/call", { name: tool, arguments: args }) : { error: `no tool ${tool}` };
+  child.kill();
+  return called.result ?? { error: called.error };
+}
 
 const modelOption = (current = "auto") => ({
   id: "model",
@@ -108,7 +141,12 @@ async function prompt(msg) {
     if (step.update) update(step.update, step.session);
     else if (step.notify) send({ method: step.notify, params: { sessionId: session, ...step.params } });
     else if (step.request) await ask(step.request, step.params ?? {});
-    else if (step.hang) await hang;
+    else if (step.mcpCall) {
+      const result = await callMcp(step.mcpCall);
+      record({ method: `mcp:${step.mcpCall.tool}`, params: result });
+      const text = result.content?.[0]?.text ?? JSON.stringify(result.error);
+      update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+    } else if (step.hang) await hang;
     else if (step.stopReason) end = { stopReason: step.stopReason, ...(step.usage ? { usage: step.usage } : {}) };
   }
   send({ id: msg.id, result: cancelled ? { stopReason: "cancelled" } : end });
@@ -148,7 +186,8 @@ function handle(msg) {
           agentCapabilities: {
             loadSession: true,
             promptCapabilities: { image: true },
-            mcpCapabilities: { http: true },
+            // FAKE_ACP_MCP_HTTP=0: like Cline 3.0.76, no `mcpCapabilities` (stdio MCP only).
+            ...(process.env.FAKE_ACP_MCP_HTTP === "0" ? {} : { mcpCapabilities: { http: true } }),
             sessionCapabilities: { list: {}, ...(subagents ? { subagents: {} } : {}) },
           },
           authMethods: [{ id: "cursor_login", name: "Cursor" }],
@@ -156,12 +195,14 @@ function handle(msg) {
       });
     }
     case "session/new":
+      mcpServers = msg.params?.mcpServers ?? [];
       return send({ id: msg.id, result: { sessionId: session, modes, configOptions: [modelOption()] } });
     case "session/load":
       if (process.env.FAKE_ACP_LOAD === "fail") {
         return send({ id: msg.id, error: { code: -32002, message: "Session not found" } });
       }
       session = msg.params.sessionId;
+      mcpServers = msg.params?.mcpServers ?? [];
       update({ sessionUpdate: "user_message_chunk", content: { type: "text", text: "old question" } });
       update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "old answer" } });
       // An old subagent's run, child session included: history, never news.

@@ -81,7 +81,8 @@ export interface AcpCliAdapterOptions {
  * Honest flags (Principle 5): approvals and read-only go through the agent's permission requests,
  * decided by CodeFactory's policy for every call, so autonomy changes apply live. Resume is
  * `session/load`. Not wired up: steering (ACP can't add input to a running prompt), questions,
- * subagents, rollback, fork, reasoning effort and skills. Images and MCP follow `initialize`.
+ * subagents, rollback, fork, reasoning effort and skills. Images follow `initialize`; MCP
+ * servers reach every agent (HTTP ones through a stdio bridge where it has no HTTP support).
  */
 const BASE_CAPABILITIES: ProviderCapabilities = {
   resume: true,
@@ -157,7 +158,6 @@ export class AcpCliAdapter implements ProviderAdapter {
         ? {
             resume: caps.loadSession === true,
             images: caps.promptCapabilities?.image === true,
-            mcp: caps.mcpCapabilities?.http === true,
           }
         : {}),
     };

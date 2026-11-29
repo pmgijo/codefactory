@@ -1,4 +1,5 @@
 import type { McpServerConfig } from "@codefactory/contracts";
+import { stdioBridge } from "./mcp-bridge";
 import type {
   AcpConfigOption,
   AcpConfigValue,
@@ -25,28 +26,17 @@ export function agentCan(
   return caps?.mcpCapabilities?.http === true;
 }
 
-/** Why some MCP servers are missing from a session, if any are. */
-export function skippedNotice(label: string, skipped: readonly string[]): string | undefined {
-  if (!skipped.length) return undefined;
-  const verb = skipped.length === 1 ? "is" : "are";
-  return `${label} can't connect to HTTP MCP servers, so ${skipped.join(", ")} ${verb} not available in this session.`;
-}
-
 /**
- * CodeFactory's MCP servers in ACP's shape. HTTP servers (CodeFactory's own proxy among them) go only
- * to agents that report `mcpCapabilities.http`; the names of those left out are returned so
- * the session can say so.
+ * CodeFactory's MCP servers in ACP's shape. HTTP servers (CodeFactory's own proxy among them) go as
+ * they are to agents that report `mcpCapabilities.http`, and through a stdio bridge to the
+ * others (every ACP agent takes stdio servers), so no session goes without CodeFactory's tools.
  */
-export function acpMcpServers(
-  servers: readonly McpServerConfig[],
-  http: boolean,
-): { servers: AcpMcpServer[]; skipped: string[] } {
+export function acpMcpServers(servers: readonly McpServerConfig[], http: boolean): AcpMcpServer[] {
   const out: AcpMcpServer[] = [];
-  const skipped: string[] = [];
   for (const server of servers) {
     if (server.transport === "http") {
       if (!http) {
-        skipped.push(server.name);
+        out.push(stdioBridge(server));
         continue;
       }
       out.push({
@@ -64,7 +54,7 @@ export function acpMcpServers(
       env: Object.entries(server.env ?? {}).map(([name, value]) => ({ name, value })),
     });
   }
-  return { servers: out, skipped };
+  return out;
 }
 
 /** A config option's id (`id` in protocol version 1, `configId` later). */

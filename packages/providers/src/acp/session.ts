@@ -12,7 +12,7 @@ import { ApprovalBroker } from "../approvals";
 import { AsyncQueue } from "../async-queue";
 import { explicitModel } from "../util/model";
 import { answerPermission } from "./approvals";
-import { acpMcpServers, agentCan, modelsOf, skippedNotice } from "./config";
+import { acpMcpServers, agentCan, modelsOf } from "./config";
 import { exitedOutcome, failedPrompt, stopNotice, stopOutcome } from "./errors";
 import { type AcpExtensionHost, type AcpSessionConfig, extensionHost } from "./extensions";
 import { promptBlocks, withInstructions } from "./items";
@@ -297,8 +297,7 @@ export class AcpSession implements ProviderSession {
   /** `session/load` the resume token when the agent can; else (or when that fails) a new one. */
   private async openSession(rpc: AcpRpc): Promise<void> {
     const { label } = this.config.spec;
-    const { servers, skipped } = acpMcpServers(this.opts.mcpServers, agentCan(this.info, "http"));
-    this.addNotice(skippedNotice(label, skipped));
+    const servers = acpMcpServers(this.opts.mcpServers, agentCan(this.info, "http"));
     // `session/load` replays the history first, mode and config updates included: none of it
     // is news, and a replayed mode change must not end plan mode.
     this.mapper.replaying = true;
