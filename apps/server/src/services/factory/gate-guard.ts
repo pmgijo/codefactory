@@ -19,7 +19,9 @@ export type GuardUnavailable =
   | { kind: "setup_held"; detail: string }
   | { kind: "runner"; detail: string }
   | { kind: "sandboxed"; detail: string }
-  | { kind: "github"; detail: string };
+  | { kind: "github"; detail: string }
+  /** The default branch kept moving while it was read; nothing is wrong, it is read again. */
+  | { kind: "moved"; detail: string };
 
 /** One gate's standing on the default branch's head. */
 export type GateOnBase = "red" | "green";
@@ -54,6 +56,12 @@ const CI_POLL_MS = 15_000;
 const GUARD_PREPARE_MS = 30 * 60_000;
 /** Added to a gate's own timeout before the server stops waiting for the runner. */
 const RUNNER_MARGIN_MS = 60_000;
+
+/** How often a gate is read again because the worktree ended up at another head than asked. */
+const MAX_HEAD_RETRIES = 3;
+
+/** What one use of the worktree gave: a standing at the head it was at, or why it gave none. */
+type WorktreeReading = { head: string; standing: GateOnBase } | { unavailable: GuardUnavailable };
 
 /** The session id the guard's checks run under: one per project, so they never overlap. */
 export function guardSessionId(projectId: string): string {
@@ -168,14 +176,44 @@ export class GateGuard {
     }
   }
 
-  /** Run the gate in the guard's worktree at `head`. One use of the worktree at a time. */
-  private inWorktree(
+  /**
+   * Run the gate in the guard's worktree for `head`. The worktree follows the default branch, so
+   * it may end up at a newer head than the one asked for: that reading is kept under the head it
+   * was taken at, and the gate is read again for `head`. The branch moving on every time is no
+   * reading at all, so it gives up after a few tries.
+   */
+  private async inWorktree(
     project: Project,
     head: string,
     gate: ProjectCheck,
   ): Promise<GateOnBase | GuardUnavailable> {
+    for (let tries = 0; tries < MAX_HEAD_RETRIES; tries++) {
+      const taken = await this.useWorktree(project, gate);
+      if ("unavailable" in taken) return taken.unavailable;
+      if (taken.head === head) return taken.standing;
+      // A reading of another head: of use to whoever asks about that head, not to this caller.
+      this.remember(project.id, taken.head, gate, taken.standing);
+      this.deps.log?.(`gate guard: ${project.id}: read ${taken.head}, asked for ${head}`);
+      // The branch really moved: this caller's head is no longer the default branch's.
+      const now = await this.deps.mainHead(project.id).catch(() => null);
+      if (now && now.sha !== head) break;
+    }
+    return {
+      kind: "moved",
+      detail: "the default branch moved on while it was being checked; it is read again next time",
+    };
+  }
+
+  /** Keep a reading under the head it was taken at, unless that head already has one. */
+  private remember(projectId: string, head: string, gate: ProjectCheck, standing: GateOnBase) {
+    const key = `${projectId}\0${head}\0${gate.command}`;
+    if (!this.reads.has(key)) this.reads.set(key, Promise.resolve(standing));
+  }
+
+  /** One use of the worktree at a time per project: a move, then the gate run in it. */
+  private useWorktree(project: Project, gate: ProjectCheck): Promise<WorktreeReading> {
     const before = this.worktree.get(project.id) ?? Promise.resolve();
-    const run = before.then(() => this.runInWorktree(project, head, gate));
+    const run = before.then(() => this.runInWorktree(project, gate));
     // The chain never breaks on a failed use.
     this.worktree.set(
       project.id,
@@ -184,11 +222,8 @@ export class GateGuard {
     return run;
   }
 
-  private async runInWorktree(
-    project: Project,
-    head: string,
-    gate: ProjectCheck,
-  ): Promise<GateOnBase | GuardUnavailable> {
+  /** Move the worktree to the default branch's head and run the gate there. */
+  private async runInWorktree(project: Project, gate: ProjectCheck): Promise<WorktreeReading> {
     const branch = project.kind === "github" ? project.github.defaultBranch : project.defaultBranch;
     try {
       const prepared = await this.deps.runner.request(
@@ -203,24 +238,22 @@ export class GateGuard {
       );
       if (prepared.heldSetup) {
         return {
-          kind: "setup_held",
-          detail:
-            "the project's setup commands changed and nobody has reviewed them yet (see the Setup changes item in the inbox)",
+          unavailable: {
+            kind: "setup_held",
+            detail:
+              "the project's setup commands changed and nobody has reviewed them yet (see the Setup changes item in the inbox)",
+          },
         };
       }
       const broken = prepared.setup?.find((s) => !s.ok);
       if (broken) {
         const tail = broken.outputTail ? `: ${broken.outputTail.slice(-300)}` : "";
         return {
-          kind: "setup_failed",
-          detail: `setup failed there (\`${broken.command}\`)${tail}`,
+          unavailable: {
+            kind: "setup_failed",
+            detail: `setup failed there (\`${broken.command}\`)${tail}`,
+          },
         };
-      }
-      // The branch moved on while the worktree was prepared: this read is for another head.
-      if (prepared.head !== head) {
-        this.deps.log?.(
-          `gate guard: ${project.id}: the worktree is at ${prepared.head}, not ${head}`,
-        );
       }
       const timeoutMs = checkTimeoutMs(gate);
       const result = await this.deps.runner.request(
@@ -234,9 +267,13 @@ export class GateGuard {
         },
         timeoutMs + RUNNER_MARGIN_MS,
       );
-      if (result.cancelled) return { kind: "runner", detail: "the check was cancelled" };
+      if (result.cancelled) {
+        return { unavailable: { kind: "runner", detail: "the check was cancelled" } };
+      }
       // Failing, missing or timing out there: either way it isn't a builder's to fix.
-      return result.exitCode === 0 && !result.timedOut ? "green" : "red";
+      const standing = result.exitCode === 0 && !result.timedOut ? "green" : "red";
+      // The head the worktree was actually at, which may be newer than the one asked about.
+      return { head: prepared.head, standing };
     } catch (error) {
       const code = runnerErrorCode(error);
       const detail =
@@ -245,7 +282,7 @@ export class GateGuard {
           : code === "runner_unavailable" || code === "timeout"
             ? "the runner didn't answer"
             : errorMessage(error);
-      return { kind: "runner", detail };
+      return { unavailable: { kind: "runner", detail } };
     }
   }
 }

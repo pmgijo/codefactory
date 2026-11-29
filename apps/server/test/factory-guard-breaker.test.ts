@@ -117,6 +117,25 @@ describe("a guard that can't run", () => {
   });
 });
 
+describe("a default branch that moves while it is read", () => {
+  it("is read again for its new head, and raises nothing", async () => {
+    env = createFactoryEnv();
+    await enable();
+    guardWorks(1);
+    const { builder } = await building(3);
+    // The worktree is one head ahead of what GitHub last said: the branch moved meanwhile.
+    const newer = "feedbeef";
+    env.runnerAnswers["workspace.guard"] = () => {
+      env.gh.main.sha = newer;
+      return { cwd: `${env.dir}/wt/app/guard`, head: newer, created: false };
+    };
+    const base = await env.factory.gateBaseline(env.repo.get(builder), [LINT]);
+    // The second ask found the new head's reading: red there, so not the builder's.
+    expect(base).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(inbox(guardDownInboxId(env.project.id))).toBeUndefined();
+  });
+});
+
 describe("the breaker", () => {
   /** Two builds in a row stop at the cap while the guard can't run. */
   async function tripped() {

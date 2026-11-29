@@ -223,6 +223,50 @@ describe("the default-branch guard", () => {
     });
   });
 
+  it("keeps a reading under the head it was taken at, and reads again for the head asked", async () => {
+    // The worktree ends up one head ahead once (the branch moved while it was prepared), then
+    // at the head asked for. The gate fails on the newer head and passes on the one asked.
+    const script: Script = { head: head(), exits: {}, prepare: {} };
+    const g = guardWith(script);
+    const at = ["def5678", "abc1234"];
+    const exits = [1, 0];
+    script.prepare = {
+      get head() {
+        return at[Math.min(g.prepares() - 1, at.length - 1)];
+      },
+    };
+    Object.defineProperty(script.exits, "pnpm lint", { get: () => exits[g.runs().length - 1] });
+    const read = await g.guard.read(project, [LINT]);
+    // Not the newer head's red: the standing of the head that was asked about.
+    expect(read.gates.get("pnpm lint")).toBe("green");
+    expect(g.runs()).toEqual(["pnpm lint", "pnpm lint"]);
+    // The newer head's reading wasn't thrown away: asking about that head runs nothing more.
+    script.head = head({ sha: "def5678" });
+    script.prepare = {};
+    const newer = await g.guard.read(project, [LINT]);
+    expect(newer.gates.get("pnpm lint")).toBe("red");
+    expect(g.runs()).toHaveLength(2);
+  });
+
+  it("gives no standing when the default branch really moved on", async () => {
+    const script: Script = {
+      head: head(),
+      exits: { "pnpm lint": 1 },
+      prepare: { head: "def5678" },
+    };
+    const g = guardWith(script);
+    const reading = g.guard.read(project, [LINT]);
+    // By the time the worktree was read, the branch's head is the newer one.
+    script.head = head({ sha: "def5678" });
+    const read = await reading;
+    expect(read.gates.has("pnpm lint")).toBe(false);
+    expect(read.unavailable).toMatchObject({ kind: "moved" });
+    // One use of the worktree, not a retry loop, and its reading serves the new head.
+    expect(g.runs()).toEqual(["pnpm lint"]);
+    expect((await g.guard.read(project, [LINT])).gates.get("pnpm lint")).toBe("red");
+    expect(g.runs()).toEqual(["pnpm lint"]);
+  });
+
   it("uses one worktree at a time: gates of one project never run side by side", async () => {
     const g = guardWith({ head: head(), exits: {}, prepare: {} });
     await Promise.all([g.guard.read(project, [LINT]), g.guard.read(project, [TYPES])]);
