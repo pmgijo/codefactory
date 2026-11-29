@@ -24,6 +24,7 @@ import type { Journal } from "./journal";
 import type { McpLinkChannel } from "./mcp/link-upstream";
 import { listPorts } from "./ports";
 import type { ProcessSupervisor } from "./process/supervisor";
+import { reportedProviders } from "./provider-info";
 import type { TerminalHost } from "./pty/terminal-host";
 import type { SessionHost } from "./session-host";
 import type { CheckRunner } from "./workspace/checks";
@@ -104,7 +105,7 @@ export async function executeCommand(core: RunnerCore, command: RunnerCommand): 
       const refreshed = registry.refreshModels(adapters.map((a) => a.id));
       if (!command.waitForModels) return { statuses };
       await refreshed;
-      return { statuses, providers: registry.info() };
+      return { statuses, providers: reportedProviders(registry, core.backend) };
     }
     case "provider.models": {
       const adapter = registry.get(command.providerId);

@@ -194,6 +194,14 @@ export function ProviderSettings() {
             >
               <div className="flex items-center gap-2">
                 <ProviderMark provider={p.id} className="size-5" />
+                {p.capabilities.computerUse && (
+                  <span
+                    className="rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground"
+                    title="The agent can click, select and upload in the session's browser."
+                  >
+                    Computer use
+                  </span>
+                )}
                 <span
                   className={cn(
                     "rounded-full px-2 py-0.5 text-2xs",

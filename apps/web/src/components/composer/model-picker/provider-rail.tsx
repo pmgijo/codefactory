@@ -9,7 +9,11 @@ function tabLabel(tab: PickerTab): string {
   if (tab.kind === "favorites") return "Favourites";
   if (tab.lockedReason) return tab.lockedReason;
   const { availability, provider } = tab;
-  if (availability.ready) return provider.displayName;
+  if (availability.ready) {
+    return provider.capabilities.computerUse
+      ? `${provider.displayName} · can drive the browser (computer use)`
+      : provider.displayName;
+  }
   return `${provider.displayName}: ${availability.reason}${availability.detail ? `. ${availability.detail}` : ""}`;
 }
 
