@@ -43,6 +43,14 @@ async function atTheCap(): Promise<string> {
   return id;
 }
 
+/**
+ * The count started again and the loop ran to its cap a second time: the checks keep failing,
+ * so after the turn that restarted it (`u4`, round 0) come rounds 1 and 2, and the card of the
+ * turn after round 2 (`u6`) says the cap was reached. A state that stays, unlike a round count
+ * that is 3 only for a moment before round 2 follows.
+ */
+const cappedAgain = (id: string) => () => c.card(id, "u6")?.data.outcome === "cap_reached";
+
 /** Let a turn that just started run its course, and whatever the loop does after it. */
 async function settle(turns: number): Promise<void> {
   await until(() => c.turnCount() >= turns);
@@ -85,9 +93,9 @@ describe("the checks loop's round count (#412)", () => {
     const id = await atTheCap();
     await c.sessions.send(id, { input: user("Try another way"), whenBusy: "queue" });
     expect(c.env.repo.get(id).checks?.capReached).toBeUndefined();
-    await until(() => rounds().length === 3);
+    await until(cappedAgain(id));
     expect(c.card(id, "u4")?.data.round).toBe(0);
-    expect(rounds()).toEqual([1, 2, 1]);
+    expect(rounds()).toEqual([1, 2, 1, 2]);
   });
 
   it("starts the count again when the user switches the loop off and on", async () => {
@@ -97,9 +105,9 @@ describe("the checks loop's round count (#412)", () => {
     expect(c.env.repo.get(id).checks?.round).toBeUndefined();
     // A turn CodeFactory starts itself (not a compaction, which runs no checks) runs them again.
     await c.sessions.continueAfterRestart(id, RESTART_CONTINUE_MESSAGE);
-    await until(() => rounds().length === 3);
+    await until(cappedAgain(id));
     expect(c.card(id, "u4")?.data.round).toBe(0);
-    expect(rounds()).toEqual([1, 2, 1]);
+    expect(rounds()).toEqual([1, 2, 1, 2]);
   });
 
   it("refuses Compact now while checks run, and keeps their run", async () => {
