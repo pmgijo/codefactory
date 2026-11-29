@@ -177,6 +177,9 @@ export function InboxActions({ item }: { item: InboxItem }) {
           </Button>
         </>
       );
+    // A gate that fails on the default branch, or a guard that can't check it: the factory
+    // closes these itself once they no longer hold. Dismissing the second lets builds start again.
+    case "gate_guard":
     case "automation_result":
     case "message":
       return dismissButton;
