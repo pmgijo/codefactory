@@ -94,6 +94,11 @@ export const DiffRulesResult = z.object({
   unchecked: z.array(z.string()).default([]),
   /** GitHub cut the file list short, or there were more findings than are kept. */
   partial: z.boolean().default(false),
+  /**
+   * The head is a revert that is exactly the reverse of the merge it reverts, so the rules
+   * weren't run on it: every line it adds was reviewed before.
+   */
+  exactRevert: z.boolean().optional(),
   at: Timestamp,
 });
 export type DiffRulesResult = z.infer<typeof DiffRulesResult>;
