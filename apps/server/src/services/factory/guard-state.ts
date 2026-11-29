@@ -102,12 +102,17 @@ export async function builderBaseline(
     raiseGuardDown(ctx, project, SANDBOXED);
     return { onBase: [], unguarded: true };
   }
-  const read = await ctx.guard.read(project, failing);
+  let read = await ctx.guard.read(project, failing);
+  // The default branch moved while it was read: nothing is wrong, so ask once more, which reads
+  // its new head (and finds there what the first try already read).
+  if (read.unavailable?.kind === "moved") read = await ctx.guard.read(project, failing);
   const red = failing.filter((g) => read.gates.get(g.command) === "red");
   const unread = failing.some((g) => !read.gates.has(g.command));
   if (red.length > 0) raiseGateRed(ctx, project, red, read.head);
   else if (!unread) resolveItem(ctx, gateRedInboxId(project.id), "The gates read there pass");
-  if (read.unavailable && unread) raiseGuardDown(ctx, project, read.unavailable);
+  // A branch that keeps moving isn't a guard that can't run: nobody is told, and it isn't closed.
+  const moved = read.unavailable?.kind === "moved";
+  if (read.unavailable && unread && !moved) raiseGuardDown(ctx, project, read.unavailable);
   else if (!read.unavailable) resolveItem(ctx, guardDownInboxId(project.id), "The guard works");
   return { onBase: red.map((g) => g.command), unguarded: unread };
 }
