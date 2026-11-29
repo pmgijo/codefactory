@@ -52,9 +52,10 @@ Confirmed in discussion:
 | Build order | Flows, gates, ground truth, clarify, planned features, then the Floor (§12) |
 | Modes | Gates and flows hold in Assisted as well as the factory modes, so a person merges work that was held to the same checks (§16) |
 | Models | A model tier per step (strong, mid, small), one escalation before stopping, the user's model kept in Assisted and Manual, and no tier on by default until measured (§15.4) |
+| Worktrees | One worktree per piece of work, shared by every agent on it (analyst, builder, gate-fix rounds, reviewer, integrator, parts). Separate pieces of work run in parallel, each in its own. The one exception is the default-branch guard's worktree: one per project, holding no work (§16.7) |
 | Mechanical work | A feature marked mechanical skips Clarify and Plan, which show as Skipped on its rail. Gates, review and the merge checks still run in full (§7.7) |
 
-Every decision in this table was confirmed by the project's owner on 2026-11-29. The mechanical-work row was added the same day, after phase 1; it narrows the two interview rows above, which otherwise stand. What is still open is listed in §14: points not yet verified in the code, not choices. The choices for Assisted and Manual mode are in §16.6, confirmed the same day.
+Every decision in this table was confirmed by the project's owner on 2026-11-29. The worktrees row was added the same day, before phase 2: the target repositories are multi-gigabyte monorepos, so a worktree per agent fills the disk. The mechanical-work row was added the same day, after phase 1; it narrows the two interview rows above, which otherwise stand. What is still open is listed in §14: points not yet verified in the code, not choices. The choices for Assisted and Manual mode are in §16.6, confirmed the same day.
 
 ## 3. The flows
 
@@ -225,6 +226,7 @@ Read in the code:
 - **`kind`**: `lint`, `types`, `tests`, `security`, `quality` or `other`. It decides which merge check a result feeds and how the gate is labelled.
 - **`stage`**: `turn` (after a builder's turn that changed code; the default) or `pr` (once per head the builder pushed, before review).
 - **`name`**: what the rail shows; the command when absent.
+- **`ciCheck`** (optional): the name of the CI check on GitHub that runs the same thing. The default-branch guard (§5.3) reads that check's result on the default branch's head and runs nothing locally when it has one.
 
 A gate that should look at changed files only reads the base commit from an environment variable CodeFactory sets (`CODEFACTORY_BASE`), so the command decides how to use it. CodeFactory doesn't rewrite commands.
 
@@ -252,6 +254,14 @@ So the building step must wait while a check run is in progress or its failures 
 - Not when the worktree is unchanged since the last run that passed.
 
 **A gate that is already red isn't the builder's to fix.** Each gate also runs once on the default branch's head, cached per head. One that fails there is shown as waiting on the default branch, the way red CI inherited from it is today, and one inbox item says which gate is broken. It never goes to a builder, never fails an item and never counts toward the pause. A gate whose command is missing or times out is handled the same way. Without this, every builder would spend its rounds on failures it didn't cause, and three such items in a row would pause the loop.
+
+**How the guard reads the default branch** (settled 2026-11-29, before phase 2). It reads lazily: only when a gate fails in a builder's turn, once per project and head of the default branch, with concurrent callers waiting for the one result.
+
+1. A gate that names a CI check (`ciCheck`) takes that check's result on the head: failed there means red on the default branch, passed there means the failure is the builder's own. Nothing runs locally. While that check still runs, the guard waits up to the CI grace period before falling back.
+2. Otherwise the gate runs in the guard's worktree: one per project, at `<home>/wt/<project>/` beside the session worktrees, never the user's checkout. The runner creates it once and moves it to each new head in place, re-running the project's setup only when the lockfile or the setup commands changed. It is never moved or removed while a check runs in it.
+3. While the guard waits or reads, the building step treats it as a check run in flight: no reminder and no idle failure.
+
+When the guard can't run (setup failed, the runner is away or too old to know the command, setup not yet reviewed, a sandboxed session), the failures go to the builder as usual, an item that then stops at the round cap stops as an infrastructure failure that counts toward no pause, and one inbox item says why. After two items in a row stop that way, the project starts no new builds until the guard works again or a person clears that inbox item.
 
 **Fresh rounds per revise round.** A revise message comes from the factory, so each revise round gets its own rounds, as the count works today.
 
@@ -853,3 +863,29 @@ Confirmed by the project's owner on 2026-11-29.
 | Clarify in Assisted | Only for a session that starts from an issue; a request typed in chat is already a conversation with you |
 | A merge in CodeFactory while gates are red | Refused unless you allow it, and the allowance is recorded |
 | The gate rail | Shown in every mode, Manual included, in the same form as the factory's; gates that are turned off show as Off, not as missing |
+
+### 16.7 One worktree per piece of work
+
+Added 2026-11-29, at the owner's request. The repositories CodeFactory builds can be multi-gigabyte monorepos, so every extra worktree costs real disk and real minutes of setup.
+
+**The rule.** A piece of work has one worktree. Every agent on that work uses it: the analyst, the builder, its gate-fix rounds, the reviewer, an integrator, and every part of a planned feature. Separate pieces of work run in parallel, each in its own. The one exception is the default-branch guard's worktree (§5.3): one per project, holding no work.
+
+**What exists today.** A factory reviewer already works in the builder's worktree while it is there, and gets a fresh one on the pull request's head in four cases: a revert opened through the API, an author whose session is gone, a worktree that cleanup removed, and an earlier reviewer whose environment couldn't verify the change. An integrator gets a fresh worktree on the pull request's branch. "Review with another agent" makes a new branch and worktree with the source's checkpoint restored.
+
+**In the factory** (phase 2b):
+
+| Case | Today | Under the rule |
+|---|---|---|
+| The builder's worktree is gone when the reviewer or `pr` gates need it | A fresh worktree on the pull request's head | It is restored, as the audit restores it today |
+| A revert opened through the API (no builder ever existed) | A worktree for its reviewer | One worktree for the item, created on first need; every later agent shares it |
+| An integrator, when the author's session is gone | A fresh worktree on the pull request's branch | It takes over the work's worktree; one is created only when none is on disk |
+| A reviewer's environment couldn't verify the change, twice | The next reviewer gets a clean worktree | The work's worktree is reset (below). If a reviewer's environment still can't verify after that, the item stops for a person |
+
+**The reset.** A checkpoint is taken first, so nothing is lost. Tracked files are then reset to the pull request's head and untracked files are removed. Ignored files are kept: dependencies and build caches are never wiped.
+
+**In Assisted and Manual** (phase 2c). The default review of a session's pull request, and "Review with another agent", run read-only in the session's own worktree, with no new branch.
+
+- **Pinned.** The review covers one commit: the session's latest settled checkpoint, which already holds its uncommitted files.
+- **The session waits.** While its review runs, the session takes no turn. A message sent to it is queued; the session view says "Review running: your message is queued" and offers **Cancel review**, which sends the message at once.
+- **Stale.** If the head moves during the review, the review is marked stale and runs again on the new head.
+
