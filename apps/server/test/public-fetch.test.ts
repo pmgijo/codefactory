@@ -5,7 +5,7 @@ import {
   PrivateAddressError,
   publicFetch,
   publicLookup,
-} from "../src/network/public-fetch";
+} from "../src/public-fetch";
 
 describe("public addresses", () => {
   it("accepts the public internet and refuses this computer, private networks and special ranges", () => {

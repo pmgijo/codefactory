@@ -56,8 +56,6 @@ codefactory [options]      Start CodeFactory and open it in the browser
 codefactory doctor         Check the installation (--install: add Claude Code support now)
 codefactory update         Install the latest version and switch to it (--rollback: go back)
 codefactory stop           Stop the server and the runner
-codefactory password       Set the network access password (--generate: make one up)
-codefactory network on|off Let phones on your network open CodeFactory, or stop it
 codefactory runner-link    Connect stdin/stdout to the runner in --home (run by the server
                        inside a sandbox; stdout carries only protocol frames)
 

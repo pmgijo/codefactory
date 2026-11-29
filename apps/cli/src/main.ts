@@ -4,9 +4,6 @@
  *   codefactory doctor [--install]
  *   codefactory update [--rollback]
  *   codefactory stop
- *   codefactory password [--generate]
- *   codefactory network [on [--loopback-only]|off]
- *   codefactory network origin add|remove|list [<https-url>]
  *   codefactory runner-link [--home <dir>]
  * Loaded by `cli.ts` once the launcher has picked the version to run. Kept light: the server
  * code (`commands.ts`) loads only for the commands that need it, never for `runner-link`.

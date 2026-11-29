@@ -113,7 +113,6 @@ Mix and match freely. Each session picks its own agent and model, and the factor
 - **Images for any agent.** Every agent can generate images, whatever its provider. A Claude agent building a landing page can make its own hero image.
 - **Talk instead of type.** Dictate with push-to-talk, and have an agent's reply read aloud when it's done.
 - **Next-step suggestions.** When an agent finishes, CodeFactory suggests a few follow-up prompts you can send with one click.
-- **From your phone.** Turn on network access, scan a QR code, and check on your agents from your phone or tablet.
 
 ![The inbox with a conflict, an approval and a pull request ready for review](docs/images/inbox.png)
 
@@ -198,7 +197,6 @@ Start with the Automated Workflow on a test repository with auto-merge off. Set 
 | [Voice and images](docs/voice-and-images.md) | Dictation, read-aloud and image generation |
 | [Model gateway](docs/model-gateway.md) | Sending Claude Code and Copilot through a company Portkey gateway |
 | [Usage and costs](docs/usage-and-costs.md) | Reports, budgets and rate limits |
-| [Phones, tablets and network access](docs/remote-access.md) | Using CodeFactory from your phone |
 | [Security](docs/security.md) | The security model in detail |
 | [Troubleshooting](docs/troubleshooting.md) | `doctor`, logs and common problems |
 | [Reference](docs/reference.md) | Settings, data folder, command-line options and updates |

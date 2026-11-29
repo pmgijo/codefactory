@@ -217,7 +217,7 @@ A **`RunnerTransport`** on the server replaces the hard-wired `ws` client: `send
 
 ## 7. Reachability and the network rule: **Needs the user's decision**
 
-The locked rule (§3 "Network exposure", §15): the runner, its MCP proxy and the server's `/mcp` answer on 127.0.0.1 only, always; the UI listener moves to `0.0.0.0` only with opt-in network access.
+The locked rule (§3 "Network exposure", §15): the runner, its MCP proxy and the server's `/mcp` answer on 127.0.0.1 only, always; the UI listener is on 127.0.0.1 as well.
 
 **With the exec link, no sandbox needs to reach the server, and the rule needs no change for Docker or Upstash Box.** The server makes outbound connections only: to the local Docker daemon, or to Upstash's API over TLS. A laptop behind NAT works.
 
@@ -226,7 +226,7 @@ The question stays open for two later cases:
 | Case | Options | Recommendation |
 |---|---|---|
 | A runner on a machine the server can't exec into (a VPS without SSH access from the server, a pool of workers) | (a) an SSH exec link, which needs no listener; (b) dial-out to a **separate** attach listener (`/runner/attach` only, its own port, off by default, bound to 127.0.0.1 and exposed through the user's own reverse proxy or tunnel such as Cloudflare Tunnel or Tailscale Funnel, per-runner secrets over TLS); (c) a relay both sides dial (rejected: a hosted CodeFactory service is against §1, and an Upstash Redis mailbox adds a product and per-message cost) | (a) first; (b) only if asked for, and it needs this decision |
-| The self-hosted server's UI from the internet | (a) the user's own VPN (Tailscale), which works today under §15.1; (b) HTTPS behind the user's own reverse proxy with the §15.1 password, open to the internet | (a) for now; (b) is a §15.1 extension and needs this decision |
+| The self-hosted server's UI from the internet | (a) the user's own VPN or tunnel to the loopback port, outside CodeFactory; (b) HTTPS behind the user's own reverse proxy, open to the internet | (a) for now; (b) is a §15.1 extension and needs this decision |
 
 **A finding from the experiment that matters here.** On Docker Desktop, a container reaches services the host binds to `127.0.0.1` through `host.docker.internal`, and the host sees the peer as `127.0.0.1`. Against CodeFactory's server, the default `Host` header was refused (403). A request that sets `Host: 127.0.0.1:<port>` got through to the token check (401 without a token; `/mcp` answered "Missing or invalid CodeFactory session token"). So on a Docker Desktop machine, the loopback bind does not keep local containers out; **the install token and the MCP session tokens are the real boundary.** Consequences:
 
