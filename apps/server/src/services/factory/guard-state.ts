@@ -97,7 +97,21 @@ export async function builderBaseline(
 ): Promise<GateBaseline | null> {
   if (!session.projectId || !isFactorySession(session) || !ctx.guard) return null;
   if (!ctx.store.itemForSession(session.projectId, session.id)) return null;
-  const project = ctx.projects.get(session.projectId);
+  return gatesOnBase(ctx, ctx.projects.get(session.projectId), failing);
+}
+
+/**
+ * Which of a project's failing gates fail on the default branch too, and whether that could be
+ * read, with the guard's two inbox items kept in step. For a builder's turn gates
+ * (`builderBaseline`) and for the gates on a pull request (`pr-gate-runs.ts`). Without a guard
+ * every failure is the work's own.
+ */
+export async function gatesOnBase(
+  ctx: FactoryContext,
+  project: Project,
+  failing: ProjectCheck[],
+): Promise<GateBaseline> {
+  if (!ctx.guard) return { onBase: [], unguarded: false };
   if (project.execution?.backend === "docker") {
     raiseGuardDown(ctx, project, SANDBOXED);
     return { onBase: [], unguarded: true };
