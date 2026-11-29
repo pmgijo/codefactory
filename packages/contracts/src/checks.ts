@@ -28,18 +28,15 @@ export const LastCheckRun = z.object({
   /** What failed, in a few lines, for the reason of work that stops on it. */
   detail: z.string().max(1_000).optional(),
   /**
-   * A fingerprint of the failing gates and their output. The same one twice in a row means a
-   * round changed nothing, which ends the rounds early.
-   */
-  signature: z.string().max(64).optional(),
-  /**
    * The default branch couldn't be read, so a failure here may not be the session's own
    * (§10.1, the default-branch guard).
    */
   unguarded: z.boolean().optional(),
   /**
-   * The turn checkpoint the run covered, when every gate of the session's own passed: after a
-   * later turn that changed nothing since, none runs. Absent when it isn't known.
+   * The turn checkpoint the run covered. A later turn that left the worktree as it was then has
+   * nothing new to check: after a run that passed, no checks run; after one that failed, a
+   * round of the loop's own ends the rounds early. Absent when there was none to note (no git,
+   * checkpoints off), and the checks then always run.
    */
   checkpoint: z.int().nonnegative().optional(),
 });
@@ -119,7 +116,8 @@ export type CheckResult = z.infer<typeof CheckResult>;
  * How a check run ended:
  * - `passed`: every check passed, the loop ends;
  * - `continuing`: some failed, CodeFactory sent them to the agent for another round;
- * - `cap_reached`: some still failed after `maxRounds` rounds, the session is left idle;
+ * - `cap_reached`: some still failed after `maxRounds` rounds, or a round changed nothing
+ *   (`CheckRunData.unchanged`); the session is left idle;
  * - `stopped`: the user pressed Stop;
  * - `superseded`: a new message arrived, which takes over from the loop;
  * - `interrupted`: the run couldn't finish (CodeFactory restarted, the runner went away, the session
@@ -147,5 +145,10 @@ export const CheckRunData = z.object({
   checks: z.array(CheckResult).min(1),
   /** Set once the run has ended. */
   outcome: CheckRunOutcome.optional(),
+  /**
+   * With `cap_reached`: the rounds ended early because the round left the worktree as it was
+   * when the checks last failed, so they would fail the same way. Nothing ran (§9 Gates).
+   */
+  unchanged: z.boolean().optional(),
 });
 export type CheckRunData = z.infer<typeof CheckRunData>;
