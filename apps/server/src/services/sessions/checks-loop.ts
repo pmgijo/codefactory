@@ -1,6 +1,7 @@
 import {
   type AgentEventOf,
   agentEventToNewEvent,
+  CHECK_BASE_ENV,
   CHECK_RUN_NOTICE,
   type CheckResult,
   CheckRunData,
@@ -9,8 +10,10 @@ import {
   checkTimeoutMs,
   type Item,
   type Project,
+  type ProjectCheck,
   type RawEventEnvelope,
   type Session,
+  turnGates,
   type UserInput,
 } from "@codefactory/contracts";
 import { and, eq } from "drizzle-orm";
@@ -19,11 +22,20 @@ import { items } from "../../db/schema";
 import type { EventStore } from "../../events/store";
 import { errorMessage } from "../errors";
 import type { RunnerPort } from "../runner-port";
-import { cardMessage, checksMessage, failingChecks, loopSkipReason } from "./checks";
+import { cardMessage, checksMessage, loopSkipReason } from "./checks";
+import {
+  type GatePredicate,
+  lastRunOf,
+  ownFailures,
+  pendingResults,
+  unchangedVerdict,
+} from "./gate-runs";
 import type { SessionRepo } from "./repo";
 
 /** Added to a check's own timeout before CodeFactory stops waiting for the runner's answer. */
 const RUNNER_MARGIN_MS = 60_000;
+/** How long the runner gets to list a session's checkpoints, or say what changed since one. */
+const CHECKPOINT_TIMEOUT_MS = 60_000;
 
 export interface ChecksLoopDeps {
   db: Db;
@@ -37,6 +49,11 @@ export interface ChecksLoopDeps {
   send: (sessionId: string, input: UserInput) => Promise<unknown>;
   /** A message waits for the session or is on its way to it: it takes over from the loop. */
   hasPendingMessage: (sessionId: string) => boolean;
+  /**
+   * Whether checks run after a turn of this session, asked once the turn has ended. Whoever owns
+   * the session's work may say no (work that isn't changing code yet). Absent: they always do.
+   */
+  runsAfterTurn?: GatePredicate;
   log?: (message: string) => void;
 }
 
@@ -45,6 +62,10 @@ interface ActiveRun {
   threadId: string;
   turnId: string;
   data: CheckRunData;
+  /** The gates of this run, in the order of `data.checks`. */
+  gates: ProjectCheck[];
+  /** The latest turn checkpoint when the run began; null when there is none to compare with. */
+  checkpoint: number | null;
   outcome?: CheckRunOutcome;
 }
 
@@ -54,6 +75,9 @@ interface ActiveRun {
  * session's frozen checks one by one on its runner, in its working directory, and shows them as
  * a card in that turn. When some fail and rounds are left, it sends them to the agent in a `codefactory` message,
  * which starts the next round; when all pass, or the rounds run out, the session stays idle.
+ * Only `turn` gates run (§9 Gates). A turn that left the worktree as the last run found it has
+ * nothing new to check: after a run that passed nothing runs, and after one that failed a round
+ * of the loop's own ends the rounds early (`unchangedVerdict`).
  * The round count is the session's (`SessionChecks.round`, kept by `SessionService` as messages
  * go out), so turns CodeFactory starts itself never add rounds. Stop, a new message, stopping or
  * archiving the session end a run (`cancel`). Runs live in memory: after a restart, cards left
@@ -135,20 +159,39 @@ export class ChecksLoop {
     if (this.deps.repo.turn(sessionId, event.turnId)?.kind === "compact") return;
     if (loopSkipReason(session) || this.deps.hasPendingMessage(sessionId)) return;
     if (checks.capReached) return;
+    const gates = turnGates(checks.commands);
+    if (gates.length === 0 || this.deps.runsAfterTurn?.(session) === false) return;
     const run: ActiveRun = {
       threadId: event.threadId,
       turnId: event.turnId,
+      gates,
+      checkpoint: null,
       data: {
         round: checks.round ?? 0,
         maxRounds: checks.maxRounds,
-        checks: checks.commands.map((c) => ({
-          command: c.command,
-          status: "pending",
-          exitCode: null,
-        })),
+        checks: pendingResults(gates),
       },
     };
+    // Held from here on, so a second turn end can't start a second run while the runner is asked.
     this.runs.set(sessionId, run);
+    const last = checks.lastRun;
+    const unchanged = await this.unchangedSinceLastRun(session, run);
+    if (run.outcome) return;
+    const verdict = unchanged && last ? unchangedVerdict(last, run.data.round) : "run";
+    if (verdict === "skip" || this.stopped || this.deps.hasPendingMessage(sessionId)) {
+      // Nothing to check (or a message got there first): no card, no round.
+      this.runs.delete(sessionId);
+      return;
+    }
+    if (verdict === "end") {
+      // The round changed nothing, so the checks would fail as they did: the rounds end here.
+      run.data.unchanged = true;
+      this.deps.repo.update(sessionId, (s) =>
+        s.checks ? { ...s, checks: { ...s.checks, capReached: true } } : s,
+      );
+      this.end(sessionId, run, "cap_reached");
+      return;
+    }
     this.card(sessionId, run);
     try {
       await this.runChecks(session, run);
@@ -158,11 +201,41 @@ export class ChecksLoop {
     }
   }
 
+  /**
+   * Whether the worktree is as the last check run found it. False whenever that can't be told
+   * (no run yet, no git, checkpoints off, a runner that can't say): the checks then run. It also
+   * notes the latest checkpoint on the run, for the next comparison.
+   */
+  private async unchangedSinceLastRun(session: Session, run: ActiveRun): Promise<boolean> {
+    const runner = this.deps.runnerOf(session.id);
+    try {
+      const { checkpoints } = await runner.request(
+        { name: "checkpoint.list", cwd: session.cwd, sessionId: session.id, settled: true },
+        CHECKPOINT_TIMEOUT_MS,
+      );
+      run.checkpoint = checkpoints.at(-1)?.index ?? null;
+      const covered = session.checks?.lastRun?.checkpoint;
+      if (covered === undefined || run.checkpoint === null) return false;
+      if (!checkpoints.some((c) => c.index === covered)) return false;
+      // Against the working tree itself, so a change made since the turn ended counts too.
+      const { files } = await runner.request(
+        { name: "checkpoint.diff", cwd: session.cwd, sessionId: session.id, from: covered },
+        CHECKPOINT_TIMEOUT_MS,
+      );
+      return files.length === 0;
+    } catch (error) {
+      this.deps.log?.(`checks for ${session.id}: checkpoints: ${errorMessage(error)}`);
+      run.checkpoint = null;
+      return false;
+    }
+  }
+
   private async runChecks(session: Session, run: ActiveRun): Promise<void> {
     const sessionId = session.id;
-    const commands = session.checks?.commands ?? [];
     const project = session.projectId ? this.deps.project(session.projectId) : undefined;
-    for (const [index, check] of commands.entries()) {
+    // What the work started from, for gates that look at changed files only (§9 Gates).
+    const env = session.baseBranch ? { [CHECK_BASE_ENV]: session.baseBranch } : undefined;
+    for (const [index, check] of run.gates.entries()) {
       if (run.outcome) return;
       this.setCheck(sessionId, run, index, { status: "running" });
       const timeoutMs = checkTimeoutMs(check);
@@ -176,11 +249,13 @@ export class ChecksLoop {
             command: check.command,
             timeoutMs,
             ...(project?.agentCiEnv === false ? { ciEnv: false } : {}),
+            ...(env ? { env } : {}),
           },
           timeoutMs + RUNNER_MARGIN_MS,
         );
         result = {
           command: check.command,
+          ...(check.name ? { name: check.name } : {}),
           status: r.cancelled
             ? "cancelled"
             : r.timedOut
@@ -209,7 +284,12 @@ export class ChecksLoop {
 
   /** Every check has run: pass, send the failures back for another round, or stop at the cap. */
   private async finish(sessionId: string, run: ActiveRun): Promise<void> {
-    if (failingChecks(run.data).length === 0) return this.end(sessionId, run, "passed");
+    // Every gate ran: the session keeps how it ended, whatever happens next.
+    const lastRun = lastRunOf(run.data, { checkpoint: run.checkpoint });
+    this.deps.repo.update(sessionId, (s) =>
+      s.checks ? { ...s, checks: { ...s.checks, lastRun } } : s,
+    );
+    if (ownFailures(run.data).length === 0) return this.end(sessionId, run, "passed");
     const session = this.deps.repo.find(sessionId)?.session;
     // Switched off, or another message got there first while the last check ran.
     if (!session || loopSkipReason(session) || this.deps.hasPendingMessage(sessionId)) {
@@ -312,7 +392,13 @@ export class ChecksLoop {
       const item = row.data;
       const parsed = item.kind === "notice" ? CheckRunData.safeParse(item.data) : undefined;
       if (!parsed?.success) continue;
-      const run: ActiveRun = { threadId: row.threadId, turnId: row.turnId, data: parsed.data };
+      const run: ActiveRun = {
+        threadId: row.threadId,
+        turnId: row.turnId,
+        data: parsed.data,
+        gates: [],
+        checkpoint: null,
+      };
       this.end(row.sessionId, run, "interrupted");
       sessions.add(row.sessionId);
     }
