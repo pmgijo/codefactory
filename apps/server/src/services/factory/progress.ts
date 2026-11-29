@@ -28,6 +28,7 @@ import { advanceSpec } from "./spec-approval";
 import { builderOpenPr, holdEarlyPr } from "./spec-early-pr";
 import { REVERTED_AT, revertedAt } from "./stats";
 import { endStopped, stoppedOnPurpose } from "./stops";
+import { cappedReason, gateHold } from "./turn-gates";
 import { awaitTurnRaceResume, BUILDER_FAILED_REASON } from "./turn-race";
 
 /**
@@ -103,6 +104,21 @@ export async function advanceBuilding(
       return failItem(ctx, loop, item, BUILDER_FAILED_REASON, infra);
     }
     return fail("The builder session stopped without a pull request");
+  }
+  // Its turn gates (`turn-gates.ts`): while they run, or their failures are on the way to the
+  // builder, the step waits and sends nothing (a message of the factory's would start the round
+  // count again, and the cap would never hold). At the cap the item stops for Retry.
+  const hold = gateHold(ctx, s);
+  if (hold === "capped") return fail(cappedReason(s));
+  // A round that never came (a run the runner couldn't finish) doesn't hold the item for good:
+  // past the grace period the step carries on as usual.
+  const idleMs = ctx.now().getTime() - Date.parse(s.updatedAt);
+  if (hold === "checking" || (hold === "fixing" && idleMs < loop.tuning.idleGraceMin * 60_000)) {
+    const note = hold === "fixing" ? "Gates failed: the builder is fixing them" : "Gates running";
+    if (item.note !== note) {
+      ctx.store.updateItem(item.id, (i) => ({ ...i, note }), { touch: false });
+    }
+    return loop;
   }
   // Its first step isn't reported yet, or a person asked for changes to the spec. A revert has
   // none: the agent writing it only reverts the merge.

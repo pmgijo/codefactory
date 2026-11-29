@@ -57,6 +57,8 @@ export interface FactoryContext {
    * worktrees (see `cleanup.ts`). Sessions gone, archived or busy by then are left alone.
    */
   archiveSessions: (sessionIds: string[]) => void;
+  /** Whether a session's checks are running now (the checks loop, §9 Gates). Absent: never. */
+  checkRuns?: { isRunning(sessionId: string): boolean };
   /** Who gets the next free agent slot (`slots.ts`), in memory. */
   slots: SlotBoard;
   /** Files changed by the factory's open PRs as last read, for overlap-aware scheduling. */

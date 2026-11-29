@@ -345,6 +345,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     runnerOf: (id) => runners.forSession(id),
     send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
     hasPendingMessage: (id) => sessions.hasOutbox(id) || sessions.isDelivering(id),
+    // The factory owns its builders' work: no gates run while one isn't changing code yet.
+    runsAfterTurn: (session) => factory.gatesRunAfterTurn(session),
     log: opts.log,
   });
   sessions.setCheckRuns(checksLoop);
@@ -467,6 +469,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     github: factoryGithub,
     complete: (job, system, prompt) => utility.complete(job, system, prompt),
     archiveSession: (id) => worktreeCleanup.archive(id),
+    checkRuns: checksLoop,
     contextBlock: (item) => {
       const { plan, total } = context.planForBrief(item.projectId, {
         text: itemContextText(item),

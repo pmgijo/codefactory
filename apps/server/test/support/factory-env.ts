@@ -105,6 +105,8 @@ export interface FactoryEnv {
    * Sessions, items and events are stamped by the process clock, which isn't shifted.
    */
   clock: { offsetMs: number };
+  /** Sessions whose checks are running now, as the checks loop would report (none by default). */
+  checking: Set<string>;
   now: () => Date;
   /** Set a session's status a few ms later (so `updatedAt` moves past earlier nudges). */
   setStatus: (sessionId: string, status: Session["status"]) => Promise<void>;
@@ -212,6 +214,7 @@ export function createFactoryEnv(
     rateLimits: [],
     model: async () => null,
     clock: { offsetMs: 0 },
+    checking: new Set<string>(),
   } as unknown as FactoryEnv;
 
   const sessions = {
@@ -357,6 +360,7 @@ export function createFactoryEnv(
           worktreeRemovedAt: s.worktreePath ? at : null,
         }));
       },
+      checkRuns: { isRunning: (sessionId) => env.checking.has(sessionId) },
       options: { autoTick: false, now: () => env.now(), ciGraceMs: 60_000, settleMs: 0 },
     });
   env.factory = build();
