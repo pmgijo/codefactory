@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checksOf,
   DiffRule,
   DiffRuleFinding,
   DiffRulesResult,
@@ -13,6 +14,7 @@ import {
   MergeCheck,
   MergeCheckName,
   PipelineStep,
+  prGates,
   SpotCheck,
   unallowedFindings,
 } from "../src";
@@ -122,6 +124,21 @@ describe("a person's allowance", () => {
     expect(unallowedFindings([finding, other], [allowance])).toEqual([other]);
     expect(unallowedFindings([finding], [])).toEqual([finding]);
     expect(unallowedFindings([], [allowance])).toEqual([]);
+  });
+});
+
+describe("which checks are pull request gates", () => {
+  it("takes the checks at the pr stage, in order, and none from a project without checks", () => {
+    const checks = checksOf({
+      checks: [
+        "pnpm typecheck",
+        { command: "pnpm test", name: "Tests", kind: "tests", stage: "pr" },
+        { command: "pnpm lint", stage: "turn" },
+        { command: "pnpm audit", kind: "security", stage: "pr" },
+      ],
+    });
+    expect(prGates(checks).map((c) => c.command)).toEqual(["pnpm test", "pnpm audit"]);
+    expect(prGates(checksOf(null))).toEqual([]);
   });
 });
 
