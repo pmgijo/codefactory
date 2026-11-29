@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ProjectCheck } from "./project-config";
+import { MAX_PROJECT_CHECKS, ProjectCheck } from "./project-config";
 
 /** Most automatic rounds a session may keep going for. */
 export const MAX_CHECK_ROUNDS = 10;
@@ -14,6 +14,36 @@ export const CHECK_MESSAGE_LIMIT = 12_000;
 
 /** How many automatic rounds a session keeps going for. */
 export const CheckRounds = z.int().min(1).max(MAX_CHECK_ROUNDS);
+
+/**
+ * How a session's last check run that actually ran ended (§9 Gates). A turn that left the
+ * worktree unchanged runs no checks, so this still says how things stand after it.
+ */
+export const LastCheckRun = z.object({
+  /**
+   * Names of the session's own gates that failed; empty when they passed. Gates that fail on the
+   * default branch too are left out: they aren't the session's to fix.
+   */
+  failing: z.array(z.string()).max(MAX_PROJECT_CHECKS),
+  /** What failed, in a few lines, for the reason of work that stops on it. */
+  detail: z.string().max(1_000).optional(),
+  /**
+   * A fingerprint of the failing gates and their output. The same one twice in a row means a
+   * round changed nothing, which ends the rounds early.
+   */
+  signature: z.string().max(64).optional(),
+  /**
+   * The default branch couldn't be read, so a failure here may not be the session's own
+   * (§10.1, the default-branch guard).
+   */
+  unguarded: z.boolean().optional(),
+  /**
+   * The turn checkpoint the run covered, when every gate of the session's own passed: after a
+   * later turn that changed nothing since, none runs. Absent when it isn't known.
+   */
+  checkpoint: z.int().nonnegative().optional(),
+});
+export type LastCheckRun = z.infer<typeof LastCheckRun>;
 
 /**
  * A session's project checks (§9 Project checks). `commands` are frozen when the session is
@@ -40,6 +70,8 @@ export const SessionChecks = z.object({
    * checks after any turn until the count starts again.
    */
   capReached: z.boolean().optional(),
+  /** How the last run that actually ran ended; absent before the first one. */
+  lastRun: LastCheckRun.optional(),
 });
 export type SessionChecks = z.infer<typeof SessionChecks>;
 
@@ -73,6 +105,13 @@ export const CheckResult = z.object({
   output: z.string().max(CHECK_OUTPUT_LIMIT).optional(),
   /** The output was longer than what is kept. */
   truncated: z.boolean().optional(),
+  /** What the gate is called (`ProjectCheck.name`); absent: its command. */
+  name: z.string().max(80).optional(),
+  /**
+   * It fails on the default branch too (§10.1, the default-branch guard), so it isn't the
+   * session's to fix: it is left out of what the agent is sent and never counts as a failure.
+   */
+  onBase: z.boolean().optional(),
 });
 export type CheckResult = z.infer<typeof CheckResult>;
 
