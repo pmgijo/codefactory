@@ -69,6 +69,11 @@ export function turnGates(checks: readonly ProjectCheck[]): ProjectCheck[] {
   return checks.filter((c) => gateStage(c) === "turn");
 }
 
+/** The checks that run once per head pushed to the pull request, in order. */
+export function prGates(checks: readonly ProjectCheck[]): ProjectCheck[] {
+  return checks.filter((c) => gateStage(c) === "pr");
+}
+
 /** The environment variable that carries a check's base (the branch its work started from). */
 export const CHECK_BASE_ENV = "CODEFACTORY_BASE";
 
