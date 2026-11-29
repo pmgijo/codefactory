@@ -19,18 +19,58 @@ export const CHECK_MAX_TIMEOUT_SEC = 3600;
 /** Most checks a project may define. */
 export const MAX_PROJECT_CHECKS = 20;
 
+/** What a gate checks; it labels the gate and, from a later step, picks the merge check it feeds. */
+export const GateKind = z.enum(["lint", "types", "tests", "security", "quality", "other"]);
+export type GateKind = z.infer<typeof GateKind>;
+
+/**
+ * When a gate runs: `turn`, after a turn that changed the worktree, or `pr`, once per head pushed
+ * to the pull request. A check that sets none is a `turn` gate (`gateStage`).
+ */
+export const GateStage = z.enum(["turn", "pr"]);
+export type GateStage = z.infer<typeof GateStage>;
+
 /**
  * One of a project's checks (§9 Project checks): a command such as `pnpm typecheck` or
  * `pnpm test` that passes when it exits 0. CodeFactory runs it in a session's working directory
- * after each turn when the session keeps going until checks pass.
+ * after each turn when the session keeps going until checks pass. `name`, `kind`, `stage` and
+ * `ciCheck` make it a gate (§9 Gates); a check that sets none behaves as it always did.
  */
 export const ProjectCheck = z.object({
   /** Shell command, run in the session's working directory. */
   command: z.string().trim().min(1).max(2000),
   /** Kill the command after this many seconds. Default `CHECK_DEFAULT_TIMEOUT_SEC`. */
   timeoutSec: z.int().min(1).max(CHECK_MAX_TIMEOUT_SEC).optional(),
+  /** What views call it; the command when absent (`gateName`). */
+  name: z.string().trim().min(1).max(80).optional(),
+  kind: GateKind.optional(),
+  stage: GateStage.optional(),
+  /**
+   * The name of the CI check on GitHub that runs the same thing. The default-branch guard
+   * (§10.1) reads that check's result on the default branch's head and runs nothing locally
+   * when it has one.
+   */
+  ciCheck: z.string().trim().min(1).max(200).optional(),
 });
 export type ProjectCheck = z.infer<typeof ProjectCheck>;
+
+/** A check's stage: `turn` unless it says otherwise. */
+export function gateStage(check: Pick<ProjectCheck, "stage">): GateStage {
+  return check.stage ?? "turn";
+}
+
+/** What views call a check: its name, else its command. */
+export function gateName(check: Pick<ProjectCheck, "name" | "command">): string {
+  return check.name ?? check.command;
+}
+
+/** The checks that run after a turn, in order. */
+export function turnGates(checks: readonly ProjectCheck[]): ProjectCheck[] {
+  return checks.filter((c) => gateStage(c) === "turn");
+}
+
+/** The environment variable that carries a check's base (the branch its work started from). */
+export const CHECK_BASE_ENV = "CODEFACTORY_BASE";
 
 /**
  * `.codefactory/project.json` at a repository root (§9). Read by the runner after a worktree

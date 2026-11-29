@@ -297,6 +297,11 @@ export const RunnerCommand = z.discriminatedUnion("name", [
      * environment sets is kept. Default true; false (`Project.agentCiEnv` off) adds nothing.
      */
     ciEnv: z.boolean().optional(),
+    /**
+     * More variables for its environment (`CODEFACTORY_BASE`, §9 Gates). A runner from before
+     * this field drops it and runs the check without them.
+     */
+    env: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/), z.string().max(2000)).optional(),
   }),
   /** Kill the session's running check, if any (`cancelled` says whether one ran). */
   z.object({ name: z.literal("check.cancel"), sessionId: Id }),

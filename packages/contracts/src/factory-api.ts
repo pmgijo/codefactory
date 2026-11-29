@@ -494,12 +494,21 @@ export const FactoryDrain = z.object({
 });
 export type FactoryDrain = z.infer<typeof FactoryDrain>;
 
+/** Unguarded stops in a row at which a project starts no new builds (`FactoryLoop.guardStops`). */
+export const GUARD_BREAKER_STOPS = 2;
+
 /** The persisted loop of one project; resumable after a restart. */
 export const FactoryLoop = z.object({
   projectId: Id,
   state: FactoryLoopState,
   pausedReason: z.string().nullable(),
   consecutiveFailures: z.int().nonnegative(),
+  /**
+   * Items in a row that stopped at the gates' round cap while the default-branch guard couldn't
+   * run (§10.1). At `GUARD_BREAKER_STOPS` the project starts no new builds until the guard works
+   * again or a person clears its inbox item.
+   */
+  guardStops: z.int().nonnegative().default(0),
   /** Local day (`YYYY-MM-DD`) the counters below belong to. */
   day: z.string(),
   mergesToday: z.int().nonnegative(),

@@ -35,6 +35,13 @@ export const InboxItemKind = z.enum([
    * Dismissed: still held, and not asked again.
    */
   "setup_change",
+  /**
+   * The default-branch guard of a project's gates (§10.1): a gate that fails on the default
+   * branch itself, or a guard that can't run (setup failed, the runner away, setup not yet
+   * reviewed). One item per project and case. Resolved by the factory once it no longer holds;
+   * dismissing the "can't run" item lets the project's builds start again.
+   */
+  "gate_guard",
 ]);
 export type InboxItemKind = z.infer<typeof InboxItemKind>;
 
