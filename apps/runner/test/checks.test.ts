@@ -20,6 +20,15 @@ describe("check.run", () => {
     expect(result.output.trim()).toBe("true");
   });
 
+  it("gives a check the variables the server sends for it", async () => {
+    const result = await checks.run({
+      ...base,
+      command: node("console.log(process.env.CODEFACTORY_BASE + ' ' + process.env.CI)"),
+      env: { CODEFACTORY_BASE: "main" },
+    });
+    expect(result.output.trim()).toBe("main true");
+  });
+
   it("reports a failing check with the end of its output", async () => {
     const result = await checks.run({
       ...base,
