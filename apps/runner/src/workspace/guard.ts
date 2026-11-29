@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { RunnerCommandOf, RunnerCommandResult } from "@codefactory/contracts";
 import { CommandError } from "../errors";
 import { topLevel } from "../git/checkpoints";
-import { git, gitOk, gitText } from "../git/exec";
+import { git, gitOk, gitText, splitNul } from "../git/exec";
 import { endProcessesInside } from "../process/worktree-processes";
 import type { CheckRunner } from "./checks";
 import { readProjectConfig } from "./project-config";
@@ -17,14 +17,15 @@ import type { WorkspaceContext } from "./worktree";
  * The default-branch guard's worktree (§10.1): one per project, detached at the default branch's
  * head, where a gate is run to see whether it fails there too. It holds no work and is never the
  * project's own checkout. A new head moves it in place, so a large repository is checked out
- * once; setup runs again only when what it depends on changed.
+ * once; setup runs again only when its commands changed, or a lockfile changed anywhere in the
+ * tree since the head setup last ran through at.
  */
 
 /** The folder's name under `<home>/wt/<project>/`. */
 export const GUARD_DIR = "guard";
 
-/** Files whose change means dependencies must be installed again. */
-const LOCKFILES = [
+/** File names whose change, anywhere in the tree, means dependencies must be installed again. */
+const LOCKFILES = new Set([
   "pnpm-lock.yaml",
   "package-lock.json",
   "npm-shrinkwrap.json",
@@ -38,7 +39,7 @@ const LOCKFILES = [
   "Pipfile.lock",
   "Gemfile.lock",
   "composer.lock",
-];
+]);
 
 export function guardPath(home: string, projectSlug: string): string {
   return resolve(join(home, "wt", projectSlug, GUARD_DIR));
@@ -59,20 +60,48 @@ async function branchHead(repo: string, branch: string): Promise<string> {
   });
 }
 
-/**
- * What setup depends on at `head`: the setup commands and the root lockfiles' contents (their
- * blob ids). The same key as last time means setup has nothing new to do.
- */
-async function setupKey(repo: string, head: string, commands: readonly string[]): Promise<string> {
-  const locks = await gitText(repo, ["ls-tree", head, "--", ...LOCKFILES]).catch(() => "");
-  const hash = createHash("sha256");
-  return hash.update(JSON.stringify(commands)).update("\0").update(locks).digest("hex");
+/** The last setup that ran through in the worktree: the head it ran at, and which commands. */
+interface SetupRecord {
+  head: string;
+  /** A fingerprint of the setup commands. */
+  commands: string;
 }
 
-/** Where the key of the last setup that ran through is kept: in the worktree's own git folder. */
-function keyFile(cwd: string): Promise<string> {
+function commandsKey(commands: readonly string[]): string {
+  return createHash("sha256").update(JSON.stringify(commands)).digest("hex");
+}
+
+/** Where the record is kept: in the worktree's own git folder, never among its files. */
+function recordFile(cwd: string): Promise<string> {
   const args = ["rev-parse", "--path-format=absolute", "--git-path", "codefactory-guard-setup"];
   return gitText(cwd, args);
+}
+
+async function readRecord(file: string): Promise<SetupRecord | null> {
+  try {
+    const parsed = JSON.parse(await readFile(file, "utf8")) as Partial<SetupRecord>;
+    return typeof parsed.head === "string" && typeof parsed.commands === "string"
+      ? { head: parsed.head, commands: parsed.commands }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a lockfile differs between two commits, at any depth of the tree (a monorepo keeps
+ * them in its packages). When git can't say (the older commit is gone), it counts as changed.
+ */
+export async function lockfileChanged(repo: string, from: string, to: string): Promise<boolean> {
+  if (from === to) return false;
+  try {
+    // Both sides of a rename are listed, so a lockfile that moved counts too.
+    const args = ["diff", "--name-only", "--no-renames", "-z", from, to];
+    const { stdout } = await git(repo, args, { timeoutMs: 120_000 });
+    return splitNul(stdout).some((path) => LOCKFILES.has(basename(path)));
+  } catch {
+    return true;
+  }
 }
 
 function seen(commands: readonly string[], seenSetups: readonly string[][] | undefined): boolean {
@@ -124,10 +153,13 @@ export async function prepareGuard(
   const commands = config?.setup ?? [];
   if (commands.length === 0) return { cwd: path, head, created };
   if (!seen(commands, cmd.seenSetups)) return { cwd: path, head, created, heldSetup: { commands } };
-  const key = await setupKey(repo, head, commands);
-  const file = await keyFile(path);
-  const last = await readFile(file, "utf8").catch(() => "");
-  if (!created && last.trim() === key) return { cwd: path, head, created };
+  // Setup is due in a new worktree, when its commands changed, and when a lockfile changed
+  // anywhere in the tree since the head it last ran through at.
+  const file = await recordFile(path);
+  const last = created ? null : await readRecord(file);
+  const key = commandsKey(commands);
+  const due = !last || last.commands !== key || (await lockfileChanged(repo, last.head, head));
+  if (!due) return { cwd: path, head, created };
   const setup = await runSetup({
     sessionId: `guard:${cmd.projectSlug}`,
     cwd: path,
@@ -137,6 +169,9 @@ export async function prepareGuard(
     emit: () => undefined,
   });
   // Only a setup that ran through counts as done; a failed one runs again next time.
-  if (setup.every((s) => s.ok)) await writeFile(file, key);
+  if (setup.every((s) => s.ok)) {
+    const record: SetupRecord = { head, commands: key };
+    await writeFile(file, JSON.stringify(record));
+  }
   return { cwd: path, head, created, setup };
 }

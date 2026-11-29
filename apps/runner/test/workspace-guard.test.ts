@@ -103,6 +103,27 @@ describe("the default-branch guard's worktree", () => {
     expect(p.setupRuns(first.cwd)).toBe(3);
   });
 
+  it("runs setup again when a lockfile changes anywhere in the tree", async () => {
+    const p = project();
+    const first = await p.guard();
+    expect(p.setupRuns(first.cwd)).toBe(1);
+    // A package of a monorepo gets its own lockfile: dependencies changed.
+    p.commit("packages/web/pnpm-lock.yaml", "lock: 1\n", "Add the web package");
+    expect((await p.guard()).setup?.map((s) => s.ok)).toEqual([true]);
+    expect(p.setupRuns(first.cwd)).toBe(2);
+    // Other files beside it, or files merely named like one, change nothing for setup.
+    p.commit("packages/web/src/index.ts", "export {};\n", "Add code");
+    p.commit("docs/pnpm-lock.yaml.md", "notes\n", "Add notes");
+    expect((await p.guard()).setup).toBeUndefined();
+    // Several heads later, one of them having touched a nested lockfile: seen from the head
+    // setup last finished at, however many commits ago.
+    p.commit("services/api/Cargo.lock", "# lock\n", "Add the api service");
+    p.commit("README.md", "# demo 2\n", "Docs");
+    expect((await p.guard()).setup?.map((s) => s.ok)).toEqual([true]);
+    expect(p.setupRuns(first.cwd)).toBe(3);
+    expect((await p.guard()).setup).toBeUndefined();
+  });
+
   it("holds setup no person has seen, and runs a failed setup again next time", async () => {
     const p = project();
     const held = await p.guard([["pnpm install"]]);
