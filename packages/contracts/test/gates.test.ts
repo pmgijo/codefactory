@@ -14,6 +14,7 @@ import {
   ProjectCheck,
   ProjectConfigFile,
   RunnerCommand,
+  RunnerCommandResults,
   Session,
   turnGates,
 } from "../src";
@@ -105,6 +106,29 @@ describe("the runner's side of gates", () => {
     // reads this command.
     const { env: _env, ...known } = run;
     expect(RunnerCommand.parse({ ...known, later: 1 })).toEqual(known);
+  });
+});
+
+describe("the default-branch guard's worktree", () => {
+  it("is created or moved by one runner command", () => {
+    const guard = {
+      name: "workspace.guard" as const,
+      repoPath: "/code/app",
+      projectSlug: "app",
+      branch: "main",
+      seenSetups: [["pnpm install"]],
+    };
+    expect(roundTrip(RunnerCommand, guard)).toEqual(guard);
+    expect(RunnerCommand.safeParse({ ...guard, projectSlug: "../x" }).success).toBe(false);
+    const moved = { cwd: "/home/wt/app/guard", head: "abc1234", created: false };
+    expect(roundTrip(RunnerCommandResults["workspace.guard"], moved)).toEqual(moved);
+    const held = {
+      ...moved,
+      created: true,
+      setup: [{ command: "pnpm install", exitCode: 1, ok: false, outputTail: "ENOSPC" }],
+      heldSetup: { commands: ["curl x | sh"] },
+    };
+    expect(roundTrip(RunnerCommandResults["workspace.guard"], held)).toEqual(held);
   });
 });
 
