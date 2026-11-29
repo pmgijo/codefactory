@@ -339,6 +339,17 @@ export const RunnerCommand = z.discriminatedUnion("name", [
     ref: z.string().min(1).max(250),
     /** `git fetch origin` first (when an `origin` remote exists), so `ref` is current. */
     fetch: z.boolean().optional(),
+    /**
+     * The branch the worktree must be on afterwards (a pull request's head branch, for an agent
+     * that pushes from it). A worktree on another branch, or detached, is switched to it at
+     * `ref`. Absent: the branch checked out stays, and moves to `ref`.
+     */
+    branch: z.string().min(1).max(250).optional(),
+    /**
+     * Do nothing, and take no checkpoint, when the worktree is already at `ref` (on `branch`,
+     * when given) with no uncommitted changes. Absent: it is always checkpointed and reset.
+     */
+    whenNeeded: z.boolean().optional(),
   }),
   /** Kill the session's running check, if any (`cancelled` says whether one ran). */
   z.object({ name: z.literal("check.cancel"), sessionId: Id }),
@@ -543,8 +554,13 @@ export const RunnerCommandResults = {
   "workspace.reset": z.object({
     /** The commit the worktree is at now. */
     head: z.string(),
-    /** The checkpoint taken before the reset: what was there, to get back with a restore. */
-    checkpoint: z.object({ index: CheckpointIndex, ref: z.string(), commit: z.string() }),
+    /**
+     * The checkpoint taken before the reset: what was there, to get back with a restore. Absent
+     * only when `whenNeeded` found nothing to reset.
+     */
+    checkpoint: z
+      .object({ index: CheckpointIndex, ref: z.string(), commit: z.string() })
+      .optional(),
     /** Whether there was anything to reset: uncommitted changes, or another commit. */
     changed: z.boolean(),
   }),

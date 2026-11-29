@@ -144,6 +144,12 @@ describe("resetting a work's worktree", () => {
     expect(roundTrip(RunnerCommand, reset)).toEqual(reset);
     const { fetch: _fetch, ...plain } = reset;
     expect(roundTrip(RunnerCommand, plain)).toEqual(plain);
+    // For an agent that takes the worktree over: onto its branch, and only when there is need.
+    const takeOver = { ...reset, branch: "codefactory/pr-7", whenNeeded: true };
+    expect(roundTrip(RunnerCommand, takeOver)).toEqual(takeOver);
+    expect(RunnerCommand.safeParse({ ...reset, branch: "" }).success).toBe(false);
+    const untouched = { head: "abc1234", changed: false };
+    expect(roundTrip(RunnerCommandResults["workspace.reset"], untouched)).toEqual(untouched);
     for (const bad of [{ cwd: "" }, { ref: "" }, { sessionId: "" }])
       expect(RunnerCommand.safeParse({ ...reset, ...bad }).success).toBe(false);
     const done = {

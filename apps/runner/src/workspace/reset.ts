@@ -57,8 +57,14 @@ export async function resetWorkspace(
     .catch(() => "");
   if (!target) throw new CommandError("not_found", `Commit ${cmd.ref} not found`);
 
-  const before = await gitText(cwd, ["rev-parse", "HEAD"]);
+  const before = (await gitText(cwd, ["rev-parse", "HEAD"])).trim();
   const dirty = (await gitText(cwd, ["status", "--porcelain"])).trim() !== "";
+  // "HEAD" when detached, which is no branch an agent could push from.
+  const current = (await gitText(cwd, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
+  const offBranch = cmd.branch !== undefined && current !== cmd.branch;
+  const changed = dirty || before !== target || offBranch;
+  // Already where it should be: nothing to keep and nothing to move.
+  if (cmd.whenNeeded && !changed) return { head: before, changed: false };
   // What is there now, uncommitted and untracked files included, kept under the session's
   // checkpoints. A reset that can't take it doesn't run.
   const index = await nextCheckpointIndex(cwd, cmd.sessionId);
@@ -71,14 +77,20 @@ export async function resetWorkspace(
     commit: cp.commit,
   });
 
-  // The branch stays checked out and moves to the commit; a detached worktree stays detached.
-  await git(cwd, ["reset", "--hard", target], LONG);
+  if (offBranch && cmd.branch) {
+    // Onto the branch asked for, at the commit. Git refuses a branch another worktree has
+    // checked out, and nothing is moved then.
+    await git(cwd, ["checkout", "--force", "-B", cmd.branch, target], LONG);
+  } else {
+    // The branch stays checked out and moves to the commit; a detached worktree stays detached.
+    await git(cwd, ["reset", "--hard", target], LONG);
+  }
   // Untracked files and folders go; ignored ones (no `-x`) stay.
   await git(cwd, ["clean", "-fd"], LONG);
   const head = await gitText(cwd, ["rev-parse", "HEAD"]);
   return {
     head: head.trim(),
     checkpoint: { index: cp.index, ref: cp.ref, commit: cp.commit },
-    changed: dirty || before.trim() !== target,
+    changed,
   };
 }
