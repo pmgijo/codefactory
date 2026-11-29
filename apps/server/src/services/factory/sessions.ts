@@ -281,6 +281,9 @@ export class FactorySessions {
       workKey: item.workKey,
       title: item.title.slice(0, 200),
       issue: item.issue ?? undefined,
+      // The project's turn gates run after each turn that changes code (§10.1 Turn gates for
+      // builders). Ignored in a project without checks.
+      untilChecksPass: true,
       input: brief(builderPrompt(item, vision, lessons)),
     });
   }
