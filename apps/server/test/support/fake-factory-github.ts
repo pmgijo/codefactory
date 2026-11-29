@@ -6,6 +6,7 @@ import type {
   GithubIssue,
 } from "@codefactory/contracts";
 import { ServiceError } from "../../src/services/errors";
+import type { PatchedFile } from "../../src/services/factory/diff-key";
 import type {
   Commenter,
   CommitChecks,
@@ -15,6 +16,7 @@ import type {
   MainSince,
   PrEvidence,
 } from "../../src/services/factory/github-port";
+import type { PatchSet } from "../../src/services/factory/github-port-prs";
 
 /** Main's head before anything merged. */
 const MAIN_START = "main0000000";
@@ -401,6 +403,30 @@ export class FakeFactoryGithub implements FactoryGithub {
       mergeState: waits > 0 ? "unknown" : mergeState,
       mergeable: waits > 0 ? "unknown" : pr.mergeable,
     };
+  }
+
+  /**
+   * The patches of a PR's files, by PR number, as a test scripts them. A PR without any reports
+   * each of its files as modified with nothing added, so the diff rules find nothing.
+   */
+  patches = new Map<number, PatchedFile[]>();
+  /** What a merge commit changed, by its sha (for reverts); none scripted: unknown. */
+  mergeChanges = new Map<string, PatchedFile[]>();
+  /** `prPatches` reads, by head sha, in order. */
+  patchReads: string[] = [];
+
+  async prPatches(_projectId: string, number: number, headSha: string): Promise<PatchSet | null> {
+    const pr = this.prs.get(number);
+    if (!pr) return null;
+    this.patchReads.push(headSha);
+    const files =
+      this.patches.get(number) ?? pr.files.map((path) => ({ path, status: "modified", patch: "" }));
+    return { files: files.map((f) => ({ ...f })), complete: true };
+  }
+
+  async mergePatches(_projectId: string, mergeSha: string): Promise<PatchSet | null> {
+    const files = this.mergeChanges.get(mergeSha);
+    return files ? { files: files.map((f) => ({ ...f })), complete: true } : null;
   }
 
   async evidence(_projectId: string, prNumber: number): Promise<PrEvidence> {

@@ -13,6 +13,7 @@ import { EVIDENCE_HEADING } from "../github/evidence";
 import type { GithubService } from "../github/github-service";
 import { authorAssociation } from "../github/graphql";
 import * as commentOps from "./github-port-comments";
+import type { PatchSet } from "./github-port-prs";
 import * as prOps from "./github-port-prs";
 import * as revertOps from "./github-port-revert";
 
@@ -140,6 +141,17 @@ export interface FactoryGithub {
   /** The PR a session opened (or whose head is its branch), if known. */
   prForSession(projectId: string, sessionId: string, branch: string | null): GitHubPrRef | null;
   prDetails(projectId: string, number: number): Promise<FactoryPr>;
+  /**
+   * What the PR at `headSha` itself changes, file by file with patches, for the diff rules
+   * (`diff-rules.ts`): read pinned to that commit, as its fingerprint is. Null when GitHub
+   * doesn't know the commit.
+   */
+  prPatches(projectId: string, number: number, headSha: string): Promise<PatchSet | null>;
+  /**
+   * What a merge commit on the default branch changed (a squash merge: the change it merged),
+   * for telling what a revert of it changes beyond the exact reverse. Null when unknown.
+   */
+  mergePatches(projectId: string, mergeSha: string): Promise<PatchSet | null>;
   /** Screenshots and test output attached to the PR (or its issue) with `attach_evidence`. */
   evidence(projectId: string, prNumber: number, issueNumber: number | null): Promise<PrEvidence>;
   merge(
@@ -209,6 +221,10 @@ export class GithubFactoryPort implements FactoryGithub {
   private login: { value: string | null; at: number } | null = null;
   /** `diffKeyAt`'s fingerprints per head commit. */
   private readonly diffKeys = new Map<string, string | null>();
+  /** The patches behind them, and those of merge commits (`patchesAt`, `commitPatches`). */
+  private readonly patchSets = new Map<string, PatchSet>();
+  /** The base branch each PR was last read with, by PR number. */
+  private readonly bases = new Map<number, string>();
 
   constructor(private readonly github: GithubService) {}
 
@@ -297,8 +313,16 @@ export class GithubFactoryPort implements FactoryGithub {
     const pr = await this.github.getPrDetails(githubPrId(projectId, number));
     // Read pinned to this read's head commit, so it is that head's (`diffKeyAt`).
     const diffKey = pr.headSha
-      ? await prOps.diffKeyAt(this.github, projectId, pr.baseBranch, pr.headSha, this.diffKeys)
+      ? await prOps.diffKeyAt(
+          this.github,
+          projectId,
+          pr.baseBranch,
+          pr.headSha,
+          this.diffKeys,
+          this.patchSets,
+        )
       : null;
+    this.bases.set(number, pr.baseBranch);
     return {
       diffKey,
       ref: { number: pr.number, url: pr.url, state: pr.state, title: pr.title },
@@ -392,6 +416,16 @@ export class GithubFactoryPort implements FactoryGithub {
     if (!sha) return null;
     const { state, failed } = await this.checksFor(projectId, sha);
     return { sha, checks: state, failed };
+  }
+
+  prPatches(projectId: string, number: number, headSha: string): Promise<PatchSet | null> {
+    // The base the PR was last read with; a PR never read here targets the default branch.
+    const base = this.bases.get(number) ?? this.github.githubRepo(projectId).defaultBranch;
+    return prOps.patchesAt(this.github, projectId, base, headSha, this.patchSets);
+  }
+
+  mergePatches(projectId: string, mergeSha: string): Promise<PatchSet | null> {
+    return prOps.commitPatches(this.github, projectId, mergeSha, this.patchSets);
   }
 
   behindBy(projectId: string, _number: number, headSha: string): Promise<number> {
