@@ -84,6 +84,16 @@ Each item gets its own agent session in its own worktree.
 
 Every pull request carries its test results, and screenshots when UI files changed.
 
+### Gates while building
+
+If the project lists `checks` in `.codefactory/project.json`, the builder's **turn gates** run after each of its turns that changed code (never while it is still reproducing or analyzing). See [the reference](reference.md) for how a check becomes a gate.
+
+- **Failures go back to the builder**, up to 3 rounds. While gates run or fail the factory sends the builder nothing else, and it doesn't count as idle.
+- **No pull request on red.** A builder whose gates failed in their last run can't open its pull request until they pass.
+- **Still failing after its rounds**, or after a round that changed nothing: the work stops for **Retry**, with the failing gates as its reason. It counts as a failure, like a failed merge check.
+- **A gate already failing on the default branch isn't the builder's to fix.** CodeFactory checks a failing gate on the default branch too. It uses the CI check the gate names with `ciCheck` when that has a result there. Otherwise it runs the gate in a worktree of its own: one per project, kept at the default branch's head, never your checkout. A gate that fails there is left out of what the builder is sent and fails no work. One inbox item names it.
+- **When the default branch can't be checked** (the project's setup fails there, changed setup commands wait for your review, the runner is away, or the project runs in Docker sandboxes), the inbox says why, and failures go to builders as usual. Work that then stops on its gates stops as a failure outside its code and waits. After **two** such stops in a row no new build starts, so nothing burns tokens on a failure nobody could attribute. Builds start again when the check works, which CodeFactory tries every five minutes, or when you dismiss that inbox item.
+
 ### Review
 
 - **The independent reviewer** is a separate agent session, on a different provider from the builder when one is available (see [Reviewers and providers](#reviewers-and-providers)). It checks the pull request against the issue, the spec and the vision. A docs change that touches only documentation (prose and images) skips it; one that also touches config, manifests, lock files, workflows, tests or code does not.
