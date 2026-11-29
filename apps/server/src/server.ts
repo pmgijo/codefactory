@@ -124,8 +124,8 @@ export interface StartServerOptions {
   imageEngines?: ImageEngineRegistry;
   /** Cloud voice API base URLs (tests). */
   voice?: { elevenLabsBaseUrl?: string; openAiBaseUrl?: string };
-  /** Local Whisper downloads and runtime (tests). */
-  localStt?: ServicesOptions["localStt"];
+  /** Selfvoice files and runtime (tests). */
+  selfvoice?: ServicesOptions["selfvoice"];
   /** Orchestration seams and timings (§8): GitHub/automation ports, wake debounce, ask_pm wait. */
   orchestration?: ServicesOptions["orchestration"];
   /**
@@ -261,7 +261,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     askUserWaitMs: opts.askUserWaitMs,
     imageEngines: opts.imageEngines ?? (builtin ? undefined : new ImageEngineRegistry([])),
     voice: opts.voice,
-    localStt: opts.localStt,
+    selfvoice: opts.selfvoice,
     orchestration: opts.orchestration,
     github: opts.github,
     automations: opts.automations,
@@ -467,7 +467,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.inboxSettler.stop();
       services.updates.stop();
       await searchBackfill.stop();
-      await services.localStt.stop();
+      await services.selfvoice.stop();
       await redetectorStopped;
       stopUpdateEvents();
       stopTerminalEvents();

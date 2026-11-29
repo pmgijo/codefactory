@@ -113,7 +113,7 @@ function markBrowserSttFailed(): void {
 }
 
 export const BROWSER_STT_UNAVAILABLE =
-  "Browser speech recognition isn't available here. Choose Local (Whisper) in Settings > Voice.";
+  "Browser speech recognition isn't available here. Choose Selfvoice in Settings > Voice.";
 
 export function createBrowserStt(): SpeechToText {
   const Ctor = recognitionCtor();

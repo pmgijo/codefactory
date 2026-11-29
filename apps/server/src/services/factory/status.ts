@@ -126,7 +126,6 @@ export async function buildStatus(ctx: FactoryContext, projectId: string): Promi
   return {
     projectId,
     mode: project.autonomyMode,
-    experimental: isFactoryMode(project.autonomyMode),
     loopState: project.killSwitch || globalKill ? "stopped" : loop.state,
     pausedReason: loop.pausedReason,
     killSwitch: project.killSwitch,

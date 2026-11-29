@@ -108,17 +108,16 @@ describe("factory modes and vision", () => {
     await env.factory.putVision(env.project.id, text);
     expect(env.gh.visionCommits).toHaveLength(1);
     const res = await enable("dark_factory");
-    expect(res).toMatchObject({ mode: "dark_factory", experimental: true });
+    expect(res).toMatchObject({ mode: "dark_factory" });
     expect(await env.factory.status(env.project.id)).toMatchObject({
       mode: "dark_factory",
-      experimental: true,
       visionExists: true,
     });
     env.gh.githubProjects.clear();
     expect(fail(() => enable("software_factory"))).toBe("not_a_github_project");
-    expect((await env.factory.setMode(env.project.id, { mode: "assisted" })).experimental).toBe(
-      false,
-    );
+    expect(await env.factory.setMode(env.project.id, { mode: "assisted" })).toMatchObject({
+      mode: "assisted",
+    });
   });
 });
 

@@ -60,7 +60,8 @@ test("archive a session from its right-click menu, find it under archived, unarc
   }, project);
   await page.goto(`${env("CODEFACTORY_E2E_URL")}/projects/${project}`);
 
-  const sidebar = page.locator("aside").first();
+  await page.getByTestId("project-switcher-trigger").click();
+  const sidebar = page.getByTestId("project-switcher");
   const group = sidebar.locator(`[data-project-id="${project}"]`);
   const row = group.locator(`[data-session-id="${started.sessionId}"]`);
   const archivedRow = group.getByRole("link", { name: `${before + 1} archived` });
@@ -91,6 +92,8 @@ test("archive a session from its right-click menu, find it under archived, unarc
 
   await test.step("unarchive brings it back to the sidebar", async () => {
     await page.getByRole("button", { name: `Unarchive ${title}` }).click();
+    // The switcher closed when the page changed; the restored row shows when it opens again.
+    await page.getByTestId("project-switcher-trigger").click();
     await expect(page.getByText("Session restored to the sidebar")).toBeVisible();
     await expect(row).toBeVisible();
     await expect(page.locator("main").getByText(title)).toHaveCount(0);

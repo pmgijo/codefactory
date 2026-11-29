@@ -41,7 +41,7 @@ body:
         - Agent providers (sign-in, models, adapters)
         - Permissions / approvals / Auto
         - Orchestrator / project managers
-        - Software factory / automations
+        - Automated Workflow / automations
         - Workbench (terminal, browser, diff, editor)
         - Git / worktrees
         - GitHub (issues, pull requests, merges)

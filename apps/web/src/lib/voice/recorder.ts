@@ -1,5 +1,5 @@
 /**
- * Microphone recording with `MediaRecorder`, for the local Whisper test in Settings. Dictation
+ * Microphone recording with `MediaRecorder`, for the Selfvoice test in Settings. Dictation
  * itself captures live samples instead (`mic-capture.ts`), to transcribe while the user speaks.
  */
 

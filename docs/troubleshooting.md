@@ -200,7 +200,7 @@ opencode upgrade
 
 ### "The runner exited during start-up" or "did not start within 300 s"
 
-While CodeFactory waits for its runner, the sidebar says **Starting the runner…**. A slow start (security software scanning files, a busy or cold disk) is waited for; CodeFactory only gives up on a runner that hasn't started after five minutes. If the runner process exits during start-up, the error (hover the status in the sidebar, or see the server log) ends with the last lines of `~/.codefactory/logs/runner.log`. A native module that failed to load (`node-pty`) usually means a broken or partial install: run `npm cache clean --force`, then `npx codefactory@latest`. Security software that blocks new processes can also cause it.
+While CodeFactory waits for its runner, the top bar says **Starting the runner…**. A slow start (security software scanning files, a busy or cold disk) is waited for; CodeFactory only gives up on a runner that hasn't started after five minutes. If the runner process exits during start-up, the error (hover the status in the sidebar, or see the server log) ends with the last lines of `~/.codefactory/logs/runner.log`. A native module that failed to load (`node-pty`) usually means a broken or partial install: run `npm cache clean --force`, then `npx codefactory@latest`. Security software that blocks new processes can also cause it.
 
 ### Tests, installs or builds behave differently in agent sessions
 

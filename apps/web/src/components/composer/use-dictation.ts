@@ -55,7 +55,7 @@ export interface Dictation {
 
 /**
  * The dictation engine from Settings: the browser's, or a server engine (cloud or local
- * Whisper) through `/api/stt`.
+ * Selfvoice) through `/api/stt`.
  */
 function useDictationEngine(override?: SpeechToText): SpeechToText {
   const client = useClient();

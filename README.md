@@ -2,7 +2,7 @@
 
 # CodeFactory
 
-**One home for all your coding agents.** Start with a single agent helping you code. Run several at once, across every provider and project. When you're ready, turn your backlog over to a software factory, or let a dark factory find the work and do it on its own.
+**One home for all your coding agents.** Start with a single agent helping you code. Run several at once, across every provider and project. When you're ready, turn your backlog over to a Automated Workflow, or let a dark factory find the work and do it on its own.
 
 [![Website](https://img.shields.io/badge/website-codefactory.app-e8a33d)](https://www.codefactory.app)
 [![npm](https://img.shields.io/npm/v/codefactory?color=e8a33d&label=npm)](https://www.npmjs.com/package/codefactory)
@@ -67,9 +67,9 @@ Run as many sessions as you like, side by side, with different agents on differe
 
 ![Asking the orchestrator what's going on across projects](docs/images/orchestrator.png)
 
-### 3. A software factory
+### 3. A Automated Workflow
 
-Turn on the software factory for a project, and the GitHub issues you file become pull requests. You file an issue, and a team of agents takes it from there:
+Turn on the Automated Workflow for a project, and the GitHub issues you file become pull requests. You file an issue, and a team of agents takes it from there:
 
 - **Bugs** are reproduced with a failing test, fixed, and reviewed.
 - **Features** are planned, built to a spec with tests, and reviewed.
@@ -87,7 +87,7 @@ A dark factory doesn't wait for you to file issues. You write down your vision f
 - **Stay in control.** Set how many agents run at once and a daily budget. Mark the areas agents must never touch. The factory pauses itself after repeated failures, and one click stops everything.
 - **It learns.** Reviewers note the rules of your codebase, so later agents get them right the first time.
 
-Both factory levels are **experimental**. Try them on a test repository first. Read [The software factory and the dark factory](docs/software-factory.md) before you start.
+Start on a test repository, with a budget set. Read [The Automated Workflow and the dark factory](docs/software-factory.md) before you start.
 
 ## Works with the agents you already use
 
@@ -180,7 +180,7 @@ Agents in the middle of a task keep going. Run `codefactory` again and it picks 
 Windows, macOS and Linux.
 
 **Is the dark factory safe to leave running?**
-It's experimental. Start with the software factory on a test repository with auto-merge off. Set a budget, the people you trust and the areas agents must not touch, and keep the stop button in reach. See [The software factory and the dark factory](docs/software-factory.md).
+Start with the Automated Workflow on a test repository with auto-merge off. Set a budget, the people you trust and the areas agents must not touch, and keep the stop button in reach. See [The Automated Workflow and the dark factory](docs/software-factory.md).
 
 ## Documentation
 
@@ -192,10 +192,11 @@ It's experimental. Start with the software factory on a test repository with aut
 | [Workbench](docs/workbench.md) | Changes, comments, undo, forks, hand-offs, files, terminal, browser and search |
 | [GitHub](docs/github.md) | Issues, pull requests, checks, reviews and evidence |
 | [Automations](docs/automations.md) | Background jobs, schedules and writing your own |
-| [The software factory and the dark factory](docs/software-factory.md) | Modes, pipelines, trusted authors, the scout, the vision, limits and the stop button |
+| [The Automated Workflow and the dark factory](docs/software-factory.md) | Modes, pipelines, trusted authors, the scout, the vision, limits and the stop button |
 | [How the factory loop works](docs/factory-loop.md) | What the factory does step by step |
 | [Agent configuration](docs/agent-config.md) | Memory, skills, subagents, MCP servers and hooks |
 | [Voice and images](docs/voice-and-images.md) | Dictation, read-aloud and image generation |
+| [Model gateway](docs/model-gateway.md) | Sending Claude Code and Copilot through a company Portkey gateway |
 | [Usage and costs](docs/usage-and-costs.md) | Reports, budgets and rate limits |
 | [Phones, tablets and network access](docs/remote-access.md) | Using CodeFactory from your phone |
 | [Security](docs/security.md) | The security model in detail |

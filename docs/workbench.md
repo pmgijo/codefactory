@@ -123,7 +123,7 @@ The review's header shows **Review of …** with a link back, and **Details** sh
 
 ## Share a session
 
-Want to show how an agent solved something in an issue, a pull request or a write-up, or keep a record outside CodeFactory? Open the session's **⋯** menu (in the thread header, or on its row in the sidebar) and choose **Copy as Markdown** to put the whole transcript on the clipboard, or **Download as Markdown** to save it as `<title>-<date>.md`. It works for every session, including the project manager, the orchestrator, archived sessions and one that's still working (you get what it has done so far).
+Want to show how an agent solved something in an issue, a pull request or a write-up, or keep a record outside CodeFactory? Open the session's **⋯** menu (in the thread header, or on its row in the project switcher) and choose **Copy as Markdown** to put the whole transcript on the clipboard, or **Download as Markdown** to save it as `<title>-<date>.md`. It works for every session, including the project manager, the orchestrator, archived sessions and one that's still working (you get what it has done so far).
 
 The Markdown holds:
 
@@ -157,9 +157,9 @@ The shell is PowerShell on Windows and your `$SHELL` elsewhere. Set `CODEFACTORY
 
 ## Archiving and worktree cleanup
 
-**Archive** stops the session, hides it from the sidebar and removes its worktree. It's in the session's menu in the sidebar (right-click the row, use the **⋯** button that shows on hover, or press **Shift+F10** or the menu key) and in the **⋯** menu of the thread header. The same menu opens, renames, copies a link to, copies or downloads as Markdown ([Share a session](#share-a-session)), and stops the session. The toast offers **Undo**. If the worktree has uncommitted changes it is kept, and the toast also offers **Remove anyway** (it then says the changes were discarded). If something still has a file in the worktree open (a terminal, a dev server, an editor), nothing is deleted and the toast offers **Try again**; CodeFactory also retries on its own every hour. Archiving a project (**Archive project** in the project's menu in the sidebar) cleans up the worktrees of its sessions in the same way, keeping any with uncommitted changes.
+**Archive** stops the session, hides it from the project switcher and removes its worktree. It's in the session menu in the project switcher (right-click the row, use the **⋯** button that shows on hover, or press **Shift+F10** or the menu key) and in the **⋯** menu of the thread header. The same menu opens, renames, copies a link to, copies or downloads as Markdown ([Share a session](#share-a-session)), and stops the session. The toast offers **Undo**. If the worktree has uncommitted changes it is kept, and the toast also offers **Remove anyway** (it then says the changes were discarded). If something still has a file in the worktree open (a terminal, a dev server, an editor), nothing is deleted and the toast offers **Try again**; CodeFactory also retries on its own every hour. Archiving a project (**Archive project** in the project's menu in the project switcher) cleans up the worktrees of its sessions in the same way, keeping any with uncommitted changes.
 
-Archived sessions live on the project home: an expanded project in the sidebar ends with an **N archived** row that opens the project's sessions on the **Archived** filter, where each one has **Unarchive**. The command palette (**Ctrl K**) still finds archived sessions and labels them **Archived**.
+Archived sessions live on the project home: an expanded project in the project switcher ends with an **N archived** row that opens the project's sessions on the **Archived** filter, where each one has **Unarchive**. The command palette (**Ctrl K**) still finds archived sessions and labels them **Archived**.
 
 CodeFactory also removes worktrees on its own once a session has been inactive for 7 days, unless its pull request is still open or the worktree has uncommitted changes. Change the number of days, or switch this off, in **Settings → General → Worktrees**.
 
@@ -206,7 +206,8 @@ The runner launches one Chromium (your installed **Edge** or **Chrome**; Edge fi
 | Ctrl/Cmd+Shift+L | Toggle light / dark |
 | Ctrl/Cmd+, | Settings |
 | Alt+O / Alt+I | Go to the orchestrator / inbox |
-| Ctrl/Cmd+B | Toggle the sidebar |
+| Ctrl/Cmd+B | Open the project switcher |
+| Alt+N | Next session that needs you |
 | Ctrl/Cmd+\\ | Toggle the right panel |
 | Ctrl/Cmd+J | Toggle the terminal drawer |
 | Alt+1 ... Alt+7 | Right-panel tabs |

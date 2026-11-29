@@ -1,16 +1,20 @@
 import type { Session } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Bot } from "lucide-react";
+import { ArrowUpRight, Bot, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
 import { latestTurns } from "@/components/factory-view/latest-turns";
 import { StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
+import { useStartFresh } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
 import { Transcript } from "@/components/thread/transcript";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranscript } from "@/lib/queries";
 import { activeTurn } from "@/lib/transcript/reducer";
 import { useLayoutStore } from "@/stores/layout";
+
+/** The title of each half of Home ("What's going on", "Chief"): one size for both. */
+export const SECTION_TITLE = "text-xl font-semibold tracking-tight";
 
 /** Turns the dock shows; the full chat has the rest. */
 const LATEST_TURNS = 4;
@@ -60,22 +64,62 @@ function ChiefThread({ session }: { session: Session }) {
 }
 
 /**
+ * "New conversation": archives Chief's current conversation (read-only, kept) and starts a new
+ * one, after a confirmation (the same "Start fresh" as the full chat's menu, §8.1).
+ */
+function NewConversation({ session }: { session: Session }) {
+  const fresh = useStartFresh(session, session.status === "running", { linkEarlier: false });
+  if (!fresh.available) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={fresh.open}
+        disabled={fresh.blocked !== null}
+        title={fresh.blocked ?? "Archive this conversation and begin a new one"}
+        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        data-testid="chief-dock-new-conversation"
+      >
+        <RotateCcw className="size-3" aria-hidden /> New conversation
+      </button>
+      {fresh.dialog}
+    </>
+  );
+}
+
+/**
  * Chief beside Home (§8.1, §13): its latest messages and the session composer, or the start
  * composer while Chief has not started. The whole conversation is one click away.
  */
-export function ChiefDock({ onHide, wide = false }: { onHide: () => void; wide?: boolean }) {
+export function ChiefDock({
+  onHide,
+  wide = false,
+  half = false,
+}: {
+  onHide: () => void;
+  /** Fill the container (the sheet on touch screens). */
+  wide?: boolean;
+  /** Take half of the row beside Home's page, whatever the window's width. */
+  half?: boolean;
+}) {
   const session = useRoleSession("orchestrator", null);
   const width = useLayoutStore((s) => s.chiefWidth);
+  const sized = wide
+    ? "h-full w-full"
+    : half
+      ? "min-w-0 flex-1 basis-0 border-l border-border"
+      : "shrink-0";
   return (
     <aside
       aria-label="Chief"
-      style={wide ? undefined : { width }}
-      className={wide ? "flex h-full w-full flex-col bg-panel" : "flex shrink-0 flex-col bg-panel"}
+      style={wide || half ? undefined : { width }}
+      className={`flex flex-col bg-panel ${sized}`}
       data-testid="home-chief-dock"
     >
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3">
-        <Bot className="size-4 text-primary" aria-hidden />
-        <h2 className="text-[13px] font-medium">Chief</h2>
+      {/* The same top padding as Home's page, so the two titles sit on one line. */}
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 pt-6 pb-3 sm:px-6">
+        <Bot className="size-5 text-primary" aria-hidden />
+        <h2 className={SECTION_TITLE}>Chief</h2>
         <span className="text-2xs text-muted-foreground">
           {session?.status === "running" ? "answering…" : "all projects"}
         </span>
@@ -88,6 +132,7 @@ export function ChiefDock({ onHide, wide = false }: { onHide: () => void; wide?:
             Open full chat <ArrowUpRight className="size-3" aria-hidden />
           </Link>
         )}
+        {session && <NewConversation session={session} />}
         <button
           type="button"
           onClick={onHide}

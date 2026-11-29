@@ -50,7 +50,7 @@ export function ProjectPage({
           {open === "github" ? (
             <ProjectGithub project={project} />
           ) : open === "settings" ? (
-            <div className="max-w-3xl space-y-10">
+            <div className="space-y-10">
               <AutonomyPanel project={project} />
               <ProjectSettings project={project} />
               <ProjectExecution project={project} />

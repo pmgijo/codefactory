@@ -30,6 +30,7 @@ import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
 import { FILE_RESET_NOTICES, reportFileReset } from "./file-reset-notice";
 import { ConfigFiles } from "./files/config-files";
+import { resolveGateway } from "./gateway";
 import { createGitBroker, type GitBroker } from "./git-broker";
 import { GithubService, type GithubServiceDeps } from "./github/github-service";
 import { projectTrustedAuthors } from "./github/review-trust";
@@ -77,7 +78,7 @@ import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/serv
 import { billingFromSetup } from "./usage/billing";
 import { UsageService } from "./usage/usage-service";
 import { ProviderUtilityService, runnerOneShot, type UtilityService } from "./utility";
-import { LocalSttService, type LocalSttServiceDeps } from "./voice/local/local-stt-service";
+import { SelfvoiceService, type SelfvoiceServiceDeps } from "./voice/local/selfvoice-service";
 import { VoiceService } from "./voice/voice-service";
 import { WorkbenchService } from "./workbench/workbench-service";
 import { remoteWorkspaceFs, type WorkspaceFs, workspaceFsFor } from "./workspace-fs/workspace-fs";
@@ -115,10 +116,10 @@ export interface ServicesOptions {
   imageEngines?: ImageEngineRegistry;
   /** Cloud voice API base URLs (tests point them at a local stub). */
   voice?: { elevenLabsBaseUrl?: string; openAiBaseUrl?: string };
-  /** Local Whisper downloads and runtime (tests serve fixtures and inject a fake runtime). */
-  localStt?: Pick<
-    LocalSttServiceDeps,
-    "fetch" | "platform" | "runtimePins" | "models" | "loadRuntime" | "idleUnloadMs"
+  /** Selfvoice files and runtime (tests point at fixtures and inject a fake runtime). */
+  selfvoice?: Pick<
+    SelfvoiceServiceDeps,
+    "voiceDir" | "platform" | "modelBytes" | "loadRuntime" | "idleUnloadMs"
   >;
   /** Orchestration seams and timings (§8): GitHub and automation ports, wake debounce. */
   orchestration?: OrchestrationOptions & { github?: GithubPort; automation?: AutomationPort };
@@ -184,8 +185,8 @@ export interface AppServices {
   images: ImageService;
   /** Optional cloud text to speech and transcription (§11.3). */
   voice: VoiceService;
-  /** Local Whisper: runtime and model downloads, and transcription (§11.3). */
-  localStt: LocalSttService;
+  /** Selfvoice: English dictation with the speech runtime that ships inside CodeFactory (§11.3). */
+  selfvoice: SelfvoiceService;
   /** Update checks and one-click self-update (§16; the desktop app's own updater, §17). */
   updates: Updates;
   setup: SetupService;
@@ -239,6 +240,12 @@ export function createServices(opts: ServicesOptions): AppServices {
     new ProviderUtilityService({
       settings: () => opts.settings.get(),
       oneShot: runnerOneShot(opts.runner),
+      gateway: (providerId) =>
+        resolveGateway(providerId, {
+          settings: () => opts.settings.get().gateway,
+          secrets: opts.secrets,
+          providers: () => opts.runner.providers(),
+        }),
     });
   const projects = new ProjectService({
     db: opts.db,
@@ -290,6 +297,12 @@ export function createServices(opts: ServicesOptions): AppServices {
     git: gitBroker,
     sandboxes,
     tokenSaver: () => opts.settings.get().tokenSaver,
+    gateway: (providerId) =>
+      resolveGateway(providerId, {
+        settings: () => opts.settings.get().gateway,
+        secrets: opts.secrets,
+        providers: () => opts.runner.providers(),
+      }),
     contextNote: (project) => contextNote(project, context.docs(project.id).length),
     log: opts.log,
   });
@@ -382,13 +395,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     onChecked: () => redetectProviders(opts.runner, opts.log),
   });
   const claudeSdk = new ClaudeSdkService({ depsDir: opts.paths.deps, log: opts.log });
-  const localStt = new LocalSttService({
-    runtimeDir: join(opts.paths.deps, "whisper"),
-    modelsDir: join(opts.paths.models, "whisper"),
-    settings: opts.settings,
-    ...opts.localStt,
-    log: opts.log,
-  });
+  const selfvoice = new SelfvoiceService({ ...opts.selfvoice, log: opts.log });
   const automations = new AutomationService({
     db: opts.db,
     store: opts.store,
@@ -567,10 +574,10 @@ export function createServices(opts: ServicesOptions): AppServices {
     voice: new VoiceService({
       secrets: opts.secrets,
       settings: opts.settings,
-      local: localStt,
+      local: selfvoice,
       ...opts.voice,
     }),
-    localStt,
+    selfvoice,
     setup,
     claudeSdk,
     usage,

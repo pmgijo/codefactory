@@ -55,7 +55,8 @@ test("pin a project, reorder by drag, and keep the order after a reload", async 
   const gamma = await addProject(page, "order-gamma");
   await page.goto(new URL("/", env("CODEFACTORY_E2E_URL")).href);
 
-  const sidebar = page.locator("aside").first();
+  await page.getByTestId("project-switcher-trigger").click();
+  const sidebar = page.getByTestId("project-switcher");
   const projects = sidebar.getByRole("region", { name: "Projects", exact: true });
   const pinned = sidebar.getByRole("region", { name: "Pinned projects" });
   const head = (id: string) => sidebar.locator(`[data-project-id="${id}"] > div`).first();
@@ -82,14 +83,20 @@ test("pin a project, reorder by drag, and keep the order after a reload", async 
 
   await test.step("a click still expands a project after dragging", async () => {
     const toggle = head(beta).getByRole("button", { name: "order-beta", exact: true });
+    // Choosing a project opens its home and closes the switcher; it opens again expanded.
     await toggle.click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${beta}$`));
+    await page.getByTestId("project-switcher-trigger").click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // On its own home, a second click only collapses it and the switcher stays.
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Escape");
   });
 
   await test.step("the order and the pin survive a reload", async () => {
     await page.reload();
+    await page.getByTestId("project-switcher-trigger").click();
     await expect(pinned).toBeVisible();
     await expect.poll(() => ours(pinned)).toEqual([gamma]);
     await expect.poll(() => ours(projects)).toEqual([beta, alpha]);

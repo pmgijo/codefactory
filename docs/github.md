@@ -56,7 +56,7 @@ When a session's PR is merged, CodeFactory:
 1. stops the session's provider if it's idle and marks the session **completed**;
 2. comments "Resolved by #N" on the linked issues.
 
-In **Manual** and **Assisted** projects, nothing is ever merged without you. Automatic merges only happen in the experimental [factory modes](software-factory.md) with auto-merge turned on, only for work from trusted authors, and only after every merge check passes.
+In **Manual** and **Assisted** projects, nothing is ever merged without you. Automatic merges only happen in the [factory modes](software-factory.md) with auto-merge turned on, only for work from trusted authors, and only after every merge check passes.
 
 ### Feedback on your sessions' pull requests
 

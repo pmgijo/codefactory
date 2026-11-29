@@ -5,9 +5,9 @@ import {
   createBrowserStt,
   resetBrowserSttAvailability,
 } from "@/lib/voice/engines";
-import { decodedToWhisperWav, downmix, encodeWav16, resample } from "@/lib/voice/wav";
+import { decodedToSelfvoiceWav, downmix, encodeWav16, resample } from "@/lib/voice/wav";
 
-describe("WAV conversion for local Whisper", () => {
+describe("WAV conversion for Selfvoice", () => {
   it("downmixes channels by averaging", () => {
     const out = downmix([new Float32Array([1, 0.5, -1]), new Float32Array([0, 0.5, 1])]);
     expect([...out]).toEqual([0.5, 0.5, 0]);
@@ -51,7 +51,7 @@ describe("WAV conversion for local Whisper", () => {
     const seconds = 125;
     const left = new Float32Array(48_000 * seconds).fill(0.5);
     const right = new Float32Array(48_000 * seconds).fill(-0.5);
-    const blob = decodedToWhisperWav({
+    const blob = decodedToSelfvoiceWav({
       sampleRate: 48_000,
       numberOfChannels: 2,
       getChannelData: (i) => (i === 0 ? left : right),

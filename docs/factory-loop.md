@@ -1,6 +1,6 @@
 # How the factory loop works
 
-What the software factory and the dark factory do between the events you see: when work starts, how pull requests merge, what "Loop building" means, and what still comes to you. Every number here is the default; most can be changed in the factory **Settings**. For the full reference (every setting, merge check and API route) see [The software factory and the dark factory](software-factory.md).
+What the Automated Workflow and the dark factory do between the events you see: when work starts, how pull requests merge, what "Loop building" means, and what still comes to you. Every number here is the default; most can be changed in the factory **Settings**. For the full reference (every setting, merge check and API route) see [The Automated Workflow and the dark factory](software-factory.md).
 
 ```text
  Issue: yours, a trusted author's
@@ -93,7 +93,7 @@ Every pull request carries its test results, and screenshots when UI files chang
 - **An approval covers one head commit.** The reviewer approves the commit it was asked to review, and only that commit merges on the approval. If new commits land on the pull request after it (from the builder, a conflict resolution or anyone else), the review check goes back to waiting and the reviewer reviews only what changed since the approved commit. The item says why: "New commits since the approval (abc1234 → def5678): re-review running". Merging the default branch in, or a rebase that brings only its commits in, leaves the pull request's own changes as they were, so the approval stands.
 - **Blocking findings and follow-ups.** A security concern the reviewer lists **blocks** the merge, so an approval can't list one: the reviewer asks for changes, or, when it can wait, makes it a **follow-up**. Follow-ups (up to 5 per review, each a title with an optional severity and area) never hold up the merge and never send the work back to the builder. Once the pull request merges:
   - **Dark factory:** low and medium follow-ups are **held for the scout** instead of filed. In its next round the scout weighs them with its area reviewers' findings, by severity and value against the vision, and files at most **Issues per round** in total, so follow-ups never grow the work faster than the scout's limit. A follow-up with `high` severity or in the `security` area is filed at once as an issue (labelled `codefactory-factory` and `codefactory-follow-up`, linked to the pull request) and doesn't count toward the round's limit. With scheduled scout rounds off (**Review when fewer than** 0) every follow-up is filed at once.
-  - **Software factory:** they're listed on the item page under **Follow-ups**, each with a **File issue** button.
+  - **Automated Workflow:** they're listed on the item page under **Follow-ups**, each with a **File issue** button.
 
   A follow-up whose title matches an open issue is linked to that issue instead of filed again, and none is filed twice. See [Dark factory](#dark-factory) for how the held list is kept short.
 
@@ -262,14 +262,14 @@ Your **inbox** also gets: specs to approve, pull requests ready for you, escalat
 
 ## The two modes, side by side
 
-| | Software factory | Dark factory |
+| | Automated Workflow | Dark factory |
 |---|---|---|
 | **Work comes from** | Issues by you and trusted authors | The same, plus the **scout** |
 | **Who merges** | You, unless auto-merge is on | The same |
 | **The PM** | Keeps up, asks you when unsure | Decides alone, records why |
 | **Agents' questions** | Reach you | Answered at once |
 
-### Software factory
+### Automated Workflow
 
 You stay in the loop: work comes from issues you (and the people you trust) file, and with auto-merge off you merge every pull request. The PM hears about work that's ready, escalated or stuck. It retries stopped work, splits a change that's too large or allows it, and asks you when it's unsure. It lets in an untrusted author's issue only when you ask it to.
 

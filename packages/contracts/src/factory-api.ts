@@ -34,7 +34,7 @@ import {
 /**
  * The factory loop of software-factory and dark-factory projects (§10.1): work items, merge
  * checks, the reviewer's verdict, the loop record, the vision and the HTTP shapes of
- * `/api/.../factory`. Both modes are experimental. The pipelines themselves are in
+ * `/api/.../factory`. The pipelines themselves are in
  * `factory-pipeline.ts`.
  */
 
@@ -677,8 +677,6 @@ export const SetAutonomyModeResponse = z.object({
   projectId: Id,
   mode: AutonomyMode,
   limits: FactoryLimits,
-  /** The software and dark factory are experimental. */
-  experimental: z.boolean(),
 });
 export type SetAutonomyModeResponse = z.infer<typeof SetAutonomyModeResponse>;
 
@@ -895,7 +893,6 @@ export type FactoryWip = z.infer<typeof FactoryWip>;
 export const FactoryStatus = z.object({
   projectId: Id,
   mode: AutonomyMode,
-  experimental: z.boolean(),
   loopState: FactoryLoopState,
   pausedReason: z.string().nullable(),
   /** The project's switch; `globalKillSwitch` stops every project. */

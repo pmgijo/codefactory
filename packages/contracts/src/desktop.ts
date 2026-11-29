@@ -298,6 +298,7 @@ export const NATIVE_BROWSER_APP_SHORTCUTS = [
   "mod+,",
   "alt+o",
   "alt+i",
+  "alt+n",
   "mod+b",
   "mod+\\",
   "mod+j",

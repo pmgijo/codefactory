@@ -19,10 +19,10 @@ interface TestResult {
 const seconds = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
 
 /**
- * Try local Whisper (§11.3): records five seconds from the microphone, transcribes it on
- * the server with the chosen model and shows the text and how long it took.
+ * Try Selfvoice (§11.3): records five seconds from the microphone, transcribes it on
+ * the server and shows the text and how long it took.
  */
-export function WhisperTest({
+export function SelfvoiceTest({
   disabled,
   language,
   className,
@@ -66,7 +66,7 @@ export function WhisperTest({
   };
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", className)} data-testid="whisper-test">
+    <div className={cn("flex min-w-0 flex-col gap-2", className)} data-testid="selfvoice-test">
       <div className="flex items-center gap-2">
         <Button
           size="sm"

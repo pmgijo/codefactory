@@ -10,7 +10,7 @@ import { useClient } from "@/lib/api";
 import { factoryKeys, useFactoryStatus } from "@/lib/factory";
 import { ago, compact, usd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AutonomyDialog, ExperimentalBadge } from "./autonomy-dialog";
+import { AutonomyDialog } from "./autonomy-dialog";
 import { DrainChip } from "./drain-chip";
 import { FactoryRunButtons, OpenFactoryViewButton } from "./factory-actions";
 import { ChecksColumn, IgnoredColumn, RecentColumn } from "./factory-columns";
@@ -73,7 +73,7 @@ function LoopState({ state, stopped }: { state: keyof typeof LOOP_LABEL; stopped
 }
 
 /**
- * The software / dark factory panel (§10.1, experimental): the live pipeline diagram, the
+ * The software / dark factory panel (§10.1): the live pipeline diagram, the
  * agent pool and budget, merge checks, recent results and the issues ignored for their author.
  */
 export function FactoryPanel({ project }: { project: Project }) {
@@ -125,7 +125,6 @@ export function FactoryPanel({ project }: { project: Project }) {
         <div>
           <div className="flex items-center gap-2 text-[14px] font-medium">
             {MODE_LABEL[f.mode]}
-            {f.experimental && <ExperimentalBadge />}
           </div>
           <div className="text-2xs text-muted-foreground">
             {f.mode === "dark_factory"

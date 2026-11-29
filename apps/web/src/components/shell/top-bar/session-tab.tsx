@@ -1,0 +1,63 @@
+import { Link } from "@tanstack/react-router";
+import { X } from "lucide-react";
+import { StatusDot } from "@/components/common/status-dot";
+import type { StripTab } from "@/lib/session-tabs";
+import { cn } from "@/lib/utils";
+
+/**
+ * One tab of the session strip. A tab that waits on you has no close button: it stays until
+ * the session is answered, so nothing that needs you can be hidden.
+ */
+export function SessionTab({
+  tab,
+  active,
+  projectName,
+  onClose,
+}: {
+  tab: StripTab;
+  active: boolean;
+  projectName: string;
+  onClose: () => void;
+}) {
+  const { session, waiting } = tab;
+  const title = session.title ?? session.purpose;
+  return (
+    <div
+      data-session-id={session.id}
+      data-waiting={waiting || undefined}
+      className={cn(
+        "group/tab relative flex h-8 min-w-0 max-w-[15rem] shrink-0 items-center rounded-t-lg border border-b-0 border-transparent text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-foreground",
+        active && "-mb-px h-[33px] border-border bg-background font-medium text-foreground",
+      )}
+    >
+      <Link
+        to="/sessions/$sessionId"
+        params={{ sessionId: session.id }}
+        title={`${title} · ${projectName}`}
+        aria-current={active ? "page" : undefined}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-t-lg py-1 pr-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:py-2"
+      >
+        <StatusDot status={session.status} />
+        <span className="truncate">{title}</span>
+        <span className="hidden shrink-0 text-3xs font-normal text-muted-foreground lg:inline">
+          {projectName}
+        </span>
+      </Link>
+      {waiting ? (
+        <span className="w-2 shrink-0" />
+      ) : (
+        <button
+          type="button"
+          aria-label={`Close ${title}`}
+          onClick={onClose}
+          className={cn(
+            "mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm opacity-0 outline-none hover:bg-sidebar-border focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/tab:opacity-60 group-hover/tab:hover:opacity-100 pointer-coarse:size-8 pointer-coarse:opacity-60",
+            active && "opacity-60",
+          )}
+        >
+          <X className="size-3" />
+        </button>
+      )}
+    </div>
+  );
+}

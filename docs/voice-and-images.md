@@ -13,35 +13,30 @@ Both directions sit behind swappable engines. The defaults are free and run in y
 | Engine | Needs | Notes |
 |---|---|---|
 | Browser (default) | A browser with the Web Speech API (Chrome, Edge) | Free |
-| Local (Whisper) | A one-off download (about 58 MB for the default model) | Free, offline, works in any browser and the desktop app |
+| Selfvoice | Nothing: it comes with CodeFactory | Free, offline, English only, works in any browser and the desktop app |
 | ElevenLabs | An ElevenLabs API key | Scribe transcription |
 | OpenAI | An OpenAI API key (shared with OpenAI Images) | `gpt-4o-mini-transcribe` |
 
 - **Language:** leave it on auto to follow the browser (or, for server engines, to detect the language), or pick one.
-- **Text appears as you speak.** The Browser engine shows words as it hears them. Local (Whisper), ElevenLabs and OpenAI show text phrase by phrase: each time you pause briefly, the phrase you just said is transcribed and added. Words still in progress show in muted italics under your message and join it once they're final. A level meter and "Listening…" show that the microphone hears you before any text arrives. Stopping adds the last phrase, and if dictation fails partway, the text already transcribed stays.
+- **Text appears as you speak.** The Browser engine shows words as it hears them. Selfvoice, ElevenLabs and OpenAI show text phrase by phrase: each time you pause briefly, the phrase you just said is transcribed and added. Words still in progress show in muted italics under your message and join it once they're final. A level meter and "Listening…" show that the microphone hears you before any text arrives. Stopping adds the last phrase, and if dictation fails partway, the text already transcribed stays.
 
 Cloud dictation captures the microphone in the browser and sends each phrase to the CodeFactory server, which forwards it to the provider with your key. Each piece of audio is sent once, so it costs the same as sending the whole recording. The key never reaches the page.
 
-If your browser has no working speech recognition (Firefox, the desktop app), the Browser engine is marked unavailable and Settings suggests Local (Whisper).
+If your browser has no working speech recognition (Firefox, the desktop app), the Browser engine is marked unavailable and Settings suggests Selfvoice.
 
-### Local Whisper
+### Selfvoice
 
-Whisper runs on your own machine through the CodeFactory server; your audio never leaves it.
+Selfvoice is English dictation that comes with CodeFactory. It runs on your own machine through the CodeFactory server; your audio never leaves it, and there is nothing to download or set up, so it works offline and on networks that block the npm registry or Hugging Face.
 
-1. In **Settings → Voice**, choose **Local (Whisper)** (or turn on **Use local Whisper for dictation** during first-run setup).
-2. Pick a model and press **Download**. CodeFactory downloads a small runtime for your platform (about 1.3 MB) and the model, checks both against pinned SHA-256 checksums and shows the progress. You can keep working meanwhile; an interrupted download resumes where it stopped.
+1. In **Settings → Voice**, choose **Selfvoice** (or turn on **Use Selfvoice for dictation** during first-run setup).
+2. Settings says **Ready** with the language and size. If it can't run on this machine it says why instead.
 3. Press **Test**, say a sentence, and see the transcript and how long it took.
 
-| Model | Download | Speed and accuracy |
-|---|---|---|
-| Tiny / Tiny (English) | 31 MB | Fastest, lower accuracy |
-| **Base (English)** (default) / Base | 57 MB | Fast, good accuracy |
-| Small / Small (English) | 181 MB | Slower, best accuracy |
-
-- "(English)" models only transcribe English and are the most accurate choice for it; the others handle many languages.
-- Files live in `~/.codefactory/deps/whisper/` (runtime) and `~/.codefactory/models/whisper/` (models). **Delete** in Settings removes a model.
+- It understands English only, and the language setting is ignored. For other languages use the browser engine or a cloud engine.
+- It uses a small, fast model (about 31 MB, part of the CodeFactory package). It is quick on any machine and less accurate than a larger model, especially with unusual technical terms.
+- The speech runtime and model are files inside the installation (`dist/voice/` in the npm package, and in the desktop app). They are not copied into `~/.codefactory`.
 - Supported on Windows, macOS and Linux (x64 and arm64). Linux needs glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) and `libgomp1`.
-- The runtime is whisper.cpp built as a Node add-on (from the npm registry); models come from Hugging Face. Neither needs an account.
+- The licences of the bundled runtime and model are in `voice/NOTICE.txt` in the package.
 
 ### Read-aloud (text to speech)
 

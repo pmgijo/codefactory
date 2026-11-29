@@ -2,7 +2,7 @@ import type { SpeechToText } from "./engines";
 import type { StartCapture } from "./mic-capture";
 import { createSegmentQueue } from "./segment-queue";
 import { createSegmenter, type Segmenter, type SegmenterOptions } from "./segmenter";
-import { samplesToWhisperWav } from "./wav";
+import { samplesToSelfvoiceWav } from "./wav";
 
 /**
  * Live dictation for engines that transcribe whole clips (§11.3): the microphone is split into
@@ -52,7 +52,7 @@ export function createSegmentedStt(deps: SegmentedSttDeps): SpeechToText {
           finish(false);
         },
       });
-      const send = (segment: Float32Array) => queue.add(samplesToWhisperWav(segment, sampleRate));
+      const send = (segment: Float32Array) => queue.add(samplesToSelfvoiceWav(segment, sampleRate));
       /** Stop listening (flushing the segment in progress), then end once every segment is back. */
       const finish = (flush: boolean) => {
         if (!listening) return;

@@ -34,7 +34,6 @@ import type {
   ImageTestRequest,
   ImageTestResponse,
   LoadedAgentConfig,
-  LocalSttStatus,
   McpServerDiffRequest,
   McpServerListResponse,
   McpServerTarget,
@@ -50,6 +49,7 @@ import type {
   RoleMessageResponse,
   SecretKey,
   SecretsStatus,
+  SelfvoiceStatus,
   Session,
   SessionGithubResponse,
   SkillSwitchDiff,
@@ -63,7 +63,6 @@ import type {
   TtsRequest,
   UserInputInit,
   VoiceListResponse,
-  WhisperModelId,
 } from "@codefactory/contracts";
 
 /**
@@ -179,14 +178,10 @@ export interface VoiceApi {
   voices(): Promise<VoiceListResponse>;
   /** Spoken audio (`audio/mpeg`) from the server's ElevenLabs proxy. */
   tts(req: TtsRequest): Promise<Blob>;
-  /** Transcribe recorded audio with a cloud engine or local Whisper (WAV for local). */
+  /** Transcribe recorded audio with a cloud engine or Selfvoice (WAV for Selfvoice). */
   stt(audio: Blob, query: SttQuery): Promise<SttResponse>;
-  /** Local Whisper: runtime and model download status on the server. */
-  localStatus(): Promise<LocalSttStatus>;
-  /** Start (or join) downloading the runtime and a model. */
-  downloadLocalModel(id: WhisperModelId): Promise<LocalSttStatus>;
-  /** Cancel a model download or delete the downloaded model. */
-  deleteLocalModel(id: WhisperModelId): Promise<LocalSttStatus>;
+  /** Selfvoice on the server: ready, or why it is not. */
+  selfvoiceStatus(): Promise<SelfvoiceStatus>;
 }
 
 export interface SecretsApi {
