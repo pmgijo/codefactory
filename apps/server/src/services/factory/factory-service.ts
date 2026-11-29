@@ -48,7 +48,7 @@ import type { Exec } from "../exec";
 import type { InboxService } from "../inbox-service";
 import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
-import type { RunnerPort } from "../runner-port";
+import { type RunnerPort, type RunnerRouter, runnerForSession } from "../runner-port";
 import type { GateBaseline } from "../sessions/gate-runs";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
@@ -75,6 +75,7 @@ import { MainCiReads } from "./main-ci";
 import { PrFiles } from "./overlap";
 import { reportReproduction, submitAnalysis } from "./pipeline";
 import { localDay } from "./policy";
+import { PrGateRuns } from "./pr-gate-runs";
 import { assertNoMergedPr } from "./pr-gone";
 import { itemRail } from "./pr-status";
 import { ProviderBackoffStore } from "./provider-backoffs";
@@ -123,6 +124,8 @@ export interface FactoryServiceDeps {
   repo: SessionRepo;
   sessions: SessionService;
   runner: RunnerPort;
+  /** Routes a session to the runner that hosts it; without it every session uses `runner`. */
+  runners?: RunnerRouter;
   usage: FactoryContext["usage"];
   inbox: InboxService;
   notify: (draft: NoticeDraft, wake?: boolean) => void;
@@ -208,6 +211,8 @@ export class FactoryService {
       prFiles: new PrFiles(),
       upToDateRequired: new Set(),
       mainCi,
+      runnerOf: (sessionId) => runnerForSession(deps, sessionId),
+      gateRuns: new PrGateRuns(),
       guard: new GateGuard({
         runner: deps.runner,
         // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.

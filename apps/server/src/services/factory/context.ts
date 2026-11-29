@@ -14,6 +14,7 @@ import type { Exec } from "../exec";
 import type { InboxService } from "../inbox-service";
 import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
+import type { RunnerPort } from "../runner-port";
 import type { SessionRepo } from "../sessions/repo";
 import type { RateLimitReading } from "./availability";
 import type { GateGuard } from "./gate-guard";
@@ -21,6 +22,7 @@ import type { FactoryGithub } from "./github-port";
 import type { LedgerTurn } from "./item-cost";
 import type { MainCiReads } from "./main-ci";
 import type { PrFiles } from "./overlap";
+import type { PrGateRuns } from "./pr-gate-runs";
 import type { FactorySessions } from "./sessions";
 import type { SlotBoard } from "./slots";
 import type { FactoryStore } from "./store";
@@ -62,6 +64,10 @@ export interface FactoryContext {
   checkRuns?: { isRunning(sessionId: string): boolean };
   /** The default-branch guard of the project's gates (`gate-guard.ts`). Absent: no guard. */
   guard?: GateGuard;
+  /** The runner that hosts a session, and so its worktree: where its work's `pr` gates run. */
+  runnerOf: (sessionId: string) => RunnerPort;
+  /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
+  gateRuns: PrGateRuns;
   /** Who gets the next free agent slot (`slots.ts`), in memory. */
   slots: SlotBoard;
   /** Files changed by the factory's open PRs as last read, for overlap-aware scheduling. */

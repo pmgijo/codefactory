@@ -463,6 +463,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     repo: sessionRepo,
     sessions,
     runner: opts.runner,
+    runners,
     usage,
     inbox,
     notify: (draft, wake) => orchestration.notify(draft, wake),
