@@ -18,6 +18,7 @@ import {
   spotCheckShare,
 } from "@codefactory/contracts";
 import { conflict, errorMessage, notFound } from "../errors";
+import { allowancesInUse } from "./allowances";
 import { type FactoryContext, raiseInbox } from "./context";
 import { FACTORY_LABEL } from "./intake";
 import { localDay } from "./policy";
@@ -57,16 +58,21 @@ export function spotCheckBucket(itemId: string): number {
 
 /**
  * Why a merge is set aside for a spot-check, or null when it isn't. `share` is the share in force
- * (`spotCheckShare`); 0 turns it all off. Work let in from an untrusted author and changes allowed
+ * (`spotCheckShare`); 0 turns it off, except for an automatic merge with an allowed diff-rule
+ * finding, which is always set aside. Work let in from an untrusted author and changes allowed
  * past the size limit are always set aside, whoever merged them (`automatic` false: a person on
  * GitHub); otherwise only automatic merges whose bucket falls under the share. The factory's own
  * reverts never are.
  */
 export function spotCheckReason(
-  item: Pick<FactoryItem, "id" | "source" | "trust" | "largeChange">,
+  item: Pick<FactoryItem, "id" | "source" | "trust" | "largeChange"> &
+    Partial<Pick<FactoryItem, "allowances" | "diffRules">>,
   share: number,
   automatic: boolean,
 ): SpotCheckReason | null {
+  // An automatic merge that needed a person's allowance of a diff-rule finding is always set
+  // aside: the one case a share of 0 doesn't turn off, and the one that includes a revert.
+  if (automatic && allowancesInUse(item).length > 0) return "allowance";
   if (share <= 0 || item.source === "revert") return null;
   if (item.trust === "admitted") return "untrusted_author";
   if (item.largeChange !== null) return "large_change";
