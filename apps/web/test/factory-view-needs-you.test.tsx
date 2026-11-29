@@ -58,7 +58,6 @@ function status(recent: FactoryWorkItem[]): FactoryStatus {
   return FactoryStatus.parse({
     projectId: "p1",
     mode: "software_factory",
-    experimental: true,
     loopState: "idle",
     pausedReason: null,
     killSwitch: false,

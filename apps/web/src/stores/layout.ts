@@ -11,7 +11,6 @@ export type RightTab =
   | "details"
   | "thread";
 
-export const SIDEBAR = { min: 220, max: 420, default: 268, rail: 56 } as const;
 export const RIGHT = { min: 340, max: 900, default: 460 } as const;
 /** Chief's panel beside Home, and a project's Assistant beside its pages (one width for both). */
 export const CHIEF = { min: 340, max: 800, default: 480 } as const;
@@ -20,8 +19,6 @@ export const DRAWER = { min: 140, max: 600, default: 260 } as const;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
 interface LayoutState {
-  sidebarWidth: number;
-  sidebarCollapsed: boolean;
   rightOpen: boolean;
   /**
    * The right panel as an overlay sheet (phones and tablets). Not persisted, so a phone
@@ -44,8 +41,6 @@ interface LayoutState {
   /** Width of Chief's panel, set by dragging its divider. */
   chiefWidth: number;
   expandedProjects: Record<string, boolean>;
-  setSidebarWidth: (w: number) => void;
-  toggleSidebar: () => void;
   setRightWidth: (w: number) => void;
   toggleRight: (open?: boolean) => void;
   openRightTab: (tab: RightTab) => void;
@@ -62,8 +57,6 @@ interface LayoutState {
 export const useLayoutStore = create<LayoutState>()(
   persist(
     (set) => ({
-      sidebarWidth: SIDEBAR.default,
-      sidebarCollapsed: false,
       rightOpen: true,
       rightSheetOpen: false,
       rightWidth: RIGHT.default,
@@ -75,8 +68,6 @@ export const useLayoutStore = create<LayoutState>()(
       chiefOpen: true,
       chiefWidth: CHIEF.default,
       expandedProjects: { "p-storefront": true, "p-billing": true },
-      setSidebarWidth: (w) => set({ sidebarWidth: clamp(w, SIDEBAR.min, SIDEBAR.max) }),
-      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setRightWidth: (w) => set({ rightWidth: clamp(w, RIGHT.min, RIGHT.max) }),
       toggleRight: (open) =>
         set((s) => {

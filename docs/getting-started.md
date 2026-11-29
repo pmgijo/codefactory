@@ -14,9 +14,9 @@ From `npx codefactory` to your first agent session in a couple of minutes, witho
 
 CodeFactory uses your installed CLIs and their logins, including claude.ai, ChatGPT, Cursor and Google subscriptions. It never asks for a provider password or stores a provider token.
 
-**Cursor:** CodeFactory drives your own Cursor CLI with your own login, as it does for the other CLIs, and runs the models your Cursor plan includes. Check your plan's terms for automated or unattended use, such as the software factory, before you point it at Cursor.
+**Cursor:** CodeFactory drives your own Cursor CLI with your own login, as it does for the other CLIs, and runs the models your Cursor plan includes. Check your plan's terms for automated or unattended use, such as the Automated Workflow, before you point it at Cursor.
 
-**Gemini CLI:** CodeFactory drives your own Gemini CLI with the login you chose in it (Google, a Gemini API key or Vertex AI), and never changes that choice. Check your plan's terms for automated or unattended use, such as the software factory, before you point it at Gemini CLI.
+**Gemini CLI:** CodeFactory drives your own Gemini CLI with the login you chose in it (Google, a Gemini API key or Vertex AI), and never changes that choice. Check your plan's terms for automated or unattended use, such as the Automated Workflow, before you point it at Gemini CLI.
 
 ## 2. Start CodeFactory
 
@@ -55,7 +55,7 @@ CodeFactory looks for Claude Code, Codex, OpenCode, the Cursor CLI, Gemini CLI a
 
 ![The first-run setup checklist](images/setup.png)
 
-You can re-open the checklist any time with **Run first-time setup again** at the bottom of the sidebar, or check from the terminal:
+You can re-open the checklist any time with **Run first-time setup again** at the bottom of the project switcher, or check from the terminal:
 
 ```sh
 npx codefactory doctor
@@ -65,14 +65,14 @@ CodeFactory also re-checks silently on every launch and warns when something cha
 
 ## 4. Add a project
 
-Click **+** next to **Projects** in the sidebar and choose:
+Click **+** in the project switcher (the project name in the top bar) and choose:
 
 - **Local folder.** Browse your disk with the built-in folder picker. Any folder works; GitHub features switch on when it has a GitHub remote, including one added later (by you or an agent, see [GitHub](github.md#when-a-folder-gets-a-github-remote-later)).
 - **Clone from GitHub.** Paste a repository URL or `owner/repo` and CodeFactory clones it.
 
 CodeFactory then opens the new project's **New session** view, ready for your first task (the last step of first-run setup lands there too).
 
-To take a project off the list again, open its menu in the sidebar (right-click the project, or the **⋯** button that shows on hover) and choose **Archive project**. Its automations and factory stop and the worktrees of its sessions are cleaned up; your folder isn't touched. A project can't be archived while one of its sessions is working or waiting to start (created, queued, starting, running or waiting): stop those first, or archive a session that hasn't started yet. The server refuses the archive until then. While it is archived its sessions are read-only: you can still open them and read their transcripts, but nothing sends them a message (the composer says the project is archived, and the server refuses messages from anyone, the PM, automations and the factory included). Adding the same folder again brings the project back, with its sessions.
+To take a project off the list again, open its menu in the project switcher (right-click the project, or the **⋯** button that shows on hover) and choose **Archive project**. Its automations and factory stop and the worktrees of its sessions are cleaned up; your folder isn't touched. A project can't be archived while one of its sessions is working or waiting to start (created, queued, starting, running or waiting): stop those first, or archive a session that hasn't started yet. The server refuses the archive until then. While it is archived its sessions are read-only: you can still open them and read their transcripts, but nothing sends them a message (the composer says the project is archived, and the server refuses messages from anyone, the PM, automations and the factory included). Adding the same folder again brings the project back, with its sessions.
 
 New projects get the **starter set** of automations added, all switched **off**. Turn on the ones you want later (see [Automations](automations.md)).
 
@@ -96,7 +96,7 @@ Commit this file to tell CodeFactory how to prepare a fresh worktree:
 
 ## 5. Start your first session
 
-A project you just added opens here already. Later, open the project and click **New session** (or **Start a session** while it has none, or the **+** next to the project in the sidebar). A new session opens with the message box you use in every session: describe the task ("Add a README section describing this project and a tiny test for src/math.js"), attach or paste screenshots and files if they help, pick the provider, model, effort, permissions or **Plan** under the message box if you want something other than the defaults, and send. Nothing is created until you send: the first message starts the session, and the view becomes that session. A draft you leave is kept in the browser for when you come back.
+A project you just added opens here already. Later, open the project and click **New session** (or **Start a session** while it has none, or the **+** in the session strip). A new session opens with the message box you use in every session: describe the task ("Add a README section describing this project and a tiny test for src/math.js"), attach or paste screenshots and files if they help, pick the provider, model, effort, permissions or **Plan** under the message box if you want something other than the defaults, and send. Nothing is created until you send: the first message starts the session, and the view becomes that session. A draft you leave is kept in the browser for when you come back.
 
 What happens next:
 
@@ -110,7 +110,7 @@ What happens next:
 
 ## 6. Talk to the orchestrator and your PM
 
-- **Orchestrator** (top of the sidebar): ask "What's going on across my projects?", "Create a project for ~/code/api", or "Ask the storefront PM to fix issue 12".
+- **Orchestrator** (**Home**, in the top bar): ask "What's going on across my projects?", "Create a project for ~/code/api", or "Ask the storefront PM to fix issue 12".
 - **Project manager** (under each project): it can triage issues, start sessions for you, follow them and report back.
 
 See [Orchestration](orchestration.md).

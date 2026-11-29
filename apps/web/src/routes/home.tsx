@@ -1,18 +1,17 @@
 import { Bot } from "lucide-react";
 import { useState } from "react";
-import { ChiefDock } from "@/components/home/chief-dock";
+import { ChiefDock, SECTION_TITLE } from "@/components/home/chief-dock";
 import { HomeProjects } from "@/components/home/home-projects";
 import { NeedsYou } from "@/components/home/needs-you";
 import { useWorkingSessions, WorkingNow } from "@/components/home/working-now";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
-import { ResizeHandle } from "@/components/shell/resize-handle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useSnapshotData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 import { useComposerStore } from "@/stores/composer";
-import { CHIEF, useLayoutStore } from "@/stores/layout";
+import { useLayoutStore } from "@/stores/layout";
 
 /** Suggestions that fill the composer; shared by the Assistant's empty state. */
 export function SuggestionGrid({
@@ -66,8 +65,6 @@ export function HomePage() {
   const viewport = useViewport();
   const dockOpen = useLayoutStore((s) => s.chiefOpen);
   const toggleDock = useLayoutStore((s) => s.toggleChief);
-  const chiefWidth = useLayoutStore((s) => s.chiefWidth);
-  const setChiefWidth = useLayoutStore((s) => s.setChiefWidth);
   // Where there is no room beside the page, Chief opens over it, and starts closed.
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = viewport.sheetPanels;
@@ -93,10 +90,10 @@ export function HomePage() {
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin">
+        <div className="min-h-0 min-w-0 flex-1 basis-0 overflow-y-auto scroll-thin">
           <div className="mx-auto w-full max-w-3xl space-y-9 px-4 py-6 sm:px-6">
             <div>
-              <h2 className="text-2xl font-semibold tracking-tight">What's going on</h2>
+              <h2 className={SECTION_TITLE}>What's going on</h2>
               <Summary working={working.length} waiting={waiting} />
             </div>
             <NeedsYou />
@@ -104,19 +101,8 @@ export function HomePage() {
             <HomeProjects />
           </div>
         </div>
-        {docked && (
-          <>
-            {/* Dragging left widens Chief; double-click puts it back, as for the sidebar. */}
-            <ResizeHandle
-              label="Resize Chief"
-              value={chiefWidth}
-              direction={-1}
-              onResize={setChiefWidth}
-              onReset={() => setChiefWidth(CHIEF.default)}
-            />
-            <ChiefDock onHide={() => toggleChief(false)} />
-          </>
-        )}
+        {/* Chief and the page share the row equally, so the two titles line up. */}
+        {docked && <ChiefDock half onHide={() => toggleChief(false)} />}
       </div>
       {sheet && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

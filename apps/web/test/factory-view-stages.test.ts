@@ -79,7 +79,6 @@ function status(patch: Partial<FactoryStatus> = {}): FactoryStatus {
   return FactoryStatus.parse({
     projectId: "p1",
     mode: "dark_factory",
-    experimental: true,
     loopState: "building",
     pausedReason: null,
     killSwitch: false,

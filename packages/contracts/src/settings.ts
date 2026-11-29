@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { AutonomyLevel, ProviderId, QuietHours, ReasoningEffort } from "./common";
+import { GatewaySettings } from "./gateway";
 import { TokenSaverSettings } from "./token-saver";
 import { UpdateMode } from "./updates";
-import { DictationEngine, WhisperModelId } from "./voice-api";
+import { DictationEngine } from "./voice-api";
 
 /** `auto` lets CodeFactory pick the first ready provider (Claude, then Codex, then OpenCode). */
 export const ProviderChoice = z.union([z.literal("auto"), ProviderId]);
@@ -184,15 +185,9 @@ export const Settings = z.object({
           pushToTalkShortcut: z.string().nullable().default(null),
           /**
            * BCP 47 tag such as `en-US`; null is auto (the browser engine follows the browser
-           * language, the server engines detect it). English-only Whisper models ignore it.
+           * language, the server engines detect it). Selfvoice is English only and ignores it.
            */
           language: z.string().nullable().default(null),
-          /** Local Whisper: which downloaded model transcribes (§11.3). */
-          local: z
-            .object({
-              model: WhisperModelId.default("base.en"),
-            })
-            .prefault({}),
         })
         .prefault({}),
       readAloud: z
@@ -287,6 +282,8 @@ export const Settings = z.object({
     .prefault({}),
   /** The token saver note in agent system prompts (#602); see `TokenSaverSettings`. */
   tokenSaver: TokenSaverSettings.prefault({}),
+  /** An optional company model gateway for agents (§7.6); off by default. */
+  gateway: GatewaySettings.prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

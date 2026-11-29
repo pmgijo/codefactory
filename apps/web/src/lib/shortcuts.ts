@@ -2,7 +2,8 @@
 
 export type ShortcutId =
   | "palette"
-  | "sidebar"
+  | "projects"
+  | "nextWaiting"
   | "rightPanel"
   | "terminal"
   | "inbox"
@@ -38,7 +39,8 @@ export const SHORTCUTS: Shortcut[] = [
   { id: "settings", combo: "mod+,", label: "Settings", group: "General" },
   { id: "orchestrator", combo: "alt+o", label: "Go to Home", group: "Navigation" },
   { id: "inbox", combo: "alt+i", label: "Go to Inbox", group: "Navigation" },
-  { id: "sidebar", combo: "mod+b", label: "Toggle sidebar", group: "Panels" },
+  { id: "nextWaiting", combo: "alt+n", label: "Next session that needs you", group: "Navigation" },
+  { id: "projects", combo: "mod+b", label: "Project switcher", group: "Navigation" },
   { id: "rightPanel", combo: "mod+\\", label: "Toggle right panel", group: "Panels" },
   { id: "terminal", combo: "mod+j", label: "Toggle terminal drawer", group: "Panels" },
   { id: "tab1", combo: "alt+1", label: "Changes tab", group: "Panels" },

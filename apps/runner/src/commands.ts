@@ -133,6 +133,8 @@ export async function executeCommand(core: RunnerCore, command: RunnerCommand): 
         system: command.system,
         model,
         timeoutMs: command.timeoutMs,
+        // Only a provider that can use a gateway gets it (`capabilities.gateway`).
+        ...(command.gateway && adapter?.capabilities().gateway ? { gateway: command.gateway } : {}),
       });
       return { text, model };
     }

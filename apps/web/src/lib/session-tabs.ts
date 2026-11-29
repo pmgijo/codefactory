@@ -1,0 +1,75 @@
+import type { Session } from "@codefactory/contracts";
+import { statusTone } from "@/lib/format";
+
+/** Sessions the strip remembers from your visits. Sessions that wait on you show on top of this. */
+export const MAX_OPEN_SESSIONS = 8;
+
+/** One tab of the session strip. `waiting` tabs have no close button: they stay until answered. */
+export interface StripTab {
+  session: Session;
+  waiting: boolean;
+}
+
+const isAgent = (s: Session) => s.role === "agent" && !s.archivedAt;
+const isWaiting = (s: Session) => isAgent(s) && statusTone[s.status] === "waiting";
+const byAge = (a: Session, b: Session) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
+
+/** Whether a session belongs in the strip at all: agent sessions that are not archived. */
+export const isStripSession = isAgent;
+
+/** The visited sessions with `id` added at the end; the oldest drop out past `max`. */
+export function rememberSession(
+  open: readonly string[],
+  id: string,
+  max = MAX_OPEN_SESSIONS,
+): string[] {
+  if (open.includes(id)) return [...open];
+  const next = [...open, id];
+  return next.length > max ? next.slice(next.length - max) : next;
+}
+
+/**
+ * The strip's tabs: the sessions you visited, in the order you opened them (the ones that no
+ * longer exist or were archived drop out), then every other session that waits on you, the one
+ * waiting longest first. Needs-you work is never hidden by the cap.
+ */
+export function stripTabs(sessions: readonly Session[], open: readonly string[]): StripTab[] {
+  const byId = new Map(sessions.filter(isAgent).map((s) => [s.id, s]));
+  const tabs: StripTab[] = [];
+  const shown = new Set<string>();
+  for (const id of open) {
+    const session = byId.get(id);
+    if (!session || shown.has(id)) continue;
+    shown.add(id);
+    tabs.push({ session, waiting: isWaiting(session) });
+  }
+  const others = sessions.filter((s) => isWaiting(s) && !shown.has(s.id)).sort(byAge);
+  for (const session of others) tabs.push({ session, waiting: true });
+  return tabs;
+}
+
+/** How many sessions wait on you. */
+export function waitingCount(sessions: readonly Session[]): number {
+  return sessions.filter(isWaiting).length;
+}
+
+/**
+ * The session to jump to for "next that needs you": the one after `currentId` among those that
+ * wait, longest waiting first, wrapping round. From a page that isn't one of them, the first.
+ */
+export function nextWaiting(
+  sessions: readonly Session[],
+  currentId: string | undefined,
+): Session | undefined {
+  const waiting = sessions.filter(isWaiting).sort(byAge);
+  if (waiting.length === 0) return undefined;
+  const at = waiting.findIndex((s) => s.id === currentId);
+  return waiting[(at + 1) % waiting.length];
+}
+
+/** Where to go after closing the tab `closedId`: its right neighbour, else its left, else nothing. */
+export function tabAfterClose(tabs: readonly StripTab[], closedId: string): string | null {
+  const at = tabs.findIndex((t) => t.session.id === closedId);
+  const rest = tabs.filter((t) => t.session.id !== closedId);
+  return rest[Math.min(Math.max(at, 0), rest.length - 1)]?.session.id ?? null;
+}

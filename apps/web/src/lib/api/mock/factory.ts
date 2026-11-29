@@ -231,7 +231,6 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     const tuning = FactoryTuning.parse({ specApproval: f.inProgress.some((w) => w.specApproval) });
     const s = FactoryStatus.parse({
       ...f,
-      experimental: isFactoryMode(f.mode),
       pausedReason: null,
       globalKillSwitch: world.snapshot.settings.factory.killSwitch,
       tuning,
@@ -420,7 +419,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
         payload: { project: { ...p, autonomyMode: mode, factoryLimits: limits } },
       });
       world.factory.delete(projectId);
-      return { projectId, mode, limits, experimental: isFactoryMode(mode) };
+      return { projectId, mode, limits };
     },
     async vision(projectId) {
       const contents = visions.get(projectId) ?? visionDoc;

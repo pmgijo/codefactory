@@ -1,13 +1,12 @@
 import {
-  LocalSttModelParams,
-  type LocalSttStatus,
+  type SelfvoiceStatus,
   SttQuery,
   TtsRequest,
   type VoiceListResponse,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
-import { badRequest, ServiceError } from "../services/errors";
+import { ServiceError } from "../services/errors";
 import { MAX_AUDIO_BYTES } from "../services/voice/voice-service";
 import { jsonBody, queryOf } from "./validate";
 
@@ -20,15 +19,8 @@ const AUDIO_EXTENSIONS: Array<[RegExp, string]> = [
   [/mpeg|mp3/, ".mp3"],
 ];
 
-function modelId(raw: string) {
-  const parsed = LocalSttModelParams.safeParse({ id: raw });
-  if (!parsed.success) throw badRequest(`Unknown Whisper model: ${raw}`, "unknown_model");
-  return parsed.data.id;
-}
-
 /**
- * `/api/voice/*` (§11.3): the ElevenLabs voice picker, and local Whisper's status, downloads
- * and deletes.
+ * `/api/voice/*` (§11.3): the ElevenLabs voice picker and Selfvoice's status.
  */
 export function voiceRoutes(s: AppServices) {
   return new Hono()
@@ -36,18 +28,12 @@ export function voiceRoutes(s: AppServices) {
       const body: VoiceListResponse = { voices: await s.voice.voices() };
       return c.json(body);
     })
-    .get("/local", (c) => c.json<LocalSttStatus>(s.localStt.status()))
-    .post("/local/models/:id/download", (c) =>
-      c.json<LocalSttStatus>(s.localStt.download(modelId(c.req.param("id")))),
-    )
-    .delete("/local/models/:id", async (c) =>
-      c.json<LocalSttStatus>(await s.localStt.remove(modelId(c.req.param("id")))),
-    );
+    .get("/local", (c) => c.json<SelfvoiceStatus>(s.selfvoice.status()));
 }
 
 /**
  * `POST /api/tts` (streamed MP3) and `POST /api/stt` (transcription with a cloud engine or
- * local Whisper).
+ * Selfvoice).
  */
 export function speechRoutes(s: AppServices) {
   return new Hono()

@@ -51,6 +51,8 @@ const capabilities: ProviderCapabilities = {
   hookRuns: true,
   // `--append-system-prompt` is sent on every start and resume and survives compaction.
   systemPrompt: true,
+  // `ANTHROPIC_BASE_URL` and Portkey's headers (`claudeGatewayEnv`).
+  gateway: true,
 };
 
 const EFFORTS: ReasoningEffort[] = ["low", "medium", "high", "xhigh", "max"];

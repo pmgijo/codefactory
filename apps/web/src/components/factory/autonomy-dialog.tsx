@@ -22,6 +22,7 @@ import {
 import { useClient } from "@/lib/api";
 import { factoryKeys, modeErrorText, useFactoryStatus, useVision } from "@/lib/factory";
 import { cn } from "@/lib/utils";
+import { AutonomyLadder } from "./autonomy-ladder";
 import { hasBudget, LimitsEditor, type TuningDraft, tuningDraft } from "./limits-editor";
 import { MODE_LABEL, MODES } from "./meta";
 
@@ -55,7 +56,7 @@ function Requirement({ ok, children }: { ok: boolean; children: ReactNode }) {
 }
 
 /**
- * Pick a project's autonomy mode (§10.1). The software and dark factory are experimental and need
+ * Pick a project's autonomy mode (§10.1). The software and dark factory need
  * a GitHub project, a vision file and limits with a daily budget; the dialog shows what is
  * missing and edits the limits in place.
  */
@@ -94,11 +95,7 @@ export function AutonomyDialog({
 /** The mode picker as a page section: the project home's Mode tab. */
 export function AutonomyPanel({ project }: { project: Project }) {
   return (
-    <section
-      className="max-w-3xl space-y-4"
-      aria-label="Autonomy mode"
-      data-testid="autonomy-panel"
-    >
+    <section className="space-y-4" aria-label="Autonomy mode" data-testid="autonomy-panel">
       <div>
         <h2 className="text-sm font-medium">Autonomy mode</h2>
         <p className="mt-1 text-xs text-muted-foreground">
@@ -143,6 +140,7 @@ function AutonomyForm({
   }, [open, savedTuning]);
 
   const factory = isFactoryMode(mode);
+  const selected = MODES.find((m) => m.id === mode);
   const github = project.kind === "github";
   const visionOk = vision.data?.exists ?? false;
   const budgetOk = hasBudget(limits);
@@ -157,7 +155,7 @@ function AutonomyForm({
       }),
     onSuccess: (res) => {
       toast.success(
-        same ? "Settings saved" : `${project.name} is now a ${MODE_LABEL[res.mode].toLowerCase()}`,
+        same ? "Settings saved" : `${project.name} is now in ${MODE_LABEL[res.mode]} mode`,
       );
       void queryClient.invalidateQueries({ queryKey: factoryKeys.all });
       onDone?.();
@@ -167,38 +165,24 @@ function AutonomyForm({
 
   return (
     <>
-      <div className="grid gap-2 sm:grid-cols-2" data-testid="autonomy-modes">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            aria-pressed={mode === m.id}
-            onClick={() => setMode(m.id)}
-            className={cn(
-              "flex flex-col gap-1 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:border-primary/40",
-              mode === m.id && "border-primary/60 bg-primary/[0.05] ring-1 ring-primary/30",
-            )}
-          >
-            <span className="flex items-center gap-2 text-[13px] font-medium">
-              {m.label}
-              {m.experimental && <ExperimentalBadge />}
-              {project.autonomyMode === m.id && (
-                <span className="ml-auto text-3xs font-normal text-muted-foreground">Current</span>
-              )}
-            </span>
-            <span className="text-2xs leading-relaxed text-muted-foreground">{m.summary}</span>
-            <span className="mt-1 text-3xs text-muted-foreground/80">
-              Finds work: {m.finds} · Merges: {m.merges}
-            </span>
-          </button>
-        ))}
+      <div className="space-y-2" data-testid="autonomy-modes">
+        <AutonomyLadder value={mode} current={project.autonomyMode} onChange={setMode} />
+        {selected && (
+          <div className="rounded-lg border border-border bg-card px-3 py-2" aria-live="polite">
+            <p className="text-[13px] font-medium">{selected.label}</p>
+            <p className="mt-0.5 text-2xs leading-relaxed text-muted-foreground">
+              {selected.summary}
+            </p>
+            <p className="mt-1 text-3xs text-muted-foreground/80">
+              Finds work: {selected.finds} · Merges: {selected.merges}
+            </p>
+          </div>
+        )}
       </div>
       {factory && (
         <div className="space-y-4 rounded-xl border border-border bg-surface p-4">
           <div>
-            <p className="text-[13px] font-medium">
-              Before {MODE_LABEL[mode].toLowerCase()} can run
-            </p>
+            <p className="text-[13px] font-medium">Before {MODE_LABEL[mode]} can run</p>
             <ul className="mt-2 space-y-1.5" data-testid="mode-requirements">
               <Requirement ok={github}>
                 A GitHub project{" "}
@@ -249,8 +233,8 @@ function AutonomyForm({
       )}
       {!factory && isFactoryMode(project.autonomyMode) && (
         <p className="text-2xs text-muted-foreground">
-          Leaving the {MODE_LABEL[project.autonomyMode].toLowerCase()} stops the factory loop; its
-          open pull requests stay open for you.
+          Leaving {MODE_LABEL[project.autonomyMode]} stops the factory loop; its open pull requests
+          stay open for you.
         </p>
       )}
       <DialogFooter>
@@ -285,12 +269,7 @@ export function AutonomyModeButton({
   const className =
     "flex items-center gap-1 rounded-full border border-border px-1.5 py-px hover:border-primary/40 hover:text-foreground pointer-coarse:min-h-10 pointer-coarse:px-3";
   const label = `Autonomy mode: ${MODE_LABEL[project.autonomyMode]}`;
-  const content = (
-    <>
-      {MODE_LABEL[project.autonomyMode]}
-      {isFactoryMode(project.autonomyMode) && <span className="text-primary">· exp</span>}
-    </>
-  );
+  const content = <>{MODE_LABEL[project.autonomyMode]}</>;
   if (toSettings) {
     return (
       <Link

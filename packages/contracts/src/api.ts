@@ -814,6 +814,8 @@ export const SecretKey = z.enum([
   "openai.apiKey",
   "gemini.apiKey",
   "anthropic.apiKey",
+  /** The model gateway's API key (`settings.gateway`, §7.6). Sent to agents, never to the browser. */
+  "gateway.apiKey",
   /** Fallback GitHub token when `gh auth token` is unavailable (§9). */
   "github.token",
 ]);

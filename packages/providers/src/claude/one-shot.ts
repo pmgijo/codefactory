@@ -42,7 +42,7 @@ export class ClaudeUtilityModel implements UtilityModel {
           permissionMode: "dontAsk",
           thinking: { type: "disabled" },
           ...(request.system ? { systemPrompt: request.system } : {}),
-          env: claudeEnv(undefined),
+          env: claudeEnv(undefined, request.gateway),
           abortController,
         },
       });

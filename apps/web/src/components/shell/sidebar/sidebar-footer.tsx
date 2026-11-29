@@ -10,7 +10,7 @@ import { useConnectionStore } from "@/stores/connection";
 import { resolveTheme, useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
 
-function IconButton({
+export function IconButton({
   label,
   children,
   onClick,

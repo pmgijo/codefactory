@@ -33,8 +33,8 @@ Only a change of that role setting moves them. Changing a project's **Default ag
 
 ## Talking to them
 
-- **Orchestrator:** pinned at the top of the sidebar (**Alt+O**). Try "What's going on across my projects?", "Create a project for C:\code\api", or "Ask the storefront PM to look at issue 12".
-- **PM:** under each project in the sidebar, or **Talk to the PM** on the project page.
+- **Orchestrator:** **Home** in the top bar (**Alt+O**). Try "What's going on across my projects?", "Create a project for C:\code\api", or "Ask the storefront PM to look at issue 12".
+- **PM:** the **Assistant** button on a project page.
 
 Both chats show the role badge, the model, the running cost and a **Read-only** marker in the header.
 
@@ -143,7 +143,7 @@ The inbox collects everything waiting on you:
 | Automation result | Results flagged for attention, the factory digest, budget alerts |
 | Message | A message addressed to you |
 
-Each item links to its session, issue and PR, and can be answered in place. The sidebar shows the count, and the **Waiting on you** box lists the top items. Toasts are on by default; browser notifications are opt-in in **Settings → Notifications**.
+Each item links to its session, issue and PR, and can be answered in place. The Inbox in the top bar shows the count, and the session strip under it keeps every session that waits on you. Toasts are on by default; browser notifications are opt-in in **Settings → Notifications**.
 
 ### Failed runs
 
