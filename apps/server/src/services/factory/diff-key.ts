@@ -10,6 +10,8 @@ export interface PatchedFile {
   status: string;
   patch: string | null;
   sha?: string | null;
+  /** Added plus deleted lines, when GitHub reports them (0: a pure rename, an empty file). */
+  changes?: number;
 }
 
 /** A hunk header (`@@ -12,6 +14,7 @@ function name`): where the hunk is, not what it changes. */

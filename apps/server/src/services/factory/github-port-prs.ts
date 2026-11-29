@@ -1,6 +1,6 @@
 import { errorMessage, ServiceError } from "../errors";
 import type { GithubService } from "../github/github-service";
-import { prDiffKey } from "./diff-key";
+import { type PatchedFile, prDiffKey } from "./diff-key";
 import type { MainSince } from "./github-port";
 
 /**
@@ -112,20 +112,92 @@ export async function diffKeyAt(
   baseBranch: string,
   headSha: string,
   cache: Map<string, string | null>,
+  /** The patches behind the fingerprints, shared with the diff rules (`patchesAt`). */
+  patches: Map<string, PatchSet>,
 ): Promise<string | null> {
   const { owner, repo } = github.githubRepo(projectId);
   const key = `${owner}/${repo}@${headSha}:${baseBranch}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
-  let listed: Array<{
-    filename: string;
-    previous_filename?: string;
-    status: string;
-    patch?: string;
-    sha?: string | null;
-  }>;
+  const read = await patchesAt(github, projectId, baseBranch, headSha, patches);
+  if (!read) return null;
+  const value = read.complete ? prDiffKey(read.files, read.files.length) : null;
+  cache.set(key, value);
+  trim(cache, DIFF_KEYS_KEPT);
+  return value;
+}
+
+/** The changed files of a compare or a commit, with their patches. */
+export interface PatchSet {
+  files: PatchedFile[];
+  /** False when GitHub's list stops short (it lists at most 300 files). */
+  complete: boolean;
+}
+
+/** Patch sets kept per port: they are large, and only the heads being verified are asked for. */
+const PATCH_SETS_KEPT = 12;
+
+function trim(cache: Map<string, unknown>, keep: number): void {
+  while (cache.size > keep) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
+interface ListedFile {
+  filename: string;
+  previous_filename?: string;
+  status: string;
+  patch?: string;
+  sha?: string | null;
+  changes?: number;
+}
+
+function patchSet(listed: ListedFile[]): PatchSet {
+  return {
+    files: listed.map((f) => ({
+      path: f.filename,
+      ...(f.previous_filename ? { previousPath: f.previous_filename } : {}),
+      status: f.status,
+      patch: f.patch ?? null,
+      sha: f.sha ?? null,
+      ...(f.changes !== undefined ? { changes: f.changes } : {}),
+    })),
+    complete: listed.length < COMPARE_FILE_LIMIT,
+  };
+}
+
+/** Null for a commit GitHub doesn't know (404, 422); any other error is thrown. */
+async function orUnknown<T>(read: () => Promise<T>): Promise<T | null> {
   try {
-    listed = await github.client.run(
+    return await read();
+  } catch (error) {
+    const code = error instanceof ServiceError ? error.code : null;
+    if (code !== "github_not_found" && code !== "github_validation") throw error;
+    return null;
+  }
+}
+
+/**
+ * What the PR at `headSha` itself changes, file by file with patches: a three-dot compare pinned
+ * to that commit (`<base>...<headSha>`), so it is provably that head's. Kept in `cache` per head,
+ * for the fingerprint (`diffKeyAt`) and the diff rules, which read the same lines. Null when
+ * GitHub doesn't know the commit.
+ */
+export async function patchesAt(
+  github: GithubService,
+  projectId: string,
+  baseBranch: string,
+  headSha: string,
+  cache: Map<string, PatchSet>,
+): Promise<PatchSet | null> {
+  const { owner, repo } = github.githubRepo(projectId);
+  const key = `${owner}/${repo}@${headSha}:${baseBranch}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const listed = await orUnknown(() =>
+    github.client.run(
       async (o) =>
         (
           await o.rest.repos.compareCommitsWithBasehead({
@@ -135,27 +207,39 @@ export async function diffKeyAt(
             per_page: 1,
           })
         ).data.files ?? [],
-    );
-  } catch (error) {
-    const code = error instanceof ServiceError ? error.code : null;
-    if (code !== "github_not_found" && code !== "github_validation") throw error;
-    return null;
-  }
-  const files = listed.map((f) => ({
-    path: f.filename,
-    ...(f.previous_filename ? { previousPath: f.previous_filename } : {}),
-    status: f.status,
-    patch: f.patch ?? null,
-    sha: f.sha ?? null,
-  }));
-  const value = listed.length >= COMPARE_FILE_LIMIT ? null : prDiffKey(files, files.length);
-  cache.set(key, value);
-  while (cache.size > DIFF_KEYS_KEPT) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cache.delete(oldest);
-  }
-  return value;
+    ),
+  );
+  if (!listed) return null;
+  const set = patchSet(listed);
+  cache.set(key, set);
+  trim(cache, PATCH_SETS_KEPT);
+  return set;
+}
+
+/**
+ * What one commit changed against its first parent, file by file with patches: for a squash
+ * merge, the change it merged. Null when GitHub doesn't know the commit.
+ */
+export async function commitPatches(
+  github: GithubService,
+  projectId: string,
+  sha: string,
+  cache: Map<string, PatchSet>,
+): Promise<PatchSet | null> {
+  const { owner, repo } = github.githubRepo(projectId);
+  const key = `${owner}/${repo}@${sha}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const listed = await orUnknown(() =>
+    github.client.run(
+      async (o) => (await o.rest.repos.getCommit({ owner, repo, ref: sha })).data.files ?? [],
+    ),
+  );
+  if (!listed) return null;
+  const set = patchSet(listed);
+  cache.set(key, set);
+  trim(cache, PATCH_SETS_KEPT);
+  return set;
 }
 
 /**
