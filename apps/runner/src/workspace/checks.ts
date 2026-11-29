@@ -40,7 +40,8 @@ export class CheckRunner {
         cwd: cmd.cwd,
         timeoutMs: cmd.timeoutMs,
         // Like an agent's shell (§4.2): tools behave as in CI and never wait on a prompt.
-        env: cmd.ciEnv === false ? {} : { CI: this.env.CI || "true" },
+        // The server's own variables for it (`CODEFACTORY_BASE`, §9 Gates) come last.
+        env: { ...(cmd.ciEnv === false ? {} : { CI: this.env.CI || "true" }), ...cmd.env },
         label: `check: ${cmd.command}`,
         signal: abort.signal,
         // A server or watcher a check leaves behind goes with it, and can't hold up its end.
