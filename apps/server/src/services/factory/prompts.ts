@@ -99,6 +99,7 @@ const PR_STEPS = [
   "- Run the project's tests and linters until they pass.",
   "- Commit, then open the pull request with `create_pull_request` (it links the issue with `Fixes #N`). Its body must include a `## Test results` section: the commands you ran and what passed.",
   "- Attach the raw test output with `attach_evidence` (`testOutput`).",
+  "- In `## Test results`, go through the acceptance criteria one by one (the ones you derived, if none were given) and say what shows each is met: the test or command and its result. If you can't show one, say so there rather than leaving it out.",
   "- If you changed anything visible in a UI, start the dev server, take browser screenshots of the change and attach them with `attach_evidence` (`files`).",
   "- Call `finish` with the outcome, a summary, the tests you ran and the changed files.",
 ];
