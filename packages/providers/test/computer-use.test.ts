@@ -9,11 +9,11 @@ describe("computerUse capability", () => {
     expect(new FakeProvider().capabilities().computerUse).toBeUndefined();
   });
 
-  it("is off for an ACP agent that can't take HTTP MCP servers", () => {
+  it("stays on for an ACP agent that can't take HTTP MCP servers (they reach it over the stdio bridge)", () => {
     for (const adapter of [new CopilotAdapter(), new ClineAdapter()]) {
       // What `initialize` reported for the last session (set by `onSetup`).
       Object.assign(adapter, { info: { agentCapabilities: { mcpCapabilities: { http: false } } } });
-      expect(adapter.capabilities()).toMatchObject({ mcp: false, computerUse: false });
+      expect(adapter.capabilities()).toMatchObject({ mcp: true, computerUse: true });
     }
   });
 });
