@@ -23,6 +23,7 @@ import {
   ItemActions,
   SessionLink,
 } from "@/components/factory/item-parts";
+import { ItemGateRail } from "@/components/factory/item-trail";
 import {
   CHECK_LABEL,
   SOURCE_LABEL,
@@ -161,6 +162,15 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
+        {item.stage !== "ignored" && (
+          <div className="mx-auto w-full max-w-6xl px-6 pt-5">
+            <ItemGateRail
+              item={item}
+              projectId={projectId}
+              className="rounded-xl border border-border bg-card px-2 py-2"
+            />
+          </div>
+        )}
         <div className="mx-auto grid w-full max-w-6xl gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-5">
             {(item.reason || item.note) && item.trust !== "untrusted" && (
