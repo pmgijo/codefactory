@@ -26,7 +26,8 @@
   "mcpStatus": true,
   "hookRuns": true,
   "systemPrompt": true,
-  "gateway": true
+  "gateway": true,
+  "computerUse": true
  },
  "preamble": [],
  "turns": [

@@ -149,7 +149,7 @@ export class AcpCliAdapter implements ProviderAdapter {
 
   capabilities(): ProviderCapabilities {
     const caps = this.info?.agentCapabilities;
-    return {
+    const resolved: ProviderCapabilities = {
       ...BASE_CAPABILITIES,
       ...this.config.capabilities,
       ...(this.config.gatewayEnv ? { gateway: true } : {}),
@@ -161,6 +161,8 @@ export class AcpCliAdapter implements ProviderAdapter {
           }
         : {}),
     };
+    // The computer-use tools come through CodeFactory's MCP server, so they need MCP.
+    return { ...resolved, computerUse: resolved.mcp };
   }
 
   models(): ModelInfo[] {
