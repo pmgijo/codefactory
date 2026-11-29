@@ -1,4 +1,5 @@
 import type { McpServerConfig } from "@codefactory/contracts";
+import { isLoopbackUrl, stdioBridge } from "./mcp-bridge";
 import type {
   AcpConfigOption,
   AcpConfigValue,
@@ -33,9 +34,10 @@ export function skippedNotice(label: string, skipped: readonly string[]): string
 }
 
 /**
- * CodeFactory's MCP servers in ACP's shape. HTTP servers (CodeFactory's own proxy among them) go only
- * to agents that report `mcpCapabilities.http`; the names of those left out are returned so
- * the session can say so.
+ * CodeFactory's MCP servers in ACP's shape. HTTP servers go as they are to agents that report
+ * `mcpCapabilities.http`. To the others (every ACP agent takes stdio servers), those on
+ * 127.0.0.1 (CodeFactory's own proxy among them) go through a stdio bridge; the names of the rest
+ * are returned so the session can say they are missing.
  */
 export function acpMcpServers(
   servers: readonly McpServerConfig[],
@@ -46,7 +48,8 @@ export function acpMcpServers(
   for (const server of servers) {
     if (server.transport === "http") {
       if (!http) {
-        skipped.push(server.name);
+        if (isLoopbackUrl(server.url)) out.push(stdioBridge(server));
+        else skipped.push(server.name);
         continue;
       }
       out.push({
