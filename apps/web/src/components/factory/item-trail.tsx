@@ -28,6 +28,7 @@ export function itemTrailInput(
     watching: item.stage === "watching",
     approvalPending: item.specApproval?.state === "pending",
     mergeWaitsOnPerson: item.stage === "escalated" || prWaitsForYou,
+    reverted: item.stage === "reverted",
     // A bug that wasn't reproduced, or a feature that isn't to be built, stopped at its first step.
     prepared:
       item.investigation?.outcome === "reproduced" || item.investigation?.outcome === "implement",
