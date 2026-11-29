@@ -1,11 +1,11 @@
-import type { FactoryItem } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { Check, CircleDot, ExternalLink, GitPullRequest } from "lucide-react";
+import { CircleDot, ExternalLink, GitPullRequest } from "lucide-react";
 import type { ReactNode } from "react";
 import { SectionLabel } from "@/components/common/bits";
 import { capText } from "@/components/factory/item-cost";
 import { CheckRow, CostValue, SessionLink } from "@/components/factory/item-parts";
-import { PR_STATE_LABEL, STAGE_LABEL, stepLabel } from "@/components/factory/meta";
+import { ItemGateRail } from "@/components/factory/item-trail";
+import { PR_STATE_LABEL, STAGE_LABEL } from "@/components/factory/meta";
 import {
   Sheet,
   SheetContent,
@@ -20,46 +20,7 @@ import { platform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { NeedActions } from "./need-actions";
 import { cardNumber, cardStateLabel, type ViewCard } from "./stages";
-import { stepTrail } from "./step-trail";
 import { StateMarker, TypeBadge } from "./view-card";
-
-function Trail({ item, card }: { item: FactoryItem; card: ViewCard }) {
-  const trail = stepTrail({ type: item.type, step: card.item.step, stage: card.item.stage });
-  return (
-    <ol className="flex flex-col gap-1" aria-label="Pipeline steps">
-      {trail.map(({ step, mark, note }) => (
-        <li
-          key={step}
-          className={cn(
-            "flex items-center gap-2 rounded-md px-2 py-1 text-[12.5px]",
-            mark === "current" && "bg-primary/10 font-medium text-foreground",
-            mark === "next" && "text-muted-foreground",
-          )}
-          aria-current={mark === "current" ? "step" : undefined}
-        >
-          {mark === "done" ? (
-            <Check className="size-3.5 text-status-done" aria-hidden />
-          ) : (
-            <span
-              aria-hidden
-              className={cn(
-                "mx-[3px] size-2 rounded-full",
-                mark === "current" ? "bg-primary" : "border border-muted-foreground/50",
-              )}
-            />
-          )}
-          <span>
-            {stepLabel(step, item.type)}
-            {note && (
-              <span className="block text-2xs font-normal text-muted-foreground">{note}</span>
-            )}
-          </span>
-          {mark === "current" && <span className="sr-only">(current step)</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -118,7 +79,7 @@ function Body({ projectId, card }: { projectId: string; card: ViewCard }) {
       )}
       <section>
         <SectionLabel className="mb-1.5">Steps</SectionLabel>
-        <Trail item={item} card={card} />
+        <ItemGateRail item={item} projectId={projectId} layout="column" />
       </section>
       <section className="space-y-2 rounded-xl border border-border bg-card p-3">
         <Fact label="Issue">
