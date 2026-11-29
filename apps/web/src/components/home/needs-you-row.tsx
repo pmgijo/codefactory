@@ -20,6 +20,7 @@ const ICONS: Partial<Record<InboxItemKind, LucideIcon>> = {
   pr_review: GitPullRequest,
   run_failed: TriangleAlert,
   cleanup_failed: TriangleAlert,
+  gate_guard: TriangleAlert,
 };
 
 const LABELS: Partial<Record<InboxItemKind, string>> = {
