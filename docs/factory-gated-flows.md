@@ -52,8 +52,9 @@ Confirmed in discussion:
 | Build order | Flows, gates, ground truth, clarify, planned features, then the Floor (§12) |
 | Modes | Gates and flows hold in Assisted as well as the factory modes, so a person merges work that was held to the same checks (§16) |
 | Models | A model tier per step (strong, mid, small), one escalation before stopping, the user's model kept in Assisted and Manual, and no tier on by default until measured (§15.4) |
+| Mechanical work | A feature marked mechanical skips Clarify and Plan, which show as Skipped on its rail. Gates, review and the merge checks still run in full (§7.7) |
 
-Every decision in this table was confirmed by the project's owner on 2026-11-29. What is still open is listed in §14: points not yet verified in the code, not choices. The choices for Assisted and Manual mode are in §16.6, confirmed the same day.
+Every decision in this table was confirmed by the project's owner on 2026-11-29. The mechanical-work row was added the same day, after phase 1; it narrows the two interview rows above, which otherwise stand. What is still open is listed in §14: points not yet verified in the code, not choices. The choices for Assisted and Manual mode are in §16.6, confirmed the same day.
 
 ## 3. The flows
 
@@ -84,6 +85,7 @@ Feature:   Analyze ─► Clarify ─┬─ one go:  Implement ─► Gates ─�
 - **One session carries an item, as today.** The analyst is that session while it analyzes and plans; the same session then builds. For a planned feature its conversation is compacted between parts (§8.4).
 - **A planned feature differs in one way.** Its build is cut into parts, and each part must pass its gates and its review before the next starts. It is still one item and one pull request.
 - **Bugs and docs changes have no Clarify step.** A bug's reproduction settles what is wrong, and a docs change is small enough to correct in review.
+- **A mechanical feature skips Clarify and Plan** (§7.7): Analyze, then Implement, Gates, Review and Merge.
 
 ## 4. How progress is shown
 
@@ -427,6 +429,19 @@ Two more rules:
 
 The suggestions are written by the analyst in the same turn as the questions. Answering from context therefore costs no further model call; only a loosely worded reply on the issue costs one call to the utility model.
 
+### 7.7 Mechanical work
+
+Added 2026-11-29, at the owner's request. Some features are mechanical: a rename, a dependency bump, a move of files, a change applied the same way in many places. There is nothing to ask and nothing to plan, so the interview and the plan would only cost time and tokens.
+
+- **What it skips.** Clarify and Plan. The analyst hands in no checklist and no questions, and can't decide `plan`. Both steps stay on the item's rail, marked Skipped (§4.3), so the rail says they were left out and never that they passed.
+- **What it keeps.** Analyze (does it exist already, does it fit the vision, the spec and its criteria), turn gates, `pr` gates, diff rules, the independent review and every merge check. Gates are what make cheap work safe, so none of them is relaxed. Spec approval, where it is on, still applies.
+- **Who marks it.** A person: on the item before it starts, or with the `codefactory-mechanical` label on the issue. The label is read only on work the factory already takes on; like every label, it grants no trust. Whether the analyst may also propose it is open (§14).
+- **When it turns out not to be.** The analyst can hand the mark back: it decides `needs_clarify` with a reason, the mark is cleared, and the item runs the ordinary feature flow from Clarify. A mechanical item whose pull request goes over the size limit stops as any item does (§8.1); it is not split into parts by itself.
+- **Recorded.** The item keeps who marked it and when. The pull request says "Marked mechanical by @login: built without an interview", and the scorecard counts mechanical items apart, so their first-pass rate can be compared with the rest.
+- **Models.** A mechanical item counts as small work for the tiers of §15.4.
+- **Bugs and docs changes** have no Clarify or Plan step, so the mark changes nothing for them.
+- **In Assisted and Manual** a session's work skips Clarify unless it starts from an issue (§16.4). For one that does, the same mark on the issue or in the new-session form skips Clarify and Plan.
+
 ## 8. Planned features
 
 A feature too large to build and review in one go is built in ordered parts on one branch and merged as one pull request. The default branch gets the whole feature or none of it, and a revert undoes all of it.
@@ -612,7 +627,7 @@ Each phase is useful by itself and ends with `pnpm typecheck && pnpm lint && pnp
 | 1. Flows | `factory-flows.ts` with a mode-neutral `gateTrail` input; the diagram and trail derived from it; the gate rail showing today's factory steps | None | `gateTrail` for every stage of every flow |
 | 2. Gates | Gate fields; turn gates for every agent session that changes its worktree, in every mode; `pr` gates on any session's pull request; the gate read on the default branch; diff rules; allowances; the session flow's gates and the rail in the session view (§16); model tiers per step with escalation, off until measured (§15.4) | Every agent's code, in the factory and in Assisted, is held to the project's checks; shortcuts in a diff go back | Diff rules; results per head; the building step with a check run in flight; a gate red on the default branch; a session's round cap becoming a stop; the tier chosen per step and the one escalation |
 | 3. Ground truth | The scan, the survey, the page, the TypeScript preset | A new project gets proposed gates and drafts | The scan on fixture folders |
-| 4. Clarify | The interview, the form, issue replies, the wait, assumptions in the pull request | Features ask before building; `needs_info` no longer stops an item | Checklist validation; reply parsing; the wait; the Assumptions section |
+| 4. Clarify | The interview, the form, issue replies, the wait, assumptions in the pull request; the mechanical mark (§7.7) | Features ask before building; `needs_info` no longer stops an item; a feature marked mechanical skips the interview | Checklist validation; reply parsing; the wait; the Assumptions section; the mark skipping Clarify and Plan and being handed back |
 | 5. Planned features | Plans, parts on one branch, per-part review, the adapted limits, the part strip, Accept | Large features are built in checked parts and merged once | `validatePlan`; part progress and resume; per-part rounds; the adapted limits; verdict completeness |
 | 6. The Floor | The Floor's additions | None | None beyond the existing scene tests |
 
@@ -658,6 +673,7 @@ Not yet verified or decided:
 - **Revised plans.** §8.7 names the rule and not the mechanism.
 - **Merges outside CodeFactory.** In Assisted a person can merge on GitHub while gates are red. Whether CodeFactory should publish its gates as a GitHub status check, so branch protection can require them, is undecided (§16.3).
 - **The cost of switching models.** Whether a live model switch keeps the provider's prompt cache, and at what context size a switch to a cheaper tier still saves money, is unmeasured for every provider (§15.4). Current prices are checked when phase 2 sets the threshold, not assumed.
+- **Who may mark work mechanical.** A person or a label, as §7.7 says. Letting the analyst propose it would catch more of it, but it is an agent choosing to skip its own interview. Undecided; if allowed, the proposal would wait for a person in Automated Workflow and be flagged in a dark factory.
 - **Sessions that only talk.** Many Assisted sessions answer questions and change nothing. Turn gates skip an unchanged worktree, but what counts as a session's "work" for the session flow (§16.4) is not yet pinned down for a session with no issue, pull request or criteria.
 
 ## 15. Review: stalls and token use
