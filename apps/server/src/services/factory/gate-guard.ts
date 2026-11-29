@@ -1,0 +1,251 @@
+import { checkTimeoutMs, type Project, type ProjectCheck } from "@codefactory/contracts";
+import { errorMessage } from "../errors";
+import type { RunnerPort } from "../runner-port";
+import { runnerErrorCode } from "../runner-port";
+import type { MainHead } from "./github-port";
+
+/**
+ * The default-branch guard (§10.1): whether a gate that failed in a builder's turn fails on the
+ * default branch too, in which case it isn't the builder's to fix. Read lazily, once per project
+ * and head of the default branch, with concurrent callers waiting for the one result.
+ *
+ * A gate that names a CI check takes that check's result on the head; otherwise the gate runs in
+ * the guard's worktree, which the runner creates once and moves to each new head in place.
+ */
+
+/** Why the guard couldn't read the default branch, in words a person can act on. */
+export type GuardUnavailable =
+  | { kind: "setup_failed"; detail: string }
+  | { kind: "setup_held"; detail: string }
+  | { kind: "runner"; detail: string }
+  | { kind: "sandboxed"; detail: string }
+  | { kind: "github"; detail: string };
+
+/** One gate's standing on the default branch's head. */
+export type GateOnBase = "red" | "green";
+
+export interface GuardRead {
+  /** The head it was read on; null when the branch couldn't be read at all. */
+  head: string | null;
+  /** By gate command: red on the default branch, or green there. Absent: not known. */
+  gates: Map<string, GateOnBase>;
+  /** Set when some gate couldn't be read, and why. */
+  unavailable: GuardUnavailable | null;
+}
+
+export interface GateGuardDeps {
+  /** The home runner: the guard's worktree lives beside the session worktrees. */
+  runner: RunnerPort;
+  /** The default branch's head and its CI, read at most once per tick (`MainCiReads`). */
+  mainHead: (projectId: string) => Promise<MainHead | null>;
+  /** The project folder's own setup commands, which count as seen (`setup-gate.ts`). */
+  seenSetups: (project: Project) => string[][];
+  /** How long a named CI check may still be running before the worktree is used instead. */
+  ciGraceMs: number;
+  now: () => Date;
+  /** Wait between reads of a CI check that still runs. */
+  sleep: (ms: number) => Promise<void>;
+  log?: (message: string) => void;
+}
+
+/** How often a CI check that still runs is read again. */
+const CI_POLL_MS = 15_000;
+/** How long the runner gets to create or move the worktree, setup included. */
+const GUARD_PREPARE_MS = 30 * 60_000;
+/** Added to a gate's own timeout before the server stops waiting for the runner. */
+const RUNNER_MARGIN_MS = 60_000;
+
+/** The session id the guard's checks run under: one per project, so they never overlap. */
+export function guardSessionId(projectId: string): string {
+  return `guard:${projectId}`;
+}
+
+export class GateGuard {
+  /** In-flight and finished reads, by project, head and gate. */
+  private readonly reads = new Map<string, Promise<GateOnBase | GuardUnavailable>>();
+  /** Projects with a read in flight, for the building step. */
+  private readonly busy = new Map<string, number>();
+  /** One use of the worktree at a time per project: a move, or the gates run in it. */
+  private readonly worktree = new Map<string, Promise<unknown>>();
+
+  constructor(private readonly deps: GateGuardDeps) {}
+
+  /** Whether the guard is waiting or reading for this project now. */
+  isReading(projectId: string): boolean {
+    return (this.busy.get(projectId) ?? 0) > 0;
+  }
+
+  /**
+   * Where `gates` stand on the default branch's head. Gates read before on the same head answer
+   * from memory; two callers asking at once share one read.
+   */
+  async read(project: Project, gates: readonly ProjectCheck[]): Promise<GuardRead> {
+    this.busy.set(project.id, (this.busy.get(project.id) ?? 0) + 1);
+    try {
+      const head = await this.deps.mainHead(project.id).catch(() => null);
+      if (!head) {
+        const unavailable = { kind: "github" as const, detail: "GitHub couldn't be read" };
+        return { head: null, gates: new Map(), unavailable };
+      }
+      const result: GuardRead = { head: head.sha, gates: new Map(), unavailable: null };
+      const answers = await Promise.all(
+        gates.map((gate) => this.readGate(project, head.sha, gate)),
+      );
+      gates.forEach((gate, i) => {
+        const answer = answers[i];
+        if (answer === "red" || answer === "green") result.gates.set(gate.command, answer);
+        else if (answer) result.unavailable ??= answer;
+      });
+      return result;
+    } finally {
+      const left = (this.busy.get(project.id) ?? 1) - 1;
+      if (left > 0) this.busy.set(project.id, left);
+      else this.busy.delete(project.id);
+    }
+  }
+
+  /** One gate on one head: read once, then answered from memory. */
+  private readGate(
+    project: Project,
+    head: string,
+    gate: ProjectCheck,
+  ): Promise<GateOnBase | GuardUnavailable> {
+    const key = `${project.id}\0${head}\0${gate.command}`;
+    let read = this.reads.get(key);
+    if (!read) {
+      read = this.readFresh(project, head, gate).then((answer) => {
+        // What couldn't be read is asked again next time; a standing is kept for the head.
+        if (answer !== "red" && answer !== "green") this.reads.delete(key);
+        return answer;
+      });
+      this.reads.set(key, read);
+      this.forgetOtherHeads(project.id, head);
+    }
+    return read;
+  }
+
+  /** A project's reads on earlier heads are of no more use. */
+  private forgetOtherHeads(projectId: string, head: string): void {
+    const keep = `${projectId}\0${head}\0`;
+    for (const key of this.reads.keys()) {
+      if (key.startsWith(`${projectId}\0`) && !key.startsWith(keep)) this.reads.delete(key);
+    }
+  }
+
+  private async readFresh(
+    project: Project,
+    head: string,
+    gate: ProjectCheck,
+  ): Promise<GateOnBase | GuardUnavailable> {
+    // A CI check that ran the same thing on this head settles it, and nothing runs locally.
+    if (gate.ciCheck) {
+      const ci = await this.ciStanding(project.id, head, gate.ciCheck);
+      if (ci) return ci;
+    }
+    return this.inWorktree(project, head, gate);
+  }
+
+  /**
+   * The named CI check on `head`: red when it failed there, green when it passed. While it still
+   * runs it is read again, up to the CI grace period; null once that is over, when it never
+   * reported, or when the default branch moved on meanwhile.
+   */
+  private async ciStanding(
+    projectId: string,
+    head: string,
+    name: string,
+  ): Promise<GateOnBase | null> {
+    const deadline = this.deps.now().getTime() + this.deps.ciGraceMs;
+    for (;;) {
+      const read = await this.deps.mainHead(projectId).catch(() => null);
+      if (!read || read.sha !== head) return null;
+      if (read.failed.includes(name)) return "red";
+      if (read.passed?.includes(name)) return "green";
+      // CI finished without this check, or nothing reports there: it will never have a result.
+      if (read.checks !== "pending") return null;
+      if (this.deps.now().getTime() >= deadline) return null;
+      await this.deps.sleep(CI_POLL_MS);
+    }
+  }
+
+  /** Run the gate in the guard's worktree at `head`. One use of the worktree at a time. */
+  private inWorktree(
+    project: Project,
+    head: string,
+    gate: ProjectCheck,
+  ): Promise<GateOnBase | GuardUnavailable> {
+    const before = this.worktree.get(project.id) ?? Promise.resolve();
+    const run = before.then(() => this.runInWorktree(project, head, gate));
+    // The chain never breaks on a failed use.
+    this.worktree.set(
+      project.id,
+      run.catch(() => undefined),
+    );
+    return run;
+  }
+
+  private async runInWorktree(
+    project: Project,
+    head: string,
+    gate: ProjectCheck,
+  ): Promise<GateOnBase | GuardUnavailable> {
+    const branch = project.kind === "github" ? project.github.defaultBranch : project.defaultBranch;
+    try {
+      const prepared = await this.deps.runner.request(
+        {
+          name: "workspace.guard",
+          repoPath: project.path,
+          projectSlug: project.slug,
+          branch: branch ?? "main",
+          seenSetups: this.deps.seenSetups(project),
+        },
+        GUARD_PREPARE_MS,
+      );
+      if (prepared.heldSetup) {
+        return {
+          kind: "setup_held",
+          detail:
+            "the project's setup commands changed and nobody has reviewed them yet (see the Setup changes item in the inbox)",
+        };
+      }
+      const broken = prepared.setup?.find((s) => !s.ok);
+      if (broken) {
+        const tail = broken.outputTail ? `: ${broken.outputTail.slice(-300)}` : "";
+        return {
+          kind: "setup_failed",
+          detail: `setup failed there (\`${broken.command}\`)${tail}`,
+        };
+      }
+      // The branch moved on while the worktree was prepared: this read is for another head.
+      if (prepared.head !== head) {
+        this.deps.log?.(
+          `gate guard: ${project.id}: the worktree is at ${prepared.head}, not ${head}`,
+        );
+      }
+      const timeoutMs = checkTimeoutMs(gate);
+      const result = await this.deps.runner.request(
+        {
+          name: "check.run",
+          sessionId: guardSessionId(project.id),
+          cwd: prepared.cwd,
+          command: gate.command,
+          timeoutMs,
+          ...(project.agentCiEnv === false ? { ciEnv: false } : {}),
+        },
+        timeoutMs + RUNNER_MARGIN_MS,
+      );
+      if (result.cancelled) return { kind: "runner", detail: "the check was cancelled" };
+      // Failing, missing or timing out there: either way it isn't a builder's to fix.
+      return result.exitCode === 0 && !result.timedOut ? "green" : "red";
+    } catch (error) {
+      const code = runnerErrorCode(error);
+      const detail =
+        code === "bad_request"
+          ? "the runner is from an earlier version and can't prepare it: restart CodeFactory's runner"
+          : code === "runner_unavailable" || code === "timeout"
+            ? "the runner didn't answer"
+            : errorMessage(error);
+      return { kind: "runner", detail };
+    }
+  }
+}
