@@ -2,6 +2,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -11,7 +12,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import { CODEFACTORY_CREDENTIAL_FILES, INVALID_COPY_SUFFIX } from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shareToChat } from "../src/mcp/tools/share-to-chat";
-import { RemoteAccessStore } from "../src/network/store";
 import type { AppServices } from "../src/services/container";
 import { EVIDENCE_BRANCH } from "../src/services/github/evidence";
 import { createGithubEnv, type GithubEnv } from "./support/github-env";
@@ -279,22 +279,17 @@ describe("attach_evidence refuses secrets", () => {
 });
 
 describe("copies CodeFactory keeps of a damaged credential file", () => {
-  // #170: a malformed remote-access.json is kept as `remote-access.json.invalid-<timestamp>`,
-  // with the password and session-token hashes still in it.
+  // #170: an older version kept a damaged remote-access.json as
+  // `remote-access.json.invalid-<timestamp>`, with the password and session hashes still in it.
+  // The feature is gone, but such a copy may still be on disk, so it stays guarded.
   function remoteAccessBackup(): string {
     const file = join(env.dir, "remote-access.json");
     writeFileSync(file, '{"enabled":true,"password":{"hash":"scrypt$secret-hash"');
-    let copy: string | undefined;
-    new RemoteAccessStore(
-      file,
-      () => 1_700_000_000_000,
-      (reset) => {
-        copy = reset.copy;
-      },
-    );
-    expect(copy).toBe(`${file}${INVALID_COPY_SUFFIX}1700000000000`);
-    expect(readFileSync(copy as string, "utf8")).toContain("secret-hash");
-    return copy as string;
+    // What an older version left next to the file when it reset it.
+    const copy = `${file}${INVALID_COPY_SUFFIX}1700000000000`;
+    renameSync(file, copy);
+    expect(readFileSync(copy, "utf8")).toContain("secret-hash");
+    return copy;
   }
 
   function nothingStored(sessionId: string) {

@@ -4,7 +4,7 @@ import {
   AUTOMATION_IMPORT_LIMITS as LIMITS,
 } from "@codefactory/contracts";
 import { z } from "zod";
-import { isPrivateAddressError, isPublicAddress, publicFetch } from "../../network/public-fetch";
+import { isPrivateAddressError, isPublicAddress, publicFetch } from "../../public-fetch";
 import { badRequest, errorMessage, ServiceError } from "../errors";
 import { unzipMarkdownBytes } from "./import";
 

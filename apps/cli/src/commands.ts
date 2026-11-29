@@ -1,6 +1,6 @@
 /**
  * The commands that run on the server code: start CodeFactory (the default), `doctor`, `update`,
- * `stop`, `password` and `network`. `main.ts` loads this module only for them, so
+ * and `stop`. `main.ts` loads this module only for them, so
  * `runner-link` never loads the server.
  */
 import { join } from "node:path";
@@ -15,7 +15,6 @@ import {
 import { DEFAULT_PORT, HELP, type ParsedCli } from "./args";
 import { doctor } from "./doctor";
 import type { LaunchInfo } from "./launcher";
-import { networkCommand, passwordCommand } from "./network-command";
 import { openBrowser } from "./open-browser";
 import { handOver } from "./restart";
 import { findRunningServer } from "./running";
@@ -49,12 +48,6 @@ export async function runCommand(args: string[], parsed: ParsedCli): Promise<num
   if (command === "doctor") return doctor(home, { install: values.install, launch });
   if (command === "stop") return stop(home);
   if (command === "update") return updateCommand(home, { rollback: values.rollback, launch });
-  if (command === "password") return passwordCommand(home, { generate: values.generate });
-  if (command === "network")
-    return networkCommand(home, positionals[1], {
-      loopbackOnly: values["loopback-only"],
-      args: positionals.slice(2),
-    });
   if (command) {
     console.error(`Unknown command "${command}".\n\n${HELP}`);
     return 2;
@@ -130,13 +123,6 @@ export async function runCommand(args: string[], parsed: ParsedCli): Promise<num
 
   console.log(`CodeFactory ${CODEFACTORY_VERSION} is running at ${server.url}`);
   console.log(`Open: ${server.launchUrl}`);
-  if (server.network.enabled && server.network.store.loopbackOnly) {
-    console.log("Network access is on, loopback only: reachable through the trusted proxy:");
-    for (const origin of server.network.store.trustedOrigins) console.log(`  ${origin}`);
-  } else if (server.network.enabled) {
-    console.log("Network access is on. Open CodeFactory on your phone or tablet at:");
-    for (const a of server.network.addresses()) console.log(`  ${a.label.padEnd(16)} ${a.url}`);
-  }
   console.log("Press Ctrl+C to stop the server (agents keep running in the runner).");
   if (!values["no-open"]) openBrowser(server.launchUrl);
 

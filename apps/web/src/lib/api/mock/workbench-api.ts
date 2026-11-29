@@ -7,7 +7,6 @@ import {
   speechExcerpt,
 } from "@codefactory/contracts";
 import type { CodeFactoryClient } from "../client";
-import { mockAuthApi, mockNetworkApi } from "../network-api";
 import { mockUpdatesApi } from "../updates-api";
 import { mockTerminal } from "./channels";
 import { ciFailureShot, contrastComparison, generatedIllustration } from "./fixtures/images";
@@ -46,8 +45,6 @@ type WorkbenchApi = Pick<
   | "getSetupStatus"
   | "getUpdates"
   | "updates"
-  | "network"
-  | "auth"
   | "loginCommand"
   | "refreshModels"
   | "projectModels"
@@ -192,8 +189,6 @@ export function workbenchApi(world: MockWorld): WorkbenchApi {
       return delay({ providerId, hidden, missing: [], failed: [] }, 700);
     },
     updates: mockUpdatesApi(),
-    network: mockNetworkApi(),
-    auth: mockAuthApi(),
     loginCommand: (tool) => {
       if (tool === "cline") clineFixed = true;
       const command = {

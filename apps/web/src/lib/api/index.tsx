@@ -21,10 +21,7 @@ export const serverOrigin: string =
 export function createClient(): CodeFactoryClient {
   if (isMockMode) return createMockClient({ ambient: true });
   return createHttpClient(serverOrigin, {
-    onUnauthorized: (code) =>
-      useConnectionStore
-        .getState()
-        .setAuth(code === "sign_in_required" ? "signin" : "unauthorized"),
+    onUnauthorized: () => useConnectionStore.getState().setAuth("unauthorized"),
   });
 }
 

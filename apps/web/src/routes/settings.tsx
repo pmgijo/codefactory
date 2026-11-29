@@ -14,7 +14,6 @@ import {
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,7 +27,6 @@ import { DesktopSettings } from "@/components/settings/sections-desktop";
 import { GithubSettings } from "@/components/settings/sections-github";
 import { ImageSettings } from "@/components/settings/sections-images";
 import { NotificationSettings } from "@/components/settings/sections-media";
-import { NetworkSettings } from "@/components/settings/sections-network";
 import { VoiceSettings } from "@/components/settings/sections-voice";
 import { SettingsSection } from "@/components/settings/settings-ui";
 import { UpdateCheck } from "@/components/settings/update-check";
@@ -87,7 +85,6 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
     icon: Bell,
     render: () => <NotificationSettings />,
   },
-  { id: "network", label: "Network access", icon: Smartphone, render: () => <NetworkSettings /> },
   ...(platform.capabilities.osIntegration
     ? [{ id: "desktop", label: "App", icon: AppWindow, render: () => <DesktopSettings /> }]
     : []),
@@ -121,7 +118,7 @@ export function SettingsPage({ section }: { section: string }) {
         </select>
       </div>
       <div className="flex min-h-0 flex-1">
-        <nav className="hidden w-56 shrink-0 space-y-0.5 border-r border-border p-3 md:block">
+        <nav className="hidden w-52 shrink-0 space-y-0.5 border-r border-border p-2.5 md:block">
           {SECTIONS.map((s) => (
             <Link
               key={s.id}
@@ -151,7 +148,8 @@ export function SettingsPage({ section }: { section: string }) {
           </Link>
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-          <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8 sm:py-8">
+          {/* Wide screens: sections flow into two columns, each kept whole. */}
+          <div className="mx-auto w-full max-w-[1400px] px-4 py-4 sm:px-6 sm:py-5 min-[1280px]:columns-2 min-[1280px]:gap-6">
             {active?.render()}
           </div>
         </div>
