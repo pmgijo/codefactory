@@ -24,20 +24,23 @@ import {
   baseBranchOf,
   restoreForAudit,
   settleConflict,
-  trackedHead,
   trackHead,
-  UPDATE,
   worktreeSettled,
 } from "./rebase";
 import { adoptAgentPr } from "./rebuild";
 import { recheckCause } from "./recheck";
-import { checkRevert } from "./revert";
+import { checkRevert, isExactRevert } from "./revert";
 import { ensureReviewer, reviewerStalled } from "./reviewer";
 import { endStopped, stoppedOnPurpose } from "./stops";
 import { mayAutoMerge } from "./trust";
+import {
+  auditAt,
+  carryGatesOver,
+  diffRuleStanding,
+  gateStanding,
+  recordAudit,
+} from "./verify-gates";
 
-/** Audit results per item and head commit (re-run after a restart is fine). */
-const auditCache = new Map<string, { ok: boolean; detail: string }>();
 /** Evidence found per item and head commit (only what was found; misses are looked up again). */
 const evidenceCache = new Map<string, PrEvidence>();
 
@@ -111,15 +114,25 @@ export async function advanceVerifying(
   const conflicting = pr.mergeable === "conflicting";
   const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
   const worktree = builder?.worktreePath ?? null;
-  const auditConfigured = Boolean(loop.tuning.auditCommand && worktree);
+  const auditCommand = loop.tuning.auditCommand || null;
+  const auditConfigured = Boolean(auditCommand && worktree);
   const headKey = `${item.id}:${pr.headSha ?? ""}`;
-  carryAuditOver(item, pr, headKey);
+  // A head that only merged the default branch in keeps the results of the head before it: the
+  // gates' and the audit's (they ran in the work's worktree; CI covers the new head).
+  item = carryGatesOver(ctx, item, pr);
   // The audit runs in the builder's settled worktree: not once cleanup removed it, not while
   // the builder is mid-turn, and not on a head a rebase is about to replace. Until then it is
-  // pending (still required before a merge), never skipped.
+  // pending (still required before a merge), never skipped. Its result is kept on the item.
   const auditable = builder !== undefined && worktreeSettled(builder) && !conflicting;
-  if (auditable && worktree && loop.tuning.auditCommand && !auditCache.has(headKey)) {
-    auditCache.set(headKey, await runAudit(ctx, loop.tuning.auditCommand, worktree));
+  if (
+    auditable &&
+    worktree &&
+    auditCommand &&
+    pr.headSha &&
+    !auditAt(item, pr.headSha, auditCommand)
+  ) {
+    const audit = await runAudit(ctx, auditCommand, worktree);
+    item = recordAudit(ctx, item, pr.headSha, auditCommand, audit);
   }
   const evidence = await gatherEvidence(ctx, project, item, pr, headKey);
   // An exact revert's automated check stands in for the agent review (`revert.ts`).
@@ -135,6 +148,14 @@ export async function advanceVerifying(
   };
   const head = trackHead(item.nudges, pr, at);
   const settled = { nudges: nudgesFor(item.nudges, item.review) };
+  // The gates on the pull request (`verify-gates.ts`): the `pr` gates this head still owes
+  // start in the work's worktree, and the diff rules read its lines once. An exact revert has
+  // neither: it restores what was checked before.
+  const exactRevert = isExactRevert(item, verdictHead(settled), pr.headSha);
+  const gates = gateStanding(ctx, project, item, pr, builder, exactRevert);
+  const rules = await diffRuleStanding(ctx, project, item, pr, exactRevert);
+  item = rules.item;
+  const audit = auditAt(item, pr.headSha, auditCommand);
   // Red CI that fails only what fails on the default branch waits for it (`inherited-ci.ts`).
   const ciInherited = await inheritedCi(ctx, project, item, pr);
   const { checks, outcome } = evaluateChecks({
@@ -147,8 +168,10 @@ export async function advanceVerifying(
     type: item.type,
     evidence: evidence.screenshots,
     testOutput: evidence.testOutput,
-    audit: auditCache.get(headKey) ?? null,
+    audit,
     auditConfigured,
+    gates: gates.inputs,
+    diffRules: rules.inputs,
     ciTimedOut: !kicking && now.getTime() - Date.parse(head.since) > ctx.ciGraceMs,
     ciInherited,
     limits: project.factoryLimits,
@@ -177,13 +200,17 @@ export async function advanceVerifying(
         (await beforeAgentTurn(current)) ?? advanceConflicting(ctx, project, loop, current, pr)
       );
     }
-    // The audit is due but cleanup removed the builder's worktree: bring it back first.
-    if (auditConfigured && builder?.worktreeRemovedAt && !auditCache.has(headKey)) {
+    // The audit or the gates are due but cleanup removed the work's worktree: bring it back.
+    const auditOwed = auditConfigured && !audit;
+    if (builder?.worktreeRemovedAt && (auditOwed || gates.restore)) {
       return (
         (await beforeAgentTurn(current)) ??
         restoreForAudit(ctx, project, loop, current, builder, pr.headSha)
       );
     }
+    // The gates come before the review: a reviewer never reads a tree a test run is writing
+    // to, and a head whose gates fail goes back to its builder without a review.
+    if (checks.find((c) => c.name === "gates")?.state === "pending") return loop;
     const review = checks.find((c) => c.name === "review")?.state;
     if (review === "skipped") return loop;
     // An approval that covers this head waits on CI alone; any other review takes an agent's turn.
@@ -203,17 +230,6 @@ export async function advanceVerifying(
   }
   joinQueue(ctx, current);
   return loop;
-}
-
-/**
- * A head the merge queue made with GitHub's update-branch only merged the default branch in:
- * the audit result of the head before it still holds (it ran in the builder's worktree).
- */
-function carryAuditOver(item: FactoryItem, pr: FactoryPr, headKey: string): void {
-  const prev = trackedHead(item);
-  if (!prev || prev === pr.headSha || !item.nudges[`${UPDATE}${prev}`]) return;
-  const was = auditCache.get(`${item.id}:${prev}`);
-  if (was && !auditCache.has(headKey)) auditCache.set(headKey, was);
 }
 
 /** Screenshots (UI changes) and test output (code changes), cached once found. */
