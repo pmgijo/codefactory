@@ -89,6 +89,7 @@ import { decideSpotCheck, fileSpotCheckIssue } from "./spot-checks";
 import { buildStatus } from "./status";
 import { recordStop } from "./stops";
 import { FactoryStore } from "./store";
+import { assertGatesAllowPr, gatesRunAfterTurn } from "./turn-gates";
 import { answerProviderQuestion, recordDecision, unattendedSession } from "./unattended";
 import { readVision, writeVision } from "./vision";
 
@@ -126,6 +127,8 @@ export interface FactoryServiceDeps {
   archiveSession: (sessionId: string) => Promise<unknown>;
   /** The `<context>` block of a brief, from the project's context library (§12.7). */
   contextBlock?: (item: FactoryItem) => string;
+  /** Whether a session's checks are running now (the checks loop, §9 Gates). */
+  checkRuns?: { isRunning(sessionId: string): boolean };
   options?: FactoryOptions;
   log?: (message: string) => void;
 }
@@ -191,6 +194,7 @@ export class FactoryService {
       exec: deps.exec,
       complete: deps.complete ?? (async () => null),
       archiveSessions: (ids) => this.archiver.push(ids),
+      checkRuns: deps.checkRuns,
       slots: new SlotBoard(),
       prFiles: new PrFiles(),
       upToDateRequired: new Set(),
@@ -766,13 +770,20 @@ export class FactoryService {
   /**
    * Before `create_pull_request`: throws `409 spec_not_approved` for a factory builder whose spec
    * waits for a person's approval or is being revised at their request (`spec-approval.ts`), and
-   * `409 pr_merged` for the agent of an item whose PR already merged (`pr-gone.ts`).
+   * `409 pr_merged` for the agent of an item whose PR already merged (`pr-gone.ts`), and
+   * `409 gates_failing` for one whose own turn gates failed in its last run (`turn-gates.ts`).
    */
   assertMayOpenPr(sessionId: string): void {
     const s = this.deps.repo.find(sessionId)?.session;
     if (!s || !isFactorySession(s)) return;
     assertSpecAllowsPr(this.ctx, s);
     assertNoMergedPr(this.ctx, s);
+    assertGatesAllowPr(s);
+  }
+
+  /** Whether gates run after a turn of this session (the checks loop asks, `turn-gates.ts`). */
+  gatesRunAfterTurn(session: Session): boolean {
+    return gatesRunAfterTurn(this.ctx, session);
   }
 
   /** Whether a session is the dark factory's scout. */
