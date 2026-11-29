@@ -2,6 +2,7 @@ import { isFactoryMode, type Session } from "@codefactory/contracts";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   ArrowRightLeft,
+  BellRing,
   Bot,
   FolderPlus,
   GitFork,
@@ -35,6 +36,7 @@ import {
 } from "@/components/ui/command";
 import { useSnapshot } from "@/lib/queries";
 import { canMakeAutomation, useSessionActions } from "@/lib/session-actions";
+import { nextWaiting as nextWaitingSession } from "@/lib/session-tabs";
 import { formatCombo, type ShortcutId, shortcut } from "@/lib/shortcuts";
 import { useLayoutStore } from "@/stores/layout";
 import { useThemeStore } from "@/stores/theme";
@@ -177,6 +179,7 @@ export function CommandPalette() {
   const { sessionId } = useParams({ strict: false }) as { sessionId?: string };
   const current = sessionId ? data?.sessions.find((s) => s.id === sessionId) : undefined;
   const automationSource = current && canMakeAutomation(current) ? current : undefined;
+  const nextWaiting = nextWaitingSession(data?.sessions ?? [], sessionId);
 
   const run = (fn: () => void) => () => {
     setOpen(false);
@@ -306,10 +309,25 @@ export function CommandPalette() {
             />
             <Row
               icon={<PanelLeft />}
-              label="Toggle sidebar"
-              keys="sidebar"
-              onSelect={run(layout.toggleSidebar)}
+              label="Project switcher"
+              hint="Projects and their sessions"
+              keys="projects"
+              onSelect={run(() => useUiStore.getState().setProjectsOpen(true))}
             />
+            {nextWaiting && (
+              <Row
+                icon={<BellRing />}
+                label="Next session that needs you"
+                hint={nextWaiting.title ?? nextWaiting.purpose}
+                keys="nextWaiting"
+                onSelect={run(() =>
+                  navigate({
+                    to: "/sessions/$sessionId",
+                    params: { sessionId: nextWaiting.id },
+                  }),
+                )}
+              />
+            )}
             <Row
               icon={<PanelRight />}
               label="Toggle right panel"

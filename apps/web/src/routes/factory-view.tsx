@@ -169,7 +169,7 @@ export function FactoryViewPage({ projectId }: { projectId: string }) {
             </Button>
           }
         >
-          {project.name} isn't in software factory or dark factory mode, so there's no factory to
+          {project.name} isn't in Automated Workflow or Dark factory mode, so there's no factory to
           show.
         </EmptyState>
       </Frame>

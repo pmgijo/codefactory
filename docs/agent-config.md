@@ -2,7 +2,7 @@
 
 CodeFactory has first-class editors for each provider's **own** configuration: memory files, skills, subagents, MCP servers and hooks. It never keeps a private copy of what your agents load. Edits are written to the native files in place, so they show up in the terminal CLI too, and changes you make in the terminal show up in CodeFactory.
 
-Open **Agents** from the sidebar or the command palette. It has five tabs: **Memory**, **Skills**, **Subagents**, **MCP servers** and **Hooks**. Pick a project at the top to see its files next to your user-level ones.
+Open **Agents** from the top bar or the command palette. It has five tabs: **Memory**, **Skills**, **Subagents**, **MCP servers** and **Hooks**. Pick a project at the top to see its files next to your user-level ones.
 
 ![Reviewing a CLAUDE.md change before saving](images/agent-memory.png)
 

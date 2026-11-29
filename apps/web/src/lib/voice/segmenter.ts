@@ -8,7 +8,7 @@
  * speech while the floor learns it. When the first gap between words shows that soft speech set
  * the seed, the audio so far is judged again, so the first word isn't lost. A segment keeps a
  * short lead-in before its first speech and a short tail after its last, so words aren't
- * clipped. One with too little speech is dropped, so silence and clicks never reach Whisper,
+ * clipped. One with too little speech is dropped, so silence and clicks never reach the speech engine,
  * which tends to invent text for silence.
  */
 

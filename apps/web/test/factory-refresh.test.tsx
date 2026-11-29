@@ -25,7 +25,6 @@ import {
 const IDLE = FactoryStatus.parse({
   projectId: "p-app",
   mode: "software_factory",
-  experimental: true,
   loopState: "idle",
   pausedReason: null,
   killSwitch: false,

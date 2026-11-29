@@ -1,5 +1,6 @@
 import {
   type FollowupSuggestion,
+  type GatewayConfig,
   READ_ALOUD_FULL_MAX_CHARS,
   READ_ALOUD_SUMMARY_MAX_CHARS,
   type Session,
@@ -88,7 +89,14 @@ export function plainSpeech(text: string): string {
 export interface OneShotPort {
   oneShot(
     providerId: string,
-    req: { prompt: string; system?: string; model?: string; timeoutMs?: number },
+    req: {
+      prompt: string;
+      system?: string;
+      model?: string;
+      timeoutMs?: number;
+      /** The company model gateway (§7.6), when one is on. */
+      gateway?: GatewayConfig;
+    },
   ): Promise<string>;
   /** Providers that can run one-shots, in preference order. */
   available(): string[];
@@ -143,6 +151,8 @@ export class ProviderUtilityService implements UtilityService {
     private readonly deps: {
       settings: () => Settings;
       oneShot: OneShotPort;
+      /** The gateway to send a provider's utility calls through (§7.6); none when absent. */
+      gateway?: (providerId: string) => Promise<GatewayConfig | undefined>;
       /** Utility failures: always visible (the server log), since they change what users get. */
       warn?: (message: string) => void;
     },
@@ -246,11 +256,13 @@ export class ProviderUtilityService implements UtilityService {
     for (const providerId of order) {
       try {
         const model = providerId === chosen ? (utilityModel.model ?? undefined) : undefined;
+        const gateway = await this.deps.gateway?.(providerId).catch(() => undefined);
         const text = await this.deps.oneShot.oneShot(providerId, {
           prompt,
           system,
           model,
           timeoutMs: opts.timeoutMs ?? TIMEOUT_MS,
+          ...(gateway ? { gateway } : {}),
         });
         if (text.trim()) return text.trim();
         this.warn(`utility: ${job} on ${providerId} returned nothing`);

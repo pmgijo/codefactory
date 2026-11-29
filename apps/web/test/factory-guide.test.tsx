@@ -102,7 +102,6 @@ describe("links into the guide from the Factory view", () => {
   const empty = FactoryStatus.parse({
     projectId: "p1",
     mode: "software_factory",
-    experimental: true,
     loopState: "idle",
     pausedReason: null,
     killSwitch: false,

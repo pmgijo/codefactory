@@ -143,7 +143,7 @@ export function FactoryGuideSheet() {
             {guide.title}
           </SheetTitle>
           <SheetDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs">
-            <span>The software factory and the dark factory, step by step.</span>
+            <span>The Automated Workflow and the Dark factory, step by step.</span>
             <a
               href={`${DOCS_URL}factory-loop.md`}
               target="_blank"

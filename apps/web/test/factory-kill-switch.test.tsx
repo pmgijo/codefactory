@@ -24,7 +24,6 @@ const status = (patch: Partial<FactoryStatus> = {}): FactoryStatus =>
   FactoryStatus.parse({
     projectId: "p-app",
     mode: "software_factory",
-    experimental: true,
     loopState: "building",
     pausedReason: null,
     killSwitch: false,

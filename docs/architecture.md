@@ -4,7 +4,7 @@ A short tour of how CodeFactory is put together. The full, locked design is in [
 
 ```
 ┌──────── Web UI (React SPA, in a browser or the desktop app) ────────┐
-│ sidebar · chat · inbox · right panels (diff/files/browser/terminal) │
+│ top bar · chat · inbox · right panels (diff/files/browser/terminal) │
 └───────────────┬──────────────────────────────────────▲──────────────┘
                 │ HTTP + WebSocket                      │ live events (seq)
 ┌───────────────▼──────────────────────────────────────┴──────────────┐

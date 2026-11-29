@@ -1,32 +1,32 @@
 /**
- * The seam between CodeFactory and the Whisper runtime (§11.3). The service only talks to these
+ * The seam between CodeFactory and the speech runtime (§11.3). The service only talks to these
  * interfaces, so tests inject a fake runtime and never load native code.
  */
 
-export interface WhisperTranscription {
+export interface SelfvoiceTranscription {
   text: string;
   /** Detected (or forced) language code, when the runtime reports one. */
   language: string | null;
 }
 
 /** A loaded model. One transcription runs at a time; the service queues them. */
-export interface WhisperModel {
+export interface SelfvoiceModel {
   /** `pcm`: mono 16-bit little-endian samples at 16 kHz. `language`: a code or `auto`. */
   transcribe(
     pcm: ArrayBuffer,
     opts: { language: string; signal?: AbortSignal },
-  ): Promise<WhisperTranscription>;
+  ): Promise<SelfvoiceTranscription>;
   release(): Promise<void>;
 }
 
-export interface WhisperRuntime {
-  loadModel(modelPath: string): Promise<WhisperModel>;
+export interface SelfvoiceRuntime {
+  loadModel(modelPath: string): Promise<SelfvoiceModel>;
 }
 
-/** Load the runtime from the downloaded addon file. */
-export type LoadWhisperRuntime = (addonPath: string) => Promise<WhisperRuntime>;
+/** Load the runtime from the bundled addon file. */
+export type LoadSelfvoiceRuntime = (addonPath: string) => Promise<SelfvoiceRuntime>;
 
-/** The parts of the whisper.cpp Node-API addon CodeFactory uses. */
+/** The parts of the speech runtime Node-API addon CodeFactory uses. */
 interface NativeContext {
   transcribeData(
     audio: ArrayBuffer,
@@ -48,13 +48,13 @@ function loadAddon(addonPath: string): NativeContextCtor {
   const mod: { exports: { WhisperContext?: unknown } } = { exports: {} };
   process.dlopen(mod, addonPath);
   const ctor = mod.exports.WhisperContext;
-  if (typeof ctor !== "function") throw new Error(`${addonPath} is not a Whisper runtime`);
+  if (typeof ctor !== "function") throw new Error(`${addonPath} is not a Selfvoice runtime`);
   loaded.set(addonPath, ctor as NativeContextCtor);
   return ctor as NativeContextCtor;
 }
 
-/** The real runtime: whisper.cpp's Node-API addon, loaded in the server process. */
-export const loadNativeRuntime: LoadWhisperRuntime = async (addonPath) => {
+/** The real runtime: the Node-API addon, loaded in the server process. */
+export const loadNativeRuntime: LoadSelfvoiceRuntime = async (addonPath) => {
   const Context = loadAddon(addonPath);
   return {
     async loadModel(modelPath) {

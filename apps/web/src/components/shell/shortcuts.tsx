@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Hotkey } from "@/components/common/bits";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import { useComposerStore } from "@/stores/composer";
 import { type RightTab, useLayoutStore } from "@/stores/layout";
 import { useThemeStore } from "@/stores/theme";
 import { useUiStore } from "@/stores/ui";
+import { useJumpToWaiting } from "./use-jump-waiting";
 
 const tabs: Record<string, RightTab> = {
   tab1: "diff",
@@ -27,6 +28,10 @@ const tabs: Record<string, RightTab> = {
 /** Bind app-wide shortcuts. Composer-only shortcuts are handled in the composer. */
 export function useGlobalShortcuts() {
   const navigate = useNavigate();
+  const jumpToWaiting = useJumpToWaiting();
+  // The latest jump, so the key handler below isn't bound again each time a session changes.
+  const jump = useRef(jumpToWaiting);
+  jump.current = jumpToWaiting;
   useEffect(() => {
     const handlers: Partial<Record<ShortcutId, () => void>> = {
       palette: () => useUiStore.getState().setPaletteOpen(!useUiStore.getState().paletteOpen),
@@ -35,7 +40,8 @@ export function useGlobalShortcuts() {
       settings: () => void navigate({ to: "/settings/$section", params: { section: "general" } }),
       orchestrator: () => void navigate({ to: "/" }),
       inbox: () => void navigate({ to: "/inbox" }),
-      sidebar: () => useLayoutStore.getState().toggleSidebar(),
+      projects: () => useUiStore.getState().setProjectsOpen(!useUiStore.getState().projectsOpen),
+      nextWaiting: () => jump.current(),
       rightPanel: () => useLayoutStore.getState().toggleRight(),
       terminal: () => useLayoutStore.getState().toggleDrawer(),
       focusComposer: () => useComposerStore.getState().focus(),

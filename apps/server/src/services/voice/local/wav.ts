@@ -1,7 +1,7 @@
 import { LOCAL_STT_MAX_SECONDS, LOCAL_STT_SAMPLE_RATE } from "@codefactory/contracts";
 import { ServiceError } from "../../errors";
 
-/** Mono 16-bit PCM samples at `LOCAL_STT_SAMPLE_RATE`, ready for Whisper. */
+/** Mono 16-bit PCM samples at `LOCAL_STT_SAMPLE_RATE`, ready for Selfvoice. */
 export interface Pcm16Audio {
   /** Little-endian 16-bit samples (its own buffer, exactly the sample bytes). */
   pcm: ArrayBuffer;

@@ -1,6 +1,6 @@
-# The software factory and the dark factory
+# The Automated Workflow and the dark factory
 
-> **Experimental.** Both factory modes are marked experimental. Try them on a sandbox repository first, set a budget and protected areas, and keep the kill switch in reach. **Assisted** remains the default for every new project.
+> Both factory modes can open, review and, with **auto-merge** on, merge pull requests without you. Start on a sandbox repository, set a budget and protected areas, and keep the kill switch in reach. **Assisted** remains the default for every new project.
 
 Each project has an **autonomy mode**, a ladder you climb one step at a time. (This is separate from the per-session [permission level](security.md#permissions), which decides which actions an agent must ask about. The mode never changes what a session asks about, and changing one leaves the other as it is. In a dark factory the factory's own sessions get a denial at once instead of waiting for you, see [Nobody waits on you in a dark factory](#nobody-waits-on-you-in-a-dark-factory).)
 
@@ -8,14 +8,14 @@ Each project has an **autonomy mode**, a ladder you climb one step at a time. (T
 |---|---|---|---|
 | **Manual** | You | You | Drive every session. Automations only run when you (or a PM) start them: schedules and event triggers are paused |
 | **Assisted** (default) | You, the PM (triage) and automations | You | Review PRs and answer the inbox |
-| **Software factory** *(experimental)* | You and the people you trust, as GitHub issues | You, or CodeFactory when you turn on **auto-merge** | File issues, review the pull requests |
-| **Dark factory** *(experimental)* | The software factory's sources, plus a scheduled **scout** that reviews the app against the vision | As above | Set the vision and the limits, then step away |
+| **Automated Workflow** | You and the people you trust, as GitHub issues | You, or CodeFactory when you turn on **auto-merge** | File issues, review the pull requests |
+| **Dark factory** | The Automated Workflow's sources, plus a scheduled **scout** that reviews the app against the vision | As above | Set the vision and the limits, then step away |
 
-Change the mode from the mode picker in the project header.
+Change the mode on the project's **Settings** tab: the picker is one row of four connected nodes, from Manual to Dark factory. Click a node, or move along the line with the arrow keys; the line fills up to the mode you pick and its description appears below. (In the stored settings and the API the Automated Workflow is still `software_factory`.)
 
 For a shorter walk-through of what the loop does between events (its states, the merge queue, agent slots, recovery and both modes side by side), read [How the factory loop works](factory-loop.md). It's also in the app: **How it works** in the header of the factory panel and the Factory view.
 
-## How the software factory works
+## How the Automated Workflow works
 
 Issues are created outside CodeFactory: by you, a teammate, or anything that files GitHub issues. The factory takes them from there:
 
@@ -57,7 +57,7 @@ Lessons are the factory's own notes, kept in CodeFactory. Rules you want every a
 
 ### Approve specs before building
 
-A misunderstood request is cheapest to correct before anything is built. Turn on **Approve specs before building** in the settings (off by default, software factory only) and every feature stops after Analyze until you have read its spec:
+A misunderstood request is cheapest to correct before anything is built. Turn on **Approve specs before building** in the settings (off by default, Automated Workflow only) and every feature stops after Analyze until you have read its spec:
 
 - **Where it waits.** The agent's spec and acceptance criteria are posted on the issue as usual, and you get an inbox item **Approve the spec** with the spec in it. The item shows **Approve the spec** in the Factory view's **Needs you** lane, its page shows the spec with the decision buttons, and the daily digest lists it under **Waiting on you**.
 - **Approve spec**: the agent builds it to that spec, as soon as a free agent and room under **PRs open at most** allow it. Specs you approved go out in the order you approved them, as many at a time as there is room for.
@@ -108,7 +108,7 @@ Each item counts for the builder and reviewer of its last attempt, with the mode
 
 In a dark factory, most of the code that merges has not been read by a person. The reviewer, the scorecard and the lessons are agents judging agents. **Spot-checks** set some of what merged aside for a quick look by a person, and record what they find, so you know how often a person still finds a problem.
 
-- **What is set aside.** **Spot-check share of automatic merges** in the settings is the share of pull requests the factory merges by itself that you look at. Left empty, it is **10% in a dark factory** and **off in a software factory**; 0 turns spot-checks off. The pick is by work item and is the same every time for the same item. Raising the share keeps every merge a lower share picked. Two kinds of merge are always included, whoever merged them: work let in from an [untrusted author](#who-the-factory-works-for) (the factory never merges it, so it's picked when a person merges it on GitHub), and changes allowed past the size limit. The factory's own reverts never are. Merges from before you turned spot-checks on aren't picked.
+- **What is set aside.** **Spot-check share of automatic merges** in the settings is the share of pull requests the factory merges by itself that you look at. Left empty, it is **10% in a dark factory** and **off in a Automated Workflow**; 0 turns spot-checks off. The pick is by work item and is the same every time for the same item. Raising the share keeps every merge a lower share picked. Two kinds of merge are always included, whoever merged them: work let in from an [untrusted author](#who-the-factory-works-for) (the factory never merges it, so it's picked when a person merges it on GitHub), and changes allowed past the size limit. The factory's own reverts never are. Merges from before you turned spot-checks on aren't picked.
 - **One inbox item, not one per merge.** You get one item per project, such as "3 merges to spot-check (Storefront)", listing the newest. It updates as merges are set aside or checked, and resolves when none is left. If you dismiss it, it stays dismissed until another merge is set aside.
 - **The Spot-checks list.** On the factory panel, each merge waiting for a look shows its item (a link to its page), why it was picked, when it merged, and the reviewer's verdict. **Open PR** shows the pull request and every changed file's diff without leaving CodeFactory. Then:
   - **Looks good** records the check.
@@ -121,7 +121,7 @@ In a dark factory, most of the code that merges has not been read by a person. T
 
 While the factory runs you mostly just want to glance at it. The **Factory view** is a calm, full-screen page for that, made to stay open on a second screen. It shows only the factory: no sidebar, no sessions list, no side panels. The factory panel stays where it is, for settings, limits and details.
 
-Open it with **Factory view** on the project page or the factory panel, or **Factory view · <project>** in the command palette (Ctrl K). It has its own address, `/projects/<projectId>/factory/view`, so you can bookmark it. **Full screen** in its header fills the screen (in the desktop app, F11 does the same), and **Exit** goes back to the project page. It's only offered for projects in software factory or dark factory mode.
+Open it with **Factory view** on the project page or the factory panel, or **Factory view · <project>** in the command palette (Ctrl K). It has its own address, `/projects/<projectId>/factory/view`, so you can bookmark it. **Full screen** in its header fills the screen (in the desktop app, F11 does the same), and **Exit** goes back to the project page. It's only offered for projects in Automated Workflow or dark factory mode.
 
 - **The header** shows the project, its mode and the loop state (with the reason when it's paused, "stopped" when a kill switch is on, or **Draining: N items in flight** while it [finishes current work before stopping](#the-kill-switch)). Two counters answer "is anything waiting on me?": how many items **need you** (exactly what the **Needs you** lane lists) and how many **failed**. The kill switch (**Finish current work, then stop** or **Stop now**; **Resume** while draining), **Check now** and **Run scout now** work here as on the panel. Beside them, the **Board | Floor** toggle picks how the view shows the factory (see [Board and Floor](#board-and-floor)), with storey tabs in a dark factory's Floor.
 - **The figures**, in one row: spend today against the daily budget, merges today (against the daily cap when auto-merge is on), agents working against the limit, the factory's open pull requests, failures and reverts today, and the median time from issue to merge over the last 7 days (from when the factory took the issue in). Under merges, once the queue has merged something, a line shows how it merged over 7 days ("5 fast · 2 re-tested": on their own CI, or re-tested against the default branch first). Under failures, a line counts the fast merges reverted over 7 days. Where the panel shows the same figure, it's the same number.
@@ -194,7 +194,7 @@ Figures breathe, blink and sway a little, each in its own rhythm. A small paper 
 
 **The repair bay** holds at most three crates, each with a count. Hover, focus or click a crate to see each item in it and why it stopped (for example "Stopped after 2 revise rounds; needs a re-review", "Rebuilt once and still conflicting", or "Yours to merge: protected area"), with **Retry** or **Open PR** right there. Retry does the same as on the item page.
 
-**A dark factory has a second storey, the Lookout.** It hovers over the back of the Workshop, joined to intake's pallet by a glass filing chute. The scout stands at a map table, and eight labelled pods, one per review area (Features, UX, Performance, Tech debt, Test gaps, Security, Bugs, Docs), each have their area reviewer; a pod's lamp and screen light only while its reviewer works this round. While the scout files its round's issues, capsules drop down the chute to the pallet. Tabs beside the mode toggle, **Workshop**, **Lookout** and **Both** (the default), each count their agents and show an amber dot when someone there waits on you. Focusing one storey slides the other aside and dims it, its windows lighting up in each agent's status colour, and the camera frames the storey you picked. The roster groups the crew by storey. A software factory has the Workshop alone and no tabs.
+**A dark factory has a second storey, the Lookout.** It hovers over the back of the Workshop, joined to intake's pallet by a glass filing chute. The scout stands at a map table, and eight labelled pods, one per review area (Features, UX, Performance, Tech debt, Test gaps, Security, Bugs, Docs), each have their area reviewer; a pod's lamp and screen light only while its reviewer works this round. While the scout files its round's issues, capsules drop down the chute to the pallet. Tabs beside the mode toggle, **Workshop**, **Lookout** and **Both** (the default), each count their agents and show an amber dot when someone there waits on you. Focusing one storey slides the other aside and dims it, its windows lighting up in each agent's status colour, and the camera frames the storey you picked. The roster groups the crew by storey. A Automated Workflow has the Workshop alone and no tabs.
 
 **Move around.** Drag to pan, and scroll or pinch to zoom, from a little wider than the whole building to about four times closer. **Fit**, in the bottom-right corner, or a double-click on the floor frames it all again. With reduced motion on, nothing loops, there's no confetti, figures appear at their new seats instead of walking, and the camera jumps instead of flying.
 
@@ -268,7 +268,7 @@ In a dark factory, the project's PM and the factory's own sessions (the scout, i
 - **Flagged decisions:** a protected area, a missing or self-contradicting vision, or anything irreversible outside the code is flagged as **Factory needs you**, at high priority, without stopping the rest.
 - **Quiet by default.** The factory's own activity (its decisions, the PRs it reviews and merges, its sessions' failures, the digest) lands in the inbox without a toast. Flagged decisions, PRs a person has to merge, a paused loop and a regression still notify you. Turn **Factory activity** on under **Settings → Notifications** to see everything (see [the inbox](orchestration.md#the-inbox)).
 
-Sessions you start yourself still ask you as usual, and so does the PM when you talk to it. In the software factory, questions reach you, since exceptions are yours to handle.
+Sessions you start yourself still ask you as usual, and so does the PM when you talk to it. In the Automated Workflow, questions reach you, since exceptions are yours to handle.
 
 ## Before you switch a factory on
 
@@ -369,7 +369,7 @@ A failed check (other than size) starts a **revise round**: the builder gets the
 
 **Red CI on the default branch isn't the PR's fault.** While CI on the default branch is red, every PR's CI runs on top of it and fails the same checks. A PR whose CI fails only checks that also fail on the default branch waits for it instead of going back to its builder: its CI check says "CI on main is red (…), and this PR fails only those checks: waiting for main to be green again", and nothing is counted against it. The merge queue passes over it, so the fix for the default branch can still merge. Once CI on the default branch is green, the factory brings the PR up to date (**Update branch**, no agent), CI runs again, and the PR is judged on that run: it merges when it passes, and gets a revise round when it fails. A PR that fails a check the default branch passes gets its revise round as usual. Work an earlier version failed this way (within the last week) goes back to verification by itself once the default branch is green.
 
-**Follow-ups never block.** Besides its verdict, the reviewer can list up to 5 **follow-ups**: things worth doing that can wait for their own issue, each a title with an optional severity (`low`, `medium`, `high`) and area. They never fail a check or start a revise round. When the PR merges, the item keeps them. In the software factory they're listed on the item page under **Follow-ups**, each with **File issue**. A dark factory **holds the low and medium ones for the scout** (see [Held review follow-ups](#held-review-follow-ups)), where they compete with its area reviewers' findings for the round's **Issues per round**; a `high`-severity follow-up, or one in the `security` area, is filed at once as an issue labelled `codefactory-factory` and `codefactory-follow-up` and linked to the PR, outside the round's limit. With scheduled scout rounds off (`minBacklog` 0) a dark factory files every follow-up at once. A follow-up whose title matches an open issue is linked to that issue instead, and none is filed twice.
+**Follow-ups never block.** Besides its verdict, the reviewer can list up to 5 **follow-ups**: things worth doing that can wait for their own issue, each a title with an optional severity (`low`, `medium`, `high`) and area. They never fail a check or start a revise round. When the PR merges, the item keeps them. In the Automated Workflow they're listed on the item page under **Follow-ups**, each with **File issue**. A dark factory **holds the low and medium ones for the scout** (see [Held review follow-ups](#held-review-follow-ups)), where they compete with its area reviewers' findings for the round's **Issues per round**; a `high`-severity follow-up, or one in the `security` area, is filed at once as an issue labelled `codefactory-factory` and `codefactory-follow-up` and linked to the PR, outside the round's limit. With scheduled scout rounds off (`minBacklog` 0) a dark factory files every follow-up at once. A follow-up whose title matches an open issue is linked to that issue instead, and none is filed twice.
 
 **Too large is different.** A revise round can't make work smaller without cutting scope, so a size failure skips it and doesn't count towards the pause limit. Instead the PM is woken to split the work into smaller issues, or, when it can't be split (an initial scaffold, a stack migration), allow it with `factory_allow_large_change`.
 
@@ -464,7 +464,7 @@ Settings are **enforced by the server**, never left to agent judgement. Open the
 
 | Setting | In the settings | Default |
 |---|---|---|
-| `specApproval` | Approve specs before building (software factory only: a feature's spec [waits for you](#approve-specs-before-building) after Analyze) | `false` |
+| `specApproval` | Approve specs before building (Automated Workflow only: a feature's spec [waits for you](#approve-specs-before-building) after Analyze) | `false` |
 | `spotCheckPercent` | Spot-check share of automatic merges (%), the share [set aside for a person's look](#spot-checks); empty: the default, `0`: off | `null` (10 in a dark factory, 0 otherwise) |
 | `maxOpenPrs` | PRs open at most (the [work-in-progress limit](#finish-before-starting); empty: the same as Agents at once) | `null` (Agents at once) |
 | `maxChangedLines` / `maxChangedFiles` | Merge checks: Largest change (lines) / Most files changed | `5000` / no limit (`null` turns either off) |
@@ -566,7 +566,7 @@ Everything in the UI is also available over the local API (with the install toke
 | `POST /api/projects/:id/factory/scout` | Dark factory: start a scout round now (**Run scout now**); `409 scout_unavailable` with the reason when it can't |
 | `POST /api/projects/:id/factory/digest` | Today's digest now |
 
-For example, to switch a project to the software factory with auto-merge on and one teammate trusted:
+For example, to switch a project to the Automated Workflow with auto-merge on and one teammate trusted:
 
 ```sh
 TOKEN=$(cat ~/.codefactory/install-token)

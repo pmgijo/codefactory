@@ -10,6 +10,7 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import {
   CODEFACTORY_VERSION,
+  type GatewayConfig,
   type McpServerConfig,
   type ReasoningEffort,
   type SessionOptions,
@@ -17,6 +18,7 @@ import {
 } from "@codefactory/contracts";
 import { agentEnv } from "../util/agent-env";
 import type { ResolvedCommand } from "../util/exec";
+import { claudeGatewayEnv } from "../util/gateway";
 import { explicitModel } from "../util/model";
 import { permissionModeFor } from "./permissions";
 import { EDIT_TOOLS } from "./tools";
@@ -76,9 +78,12 @@ export function executableOptions(
  */
 export function claudeEnv(
   extra: Record<string, string> | undefined,
+  gateway?: GatewayConfig,
 ): Record<string, string | undefined> {
   return {
     ...agentEnv(extra),
+    // The company model gateway (§7.6), when one is on: it wins over the user's own variables.
+    ...(gateway ? claudeGatewayEnv(gateway) : {}),
     CLAUDE_AGENT_SDK_CLIENT_APP: `codefactory/${CODEFACTORY_VERSION}`,
     CLAUDE_CODE_ENTRYPOINT: "sdk-ts",
   };
@@ -142,7 +147,7 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
       preset: "claude_code",
       ...(session.systemPrompt ? { append: session.systemPrompt } : {}),
     },
-    env: claudeEnv(session.env),
+    env: claudeEnv(session.env, session.gateway),
     canUseTool: input.canUseTool,
     hooks: input.hooks,
     abortController: input.abortController,

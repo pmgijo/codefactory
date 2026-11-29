@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type {
+  GatewayConfig,
   ModelInfo,
   ProviderCapabilities,
   ProviderIssue,
@@ -58,6 +59,11 @@ export interface AcpCliConfig {
   ignoreBroken?: (file: string) => boolean;
   /** Extra capability flags the CLI is known to have. */
   capabilities?: Partial<ProviderCapabilities>;
+  /**
+   * The variables that point this CLI at a model gateway (§7.6). Present exactly when the CLI
+   * can be pointed at one: it also turns on `capabilities.gateway`.
+   */
+  gatewayEnv?: (gateway: GatewayConfig) => Record<string, string>;
 }
 
 export interface AcpCliAdapterOptions {
@@ -146,6 +152,7 @@ export class AcpCliAdapter implements ProviderAdapter {
     return {
       ...BASE_CAPABILITIES,
       ...this.config.capabilities,
+      ...(this.config.gatewayEnv ? { gateway: true } : {}),
       ...(caps
         ? {
             resume: caps.loadSession === true,
@@ -304,7 +311,15 @@ export class AcpCliAdapter implements ProviderAdapter {
       args: this.config.acpArgs,
       modes: this.config.modes,
     };
-    const session = new AcpSession(opts, {
+    // A gateway only reaches a CLI that can be pointed at one; its variables go on top of the
+    // session's own, and the key never leaves the process environment.
+    const { gateway, ...rest } = opts;
+    const gatewayEnv = gateway && this.config.gatewayEnv ? this.config.gatewayEnv(gateway) : {};
+    const sessionOpts: SessionOptions = {
+      ...rest,
+      ...(Object.keys(gatewayEnv).length > 0 ? { env: { ...rest.env, ...gatewayEnv } } : {}),
+    };
+    const session = new AcpSession(sessionOpts, {
       executable,
       spec,
       onSetup: (setup, info) => this.onSetup(setup, info),

@@ -8,8 +8,8 @@ import { useSettings } from "@/components/settings/settings-ui";
 import { ProjectSourcePicker } from "@/components/setup/add-project-dialog";
 import { SetupChecklist, useSetupStatus } from "@/components/setup/checklist";
 import { useClaudeSdkStatus, useInstallClaudeSdk } from "@/components/setup/claude-support";
-import { LocalWhisperCard } from "@/components/setup/local-whisper-card";
 import { NotificationsRow } from "@/components/setup/notifications-row";
+import { SelfvoiceCard } from "@/components/setup/selfvoice-card";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -34,14 +34,14 @@ function Extras() {
           <div className="text-2xs text-muted-foreground">
             {browserStt
               ? "Your browser supports speech to text. Press Ctrl Shift M in the composer."
-              : "This browser has no speech recognition. Use local Whisper below, or a cloud engine in Settings."}
+              : "This browser has no speech recognition. Use Selfvoice below, or a cloud engine in Settings."}
           </div>
         </div>
         <span className={cn("text-2xs", browserStt ? "text-status-done" : "text-muted-foreground")}>
           {browserStt ? "Available" : "Unavailable"}
         </span>
       </div>
-      <LocalWhisperCard recommended={!browserStt} />
+      <SelfvoiceCard recommended={!browserStt} />
       <div className={row}>
         <Volume2 className="size-4 text-muted-foreground" />
         <div className="flex-1">

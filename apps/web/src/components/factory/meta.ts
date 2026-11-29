@@ -19,7 +19,6 @@ export const MODES: {
   summary: string;
   finds: string;
   merges: string;
-  experimental: boolean;
 }[] = [
   {
     id: "manual",
@@ -27,7 +26,6 @@ export const MODES: {
     summary: "You drive every session. Automations only run when you start them.",
     finds: "You",
     merges: "You",
-    experimental: false,
   },
   {
     id: "assisted",
@@ -35,32 +33,29 @@ export const MODES: {
     summary: "You, the PM and automations find work; you review and merge every PR.",
     finds: "You, the PM, automations",
     merges: "You",
-    experimental: false,
   },
   {
     id: "software_factory",
-    label: "Software factory",
+    label: "Automated Workflow",
     summary:
       "Issues filed on GitHub by you or trusted people are classified as a bug, feature or docs change and built by a pool of agents. Each ends in a PR with test results and screenshots.",
     finds: "You and trusted authors, on GitHub",
     merges: "You (or CodeFactory, with auto-merge)",
-    experimental: true,
   },
   {
     id: "dark_factory",
     label: "Dark factory",
     summary:
-      "The software factory, plus a scheduled scout that reviews the app against the vision and files the issues itself. You can step away.",
+      "The Automated Workflow, plus a scheduled scout that reviews the app against the vision and files the issues itself. You can step away.",
     finds: "The scout, you and trusted authors",
     merges: "You (or CodeFactory, with auto-merge)",
-    experimental: true,
   },
 ];
 
 export const MODE_LABEL: Record<AutonomyMode, string> = {
   manual: "Manual",
   assisted: "Assisted",
-  software_factory: "Software factory",
+  software_factory: "Automated Workflow",
   dark_factory: "Dark factory",
 };
 

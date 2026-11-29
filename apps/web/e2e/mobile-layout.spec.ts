@@ -4,7 +4,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 
 /**
  * Phone and tablet smoke (§13): the main screens fit without horizontal scroll at 390x844,
- * 820x1180 and 1180x820 on a touch screen, the sidebar is a drawer (or a rail in landscape)
+ * 820x1180 and 1180x820 on a touch screen, navigation is a drawer (or the top bar in landscape)
  * and the right panel opens as a sheet. Toasts keep clear of the composer at every size,
  * including a desktop window where the right panel and terminal drawer move it. On a phone
  * the Agents page's config files open at full width.
@@ -57,7 +57,7 @@ const SIZES = [
     name: "tablet landscape",
     viewport: { width: 1180, height: 820 },
     isMobile: false,
-    nav: "rail",
+    nav: "bar",
   },
 ] as const;
 
@@ -116,14 +116,15 @@ for (const size of SIZES) {
       await page.goto(`${env("CODEFACTORY_E2E_URL")}/inbox`);
       if (size.nav === "drawer") {
         await page.getByTestId("mobile-nav-button").click();
+        const drawer = page.getByTestId("mobile-nav");
+        await expect(drawer).toBeVisible();
+        await drawer.getByRole("link", { name: /Home/ }).click();
+        await expect(drawer).toBeHidden();
       } else {
+        // Touch tablets in landscape keep the top bar: no menu button, Home is in the bar.
         await expect(page.getByTestId("mobile-nav-button")).toHaveCount(0);
-        await page.getByRole("button", { name: "Expand sidebar" }).click();
+        await page.getByTestId("top-bar").getByRole("link", { name: /Home/ }).first().click();
       }
-      const drawer = page.getByTestId("mobile-nav");
-      await expect(drawer).toBeVisible();
-      await drawer.getByRole("link", { name: /Home/ }).click();
-      await expect(drawer).toBeHidden();
       await expect(page).toHaveURL(/\/$/);
 
       // The right panel opens over the transcript as a sheet, then closes.
@@ -265,7 +266,9 @@ for (const size of SIZES) {
 test("toasts follow the composer as the panel and terminal move it on a desktop", async ({
   browser,
 }) => {
-  const viewport = { width: 1600, height: 900 };
+  // The centre column is as wide as it was beside a 268 px sidebar at 1600 px, so the composer
+  // still reaches the toasts' corner column when the right panel is closed.
+  const viewport = { width: 1332, height: 900 };
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   try {

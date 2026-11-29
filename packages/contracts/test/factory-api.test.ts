@@ -610,7 +610,6 @@ describe("factory API contracts (§10.1)", () => {
     const status = FactoryStatus.parse({
       projectId: "p1",
       mode: "dark_factory",
-      experimental: true,
       loopState: "verifying",
       pausedReason: null,
       killSwitch: false,

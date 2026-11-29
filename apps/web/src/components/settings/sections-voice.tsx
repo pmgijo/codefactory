@@ -17,7 +17,7 @@ import { formatCombo, shortcut } from "@/lib/shortcuts";
 import { browserSttAvailability, resetBrowserSttAvailability, tts } from "@/lib/voice/engines";
 import { speak, speechQueue } from "@/lib/voice/speak";
 import { SecretField, useSecrets } from "./secret-field";
-import { LocalWhisperRows } from "./sections-voice-local";
+import { SelfvoiceRows } from "./sections-voice-selfvoice";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { QuietHoursRow, ShortcutRecorder } from "./voice-controls";
 
@@ -91,13 +91,13 @@ export function VoiceSettings() {
                     className="text-foreground underline underline-offset-2"
                     onClick={() => update({ voice: { dictation: { engine: "local" } } })}
                   >
-                    Use Local (Whisper)
+                    Use Selfvoice
                   </button>
                   , which runs on this machine, or a cloud engine.
                 </span>
               )
             ) : v.dictation.engine === "local" ? (
-              "Runs Whisper on this machine through the CodeFactory server; audio never leaves it."
+              "Selfvoice runs on this machine through the CodeFactory server; audio never leaves it."
             ) : has(dictationKey) ? (
               "Transcribes each phrase through the CodeFactory server as you pause, so text appears while you speak."
             ) : (
@@ -120,19 +120,19 @@ export function VoiceSettings() {
                     ? "Browser"
                     : "Browser (unavailable)",
               },
-              { value: "local", label: "Local (Whisper)" },
+              { value: "local", label: "Selfvoice" },
               { value: "elevenlabs", label: "ElevenLabs" },
               { value: "openai", label: "OpenAI" },
             ]}
           />
         </SettingRow>
-        {v.dictation.engine === "local" && <LocalWhisperRows />}
+        {v.dictation.engine === "local" && <SelfvoiceRows />}
         <SettingRow
           label="Language"
           help={
             v.dictation.engine === "browser"
               ? "Leave on auto to follow the browser language."
-              : "Auto detects the spoken language. English-only Whisper models always use English."
+              : "Auto detects the spoken language. Selfvoice always uses English."
           }
         >
           <Select

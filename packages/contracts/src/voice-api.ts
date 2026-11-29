@@ -3,8 +3,8 @@ import { z } from "zod";
 /**
  * Voice engines on the server (§11.3). The browser's speech APIs stay the default; these
  * routes proxy ElevenLabs (text to speech, Scribe) and OpenAI (transcription) with API keys
- * from the OS keychain, so keys never reach the browser, and run local Whisper with a
- * runtime and model downloaded on demand.
+ * from the OS keychain, so keys never reach the browser, and run Selfvoice, the speech
+ * recognition that ships with CodeFactory.
  */
 
 /** ElevenLabs MP3 output formats (`codec_sampleRate_bitrate`). */
@@ -43,7 +43,7 @@ export type VoiceInfo = z.infer<typeof VoiceInfo>;
 export const VoiceListResponse = z.object({ voices: z.array(VoiceInfo) });
 export type VoiceListResponse = z.infer<typeof VoiceListResponse>;
 
-/** Engines that transcribe on the server: the cloud engines and local Whisper. */
+/** Engines that transcribe on the server: the cloud engines and Selfvoice. */
 export const SttEngine = z.enum(["elevenlabs", "openai", "local"]);
 export type SttEngine = z.infer<typeof SttEngine>;
 
@@ -70,21 +70,16 @@ export const SttResponse = z.object({
 });
 export type SttResponse = z.infer<typeof SttResponse>;
 
-// ---------------------------------------------------------------- local Whisper (§11.3)
+// ---------------------------------------------------------------- Selfvoice (§11.3)
 
 /**
  * Dictation engines (`settings.voice.dictation.engine`): the browser's speech recognition,
- * a cloud engine through the server, or `local` Whisper running on the CodeFactory server.
+ * a cloud engine through the server, or `local`, which is Selfvoice: the English speech
+ * recognition that ships inside CodeFactory and runs on the CodeFactory server. The stored
+ * value stays `local` so settings files written before the rename keep loading.
  */
 export const DictationEngine = z.enum(["browser", "elevenlabs", "openai", "local"]);
 export type DictationEngine = z.infer<typeof DictationEngine>;
-
-/**
- * Local Whisper models CodeFactory can download. `.en` models are English-only (more accurate
- * for English at the same size); the others detect or take a language.
- */
-export const WhisperModelId = z.enum(["tiny", "tiny.en", "base", "base.en", "small", "small.en"]);
-export type WhisperModelId = z.infer<typeof WhisperModelId>;
 
 /** Audio format the local engine accepts: WAV, 16-bit PCM, mono, at this sample rate. */
 export const LOCAL_STT_SAMPLE_RATE = 16_000;
@@ -92,65 +87,21 @@ export const LOCAL_STT_SAMPLE_RATE = 16_000;
 export const LOCAL_STT_MAX_SECONDS = 120;
 
 /**
- * Where one download (the runtime or a model) stands. `missing`: not on disk;
- * `downloading`: in progress (bytes below); `installed`: verified and on disk;
- * `failed`: the last attempt failed (`error`), a retry resumes or restarts it.
+ * `GET /api/voice/local`: Selfvoice on this machine. It is part of the installation, so there
+ * is nothing to download: it is either ready, or `supported` is false and `unsupportedReason`
+ * says why (no runtime for this platform, an old Linux, or files missing from the install).
  */
-export const LocalSttDownloadState = z.enum(["missing", "downloading", "installed", "failed"]);
-export type LocalSttDownloadState = z.infer<typeof LocalSttDownloadState>;
-
-const downloadFields = {
-  state: LocalSttDownloadState,
-  /** Bytes received so far (while downloading). */
-  receivedBytes: z.int().nonnegative(),
-  /** Download size in bytes (pinned, so known before the download starts). */
-  totalBytes: z.int().nonnegative(),
-  /** Size on disk when installed. */
-  sizeOnDisk: z.int().nonnegative().nullable(),
-  /** Why the last attempt failed. */
-  error: z.string().nullable(),
-};
-
-/** The Whisper runtime: a prebuilt native library for this platform, downloaded on demand. */
-export const LocalSttRuntime = z.object({
-  /** Runtime version CodeFactory pins. */
-  version: z.string(),
-  ...downloadFields,
-});
-export type LocalSttRuntime = z.infer<typeof LocalSttRuntime>;
-
-/** One downloadable model, with a speed and accuracy hint for the picker. */
-export const LocalSttModel = z.object({
-  id: WhisperModelId,
-  /** e.g. `Base (English)`. */
-  label: z.string(),
-  /** Speed and accuracy hint, e.g. `Fast, good accuracy`. */
-  hint: z.string(),
-  englishOnly: z.boolean(),
-  /** The suggested default. */
-  recommended: z.boolean(),
-  ...downloadFields,
-});
-export type LocalSttModel = z.infer<typeof LocalSttModel>;
-
-/** `GET /api/voice/local`: the local Whisper engine on this machine. */
-export const LocalSttStatus = z.object({
-  /** False on platforms without a prebuilt runtime (`unsupportedReason` says why). */
+export const SelfvoiceStatus = z.object({
+  /** True when Selfvoice can transcribe on this machine. */
   supported: z.boolean(),
   /** `process.platform-process.arch` of the server, e.g. `win32-x64`. */
   platform: z.string(),
   unsupportedReason: z.string().nullable(),
-  runtime: LocalSttRuntime,
-  models: z.array(LocalSttModel),
-  /** Folder holding the models. */
-  location: z.string(),
+  /** Version of the speech runtime that ships with this build. */
+  version: z.string(),
+  /** The language it understands, e.g. `English`. */
+  language: z.string(),
+  /** Size of the bundled speech model on disk, in bytes. */
+  modelBytes: z.int().nonnegative(),
 });
-export type LocalSttStatus = z.infer<typeof LocalSttStatus>;
-
-/**
- * `POST /api/voice/local/models/:id/download` starts (or joins) the download of the runtime
- * and that model; `DELETE /api/voice/local/models/:id` cancels or deletes it. Both return
- * the new `LocalSttStatus`. The UI polls `GET /api/voice/local` while anything downloads.
- */
-export const LocalSttModelParams = z.object({ id: WhisperModelId });
-export type LocalSttModelParams = z.infer<typeof LocalSttModelParams>;
+export type SelfvoiceStatus = z.infer<typeof SelfvoiceStatus>;

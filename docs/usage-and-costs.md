@@ -2,7 +2,7 @@
 
 CodeFactory keeps a ledger of every turn's usage across every provider, project and kind of work, and turns it into reports you can trust: each figure says where it came from.
 
-Open **Usage** in the sidebar.
+Open **Usage** in the top bar.
 
 ![The usage report](images/usage-reports.png)
 
