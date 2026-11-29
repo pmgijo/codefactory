@@ -12,10 +12,34 @@ import {
  * that keep it from running or repeating for nothing. Pure.
  */
 
+const failing = (c: CheckResult) => c.status === "failed" || c.status === "timed_out";
+
 /** Whether checks run after a turn of this session. */
 export type GatePredicate = (session: Session) => boolean;
 
-const failing = (c: CheckResult) => c.status === "failed" || c.status === "timed_out";
+/** Where a session's failing gates stand on the branch its work started from. */
+export interface GateBaseline {
+  /** Commands of the gates that fail there too: not the session's to fix. */
+  onBase: string[];
+  /** Some gate couldn't be read there, so a failure may not be the session's own. */
+  unguarded: boolean;
+}
+
+/**
+ * Reads the baseline of a session's failing gates, asked once a run found failures. Whoever owns
+ * the session's work supplies it; null when nobody guards this session.
+ */
+export type BaselineReader = (
+  session: Session,
+  failing: ProjectCheck[],
+) => Promise<GateBaseline | null>;
+
+/** Mark the results that fail on the base too (`CheckResult.onBase`). */
+export function markOnBase(results: readonly CheckResult[], onBase: readonly string[]) {
+  return results.map((r) =>
+    failing(r) && onBase.includes(r.command) ? { ...r, onBase: true } : r,
+  );
+}
 
 /** The session's own gates that failed: those that fail on the default branch too are not. */
 export function ownFailures(data: CheckRunData): CheckResult[] {

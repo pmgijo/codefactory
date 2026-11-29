@@ -16,6 +16,7 @@ import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
 import type { SessionRepo } from "../sessions/repo";
 import type { RateLimitReading } from "./availability";
+import type { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
 import type { LedgerTurn } from "./item-cost";
 import type { MainCiReads } from "./main-ci";
@@ -59,6 +60,8 @@ export interface FactoryContext {
   archiveSessions: (sessionIds: string[]) => void;
   /** Whether a session's checks are running now (the checks loop, §9 Gates). Absent: never. */
   checkRuns?: { isRunning(sessionId: string): boolean };
+  /** The default-branch guard of the project's gates (`gate-guard.ts`). Absent: no guard. */
+  guard?: GateGuard;
   /** Who gets the next free agent slot (`slots.ts`), in memory. */
   slots: SlotBoard;
   /** Files changed by the factory's open PRs as last read, for overlap-aware scheduling. */

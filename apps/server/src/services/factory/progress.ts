@@ -7,6 +7,7 @@ import {
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { type FactoryContext, factoryNotice, pauseLoop, raiseInbox } from "./context";
+import { stopAtCap } from "./guard-state";
 import { stoppedSinceNudge } from "./idle";
 import { awaitingStart, awaitingStartNote } from "./late-start";
 import { MERGED_AFTER } from "./merge";
@@ -109,7 +110,13 @@ export async function advanceBuilding(
   // builder, the step waits and sends nothing (a message of the factory's would start the round
   // count again, and the cap would never hold). At the cap the item stops for Retry.
   const hold = gateHold(ctx, s);
-  if (hold === "capped") return fail(cappedReason(s));
+  if (hold === "capped") {
+    // A rebuild or a revert that stops here is reported its own way.
+    if (original || revert) return fail(cappedReason(s));
+    return stopAtCap(ctx, project, loop, item, s);
+  }
+  // The default branch is being read for it (`gate-guard.ts`): as a check run in flight.
+  if (hold === null && s.checks?.untilPass && ctx.guard?.isReading(project.id)) return loop;
   // A round that never came (a run the runner couldn't finish) doesn't hold the item for good:
   // past the grace period the step carries on as usual.
   const idleMs = ctx.now().getTime() - Date.parse(s.updatedAt);

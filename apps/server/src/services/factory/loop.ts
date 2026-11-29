@@ -12,6 +12,7 @@ import { closedIssueOf, settleClosedIssues } from "./closed-issues";
 import { budgetSpend, type FactoryContext, visionOf } from "./context";
 import { advanceDrain } from "./drain";
 import { fileDueFollowUps } from "./follow-ups";
+import { GUARD_BROKEN_NOTE, guardBroken, settleGuard } from "./guard-state";
 import { itemHeld, settleHolds } from "./hold";
 import { classifyPending, intakeFailedChecks, intakeIssues } from "./intake";
 import { enforceItemBudgets } from "./item-budget";
@@ -97,6 +98,8 @@ export async function runTick(
   settleClosedIssues(ctx, project);
   // Records of holds whose label is gone (or whose issue closed) are dropped (`hold.ts`).
   loop = settleHolds(ctx, projectId, loop);
+  // The guard's breaker lets go once the guard works again or a person cleared its inbox item.
+  loop = await settleGuard(ctx, project, loop);
   // Sessions that started after their runner left the start unanswered are adopted by the work
   // still waiting for them, or stopped when another took their place (`late-start.ts`), before
   // anything below replaces them.
@@ -230,7 +233,8 @@ function deriveState(ctx: FactoryContext, projectId: string, loop: FactoryLoop):
 }
 
 /** Notes the scheduler writes on queued items (replaced or cleared as things change). */
-const HOLD_NOTE = /^(Waiting: finishing open work|Deferred: likely overlaps)/;
+const HOLD_NOTE =
+  /^(Waiting: finishing open work|Deferred: likely overlaps|Waiting: the gates can't be checked)/;
 
 /** Say why a queued item waits (`note`), or clear such a note once it no longer holds (null). */
 function scheduleNote(ctx: FactoryContext, itemId: string, note: string | null): void {
@@ -282,8 +286,15 @@ async function assignAgents(
     .filter((i) => i.source !== "revert" && (!only || only.has(i.id)) && !itemHeld(ctx, i));
   const queue = scheduleOrder(queued.sort(queueOrder), openPrFiles(ctx, project));
   const vision = visionOf(project).text;
+  // The breaker (`guard-state.ts`): builds kept stopping on gates nobody could check against the
+  // default branch, so no new one starts until that works or a person clears its inbox item.
+  const broken = guardBroken(ctx, loop);
   let full = false;
   for (const { item, overlap } of queue) {
+    if (broken) {
+      scheduleNote(ctx, item.id, GUARD_BROKEN_NOTE);
+      continue;
+    }
     if (closedIssueOf(ctx, project.id, item)) {
       ctx.store.updateItem(item.id, (i) => ({
         ...i,

@@ -10,6 +10,7 @@ import { isTransientRunnerError, isTurnRunningError } from "../sessions/outbox-h
 import { CI_KICK_NUDGE } from "./ci-kick";
 import { letGoReviewer } from "./cleanup";
 import type { FactoryContext } from "./context";
+import { waitsForGuard } from "./guard-state";
 import { markStuck } from "./outcomes";
 import { continuePrompt } from "./prompts-integration";
 import { awaitedProvider, noteProviderWaits, type ProviderWait } from "./provider-wait";
@@ -131,6 +132,9 @@ export async function recoverInfraFailures(
     if (!recoverable(item) || (opts.only && !opts.only.has(item.id))) continue;
     // A builder that lost a message race to its own turn is told to carry on by `turn-race.ts`.
     if (ownsTurnRaceFailure(ctx, item)) continue;
+    // Stopped on gates the default branch couldn't be checked for: it waits for the guard, so
+    // its builder doesn't spend more rounds blind (`guard-state.ts`).
+    if (waitsForGuard(ctx, item)) continue;
     // A person merged or closed its PR meanwhile: ownership finishes the item instead.
     const state = item.pr ? (ctx.github.prRef(project.id, item.pr.number) ?? item.pr).state : null;
     if (state === "merged" || state === "closed") continue;

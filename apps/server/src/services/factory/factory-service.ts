@@ -31,6 +31,7 @@ import {
   type KillSwitchMode,
   type KillSwitchResponse,
   type Project,
+  type ProjectCheck,
   type RawEventEnvelope,
   type ReviewVerdict,
   type ScorecardDays,
@@ -48,8 +49,10 @@ import type { InboxService } from "../inbox-service";
 import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
 import type { RunnerPort } from "../runner-port";
+import type { GateBaseline } from "../sessions/gate-runs";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
+import { seenSetups } from "../sessions/setup-gate";
 import { flagAllowList, isAllowListNotice } from "./allow-lists";
 import { ProviderAvailability, type ProviderRunnable } from "./availability";
 import { SessionArchiver } from "./cleanup";
@@ -60,7 +63,9 @@ import { writeDigest } from "./digest";
 import { advanceDrain, drainInboxId, drainStatus, startDrain } from "./drain";
 import { fileFollowUp } from "./follow-ups";
 import { dismissFollowUp } from "./follow-ups-held";
+import { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
+import { builderBaseline } from "./guard-state";
 import { holdIssue, releaseIssue } from "./hold";
 import { itemCosts } from "./item-cost";
 import { allowLargeChange } from "./large-change";
@@ -105,6 +110,8 @@ export interface FactoryOptions {
    * the default branch, before it reads it again (default 2 s; 0 in tests: no waiting).
    */
   settleMs?: number;
+  /** How the default-branch guard waits between reads of a CI check (tests: no waiting). */
+  guardSleep?: (ms: number) => Promise<void>;
   now?: () => Date;
 }
 
@@ -169,6 +176,7 @@ export class FactoryService {
       archive: deps.archiveSession,
       log: deps.log,
     });
+    const mainCi = new MainCiReads();
     this.ctx = {
       store: this.data,
       github: deps.github,
@@ -198,7 +206,17 @@ export class FactoryService {
       slots: new SlotBoard(),
       prFiles: new PrFiles(),
       upToDateRequired: new Set(),
-      mainCi: new MainCiReads(),
+      mainCi,
+      guard: new GateGuard({
+        runner: deps.runner,
+        // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.
+        mainHead: (projectId) => deps.github.mainHead(projectId).catch(() => null),
+        seenSetups,
+        ciGraceMs: deps.options?.ciGraceMs ?? 10 * 60_000,
+        now: deps.options?.now ?? (() => new Date()),
+        sleep: deps.options?.guardSleep ?? wait,
+        log: deps.log,
+      }),
       settle: () => wait(deps.options?.settleMs ?? 2_000),
       contextBlock: deps.contextBlock,
       setKillSwitch: (projectId, on) => this.writeKillSwitch(projectId, on),
@@ -784,6 +802,14 @@ export class FactoryService {
   /** Whether gates run after a turn of this session (the checks loop asks, `turn-gates.ts`). */
   gatesRunAfterTurn(session: Session): boolean {
     return gatesRunAfterTurn(this.ctx, session);
+  }
+
+  /**
+   * Where a builder's failing gates stand on the default branch (the checks loop asks,
+   * `guard-state.ts`); null for a session the factory doesn't guard.
+   */
+  gateBaseline(session: Session, failing: ProjectCheck[]): Promise<GateBaseline | null> {
+    return builderBaseline(this.ctx, session, failing);
   }
 
   /** Whether a session is the dark factory's scout. */

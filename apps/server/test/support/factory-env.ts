@@ -107,6 +107,11 @@ export interface FactoryEnv {
   clock: { offsetMs: number };
   /** Sessions whose checks are running now, as the checks loop would report (none by default). */
   checking: Set<string>;
+  /**
+   * What the runner answers to a command a test scripts by name (the default-branch guard's
+   * `workspace.guard` and `check.run`). Unscripted commands other than provider detection throw.
+   */
+  runnerAnswers: Record<string, (command: { name: string }) => unknown>;
   now: () => Date;
   /** Set a session's status a few ms later (so `updatedAt` moves past earlier nudges). */
   setStatus: (sessionId: string, status: Session["status"]) => Promise<void>;
@@ -215,6 +220,7 @@ export function createFactoryEnv(
     model: async () => null,
     clock: { offsetMs: 0 },
     checking: new Set<string>(),
+    runnerAnswers: {},
   } as unknown as FactoryEnv;
 
   const sessions = {
@@ -307,6 +313,8 @@ export function createFactoryEnv(
     isConnected: () => true,
     // Provider detection: installed and signed in unless a test says otherwise.
     request: async (command: { name: string }) => {
+      const scripted = env.runnerAnswers[command.name];
+      if (scripted) return scripted(command);
       if (command.name !== "provider.detect") throw new Error(`unexpected ${command.name}`);
       env.detections += 1;
       return {
@@ -361,7 +369,16 @@ export function createFactoryEnv(
         }));
       },
       checkRuns: { isRunning: (sessionId) => env.checking.has(sessionId) },
-      options: { autoTick: false, now: () => env.now(), ciGraceMs: 60_000, settleMs: 0 },
+      options: {
+        autoTick: false,
+        now: () => env.now(),
+        ciGraceMs: 60_000,
+        settleMs: 0,
+        // The guard's wait for a CI check moves the factory clock instead of waiting.
+        guardSleep: async (ms) => {
+          env.clock.offsetMs += ms;
+        },
+      },
     });
   env.factory = build();
   env.restart = () => {
