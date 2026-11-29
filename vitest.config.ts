@@ -84,6 +84,7 @@ const RUNNER_WORKTREE_TESTS = [
   "test/workspace-remove.test.ts",
   "test/workspace-clone.test.ts",
   "test/workspace-setup-change.test.ts",
+  "test/workspace-guard.test.ts",
   "test/checkpoints.test.ts",
 ];
 
