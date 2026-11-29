@@ -87,10 +87,10 @@ describe("the flows (§10.1)", () => {
       { state: "changes_requested" },
       { state: "approved" },
     ];
+    // Only a feature carries a spec (`FactoryItem.specApproval`).
     for (const stage of FactoryItemStage.options)
       for (const type of [...WorkType.options, null])
         for (const investigation of [null, found])
-          // Only a feature carries a spec (`FactoryItem.specApproval`).
           for (const c of checks)
             for (const specApproval of type === "feature" ? specs : [null]) {
               const step = pipelineStep({
