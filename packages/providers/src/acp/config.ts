@@ -1,5 +1,5 @@
 import type { McpServerConfig } from "@codefactory/contracts";
-import { stdioBridge } from "./mcp-bridge";
+import { isLoopbackUrl, stdioBridge } from "./mcp-bridge";
 import type {
   AcpConfigOption,
   AcpConfigValue,
@@ -26,17 +26,30 @@ export function agentCan(
   return caps?.mcpCapabilities?.http === true;
 }
 
+/** Why some MCP servers are missing from a session, if any are. */
+export function skippedNotice(label: string, skipped: readonly string[]): string | undefined {
+  if (!skipped.length) return undefined;
+  const verb = skipped.length === 1 ? "is" : "are";
+  return `${label} can't connect to HTTP MCP servers, so ${skipped.join(", ")} ${verb} not available in this session.`;
+}
+
 /**
- * CodeFactory's MCP servers in ACP's shape. HTTP servers (CodeFactory's own proxy among them) go as
- * they are to agents that report `mcpCapabilities.http`, and through a stdio bridge to the
- * others (every ACP agent takes stdio servers), so no session goes without CodeFactory's tools.
+ * CodeFactory's MCP servers in ACP's shape. HTTP servers go as they are to agents that report
+ * `mcpCapabilities.http`. To the others (every ACP agent takes stdio servers), those on
+ * 127.0.0.1 (CodeFactory's own proxy among them) go through a stdio bridge; the names of the rest
+ * are returned so the session can say they are missing.
  */
-export function acpMcpServers(servers: readonly McpServerConfig[], http: boolean): AcpMcpServer[] {
+export function acpMcpServers(
+  servers: readonly McpServerConfig[],
+  http: boolean,
+): { servers: AcpMcpServer[]; skipped: string[] } {
   const out: AcpMcpServer[] = [];
+  const skipped: string[] = [];
   for (const server of servers) {
     if (server.transport === "http") {
       if (!http) {
-        out.push(stdioBridge(server));
+        if (isLoopbackUrl(server.url)) out.push(stdioBridge(server));
+        else skipped.push(server.name);
         continue;
       }
       out.push({
@@ -54,7 +67,7 @@ export function acpMcpServers(servers: readonly McpServerConfig[], http: boolean
       env: Object.entries(server.env ?? {}).map(([name, value]) => ({ name, value })),
     });
   }
-  return out;
+  return { servers: out, skipped };
 }
 
 /** A config option's id (`id` in protocol version 1, `configId` later). */

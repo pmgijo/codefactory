@@ -1,7 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { McpServerConfig } from "@codefactory/contracts";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { acpMcpServers } from "../src/acp/config";
+import { stdioBridge } from "../src/acp/mcp-bridge";
 import type { ProviderSession } from "../src/adapter";
 import { ClineAdapter } from "../src/cline";
 import { fakeAcp, fakeAgent, Reader, type Step } from "./support/fake-acp";
@@ -94,5 +97,34 @@ describe("Cline without HTTP MCP support", () => {
     expect(server?.args.join(" ")).not.toContain(TOKEN);
     expect(seen.at(-1)?.["mcp-protocol-version"]).toBe("2025-06-18");
     expect(adapter.capabilities().mcp).toBe(true);
+  });
+
+  it("bridges only servers on 127.0.0.1 and leaves the others out", () => {
+    const remote: McpServerConfig = {
+      transport: "http",
+      name: "remote",
+      url: "https://mcp.example.com/mcp",
+      headers: {},
+      trusted: false,
+    };
+    const local = { ...remote, name: "codefactory", url: "http://127.0.0.1:5000/mcp" };
+    const { servers, skipped } = acpMcpServers([remote, local], false);
+    expect(servers.map((s) => s.name)).toEqual(["codefactory"]);
+    expect(skipped).toEqual(["remote"]);
+  });
+
+  it("the bridge refuses an endpoint off 127.0.0.1 and never prints the token", () => {
+    const bridge = stdioBridge({
+      transport: "http",
+      name: "x",
+      url: "http://localhost.example.com/mcp",
+      headers: { Authorization: `Bearer ${TOKEN}` },
+      trusted: true,
+    });
+    const env = Object.fromEntries(bridge.env.map((e) => [e.name, e.value]));
+    const run = spawnSync(bridge.command, bridge.args, { env, input: "", encoding: "utf8" });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("only 127.0.0.1");
+    expect(`${run.stdout}${run.stderr}`).not.toContain(TOKEN);
   });
 });

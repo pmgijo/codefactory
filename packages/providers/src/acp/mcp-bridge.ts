@@ -8,11 +8,19 @@ type HttpServer = Extract<McpServerConfig, { transport: "http" }>;
  * A stdio MCP server that forwards each JSON-RPC line to a Streamable HTTP MCP endpoint (POST,
  * answered with JSON or SSE) and writes the answers back as lines. Runs as `node -e` on
  * CodeFactory's own Node, so nothing is installed or written to disk. The URL and headers come
- * from the environment, so the bearer token never goes on a command line (§15).
+ * from the environment, so the bearer token never goes on a command line (§15), and it is never
+ * logged. The bridge only connects to 127.0.0.1 and never follows a redirect.
  */
 const BRIDGE_SOURCE = `
-const url = process.env.MCP_BRIDGE_URL;
+const url = process.env.MCP_BRIDGE_URL || "";
 const headers = JSON.parse(process.env.MCP_BRIDGE_HEADERS || "{}");
+delete process.env.MCP_BRIDGE_HEADERS;
+let host = "";
+try { host = new URL(url).hostname; } catch {}
+if (host !== "127.0.0.1") {
+  process.stderr.write("codefactory MCP bridge: only 127.0.0.1 endpoints are allowed\\n");
+  process.exit(1);
+}
 let sessionId;
 let protocol;
 const out = (m) => process.stdout.write(JSON.stringify(m) + "\\n");
@@ -38,6 +46,7 @@ async function forward(line) {
         ...(protocol ? { "mcp-protocol-version": protocol } : {}),
       },
       body: line,
+      redirect: "manual",
     });
     const sid = res.headers.get("mcp-session-id");
     if (sid) sessionId = sid;
@@ -73,8 +82,18 @@ process.stdin.on("data", (chunk) => {
 });
 `;
 
+/** Whether `url` is an http endpoint on 127.0.0.1, the only kind the bridge connects to. */
+export function isLoopbackUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" && parsed.hostname === "127.0.0.1";
+  } catch {
+    return false;
+  }
+}
+
 /**
- * An HTTP MCP server as a stdio one, for ACP agents that only take stdio servers (no
+ * An HTTP MCP server on 127.0.0.1 as a stdio one, for ACP agents that only take stdio servers (no
  * `mcpCapabilities.http`, as Cline): the agent starts the bridge, which forwards to `server`.
  */
 export function stdioBridge(

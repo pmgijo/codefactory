@@ -210,4 +210,27 @@ describe("MCP tokens stay off provider command lines", () => {
     expectNoTokenIn(spawned);
     expect(readFileSync(log, "utf8")).toContain(TOKEN);
   });
+
+  it("Cline without HTTP MCP (stdio bridge): the token goes in the bridge's environment", async () => {
+    const log = join(dir, "acp.log");
+    const script = join(dir, "script.json");
+    writeFileSync(script, "[]");
+    const adapter = new ClineAdapter({ executable: fixture("fake-acp", "agent.mjs") });
+    const env = { FAKE_ACP_LOG: log, FAKE_ACP_SCRIPT: script, FAKE_ACP_MCP_HTTP: "0" };
+    sessions.push(await adapter.openSession(options({ env })));
+    expectNoTokenIn(spawned);
+    const opened = readFileSync(log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      .find((m) => m.method === "session/new");
+    const [bridge] = opened.params.mcpServers as {
+      command: string;
+      args: string[];
+      env: { name: string; value: string }[];
+    }[];
+    expectNoTokenIn([[bridge?.command ?? "", ...(bridge?.args ?? [])]]);
+    expect(JSON.stringify(bridge?.env)).toContain(TOKEN);
+    expect(bridge?.env.map((e) => e.name).filter((n) => /^CODEFACTORY_/i.test(n))).toEqual([]);
+  });
 });
