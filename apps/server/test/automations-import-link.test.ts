@@ -9,7 +9,7 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type RunningServer, startServer } from "../src";
-import { PrivateAddressError } from "../src/network/public-fetch";
+import { PrivateAddressError } from "../src/public-fetch";
 import { planImportLink, resolveImportLink } from "../src/services/automations/import-link";
 import type { Exec } from "../src/services/exec";
 import { removeTree } from "./support/remove-tree";

@@ -2,13 +2,12 @@ import type { RunnerConnectionStatus, RunnerRecord } from "@codefactory/contract
 import { create } from "zustand";
 
 export type SocketState = "connecting" | "open" | "closed";
-export type AuthState = "unknown" | "ok" | "unauthorized" | "signin";
+export type AuthState = "unknown" | "ok" | "unauthorized";
 
 interface ConnectionState {
   socket: SocketState;
   /**
-   * `unauthorized` after a 401: the browser has no valid CodeFactory cookie. `signin`: a remote
-   * device (network access, §15.1) that has to sign in with the password.
+   * `unauthorized` after a 401: the browser has no valid CodeFactory cookie.
    */
   auth: AuthState;
   /** Highest event seq applied by this client. */

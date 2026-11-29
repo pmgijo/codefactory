@@ -10,11 +10,6 @@ Usage:
   codefactory doctor         Check the installation (--install: add Claude Code support now)
   codefactory update         Install the latest version and switch to it (--rollback: go back)
   codefactory stop           Stop the server and the runner
-  codefactory password       Set the network access password (--generate: make one up)
-  codefactory network on|off Let phones on your network open CodeFactory, or stop it
-                         (on --loopback-only: stay on 127.0.0.1 behind a proxy such as Tailscale Serve)
-  codefactory network origin add|remove|list <https-url>
-                         HTTPS addresses of a proxy on this computer that CodeFactory trusts
   codefactory runner-link    Connect stdin/stdout to the runner in --home (run by the server
                          inside a sandbox; stdout carries only protocol frames)
 
@@ -37,8 +32,6 @@ export function parseCli(args: string[]) {
       "no-open": { type: "boolean", default: false },
       install: { type: "boolean", default: false },
       rollback: { type: "boolean", default: false },
-      generate: { type: "boolean", default: false },
-      "loopback-only": { type: "boolean", default: false },
       version: { type: "boolean", short: "v", default: false },
       help: { type: "boolean", short: "h", default: false },
     },

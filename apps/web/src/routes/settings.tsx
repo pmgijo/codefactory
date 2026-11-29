@@ -14,7 +14,6 @@ import {
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
-  Smartphone,
   Sparkles,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,7 +27,6 @@ import { DesktopSettings } from "@/components/settings/sections-desktop";
 import { GithubSettings } from "@/components/settings/sections-github";
 import { ImageSettings } from "@/components/settings/sections-images";
 import { NotificationSettings } from "@/components/settings/sections-media";
-import { NetworkSettings } from "@/components/settings/sections-network";
 import { VoiceSettings } from "@/components/settings/sections-voice";
 import { SettingsSection } from "@/components/settings/settings-ui";
 import { UpdateCheck } from "@/components/settings/update-check";
@@ -87,7 +85,6 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
     icon: Bell,
     render: () => <NotificationSettings />,
   },
-  { id: "network", label: "Network access", icon: Smartphone, render: () => <NetworkSettings /> },
   ...(platform.capabilities.osIntegration
     ? [{ id: "desktop", label: "App", icon: AppWindow, render: () => <DesktopSettings /> }]
     : []),

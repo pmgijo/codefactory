@@ -21,11 +21,6 @@ export const FILE_RESET_NOTICES = {
     what: "Today's image counts",
     after: "Until then the daily image caps count only the images made from now on.",
   },
-  remoteAccess: {
-    what: "Network access settings",
-    after:
-      "Until then network access is off and every remote device is signed out; set a password in Settings › Network access to turn it on again.",
-  },
 } satisfies Record<string, FileResetNotice>;
 
 /** One line for logs and the terminal. Holds paths and the reason only, never file contents. */

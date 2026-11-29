@@ -26,7 +26,6 @@ import { factoryRoutes, projectFactoryRoutes } from "./factory";
 import { githubRoutes, projectGithubRoutes, prRoutes, sessionGithubRoutes } from "./github";
 import { imageRoutes } from "./images";
 import { inboxRoutes } from "./inbox";
-import { authRoutes, type NetworkRouteContext, networkRoutes } from "./network";
 import { conflictRoutes, orchestrationRoutes } from "./orchestration";
 import { projectRoutes } from "./projects";
 import { remoteImageRoutes } from "./remote-image";
@@ -47,8 +46,8 @@ export interface ApiContext {
   startedAt: number;
   /** Stop the server (and optionally the runner) after the response is sent. */
   shutdown: (opts: { stopRunner: boolean }) => void;
-  /** Network access (§15.1). */
-  network: NetworkRouteContext;
+  /** The per-install token, for the routes that mint session-scoped links. */
+  token: string;
   log?: (message: string) => void;
 }
 
@@ -86,7 +85,7 @@ export function createApi(ctx: ApiContext) {
       .route("/prs", prRoutes(s))
       .route("/github", githubRoutes(s))
       .route("/sessions", sessionGithubRoutes(s))
-      .route("/sessions", sessionRoutes(s, ctx.network.token))
+      .route("/sessions", sessionRoutes(s, ctx.token))
       .route("/sessions", workbenchRoutes(s))
       .route("/sessions", sessionBrowserRoutes(s))
       .route("/browser", browserRoutes(s))
@@ -110,8 +109,6 @@ export function createApi(ctx: ApiContext) {
       .route("/artifacts", artifactRoutes(s))
       .route("/remote-image", remoteImageRoutes())
       .route("/secrets", secretRoutes(s))
-      .route("/network", networkRoutes(ctx.network))
-      .route("/auth", authRoutes(ctx.network))
       .route("/", fileRoutes(s))
       .get("/settings", (c) => c.json(s.settings.get()))
       .patch("/settings", async (c) => {

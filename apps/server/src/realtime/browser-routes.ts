@@ -4,9 +4,6 @@ import type { Hono } from "hono";
 import type { AppServices } from "../services/container";
 import { BrowserBridge } from "./browser";
 
-/** Paths only the machine itself may use, even with network access on (§15.1). */
-export const BROWSER_LOOPBACK_ONLY_PATHS = ["/ws/browser-host"] as const;
-
 /**
  * The browser sockets (§12.2, §17 Phase 2):
  * - `/ws/browser`: one viewer of one session's browser (frames, tabs, input, viewport);
