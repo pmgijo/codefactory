@@ -50,16 +50,18 @@ test("switch a GitHub project to the software factory with a vision and limits; 
   const base = env("CODEFACTORY_E2E_URL");
   await page.goto(`${base}/projects/${project.id}`);
 
-  await test.step("the software factory is experimental and lists what is missing", async () => {
+  await test.step("the Automated Workflow lists what is missing", async () => {
     await page.getByTestId("autonomy-mode-button").click();
     const dialog = page.getByRole("dialog");
-    const factory = dialog.getByRole("button", { name: /^Software factory/ });
-    await expect(factory).toContainText("experimental");
+    const factory = dialog.getByRole("button", { name: /^Automated Workflow/ });
+    await expect(factory).not.toContainText("experimental");
     await factory.click();
     const reqs = dialog.getByTestId("mode-requirements");
     await expect(reqs.locator("li[data-ok=true]")).toContainText("A GitHub project");
     await expect(reqs.locator("li[data-ok=false]")).toHaveCount(2);
-    await expect(dialog.getByRole("button", { name: "Switch to Software factory" })).toBeDisabled();
+    await expect(
+      dialog.getByRole("button", { name: "Switch to Automated Workflow" }),
+    ).toBeDisabled();
     await dialog.getByRole("link", { name: "Write the vision →" }).click();
   });
 
@@ -78,14 +80,14 @@ test("switch a GitHub project to the software factory with a vision and limits; 
     await page.goto(`${base}/projects/${project.id}`);
     await page.getByTestId("autonomy-mode-button").click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: /^Software factory/ }).click();
+    await dialog.getByRole("button", { name: /^Automated Workflow/ }).click();
     await dialog.getByLabel("Daily budget (USD)").fill("5");
     await dialog.getByLabel("Agents at once").fill("2");
     await expect(dialog.getByTestId("mode-requirements").locator("li[data-ok=false]")).toHaveCount(
       0,
     );
-    await dialog.getByRole("button", { name: "Switch to Software factory" }).click();
-    await expect(page.getByText("is now a software factory")).toBeVisible();
+    await dialog.getByRole("button", { name: "Switch to Automated Workflow" }).click();
+    await expect(page.getByText("is now in Automated Workflow mode")).toBeVisible();
   });
 
   await test.step("the factory panel shows the pipelines, the loop, its limits and controls", async () => {
@@ -98,7 +100,7 @@ test("switch a GitHub project to the software factory with a vision and limits; 
     await expect(panel.getByTestId("pipeline-diagram")).toContainText("Reproduce");
     await expect(panel).toContainText("$0.00 / $5.00");
     await expect(panel).toContainText("0 / 2");
-    await expect(page.getByTestId("autonomy-mode-button")).toContainText("Software factory");
+    await expect(page.getByTestId("autonomy-mode-button")).toContainText("Automated Workflow");
     await expect(panel.getByRole("button", { name: "Kill switch" })).toBeVisible();
   });
 

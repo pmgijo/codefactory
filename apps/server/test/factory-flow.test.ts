@@ -99,7 +99,6 @@ describe("factory pipelines with the Fake provider (§10.1)", () => {
     expect(res.status).toBe(200);
     expect(SetAutonomyModeResponse.parse(res.body)).toMatchObject({
       mode: "dark_factory",
-      experimental: true,
     });
   });
 

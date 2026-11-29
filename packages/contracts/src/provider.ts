@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort, Role, Timestamp } from "./common";
+import { GatewayConfig } from "./gateway";
 import { ApprovalDecider, ApprovalDecision } from "./items";
 
 /**
@@ -97,6 +98,12 @@ export const ProviderCapabilities = z.object({
    * runners, where the browser is screencast-only in containers).
    */
   computerUse: z.boolean().optional(),
+  /**
+   * The provider's agent can be pointed at a model gateway (`SessionOptions.gateway`, §7.6): the
+   * adapter turns the gateway into the variables its agent reads. False or absent: the agent
+   * always talks to its own service, and Settings says so.
+   */
+  gateway: z.boolean().optional(),
 });
 export type ProviderCapabilities = z.infer<typeof ProviderCapabilities>;
 
@@ -282,6 +289,11 @@ export const SessionOptions = z.object({
   mcpServers: z.array(McpServerConfig).default([]),
   /** Extra env vars for the agent process (CodeFactory secrets are never included). */
   env: z.record(z.string(), z.string()).optional(),
+  /**
+   * Route this session's agent through the company model gateway (§7.6). Only sent to a provider
+   * with `capabilities.gateway`. Holds the API key, so it is never stored, logged or journaled.
+   */
+  gateway: GatewayConfig.optional(),
   /**
    * False: the runner leaves `CI` out of the agent's environment instead of adding `CI=true`
    * (the session's project turned it off, `Project.agentCiEnv`, §4.2). Absent means true.

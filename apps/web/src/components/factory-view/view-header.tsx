@@ -4,7 +4,6 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Factory, Maximize, Minimize, Play, UserRound, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ExperimentalBadge } from "@/components/factory/autonomy-dialog";
 import { DrainChip } from "@/components/factory/drain-chip";
 import { FactoryRunButtons } from "@/components/factory/factory-actions";
 import { FactoryGuideButton } from "@/components/factory/factory-guide";
@@ -138,7 +137,6 @@ export function ViewHeader({
           <h1 className="truncate text-[15px] leading-tight font-semibold">{project.name}</h1>
           <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
             <span className="shrink-0">{MODE_LABEL[f.mode]}</span>
-            {f.experimental && <ExperimentalBadge />}
           </div>
         </div>
       </div>

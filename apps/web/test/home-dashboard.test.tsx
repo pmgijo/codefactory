@@ -18,7 +18,8 @@ describe("home dashboard", () => {
     expect(await screen.findByTestId("home-projects")).toBeTruthy();
     const cards = await screen.findAllByTestId("home-project-card");
     expect(cards.length).toBeGreaterThan(0);
-    for (const card of cards) expect(card.getAttribute("href")).toContain("/projects/");
+    for (const card of cards)
+      expect(card.querySelector("a")?.getAttribute("href")).toContain("/projects/");
   });
 
   it("opens with Chief docked, and hides and shows it again", async () => {

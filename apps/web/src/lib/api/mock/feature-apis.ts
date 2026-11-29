@@ -11,7 +11,6 @@ import type { AgentConfigApi, ImagesApi, SecretsApi, VoiceApi } from "../feature
 import { mockBrowserApi } from "./browser";
 import { configContents, configFiles, mcpServers } from "./fixtures/config";
 import { mockHooksApi } from "./hooks";
-import { mockLocalStt } from "./local-stt";
 import { mockSkillsApi } from "./skills";
 import type { MockWorld } from "./world";
 
@@ -258,11 +257,16 @@ function mockImages(): ImagesApi {
 }
 
 function mockVoice(): VoiceApi {
-  const local = mockLocalStt();
   return {
-    localStatus: () => delay(local.status()),
-    downloadLocalModel: (id) => delay(local.download(id)),
-    deleteLocalModel: (id) => delay(local.remove(id)),
+    selfvoiceStatus: () =>
+      delay({
+        supported: true,
+        platform: "darwin-arm64",
+        unsupportedReason: null,
+        version: "1.1.3",
+        language: "English",
+        modelBytes: 32_166_155,
+      }),
     voices: () =>
       delay({
         voices: [
@@ -293,7 +297,13 @@ function mockSecrets(): SecretsApi {
       delay({
         backend: "memory" as const,
         keys: (
-          ["elevenlabs.apiKey", "openai.apiKey", "gemini.apiKey", "anthropic.apiKey"] as const
+          [
+            "elevenlabs.apiKey",
+            "openai.apiKey",
+            "gemini.apiKey",
+            "anthropic.apiKey",
+            "gateway.apiKey",
+          ] as const
         ).map((k) => ({ key: k, set: set.has(k) })),
       }),
     async set(k) {

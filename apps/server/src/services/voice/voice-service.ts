@@ -2,7 +2,7 @@ import type { SttEngine, SttResponse, TtsRequest, VoiceInfo } from "@codefactory
 import type { SettingsStore } from "../../settings-store";
 import { ServiceError } from "../errors";
 import type { SecretStore } from "../secrets";
-import type { LocalSttService } from "./local/local-stt-service";
+import type { SelfvoiceService } from "./local/selfvoice-service";
 
 /** A stock ElevenLabs voice used when none is chosen in Settings. */
 export const DEFAULT_ELEVENLABS_VOICE = "JBFqnCBsd6RMkjVDRZzb";
@@ -15,8 +15,8 @@ export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 export interface VoiceServiceDeps {
   secrets: SecretStore;
   settings: SettingsStore;
-  /** Local Whisper, for the `local` engine. */
-  local?: LocalSttService;
+  /** Selfvoice, for the `local` engine. */
+  local?: SelfvoiceService;
   /** Overridable for tests. */
   elevenLabsBaseUrl?: string;
   openAiBaseUrl?: string;
@@ -101,9 +101,9 @@ export class VoiceService {
     const language = opts.language ?? configured.language ?? undefined;
     if (engine === "local") {
       if (!this.deps.local) {
-        throw new ServiceError(503, "local_unavailable", "Local Whisper is not available");
+        throw new ServiceError(503, "local_unavailable", "Selfvoice is not available");
       }
-      return this.deps.local.transcribe(audio.bytes, { language, signal: opts.signal });
+      return this.deps.local.transcribe(audio.bytes, { signal: opts.signal });
     }
     const form = new FormData();
     form.append(

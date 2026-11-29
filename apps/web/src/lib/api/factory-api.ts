@@ -27,7 +27,7 @@ import type { Fetcher } from "./http";
 
 /**
  * `/api/projects/:id/{autonomy,vision,kill-switch,factory/*}` and `/api/factory/kill-switch`
- * (§10.1, experimental): autonomy modes, the vision, the software/dark factory panel, its
+ * (§10.1): autonomy modes, the vision, the software/dark factory panel, its
  * items and controls.
  */
 export interface FactoryApi {

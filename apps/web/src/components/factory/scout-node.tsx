@@ -2,6 +2,7 @@ import type { ScoutStatus } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { InfoHint } from "@/components/common/info-hint";
 import { StatusDot } from "@/components/common/status-dot";
+import { cn } from "@/lib/utils";
 import { HeldFollowUps } from "./held-follow-ups";
 import { AREA_LABEL, REVIEW_AREAS_HELP, ROUND_HELP, SCOUT_HELP } from "./meta";
 import { Badge } from "./node-badge";
@@ -34,10 +35,16 @@ export function ScoutNode({
           ? "Reviewing areas"
           : "Filing issues";
   const roundHint = <InfoHint label="rounds">{ROUND_HELP}</InfoHint>;
+  // Lit like any other node while a round runs (planning, reviewing areas or filing).
+  const active = scout.phase !== "idle";
   return (
     <div
-      className="relative flex min-h-[64px] w-[132px] shrink-0 flex-col items-center gap-1 rounded-lg border border-foreground/30 bg-card px-2 pt-3.5 pb-2 text-center"
+      className={cn(
+        "relative flex min-h-[64px] w-[132px] shrink-0 flex-col items-center gap-1 rounded-lg border bg-card px-2 pt-3.5 pb-2 text-center",
+        active ? "border-primary/50 shadow-[0_0_0_3px] shadow-primary/10" : "border-foreground/30",
+      )}
       data-testid="pipeline-scout"
+      data-active={active || undefined}
     >
       <Badge kind="scout" hint={SCOUT_HELP} />
       <button
@@ -52,8 +59,16 @@ export function ScoutNode({
       >
         Find improvements
       </button>
-      <span className="text-[10px] leading-tight text-muted-foreground">
-        {phase}
+      <span
+        className={cn(
+          "text-[10px] leading-tight",
+          active ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        <span className="flex items-center justify-center gap-1">
+          {active && <StatusDot tone="running" className="size-1.5 [&>span]:size-1.5" />}
+          {phase}
+        </span>
         {scout.rounds > 0 ? (
           <span className="flex items-center justify-center gap-1">
             Round {scout.rounds}

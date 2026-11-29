@@ -139,7 +139,7 @@ function wait(ms: number): Promise<void> {
 }
 
 /**
- * Project autonomy modes, the software factory and the dark factory (§10.1, experimental):
+ * Project autonomy modes, the software factory and the dark factory (§10.1):
  * modes and limits, the vision, kill switches, the server-driven factory loop with its
  * pipelines and the dark factory's scout, daily digests and the status the factory panel and
  * its pipeline diagram show. The loop state is persisted, so a restart resumes where it stopped.
@@ -392,7 +392,7 @@ export class FactoryService {
       });
     });
     this.soon(projectId);
-    return saved.then(() => ({ projectId, mode: req.mode, limits, experimental: entering }));
+    return saved.then(() => ({ projectId, mode: req.mode, limits }));
   }
 
   /**

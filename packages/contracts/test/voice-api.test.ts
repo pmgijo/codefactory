@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  LocalSttModelParams,
-  LocalSttStatus,
+  SelfvoiceStatus,
   Settings,
   SttQuery,
   SttResponse,
@@ -36,53 +35,33 @@ describe("voice contracts", () => {
     expect(SttResponse.safeParse({ ...res, elapsedMs: -1 }).success).toBe(false);
   });
 
-  it("round-trips the local Whisper status", () => {
-    const download = { receivedBytes: 0, totalBytes: 1_205_460, sizeOnDisk: null, error: null };
+  it("round-trips the Selfvoice status", () => {
     const status = {
       supported: true,
-      platform: "win32-x64",
+      platform: "darwin-arm64",
       unsupportedReason: null,
-      runtime: { version: "1.1.3", state: "installed", ...download, sizeOnDisk: 2_756_608 },
-      models: [
-        {
-          id: "base.en",
-          label: "Base (English)",
-          hint: "Fast, good accuracy",
-          englishOnly: true,
-          recommended: true,
-          state: "downloading",
-          ...download,
-          receivedBytes: 1_000,
-          totalBytes: 59_721_011,
-        },
-        {
-          id: "small",
-          label: "Small",
-          hint: "Slower, best accuracy",
-          englishOnly: false,
-          recommended: false,
-          state: "failed",
-          ...download,
-          error: "Checksum mismatch",
-        },
-      ],
-      location: "/home/me/.codefactory/models/whisper",
+      version: "1.1.3",
+      language: "English",
+      modelBytes: 32_166_155,
     };
-    expect(LocalSttStatus.parse(status)).toEqual(status);
-    expect(LocalSttStatus.safeParse({ ...status, models: [{ id: "large" }] }).success).toBe(false);
-    expect(LocalSttModelParams.parse({ id: "tiny.en" })).toEqual({ id: "tiny.en" });
-    expect(LocalSttModelParams.safeParse({ id: "large-v3" }).success).toBe(false);
+    expect(SelfvoiceStatus.parse(status)).toEqual(status);
+    const broken = { ...status, supported: false, unsupportedReason: "No runtime here" };
+    expect(SelfvoiceStatus.parse(broken)).toEqual(broken);
+    expect(SelfvoiceStatus.safeParse({ ...status, modelBytes: -1 }).success).toBe(false);
+    expect(SelfvoiceStatus.safeParse({ supported: true }).success).toBe(false);
   });
 
-  it("defaults dictation to the browser with base.en for local Whisper", () => {
+  it("defaults dictation to the browser and keeps settings written for the old local engine", () => {
     const s = Settings.parse({});
     expect(s.voice.dictation.engine).toBe("browser");
-    expect(s.voice.dictation.local).toEqual({ model: "base.en" });
-    const local = Settings.parse({
+    expect(s.voice.dictation).not.toHaveProperty("local");
+    // A settings file from before the rename: the model choice is dropped, the engine stays.
+    const old = Settings.parse({
       voice: { dictation: { engine: "local", local: { model: "small" } } },
     });
-    expect(local.voice.dictation).toMatchObject({ engine: "local", local: { model: "small" } });
-    expect(Settings.parse(JSON.parse(JSON.stringify(local)))).toEqual(local);
+    expect(old.voice.dictation.engine).toBe("local");
+    expect(old.voice.dictation).not.toHaveProperty("local");
+    expect(Settings.parse(JSON.parse(JSON.stringify(old)))).toEqual(old);
     expect(Settings.safeParse({ voice: { dictation: { engine: "whisper" } } }).success).toBe(false);
   });
 });

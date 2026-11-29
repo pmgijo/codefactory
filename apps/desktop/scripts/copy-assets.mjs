@@ -8,6 +8,7 @@ const assets = [
   ["../server/drizzle", "dist/drizzle"],
   ["../server/templates", "dist/templates"],
   ["../server/models", "dist/models"],
+  ["../server/voice", "dist/voice"],
   ["../web/dist", "dist/web"],
   ["assets", "dist/assets"],
 ];

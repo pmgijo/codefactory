@@ -8,6 +8,7 @@ import {
 import { CHECK_OUTPUT_LIMIT } from "../checks";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort } from "../common";
 import { UnpushedWork } from "../execution";
+import { GatewayConfig } from "../gateway";
 import { UserInput } from "../input";
 import { CHECK_MAX_TIMEOUT_SEC, ProjectConfigFile } from "../project-config";
 import {
@@ -108,6 +109,11 @@ export const RunnerCommand = z.discriminatedUnion("name", [
     /** Provider model id; the provider's small default when omitted. */
     model: z.string().optional(),
     timeoutMs: z.int().positive().max(300_000).optional(),
+    /**
+     * The company model gateway for this call (§7.6), when one is on. Holds the API key: it is
+     * never stored or logged, and a provider without `capabilities.gateway` ignores it.
+     */
+    gateway: GatewayConfig.optional(),
   }),
   /**
    * Copy a conversation into a new one (`capabilities.fork`): the result is the copy's resume

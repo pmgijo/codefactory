@@ -16,7 +16,7 @@ export function VoiceButton({ dictation }: { dictation: Dictation }) {
   const finishing = phase === "finishing";
 
   const label = !engine.supported
-    ? "Dictation isn't available in this browser. Choose Local (Whisper) in Settings > Voice."
+    ? "Dictation isn't available in this browser. Choose Selfvoice in Settings > Voice."
     : finishing
       ? "Transcribing…"
       : recording

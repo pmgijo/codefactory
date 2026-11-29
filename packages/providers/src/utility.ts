@@ -1,3 +1,5 @@
+import type { GatewayConfig } from "@codefactory/contracts";
+
 /** A one-shot request to the utility model (§7.4): no tools, no session, text in, text out. */
 export interface OneShotRequest {
   prompt: string;
@@ -8,6 +10,8 @@ export interface OneShotRequest {
   /** Default 60s. */
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** The company model gateway (§7.6), for a provider that can use one. */
+  gateway?: GatewayConfig;
 }
 
 /**

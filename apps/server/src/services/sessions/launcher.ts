@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type GatewayConfig,
   type McpServerConfig,
   type Project,
   type Session,
@@ -67,6 +68,11 @@ export interface LauncherDeps extends RunnerDeps {
   sandboxes?: Pick<SandboxService, "wants" | "place" | "release">;
   /** The token saver settings (`Settings.tokenSaver`, #602); absent means off. */
   tokenSaver?: () => TokenSaverSettings;
+  /**
+   * The company model gateway for a provider's sessions (§7.6): the settings and the key from the
+   * keychain, or undefined when none is on or the provider can't use one. Absent means no gateway.
+   */
+  gateway?: (providerId: string) => Promise<GatewayConfig | undefined>;
   /**
    * The note that tells a project's agents and PM about its context library (§12.7); null when
    * the project has none.
@@ -317,13 +323,15 @@ export class SessionLauncher {
       : null;
     this.markVendorHistory(runner, session);
     const turnsBefore = this.deps.repo.turnCount(session.id);
+    // The key is read per start, so a change in Settings reaches the next session.
+    const gateway = await this.deps.gateway?.(session.provider).catch(() => undefined);
     try {
       const result = await runner.request(
         {
           name: "session.start",
           sessionId: session.id,
           providerId: session.provider,
-          options: this.sessionOptions(session, token),
+          options: this.sessionOptions(session, token, gateway),
           input,
         },
         START_TIMEOUT_MS,
@@ -363,7 +371,11 @@ export class SessionLauncher {
    * approved reopens at its permission level. A project that turned off `CI=true` for its
    * agents (`agentCiEnv`) sends `ciEnv: false`.
    */
-  sessionOptions(session: Session, mcpToken: string | null = null): SessionOptions {
+  sessionOptions(
+    session: Session,
+    mcpToken: string | null = null,
+    gateway?: GatewayConfig,
+  ): SessionOptions {
     const project = this.projectOf(session);
     const runner = runnerForSession(this.deps, session.id);
     const proxyUrl = runner.mcpProxyUrl();
@@ -399,6 +411,7 @@ export class SessionLauncher {
       mcpServers,
       ...(ownBranch(session) ? { ownBranch: ownBranch(session) } : {}),
       ...(project?.agentCiEnv === false ? { ciEnv: false } : {}),
+      ...(gateway ? { gateway } : {}),
     });
   }
 

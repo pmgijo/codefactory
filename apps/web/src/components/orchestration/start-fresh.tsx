@@ -55,7 +55,11 @@ function useOpenRoleChat() {
  * "Start fresh" for the orchestrator's or a PM's thread menu (§8.1): whether it shows, why it
  * is disabled, and the confirmation dialog it opens. Only for the role's current session.
  */
-export function useStartFresh(session: Session, running: boolean) {
+export function useStartFresh(
+  session: Session,
+  running: boolean,
+  { linkEarlier = true }: { linkEarlier?: boolean } = {},
+) {
   const client = useClient();
   const navigate = useNavigate();
   const openRoleChat = useOpenRoleChat();
@@ -81,12 +85,17 @@ export function useStartFresh(session: Session, running: boolean) {
       setConfirming(false);
       void openRoleChat(session);
       toast.success(`Started a fresh ${roleName(session)} conversation`, {
-        description: "The earlier one is archived and read-only.",
-        action: {
-          label: "Open earlier",
-          onClick: () =>
-            void navigate({ to: "/sessions/$sessionId", params: { sessionId: archivedSessionId } }),
-        },
+        description: linkEarlier ? "The earlier one is archived and read-only." : undefined,
+        action: linkEarlier
+          ? {
+              label: "Open earlier",
+              onClick: () =>
+                void navigate({
+                  to: "/sessions/$sessionId",
+                  params: { sessionId: archivedSessionId },
+                }),
+            }
+          : undefined,
       });
     },
     onError: (error) =>

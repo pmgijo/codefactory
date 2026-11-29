@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { type ThemePreference, useThemeStore } from "@/stores/theme";
 import { AgentEnvironmentSettings } from "./agent-environment";
 import { CustomModelSettings } from "./custom-models";
+import { GatewaySettings } from "./gateway";
 import { ModelVisibilitySettings } from "./model-visibility";
 import { ProviderHistorySettings } from "./provider-history";
 import { useRecheckOnReturn } from "./recheck-on-return";
@@ -258,6 +259,7 @@ export function ProviderSettings() {
       </SettingsSection>
       <ModelVisibilitySettings />
       <CustomModelSettings />
+      <GatewaySettings />
       <ProviderHistorySettings />
     </>
   );

@@ -258,7 +258,7 @@ export interface CodeFactoryClient {
    */
   archiveProject(projectId: string): Promise<void>;
   readonly automations: AutomationsApi;
-  /** Autonomy modes, the vision, the factory panel and kill switches (§10.1, experimental). */
+  /** Autonomy modes, the vision, the factory panel and kill switches (§10.1). */
   readonly factory: FactoryApi;
   /** The project's context library: reference documents agents get in briefs (§12.7). */
   readonly context: ContextApi;
