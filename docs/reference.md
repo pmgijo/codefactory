@@ -49,6 +49,21 @@ A minimal `.codefactory/project.json`:
 
 With `checks`, sessions can **keep going until checks pass**: after each turn CodeFactory runs them in the session's worktree and sends failures back to the agent, up to a round cap.
 
+A check can also say what it is, which makes it a **gate**:
+
+```json
+{ "name": "Lint", "kind": "lint", "stage": "turn", "command": "pnpm exec oxlint", "ciCheck": "Lint" }
+```
+
+- `name`: what CodeFactory calls it; the command when left out.
+- `kind`: `lint`, `types`, `tests`, `security`, `quality` or `other`.
+- `stage`: `turn` (after a turn; the default) or `pr` (for the pull request; not run after turns).
+- `ciCheck`: the name of the CI check on GitHub that runs the same thing.
+
+Each check gets `CODEFACTORY_BASE` in its environment: the branch the work started from, so a command can limit itself to changed files. Treat it as optional and check everything when it is unset.
+
+Checks don't run after a turn that left the worktree as it was when they last passed. After a fix round that changed nothing since they last failed, the rounds end there.
+
 ## CLI reference
 
 ```
