@@ -278,6 +278,7 @@ export const providers: ProviderInfo[] = [
       mcpStatus: true,
       hookRuns: true,
       systemPrompt: true,
+      computerUse: true,
     },
     models: [
       {
