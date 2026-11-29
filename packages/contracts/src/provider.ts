@@ -231,9 +231,11 @@ export type McpServerConfig = z.infer<typeof McpServerConfig>;
 
 /**
  * CodeFactory's own credential files, relative to its data directory (§15): the install token the
- * local API accepts, the runner lock holding the runner's bearer token, and the remote access
- * store (password hash and device sessions). An agent that read the tokens could drive CodeFactory
- * itself, so agents never read or write these without the user, at any level (§11.2).
+ * local API accepts, the runner lock holding the runner's bearer token, and `remote-access.json`,
+ * which older versions wrote for network access (a password hash and device sessions). That
+ * feature is gone, but an install may still hold the file, so it stays guarded. An agent that read
+ * the tokens could drive CodeFactory itself, so agents never read or write these without the
+ * user, at any level (§11.2).
  */
 export const CODEFACTORY_CREDENTIAL_FILES = [
   "install-token",

@@ -20,7 +20,7 @@ const { item, tick, lastMessageTo, enable, verifying, review } = factorySteps(()
 const reviewCheck = (id: string) => item(id).checks.find((c) => c.name === "review");
 
 /** The builder (or anyone with push access) pushes a commit that changes the PR's code. */
-const push = (pr: FakePr, sha: string) => env.gh.push(pr, sha, ["src/network/public-fetch.ts"]);
+const push = (pr: FakePr, sha: string) => env.gh.push(pr, sha, ["src/public-fetch.ts"]);
 
 describe("settleApproval", () => {
   const T = "2026-11-14T10:00:00.000Z";

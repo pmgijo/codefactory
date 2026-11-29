@@ -281,7 +281,7 @@ describe("SessionLauncher.sessionOptions", () => {
       join(home, "artifacts", sampleSession.id),
     );
     // The files the policy guards are the ones the server keeps its credentials in.
-    expect([paths.token, paths.runnerLock, paths.remoteAccess]).toEqual(
+    expect([paths.token, paths.runnerLock, join(home, "remote-access.json")]).toEqual(
       CODEFACTORY_CREDENTIAL_FILES.map((file) => join(home, file)),
     );
   });

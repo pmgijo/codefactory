@@ -1,4 +1,4 @@
-import { isPrivateAddressError, publicFetch } from "../network/public-fetch";
+import { isPrivateAddressError, publicFetch } from "../public-fetch";
 import { ServiceError } from "./errors";
 
 /**

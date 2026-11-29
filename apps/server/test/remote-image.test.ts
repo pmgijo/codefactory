@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { RemoteImageGrant } from "@codefactory/contracts";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { publicFetch } from "../src/network/public-fetch";
+import { publicFetch } from "../src/public-fetch";
 import { remoteImageRoutes } from "../src/routes/remote-image";
 import { errorResponse } from "../src/routes/validate";
 import { ServiceError } from "../src/services/errors";

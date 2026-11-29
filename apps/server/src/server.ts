@@ -17,12 +17,8 @@ import { DockerBackend } from "./execution/docker/backend";
 import { SandboxService } from "./execution/sandboxes";
 import { writeJsonFile } from "./json-file";
 import { createMcpHandler } from "./mcp/endpoint";
-import { NetworkAccess } from "./network/access";
-import type { InterfaceMap } from "./network/addresses";
-import { HttpListener } from "./network/listener";
-import { RemoteAccessStore } from "./network/store";
 import { ensureHome, type HomePaths } from "./paths";
-import { BROWSER_LOOPBACK_ONLY_PATHS, mountBrowserSockets } from "./realtime/browser-routes";
+import { mountBrowserSockets } from "./realtime/browser-routes";
 import { WsHub } from "./realtime/hub";
 import { TerminalBridge } from "./realtime/terminals";
 import { createApi } from "./routes/api";
@@ -47,8 +43,7 @@ import { SettingsStore } from "./settings-store";
 
 export interface StartServerOptions {
   /**
-   * Port to listen on: 127.0.0.1, or 0.0.0.0 while network access is on (§15.1). 0 picks a
-   * free port; a later switch keeps the port.
+   * Port to listen on, on 127.0.0.1 only (§3, §15). 0 picks a free port.
    */
   port: number;
   /** Data directory (`~/.codefactory` by default; resolve it with `resolveHome`). */
@@ -159,8 +154,6 @@ export interface StartServerOptions {
   executionBackends?: { docker?: ExecutionBackend };
   /** How long a new sandbox's runner may take to answer (default 2 minutes). */
   sandboxConnectTimeoutMs?: number;
-  /** Network interfaces for the address list (tests). */
-  networkInterfaces?: () => InterfaceMap;
   log?: (message: string) => void;
 }
 
@@ -178,8 +171,6 @@ export interface RunningServer {
   runner: RunnerClient | undefined;
   /** Every runner the server drives, and which one serves each session. */
   runners: RunnerHub;
-  /** Network access (§15.1): the switch, password, remote sessions and the listener binding. */
-  network: NetworkAccess;
   /** Stop listening and disconnect from the runner (which keeps running). */
   close(opts?: { stopRunner?: boolean }): Promise<void>;
 }
@@ -300,25 +291,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   let baseOrigins = new Set<string>();
   const app = new Hono();
   const wss = new WebSocketServer({ noServer: true });
-  // The HTTP server never listens itself: `HttpListener` hands it connections, so network
-  // access can move between 127.0.0.1 and 0.0.0.0 without touching open connections.
   const httpServer = createAdaptorServer({ fetch: app.fetch, websocket: { server: wss } });
-  const listener = new HttpListener(httpServer as import("node:http").Server);
-  const network = new NetworkAccess({
-    store: new RemoteAccessStore(paths.remoteAccess, Date.now, (reset) =>
-      reportFileReset(reset, FILE_RESET_NOTICES.remoteAccess, { store, log }),
-    ),
-    listener,
-    interfaces: opts.networkInterfaces,
-    securityLogFile: paths.remoteAccessLog,
-    log,
-  });
-  const sessionCookie = () => `codefactory_session_${port}`;
   const tokenCookie = () => `codefactory_token_${port}`;
-  const allowedOrigins = () => {
-    const own = [...network.ownHosts()].map((h) => `http://${h}:${port}`);
-    return own.length === 0 ? baseOrigins : new Set([...baseOrigins, ...own]);
-  };
+  const allowedOrigins = () => baseOrigins;
   // First, so the "locked" and "forbidden" answers carry the policy too.
   app.use("*", contentSecurityPolicy());
   app.use(
@@ -329,23 +304,13 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       allowedOrigins,
       // `/mcp` authenticates agents with per-session tokens instead of the install token.
       publicPaths: new Set(["/api/health", "/mcp"]),
-      // Agents and the desktop app only: never reachable from another device.
-      loopbackOnlyPaths: new Set(["/mcp", ...BROWSER_LOOPBACK_ONLY_PATHS]),
-      remote: {
-        enabled: () => network.enabled,
-        ownHosts: () => network.ownHosts(),
-        trustedOrigins: () => network.store.trustedOrigins,
-        port: () => port,
-        sessionCookieName: sessionCookie,
-        verifySession: (token) => network.store.verifySession(token),
-      },
     }),
   );
   const api = createApi({
     services,
     runnerStatus,
     startedAt,
-    network: { network, sessionCookie, tokenCookie, token: opts.token },
+    token: opts.token,
     log,
     shutdown: ({ stopRunner }) => {
       opts.onShutdownStart?.();
@@ -385,10 +350,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   const browserBridge = mountBrowserSockets(app, services, log);
   mountWeb(app, findWebDir(opts.webDir));
 
-  if (network.store.enabled && !network.store.passwordSet) {
-    log("network access is on but no password is set: listening on 127.0.0.1 only");
-  }
-  port = await listener.listen(opts.port, network.desiredHost());
+  port = await listenOnLoopback(httpServer as import("node:http").Server, opts.port);
   baseOrigins = new Set([...loopbackOrigins(port), ...(opts.allowedOrigins ?? [])]);
   const url = `http://127.0.0.1:${port}`;
   const lock: ServerLock = {
@@ -402,15 +364,6 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   // Index transcript items the search index hasn't seen yet, a batch at a time (§6).
   const searchBackfill = new SearchBackfill(database.db, { log });
   searchBackfill.start();
-  if (network.enabled) {
-    log(
-      `network access on: ${network
-        .addresses()
-        .map((a) => `${a.label} ${a.url}`)
-        .join(", ")}`,
-    );
-  }
-
   if (opts.checkSetupOnStart !== false) {
     // Re-check tools silently on every launch (§14 step 6); results are cached.
     services.setup
@@ -474,7 +427,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       await runners.close({ stopHome: closeOpts.stopRunner });
       hub.close();
       wss.close();
-      await listener.close();
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
       if ("closeAllConnections" in httpServer) httpServer.closeAllConnections();
       database.close();
       rmSync(paths.serverLock, { force: true });
@@ -492,7 +445,6 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     services,
     runner,
     runners,
-    network,
     close,
   };
 }
@@ -507,4 +459,16 @@ async function gitIdentity(exec: Exec): Promise<{ name: string | null; email: st
     return result.code === 0 ? result.stdout.trim() || null : null;
   };
   return { name: await read("user.name"), email: await read("user.email") };
+}
+
+/** Listen on 127.0.0.1 only, exclusively; resolves with the port (`0` picks a free one). */
+function listenOnLoopback(server: import("node:http").Server, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen({ port, host: "127.0.0.1", exclusive: true }, () => {
+      server.off("error", reject);
+      const address = server.address();
+      resolve(typeof address === "object" && address ? address.port : port);
+    });
+  });
 }

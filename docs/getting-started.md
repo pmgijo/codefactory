@@ -143,5 +143,4 @@ A project can override these for its own new sessions: open the project and its 
 - [Workbench](workbench.md): diffs, checkpoints, terminal and browser.
 - [GitHub](github.md): issues, PRs and evidence.
 - [Automations](automations.md): put routine work on a schedule.
-- [Phones, tablets and network access](remote-access.md): open CodeFactory from your phone.
 - [Troubleshooting](troubleshooting.md) if anything doesn't start.

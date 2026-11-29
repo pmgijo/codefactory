@@ -32,13 +32,15 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className="mb-10">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+    <section className="mb-5 break-inside-avoid">
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
         {action}
       </div>
-      {description && <p className="mt-1 text-[13px] text-muted-foreground">{description}</p>}
-      <div className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
+      {description && (
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+      )}
+      <div className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         {children}
       </div>
     </section>
@@ -60,12 +62,12 @@ export function SettingRow({
   return (
     <div
       className={cn(
-        "gap-4 px-4 py-3.5",
-        stacked ? "space-y-3" : "flex items-center justify-between",
+        "gap-3 px-3.5 py-2.5",
+        stacked ? "space-y-2" : "flex items-center justify-between",
       )}
     >
       <div className="min-w-0">
-        <div className="text-[13.5px] font-medium">{label}</div>
+        <div className="text-[13px] font-medium">{label}</div>
         {help && (
           <div className="mt-0.5 text-2xs leading-relaxed text-muted-foreground">{help}</div>
         )}

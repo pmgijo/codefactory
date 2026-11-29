@@ -15,7 +15,6 @@ import { PanelLoading, ReloadPrompt } from "@/components/common/lazy-component";
 import { FactoryGuideSheet } from "@/components/factory/factory-guide";
 import { AppShell } from "@/components/shell/app-shell";
 import { AppToaster } from "@/components/shell/app-toaster";
-import { SignInScreen } from "@/components/shell/sign-in";
 import { UnauthorizedScreen } from "@/components/shell/unauthorized";
 import { isChunkLoadError } from "@/lib/chunk-error";
 import { AGENT_TABS, type AgentTab } from "@/routes/agent-tabs";
@@ -85,7 +84,6 @@ function RouteError({ error }: ErrorComponentProps) {
 function Root() {
   const auth = useConnectionStore((s) => s.auth);
   if (auth === "unauthorized") return <UnauthorizedScreen />;
-  if (auth === "signin") return <SignInScreen />;
   return (
     <>
       <Outlet />
