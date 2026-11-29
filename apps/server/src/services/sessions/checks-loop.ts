@@ -1,28 +1,22 @@
 import {
   type AgentEventOf,
-  agentEventToNewEvent,
   CHECK_BASE_ENV,
-  CHECK_RUN_NOTICE,
   type CheckResult,
-  CheckRunData,
   type CheckRunOutcome,
-  checkRunItemId,
   checkTimeoutMs,
-  type Item,
   type Project,
-  type ProjectCheck,
   type RawEventEnvelope,
   type Session,
   turnGates,
   type UserInput,
 } from "@codefactory/contracts";
-import { and, eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { items } from "../../db/schema";
 import type { EventStore } from "../../events/store";
 import { errorMessage } from "../errors";
 import type { RunnerPort } from "../runner-port";
-import { cardMessage, checksMessage, loopSkipReason } from "./checks";
+import { type ActiveRun, writeCard } from "./check-card";
+import { leftoverRuns } from "./check-leftovers";
+import { checksMessage, loopSkipReason } from "./checks";
 import { worktreeStanding } from "./gate-checkpoints";
 import {
   type BaselineReader,
@@ -61,18 +55,6 @@ export interface ChecksLoopDeps {
    */
   baseline?: BaselineReader;
   log?: (message: string) => void;
-}
-
-/** A check run in progress: the turn its card belongs to, and how it ended once it has. */
-interface ActiveRun {
-  threadId: string;
-  turnId: string;
-  data: CheckRunData;
-  /** The gates of this run, in the order of `data.checks`. */
-  gates: ProjectCheck[];
-  /** The latest turn checkpoint when the run began; null when there is none to compare with. */
-  checkpoint: number | null;
-  outcome?: CheckRunOutcome;
 }
 
 /**
@@ -351,32 +333,7 @@ export class ChecksLoop {
   /** Write the run's card into the turn it follows: running, or ended with its outcome. */
   private card(sessionId: string, run: ActiveRun): void {
     if (this.stopped && !run.outcome) return;
-    const data: CheckRunData = {
-      ...run.data,
-      checks: run.data.checks.map((c) => ({ ...c })),
-      ...(run.outcome ? { outcome: run.outcome } : {}),
-    };
-    const item: Item = {
-      id: checkRunItemId(run.turnId),
-      kind: "notice",
-      status: run.outcome ? "completed" : "in_progress",
-      level: run.outcome && run.outcome !== "passed" ? "warning" : "info",
-      code: CHECK_RUN_NOTICE,
-      message: cardMessage(data, run.outcome),
-      data,
-    };
-    try {
-      this.deps.store.append([
-        agentEventToNewEvent(sessionId, {
-          type: run.outcome ? "item.completed" : "item.updated",
-          threadId: run.threadId,
-          turnId: run.turnId,
-          item,
-        }),
-      ]);
-    } catch (error) {
-      this.deps.log?.(`checks for ${sessionId}: card: ${errorMessage(error)}`);
-    }
+    writeCard(this.deps.store, sessionId, run, this.deps.log);
   }
 
   /**
@@ -385,28 +342,9 @@ export class ChecksLoop {
    * runner is connected again.
    */
   private settleLeftovers(): void {
-    const rows = this.deps.db
-      .select()
-      .from(items)
-      .where(and(eq(items.kind, "notice"), eq(items.status, "in_progress")))
-      .all()
-      .filter((r) => r.data.kind === "notice" && r.data.code === CHECK_RUN_NOTICE);
-    const sessions = new Set<string>();
-    for (const row of rows) {
-      const item = row.data;
-      const parsed = item.kind === "notice" ? CheckRunData.safeParse(item.data) : undefined;
-      if (!parsed?.success) continue;
-      const run: ActiveRun = {
-        threadId: row.threadId,
-        turnId: row.turnId,
-        data: parsed.data,
-        gates: [],
-        checkpoint: null,
-      };
-      this.end(row.sessionId, run, "interrupted");
-      sessions.add(row.sessionId);
-    }
-    for (const sessionId of sessions) this.leftovers.add(sessionId);
+    const left = leftoverRuns(this.deps.db);
+    for (const { sessionId, run } of left) this.end(sessionId, run, "interrupted");
+    for (const { sessionId } of left) this.leftovers.add(sessionId);
     this.onRunnerReady();
   }
 
