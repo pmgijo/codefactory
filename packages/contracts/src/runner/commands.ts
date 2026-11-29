@@ -303,6 +303,23 @@ export const RunnerCommand = z.discriminatedUnion("name", [
      */
     env: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/), z.string().max(2000)).optional(),
   }),
+  /**
+   * Create or move the default-branch guard's worktree (§10.1): one per project at
+   * `<home>/wt/<projectSlug>/guard`, detached at the freshly fetched head of `branch`, never
+   * the project's own checkout. It moves in place, so nothing is copied again; the project's
+   * setup runs only when the worktree is new, or the setup commands or a lockfile changed since
+   * setup last ran there. Setup that matches none of `seenSetups` is held, as for a session's
+   * worktree. Fails with `check_running` while a check runs in it. A runner from before this
+   * command refuses it (`bad_request`).
+   */
+  z.object({
+    name: z.literal("workspace.guard"),
+    repoPath: z.string().min(1),
+    projectSlug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+    /** The default branch. */
+    branch: z.string().min(1).max(250),
+    seenSetups: z.array(z.array(z.string())).optional(),
+  }),
   /** Kill the session's running check, if any (`cancelled` says whether one ran). */
   z.object({ name: z.literal("check.cancel"), sessionId: Id }),
   /** Snapshot the worktree into `refs/codefactory/checkpoints/<session>/<n>` (§9). */
@@ -470,6 +487,26 @@ export const RunnerCommandResults = {
         subject: z.string().nullable(),
       })
       .optional(),
+  }),
+  "workspace.guard": z.object({
+    cwd: z.string(),
+    /** The commit it is at: the default branch's head as fetched. */
+    head: z.string(),
+    /** It was created by this call. */
+    created: z.boolean(),
+    /** Setup ran in this call, and how each command ended; absent when it wasn't due. */
+    setup: z
+      .array(
+        z.object({
+          command: z.string(),
+          exitCode: z.int().nullable(),
+          ok: z.boolean(),
+          outputTail: z.string().max(SETUP_TAIL_LIMIT).optional(),
+        }),
+      )
+      .optional(),
+    /** Project setup no person has seen yet, so it did not run (`workspace.prepare`). */
+    heldSetup: z.object({ commands: z.array(z.string()) }).optional(),
   }),
   "check.run": z.object({
     /** Null when it was killed (timed out, cancelled) or couldn't start. */
