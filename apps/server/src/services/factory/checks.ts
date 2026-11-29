@@ -8,6 +8,14 @@ import type {
   ReviewVerdict,
   WorkType,
 } from "@codefactory/contracts";
+import {
+  type DiffRuleInputs,
+  diffRulesCheck,
+  type GateInputs,
+  gatesCheck,
+  securityGateCheck,
+  testsGateCheck,
+} from "./gate-checks";
 import type { FactoryPr } from "./github-port";
 import {
   changedPaths,
@@ -66,6 +74,14 @@ export interface CheckInputs {
    * it needs no screenshots (it restores what was reviewed with them) and its size isn't counted.
    */
   revert?: boolean;
+  /**
+   * The project's `pr` gates and their results on the head (§10.1, Gates on the pull request).
+   * The verify step always gives them; absent, no `gates` check is recorded and `test_results`
+   * and `security` are judged without gates.
+   */
+  gates?: GateInputs;
+  /** What the diff rules found on the head; absent, no `diff_rules` check is recorded. */
+  diffRules?: DiffRuleInputs;
   areas: ProtectedAreas;
   now: string;
 }
@@ -77,6 +93,8 @@ const ORDER: MergeCheckName[] = [
   "protected_paths",
   "size",
   "ci",
+  "gates",
+  "diff_rules",
   "review",
   "tests",
   "test_results",
@@ -214,6 +232,15 @@ export function evaluateChecks(i: CheckInputs): { checks: MergeCheck[]; outcome:
         break;
     }
 
+  if (i.gates) {
+    const gates = gatesCheck(i.gates);
+    set("gates", gates.state, gates.detail);
+  }
+  if (i.diffRules) {
+    const rules = diffRulesCheck(i.diffRules);
+    set("diff_rules", rules.state, rules.detail);
+  }
+
   // Code and UI count under a rename's old path too: moving code into docs/ removes the code.
   const paths = changedPaths(i.pr);
   const code = codeFiles(paths);
@@ -262,7 +289,11 @@ export function evaluateChecks(i: CheckInputs): { checks: MergeCheck[]; outcome:
     );
 
   const ci = out.get("ci")?.state;
-  if (i.revert) {
+  // A project with a `tests` gate at the `pr` stage: the gate decides, and the heading in the
+  // description no longer counts. A revert keeps its own rule; the `gates` check covers it.
+  const testsGate = i.gates && !i.revert ? testsGateCheck(i.gates) : null;
+  if (testsGate) set("test_results", testsGate.state, testsGate.detail);
+  else if (i.revert) {
     // The revert restores code CI passed before: its own CI run is the evidence.
     const evidence = "A revert: its own CI run is the test evidence";
     if (ci === "pass") set("test_results", "pass", evidence);
@@ -282,9 +313,13 @@ export function evaluateChecks(i: CheckInputs): { checks: MergeCheck[]; outcome:
     );
 
   const concerns = i.review?.security.concerns ?? [];
+  // The project's `security` gates count beside the audit command and the reviewer.
+  const securityGate = i.gates ? securityGateCheck(i.gates) : null;
   if (i.auditConfigured && i.audit && !i.audit.ok)
     set("security", "fail", `Audit failed: ${i.audit.detail}`);
+  else if (securityGate?.state === "fail") set("security", "fail", securityGate.detail);
   else if (concerns.length > 0) set("security", "fail", `Reviewer: ${concerns.join("; ")}`);
+  else if (securityGate?.state === "pending") set("security", "pending", securityGate.detail);
   else if (!reviewed && !(i.auditConfigured && !i.audit))
     set(
       "security",
