@@ -112,8 +112,12 @@ export async function builderBaseline(
   else if (!unread) resolveItem(ctx, gateRedInboxId(project.id), "The gates read there pass");
   // A branch that keeps moving isn't a guard that can't run: nobody is told, and it isn't closed.
   const moved = read.unavailable?.kind === "moved";
-  if (read.unavailable && unread && !moved) raiseGuardDown(ctx, project, read.unavailable);
-  else if (!read.unavailable) resolveItem(ctx, guardDownInboxId(project.id), "The guard works");
+  if (read.unavailable && unread && !moved) {
+    raiseGuardDown(ctx, project, read.unavailable);
+    noteDown(ctx, project.id, read.head, read.unavailable);
+  } else if (!read.unavailable) {
+    resolveItem(ctx, guardDownInboxId(project.id), "The guard works");
+  }
   return { onBase: red.map((g) => g.command), unguarded: unread };
 }
 
@@ -165,30 +169,125 @@ export function guardBroken(ctx: FactoryContext, loop: FactoryLoop): boolean {
   return loop.guardStops >= GUARD_BREAKER_STOPS && guardDown(ctx, loop.projectId);
 }
 
-/** How often the loop tries the guard again while its inbox item is open. */
-export const GUARD_PROBE_MS = 5 * 60_000;
+/** How long to wait before each probe of a guard that is down: 5, 15, then 60 minutes. */
+export const GUARD_PROBE_BACKOFF_MS = [5 * 60_000, 15 * 60_000, 60 * 60_000] as const;
 
-/** When each project's guard was last probed (in memory: a restart probes at once). */
-const probedAt = new Map<string, number>();
+/** The wait before the second probe: the first step of the backoff. */
+export const GUARD_PROBE_MS = GUARD_PROBE_BACKOFF_MS[0];
+
+/** What the last probe of a project's guard found (in memory: a restart probes afresh). */
+interface ProbeState {
+  /** When it ran. */
+  at: number;
+  /** The default branch's head it ran on; null when that couldn't be read. */
+  head: string | null;
+  /** Probes in a row that found the guard down. */
+  failures: number;
+  /**
+   * The cause can go away without a new commit, so it is tried again on the same head: setup
+   * failed in the guard's worktree (disk space, a registry), or the checkout's config listed no
+   * gate to probe with.
+   */
+  retry: boolean;
+}
+
+/** Each factory's probes, by project. Kept per factory, so two of them never share a backoff. */
+const probesByFactory = new WeakMap<FactoryContext, Map<string, ProbeState>>();
+
+function probesOf(ctx: FactoryContext): Map<string, ProbeState> {
+  let probes = probesByFactory.get(ctx);
+  if (!probes) {
+    probes = new Map();
+    probesByFactory.set(ctx, probes);
+  }
+  return probes;
+}
+
+/** Whether a cause can go away with no new commit on the default branch. */
+function fixableInPlace(why: GuardUnavailable): boolean {
+  // A branch that moved under the read has a new head to read next time anyway.
+  return why.kind === "setup_failed" || why.kind === "moved";
+}
 
 /**
- * While the guard is known not to work, try it again every few minutes: with the breaker
- * tripped no build runs, so nothing else would ever find it working. One gate is enough to
- * tell, and reading it costs no agent turn. A working guard closes its inbox item.
+ * A builder's read just found the guard down: that is the first failure, and the backoff counts
+ * from it, so the loop doesn't run the same failing setup again on its very next tick.
+ */
+function noteDown(
+  ctx: FactoryContext,
+  projectId: string,
+  head: string | null,
+  why: GuardUnavailable,
+): void {
+  const probes = probesOf(ctx);
+  if (probes.has(projectId)) return;
+  probes.set(projectId, {
+    at: ctx.now().getTime(),
+    head,
+    failures: 1,
+    retry: fixableInPlace(why),
+  });
+}
+
+/** How long after `failures` failed probes the next one may run. */
+export function probeDelayMs(failures: number): number {
+  const steps = GUARD_PROBE_BACKOFF_MS;
+  return steps[Math.min(Math.max(failures - 1, 0), steps.length - 1)] ?? 0;
+}
+
+/**
+ * Whether the guard is worth trying again now. Only when something could have changed: the
+ * default branch has a new head, or the last cause was one a person can fix with no commit to
+ * show for it (`retry`: a failed setup, above all). Either way not before the backoff is over,
+ * so a guard that stays down is tried less and less often.
+ */
+export function probeDue(last: ProbeState | undefined, head: string | null, now: number): boolean {
+  if (!last) return true;
+  if (now - last.at < probeDelayMs(last.failures)) return false;
+  return last.retry || head !== last.head;
+}
+
+/** The gate to probe with: one that names a CI check when there is one, which runs nothing. */
+function probeGate(project: Project): ProjectCheck | undefined {
+  const gates = turnGates(checksOf(readProjectConfig(project.path)));
+  return gates.find((g) => g.ciCheck) ?? gates[0];
+}
+
+/**
+ * While the guard is known not to work, find out when it does again: with the breaker tripped no
+ * build runs, so nothing else would. One gate is enough to tell, and reading it costs no agent
+ * turn. A working guard closes its inbox item.
  */
 async function probeGuard(ctx: FactoryContext, project: Project): Promise<void> {
   if (!ctx.guard || project.execution?.backend === "docker") return;
   const now = ctx.now().getTime();
-  if (now - (probedAt.get(project.id) ?? 0) < GUARD_PROBE_MS) return;
-  probedAt.set(project.id, now);
-  const gate = turnGates(checksOf(readProjectConfig(project.path)))[0];
-  // No turn gates left in the project: there is nothing for the guard to check.
+  const probes = probesOf(ctx);
+  const last = probes.get(project.id);
+  // Not even the default branch is read before the backoff is over.
+  if (last && now - last.at < probeDelayMs(last.failures)) return;
+  const head = (await ctx.mainCi.head(ctx.github, project.id))?.sha ?? null;
+  if (!probeDue(last, head, now)) return;
+  const failures = (last?.failures ?? 0) + 1;
+  const gate = probeGate(project);
+  // No turn gates left in the project: there is nothing for the guard to check. The probe still
+  // counts, so a build that stops this way right after isn't answered by another probe at once.
   if (!gate) {
+    probes.set(project.id, { at: now, head, failures, retry: true });
     resolveItem(ctx, guardDownInboxId(project.id), "The project has no turn gates");
     return;
   }
   const read = await ctx.guard.read(project, [gate]);
-  if (!read.unavailable) resolveItem(ctx, guardDownInboxId(project.id), "The guard works");
+  if (!read.unavailable) {
+    probes.delete(project.id);
+    resolveItem(ctx, guardDownInboxId(project.id), "The guard works");
+    return;
+  }
+  probes.set(project.id, {
+    at: now,
+    head: read.head ?? head,
+    failures,
+    retry: fixableInPlace(read.unavailable),
+  });
 }
 
 /**
@@ -204,6 +303,9 @@ export async function settleGuard(
     await probeGuard(ctx, project).catch((error: unknown) =>
       ctx.log?.(`factory: gate guard probe: ${(error as Error).message}`),
     );
+  } else {
+    // Not down (it works, or a person cleared the item): a later outage backs off from the start.
+    probesOf(ctx).delete(project.id);
   }
   if (loop.guardStops === 0 || guardDown(ctx, project.id)) return loop;
   return { ...loop, guardStops: 0 };
