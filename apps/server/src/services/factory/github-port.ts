@@ -78,6 +78,11 @@ export interface MainHead {
   checks: CommitChecks;
   /** Names of the checks that failed on it. */
   failed: string[];
+  /**
+   * Names of the checks that passed on it, so a gate that names a CI check (`ciCheck`) can tell
+   * "passed" from "still running or never ran". Absent from a reader that doesn't list them.
+   */
+  passed?: string[];
 }
 
 /** Evidence attached to a PR (or its issue) through `attach_evidence`. */
@@ -378,8 +383,8 @@ export class GithubFactoryPort implements FactoryGithub {
           })
         ).data,
     );
-    const { state, failed } = await this.checksFor(projectId, branch.commit.sha);
-    return { sha: branch.commit.sha, checks: state, failed };
+    const { state, failed, passed } = await this.checksFor(projectId, branch.commit.sha);
+    return { sha: branch.commit.sha, checks: state, failed, passed };
   }
 
   async mainHeadAt(projectId: string, at: string): Promise<MainHead | null> {
@@ -492,7 +497,7 @@ export class GithubFactoryPort implements FactoryGithub {
   private async checksFor(
     projectId: string,
     sha: string,
-  ): Promise<{ state: CommitChecks; failed: string[] }> {
+  ): Promise<{ state: CommitChecks; failed: string[]; passed: string[] }> {
     const repo = this.github.githubRepo(projectId);
     try {
       return await this.github.client.run(async (o) => {
@@ -521,10 +526,15 @@ export class GithubFactoryPort implements FactoryGithub {
           })),
         ];
         const failed = states.filter((s) => s.state === "failure").map((s) => s.name);
-        if (states.length === 0) return { state: "none" as const, failed };
-        if (failed.length > 0) return { state: "failure" as const, failed };
-        if (states.some((s) => s.state === "pending")) return { state: "pending" as const, failed };
-        return { state: "success" as const, failed };
+        // A name counts as passed only when nothing by that name failed or still runs.
+        const unsettled = new Set(states.filter((s) => s.state !== "success").map((s) => s.name));
+        const passed = [...new Set(states.map((s) => s.name))].filter((n) => !unsettled.has(n));
+        const read = { failed, passed };
+        if (states.length === 0) return { state: "none" as const, ...read };
+        if (failed.length > 0) return { state: "failure" as const, ...read };
+        if (states.some((s) => s.state === "pending"))
+          return { state: "pending" as const, ...read };
+        return { state: "success" as const, ...read };
       });
     } catch (error) {
       throw new Error(`checks for ${sha.slice(0, 7)}: ${errorMessage(error)}`);

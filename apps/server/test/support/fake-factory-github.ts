@@ -60,7 +60,11 @@ export class FakeFactoryGithub implements FactoryGithub {
    * merge sha. `revertMerge` adds its own (see `revertsExact`); an agent's revert isn't one.
    */
   exactReverts = new Map<string, string>();
-  main = { sha: MAIN_START, checks: "success" as ChecksState, failed: [] as string[] };
+  main: { sha: string; checks: ChecksState; failed: string[]; passed?: string[] } = {
+    sha: MAIN_START,
+    checks: "success",
+    failed: [],
+  };
   /**
    * Commits on main after `MAIN_START`, oldest first, with the files each changed: merges and
    * `pushMain`. Setting `main.sha` by hand leaves the history unknown (`mainSince` can't list
