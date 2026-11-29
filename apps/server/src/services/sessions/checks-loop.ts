@@ -23,9 +23,12 @@ import type { EventStore } from "../../events/store";
 import { errorMessage } from "../errors";
 import type { RunnerPort } from "../runner-port";
 import { cardMessage, checksMessage, loopSkipReason } from "./checks";
+import { worktreeStanding } from "./gate-checkpoints";
 import {
+  type BaselineReader,
   type GatePredicate,
   lastRunOf,
+  markOnBase,
   ownFailures,
   pendingResults,
   unchangedVerdict,
@@ -34,8 +37,6 @@ import type { SessionRepo } from "./repo";
 
 /** Added to a check's own timeout before CodeFactory stops waiting for the runner's answer. */
 const RUNNER_MARGIN_MS = 60_000;
-/** How long the runner gets to list a session's checkpoints, or say what changed since one. */
-const CHECKPOINT_TIMEOUT_MS = 60_000;
 
 export interface ChecksLoopDeps {
   db: Db;
@@ -54,6 +55,11 @@ export interface ChecksLoopDeps {
    * the session's work may say no (work that isn't changing code yet). Absent: they always do.
    */
   runsAfterTurn?: GatePredicate;
+  /**
+   * Where a session's failing gates stand on the branch its work started from, asked once a run
+   * found failures. Absent, or null for a session: every failure is the session's own.
+   */
+  baseline?: BaselineReader;
   log?: (message: string) => void;
 }
 
@@ -175,7 +181,10 @@ export class ChecksLoop {
     // Held from here on, so a second turn end can't start a second run while the runner is asked.
     this.runs.set(sessionId, run);
     const last = checks.lastRun;
-    const unchanged = await this.unchangedSinceLastRun(session, run);
+    // The latest checkpoint is noted on the run, for the next comparison.
+    const standing = await worktreeStanding(this.deps.runnerOf(sessionId), session, this.deps.log);
+    run.checkpoint = standing.checkpoint;
+    const unchanged = standing.unchanged;
     if (run.outcome) return;
     const verdict = unchanged && last ? unchangedVerdict(last, run.data.round) : "run";
     if (verdict === "skip" || this.stopped || this.deps.hasPendingMessage(sessionId)) {
@@ -198,35 +207,6 @@ export class ChecksLoop {
     } catch (error) {
       this.deps.log?.(`checks for ${sessionId}: ${errorMessage(error)}`);
       if (!run.outcome) this.end(sessionId, run, "interrupted");
-    }
-  }
-
-  /**
-   * Whether the worktree is as the last check run found it. False whenever that can't be told
-   * (no run yet, no git, checkpoints off, a runner that can't say): the checks then run. It also
-   * notes the latest checkpoint on the run, for the next comparison.
-   */
-  private async unchangedSinceLastRun(session: Session, run: ActiveRun): Promise<boolean> {
-    const runner = this.deps.runnerOf(session.id);
-    try {
-      const { checkpoints } = await runner.request(
-        { name: "checkpoint.list", cwd: session.cwd, sessionId: session.id, settled: true },
-        CHECKPOINT_TIMEOUT_MS,
-      );
-      run.checkpoint = checkpoints.at(-1)?.index ?? null;
-      const covered = session.checks?.lastRun?.checkpoint;
-      if (covered === undefined || run.checkpoint === null) return false;
-      if (!checkpoints.some((c) => c.index === covered)) return false;
-      // Against the working tree itself, so a change made since the turn ended counts too.
-      const { files } = await runner.request(
-        { name: "checkpoint.diff", cwd: session.cwd, sessionId: session.id, from: covered },
-        CHECKPOINT_TIMEOUT_MS,
-      );
-      return files.length === 0;
-    } catch (error) {
-      this.deps.log?.(`checks for ${session.id}: checkpoints: ${errorMessage(error)}`);
-      run.checkpoint = null;
-      return false;
     }
   }
 
@@ -284,8 +264,12 @@ export class ChecksLoop {
 
   /** Every check has run: pass, send the failures back for another round, or stop at the cap. */
   private async finish(sessionId: string, run: ActiveRun): Promise<void> {
+    // Gates that fail where the work started from aren't this session's to fix. The run stays
+    // in flight while that is read, so nothing else takes the session for idle meanwhile.
+    const unguarded = await this.readBaseline(sessionId, run);
+    if (run.outcome) return;
     // Every gate ran: the session keeps how it ended, whatever happens next.
-    const lastRun = lastRunOf(run.data, { checkpoint: run.checkpoint });
+    const lastRun = lastRunOf(run.data, { checkpoint: run.checkpoint, unguarded });
     this.deps.repo.update(sessionId, (s) =>
       s.checks ? { ...s, checks: { ...s.checks, lastRun } } : s,
     );
@@ -316,6 +300,26 @@ export class ChecksLoop {
       });
     } catch (error) {
       this.deps.log?.(`checks for ${sessionId}: send: ${errorMessage(error)}`);
+    }
+  }
+
+  /**
+   * Ask the owner of the session's work where its failing gates stand on the base (`baseline`),
+   * and mark those that fail there too. True when some couldn't be read.
+   */
+  private async readBaseline(sessionId: string, run: ActiveRun): Promise<boolean> {
+    const failed = run.data.checks.filter((c) => c.status === "failed" || c.status === "timed_out");
+    const session = this.deps.repo.find(sessionId)?.session;
+    if (failed.length === 0 || !this.deps.baseline || !session) return false;
+    const gates = run.gates.filter((g) => failed.some((r) => r.command === g.command));
+    try {
+      const base = await this.deps.baseline(session, gates);
+      if (!base || run.outcome) return false;
+      run.data.checks = markOnBase(run.data.checks, base.onBase);
+      return base.unguarded;
+    } catch (error) {
+      this.deps.log?.(`checks for ${sessionId}: baseline: ${errorMessage(error)}`);
+      return false;
     }
   }
 

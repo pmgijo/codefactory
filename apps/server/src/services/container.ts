@@ -347,6 +347,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     hasPendingMessage: (id) => sessions.hasOutbox(id) || sessions.isDelivering(id),
     // The factory owns its builders' work: no gates run while one isn't changing code yet.
     runsAfterTurn: (session) => factory.gatesRunAfterTurn(session),
+    // And knows which of a builder's failing gates fail on the default branch too.
+    baseline: (session, failing) => factory.gateBaseline(session, failing),
     log: opts.log,
   });
   sessions.setCheckRuns(checksLoop);

@@ -124,10 +124,19 @@ function ending(c: CheckResult): string {
  * which passed, and what to do. `round` is the round it starts, counted from 1.
  */
 export function checksMessage(data: CheckRunData, round: number): string {
-  const failed = failingChecks(data);
+  // Gates that fail on the default branch too aren't the agent's to fix: it is told so, briefly.
+  const failed = failingChecks(data).filter((c) => !c.onBase);
+  const inherited = failingChecks(data).filter((c) => c.onBase);
   const lines = [
     `CodeFactory ran the project's checks after your last turn and ${failed.length} of ${data.checks.length} failed (round ${round} of ${data.maxRounds}). Fix what they report, then end your turn: CodeFactory runs the checks again.`,
   ];
+  if (inherited.length > 0) {
+    const names = inherited.map((c) => `\`${c.command}\``).join(", ");
+    lines.push(
+      "",
+      `Leave ${names} alone: ${inherited.length === 1 ? "it fails" : "they fail"} on the default branch too, so ${inherited.length === 1 ? "it isn't" : "they aren't"} yours to fix.`,
+    );
+  }
   let budget = CHECK_MESSAGE_LIMIT;
   for (const c of failed) {
     lines.push("", `\`${c.command}\` ${ending(c)}.`);
@@ -153,7 +162,8 @@ export function checksMessage(data: CheckRunData, round: number): string {
 /** The card's one-line summary for a run in progress or ended with `outcome`. */
 export function cardMessage(data: CheckRunData, outcome?: CheckRunOutcome): string {
   const total = data.checks.length;
-  const failed = failingChecks(data).length;
+  const inherited = failingChecks(data).filter((c) => c.onBase).length;
+  const failed = failingChecks(data).length - inherited;
   const noun = total === 1 ? "check" : "checks";
   switch (outcome) {
     case undefined: {
@@ -161,6 +171,9 @@ export function cardMessage(data: CheckRunData, outcome?: CheckRunOutcome): stri
       return `Running ${total} ${noun} (${done.length} of ${total} done)`;
     }
     case "passed":
+      if (inherited > 0) {
+        return `Nothing of this session's failed; ${inherited} of ${total} ${noun} ${inherited === 1 ? "fails" : "fail"} on the default branch too`;
+      }
       return total === 1 ? "The check passed" : `All ${total} checks passed`;
     case "continuing":
       return `${failed} of ${total} ${noun} failed; sent to the agent (round ${data.round + 1} of ${data.maxRounds})`;
