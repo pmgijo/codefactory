@@ -24,6 +24,7 @@ import {
   stoppedNote,
 } from "./rereview";
 import { isBusy } from "./sessions";
+import { heldForPerson, heldNote } from "./stuck-hold";
 
 /**
  * Ownership (§10.1): the loop owns every PR the factory opened until it merges or closes,
@@ -106,6 +107,13 @@ export async function advanceOwned(
     }
     // Escalated (a protected area): only a person merges it.
     if (resolved) note(ctx, current, "Merge conflicts resolved; waiting for a person to merge it");
+    return loop;
+  }
+  // Stopped for a person: no rebase request, integrator or rebuild until they act
+  // (`stuck-hold.ts`). This is also the pass that stopped it, which steps failed items last.
+  if (heldForPerson(ctx, current)) {
+    const held = heldNote(baseBranchOf(project));
+    if (current.note !== held) note(ctx, current, held);
     return loop;
   }
   // Rebasing work a person will merge spends an agent turn: not while paused or draining (it

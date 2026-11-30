@@ -456,6 +456,8 @@ Three things go to your inbox and to the project manager, because the factory ca
 
 In a dark factory each one arrives as a [recorded decision](#nobody-waits-on-you-in-a-dark-factory) flagged for you, so the daily digest lists it. Nothing waits silently on a PR.
 
+While stuck work waits for you, the factory starts no agent on it: no rebase request, no integrator and no rebuild, even when its pull request gets merge conflicts. Retry the item, or close its inbox item to let the factory look after the pull request again. Merging or closing the pull request on GitHub still finishes the item.
+
 ## Settings and limits
 
 Settings are **enforced by the server**, never left to agent judgement. Open them with **Settings** on the factory panel.
