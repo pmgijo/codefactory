@@ -1,6 +1,7 @@
 import type { FactoryItem, FactoryLoop, ReviewVerdict } from "@codefactory/contracts";
+import { letGoReviewer } from "./cleanup";
 import type { FactoryContext } from "./context";
-import { failItem } from "./outcomes";
+import { failItem, markStuck } from "./outcomes";
 import { REINSTALL } from "./prompts";
 
 /**
@@ -17,8 +18,23 @@ import { REINSTALL } from "./prompts";
 /** Nudges counting the reviewer's environment-only verdicts (`review_env_1`, ...). */
 const STRIKE = "review_env_";
 
-/** Nudge: the item's reviews run in a clean worktree on the PR's head, not the author's. */
+/**
+ * Nudge: the item's next review starts from a clean tree. The work's worktree is reset in place
+ * before the reviewer starts (`work-worktree.ts`); no second worktree is made.
+ */
 export const CLEAN_REVIEW = "review_clean_worktree";
+
+/**
+ * Nudge: a reviewer's environment couldn't verify the change twice, so the work's worktree is
+ * reset in place before the next reviewer starts (`work-worktree.ts`).
+ */
+export const RESET_DUE = "review_reset_due";
+
+/**
+ * Nudge: the work's worktree was reset for a clean review. A reviewer whose environment still
+ * can't verify the change after that stops the item for a person.
+ */
+export const REVIEW_RESET = "review_worktree_reset";
 
 /** A request for changes the reviewer says only its own environment stands behind. */
 export function environmentOnly(verdict: ReviewVerdict): boolean {
@@ -34,7 +50,9 @@ export function environmentStrikes(item: FactoryItem): number {
 
 /** The nudges without the environment-only count: a recorded verdict starts it again. */
 export function withoutStrikes(nudges: FactoryItem["nudges"]): FactoryItem["nudges"] {
-  return Object.fromEntries(Object.entries(nudges).filter(([k]) => !k.startsWith(STRIKE)));
+  // A reset that was due or done belongs to the reviews before the verdict, like the strikes.
+  const gone = (k: string) => k.startsWith(STRIKE) || k === RESET_DUE || k === REVIEW_RESET;
+  return Object.fromEntries(Object.entries(nudges).filter(([k]) => !gone(k)));
 }
 
 /** What CI on the PR's head says, from the item's last merge checks. */
@@ -107,6 +125,18 @@ export function replaceBlockedReviewer(
   item: FactoryItem,
   why: string,
 ): FactoryLoop {
+  // The worktree was reset for this review already, and its environment still can't verify the
+  // change: another reset would change nothing, so a person looks.
+  if (item.nudges[REVIEW_RESET]) {
+    const current = ctx.store.updateItem(item.id, (i) => ({ ...i, ...letGoReviewer(i) }));
+    return markStuck(
+      ctx,
+      loop,
+      current,
+      `review: the reviewer ${why} (${ciResult(item)}), after the work's worktree was reset for a clean review`,
+      "Check why the change can't be verified in its worktree (its setup, its dependencies), then retry the item.",
+    );
+  }
   const at = ctx.now().toISOString();
   const current = ctx.store.updateItem(item.id, (i) => ({
     ...i,
@@ -114,7 +144,7 @@ export function replaceBlockedReviewer(
     earlierSessionIds: i.reviewerSessionId
       ? [...new Set([...i.earlierSessionIds, i.reviewerSessionId])]
       : i.earlierSessionIds,
-    nudges: { ...i.nudges, [CLEAN_REVIEW]: at },
+    nudges: { ...i.nudges, [CLEAN_REVIEW]: at, [RESET_DUE]: at },
   }));
   return failItem(
     ctx,

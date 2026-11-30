@@ -61,10 +61,10 @@ function hitsUsageLimit(sessionId: string) {
 
 /**
  * A feature PR in verification whose first reviewer, on Gemini, failed to open; the factory
- * started a fresh reviewer on another provider. `cleanWorktree`: the builder's worktree was
- * cleaned up while the item waited, so the reviewers work in worktrees of their own.
+ * started a fresh reviewer on another provider. `ownWorktree`: the failed reviewer is from
+ * before one worktree per piece of work, and worked in a worktree of its own.
  */
-async function replacedReviewer(opts: { cleanWorktree?: boolean } = {}) {
+async function replacedReviewer(opts: { ownWorktree?: boolean } = {}) {
   env = createFactoryEnv({ providers: ["claude", "codex", "gemini"] });
   enable("dark_factory", {
     tuning: { builderProvider: "claude", reviewerProvider: "gemini", reviewerFallback: "any" },
@@ -74,11 +74,13 @@ async function replacedReviewer(opts: { cleanWorktree?: boolean } = {}) {
   const created = backlogItem("Add a counter", 3);
   await tick();
   const { builder } = await openPr(created.id);
-  if (opts.cleanWorktree) {
-    env.repo.update(builder, (s) => ({ ...s, worktreeRemovedAt: new Date().toISOString() }));
-  }
   await tick();
   const failed = reviewerOf(created.id);
+  if (opts.ownWorktree) {
+    // Reviewers no longer get a worktree of their own, so this one is seeded with it.
+    const own = join(env.dir, "wt", "own-reviewer");
+    env.repo.update(failed, (s) => ({ ...s, cwd: own, worktreePath: own }));
+  }
   expect(session(failed).provider).toBe("gemini");
   refusedOpen(failed);
   await tick(); // The failed reviewer is let go...
@@ -174,10 +176,12 @@ describe("failed factory sessions are archived (#411)", () => {
   });
 
   it("archives an item's failed sessions when it merges, wherever they worked", async () => {
-    const { id, builder, failed, replacement } = await replacedReviewer({ cleanWorktree: true });
-    // The reviewers worked in worktrees of their own, not in the builder's.
+    const { id, builder, failed, replacement } = await replacedReviewer({ ownWorktree: true });
+    // The failed reviewer worked in a worktree of its own, not in the builder's; its
+    // replacement works in the work's one worktree.
     expect(session(failed).worktreePath).not.toBeNull();
     expect(session(failed).cwd).not.toBe(session(builder).worktreePath);
+    expect(session(replacement).cwd).toBe(session(builder).worktreePath);
     await mergeAndClean(id, replacement);
     expect(session(replacement).archivedAt).not.toBeNull();
     expect(session(builder).archivedAt).not.toBeNull();

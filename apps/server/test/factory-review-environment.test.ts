@@ -66,8 +66,14 @@ describe("a request for changes that cites only the reviewer's environment, with
   it("when it happens again, recovers as an infrastructure failure with a reviewer in a clean worktree", async () => {
     env = createFactoryEnv();
     await enable();
-    const { id } = await verifying("success");
-    const prNumber = item(id).pr?.number;
+    const { id, pr, builder } = await verifying("success");
+    env.ranTurn(builder);
+    const worktree = env.repo.get(builder).worktreePath as string;
+    const resets: unknown[] = [];
+    env.runnerAnswers["workspace.reset"] = (command) => {
+      resets.push(command);
+      return { head: pr.headSha, changed: true };
+    };
     const first = item(id).reviewerSessionId as string;
     review(id, ENVIRONMENT_ONLY);
     const res = await review(id, ENVIRONMENT_ONLY);
@@ -88,10 +94,14 @@ describe("a request for changes that cites only the reviewer's environment, with
     const fresh = item(id).reviewerSessionId;
     expect(fresh).not.toBeNull();
     expect(fresh).not.toBe(first);
-    // Not the author's worktree this time: a new one on the PR's head.
-    expect(env.starts.at(-1)?.workspace).toMatchObject({
-      mode: "worktree",
-      baseRef: `origin/codefactory/pr-${prNumber}`,
+    // The work's one worktree, made clean: it was reset in place to the PR's head (the runner
+    // takes a checkpoint first), and the fresh reviewer started there. No second one is made.
+    expect(resets).toEqual([
+      expect.objectContaining({ cwd: worktree, sessionId: builder, ref: pr.headSha, fetch: true }),
+    ]);
+    expect(env.starts.at(-1)).toMatchObject({
+      workKey: `factory:review:${pr.ref.number}`,
+      workspace: { mode: "existing", path: worktree },
     });
   });
 

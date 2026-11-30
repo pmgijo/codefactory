@@ -22,7 +22,7 @@ import { joinQueue, leaveQueue } from "./queue";
 import {
   advanceConflicting,
   baseBranchOf,
-  restoreForAudit,
+  restoreWorktree,
   settleConflict,
   trackHead,
   worktreeSettled,
@@ -40,6 +40,7 @@ import {
   gateStanding,
   recordAudit,
 } from "./verify-gates";
+import { resetForReview, reviewerToStart } from "./work-worktree";
 
 /** Evidence found per item and head commit (only what was found; misses are looked up again). */
 const evidenceCache = new Map<string, PrEvidence>();
@@ -200,23 +201,34 @@ export async function advanceVerifying(
         (await beforeAgentTurn(current)) ?? advanceConflicting(ctx, project, loop, current, pr)
       );
     }
-    // The audit or the gates are due but cleanup removed the work's worktree: bring it back.
-    const auditOwed = auditConfigured && !audit;
-    if (builder?.worktreeRemovedAt && (auditOwed || gates.restore)) {
+    const review = checks.find((c) => c.name === "review")?.state;
+    // A reviewer is about to start: it works in the work's one worktree (`work-worktree.ts`).
+    const reviewerDue = review !== "skipped" && review !== "pass" && reviewerToStart(ctx, current);
+    // The audit, the gates or a reviewer need the work's worktree, and cleanup removed it: its
+    // agent brings it back, once per head. No second worktree is made for the same work.
+    const need =
+      auditConfigured && !audit ? "audit" : gates.restore ? "gates" : reviewerDue ? "review" : null;
+    if (builder?.worktreeRemovedAt && need) {
       return (
         (await beforeAgentTurn(current)) ??
-        restoreForAudit(ctx, project, loop, current, builder, pr.headSha)
+        restoreWorktree(ctx, project, loop, current, builder, pr.headSha, need)
       );
     }
     // The gates come before the review: a reviewer never reads a tree a test run is writing
     // to, and a head whose gates fail goes back to its builder without a review.
     if (checks.find((c) => c.name === "gates")?.state === "pending") return loop;
-    const review = checks.find((c) => c.name === "review")?.state;
     if (review === "skipped") return loop;
     // An approval that covers this head waits on CI alone; any other review takes an agent's turn.
     if (review !== "pass") {
       const stopped = await beforeAgentTurn(current);
       if (stopped) return stopped;
+    }
+    // A reviewer whose environment couldn't verify the change, twice: the worktree is reset in
+    // place before the next one starts. A refused or failed reset stops the item for a person.
+    if (reviewerDue) {
+      const held = await resetForReview(ctx, project, loop, current, pr);
+      if (held) return held;
+      current = ctx.store.item(current.id) ?? current;
     }
     current = await ensureReviewer(ctx, project, loop, current, vision.text, pr);
     return reviewerStalled(ctx, project, loop, current);

@@ -17,11 +17,12 @@ import { awaitedProvider, noteProviderWaits, type ProviderWait } from "./provide
 import { backOffRefused, letGoPrAgent, prAgent } from "./rebase";
 import { isRecheckObligation } from "./recheck";
 import { isReReviewRecord } from "./rereview";
-import { CLEAN_REVIEW } from "./review-environment";
+import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { isBusy, neverRanTurn } from "./sessions";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
 import { ownsTurnRaceFailure } from "./turn-race";
+import { isWorktreeOwnerRecord } from "./work-worktree";
 
 /**
  * Infrastructure failures don't strand work (§10.1). An item that failed for a reason outside
@@ -99,7 +100,12 @@ function freshNudges(nudges: FactoryItem["nudges"], at: string): FactoryItem["nu
       k.startsWith("supersede_") ||
       isEarlyPrRecord(k) ||
       isReReviewRecord(k) ||
-      k === CLEAN_REVIEW,
+      k === CLEAN_REVIEW ||
+      // Where the work's worktree is, when a reviewer created it (`work-worktree.ts`).
+      isWorktreeOwnerRecord(k) ||
+      // A reset still due, and one done: the next environment failure stops for a person.
+      k === RESET_DUE ||
+      k === REVIEW_RESET,
   );
   return {
     ...Object.fromEntries(keep),

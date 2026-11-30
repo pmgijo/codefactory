@@ -359,8 +359,11 @@ export function fixPrompt(
 export const REBASE_WHY = {
   conflicts: (branch: string) =>
     `has merge conflicts with \`${branch}\` (another change merged first), so GitHub runs no CI on it and it can't merge.`,
-  worktree:
-    "is in verification and your worktree had been cleaned up; this message brings it back, because the factory's audit runs there.",
+  /** `what` needs the worktree: "the audit", "the pull request gates" or "the review". */
+  worktree: (what: string) =>
+    what === "the audit"
+      ? "is in verification and your worktree had been cleaned up; this message brings it back, because the factory's audit runs there."
+      : `is in verification and your worktree had been cleaned up; this message brings it back, because ${what} ${what.endsWith("s") ? "run" : "runs"} there.`,
 } as const;
 
 /**
