@@ -299,6 +299,26 @@ describe("answers from issue replies", () => {
     ]);
   });
 
+  it("never reads a reply from the account CodeFactory posts as, which its agents use too", async () => {
+    setUp();
+    const id = await feature();
+    await submit(id);
+    // An agent's `gh` comments as the viewer: not a person's answer, whatever its trust.
+    reply(id, "1: B", "CodeFactory", "owner");
+    await tick();
+    expect(item(id).interview).toMatchObject({ state: "open", readings: [] });
+    expect(item(id).interview?.questions[0]?.answer).toBeNull();
+    expect(env.gh.comments.find((c) => c.body.includes("before building this"))?.body).toMatch(
+      /reply here if you're a trusted maintainer other than the account CodeFactory posts as/,
+    );
+    // The same reply from another trusted person answers.
+    env.clock.offsetMs += 61_000;
+    reply(id, "1: B", "lee", "member");
+    await tick();
+    expect(item(id).interview?.questions[0]?.answer).toMatchObject({ login: "lee", option: 1 });
+    expect(item(id).interview?.state).toBe("closed");
+  });
+
   it("maps a looser reply with the utility model and says what it understood", async () => {
     setUp();
     const id = await feature();

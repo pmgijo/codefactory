@@ -16,8 +16,9 @@ import { trustedLogins } from "./trust";
 
 /**
  * Answers from issue replies (§10.1 Clarify). While an interview waits, the loop reads the issue's
- * new comments at most once a minute. Only a trusted person's reply answers (write access, a
- * trusted author, or CodeFactory's own account); anyone else's is never read as an answer. A reply
+ * new comments at most once a minute. Only a trusted person's reply answers (write access or a
+ * trusted author); anyone else's is never read as an answer. Neither is one from the account
+ * CodeFactory posts as, which its agents' `gh` may use too: that person answers on the form. A reply
  * of `1: B` lines is read by code; a looser one costs one call to the utility model, and what it
  * understood is said back on the issue, so a misreading shows before work starts.
  */
@@ -97,10 +98,12 @@ export async function readReplies(ctx: FactoryContext, item: FactoryItem): Promi
   }
   let comments: Awaited<ReturnType<FactoryContext["github"]["issueComments"]>>;
   let trusted: Set<string>;
+  let viewer: string | null;
   try {
     comments = await ctx.github.issueComments(item.projectId, item.issue.number, iv.lastCommentId);
     const limits = ctx.projects.get(item.projectId).factoryLimits;
-    trusted = trustedLogins(limits, await ctx.github.viewerLogin());
+    viewer = (await ctx.github.viewerLogin())?.toLowerCase() ?? null;
+    trusted = trustedLogins(limits, viewer);
   } catch (error) {
     ctx.log?.(`factory: ${item.id}: reading interview replies: ${errorMessage(error)}`);
     return ctx.store.updateItem(
@@ -116,6 +119,9 @@ export async function readReplies(ctx: FactoryContext, item: FactoryItem): Promi
   let last = iv.lastCommentId;
   for (const c of comments) {
     last = Math.max(last ?? 0, c.id);
+    // CodeFactory's own account is also the one its agents' `gh` uses: a reply from it may be an
+    // agent's, so it never answers. That person answers on the form.
+    if (viewer && c.login?.toLowerCase() === viewer) continue;
     if (ownPost(c.body) || !isTrustedCommenter(c, trusted)) continue;
     let parsed = parseInterviewReply(c.body, iv.questions);
     let by: InterviewReading["by"] = "code";
