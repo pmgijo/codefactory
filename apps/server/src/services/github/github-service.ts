@@ -87,6 +87,7 @@ export class GithubService {
   private readonly prFiles: PrFilesCache;
   private unsubscribe: (() => void) | undefined;
   private login: { value: string; token: string } | null = null;
+  private mergeGate: ((prId: string, req: MergePrRequest) => void) | undefined;
 
   constructor(private readonly deps: GithubServiceDeps) {
     this.auth = new GithubAuth({ exec: deps.exec, secrets: deps.secrets });
@@ -280,8 +281,27 @@ export class GithubService {
     return { headSha: info.headSha, changedFiles: info.changedFiles, files };
   }
 
-  /** Merge a PR (squash by default); the merge follow-up runs from the `pr.merged` event. */
-  async mergePr(prId: string, req: MergePrRequest): Promise<MergePrResponse> {
+  /**
+   * Asks, before a merge, whether the pull request's gates allow it (the session gates,
+   * `PrGatesService.checkMerge`): it throws a 409 while they are red or unfinished and the
+   * request doesn't allow it. Set once, after the services exist.
+   */
+  setMergeGate(gate: (prId: string, req: MergePrRequest) => void): void {
+    this.mergeGate = gate;
+  }
+
+  /**
+   * Merge a PR (squash by default); the merge follow-up runs from the `pr.merged` event.
+   * Refuses by default while the pull request's gates are red or haven't finished, unless the
+   * request carries `allowRedGates`. The factory's own merge opts out with `gatedBy: "factory"`:
+   * it holds a pull request to its own gates before it gets here.
+   */
+  async mergePr(
+    prId: string,
+    req: MergePrRequest,
+    opts: { gatedBy?: "factory" } = {},
+  ): Promise<MergePrResponse> {
+    if (opts.gatedBy !== "factory") this.mergeGate?.(prId, req);
     const { projectId, number } = this.parsePrId(prId);
     const repo = this.githubRepo(projectId);
     const res = await this.client.run((octokit) =>

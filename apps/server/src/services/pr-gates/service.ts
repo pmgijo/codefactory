@@ -2,9 +2,11 @@ import {
   CHECK_RUN_NOTICE,
   checksOf,
   type DiffRulesResult,
+  GATE_RESULTS_MAX,
   type GateAllowance,
   type GithubPr,
   githubPrId,
+  type MergePrRequest,
   PR_GATE_REVISES_MAX,
   type PrAllowFindingRequest,
   type PrGateRecord,
@@ -26,6 +28,7 @@ import { readProjectConfig } from "../projects/project-config";
 import type { RunnerPort } from "../runner-port";
 import type { SessionRepo } from "../sessions/repo";
 import { AutoReview, type AutoReviewDeps } from "./auto-review";
+import { mergeAllowanceOf, mergeAllowed, mergeObstacle, mergeRefusal } from "./merge-check";
 import { raiseStillFailing, reviseMessage, settleStillFailing } from "./revise";
 import { SESSION_GATE_RETRY_MS, SessionGateRuns } from "./runs";
 import { failuresAt, prGateStanding, resultsAt, sessionGated } from "./standing";
@@ -138,6 +141,39 @@ export class PrGatesService {
       waiting,
     });
     return { record: record ?? null, standing };
+  }
+
+  /**
+   * A person's merge in CodeFactory (`GithubService.mergePr` asks before it merges): refused
+   * while the head's gates are red or haven't finished, unless the request allows it with a
+   * reason, which is recorded for that head before GitHub is asked. Nothing is refused for gates
+   * that are off or passed, or for a pull request nothing gated.
+   */
+  checkMerge(prId: string, req: Pick<MergePrRequest, "sha" | "allowRedGates">): void {
+    const { projectId, number } = this.parse(prId);
+    const { record, standing } = this.view(prId);
+    const why = mergeObstacle(standing);
+    const head = standing.head;
+    if (!why || !head) return;
+    // What was checked is what merges: a request for another head isn't covered.
+    if (req.sha && req.sha !== head) {
+      throw conflict(
+        `The pull request's head is ${short(head)}, not ${short(req.sha)}: it moved. Look at it again before merging`,
+        "stale_head",
+      );
+    }
+    if (req.allowRedGates) {
+      const allowance = mergeAllowanceOf(head, why, standing, req.allowRedGates, this.now());
+      this.deps.records.update(projectId, number, (r) => ({
+        ...r,
+        mergeAllowances: [...r.mergeAllowances, allowance].slice(-GATE_RESULTS_MAX),
+      }));
+      return;
+    }
+    // An allowance already recorded for this head stands: a merge GitHub refused can be tried
+    // again without asking twice.
+    if (mergeAllowed(record, head, why)) return;
+    throw mergeRefusal(why, standing);
   }
 
   /** A person allows one finding of the pull request's head, saying why. */

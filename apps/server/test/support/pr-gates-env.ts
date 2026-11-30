@@ -170,6 +170,8 @@ export function createPrGatesEnv(checks: ProjectCheck[]): PrGatesEnv {
     },
   });
   p.gates.start();
+  // A person's merge asks the gates first, as the container wires it.
+  env.service.setMergeGate((prId, req) => p.gates.checkMerge(prId, req));
   p.id = (number) => githubPrId(project.id, number);
   p.session = (number, patch = {}) =>
     env.addSession({
