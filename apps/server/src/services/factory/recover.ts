@@ -215,7 +215,7 @@ async function recoverOne(
       // request to rebase doesn't count (`letGoPrAgent`).
       const agent =
         builder && lost
-          ? letGoPrAgent({ ...i, ...reviewers }, builder.id, refused)
+          ? letGoPrAgent({ ...i, ...reviewers }, builder, refused, at)
           : {
               builderSessionId: builder ? i.builderSessionId : null,
               earlierSessionIds: reviewers.earlierSessionIds,

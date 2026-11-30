@@ -13,6 +13,7 @@ import { revertBlocked } from "./revert-blocked";
 import { isBusy, neverRanTurn } from "./sessions";
 import { claimSlot } from "./slots";
 import { FINISHED_STAGES } from "./store";
+import { keepingWorktreeOf } from "./work-worktree";
 
 /**
  * Merge conflicts and the CI clock (§10.1, Review and Merge). When another merge leaves a
@@ -187,7 +188,9 @@ export function usablePrAgent(ctx: FactoryContext, item: FactoryItem): UsablePrA
   if (until) return { awaiting: until };
   const refused = backOffRefused(ctx, agent);
   ctx.store.updateItem(item.id, (i) =>
-    i.builderSessionId === agent.id ? { ...i, ...letGoPrAgent(i, agent.id, refused) } : i,
+    i.builderSessionId === agent.id
+      ? { ...i, ...letGoPrAgent(i, agent, refused, ctx.now().toISOString()) }
+      : i,
   );
   ctx.log?.(`factory: ${item.id}: its PR agent ${agent.id} never started; let go`);
   return { agent: undefined, refused };
@@ -214,16 +217,18 @@ export function backOffRefused(ctx: FactoryContext, s: Session): boolean {
  */
 export function letGoPrAgent(
   item: FactoryItem,
-  sessionId: string,
+  agent: Session,
   refused: boolean,
+  at: string,
 ): Pick<FactoryItem, "builderSessionId" | "earlierSessionIds" | "nudges"> {
   const n = rebaseAsks(item);
   const start = `${REBASE_START}${n}`;
   const { [`${REBASE}${n}`]: _ask, [start]: _start, ...uncounted } = item.nudges;
   return {
     builderSessionId: null,
-    earlierSessionIds: [...new Set([...item.earlierSessionIds, sessionId])],
-    nudges: refused && item.nudges[start] ? uncounted : item.nudges,
+    earlierSessionIds: [...new Set([...item.earlierSessionIds, agent.id])],
+    // A worktree it made stays the work's: the next agent starts there (`work-worktree.ts`).
+    nudges: keepingWorktreeOf(refused && item.nudges[start] ? uncounted : item.nudges, agent, at),
   };
 }
 
