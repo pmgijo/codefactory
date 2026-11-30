@@ -14,6 +14,7 @@ import { checks, mockIssues, mockPrs, searchPrChecksLater } from "./fixtures/git
 import { mockPrDiff } from "./fixtures/github-pr-diffs";
 import { makeSession } from "./fixtures/helpers";
 import { uid } from "./live";
+import { mockPrGates } from "./pr-gates";
 import type { MockWorld } from "./world";
 
 const delay = <T>(value: T, ms = 120): Promise<T> =>
@@ -235,6 +236,10 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
         }
         return delay({ merged: true, sha: "9f8e7d6" });
       },
+      // The mock's pull requests have no gate runs of their own: PR 58 is the red one the merge
+      // refuses, PR 57 is still running its gates, and any other has passed.
+      gates: async (id) => delay(mockPrGates(id), 80),
+      allowFinding: async (id) => delay(mockPrGates(id), 80),
       async session(sessionId) {
         const session = world.snapshot.sessions.find((s) => s.id === sessionId);
         const pr = mockPrs.find((p) => p.sessionId === sessionId);

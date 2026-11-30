@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleDot, ExternalLink, GitPullRequest, ScanSearch } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/common/bits";
+import { SessionGateRail } from "@/components/gate-rail/session-rail";
 import { GithubUnavailable, LabelChip } from "@/components/github/github-bits";
 import { PrDetailsView } from "@/components/github/pr-details";
 import { CheckRemoteButton } from "@/components/github/remote-check";
@@ -13,6 +14,7 @@ import { useClient } from "@/lib/api";
 import { platform } from "@/lib/platform";
 import { useProject, useSession } from "@/lib/queries";
 import { useSessionActions } from "@/lib/session-actions";
+import { carriesWork } from "@/lib/session-rail";
 import { useAskForPullRequest, usePullRequestOffer } from "./open-pr";
 import { PrRequestedButton } from "./open-pr-controls";
 
@@ -88,6 +90,19 @@ function ReviewPrButton({ session }: { session: Session }) {
   );
 }
 
+/**
+ * The gate rail of the session's work above its pull request (§16.4): where the work stands
+ * between Implement, Gates, Review and Merge. Nothing for a session that carries no work.
+ */
+function RailSection({ session }: { session: Session }) {
+  if (!carriesWork(session)) return null;
+  return (
+    <Section title="Gates and review">
+      <SessionGateRail session={session} layout="column" />
+    </Section>
+  );
+}
+
 /** The session's linked issue and pull request with live status (§9). */
 export function GitHubPanel({ sessionId }: { sessionId: string }) {
   const client = useClient();
@@ -150,6 +165,7 @@ export function GitHubPanel({ sessionId }: { sessionId: string }) {
   }
   return (
     <div className="h-full space-y-6 overflow-y-auto p-4 scroll-thin">
+      {data.pr && session && <RailSection session={session} />}
       {data.pr && (
         <Section title="Pull request">
           <PrDetailsView prId={githubPrId(data.pr.projectId, data.pr.number)} showSession={false} />
