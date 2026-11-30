@@ -1,7 +1,7 @@
 import type { Session } from "@codefactory/contracts";
 import { FoldVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SessionCostText } from "@/components/usage/session-cost";
+import { ReviewCostText, SessionCostText } from "@/components/usage/session-cost";
 import { useCompactSession } from "@/lib/compact-session";
 import { compact } from "@/lib/format";
 import { useTranscriptsStore } from "@/stores/transcripts";
@@ -71,6 +71,9 @@ export function ContextWindow({ session }: { session: Session }) {
       <div className="flex justify-between gap-3 text-2xs text-muted-foreground tabular-nums">
         <span title={pct === null ? "Not reported by the provider yet" : undefined}>{reading}</span>
         <SessionCostText sessionId={session.id} />
+      </div>
+      <div className="flex justify-end text-2xs text-muted-foreground tabular-nums empty:hidden">
+        <ReviewCostText sessionId={session.id} />
       </div>
     </section>
   );

@@ -3,7 +3,9 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionReviewSettings } from "@/components/settings/session-review-settings";
 import { QueuedMessages } from "@/components/thread/queued-messages";
-import { ReviewCostChip, reviewCostLabel } from "@/components/usage/session-cost";
+import { mockUsageApi } from "@/components/usage/mock-data";
+import { ReviewCostChip, reviewCostLabel, SessionCostChip } from "@/components/usage/session-cost";
+import { ContextWindow } from "@/components/workbench/context-window";
 import type { CodeFactoryClient } from "@/lib/api/client";
 import { createMockClient } from "@/lib/api/mock";
 import { renderWithClient } from "./utils";
@@ -186,6 +188,48 @@ describe("what a session's reviews cost", () => {
     view.unmount();
     expect(withReviews.totals.costUsd).toBe(1.25);
     expect(withReviews.reviews?.totals.costUsd).toBe(0.4);
+  });
+});
+
+describe("where the review's cost shows when the header is narrow", () => {
+  /** The ledger answers with `reviews`; the mock usage API is what the web tests use. */
+  const answer = (reviews: SessionUsage["reviews"]) =>
+    vi.spyOn(mockUsageApi, "session").mockResolvedValue(usage(reviews));
+
+  it("is a line in Session details, under the session's own cost", async () => {
+    answer({ sessions: 1, totals: totals() });
+    renderWithClient(<ContextWindow session={session()} />, createMockClient(), {
+      withRouter: true,
+    });
+    expect((await screen.findByTestId("details-review-cost")).textContent).toBe("+ review ≈ $0.40");
+    expect(screen.getByTestId("details-cost").textContent).not.toContain("0.40");
+  });
+
+  it("says a cancelled review spent nothing, and shows nothing for a session never reviewed", async () => {
+    const none = totals({ turns: 0, costUsd: 0 });
+    answer({ sessions: 1, totals: none, stopped: 1 });
+    const view = renderWithClient(<ContextWindow session={session()} />, createMockClient(), {
+      withRouter: true,
+    });
+    expect((await screen.findByTestId("details-review-cost")).textContent).toBe(
+      "+ review, cancelled, nothing spent",
+    );
+    view.unmount();
+    answer(undefined);
+    renderWithClient(<ContextWindow session={session()} />, createMockClient(), {
+      withRouter: true,
+    });
+    await screen.findByTestId("details-cost");
+    expect(screen.queryByTestId("details-review-cost")).toBeNull();
+  });
+
+  it("is also in the cost chip's tooltip, which stays when the review's chip is clipped", async () => {
+    answer({ sessions: 1, totals: totals() });
+    renderWithClient(<SessionCostChip sessionId="s-q" />, createMockClient(), {});
+    fireEvent.focus(await screen.findByTestId("session-cost"));
+    const tip = await screen.findAllByTestId("review-cost-tip");
+    expect(tip[0]?.textContent).toContain("+ review ≈ $0.40");
+    expect(tip[0]?.textContent).toContain("not part of this figure");
   });
 });
 

@@ -65,6 +65,25 @@ export function SessionCostText({ sessionId }: { sessionId: string }) {
   );
 }
 
+/**
+ * What the session's reviews cost, as a line of Session details under its own cost: the header
+ * drops all its chips when the side panel is open, and this panel is what is left. Nothing when
+ * it was never reviewed.
+ */
+export function ReviewCostText({ sessionId }: { sessionId: string }) {
+  const { data } = useLiveSessionUsage(sessionId);
+  const label = data ? reviewCostLabel(data) : null;
+  if (!label) return null;
+  return (
+    <span
+      data-testid="details-review-cost"
+      title="A review is a session of its own: not part of the cost beside it"
+    >
+      {label}
+    </span>
+  );
+}
+
 /** Cost and tokens chip for the session header, with a breakdown on hover. */
 export function SessionCostChip({
   sessionId,
@@ -76,6 +95,9 @@ export function SessionCostChip({
   const { data } = useLiveSessionUsage(sessionId);
   if (!data || data.totals.turns === 0) return null;
   const t = data.totals;
+  // The header clips its chips from the right when the side panel narrows it, and the review's
+  // own chip goes first: its cost is also here, in the tooltip of the chip that stays.
+  const review = reviewCostLabel(data);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -103,6 +125,12 @@ export function SessionCostChip({
         <div className="tabular-nums">
           {t.turns} turns · cache hit rate {percent(t.cacheHitRate)}
         </div>
+        {review && (
+          <div data-testid="review-cost-tip" className="border-t border-border/60 pt-1">
+            {review}
+            <span className="text-muted-foreground"> · not part of this figure</span>
+          </div>
+        )}
       </TooltipContent>
     </Tooltip>
   );
