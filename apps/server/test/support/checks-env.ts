@@ -127,6 +127,8 @@ export function createChecksEnv(
     reportStops?: boolean;
     /** Where a session's failing gates stand on the default branch, as the server's guard says. */
     baseline?: BaselineReader;
+    /** What the server does when a run passes (looking again at the default branch). */
+    afterPass?: (session: Session) => Promise<void>;
   } = {},
 ): ChecksEnv {
   const env = createGithubEnv();
@@ -236,6 +238,7 @@ export function createChecksEnv(
     ...(opts.runsAfterTurn ? { runsAfterTurn: opts.runsAfterTurn } : {}),
     ...(opts.reportStops ? { inbox: env.inbox } : {}),
     ...(opts.baseline ? { baseline: opts.baseline } : {}),
+    ...(opts.afterPass ? { afterPass: opts.afterPass } : {}),
   });
   sessions.setCheckRuns(loop);
   const autoRetry = new AutoRetry({

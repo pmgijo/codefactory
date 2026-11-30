@@ -55,6 +55,6 @@ export function gateRedText(
   }
   return {
     title,
-    body: `${where}, so ${one ? "it isn't" : "they aren't"} sent back to a session and ${one ? "doesn't" : "don't"} count as a session's failure. Fix ${one ? "it" : "them"} there, then dismiss this: CodeFactory looks at the default branch again only when a session's gate fails.`,
+    body: `${where}, so ${one ? "it isn't" : "they aren't"} sent back to a session and ${one ? "doesn't" : "don't"} count as a session's failure. Fix ${one ? "it" : "them"} there. CodeFactory looks at the default branch again whenever a session's gates run and pass, and this closes once ${one ? "it passes" : "they pass"}; you can also dismiss it.`,
   };
 }
