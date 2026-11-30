@@ -60,9 +60,12 @@ export function ProjectSwitcher() {
         }}
         tabIndex={-1}
         data-testid="project-switcher"
-        className="max-h-[min(78dvh,680px)] w-[min(24rem,94vw)] gap-0 bg-sidebar p-0 pt-2 text-sidebar-foreground"
+        className="w-[min(24rem,94vw)] gap-0 bg-sidebar p-0 pt-2 text-sidebar-foreground"
       >
-        <ProjectTree />
+        {/* The cap sits on the scroll area and its viewport inherits it: a `height: 100%`
+            viewport inside a popover that only has a max-height never gets a height to scroll
+            in, and clipped every project below the window's edge. */}
+        <ProjectTree className="max-h-[min(78dvh,680px)] [&_[data-slot=scroll-area-viewport]]:max-h-[inherit]" />
       </PopoverContent>
     </Popover>
   );
