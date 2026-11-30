@@ -46,6 +46,7 @@ export * from "./form-answers";
 export * from "./gateway";
 export * from "./github";
 export * from "./ground-truth";
+export * from "./ground-truth-diff";
 export * from "./ground-truth-preset";
 export * from "./hook-output";
 export * from "./images-api";
