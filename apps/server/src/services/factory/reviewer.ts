@@ -33,7 +33,8 @@ import { pickReviewer, type ReviewerChoice, type ReviewerWait } from "./reviewer
 import { isBusy } from "./sessions";
 import { claimSlot, reviewTier } from "./slots";
 import { mayAutoMerge } from "./trust";
-import { withWorktreeOwner, workPlace } from "./work-worktree";
+import { workPlace } from "./work-worktree";
+import { withWorktreeOwner } from "./worktree-owner";
 
 /**
  * The independent reviewer (§10.1, Review): started on another provider when one is

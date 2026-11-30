@@ -8,6 +8,7 @@ import { markStuck } from "./outcomes";
 import { recheckOf, withoutRecheckRequest } from "./recheck";
 import { RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
+import { worktreeOwnerId } from "./worktree-owner";
 
 /**
  * One worktree per piece of work (§10.1). Every agent on the same work uses that work's one
@@ -18,47 +19,6 @@ import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
 
 /** How long the runner gets to reset a worktree (a fetch, a checkpoint and a checkout). */
 const RESET_MS = 15 * 60_000;
-
-/**
- * `worktree_owner_<session>`: the session that created the work's worktree when the work had
- * none (a reviewer of a revert opened through the API, or of work whose author is gone). It may
- * stop being the item's reviewer; the worktree stays the work's, and is found through this.
- */
-const OWNER = "worktree_owner_";
-
-/** Whether a nudge records who created the work's worktree (kept when the item starts afresh). */
-export function isWorktreeOwnerRecord(key: string): boolean {
-  return key.startsWith(OWNER);
-}
-
-/** The nudges recording that `sessionId` created the work's worktree. */
-export function withWorktreeOwner(
-  nudges: FactoryItem["nudges"],
-  sessionId: string,
-  at: string,
-): FactoryItem["nudges"] {
-  const rest = Object.fromEntries(Object.entries(nudges).filter(([k]) => !k.startsWith(OWNER)));
-  return { ...rest, [`${OWNER}${sessionId}`]: at };
-}
-
-/**
- * The nudges once `session` stops being the item's agent (a PR agent let go): when the work's
- * worktree is its own and still on disk, it stays recorded as the work's, so the next agent
- * starts there instead of making a second one beside it.
- */
-export function keepingWorktreeOf(
-  nudges: FactoryItem["nudges"],
-  session: Pick<Session, "id" | "worktreePath" | "worktreeRemovedAt">,
-  at: string,
-): FactoryItem["nudges"] {
-  if (!session.worktreePath || session.worktreeRemovedAt) return nudges;
-  return withWorktreeOwner(nudges, session.id, at);
-}
-
-function ownerId(item: Pick<FactoryItem, "nudges">): string | null {
-  const key = Object.keys(item.nudges).find((k) => k.startsWith(OWNER));
-  return key ? key.slice(OWNER.length) : null;
-}
 
 /** The work's worktree on disk, and the session a checkpoint of it is kept under. */
 export interface WorkWorktree {
@@ -77,7 +37,7 @@ export function workWorktree(
   project: Project,
   item: FactoryItem,
 ): WorkWorktree | null {
-  const ids = [...new Set([item.builderSessionId, ownerId(item), item.reviewerSessionId])];
+  const ids = [...new Set([item.builderSessionId, worktreeOwnerId(item), item.reviewerSessionId])];
   const sessions = ids
     .map((id) => (id ? ctx.repo.find(id)?.session : undefined))
     .filter((s): s is Session => s !== undefined && !s.archivedAt);

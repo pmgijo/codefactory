@@ -22,7 +22,7 @@ import { isBusy, neverRanTurn } from "./sessions";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
 import { ownsTurnRaceFailure } from "./turn-race";
-import { isWorktreeOwnerRecord } from "./work-worktree";
+import { isWorktreeOwnerRecord } from "./worktree-owner";
 
 /**
  * Infrastructure failures don't strand work (§10.1). An item that failed for a reason outside
