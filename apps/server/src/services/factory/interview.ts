@@ -106,7 +106,7 @@ function questionsComment(item: FactoryItem, interview: Interview): string {
     "",
     ...interview.questions.map((q, i) => questionText(q, i + 1)),
     "",
-    "Reply here with one line per question, like `1: B` or `2: a header row only`, or answer in CodeFactory. Only replies from people with write access or the project's trusted authors count.",
+    "Answer in CodeFactory, or reply here if you're a trusted maintainer other than the account CodeFactory posts as: one line per question, like `1: B` or `2: a header row only`. Only replies from people with write access or the project's trusted authors count.",
     until
       ? `Unless every blocking question is answered by ${until}, the factory goes on with the suggestions, as flagged assumptions listed in the pull request.`
       : "Nothing here is blocking, so the factory goes on now with the suggestions, listed in the pull request as assumptions where no source supports them. Answer any of them to correct the work.",
