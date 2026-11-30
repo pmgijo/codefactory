@@ -3,13 +3,14 @@ import { join } from "node:path";
 import {
   type AutonomyMode,
   agentEventToNewEvent,
+  type CheckRunData,
   type Session,
   type StartSessionRequest,
 } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { FACTORY_STARTER } from "../src/services/factory/starter";
 import { loopByDefault } from "../src/services/sessions/checks";
-import { checksStoppedInboxId } from "../src/services/sessions/checks-stopped";
+import { checksStoppedInboxId, raiseChecksStopped } from "../src/services/sessions/checks-stopped";
 import {
   CHECKS,
   type ChecksEnv,
@@ -154,6 +155,89 @@ describe("a session that stops with checks still failing", () => {
     const id = await atTheCap({ startedBy: FACTORY_STARTER });
     expect(c.env.repo.get(id).checks?.capReached).toBe(true);
     expect(stopped(id)).toBeUndefined();
+  });
+
+  it("quotes the run that last failed when a round changed nothing", async () => {
+    c = createChecksEnv({ reportStops: true });
+    // The worktree is as the failing run found it: the round's turn changed no file.
+    c.answers.set("checkpoint.list", () => ({
+      checkpoints: [0, 1].map((index) => ({
+        index,
+        ref: `refs/codefactory/checkpoints/s/${index}`,
+        commit: `c${index}`,
+        createdAt: "2026-11-29T10:00:00.000Z",
+      })),
+    }));
+    c.answers.set("checkpoint.diff", () => ({ diff: "", files: [] }));
+    c.script.set("pnpm test", [fail("1 test failed: adds two numbers")]);
+    const s = c.env.addSession({
+      status: "running",
+      checks: CHECKS,
+      resumeToken: "thread-1",
+      title: "Add the calculator",
+    });
+    c.env.store.append([agentEventToNewEvent(s.id, { type: "thread.started", thread: { id: T } })]);
+    c.turn(s.id, user("Add the feature"));
+    await until(() => c.card(s.id, "u2")?.data.outcome === "cap_reached");
+    // The stop ran no checks itself: one run, one round, well short of the three allowed.
+    expect(c.card(s.id, "u2")?.data).toMatchObject({ unchanged: true, round: 1 });
+    expect(c.checkRuns()).toEqual(["pnpm typecheck", "pnpm test"]);
+    const item = stopped(s.id);
+    expect(item).toMatchObject({
+      kind: "checks_stopped",
+      status: "open",
+      title: "1 check still fails: Add the calculator",
+    });
+    expect(item?.body).toContain("The last round changed nothing");
+    expect(item?.body).not.toContain("The checks still fail after");
+    // What failed is the earlier run's, quoted with the end of its output.
+    expect(item?.body).toContain("`pnpm test` failed (exit 1).");
+    expect(item?.body).toContain("1 test failed: adds two numbers");
+  });
+
+  it("says so, and doesn't blame the session, when only default-branch failures remain", () => {
+    c = createChecksEnv({ reportStops: true });
+    const s = c.env.addSession({ status: "idle", checks: CHECKS, title: "Add the calculator" });
+    const failed = { status: "failed" as const, exitCode: 1, output: "main is broken" };
+    const data: CheckRunData = {
+      round: 3,
+      maxRounds: 3,
+      outcome: "cap_reached",
+      checks: [
+        { command: "pnpm typecheck", status: "passed", exitCode: 0 },
+        { command: "pnpm test", ...failed, onBase: true },
+      ],
+    };
+    raiseChecksStopped(c.env.inbox, s, data);
+    const item = stopped(s.id);
+    expect(item).toMatchObject({
+      kind: "checks_stopped",
+      status: "open",
+      title: "1 check fails on the default branch: Add the calculator",
+    });
+    expect(item?.body).toContain("also fails on the default branch");
+    expect(item?.body).toContain("it isn't this session's to fix");
+    expect(item?.body).toContain("Fix the default branch first");
+    expect(item?.body).toContain("`pnpm test` failed (exit 1), on the default branch too.");
+    // Nothing tells the person the session failed or should be sent back to it.
+    expect(item?.title).not.toMatch(/still fail/);
+    expect(item?.body).not.toContain("The checks still fail after");
+    expect(item?.body).not.toContain("Send the session a message to go on");
+
+    // With a failure of its own beside it, the session's is the subject; the other is named apart.
+    data.checks.push({ command: "pnpm lint", ...failed, output: "unused variable" });
+    raiseChecksStopped(c.env.inbox, s, data);
+    const mixed = stopped(s.id);
+    expect(mixed?.title).toBe("1 check still fails: Add the calculator");
+    expect(mixed?.body).toContain("`pnpm lint` failed (exit 1).");
+    expect(mixed?.body).toContain(
+      "Also failing, on the default branch too (not this session's): `pnpm test`.",
+    );
+
+    // Nothing failing: nothing to raise.
+    const other = c.env.addSession({ status: "idle", checks: CHECKS });
+    raiseChecksStopped(c.env.inbox, other, { ...data, checks: [data.checks[0] as never] });
+    expect(stopped(other.id)).toBeUndefined();
   });
 
   it("raises nothing without an inbox to report to", async () => {
