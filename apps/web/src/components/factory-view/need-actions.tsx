@@ -14,7 +14,7 @@ import { ViewCardButton } from "./view-card";
 /**
  * What a "Needs you" card asks of a person, and the buttons that do it in place: open the pull
  * request to review and merge it, retry or dismiss stopped work, open the agent's session to
- * answer it, or open the item to approve its spec.
+ * answer it, open the item to approve its spec, or open its questions' form.
  */
 export function NeedActions({
   card,
@@ -79,6 +79,17 @@ export function NeedActions({
       {need.kind === "answer" && card.sessionId && (
         <Button size="xs" variant="outline" asChild>
           <Link to="/sessions/$sessionId" params={{ sessionId: card.sessionId }}>
+            <MessageCircleQuestion /> Answer
+          </Link>
+        </Button>
+      )}
+      {need.kind === "answer_interview" && (
+        <Button size="xs" variant="outline" asChild>
+          <Link
+            to="/projects/$projectId/factory/$itemId/interview"
+            params={{ projectId, itemId: card.item.id }}
+            aria-label={`Answer the questions of ${name}`}
+          >
             <MessageCircleQuestion /> Answer
           </Link>
         </Button>

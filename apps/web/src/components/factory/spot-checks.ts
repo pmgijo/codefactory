@@ -35,6 +35,10 @@ export const SPOT_CHECK_REASON: Record<SpotCheckReason, { label: string; title: 
     label: "Allowed finding",
     title: "A person allowed a diff-rule finding on it and it merged automatically: always checked",
   },
+  assumption: {
+    label: "Built on an assumption",
+    title: "An interview question nobody answered was assumed for it: always checked",
+  },
 };
 
 /** What a person found. */

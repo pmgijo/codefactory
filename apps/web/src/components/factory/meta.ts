@@ -178,6 +178,8 @@ export function stepLabel(step: PipelineStep, type: WorkType | null): string {
       return "Reproduce";
     case "analyze":
       return "Analyze feature";
+    case "clarify":
+      return "Clarify";
     case "implement":
       return type === "bug"
         ? "Create fix"
@@ -236,6 +238,8 @@ export function stepHelp(step: PipelineStep, type: WorkType | null, autoMerge: b
       return "An agent writes a failing test or probe that shows the bug. Once it's reproduced, the same agent moves on to the fix; if it can't be, the work stops and the issue asks for more information.";
     case "analyze":
       return "An agent checks whether the feature exists already and fits the vision, then posts a spec with acceptance criteria on the issue. An accepted spec moves it on to Implement; otherwise the work stops with the reason.";
+    case "clarify":
+      return "The analyst's questions about what the issue left unsaid wait for answers: on the form, or in a reply on the issue from someone the project trusts. Once no blocking question is open the work moves on; after the wait set for the project, open questions become flagged assumptions, listed in the pull request. A dark factory answers them from context at once.";
     case "implement":
       return type === "bug"
         ? "The same agent fixes the bug in its own worktree and opens a pull request with its test results. The pull request moves it on to review."

@@ -63,6 +63,8 @@ const item: FactoryItem = {
     testPath: null,
     at: ts,
   },
+  interview: null,
+  mechanical: null,
   specApproval: {
     state: "approved",
     requestedAt: ts,

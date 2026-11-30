@@ -55,9 +55,16 @@ export function spotCheckShare(
  * - `untrusted_author`: its issue came from an untrusted author and was let in by hand (always
  *   included, whoever merged it);
  * - `large_change`: it was allowed past the size limit (always included, whoever merged it);
- * - `allowance`: a person allowed a diff-rule finding on it and it merged automatically.
+ * - `allowance`: a person allowed a diff-rule finding on it and it merged automatically;
+ * - `assumption`: it was built on an interview answer nobody confirmed (§10.1 Clarify).
  */
-export const SpotCheckReason = z.enum(["sampled", "untrusted_author", "large_change", "allowance"]);
+export const SpotCheckReason = z.enum([
+  "sampled",
+  "untrusted_author",
+  "large_change",
+  "allowance",
+  "assumption",
+]);
 export type SpotCheckReason = z.infer<typeof SpotCheckReason>;
 
 /**

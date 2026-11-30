@@ -9,6 +9,7 @@ import { escalateAtCap } from "../src/services/factory/tier-apply";
 import { cappedReason } from "../src/services/factory/turn-gates";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
+import { NO_QUESTIONS } from "./support/interview";
 
 // A model per step (§15.4 rules 1 and 2), changing: a feature's builder goes from the Analyze
 // tier to the Implement tier, and a factory builder gets one escalation at the round cap. The
@@ -85,6 +86,7 @@ async function analyzed(tuning: FactoryTuningPatch, live: boolean) {
     summary: "Not there yet",
     spec: "An Export button that downloads CSV",
     acceptanceCriteria: ["Export downloads a CSV"],
+    interview: NO_QUESTIONS,
   });
   return { id, seen, res };
 }

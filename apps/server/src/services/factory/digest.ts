@@ -12,6 +12,8 @@ import {
   HELD_FOLLOW_UP_DAYS,
   HELD_FOLLOW_UPS_MAX,
   type InboxItem,
+  interviewCounts,
+  interviewHeld,
   type Project,
   SPOT_CHECK_WINDOW_DAYS,
   spotCheckProblemPercent,
@@ -20,6 +22,7 @@ import type { InboxService } from "../inbox-service";
 import { budgetSpend, type FactoryContext, factoryNotice, raiseInbox } from "./context";
 import { drainLine } from "./drain";
 import { digestFollowUps } from "./follow-ups-held";
+import { interviewInboxId } from "./interview";
 import { digestLessons } from "./lessons";
 import { prInboxIds } from "./merge";
 import { localDay } from "./policy";
@@ -88,21 +91,29 @@ export async function writeDigest(
  */
 export function needsYouItems(ctx: FactoryContext, projectId: string): DigestNeed[] {
   const now = ctx.now().getTime();
-  const specs = ctx.store.items(projectId, ["building"]).filter(specPending);
-  return [...ctx.store.items(projectId, OWNED_STAGES), ...specs].flatMap((item) => {
+  const held = ctx.store
+    .items(projectId, ["building"])
+    .filter((i) => specPending(i) || interviewHeld(i));
+  return [...ctx.store.items(projectId, OWNED_STAGES), ...held].flatMap((item) => {
     const open = ownedPr(ctx, item);
+    const asked = interviewHeld(item) && item.interview ? interviewCounts(item.interview).open : 0;
     const kind = factoryNeed(item, {
       now,
       ownsOpenPr: open !== null,
       recovering: recoverable(item),
       specPending: specPending(item),
+      interviewOpen: asked,
     });
     if (!kind) return [];
     const need = factoryNeedLabel(kind, {
       attempts: item.attempts,
       prNumber: open?.number ?? null,
+      questions: asked,
     });
-    return [{ item, need }];
+    // Questions waiting at Clarify say how long until they become assumptions.
+    const until = kind === "answer_interview" ? item.interview?.waitUntil : null;
+    const left = until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 3_600_000)) : null;
+    return [{ item, need: left === null ? need : `${need} (${left} h left)` }];
   });
 }
 
@@ -157,7 +168,11 @@ export function buildDigest(opts: {
   // The inbox items about those items (ready, protected area, stuck, a spec to approve) are
   // listed with them.
   const listed = new Set(
-    opts.needsYou.flatMap(({ item }) => [...prInboxIds(item.id), specInboxId(item.id)]),
+    opts.needsYou.flatMap(({ item }) => [
+      ...prInboxIds(item.id),
+      specInboxId(item.id),
+      interviewInboxId(item.id),
+    ]),
   );
   const waiting = [
     ...opts.needsYou.map(({ item, need }) => ({

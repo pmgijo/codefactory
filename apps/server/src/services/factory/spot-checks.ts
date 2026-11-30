@@ -1,4 +1,5 @@
 import {
+  assumptionsOf,
   type DigestSpotChecks,
   type FactoryItem,
   type FactoryLoop,
@@ -61,12 +62,13 @@ export function spotCheckBucket(itemId: string): number {
  * (`spotCheckShare`); 0 turns it off, except for an automatic merge with an allowed diff-rule
  * finding, which is always set aside. Work let in from an untrusted author and changes allowed
  * past the size limit are always set aside, whoever merged them (`automatic` false: a person on
- * GitHub); otherwise only automatic merges whose bucket falls under the share. The factory's own
+ * GitHub), and so is work built on an interview's assumption; otherwise only automatic merges
+ * whose bucket falls under the share. The factory's own
  * reverts never are.
  */
 export function spotCheckReason(
   item: Pick<FactoryItem, "id" | "source" | "trust" | "largeChange"> &
-    Partial<Pick<FactoryItem, "allowances" | "diffRules">>,
+    Partial<Pick<FactoryItem, "allowances" | "diffRules" | "interview">>,
   share: number,
   automatic: boolean,
 ): SpotCheckReason | null {
@@ -76,6 +78,8 @@ export function spotCheckReason(
   if (share <= 0 || item.source === "revert") return null;
   if (item.trust === "admitted") return "untrusted_author";
   if (item.largeChange !== null) return "large_change";
+  // Built on an interview answer nobody confirmed (§10.1 Clarify): always set aside.
+  if (assumptionsOf(item.interview).length > 0) return "assumption";
   if (automatic && spotCheckBucket(item.id) < share) return "sampled";
   return null;
 }

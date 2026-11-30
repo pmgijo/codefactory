@@ -1,4 +1,10 @@
-import { type FactoryItem, type Session, specHeld, turnGates } from "@codefactory/contracts";
+import {
+  type FactoryItem,
+  interviewHeld,
+  type Session,
+  specHeld,
+  turnGates,
+} from "@codefactory/contracts";
 import { conflict } from "../errors";
 import type { FactoryContext } from "./context";
 
@@ -24,7 +30,7 @@ function buildingItem(ctx: FactoryContext, s: Session): FactoryItem | undefined 
  * while its spec waits for a person or is being revised: those turns change nothing worth checking.
  */
 export function changesCode(item: FactoryItem): boolean {
-  if (specHeld(item)) return false;
+  if (specHeld(item) || interviewHeld(item)) return false;
   if (item.source === "revert") return true;
   if (item.type === "bug" || item.type === "feature") return item.investigation !== null;
   return true;

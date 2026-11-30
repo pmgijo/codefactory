@@ -23,6 +23,11 @@ export const InboxItemKind = z.enum([
    */
   "spec_approval",
   /**
+   * A software factory feature's interview questions waiting for answers at Clarify (§10.1);
+   * resolved once no blocking question is open, or the wait runs out.
+   */
+  "interview",
+  /**
    * Factory merges set aside for a person's quick look (§10.1, `factory-spot-checks.ts`): one item
    * per project ("3 merges to spot-check"), refreshed as merges are sampled and resolved once none
    * is outstanding. Nothing waits on it.
@@ -133,6 +138,7 @@ export const INBOX_ANSWER_KINDS: readonly InboxItemKind[] = [
   "question",
   "approval",
   "spec_approval",
+  "interview",
   "setup_change",
   "conflict",
   "triage",

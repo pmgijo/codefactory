@@ -1,4 +1,5 @@
 import {
+  clarifyStanding,
   type FactoryItem,
   type FactoryItemRail,
   type FactoryWorkItem,
@@ -33,6 +34,8 @@ export function itemTrailInput(
     gatesDiffRulesOnly: Boolean(item.pr) && diffRulesOnly(item),
     watching: item.stage === "watching",
     approvalPending: item.specApproval?.state === "pending",
+    // Its interview's standing, or Skipped for a mechanical feature (§10.1 Clarify).
+    clarify: clarifyStanding(item),
     mergeWaitsOnPerson: item.stage === "escalated" || prWaitsForYou,
     reverted: item.stage === "reverted",
     // A bug that wasn't reproduced, or a feature that isn't to be built, stopped at its first step.
