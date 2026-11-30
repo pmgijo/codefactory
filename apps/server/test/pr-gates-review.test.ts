@@ -133,6 +133,31 @@ describe("the default review of a session's pull request", () => {
     expect(record(7)?.review).toMatchObject({ sessionId: p.reviews[1]?.sessionId, head: "head2" });
   });
 
+  it("stops a review whose head moved, and waits for the new head's gates before the next one", async () => {
+    p = createPrGatesEnv([TESTS]);
+    const s = p.session(7);
+    p.worktreeAt = "head1";
+    await p.push(7, "head1");
+    const first = p.reviews[0]?.sessionId as string;
+    // The session pushes again mid-review, and this head fails its gate.
+    p.worktreeAt = "head2";
+    p.exits["pnpm test"] = 1;
+    await p.push(7, "head2");
+    // The old review is stopped (its head is gone), the failure goes to the session, and no
+    // review starts on a head that failed.
+    expect(p.stopped).toEqual([first]);
+    expect(p.sent.map((m) => m.sessionId)).toEqual([s.id]);
+    expect(p.reviews).toHaveLength(1);
+    expect(record(7)?.review).toBeNull();
+    // The session fixes it: the gates pass on head3, and only then is it reviewed.
+    p.worktreeAt = "head3";
+    p.exits["pnpm test"] = 0;
+    await p.push(7, "head3");
+    expect(p.ran.map((r) => r.head)).toEqual(["head1", "head2", "head3"]);
+    expect(p.reviews).toMatchObject([{ prHead: "head1" }, { prHead: "head3" }]);
+    expect(p.stopped).toEqual([first]);
+  });
+
   it("stays the pull request's one review once it finished: a later head gets none", async () => {
     p = createPrGatesEnv([TESTS]);
     p.session(7);
