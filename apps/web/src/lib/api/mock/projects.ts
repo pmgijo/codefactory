@@ -1,4 +1,9 @@
-import { type BackendStatus, isActiveSession, type Project } from "@codefactory/contracts";
+import {
+  applyProjectTiersPatch,
+  type BackendStatus,
+  isActiveSession,
+  type Project,
+} from "@codefactory/contracts";
 import type { CodeFactoryClient } from "../client";
 import { ApiRequestError } from "../http";
 import { defaultFactoryLimits } from "./fixtures/ops";
@@ -118,11 +123,16 @@ export function mockProjectApi(world: MockWorld): MockProjectApi {
       if (patch.execution?.backend === "docker" && find(id).kind !== "github") {
         throw new ApiRequestError(400, "backend_unavailable", NOT_GITHUB);
       }
+      const current = find(id);
+      const { tiers, ...rest } = patch;
       const project = {
-        ...find(id),
-        ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
+        ...current,
+        ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
         updatedAt: new Date().toISOString(),
       } as Project;
+      // Tiers merge as the server does: a patch changes the tiers it names, null clears them all.
+      if (tiers === null) delete project.tiers;
+      else if (tiers) project.tiers = applyProjectTiersPatch(current.tiers, tiers);
       world.emitDomain({ type: "project.updated", sessionId: null, payload: { project } });
       return later(project, 80);
     },
