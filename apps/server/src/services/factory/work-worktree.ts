@@ -41,6 +41,20 @@ export function withWorktreeOwner(
   return { ...rest, [`${OWNER}${sessionId}`]: at };
 }
 
+/**
+ * The nudges once `session` stops being the item's agent (a PR agent let go): when the work's
+ * worktree is its own and still on disk, it stays recorded as the work's, so the next agent
+ * starts there instead of making a second one beside it.
+ */
+export function keepingWorktreeOf(
+  nudges: FactoryItem["nudges"],
+  session: Pick<Session, "id" | "worktreePath" | "worktreeRemovedAt">,
+  at: string,
+): FactoryItem["nudges"] {
+  if (!session.worktreePath || session.worktreeRemovedAt) return nudges;
+  return withWorktreeOwner(nudges, session.id, at);
+}
+
 function ownerId(item: Pick<FactoryItem, "nudges">): string | null {
   const key = Object.keys(item.nudges).find((k) => k.startsWith(OWNER));
   return key ? key.slice(OWNER.length) : null;

@@ -99,4 +99,20 @@ describe("the reset of the work's worktree for a clean review", () => {
     expect(item(id).stage).toBe("failed");
     expect(env.starts).toHaveLength(before);
   });
+
+  it("uses the worktree of a builder that was let go, while it is on disk", async () => {
+    // The builder never ran a turn, so recovery lets it go as the PR's agent. Its worktree is
+    // still the work's: the fresh reviewer starts there, after the reset, not in a second one.
+    const { id, pr, builder, worktree } = await twoStrikes({ builderRan: false });
+    const resets: unknown[] = [];
+    env.runnerAnswers["workspace.reset"] = (command) => {
+      resets.push(command);
+      return { head: pr.headSha, changed: true };
+    };
+    await tick();
+    await tick();
+    expect(item(id).builderSessionId).toBeNull();
+    expect(resets).toEqual([expect.objectContaining({ cwd: worktree, sessionId: builder })]);
+    expect(reviewStarts().at(-1)?.workspace).toEqual({ mode: "existing", path: worktree });
+  });
 });
