@@ -1,0 +1,9 @@
+{
+	"name": "@acme/ui",
+	"scripts": {
+		"build": "tsc"
+	},
+	"devDependencies": {
+		"knip": "^6.0.0"
+	}
+}
