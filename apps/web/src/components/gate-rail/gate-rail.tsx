@@ -1,7 +1,9 @@
 import type { GateState, GateTrailStep, PipelineStep, WorkerRole } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { ProviderMark } from "@/components/common/bits";
 import { useNow } from "@/components/factory-view/hooks";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ageShort } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RailWorker } from "./workers";
@@ -9,7 +11,8 @@ import type { RailWorker } from "./workers";
 /**
  * The gate rail (§10.1): a piece of work's flow, the worker under each step and the gate
  * between steps. It draws what `gateTrail` returns and knows nothing about where the work
- * comes from, so any view that has a trail can show it.
+ * comes from, so any view that has a trail can show it. A gate whose caller has something to
+ * show (`gateDetail`) is a button that opens it.
  */
 
 const GATE: Record<GateState, { glyph: string; label: string; className: string }> = {
@@ -83,12 +86,28 @@ function Worker({
   );
 }
 
-/** The gate between a step and the next: the state of the step it lets work leave. */
-function GateMark({ step, vertical }: { step: GateTrailStep; vertical: boolean }) {
+/**
+ * The gate between a step and the next: the state of the step it lets work leave. With `detail`
+ * (what was checked at the gate) the mark is a button that opens it.
+ */
+function GateMark({
+  step,
+  name,
+  vertical,
+  detail,
+}: {
+  step: GateTrailStep;
+  /** What the step is called, for the button's label. */
+  name: string;
+  vertical: boolean;
+  detail: ReactNode;
+}) {
   const gate = GATE[step.state];
+  const glyph = (
+    <span className={cn("px-1 text-[11px] leading-none", gate.className)}>{gate.glyph}</span>
+  );
   return (
     <span
-      aria-hidden
       title={`${step.gate}: ${gate.label}`}
       data-testid="gate-rail-gate"
       data-state={step.state}
@@ -97,9 +116,28 @@ function GateMark({ step, vertical }: { step: GateTrailStep; vertical: boolean }
         vertical ? "h-5 w-7 justify-center" : "mt-1 h-4 min-w-10 flex-1",
       )}
     >
-      {!vertical && <span className="h-px flex-1 bg-border" />}
-      <span className={cn("px-1 text-[11px] leading-none", gate.className)}>{gate.glyph}</span>
-      {!vertical && <span className="h-px flex-1 bg-border" />}
+      {!vertical && <span aria-hidden className="h-px flex-1 bg-border" />}
+      {detail ? (
+        <Popover>
+          <PopoverTrigger
+            aria-label={`${name}: ${gate.label}. Show what was checked`}
+            data-testid="gate-rail-gate-open"
+            className="rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {glyph}
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="max-h-[70vh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto scroll-thin p-3"
+            data-testid="gate-rail-gate-detail"
+          >
+            {detail}
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <span aria-hidden>{glyph}</span>
+      )}
+      {!vertical && <span aria-hidden className="h-px flex-1 bg-border" />}
     </span>
   );
 }
@@ -110,6 +148,7 @@ export function GateRail({
   workers,
   layout = "row",
   className,
+  gateDetail,
 }: {
   /** The work's steps with their gate states (`gateTrail`). */
   trail: readonly GateTrailStep[];
@@ -120,6 +159,11 @@ export function GateRail({
   /** `row`: left to right. `column`: top to bottom, for a narrow panel. */
   layout?: "row" | "column";
   className?: string;
+  /**
+   * What was checked at a step's gate, when there is something to show: its mark then opens it.
+   * Null for a gate with nothing behind it.
+   */
+  gateDetail?: (step: GateTrailStep) => ReactNode;
 }) {
   const now = useNow();
   const vertical = layout === "column";
@@ -174,7 +218,14 @@ export function GateRail({
                 </span>
               )}
             </div>
-            {!last && <GateMark step={step} vertical={vertical} />}
+            {!last && (
+              <GateMark
+                step={step}
+                name={label(step.step)}
+                vertical={vertical}
+                detail={gateDetail?.(step) ?? null}
+              />
+            )}
           </li>
         );
       })}

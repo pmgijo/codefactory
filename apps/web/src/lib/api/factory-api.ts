@@ -1,5 +1,6 @@
 import {
   type FactoryAdmitRequest,
+  type FactoryAllowFindingRequest,
   FactoryDigest,
   type FactoryDismissRequest,
   type FactoryFileFollowUpRequest,
@@ -95,6 +96,16 @@ export interface FactoryApi {
     req: FactorySpecDecisionRequest,
   ): Promise<FactoryItem>;
   /**
+   * A person allows one diff-rule finding of the item's pull request, saying why. It covers that
+   * exact finding only. 409 `finding_not_found` when it is no longer on the head,
+   * `finding_allowed` when it is allowed already, `no_open_pr` without an open pull request.
+   */
+  allowFinding(
+    projectId: string,
+    itemId: string,
+    req: FactoryAllowFindingRequest,
+  ): Promise<FactoryItem>;
+  /**
    * Forget one of the lessons the factory's reviewers recorded: it leaves the briefs and is never
    * learned again. 404 `lesson_not_found`.
    */
@@ -161,6 +172,8 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
     dismiss: (id, itemId, req = {}) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/dismiss`, req, item),
     decideSpec: (id, itemId, req) => post(`${p(id)}/factory/items/${enc(itemId)}/spec`, req, item),
+    allowFinding: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/allowances`, req, item),
     forgetLesson: (id, lessonId) =>
       call(
         "DELETE",

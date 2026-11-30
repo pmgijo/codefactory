@@ -218,6 +218,14 @@ export function issueHelp(dark: boolean): string {
 }
 
 /** What happens at a pipeline step and what moves the work on (the diagram's node hints). */
+/**
+ * The pipeline diagram's hint on a review node, "Gates and review": the diagram draws no node
+ * for the gates (work whose gates run or failed is placed at Review), so the node says both.
+ */
+export function gatesAndReviewHelp(type: WorkType | null, autoMerge: boolean): string {
+  return `Gates and review. First: ${stepHelp("gates", type, autoMerge)} Then: ${stepHelp("review", type, autoMerge)}`;
+}
+
 export function stepHelp(step: PipelineStep, type: WorkType | null, autoMerge: boolean): string {
   switch (step) {
     case "intake":

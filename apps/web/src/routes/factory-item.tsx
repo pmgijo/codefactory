@@ -166,6 +166,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
           <div className="mx-auto w-full max-w-6xl px-6 pt-5">
             <ItemGateRail
               item={item}
+              rail={data.rail}
               projectId={projectId}
               className="rounded-xl border border-border bg-card px-2 py-2"
             />
