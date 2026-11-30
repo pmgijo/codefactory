@@ -381,6 +381,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       largeChange: null,
       ...gates.fields(itemId),
       worktree: null,
+      setAside: null,
       sessionsArchivedAt: null,
       earlierSessionIds: [],
       sessionIds: w.sessionId ? [w.sessionId] : [],

@@ -37,7 +37,7 @@ import {
   SpotCheck,
   SpotCheckPercent,
 } from "./factory-spot-checks";
-import { FactoryItemWorktree } from "./factory-worktree";
+import { FactoryItemWorktree, FactorySetAside } from "./factory-worktree";
 
 /**
  * The factory loop of software-factory and dark-factory projects (§10.1): work items, merge
@@ -318,6 +318,11 @@ export const FactoryItem = z.object({
    * retry, a rebuild, a recovery with no pull request), where a fresh builder makes its own.
    */
   worktree: FactoryItemWorktree.nullable().default(null),
+  /**
+   * The checkpoint a reset of the work's worktree moved its files to, while the work's agent
+   * hasn't been told yet (`factory-worktree.ts`); null otherwise.
+   */
+  setAside: FactorySetAside.nullable().default(null),
   /**
    * When the factory archived the item's builder and reviewer sessions after it finished, which
    * removes their worktrees (the branch and transcript stay); null until then. Set once, so a

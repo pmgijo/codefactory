@@ -474,6 +474,7 @@ const ITEM_DEFAULTS = {
   diffRules: null,
   allowances: [],
   worktree: null,
+  setAside: null,
 } satisfies Partial<FactoryItem>;
 
 /**
