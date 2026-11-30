@@ -15,7 +15,7 @@ import { ago, ahead } from "./helpers";
 
 const limits = FactoryLimits.parse({});
 
-function project(
+export function project(
   p: Pick<Project, "id" | "name" | "slug" | "path"> & Partial<Project>,
   repo?: string,
 ): Project {
