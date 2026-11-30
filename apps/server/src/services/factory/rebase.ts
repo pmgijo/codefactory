@@ -13,7 +13,7 @@ import { revertBlocked } from "./revert-blocked";
 import { isBusy, neverRanTurn } from "./sessions";
 import { claimSlot } from "./slots";
 import { FINISHED_STAGES } from "./store";
-import { keepingWorktreeOf } from "./work-worktree";
+import { keepingWorktreeOf } from "./worktree-owner";
 
 /**
  * Merge conflicts and the CI clock (§10.1, Review and Merge). When another merge leaves a
