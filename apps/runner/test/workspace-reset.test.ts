@@ -36,7 +36,11 @@ function work() {
   const head = sh(cwd, "rev-parse", "HEAD");
   const events: RunnerEvent[] = [];
   const busy = { turns: [] as string[], check: false };
-  const reset = (ref: string, at = cwd, opts: { branch?: string; whenNeeded?: boolean } = {}) =>
+  const reset = (
+    ref: string,
+    at = cwd,
+    opts: { branch?: string; whenNeeded?: boolean; keepCommitsAs?: string } = {},
+  ) =>
     resetWorkspace(
       { name: "workspace.reset", cwd: at, sessionId: "s1", ref, ...opts },
       { home, emit: (e) => events.push(e) },
@@ -189,5 +193,105 @@ describe("resetting a work's worktree", () => {
     );
     expect(read(w.cwd, "notes.txt")).toBe("kept\n");
     expect(w.events).toEqual([]);
+  });
+});
+
+describe("a reset that may lose no commit", () => {
+  const KEEP = { whenNeeded: true, keepCommitsAs: "item-1" };
+  /** One more commit in `cwd`; its sha. */
+  function commit(cwd: string, path: string, content: string, message: string): string {
+    write(cwd, path, content);
+    sh(cwd, "add", "-A");
+    sh(cwd, "commit", "-q", "-m", message);
+    return sh(cwd, "rev-parse", "HEAD");
+  }
+  /** A commit on top of `parent` that the worktree's branch doesn't have, made in the repo. */
+  function elsewhere(w: ReturnType<typeof work>, parent: string, file = "src/pushed.ts"): string {
+    sh(w.repo, "checkout", "-q", "--detach", parent);
+    const sha = commit(w.repo, file, "export const pushed = 1;\n", "Pushed elsewhere");
+    sh(w.repo, "checkout", "-q", "main");
+    return sha;
+  }
+  const refs = (cwd: string) =>
+    sh(cwd, "for-each-ref", "--format=%(refname)", "refs/codefactory/set-aside");
+
+  it("fast-forwards a worktree that is behind the commit, keeping no ref", async () => {
+    const w = work();
+    const pushed = elsewhere(w, w.head);
+    const res = await w.reset(pushed, w.cwd, KEEP);
+    expect(res).toMatchObject({ head: pushed, changed: true, relation: "behind" });
+    expect(res.setAside).toBeUndefined();
+    expect(sh(w.cwd, "rev-parse", "HEAD")).toBe(pushed);
+    expect(read(w.cwd, "src/pushed.ts")).toBe("export const pushed = 1;\n");
+    expect(refs(w.cwd)).toBe("");
+    // At the commit already, and clean: nothing to do.
+    const again = await w.reset(pushed, w.cwd, KEEP);
+    expect(again).toEqual({ head: pushed, changed: false, relation: "same" });
+  });
+
+  it("touches nothing when the worktree is ahead: its unpushed commits stay", async () => {
+    const w = work();
+    const first = commit(w.cwd, "src/b.ts", "export const b = 1;\n", "Not pushed, one");
+    const local = commit(w.cwd, "src/c.ts", "export const c = 1;\n", "Not pushed, two");
+    // Uncommitted work beside them stays too: no reset means no checkpoint is needed.
+    write(w.cwd, "notes.txt", "in progress\n");
+    const res = await w.reset(w.head, w.cwd, KEEP);
+    expect(res).toEqual({ head: local, changed: false, relation: "ahead", ahead: 2 });
+    expect(sh(w.cwd, "rev-parse", "HEAD")).toBe(local);
+    expect(sh(w.cwd, "rev-parse", "HEAD^")).toBe(first);
+    expect(read(w.cwd, "notes.txt")).toBe("in progress\n");
+    expect(read(w.cwd, "src/c.ts")).toBe("export const c = 1;\n");
+    expect(w.events).toEqual([]);
+    expect(refs(w.cwd)).toBe("");
+    // Also without `whenNeeded`: ahead is never reset when no commit may be lost.
+    const forced = await w.reset(w.head, w.cwd, { keepCommitsAs: "item-1" });
+    expect(forced).toMatchObject({ changed: false, relation: "ahead", ahead: 2 });
+    expect(sh(w.cwd, "rev-parse", "HEAD")).toBe(local);
+  });
+
+  it("keeps a diverged worktree's commit under a ref before it resets", async () => {
+    const w = work();
+    const local = commit(w.cwd, "src/b.ts", "export const b = 1;\n", "Not pushed");
+    const pushed = elsewhere(w, w.head);
+    write(w.cwd, "notes.txt", "in progress\n");
+    const res = await w.reset(pushed, w.cwd, KEEP);
+    const ref = "refs/codefactory/set-aside/item-1/1";
+    expect(res).toMatchObject({
+      head: pushed,
+      changed: true,
+      relation: "diverged",
+      setAside: { ref, commit: local },
+    });
+    // The worktree is at the commit asked for, without the local commit's file.
+    expect(sh(w.cwd, "rev-parse", "HEAD")).toBe(pushed);
+    expect(existsSync(join(w.cwd, "src/b.ts"))).toBe(false);
+    // The commit itself is kept, with its history, under a ref git won't prune.
+    expect(sh(w.cwd, "rev-parse", ref)).toBe(local);
+    expect(sh(w.cwd, "log", "-1", "--format=%s", ref)).toBe("Not pushed");
+    expect(sh(w.cwd, "rev-parse", `${ref}^`)).toBe(w.head);
+    expect(sh(w.cwd, "show", `${ref}:src/b.ts`)).toBe("export const b = 1;");
+    // The uncommitted file went to the checkpoint, as always.
+    expect(sh(w.cwd, "show", `${taken(res).commit}:notes.txt`)).toBe("in progress");
+
+    // A second divergence gets the next number; the first ref is left as it is.
+    const local2 = commit(w.cwd, "src/d.ts", "export const d = 1;\n", "Not pushed either");
+    const pushed2 = elsewhere(w, pushed, "src/pushed-again.ts");
+    const res2 = await w.reset(pushed2, w.cwd, KEEP);
+    expect(res2.setAside).toEqual({ ref: "refs/codefactory/set-aside/item-1/2", commit: local2 });
+    expect(sh(w.cwd, "rev-parse", ref)).toBe(local);
+    expect(refs(w.cwd).split("\n")).toHaveLength(2);
+  });
+
+  it("looks at nothing when not asked: the worktree goes to the commit, as before", async () => {
+    const w = work();
+    const local = commit(w.cwd, "src/b.ts", "export const b = 1;\n", "Not pushed");
+    const res = await w.reset(w.head);
+    expect(res).toMatchObject({ head: w.head, changed: true });
+    expect(res.relation).toBeUndefined();
+    expect(res.setAside).toBeUndefined();
+    expect(sh(w.cwd, "rev-parse", "HEAD")).toBe(w.head);
+    expect(refs(w.cwd)).toBe("");
+    // Only the checkpoint holds it, as its parent.
+    expect(sh(w.cwd, "rev-parse", `${taken(res).commit}^`)).toBe(local);
   });
 });
