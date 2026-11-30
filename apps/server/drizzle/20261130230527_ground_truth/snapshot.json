@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "8cf531d7-6a51-4c7a-9450-1ab3c032167c",
+  "id": "f19cc6b8-c722-4d5b-8126-c88fb6a57144",
   "prevIds": [
-    "46c6df77-c55e-4e49-92c9-b74d71ca7169"
+    "efa6e727-66dd-444a-860b-5f8b5c648eae"
   ],
   "ddl": [
     {
@@ -1128,6 +1128,16 @@
     },
     {
       "table": "inbox_items",
+      "name": "red_gates",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "inbox_items",
       "name": "created_at",
       "type": "text",
       "notNull": true,
@@ -1513,6 +1523,26 @@
       "notNull": true,
       "autoincrement": false,
       "default": "'local'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "session_review",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "projects",
+      "name": "tiers",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
