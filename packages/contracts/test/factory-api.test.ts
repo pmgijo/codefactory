@@ -99,6 +99,7 @@ const item: FactoryItem = {
   gates: [],
   diffRules: null,
   allowances: [],
+  worktree: null,
   sessionsArchivedAt: null,
   earlierSessionIds: [],
   sessionIds: ["s1", "s2"],

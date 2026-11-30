@@ -54,6 +54,7 @@ const base: FactoryItem = {
   gates: [],
   diffRules: null,
   allowances: [],
+  worktree: null,
   sessionsArchivedAt: null,
   earlierSessionIds: [],
   sessionIds: [],

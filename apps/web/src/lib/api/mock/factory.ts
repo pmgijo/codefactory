@@ -379,6 +379,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       gates: [],
       diffRules: null,
       allowances: [],
+      worktree: null,
       sessionsArchivedAt: null,
       earlierSessionIds: [],
       sessionIds: w.sessionId ? [w.sessionId] : [],

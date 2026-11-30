@@ -37,6 +37,7 @@ import {
   SpotCheck,
   SpotCheckPercent,
 } from "./factory-spot-checks";
+import { FactoryItemWorktree } from "./factory-worktree";
 
 /**
  * The factory loop of software-factory and dark-factory projects (§10.1): work items, merge
@@ -311,6 +312,12 @@ export const FactoryItem = z.object({
   diffRules: DiffRulesResult.nullable().default(null),
   /** The diff-rule findings a person allowed, each for that exact finding. */
   allowances: z.array(GateAllowance).default([]),
+  /**
+   * The session that holds the work's one worktree, when that is not its current builder
+   * (`factory-worktree.ts`); null otherwise. Cleared when the work starts over from the queue (a
+   * retry, a rebuild, a recovery with no pull request), where a fresh builder makes its own.
+   */
+  worktree: FactoryItemWorktree.nullable().default(null),
   /**
    * When the factory archived the item's builder and reviewer sessions after it finished, which
    * removes their worktrees (the branch and transcript stay); null until then. Set once, so a

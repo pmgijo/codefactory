@@ -41,6 +41,7 @@ export * from "./factory-prs";
 export * from "./factory-retry";
 export * from "./factory-scorecard";
 export * from "./factory-spot-checks";
+export * from "./factory-worktree";
 export * from "./form-answers";
 export * from "./gateway";
 export * from "./github";
