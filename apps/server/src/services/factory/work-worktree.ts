@@ -1,12 +1,13 @@
 import type { FactoryItem, FactoryLoop, Project, Session } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { runnerErrorCode } from "../runner-port";
+import { letGoReviewer } from "./cleanup";
 import { baseBranchOf, type FactoryContext } from "./context";
 import type { FactoryPr } from "./github-port";
 import { markStuck } from "./outcomes";
-import { recheckOf } from "./recheck";
+import { recheckOf, withoutRecheckRequest } from "./recheck";
 import { RESET_DUE, REVIEW_RESET } from "./review-environment";
-import { isBusy, type WorkPlace } from "./sessions";
+import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
 
 /**
  * One worktree per piece of work (§10.1). Every agent on the same work uses that work's one
@@ -94,6 +95,96 @@ export function workPlace(
   return { path: place.path, baseBranch: place.owner.baseBranch ?? base };
 }
 
+/**
+ * `reviewer_superseded_<session>`: that reviewer was mid-turn in the work's worktree when an
+ * integrator needed it. Its turn was stopped and it was let go: its review was of a head that
+ * was about to change.
+ */
+export const REVIEWER_SUPERSEDED = "reviewer_superseded_";
+
+/** What stands in the way of an agent taking the work's worktree over, if anything. */
+export type TakeOver =
+  /** It may start there, or create one: `place` says which. */
+  | { place: WorkPlace }
+  /** A turn or a gate is running in the worktree: it waits, with this note. */
+  | { waiting: string }
+  /** The worktree couldn't be brought to the pull request's head: the item stopped. */
+  | { stopped: FactoryLoop };
+
+/**
+ * Ready the work's worktree for an agent that takes the pull request over (an integrator). A
+ * reviewer mid-turn there is stopped and let go, and a gate run on the head being replaced is
+ * cancelled; a gate run on another head, or any other agent's turn, is waited for. Before its first turn the folder
+ * is fetched and, when it isn't on the pull request's branch at its head or has uncommitted
+ * changes, checkpointed and reset there (`workspace.reset`, which does nothing when there is no
+ * need). When the runner refuses the reset or it fails, the item stops for a person. With no
+ * worktree on disk, the agent creates one on the pull request's branch.
+ */
+export async function takeOverWorktree(
+  ctx: FactoryContext,
+  project: Project,
+  loop: FactoryLoop,
+  item: FactoryItem,
+  pr: FactoryPr,
+): Promise<TakeOver> {
+  // A gate run on the head the agent is about to replace is of no more use: it is cancelled.
+  // One on any other head is waited for.
+  const gateHead = ctx.gateRuns.headOf(item.id);
+  if (gateHead !== null) {
+    if (gateHead !== pr.headSha)
+      return { waiting: "waiting for the gates running in its worktree" };
+    ctx.gateRuns.cancel(ctx, item.id);
+  }
+  const found = workWorktree(ctx, project, item);
+  if (!found) return { place: workPlace(ctx, project, item, pr) };
+  const inIt = ctx.repo.inFolder(found.path).filter((s) => s.projectId === project.id);
+  // Anyone else mid-turn there (never the item's reviewer) is waited for.
+  if (inIt.some((s) => isBusy(s) && s.id !== item.reviewerSessionId)) {
+    return { waiting: "waiting for the agent working in its worktree to end its turn" };
+  }
+  // A reviewer mid-turn there reviews a head that is about to change: its turn is stopped and
+  // it is let go, superseded by the agent taking over. The next review is of the new head.
+  const reviewer = inIt.find((s) => s.id === item.reviewerSessionId && isBusy(s));
+  if (reviewer) {
+    await ctx.sessions.stop(reviewer.id);
+    const at = ctx.now().toISOString();
+    ctx.store.updateItem(item.id, (i) =>
+      i.reviewerSessionId === reviewer.id
+        ? {
+            ...i,
+            ...letGoReviewer(i),
+            nudges: {
+              ...withoutRecheckRequest(i.nudges),
+              [`${REVIEWER_SUPERSEDED}${reviewer.id}`]: at,
+            },
+          }
+        : i,
+    );
+    ctx.log?.(`factory: ${item.id}: reviewer ${reviewer.id} stopped, superseded by an integrator`);
+  }
+  try {
+    await ctx.runnerOf(found.owner.id).request(
+      {
+        name: "workspace.reset",
+        cwd: found.path,
+        sessionId: found.owner.id,
+        ref: pr.headSha ?? `origin/${pr.headBranch}`,
+        fetch: true,
+        branch: pr.headBranch,
+        whenNeeded: true,
+      },
+      RESET_MS,
+    );
+  } catch (error) {
+    const code = runnerErrorCode(error);
+    if (code === "turn_running" || code === "check_running") {
+      return { waiting: "waiting for its worktree to be free" };
+    }
+    return { stopped: resetFailed(ctx, loop, item, error, "an agent to take it over") };
+  }
+  return { place: workPlace(ctx, project, item, pr) };
+}
+
 /** The runner refused to reset the work's worktree, or the reset failed: a person looks. */
 function resetFailed(
   ctx: FactoryContext,
@@ -113,6 +204,16 @@ function resetFailed(
     `The work's worktree couldn't be reset for ${what}: ${why}`,
     "Fix the cause and retry the item. CodeFactory makes no second worktree for the same work.",
   );
+}
+
+/**
+ * Whether an integrator that took the pull request over is mid-turn. No reviewer starts in the
+ * work's worktree meanwhile: the head is about to change, and the review is of the head the
+ * integrator leaves.
+ */
+export function integratorAtWork(ctx: FactoryContext, item: FactoryItem): boolean {
+  const agent = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
+  return Boolean(agent?.workKey.startsWith(INTEGRATE_WORK_KEY_PREFIX) && isBusy(agent));
 }
 
 /** Whether the verify step is about to start a reviewer session (not message one it has). */

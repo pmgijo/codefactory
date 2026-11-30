@@ -40,7 +40,7 @@ import {
   gateStanding,
   recordAudit,
 } from "./verify-gates";
-import { resetForReview, reviewerToStart } from "./work-worktree";
+import { integratorAtWork, resetForReview, reviewerToStart } from "./work-worktree";
 
 /** Evidence found per item and head commit (only what was found; misses are looked up again). */
 const evidenceCache = new Map<string, PrEvidence>();
@@ -222,6 +222,14 @@ export async function advanceVerifying(
     if (review !== "pass") {
       const stopped = await beforeAgentTurn(current);
       if (stopped) return stopped;
+    }
+    // An integrator is mid-turn in the work's worktree: the review waits for the head it leaves.
+    if (reviewerDue && integratorAtWork(ctx, current)) {
+      const note = "The review starts once the integrator's turn ends, on the head it leaves";
+      if (current.note !== note) {
+        ctx.store.updateItem(current.id, (i) => ({ ...i, note }), { touch: false });
+      }
+      return loop;
     }
     // A reviewer whose environment couldn't verify the change, twice: the worktree is reset in
     // place before the next one starts. A refused or failed reset stops the item for a person.
