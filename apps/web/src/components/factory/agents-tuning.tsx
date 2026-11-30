@@ -140,6 +140,7 @@ export function AgentPicker({
   autoLabel,
   hint,
   meanwhile,
+  disabled = false,
   onChange,
 }: {
   id: string;
@@ -153,6 +154,8 @@ export function AgentPicker({
   hint?: string;
   /** What happens while the chosen provider can't run, e.g. "reviews wait". */
   meanwhile: string;
+  /** Both pickers can't be changed (e.g. while the setting they belong to is off). */
+  disabled?: boolean;
   onChange: (provider: string, model: string | null) => void;
 }) {
   const providers = useSnapshotData((s) => s.runner.providers, []);
@@ -169,6 +172,7 @@ export function AgentPicker({
         autoLabel={autoLabel}
         hint={hint}
         meanwhile={meanwhile}
+        disabled={disabled}
         onChange={(next) => onChange(next, null)}
       />
       <ModelSelect
@@ -176,6 +180,7 @@ export function AgentPicker({
         label={`${label} model`}
         provider={providers.find((p) => p.id === provider)}
         value={model}
+        disabled={disabled}
         onChange={(next) => onChange(provider, next)}
       />
     </>
@@ -192,6 +197,7 @@ function ProviderSelect({
   autoLabel = "Automatic",
   hint,
   meanwhile,
+  disabled,
   onChange,
 }: {
   id: string;
@@ -204,6 +210,7 @@ function ProviderSelect({
   hint?: string;
   /** What happens while the chosen provider can't run, e.g. "reviews wait". */
   meanwhile: string;
+  disabled?: boolean;
   onChange: (provider: string) => void;
 }) {
   const chosen = providers.find((p) => p.id === value);
@@ -230,7 +237,13 @@ function ProviderSelect({
   }
   return (
     <Field label={label} htmlFor={id} hint={hint} help={help}>
-      <select id={id} className={SELECT} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        id={id}
+        className={SELECT}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      >
         <option value={autoValue}>{autoLabel}</option>
         {providers.map((p) => (
           <option key={p.id} value={p.id}>
@@ -248,12 +261,14 @@ function ModelSelect({
   label,
   provider,
   value,
+  disabled,
   onChange,
 }: {
   id: string;
   label: string;
   provider: ProviderInfo | undefined;
   value: string | null;
+  disabled?: boolean;
   onChange: (model: string | null) => void;
 }) {
   const models = provider?.models ?? [];
@@ -264,7 +279,7 @@ function ModelSelect({
         id={id}
         className={SELECT}
         value={value ?? ""}
-        disabled={!provider}
+        disabled={disabled || !provider}
         onChange={(e) => onChange(e.target.value || null)}
       >
         <option value="">{provider ? "Provider default" : "Choose a provider first"}</option>
