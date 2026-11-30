@@ -816,7 +816,7 @@ So Assisted already has the pieces; what it lacks is anything that holds a sessi
 | The round cap | The session stops with the failing gates' output and an inbox item. No loop counter, failure streak or pause: those belong to the factory loop |
 | `pr` gates and diff rules | Run on the head of the session's pull request, recorded per head in a record of the pull request's own (`PrGateRecord`), so a session that takes the work over reads the same results. They run in the session's worktree between turns, while its Checks switch is on. A worktree that isn't at the head is never reset: the gates wait and the standing says its commits have to be pushed |
 | A failing `pr` gate or a diff-rule finding | Sent back to the session once per head as a revise message, at most three heads in a row; then an inbox item instead. You can allow a finding, as only a person can in the factory |
-| Merge checks | Shown on the pull request in CodeFactory. CodeFactory's own merge action refuses while a gate is red, unless you allow it; that allowance is recorded |
+| Merge checks | Shown on the pull request in CodeFactory. A person's merge in CodeFactory refuses while a gate is red or hasn't finished, unless you allow it with a reason; that allowance is recorded for the head. The factory's own merge is held to its own gates and is not asked twice |
 | A gate red on the default branch | Never sent to a session, as in the factory: the checks loop asks the same guard (built in 2c). Not covered: a project that isn't on GitHub, one whose sessions run in Docker, and a session on another runner; there every failure is the session's own |
 
 A person can still merge on GitHub while gates are red. Publishing the gates as a GitHub status check, so branch protection can require them, is an open point (§14).
@@ -861,7 +861,7 @@ Confirmed by the project's owner on 2026-11-29.
 | Default in Assisted | Gates on for every project that has them |
 | Independent review in Assisted | On by default for a session that opens a pull request |
 | Clarify in Assisted | Only for a session that starts from an issue; a request typed in chat is already a conversation with you |
-| A merge in CodeFactory while gates are red | Refused unless you allow it, and the allowance is recorded |
+| A merge in CodeFactory while gates are red or haven't finished | Refused unless you allow it with a reason ("Merge anyway"): a red gate or an unallowed finding says so, and gates that are waiting or running say "Gates haven't finished". The allowance is recorded for that head only, and one given while gates were unfinished doesn't cover a head that then fails. It applies to a person's merge (the pull request panel and the inbox); the factory's merge opts out because it holds a pull request to its own gates |
 | The gate rail | Shown in every mode, Manual included, in the same form as the factory's; gates that are turned off show as Off, not as missing |
 
 ### 16.7 One worktree per piece of work
