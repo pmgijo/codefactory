@@ -33,6 +33,11 @@ export const InboxItemKind = z.enum([
    */
   "acceptance",
   /**
+   * A planned feature's part can't be built as planned (§10.1 Plan revisions): a person asks for
+   * a revised plan. Resolved once one is asked for, or nothing waits on it.
+   */
+  "plan_revision",
+  /**
    * Factory merges set aside for a person's quick look (§10.1, `factory-spot-checks.ts`): one item
    * per project ("3 merges to spot-check"), refreshed as merges are sampled and resolved once none
    * is outstanding. Nothing waits on it.
@@ -135,6 +140,7 @@ export const INBOX_ANSWER_KINDS: readonly InboxItemKind[] = [
   "spec_approval",
   "interview",
   "acceptance",
+  "plan_revision",
   "setup_change",
   "conflict",
   "triage",

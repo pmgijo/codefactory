@@ -19,7 +19,9 @@ import type { FactoryFailureKind } from "./factory-prs";
  *   (`FactoryTuning.specApproval`);
  * - `answer_interview`: its feature's questions wait for answers at Clarify (§10.1);
  * - `confirm_acceptance`: a planned feature's Accept found criteria it couldn't verify, and a
- *   person confirms them or asks for a fix (§10.1 Accept, software factory).
+ *   person confirms them or asks for a fix (§10.1 Accept, software factory);
+ * - `revise_plan`: a planned feature's builder can't build its part as planned, and a person
+ *   asks for a revised plan (§10.1 Plan revisions).
  *
  * A planned feature's plan waits for approval as its spec does (`approve_spec`, labelled with its
  * part count).
@@ -32,6 +34,7 @@ export const FactoryNeedKind = z.enum([
   "approve_spec",
   "answer_interview",
   "confirm_acceptance",
+  "revise_plan",
 ]);
 export type FactoryNeedKind = z.infer<typeof FactoryNeedKind>;
 
@@ -66,6 +69,8 @@ export interface FactoryNeedContext {
   interviewOpen?: number;
   /** Accept's criteria waiting for a person to confirm them; 0 or absent: none. */
   acceptWaiting?: number;
+  /** The part a planned feature's builder can't build as planned, waiting for a revision. */
+  planBlocked?: string | null;
 }
 
 const LIVE: ReadonlySet<FactoryItemStage> = new Set([
@@ -92,6 +97,7 @@ export function factoryNeed(
   if (ctx.agentWaiting) return "answer";
   if (ctx.interviewOpen) return "answer_interview";
   if (ctx.acceptWaiting) return "confirm_acceptance";
+  if (ctx.planBlocked) return "revise_plan";
   if (ctx.specPending) return "approve_spec";
   if (ctx.prWaitsForYou) return "merge";
   return null;
@@ -108,6 +114,8 @@ export function factoryNeedLabel(
     parts?: number;
     /** Accept's criteria waiting for a person, for `confirm_acceptance`. */
     criteria?: number;
+    /** The blocked part, for `revise_plan`. */
+    part?: string | null;
   },
 ): string {
   const pr = item.prNumber ? `PR #${item.prNumber}` : "its pull request";
@@ -128,6 +136,8 @@ export function factoryNeedLabel(
       const n = item.questions ?? 0;
       return n > 0 ? `Answer ${n} question${n === 1 ? "" : "s"}` : "Answer the questions";
     }
+    case "revise_plan":
+      return `Revise the plan: ${item.part ?? "a part"} can't be built as planned`;
     case "confirm_acceptance": {
       const n = item.criteria ?? 0;
       return n > 0 ? `Confirm ${n} criteri${n === 1 ? "on" : "a"}` : "Confirm the criteria";

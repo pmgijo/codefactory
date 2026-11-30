@@ -96,8 +96,27 @@ export function validatePlan(plan: FactoryPlanSubmission, criteria: readonly str
     );
   }
   const owned = new Set<string>();
-  plan.parts.forEach((part, i) => {
-    const label = `Part ${i + 1} ("${part.title}")`;
+  problems.push(...partProblems(plan.parts, ids, owned));
+  for (const id of ids) {
+    if (!owned.has(id)) problems.push(`No part owns \`${id}\`: it would never be built.`);
+  }
+  if (ids.size === 0) problems.push("The feature has no criteria to plan against.");
+  return problems;
+}
+
+/**
+ * What code refuses in each part: no criterion, an unknown id, a criterion without proof, proof of
+ * one it doesn't own. Adds the criteria they own to `owned`. `first` numbers the parts' labels.
+ */
+export function partProblems(
+  parts: readonly PlanPartSubmission[],
+  ids: ReadonlySet<string>,
+  owned: Set<string>,
+  first = 1,
+): string[] {
+  const problems: string[] = [];
+  parts.forEach((part, i) => {
+    const label = `Part ${i + first} ("${part.title}")`;
     if (part.criteria.length === 0) {
       problems.push(`${label} owns no criterion: nothing could check it.`);
     }
@@ -115,10 +134,6 @@ export function validatePlan(plan: FactoryPlanSubmission, criteria: readonly str
       }
     }
   });
-  for (const id of ids) {
-    if (!owned.has(id)) problems.push(`No part owns \`${id}\`: it would never be built.`);
-  }
-  if (ids.size === 0) problems.push("The feature has no criteria to plan against.");
   return problems;
 }
 
@@ -225,6 +240,49 @@ export const FactoryAccept = z.object({
 });
 export type FactoryAccept = z.infer<typeof FactoryAccept>;
 
+/** Revisions of a plan per feature; a further request stops it for a person. */
+export const PLAN_REVISIONS_MAX = 2;
+
+/** Who asked for a revision: the builder's blocked part, a person, the Assistant, a dark factory. */
+export const PlanRevisionBy = z.enum(["user", "assistant", "auto"]);
+export type PlanRevisionBy = z.infer<typeof PlanRevisionBy>;
+
+/** A part its builder can't build as planned: `finish` with outcome `blocked` on that part. */
+export const PlanBlocked = z.object({
+  part: z.string().min(1),
+  reason: z.string().max(4_000),
+  at: Timestamp,
+});
+export type PlanBlocked = z.infer<typeof PlanBlocked>;
+
+/** A revision asked for: who asked and why; `sentAt` once the analyst was sent it. */
+export const PlanRevising = z.object({
+  by: PlanRevisionBy,
+  note: z.string().max(4_000),
+  requestedAt: Timestamp,
+  sentAt: Timestamp.nullable().default(null),
+});
+export type PlanRevising = z.infer<typeof PlanRevising>;
+
+/** One revision made: the parts from `fromPart` on were replaced. */
+export const PlanRevision = z.object({
+  at: Timestamp,
+  by: PlanRevisionBy,
+  /** The blocked part's reason, or the note of the person or Assistant who asked. */
+  reason: z.string().max(4_000),
+  /** The id of the first part replaced. */
+  fromPart: z.string().min(1),
+  /** The titles of the parts it replaced. */
+  replaced: z.array(z.string()).default([]),
+});
+export type PlanRevision = z.infer<typeof PlanRevision>;
+
+/** A person's request for a revised plan (`POST .../plan/revise`), with what should change. */
+export const FactoryPlanRevisionRequest = z.object({
+  note: z.string().trim().min(1).max(4_000),
+});
+export type FactoryPlanRevisionRequest = z.infer<typeof FactoryPlanRevisionRequest>;
+
 /**
  * Where a planned feature is: `proposed` (the plan waits for a person's approval, or for the
  * project's planned feature in flight to finish), `building` (its parts are built in order),
@@ -248,6 +306,12 @@ export const FactoryPlan = z.object({
   accept: FactoryAccept.nullable().default(null),
   /** When the draft pull request was marked ready, after Accept; null until then. */
   readyAt: Timestamp.nullable().default(null),
+  /** The part its builder said can't be built as planned (§10.1 Plan revisions); null otherwise. */
+  blocked: PlanBlocked.nullable().default(null),
+  /** A revision asked for and not yet submitted; null otherwise. */
+  revising: PlanRevising.nullable().default(null),
+  /** The revisions made so far, oldest first (at most `PLAN_REVISIONS_MAX`). */
+  revisions: z.array(PlanRevision).default([]),
 });
 export type FactoryPlan = z.infer<typeof FactoryPlan>;
 export type FactoryPlanInit = z.input<typeof FactoryPlan>;
@@ -274,7 +338,9 @@ export function currentPart(plan: FactoryPlan | null | undefined): PlanPart | nu
 
 /** Whether the item's plan holds it at Plan: building, with its plan not yet started. */
 export function planHeld(item: { stage: string; plan?: FactoryPlan | null }): boolean {
-  return item.stage === "building" && item.plan?.phase === "proposed";
+  if (item.stage !== "building" || !item.plan) return false;
+  // Proposed, or a blocked part waiting for someone to ask for a revision.
+  return item.plan.phase === "proposed" || (item.plan.blocked !== null && !item.plan.revising);
 }
 
 /** Whether the item is a planned feature still being built in parts (Accept not yet passed). */
