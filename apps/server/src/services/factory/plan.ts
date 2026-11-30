@@ -12,6 +12,7 @@ import {
 import { badRequest } from "../errors";
 import type { FactoryContext } from "./context";
 import { comment } from "./pipeline";
+import { submitRevision } from "./plan-revision";
 import { INTERVIEW_WAITS } from "./prompts-clarify";
 import { MECHANICAL_NO_PLAN, PLAN_WAITS, partStep, planText } from "./prompts-plan";
 import { approvalOnSubmit, raiseSpecInbox, specGateOn } from "./spec-approval";
@@ -27,10 +28,15 @@ import { approvalOnSubmit, raiseSpecInbox, specGateOn } from "./spec-approval";
 
 /** The project's other planned feature being built (Part 1 sent, not yet merged), or null. */
 export function plannedInFlight(ctx: FactoryContext, item: FactoryItem): FactoryItem | null {
+  // A revised plan waiting for its approval is still in flight: its parts are on the branch.
+  const started = (plan: FactoryPlan) =>
+    plan.phase !== "proposed" ||
+    plan.revisions.length > 0 ||
+    plan.parts.some((p) => p.approvedHead);
   return (
     ctx.store
       .items(item.projectId, ["building", "verifying"])
-      .find((i) => i.id !== item.id && i.plan && i.plan.phase !== "proposed") ?? null
+      .find((i) => i.id !== item.id && i.plan && started(i.plan)) ?? null
   );
 }
 
@@ -69,6 +75,8 @@ export async function submitPlan(
     );
   }
   if (interviewHeld(item)) return { recorded: false, next: `Not recorded. ${INTERVIEW_WAITS}` };
+  // A revision asked for: the new parts replace the ones not approved (`plan-revision.ts`).
+  if (item.plan?.revising) return submitRevision(ctx, item, sub);
   if (item.plan && item.plan.phase !== "proposed") {
     return { recorded: false, next: `Already recorded. Carry on:\n\n${partStep(item)}` };
   }
@@ -113,14 +121,15 @@ export async function submitPlan(
   return { recorded: true, next: partStep(updated) };
 }
 
-/** The plan with its first part sent at `at`. */
+/** The plan with its first part not approved (Part 1, or a revision's first) sent at `at`. */
 export function startedPlan(plan: FactoryPlan, at: string): FactoryPlan {
+  const current = plan.current ?? 0;
   return {
     ...plan,
     phase: "building",
-    current: 0,
+    current,
     parts: plan.parts.map((p, i) =>
-      i === 0 ? { ...p, state: "building", sentAt: at, sends: p.sends + 1 } : p,
+      i === current ? { ...p, state: "building", sentAt: at, sends: p.sends + 1 } : p,
     ),
   };
 }

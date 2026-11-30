@@ -22,6 +22,7 @@ import {
   type FactoryLoop,
   type FactoryLoopState,
   type FactoryMechanicalRequest,
+  type FactoryPlanRevisionRequest,
   type FactoryPlanRoundRequest,
   type FactoryPlanSubmission,
   type FactoryReleaseRequest,
@@ -88,6 +89,7 @@ import { prSectionsFor, setMechanical } from "./mechanical";
 import { PrFiles } from "./overlap";
 import { reportReproduction, submitAnalysis } from "./pipeline";
 import { submitPlan } from "./plan";
+import { requestPlanRevision } from "./plan-revision";
 import { localDay } from "./policy";
 import { PrGateRuns } from "./pr-gate-runs";
 import { assertNoMergedPr } from "./pr-gone";
@@ -817,6 +819,19 @@ export class FactoryService {
   async decideAcceptance(projectId: string, itemId: string, req: FactoryAcceptanceDecisionRequest) {
     this.deps.projects.get(projectId);
     const item = decideAcceptance(this.ctx, projectId, itemId, req);
+    this.soon(projectId);
+    return item;
+  }
+
+  /** A person or the Assistant asks for a revised plan of the parts not yet built. */
+  requestPlanRevision(
+    projectId: string,
+    itemId: string,
+    req: FactoryPlanRevisionRequest,
+    by: "user" | "assistant" = "user",
+  ) {
+    this.deps.projects.get(projectId);
+    const item = requestPlanRevision(this.ctx, projectId, itemId, req.note, by);
     this.soon(projectId);
     return item;
   }

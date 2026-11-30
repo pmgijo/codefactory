@@ -23,6 +23,7 @@ import { briefLessons } from "./lessons";
 import { markFromLabel } from "./mechanical";
 import { openPrFiles, scheduleOrder } from "./overlap";
 import { advanceOwned } from "./owned";
+import { settleRevisionInbox } from "./plan-revision";
 import { budgetExceeded, localDay, mayBuild, queueOrder } from "./policy";
 import { advanceBuilding, advanceWatching, inMergeOrder } from "./progress";
 import { advanceQueue } from "./queue-pass";
@@ -167,6 +168,7 @@ export async function runTick(
   settleSpecInbox(ctx, projectId);
   settleInterviewInbox(ctx, projectId);
   settleAcceptInbox(ctx, projectId);
+  settleRevisionInbox(ctx, projectId);
   // The one "N merges to spot-check" item follows the merges set aside and the checks recorded.
   settleSpotCheckInbox(ctx, project);
   // A drain whose work is all done stops the loop here (also while paused).
