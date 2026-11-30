@@ -39,8 +39,9 @@ export type FlowStep = z.infer<typeof FlowStep>;
  * - `skipped`: the flow has the step but this work doesn't need it;
  * - `off`: the gate exists but is turned off for this work, so nothing checked it.
  *
- * `checking`, `passed_assumed` and `off` are defined for the gates to come: nothing produces
- * them for a factory item yet, and `gateTrail` never returns them today.
+ * `checking` and `skipped` are returned for the Gates step only, from the standing of the pull
+ * request gates (`GateTrailInput.gates`). `passed_assumed` and `off` are defined for the gates to
+ * come: nothing produces them yet, and `gateTrail` never returns them today.
  */
 export const GateState = z.enum([
   "locked",
@@ -57,6 +58,12 @@ export type GateState = z.infer<typeof GateState>;
 
 const INTAKE: FlowStep = { id: "intake", worker: "nobody", gate: "The work's type is identified" };
 const MERGE: FlowStep = { id: "merge", worker: "nobody", gate: "Every merge check passes" };
+/** The gates on the pull request (§10.1): CodeFactory runs them on each head, before the review. */
+const GATES: FlowStep = {
+  id: "gates",
+  worker: "nobody",
+  gate: "The pull request gates pass on the head",
+};
 
 /** The steps of each flow, in order. */
 export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
@@ -64,6 +71,7 @@ export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
     INTAKE,
     { id: "reproduce", worker: "builder", gate: "A reproduction is reported" },
     { id: "implement", worker: "builder", gate: "The fix is pushed as a pull request" },
+    GATES,
     { id: "review", worker: "reviewer", gate: "An approval that covers the head" },
     MERGE,
   ],
@@ -71,12 +79,14 @@ export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
     INTAKE,
     { id: "analyze", worker: "analyst", gate: "The analysis is submitted and its spec accepted" },
     { id: "implement", worker: "builder", gate: "The feature is pushed as a pull request" },
+    GATES,
     { id: "review", worker: "reviewer", gate: "An approval that covers the head" },
     MERGE,
   ],
   docs: [
     INTAKE,
     { id: "implement", worker: "builder", gate: "The change is pushed as a pull request" },
+    GATES,
     // A change that touches only documentation has no agent review.
     { id: "review", worker: "nobody", gate: "The checks pass on the pull request" },
     MERGE,
@@ -92,6 +102,13 @@ export function flowSteps(type: WorkType | null): readonly FlowStep[] {
 export function firstWorkStep(type: WorkType | null): PipelineStep {
   return (flowSteps(type)[1] ?? INTAKE).id;
 }
+
+/**
+ * Where the gates on the work's pull request stand on its head: `checking` (they run, or wait to),
+ * `passed`, `failed`, or `skipped` (the project has none, or this work doesn't need them).
+ */
+export const GatesStanding = z.enum(["checking", "passed", "failed", "skipped"]);
+export type GatesStanding = z.infer<typeof GatesStanding>;
 
 /** What `gateTrail` needs to know about a piece of work. */
 export interface GateTrailInput {
@@ -114,6 +131,11 @@ export interface GateTrailInput {
   prepared?: boolean;
   /** Its pull request, when it has one. */
   pr: { state: "draft" | "open" | "closed" | "merged" } | null;
+  /**
+   * Where the gates on its pull request stand; absent or null when that isn't known (no pull
+   * request yet, work from before the gates). The Gates step then reads like any other step.
+   */
+  gates?: GatesStanding | null;
   builderSessionId: string | null;
   reviewerSessionId: string | null;
   /** The session working on it right now. */
@@ -143,7 +165,8 @@ export interface GateTrailStep {
 function stoppedAt(input: GateTrailInput, steps: readonly FlowStep[]): number {
   const index = (id: PipelineStep) => steps.findIndex((s) => s.id === id);
   if (input.reverted || input.pr?.state === "merged") return index("merge");
-  if (input.pr) return index("review");
+  // Its gates failed: it never reached the review.
+  if (input.pr) return index(input.gates === "failed" ? "gates" : "review");
   if (input.prepared) return index("implement");
   return 1;
 }
@@ -158,6 +181,8 @@ function sessionOf(
   input: GateTrailInput,
 ): string | null {
   if (at === "after" || step.id === "intake" || step.id === "merge") return null;
+  // CodeFactory runs the gates itself: no session works on them.
+  if (step.id === "gates") return null;
   if (step.id === "review") {
     // While it is reviewed, the session at work is the reviewer's, also before its id is known.
     const active = at === "current" && step.worker === "reviewer" ? input.activeSessionId : null;
@@ -183,6 +208,12 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
     // A step its flow doesn't have (its type changed since): its first working step.
     if (at === -1) at = 1;
   }
+  // The gates come before the review: while they run or have failed, the work is at Gates,
+  // though its pipeline step says Review.
+  const gatesAt = steps.findIndex((s) => s.id === "gates");
+  if (input.step === "review" && gatesAt !== -1) {
+    if (input.gates === "checking" || input.gates === "failed") at = gatesAt;
+  }
   return steps.map((step, i) => {
     const here = i === at;
     let state: GateState = at === -1 || i > at ? "locked" : i < at ? "passed" : "working";
@@ -203,6 +234,11 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       state = "waiting_person";
       detail = "Waiting for you to merge";
       worker = "person";
+    } else if (step.id === "gates" && input.gates && i <= at) {
+      // The Gates step shows where the gates themselves stand, once the work has reached it.
+      state = input.gates;
+      if (here && state === "checking") detail = "Running the pull request gates";
+      if (here && state === "failed") detail = "The pull request gates failed";
     }
     const current = here && !stopped;
     // A queued step waits for an agent, and a step past the current one hasn't started.

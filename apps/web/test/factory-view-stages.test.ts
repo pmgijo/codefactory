@@ -305,6 +305,7 @@ describe("the item sheet's steps (#181)", () => {
       "intake:done",
       "reproduce:done",
       "implement:current",
+      "gates:next",
       "review:next",
       "merge:next",
     ]);
@@ -315,6 +316,7 @@ describe("the item sheet's steps (#181)", () => {
     expect(marks({ type: "docs", step: "queued", stage: "backlog" })).toEqual([
       "intake:done",
       "implement:current (Waiting for a free agent)",
+      "gates:next",
       "review:next",
       "merge:next",
     ]);
@@ -323,6 +325,7 @@ describe("the item sheet's steps (#181)", () => {
       "intake:done",
       "analyze:done",
       "implement:done",
+      "gates:done",
       "review:done",
       "merge:current (Merged; watching CI on the default branch)",
     ]);

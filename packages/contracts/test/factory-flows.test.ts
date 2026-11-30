@@ -6,6 +6,7 @@ import {
   firstWorkStep,
   flowSteps,
   GateState,
+  GatesStanding,
   type GateTrailInput,
   gateTrail,
   type Investigation,
@@ -38,9 +39,9 @@ const at = (patch: Partial<GateTrailInput>, step: PipelineStep) => {
 describe("the flows (§10.1)", () => {
   it("lists today's steps of each flow, in order", () => {
     const ids = (type: WorkType) => flowSteps(type).map((s) => s.id);
-    expect(ids("bug")).toEqual(["intake", "reproduce", "implement", "review", "merge"]);
-    expect(ids("feature")).toEqual(["intake", "analyze", "implement", "review", "merge"]);
-    expect(ids("docs")).toEqual(["intake", "implement", "review", "merge"]);
+    expect(ids("bug")).toEqual(["intake", "reproduce", "implement", "gates", "review", "merge"]);
+    expect(ids("feature")).toEqual(["intake", "analyze", "implement", "gates", "review", "merge"]);
+    expect(ids("docs")).toEqual(["intake", "implement", "gates", "review", "merge"]);
     // Work from before the flows had no type: it runs as a feature.
     expect(flowSteps(null)).toBe(FLOWS.feature);
     expect(WorkType.options.map(firstWorkStep)).toEqual(["reproduce", "analyze", "implement"]);
@@ -141,6 +142,7 @@ describe("the gate trail (§10.1)", () => {
       "intake:passed",
       "analyze:waiting_person",
       "implement:locked",
+      "gates:locked",
       "review:locked",
       "merge:locked",
     ]);
@@ -183,6 +185,7 @@ describe("the gate trail (§10.1)", () => {
         "intake:passed",
         "reproduce:passed",
         "implement:passed",
+        "gates:passed",
         "review:failed",
         "merge:locked",
       ]);
@@ -203,7 +206,7 @@ describe("the gate trail (§10.1)", () => {
   it("names each step's session: the builder's, the reviewer's, the active one where it is", () => {
     const sessions = { builderSessionId: "b", reviewerSessionId: "r", activeSessionId: "r" };
     const trail = gateTrail(work({ type: "bug", step: "review", ...sessions }));
-    expect(trail.map((s) => s.sessionId)).toEqual([null, "b", "b", "r", null]);
+    expect(trail.map((s) => s.sessionId)).toEqual([null, "b", "b", null, "r", null]);
     // Another session stands in for the builder on the current step (an integrator).
     const standIn = at({ step: "implement", ...sessions, activeSessionId: "i" }, "implement");
     expect(standIn.sessionId).toBe("i");
@@ -219,13 +222,13 @@ describe("the gate trail (§10.1)", () => {
     const sessions = { builderSessionId: "b", reviewerSessionId: "r", activeSessionId: "b" };
     // At Reproduce: Create fix and Review haven't started, whoever will do them.
     const early = gateTrail(work({ type: "bug", step: "reproduce", ...sessions }));
-    expect(early.map((s) => s.sessionId)).toEqual([null, "b", null, null, null]);
+    expect(early.map((s) => s.sessionId)).toEqual([null, "b", null, null, null, null]);
     // Queued: nobody has it yet, even with a builder from an earlier attempt on record.
     const queued = gateTrail(work({ type: "bug", step: "queued", ...sessions }));
     expect(queued.every((s) => s.sessionId === null)).toBe(true);
     // Stopped at Review: the steps before it, and the one it stopped at, keep their sessions.
     const stopped = gateTrail(work({ step: "stopped", pr: { state: "open" }, ...sessions }));
-    expect(stopped.map((s) => s.sessionId)).toEqual([null, "b", "b", "r", null]);
+    expect(stopped.map((s) => s.sessionId)).toEqual([null, "b", "b", null, "r", null]);
   });
 
   it("opens the session at work on Review before the reviewer's id is known", () => {
@@ -251,15 +254,89 @@ describe("the gate trail (§10.1)", () => {
   });
 
   it("never returns the states of gates that don't exist yet", () => {
-    const seen = new Set<string>();
     const offFlow: PipelineStep[] = ["queued", "ignored", "done", "stopped"];
-    for (const type of WorkType.options)
-      for (const step of [...flowSteps(type).map((s) => s.id), ...offFlow])
-        for (const flag of [false, true])
-          for (const s of gateTrail(
-            work({ type, step, approvalPending: flag, mergeWaitsOnPerson: flag, watching: flag }),
-          ))
-            seen.add(s.state);
-    expect([...seen].sort()).toEqual(["failed", "locked", "passed", "waiting_person", "working"]);
+    const states = (gates: GatesStanding[]) => {
+      const seen = new Set<string>();
+      const other = new Set<string>();
+      for (const type of WorkType.options)
+        for (const step of [...flowSteps(type).map((s) => s.id), ...offFlow])
+          for (const flag of [false, true])
+            for (const standing of gates.length > 0 ? gates : [undefined])
+              for (const s of gateTrail(
+                work({
+                  type,
+                  step,
+                  approvalPending: flag,
+                  mergeWaitsOnPerson: flag,
+                  watching: flag,
+                  pr: flag ? { state: "open" } : null,
+                  gates: standing,
+                }),
+              )) {
+                seen.add(s.state);
+                if (s.step !== "gates") other.add(s.state);
+              }
+      return { seen: [...seen].sort(), other: [...other].sort() };
+    };
+    const plain = ["failed", "locked", "passed", "waiting_person", "working"];
+    // With nothing known about the gates, the trail is as before they existed.
+    expect(states([]).seen).toEqual(plain);
+    // The gates' own standing adds Checking and Skipped, on the Gates step only.
+    const withGates = states([...GatesStanding.options]);
+    expect(withGates.seen).toEqual([...plain, "checking", "skipped"].sort());
+    expect(withGates.other).toEqual(plain);
+  });
+
+  it("shows where the pull request gates stand on the Gates step", () => {
+    const pr = { state: "open" as const };
+    // They run before the review: the work is at Gates though its pipeline step says Review.
+    const checking = gateTrail(work({ type: "bug", step: "review", pr, gates: "checking" }));
+    expect(checking.map((s) => `${s.step}:${s.state}`)).toEqual([
+      "intake:passed",
+      "reproduce:passed",
+      "implement:passed",
+      "gates:checking",
+      "review:locked",
+      "merge:locked",
+    ]);
+    expect(checking.find((s) => s.current)).toMatchObject({
+      step: "gates",
+      worker: "nobody",
+      sessionId: null,
+      detail: "Running the pull request gates",
+    });
+    expect(at({ step: "review", pr, gates: "failed" }, "gates")).toMatchObject({
+      state: "failed",
+      current: true,
+      detail: "The pull request gates failed",
+    });
+    expect(at({ step: "review", pr, gates: "failed" }, "review").state).toBe("locked");
+    // Through, or not needed: the review is the current step.
+    for (const gates of ["passed", "skipped"] as const) {
+      expect(at({ step: "review", pr, gates }, "gates")).toMatchObject({
+        state: gates,
+        detail: null,
+      });
+      expect(at({ step: "review", pr, gates }, "review")).toMatchObject({
+        state: "working",
+        current: true,
+      });
+      expect(at({ step: "done", pr: { state: "merged" }, gates }, "gates").state).toBe(gates);
+    }
+    // Back with its builder for a revise round: the gates haven't been reached again.
+    expect(at({ step: "implement", pr, gates: "failed" }, "gates").state).toBe("locked");
+    // Work that stopped on its gates stopped there, not at Review.
+    expect(marks({ type: "bug", step: "stopped", prepared: true, pr, gates: "failed" })).toEqual([
+      "intake:passed",
+      "reproduce:passed",
+      "implement:passed",
+      "gates:failed",
+      "review:locked",
+      "merge:locked",
+    ]);
+    expect(at({ step: "stopped", pr, gates: "passed" }, "review").state).toBe("failed");
+    for (const s of GatesStanding.options)
+      expect(GatesStanding.parse(JSON.parse(JSON.stringify(s)))).toBe(s);
+    expect(GatesStanding.safeParse("off").success).toBe(false);
   });
 });
