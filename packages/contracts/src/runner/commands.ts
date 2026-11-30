@@ -32,6 +32,15 @@ export const SETUP_TAIL_LIMIT = 2000;
 /** Index of a turn checkpoint: 0 is the baseline at session start, n the end of turn n. */
 export const CheckpointIndex = z.int().nonnegative();
 
+/**
+ * How a worktree's commit stood to the commit a reset was asked for (`workspace.reset` with
+ * `keepCommitsAs`): `same`, `behind` it (the reset is a fast-forward), `ahead` of it (it has
+ * commits that were never pushed, so nothing was reset) or `diverged` (each has commits the
+ * other lacks; the worktree's commit was kept under a ref before the reset).
+ */
+export const WorkspaceResetRelation = z.enum(["same", "behind", "ahead", "diverged"]);
+export type WorkspaceResetRelation = z.infer<typeof WorkspaceResetRelation>;
+
 /** Per-file change summary of a diff. */
 export const DiffFileStat = z.object({
   path: z.string(),
@@ -350,6 +359,20 @@ export const RunnerCommand = z.discriminatedUnion("name", [
      * when given) with no uncommitted changes. Absent: it is always checkpointed and reset.
      */
     whenNeeded: z.boolean().optional(),
+    /**
+     * Look at how the worktree's commit relates to `ref` first, so no commit is lost (the answer
+     * says which in `relation`):
+     * - behind `ref`, or at it: reset as usual (a fast-forward);
+     * - ahead of it (commits that were never pushed): nothing is touched, and the answer says
+     *   how many (`ahead`);
+     * - diverged: the worktree's commit is kept as `refs/codefactory/set-aside/<this>/<n>`
+     *   before the reset, and the answer names it (`setAside`).
+     * Absent: the worktree goes to `ref` whatever it was at.
+     */
+    keepCommitsAs: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)
+      .optional(),
   }),
   /** Kill the session's running check, if any (`cancelled` says whether one ran). */
   z.object({ name: z.literal("check.cancel"), sessionId: Id }),
@@ -563,6 +586,12 @@ export const RunnerCommandResults = {
       .optional(),
     /** Whether there was anything to reset: uncommitted changes, or another commit. */
     changed: z.boolean(),
+    /** How the worktree's commit stood to `ref` before; only with `keepCommitsAs`. */
+    relation: WorkspaceResetRelation.optional(),
+    /** With `relation: "ahead"`: how many commits the worktree has that `ref` doesn't. */
+    ahead: z.int().positive().optional(),
+    /** With `relation: "diverged"`: where the worktree's commit was kept before the reset. */
+    setAside: z.object({ ref: z.string().min(1), commit: z.string().min(1) }).optional(),
   }),
   "workspace.remove": z.object({
     removed: z.boolean(),

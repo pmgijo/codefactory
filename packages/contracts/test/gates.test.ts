@@ -17,6 +17,7 @@ import {
   RunnerCommandResults,
   Session,
   turnGates,
+  WorkspaceResetRelation,
 } from "../src";
 import { sampleSession } from "./fixtures";
 
@@ -161,6 +162,43 @@ describe("resetting a work's worktree", () => {
     expect(
       RunnerCommandResults["workspace.reset"].safeParse({ ...done, checkpoint: null }).success,
     ).toBe(false);
+  });
+
+  it("can be asked to lose no commit, and says how the worktree stood to the commit", () => {
+    const reset = {
+      name: "workspace.reset" as const,
+      cwd: "/home/wt/app/a1b2c3d4",
+      sessionId: "s1",
+      ref: "abc1234",
+      keepCommitsAs: "item-7f3a",
+    };
+    expect(roundTrip(RunnerCommand, reset)).toEqual(reset);
+    // The name becomes part of a git ref: no slashes, spaces or dots that climb out of it.
+    for (const bad of ["", "a/b", "../x", "a b", "-x"])
+      expect(RunnerCommand.safeParse({ ...reset, keepCommitsAs: bad }).success, bad).toBe(false);
+    const result = RunnerCommandResults["workspace.reset"];
+    expect(WorkspaceResetRelation.options).toEqual(["same", "behind", "ahead", "diverged"]);
+    const cp = { index: 2, ref: "refs/codefactory/checkpoints/s1/2", commit: "def5678" };
+    // Behind: a fast-forward, reset as usual.
+    const behind = { head: "abc1234", changed: true, checkpoint: cp, relation: "behind" as const };
+    expect(roundTrip(result, behind)).toEqual(behind);
+    // Ahead: nothing was touched, and the answer says by how many commits.
+    const ahead = { head: "fff0000", changed: false, relation: "ahead" as const, ahead: 2 };
+    expect(roundTrip(result, ahead)).toEqual(ahead);
+    expect(result.safeParse({ ...ahead, ahead: 0 }).success).toBe(false);
+    // Diverged: the worktree's commit was kept under a ref before the reset.
+    const diverged = {
+      head: "abc1234",
+      changed: true,
+      checkpoint: cp,
+      relation: "diverged" as const,
+      setAside: { ref: "refs/codefactory/set-aside/item-7f3a/1", commit: "fff0000" },
+    };
+    expect(roundTrip(result, diverged)).toEqual(diverged);
+    expect(result.safeParse({ ...diverged, relation: "sideways" }).success).toBe(false);
+    expect(result.safeParse({ ...diverged, setAside: { ref: "", commit: "x" } }).success).toBe(
+      false,
+    );
   });
 });
 
