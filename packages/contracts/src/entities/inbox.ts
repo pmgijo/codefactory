@@ -28,6 +28,11 @@ export const InboxItemKind = z.enum([
    */
   "interview",
   /**
+   * A planned feature's Accept found criteria it couldn't verify (§10.1 Accept, software
+   * factory): a person confirms them or asks for a fix. Resolved once nothing waits on them.
+   */
+  "acceptance",
+  /**
    * Factory merges set aside for a person's quick look (§10.1, `factory-spot-checks.ts`): one item
    * per project ("3 merges to spot-check"), refreshed as merges are sampled and resolved once none
    * is outstanding. Nothing waits on it.
@@ -129,6 +134,7 @@ export const INBOX_ANSWER_KINDS: readonly InboxItemKind[] = [
   "approval",
   "spec_approval",
   "interview",
+  "acceptance",
   "setup_change",
   "conflict",
   "triage",
