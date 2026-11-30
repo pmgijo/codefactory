@@ -78,6 +78,11 @@ export const projects = sqliteTable(
     executionBackend: text("execution_backend", { enum: ["local", "docker"] })
       .notNull()
       .default("local"),
+    /**
+     * Whether CodeFactory reviews sessions' pull requests by itself (`Project.sessionReview`);
+     * null: the mode's default.
+     */
+    sessionReview: integer("session_review", { mode: "boolean" }),
     pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
     /** Manual list position (§13); the migration backfills it from the alphabetical order. */
     sortOrder: integer("sort_order").notNull().default(0),
