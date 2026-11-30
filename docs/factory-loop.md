@@ -66,6 +66,8 @@ While paused, work already in flight keeps moving (builds and reviews finish), b
 
 **Finishing open work (2 of 2 PRs open)** beside the state means the open pull request limit is reached (see [Agent slots and priority](#agent-slots-and-priority)).
 
+Beside the loop, and never in its way: when a project first enters a factory mode, CodeFactory scans its manifests and starts the ground-truth survey (see [Ground truth](software-factory.md#ground-truth-what-codefactory-reads-about-your-codebase)). No pass waits for either.
+
 ## The pipelines
 
 ### Intake and classification
