@@ -41,6 +41,10 @@ describe("failed items with an open PR", () => {
     expect(item(id)).toMatchObject({ stage: "verifying", pr: { number: pr.ref.number } });
     expect(item(id).review).toBeNull();
     await tick();
+    // Cleanup removed the work's worktree while the item was stopped: its builder brings it
+    // back first, and the reviewer starts there once that turn is over.
+    await env.setStatus(item(id).builderSessionId as string, "idle");
+    await tick();
     review(id);
     await tick();
     await tick();

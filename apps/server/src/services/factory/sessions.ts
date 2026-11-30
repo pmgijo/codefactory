@@ -49,6 +49,22 @@ function on(agent: AgentChoice): Pick<StartSessionRequestInit, "provider" | "mod
   return { provider: agent.provider, ...(agent.model ? { model: agent.model } : {}) };
 }
 
+/**
+ * Where a session that joins a piece of work starts (§10.1, One worktree per piece of work): in
+ * the work's worktree on disk (`path`; `baseBranch` is what the work started from), or, when the
+ * work has none, in one this session creates on the pull request's own branch (`create`).
+ */
+export type WorkPlace =
+  | { path: string; baseBranch: string }
+  | { create: { headBranch: string; baseBranch: string } };
+
+function workspaceOf(place: WorkPlace): NonNullable<StartSessionRequest["workspace"]> {
+  if ("path" in place) return { mode: "existing", path: place.path };
+  // The PR's own branch, so whichever agent works here later pushes to the same pull request.
+  const { headBranch } = place.create;
+  return { mode: "worktree", branch: headBranch, baseRef: `origin/${headBranch}`, fetch: true };
+}
+
 /** Statuses of sessions the kill switch stops: working ones, and those between turns. */
 const LIVE_STATUSES = new Set([...ACTIVE_SESSION_STATUSES, "idle", "interrupted"]);
 
@@ -289,43 +305,33 @@ export class FactorySessions {
   }
 
   /**
-   * Start the reviewer: in a new worktree on the PR's head, fetched from origin by CodeFactory
-   * before the session starts, when `pr` is given (a revert PR opened through the API, or an
-   * earlier reviewer's environment in the builder's worktree couldn't verify the change);
-   * otherwise offline in the builder's worktree when there is one.
+   * Start the reviewer in the work's worktree (§10.1, One worktree per piece of work): the one
+   * on disk at `place.path`, offline. When the work has none yet (`place.create`: a revert PR
+   * opened through the API, an author whose session is gone), this session creates it on the
+   * PR's own branch, fetched from origin by CodeFactory before it starts, and the caller records
+   * it as the work's, so every later agent shares it.
    */
   startReviewer(
     item: FactoryItem,
     vision: string,
     reviewer: { provider: string; model: string | null },
     note: string | null,
-    /** The PR's head to review in a fresh worktree; null to use the builder's worktree. */
-    pr: { headBranch: string; baseBranch: string } | null,
+    /** Where it works; null for a review with no pull request to place it by (a new worktree). */
+    place: WorkPlace | null,
     autoMerge: boolean,
     /** A brief of its own instead of the whole review (a conflict resolution's re-check). */
     text?: string,
     /** The project's lessons for the whole review's brief (`lessons.ts`). */
     lessons: BriefLessons = NO_LESSONS,
   ): Promise<StartSessionResponse> {
-    const builder = item.builderSessionId
-      ? this.deps.repo.find(item.builderSessionId)?.session
-      : undefined;
-    // A worktree cleanup removed is no place to review: the PR's head is fetched instead.
-    const worktree = builder && !builder.worktreeRemovedAt ? builder.worktreePath : null;
-    let workspace: StartSessionRequest["workspace"] = { mode: "worktree" };
-    let localBase: string | null = null;
-    if (pr) {
-      workspace = {
-        mode: "worktree",
-        branch: `codefactory/review-${item.pr?.number ?? item.id.slice(0, 8)}-${item.id.slice(0, 4)}`,
-        baseRef: `origin/${pr.headBranch}`,
-        fetch: true,
-      };
-      localBase = `origin/${pr.baseBranch}`;
-    } else if (worktree) {
-      workspace = { mode: "existing", path: worktree };
-      localBase = builder?.baseBranch ?? "main";
-    }
+    const workspace: StartSessionRequest["workspace"] = place
+      ? workspaceOf(place)
+      : { mode: "worktree" };
+    const localBase = !place
+      ? null
+      : "create" in place
+        ? `origin/${place.create.baseBranch}`
+        : place.baseBranch;
     return this.start({
       projectId: item.projectId,
       provider: reviewer.provider,

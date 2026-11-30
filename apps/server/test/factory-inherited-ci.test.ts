@@ -229,6 +229,10 @@ describe("an item failed on main's red CI before the factory waited for main", (
     });
     await tick();
     expect(updated()).toEqual([built.pr.ref.number]);
+    // Cleanup removed the work's worktree while the item was failed: its builder brings it
+    // back first, and the reviewer starts there once that turn is over.
+    await env.setStatus(built.builder, "idle");
+    await tick();
     review(built.id);
     Object.assign(built.pr, { checks: "success", failedChecks: [] });
     await tick();

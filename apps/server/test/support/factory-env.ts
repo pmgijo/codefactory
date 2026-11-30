@@ -315,6 +315,19 @@ export function createFactoryEnv(
     request: async (command: { name: string }) => {
       const scripted = env.runnerAnswers[command.name];
       if (scripted) return scripted(command);
+      // Resetting a work's worktree succeeds unless a test scripts a refusal or a failure.
+      if (command.name === "workspace.reset") {
+        const reset = command as unknown as { ref: string; sessionId: string };
+        return {
+          head: reset.ref,
+          changed: true,
+          checkpoint: {
+            index: 0,
+            ref: `refs/codefactory/checkpoints/${reset.sessionId}/0`,
+            commit: "cp0",
+          },
+        };
+      }
       if (command.name !== "provider.detect") throw new Error(`unexpected ${command.name}`);
       env.detections += 1;
       return {

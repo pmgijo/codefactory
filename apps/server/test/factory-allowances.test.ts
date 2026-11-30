@@ -189,8 +189,12 @@ describe("an automatic merge with an allowance", () => {
   it("goes on the spot-check list when the factory merges it, with spot-checks off", async () => {
     env = createFactoryEnv();
     s.enable("software_factory", { tuning: { maxFixAttempts: 0 } });
-    const { id } = await withFinding(IGNORE);
+    const { id, builder } = await withFinding(IGNORE);
     await allow(id, keyOf(IGNORE));
+    await s.tick();
+    // The item had stopped, so cleanup removed its worktree: the builder brings it back before
+    // a reviewer starts there.
+    await env.setStatus(builder, "idle");
     await s.tick();
     s.review(id);
     await s.tick();
