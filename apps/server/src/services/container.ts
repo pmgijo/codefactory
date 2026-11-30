@@ -35,6 +35,9 @@ import { resolveGateway } from "./gateway";
 import { createGitBroker, type GitBroker } from "./git-broker";
 import { GithubService, type GithubServiceDeps } from "./github/github-service";
 import { projectTrustedAuthors } from "./github/review-trust";
+import { GroundTruthService } from "./ground-truth/ground-truth-service";
+import { GroundTruthStore } from "./ground-truth/store";
+import { GroundTruthSurveys } from "./ground-truth/survey";
 import { ImageService } from "./images/image-service";
 import { InboxService } from "./inbox-service";
 import { RunFailedSettler } from "./inbox-settle";
@@ -215,6 +218,8 @@ export interface AppServices {
   contextDrafts: ContextDrafts;
   /** Site imports: the staged pipeline that writes and checks those drafts (§12.7). */
   contextImports: ContextImportService;
+  groundTruth: GroundTruthService;
+  groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
   worktreeCleanup: WorktreeCleanup;
   /** Denies approvals nobody is there to answer, so unattended work never waits forever. */
@@ -519,8 +524,10 @@ export function createServices(opts: ServicesOptions): AppServices {
     projects,
     library: context,
     checks: (projectId) => contextImports.draftChecks(projectId),
-    onDecided: (projectId, slug, decision) =>
-      contextImports.draftDecided(projectId, slug, decision),
+    onDecided: (projectId, slug, decision) => {
+      contextImports.draftDecided(projectId, slug, decision);
+      groundTruthSurveys.refreshInbox(projectId);
+    },
     log: opts.log,
   });
   const contextImports: ContextImportService = new ContextImportService({
@@ -542,6 +549,31 @@ export function createServices(opts: ServicesOptions): AppServices {
     assertProject: (projectId) => void projects.get(projectId),
     now: opts.factory?.now ?? (() => new Date()),
     options: opts.contextImports,
+    log: opts.log,
+  });
+  const groundTruthStore = new GroundTruthStore(opts.db, opts.store);
+  const groundTruth: GroundTruthService = new GroundTruthService({
+    store: groundTruthStore,
+    projects,
+    events: opts.store,
+    exec,
+    draftSlugs: (projectId) => contextDrafts.list(projectId).drafts.map((d) => d.slug),
+    onEnteredFactory: (projectId) => void groundTruthSurveys.firstTime(projectId),
+    log: opts.log,
+  });
+  const groundTruthSurveys: GroundTruthSurveys = new GroundTruthSurveys({
+    store: groundTruthStore,
+    groundTruth,
+    projects,
+    repo: sessionRepo,
+    sessions,
+    drafts: contextDrafts,
+    inbox,
+    subscribe: (listener) => opts.store.subscribe(listener),
+    providers: () => opts.runner.providers(),
+    configuredProvider: (projectId) =>
+      sessions.configuredProvider("agent", projectDefaultProvider(projects.get(projectId))),
+    providerReady: (providerId) => factory.providerRunnableNow(providerId),
     log: opts.log,
   });
   const services: AppServices = {
@@ -606,6 +638,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     context,
     contextDrafts,
     contextImports,
+    groundTruth,
+    groundTruthSurveys,
     worktreeCleanup,
     unwatchedApprovals,
     generatedImages: new GeneratedImages({

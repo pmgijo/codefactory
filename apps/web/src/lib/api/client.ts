@@ -78,6 +78,7 @@ import type {
   SecretsApi,
   VoiceApi,
 } from "./feature-apis";
+import type { GroundTruthApi } from "./ground-truth-api";
 import type { QueueApi } from "./queue-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
@@ -267,6 +268,8 @@ export interface CodeFactoryClient {
   readonly factory: FactoryApi;
   /** The project's context library: reference documents agents get in briefs (§12.7). */
   readonly context: ContextApi;
+  /** What CodeFactory read about the codebase, its proposed gates and the survey (§12.8). */
+  readonly groundTruth: GroundTruthApi;
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;

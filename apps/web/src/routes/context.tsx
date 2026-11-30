@@ -1,6 +1,6 @@
 import { contextFreshness } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, BookOpen, FlaskConical, Globe, Plus } from "lucide-react";
+import { AlertTriangle, BookOpen, FlaskConical, Globe, Plus, ScanSearch } from "lucide-react";
 import { EmptyState } from "@/components/common/bits";
 import { ContextBriefTester } from "@/components/context/brief-tester";
 import { ContextDocEditor } from "@/components/context/doc-editor";
@@ -140,6 +140,14 @@ export function ContextPage({
             >
               <FlaskConical className="size-3.5" /> Try a brief
             </button>
+            <Link
+              to="/projects/$projectId/ground-truth"
+              params={{ projectId }}
+              className="flex items-center gap-2 border-b border-border px-4 py-2 text-[13px] text-muted-foreground hover:text-foreground"
+              data-testid="context-ground-truth"
+            >
+              <ScanSearch className="size-3.5" /> Ground truth
+            </Link>
             <ContextDraftList
               drafts={drafts}
               selected={reviewing}
