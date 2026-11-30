@@ -42,6 +42,7 @@ import { forkOriginLabel, isHandoff, isReview } from "@/lib/fork-origin";
 import { statusLabel } from "@/lib/format";
 import { useProject, useSession } from "@/lib/queries";
 import { MARKDOWN_HINT, useSessionActions } from "@/lib/session-actions";
+import { useReviewHold } from "@/lib/session-review";
 import { hasRightPanel } from "@/lib/session-workspace";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -116,6 +117,8 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
   const actions = useSessionActions(session);
   // The orchestrator and the PMs start over instead of being archived (§8.1).
   const fresh = useStartFresh(session, running);
+  // A review in the session's own folder holds it: it takes no turn, so it is "Idle" otherwise.
+  const reviewing = useReviewHold(session) !== null;
 
   const title =
     session.role === "orchestrator"
@@ -144,12 +147,15 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
         )}
         <h1 className="min-w-0 truncate text-[14px] font-medium">{title}</h1>
         <span
+          data-testid="session-status"
           className={cn(
             "shrink-0 text-2xs",
             session.status === "waiting" ? "text-status-waiting" : "text-muted-foreground",
           )}
         >
-          {statusLabel[session.status]}
+          {reviewing && !running && session.status === "idle"
+            ? "Review running"
+            : statusLabel[session.status]}
           {session.archivedAt && " · Archived"}
         </span>
       </div>
