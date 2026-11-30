@@ -1,8 +1,17 @@
-import type { Project, ProjectCheck, StartSessionRequest } from "@codefactory/contracts";
+import type {
+  CheckRunData,
+  Project,
+  ProjectCheck,
+  StartSessionRequest,
+} from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { gateRedInboxId, guardDownInboxId } from "../src/services/factory/guard-state";
 import type { RunnerPort } from "../src/services/runner-port";
-import { checksStoppedInboxId } from "../src/services/sessions/checks-stopped";
+import {
+  checksStoppedBody,
+  checksStoppedInboxId,
+  UNGUARDED_NOTE,
+} from "../src/services/sessions/checks-stopped";
 import { CHECKS, type ChecksEnv, createChecksEnv, fail, until, user } from "./support/checks-env";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
@@ -82,6 +91,40 @@ describe("a failing gate of a session a person started", () => {
     const asked = guardCalls.length;
     expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
     expect(guardCalls).toHaveLength(asked);
+  });
+
+  it("closes its inbox item once a later reading, on a newer head, finds the gate green", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))?.status).toBe("open");
+    // Same head again: still red there, and still the one item.
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))?.status).toBe("open");
+    // The default branch is fixed: a new head, and the next failing gate of any session reads it.
+    env.gh.main.sha = "fixed-head";
+    guardWorks(0);
+    expect(await baseline()).toEqual({ onBase: [], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))).toMatchObject({
+      status: "resolved",
+      resolution: { reason: "The gates read there pass" },
+    });
+    // Red again on a later head: the item opens again.
+    env.gh.main.sha = "broken-again";
+    guardWorks(1);
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))?.status).toBe("open");
+  });
+
+  it("stays closed when a person dismissed it and the branch is red on a later head", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    await baseline();
+    await env.inbox.resolve(gateRedInboxId(env.project.id), { status: "dismissed" });
+    env.gh.main.sha = "newer-head";
+    guardWorks(0);
+    expect(await baseline()).toEqual({ onBase: [], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))?.status).toBe("dismissed");
   });
 
   it("is the session's own when it passes on the default branch", async () => {
@@ -169,15 +212,18 @@ describe("where the guard doesn't reach", () => {
   it.each([
     ["a project whose sessions run in Docker", { execution: { backend: "docker" } }],
     ["a project that isn't on GitHub", { kind: "local" }],
-  ] as const)("reads nothing for %s", async (_what, patch) => {
-    env = createFactoryEnv();
-    guardWorks(1);
-    env.updateProject(patch as unknown as Partial<Project>);
-    expect(await baseline()).toBeNull();
-    expect(guardCalls).toEqual([]);
-    expect(inbox(gateRedInboxId(env.project.id))).toBeUndefined();
-    expect(inbox(guardDownInboxId(env.project.id))).toBeUndefined();
-  });
+  ] as const)(
+    "reads nothing for %s, and notes that it couldn't be checked",
+    async (_what, patch) => {
+      env = createFactoryEnv();
+      guardWorks(1);
+      env.updateProject(patch as unknown as Partial<Project>);
+      expect(await baseline()).toEqual({ onBase: [], unguarded: true });
+      expect(guardCalls).toEqual([]);
+      expect(inbox(gateRedInboxId(env.project.id))).toBeUndefined();
+      expect(inbox(guardDownInboxId(env.project.id))).toBeUndefined();
+    },
+  );
 
   it("reads nothing for a session on a runner other than the home runner", async () => {
     env = createFactoryEnv();
@@ -188,7 +234,10 @@ describe("where the guard doesn't reach", () => {
       id === session.id
         ? ({ ...home(id), remote: () => ({ backend: "docker" }) } as RunnerPort)
         : home(id);
-    expect(await env.factory.gateBaseline(session, [LINT])).toBeNull();
+    expect(await env.factory.gateBaseline(session, [LINT])).toEqual({
+      onBase: [],
+      unguarded: true,
+    });
     expect(guardCalls).toEqual([]);
   });
 
@@ -198,5 +247,21 @@ describe("where the guard doesn't reach", () => {
     const session = { ...(await personSession()), role: "pm" as const };
     expect(await env.factory.gateBaseline(session, [LINT])).toBeNull();
     expect(guardCalls).toEqual([]);
+  });
+});
+
+describe("the stop item when the default branch couldn't be checked", () => {
+  const data = {
+    round: 3,
+    maxRounds: 3,
+    outcome: "cap_reached",
+    checks: [{ command: "pnpm lint", name: "Lint", status: "failed", exitCode: 1 }],
+  } as unknown as CheckRunData;
+
+  it("says so, and says nothing when it could be", () => {
+    expect(checksStoppedBody(data, true)).toContain(UNGUARDED_NOTE);
+    expect(checksStoppedBody(data, true)).toContain("may fail on the default branch too");
+    expect(checksStoppedBody(data)).not.toContain(UNGUARDED_NOTE);
+    expect(checksStoppedBody(data, false)).not.toContain("couldn't be checked");
   });
 });

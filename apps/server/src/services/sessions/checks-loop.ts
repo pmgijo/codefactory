@@ -347,7 +347,9 @@ export class ChecksLoop {
     // A round that changed nothing ran no checks: the item quotes the run that last failed.
     const data = run.data.unchanged ? this.lastFailed(sessionId, run) : run.data;
     try {
-      raiseChecksStopped(this.deps.inbox, session, data);
+      // `finish` noted on the session whether the default branch could be read for this run.
+      const unguarded = session.checks?.lastRun?.unguarded === true;
+      raiseChecksStopped(this.deps.inbox, session, data, undefined, unguarded);
     } catch (error) {
       this.deps.log?.(`checks for ${sessionId}: inbox: ${errorMessage(error)}`);
     }

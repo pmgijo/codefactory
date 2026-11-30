@@ -39,7 +39,7 @@ function ending(c: CheckResult): string {
  * What the item says: each of the session's own failing checks, how it ended and the end of its
  * output. Checks that fail on the default branch too are named apart: they aren't the session's.
  */
-export function checksStoppedBody(data: CheckRunData): string {
+export function checksStoppedBody(data: CheckRunData, unguarded = false): string {
   const own = failingChecks(data).filter((c) => !c.onBase);
   const inherited = failingChecks(data).filter((c) => c.onBase);
   if (own.length === 0 && inherited.length > 0) return onBaseOnlyBody(inherited);
@@ -67,8 +67,17 @@ export function checksStoppedBody(data: CheckRunData): string {
       `Also failing, on the default branch too (not this session's): ${inherited.map(named).join(", ")}.`,
     );
   }
+  if (unguarded) lines.push("", UNGUARDED_NOTE);
   return lines.join("\n");
 }
+
+/**
+ * Said when the default branch couldn't be checked for this session (a project that isn't on
+ * GitHub, in Docker or on another runner, or a branch that couldn't be read): a check that fails
+ * here may fail there too, so it may not be the session's own.
+ */
+export const UNGUARDED_NOTE =
+  "The default branch couldn't be checked for this session, so a failing check may not be its own: it may fail on the default branch too. Run it there before sending the session back to fix it.";
 
 /**
  * What the item says when every failing check fails on the default branch too: the session
@@ -109,6 +118,8 @@ export function raiseChecksStopped(
   session: Session,
   data: CheckRunData,
   now = new Date(),
+  /** The default branch couldn't be checked (`LastCheckRun.unguarded`). */
+  unguarded = false,
 ): void {
   if (isFactorySession(session)) return;
   // Nothing failing: there is nothing to say. When every failing check fails on the default
@@ -123,7 +134,7 @@ export function raiseChecksStopped(
     priority: "normal",
     notify: "failure",
     title: checksStoppedTitle(session, data),
-    body: checksStoppedBody(data),
+    body: checksStoppedBody(data, unguarded),
     projectId: session.projectId,
     sessionId: session.id,
     threadId: null,

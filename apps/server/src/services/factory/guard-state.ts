@@ -113,8 +113,12 @@ async function sessionBaseline(
 ): Promise<GateBaseline | null> {
   if (!session.projectId || session.role !== "agent") return null;
   const project = ctx.projects.get(session.projectId);
-  if (project.kind !== "github" || project.execution?.backend === "docker") return null;
-  if (isRemoteRunner(ctx.runnerOf(session.id))) return null;
+  // Where the guard doesn't reach, nothing is read, no item is raised, and the failure is the
+  // session's own as before: but the run says the default branch couldn't be checked, so the
+  // item of a session that stops on it can say so (`checks-stopped.ts`).
+  const unreached = { onBase: [], unguarded: true };
+  if (project.kind !== "github" || project.execution?.backend === "docker") return unreached;
+  if (isRemoteRunner(ctx.runnerOf(session.id))) return unreached;
   return gatesOnBase(ctx, project, failing);
 }
 
