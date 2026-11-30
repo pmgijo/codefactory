@@ -51,6 +51,7 @@ import { httpAutomationsApi } from "./automations-api";
 import type { CodeFactoryClient, SendMode } from "./client";
 import { httpContextApi } from "./context-api";
 import { httpFactoryApi } from "./factory-api";
+import { httpGroundTruthApi } from "./ground-truth-api";
 import { createFetcher } from "./http";
 import {
   httpAgentConfigApi,
@@ -201,6 +202,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     automations: httpAutomationsApi(http),
     factory: httpFactoryApi(http),
     context: httpContextApi(http),
+    groundTruth: httpGroundTruthApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
     secrets: httpSecretsApi(http),
