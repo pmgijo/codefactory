@@ -76,7 +76,7 @@ While paused, work already in flight keeps moving (builds and reviews finish), b
 
 ### Reproduce or analyze, then implement
 
-Each item gets its own agent session in its own worktree.
+Each item gets its own agent session in its own worktree. Every later agent on the same work (its reviewers, an integrator that takes its pull request over) works in that one worktree; none gets a second.
 
 - **Bug.** The agent writes a failing test (or a probe) that shows the bug. If it can't, the work stops and the issue asks for what's missing. Otherwise the same agent makes the test pass and keeps it as a regression test.
 - **Feature.** The agent checks whether it already works and fits the vision, then posts a spec with acceptance criteria on the issue. A request that already works, is unclear or is out of scope stops with a comment. Otherwise the same agent builds it to the spec.
@@ -94,10 +94,21 @@ If the project lists `checks` in `.codefactory/project.json`, the builder's **tu
 - **A gate already failing on the default branch isn't the builder's to fix.** CodeFactory checks a failing gate on the default branch too. It uses the CI check the gate names with `ciCheck` when that has a result there. Otherwise it runs the gate in a worktree of its own: one per project, kept at the default branch's head, never your checkout. A gate that fails there is left out of what the builder is sent and fails no work. One inbox item names it.
 - **When the default branch can't be checked** (the project's setup fails there, changed setup commands wait for your review, the runner is away, or the project runs in Docker sandboxes), the inbox says why, and failures go to builders as usual. Work that then stops on its gates stops as a failure outside its code and waits. After **two** such stops in a row no new build starts, so nothing burns tokens on a failure nobody could attribute. Builds start again when the check works, or when you dismiss that inbox item. CodeFactory tries the check again by itself when the default branch has a new commit, or after a setup failure, waiting 5, then 15, then 60 minutes between tries.
 
+### Gates on the pull request
+
+A check with `"stage": "pr"` in `.codefactory/project.json` is a **pull request gate**. It runs once for each head the builder pushes, before the review, in the work's own worktree. See [the reference](reference.md) for how a check becomes a gate.
+
+- **Before the review, not beside it.** A reviewer never reads a tree a test run is writing to. A head whose gates fail goes back to its builder as a revise round, without a review.
+- **The Gates merge check** passes when every pull request gate passed on the head. A gate that is red on the default branch too fails nothing here, as with turn gates. A project with no pull request gates skips the check.
+- **Test results.** In a project with a `tests` gate at the `pr` stage, that gate is the evidence: the `## Test results` heading no longer counts, and the check says so while it waits.
+- **Diff rules.** CodeFactory also reads the lines the pull request adds, for shortcuts that make a gate pass: a new lint or type-check suppression, a skipped or focused test or a deleted test file, a changed lint, TypeScript or test-runner config, and a "not implemented" placeholder outside tests. A finding fails the **Diff rules** check and goes back to the builder. Only you can allow one (see [Allowing a finding](software-factory.md#allowing-a-finding)).
+- **Carried over.** When the merge queue brings a pull request up to date with the default branch (update-branch, no agent), the gate results of the head before it hold for the new head. CI covers the new head.
+- **Reverts.** A revert that is exactly the reverse of its merge skips both: it restores code that was checked before. Any other revert runs the gates, and has its lines read against the exact reverse, so only what was added beyond it counts.
+
 ### Review
 
 - **The independent reviewer** is a separate agent session, on a different provider from the builder when one is available (see [Reviewers and providers](#reviewers-and-providers)). It checks the pull request against the issue, the spec and the vision. A docs change that touches only documentation (prose and images) skips it; one that also touches config, manifests, lock files, workflows, tests or code does not.
-- **The merge checks** run beside it: protected areas, size, CI, review, tests, test results, security and screenshots. CI on the pull request is the authority for the full test suite.
+- **The merge checks** run beside it: protected areas, size, CI, gates, diff rules, review, tests, test results, security and screenshots. CI on the pull request is the authority for the full test suite.
 - **Revise rounds.** A review that asks for changes, or a failed check, sends the work back to the same builder to fix in the same branch: up to **2 revise rounds**. After that the item stops (see [When things go wrong](#when-things-go-wrong)).
 - **Lessons.** With its verdict, a reviewer can record up to three general rules for the repository (a convention, a recurring mistake, a test to run or avoid). New builders and reviewers get the 20 most recent in their briefs, so a finding that keeps coming back stops costing a revise round. The panel lists them under **Lessons**, where **Forget** removes one for good. Only reviews of trusted work that nobody outside the trusted set commented on teach the factory, each new lesson is listed in the daily digest and waits a day before it goes into briefs, and **Learn from reviews** in the settings turns it off (see [Lessons](software-factory.md#lessons-the-factory-learns-from-its-reviews)).
 - **An approval covers one head commit.** The reviewer approves the commit it was asked to review, and only that commit merges on the approval. If new commits land on the pull request after it (from the builder, a conflict resolution or anyone else), the review check goes back to waiting and the reviewer reviews only what changed since the approved commit. The item says why: "New commits since the approval (abc1234 → def5678): re-review running". Merging the default branch in, or a rebase that brings only its commits in, leaves the pull request's own changes as they were, so the approval stands.
@@ -225,7 +236,7 @@ With no provider available at all, the review waits, and the item says until whe
 
 - **After 2 revise rounds** the item stops with its pull request still open, and counts toward the [pause](#what-the-header-says).
 - **Too large** is different: a revise round can't shrink work without cutting scope, so it skips revise rounds and doesn't count toward the pause. The project manager (PM) splits it into smaller issues, or allows it when it can't be split.
-- **A reviewer whose checkout can't run the tests** says so instead of blaming the code. It gets the CI result and reviews again; if it happens a second time, a fresh reviewer takes over in a clean worktree.
+- **A reviewer whose checkout can't run the tests** says so instead of blaming the code. It gets the CI result and reviews again; if it happens a second time, the work's worktree is reset to the pull request's head (a checkpoint is taken first, and dependencies and build caches are kept) and a fresh reviewer takes over there. If that reviewer's checkout can't run them either, the item stops for you.
 
 ### Automatic re-review and Retry
 
@@ -335,12 +346,13 @@ The limits that shape the loop:
 ## Glossary
 
 - **Item.** One piece of work: an issue on its way through a pipeline, with its pull request, checks and sessions.
-- **Step.** Where an item is in its pipeline: Identify type, Reproduce, Analyze, Implement, Review, Merge.
+- **Step.** Where an item is in its pipeline: Identify type, Reproduce, Analyze, Implement, Gates, Review, Merge. The Board and the diagram show an item whose gates run or failed at Review; its gate rail shows it at Gates.
 - **Pass.** One run of the loop, every 30 seconds.
 - **Area reviewer** (a **lens** in the code). A long-lived agent that reviews one area of the app for the scout.
 - **Scout round.** One pass of the scout: plan, review, file issues.
 - **Revise round.** The builder fixing what the reviewer or a failed check asked for, on the same branch.
-- **Merge check.** One of the checks a pull request must pass before it merges: protected areas, size, CI, review, tests, test results, security, screenshots.
+- **Merge check.** One of the checks a pull request must pass before it merges: protected areas, size, CI, gates, diff rules, review, tests, test results, security, screenshots.
+- **Pull request gate.** A project check with `"stage": "pr"`, run once per pushed head before the review.
 - **Merge queue.** Pull requests that passed every check, merged in order, seconds apart.
 - **Escalated.** Touches a protected area, so only you merge it.
 - **Stopped.** Work that ended without merging: not reproduced, declined, out of revise rounds or dismissed. Retry runs it again.
