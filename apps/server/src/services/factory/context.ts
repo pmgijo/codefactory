@@ -6,6 +6,7 @@ import type {
   GitHubIssueRef,
   GitHubPrRef,
   InboxItem,
+  ModelPrice,
   ParsedVision,
   Project,
 } from "@codefactory/contracts";
@@ -47,6 +48,8 @@ export interface FactoryContext {
     turnsOf?(sessionIds: ReadonlySet<string>): LedgerTurn[];
     /** How each provider is paid for, for "API-equivalent" costs (§12.6). */
     providerBilling?(): Promise<Record<string, BillingMode>>;
+    /** The usage settings, for the user's price overrides (a switched turn's input cost). */
+    settings?(): { prices: ModelPrice[] };
   };
   inbox: InboxService;
   /** Record an orchestration notice (wakes its target unless `wake` is false). */

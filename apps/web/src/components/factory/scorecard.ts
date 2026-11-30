@@ -28,22 +28,22 @@ export function rowLabel(row: FactoryScorecardRow, view: ScorecardView, names: P
 }
 
 /** Share of the finished work that merged ("75%"); "—" with none. */
-export function mergeRate(row: FactoryScorecardRow): string {
+export function mergeRate(row: Pick<FactoryScorecardRow, "finished" | "merged">): string {
   return percent(row.finished > 0 ? row.merged / row.finished : null);
 }
 
 /** Share of the merges that needed no revise round ("67%"); "—" without a merge. */
-export function firstPassRate(row: FactoryScorecardRow): string {
+export function firstPassRate(row: Pick<FactoryScorecardRow, "merged" | "firstPass">): string {
   return percent(row.merged > 0 ? row.firstPass / row.merged : null);
 }
 
 /** Revise rounds per finished item ("0.8"); "—" with none. */
-export function reviseAverage(row: FactoryScorecardRow): string {
+export function reviseAverage(row: Pick<FactoryScorecardRow, "finished" | "reviseRounds">): string {
   return row.finished > 0 ? (row.reviseRounds / row.finished).toFixed(1) : "—";
 }
 
 /** Median time from intake to merge ("3h 10m"); "—" without a merge. */
-export function medianMerge(row: FactoryScorecardRow): string {
+export function medianMerge(row: Pick<FactoryScorecardRow, "medianMergeMs">): string {
   return row.medianMergeMs === null ? "—" : shortDuration(row.medianMergeMs);
 }
 

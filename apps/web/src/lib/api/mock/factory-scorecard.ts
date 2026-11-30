@@ -4,6 +4,7 @@ import type {
   ScorecardAgent,
   ScorecardDays,
 } from "@codefactory/contracts";
+import { demoTierScorecard } from "./factory-scorecard-tiers";
 
 /**
  * The mock client's factory scorecard (§10.1): a plausible month of work for a factory project,
@@ -137,5 +138,6 @@ export function demoScorecard(
     builders: sumBy(pairs, (r) => ({ builder: r.builder, reviewer: null })),
     reviewers: sumBy(pairs, (r) => ({ builder: null, reviewer: r.reviewer })),
     pairs,
+    ...demoTierScorecard(days, factory),
   };
 }

@@ -29,12 +29,21 @@ import {
   spotChecks,
   spotChecksTitle,
 } from "./scorecard";
+import { TierScorecard } from "./scorecard-tier-tables";
 
-const VIEWS: Array<{ id: ScorecardView; label: string }> = [
+/** The card's lists: by builder, reviewer or pair, or by tier and step (§15.4). */
+type CardView = ScorecardView | "tiers" | "steps";
+
+const VIEWS: Array<{ id: CardView; label: string }> = [
   { id: "builders", label: "Builder" },
   { id: "reviewers", label: "Reviewer" },
   { id: "pairs", label: "Pair" },
+  { id: "tiers", label: "Tier" },
+  { id: "steps", label: "Step" },
 ];
+
+const isAgentView = (v: CardView): v is ScorecardView =>
+  v === "builders" || v === "reviewers" || v === "pairs";
 
 const WINDOWS: Array<{ id: `${ScorecardDays}`; label: string }> = [
   { id: "7", label: "7 days" },
@@ -70,13 +79,13 @@ const COLUMNS: Array<{ label: string; title: string }> = [
  */
 export function ScorecardCard({ projectId }: { projectId: string }) {
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<ScorecardView>("builders");
+  const [view, setView] = useState<CardView>("builders");
   const [days, setDays] = useState<ScorecardDays>(30);
   const { data, error } = useFactoryScorecard(projectId, days, open);
   const providers = useSnapshotData((s) => s.runner.providers, []);
   const names: ProviderNames = (id) =>
     providers.find((p) => p.id === id)?.displayName ?? PROVIDER_NAMES[id] ?? id;
-  const rows = data?.[view] ?? [];
+  const rows = data && isAgentView(view) ? data[view] : [];
 
   return (
     <details
@@ -88,7 +97,7 @@ export function ScorecardCard({ projectId }: { projectId: string }) {
         <BarChart3 className="size-3.5" aria-hidden />
         Scorecard
         <span className="min-w-0 truncate font-normal text-muted-foreground/80">
-          · first-pass merges, revise rounds, reverts and cost by builder and reviewer
+          · first-pass merges, revise rounds, reverts and cost by builder, reviewer, tier and step
         </span>
       </summary>
       {open && (
@@ -108,6 +117,8 @@ export function ScorecardCard({ projectId }: { projectId: string }) {
             </p>
           ) : !data || data.days !== days ? (
             <Skeleton className="h-24 w-full rounded-md" />
+          ) : !isAgentView(view) ? (
+            <TierScorecard data={data} view={view} />
           ) : rows.length === 0 ? (
             <p className="py-4 text-center text-3xs text-muted-foreground/70">
               No finished factory work in the last {days} days.
@@ -116,8 +127,11 @@ export function ScorecardCard({ projectId }: { projectId: string }) {
             <ScorecardTable rows={rows} view={view} names={names} />
           )}
           <p className="px-1 text-3xs text-muted-foreground/80">
-            Each item counts for the builder and reviewer of its last attempt. Infrastructure
-            failures, rejected and escalated work and the factory's own reverts don't count.
+            {isAgentView(view)
+              ? "Each item counts for the builder and reviewer of its last attempt."
+              : "Read from the tier each turn recorded. Each turn's cost counts under its own tier; an item counts under the tier and step of its last implementation turn."}{" "}
+            Infrastructure failures, rejected and escalated work and the factory's own reverts don't
+            count.
           </p>
         </div>
       )}
