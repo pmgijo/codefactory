@@ -79,7 +79,7 @@ function Body({ projectId, card }: { projectId: string; card: ViewCard }) {
       )}
       <section>
         <SectionLabel className="mb-1.5">Steps</SectionLabel>
-        <ItemGateRail item={item} projectId={projectId} layout="column" />
+        <ItemGateRail item={item} rail={data.rail} projectId={projectId} layout="column" />
       </section>
       <section className="space-y-2 rounded-xl border border-border bg-card p-3">
         <Fact label="Issue">

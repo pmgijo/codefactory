@@ -18,6 +18,7 @@ import {
 } from "@codefactory/contracts";
 import type { FactoryApi } from "../factory-api";
 import { demoHeldFollowUps, withoutHeld } from "./factory-follow-ups";
+import { mockGates } from "./factory-gates";
 import { demoScorecard } from "./factory-scorecard";
 import {
   assertSpecVersion,
@@ -186,6 +187,8 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
   const filedFollowUps = new Map<string, GitHubIssueRef>();
   /** Held follow-ups dismissed from the scout's list, by `<itemId>:<index>`. */
   const dismissedFollowUps = new Set<string>();
+  /** The demo item's gate results and findings, and the allowances recorded here. */
+  const gates = mockGates();
   /** Issues filed from spot-checks so far (their numbers). */
   /**
    * `?crowd=N` in the mock UI's URL adds N more builders, for measuring Floor mode with a busy
@@ -365,7 +368,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
               : {}),
           }))
         : [],
-      checks: s.mergeChecks.find((c) => c.itemId === itemId)?.checks ?? [],
+      checks: gates.checks(itemId, s.mergeChecks.find((c) => c.itemId === itemId)?.checks ?? []),
       attempts: w.attempts,
       failureKind: w.failureKind,
       stop: null,
@@ -376,9 +379,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       triageRequestedAt: null,
       nudges: {},
       largeChange: null,
-      gates: [],
-      diffRules: null,
-      allowances: [],
+      ...gates.fields(itemId),
       worktree: null,
       sessionsArchivedAt: null,
       earlierSessionIds: [],
@@ -595,6 +596,11 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
           },
         });
       }
+      return delay(item(id, itemId));
+    },
+    async allowFinding(id, itemId, req) {
+      find(id, itemId);
+      gates.allow(itemId, req);
       return delay(item(id, itemId));
     },
     forgetLesson: async (id, lessonId) => {
