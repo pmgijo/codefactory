@@ -13,6 +13,7 @@ What the Automated Workflow and the dark factory do between the events you see: 
  ┌──────────────────────────────────────────┐
  │ Bug: Reproduce ► Create fix              │
  │ Feature: Analyze ► Clarify ► Implement   │
+ │   or: ► Plan ► Part 1 ► … ► Accept       │
  │ Docs: Implement docs change              │
  └──────────────────────────────────────────┘
    │  opens a pull request
@@ -79,7 +80,7 @@ While paused, work already in flight keeps moving (builds and reviews finish), b
 Each item gets its own agent session in its own worktree. Every later agent on the same work (its reviewers, an integrator that takes its pull request over) works in that one worktree; none gets a second.
 
 - **Bug.** The agent writes a failing test (or a probe) that shows the bug. If it can't, the work stops and the issue asks for what's missing. Otherwise the same agent makes the test pass and keeps it as a regression test.
-- **Feature.** The agent checks whether it already works and fits the vision, then posts a spec with acceptance criteria on the issue, with its [interview](software-factory.md#clarify-features-ask-before-building): a checklist and its questions, each with a suggested answer and its source. A request that already works or is out of scope stops with a comment. A blocking question holds the item at **Clarify** until it is answered on the form or in a trusted reply on the issue, or until the wait runs out and the suggestions become assumptions; a request too unclear to specify waits for its answers and is analyzed again. Then the same agent builds it to the spec and the answers. A feature marked mechanical skips the interview.
+- **Feature.** The agent checks whether it already works and fits the vision, then posts a spec with acceptance criteria on the issue, with its [interview](software-factory.md#clarify-features-ask-before-building): a checklist and its questions, each with a suggested answer and its source. A request that already works or is out of scope stops with a comment. A blocking question holds the item at **Clarify** until it is answered on the form or in a trusted reply on the issue, or until the wait runs out and the suggestions become assumptions; a request too unclear to specify waits for its answers and is analyzed again. Then the same agent builds it to the spec and the answers. A feature marked mechanical skips the interview. A feature too large for one go is [planned](software-factory.md#planned-features-large-work-in-checked-parts): the agent proposes 2 to 8 parts, each part is built, gated and reviewed before the next on one draft pull request, and after the last the reviewer accepts the whole change against every criterion before it merges.
 - **Docs.** The agent makes the change straight away.
 
 Every pull request carries its test results, and screenshots when UI files changed.
@@ -277,7 +278,8 @@ The **Needs you** lane in the Factory view, and the header's **need you** count,
 - **Retry or dismiss: stopped without a pull request**: work that stopped in the last day without one.
 - **Answer the agent's question**: an agent asked you something or wants an approval.
 - **Answer N questions**: a feature's interview has a blocking question open. **Answer** opens the form; while it waits it holds no agent and no room under **PRs open at most**, and after the wait set for the project the open questions become assumptions.
-- **Approve the spec**: with [Approve specs before building](software-factory.md#approve-specs-before-building) on, a feature's spec waits for you after Analyze. Approve it and the agent builds it, or ask for changes and it revises the spec. While it waits it holds no agent and no room under **PRs open at most**.
+- **Confirm N criteria**: a planned feature's Accept couldn't verify some criteria. Confirm them on the item page, or ask for a fix part.
+- **Approve the spec** (or **Approve the plan (N parts)**): with [Approve specs before building](software-factory.md#approve-specs-before-building) on, a feature's spec waits for you after Analyze. Approve it and the agent builds it, or ask for changes and it revises the spec. While it waits it holds no agent and no room under **PRs open at most**.
 
 Your **inbox** also gets: specs to approve, pull requests ready for you, escalations, a paused loop (except for the budget), a regression (and a revert that can't merge), and work that's **stuck**: still conflicting after its one rebuild, refused by GitHub three times, waiting on CI that can never run (GitHub Actions off, or no workflow), or at its **per-item spend cap**.
 
@@ -348,7 +350,7 @@ The limits that shape the loop:
 ## Glossary
 
 - **Item.** One piece of work: an issue on its way through a pipeline, with its pull request, checks and sessions.
-- **Step.** Where an item is in its pipeline: Identify type, Reproduce, Analyze, Clarify, Implement, Gates, Review, Merge. The Board and the diagram show an item whose gates run or failed at Review; its gate rail shows it at Gates.
+- **Step.** Where an item is in its pipeline: Identify type, Reproduce, Analyze, Clarify, Plan, Implement, Gates, Review, Accept, Merge. The Board and the diagram show an item whose gates run or failed at Review; its gate rail shows it at Gates.
 - **Pass.** One run of the loop, every 30 seconds.
 - **Area reviewer** (a **lens** in the code). A long-lived agent that reviews one area of the app for the scout.
 - **Scout round.** One pass of the scout: plan, review, file issues.
