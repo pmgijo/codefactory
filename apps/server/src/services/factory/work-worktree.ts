@@ -1,6 +1,4 @@
 import type { FactoryItem, FactoryLoop, Project, Session } from "@codefactory/contracts";
-import { errorMessage } from "../errors";
-import { runnerErrorCode } from "../runner-port";
 import { letGoReviewer } from "./cleanup";
 import { baseBranchOf, type FactoryContext } from "./context";
 import type { FactoryPr } from "./github-port";
@@ -8,8 +6,8 @@ import { markStuck } from "./outcomes";
 import { recheckOf, withoutRecheckRequest } from "./recheck";
 import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
-import { recordSetAside } from "./set-aside";
 import { FOLDER_WAIT_MS, folderNeverCame, folderPending } from "./worktree-owner";
+import { resetFailed, resetToHead } from "./worktree-reset";
 
 /**
  * One worktree per piece of work (§10.1). Every agent on the same work uses that work's one
@@ -17,9 +15,6 @@ import { FOLDER_WAIT_MS, folderNeverCame, folderPending } from "./worktree-owner
  * where it is, and resets it in place when a review must start from a clean tree, instead of
  * making a second worktree beside it.
  */
-
-/** How long the runner gets to reset a worktree (a fetch, a checkpoint and a checkout). */
-const RESET_MS = 15 * 60_000;
 
 /** The work's worktree on disk, and the session a checkpoint of it is kept under. */
 export interface WorkWorktree {
@@ -196,27 +191,25 @@ export async function takeOverWorktree(
     );
     ctx.log?.(`factory: ${item.id}: reviewer ${reviewer.id} stopped, superseded by an integrator`);
   }
-  try {
-    await ctx.runnerOf(found.owner.id).request(
-      {
-        name: "workspace.reset",
-        cwd: found.path,
-        sessionId: found.owner.id,
-        ref: pr.headSha ?? `origin/${pr.headBranch}`,
-        fetch: true,
-        branch: pr.headBranch,
-        whenNeeded: true,
-      },
-      RESET_MS,
-    );
-  } catch (error) {
-    const code = runnerErrorCode(error);
-    if (code === "turn_running" || code === "check_running") {
-      return { waiting: "waiting for its worktree to be free" };
-    }
-    return { stopped: resetFailed(ctx, loop, item, error, "an agent to take it over") };
-  }
+  // Commits there that were never pushed are not reset over: the work's agent, when it still
+  // has one, is asked to push them; with none, the item stops for a person.
+  const res = await resetToHead(ctx, project, loop, item, pr, {
+    place: found,
+    agent: agentOf(ctx, item),
+    why: "takeover",
+    what: "an agent to take it over",
+    onBranch: true,
+    whenNeeded: true,
+  });
+  if (res.kind === "stopped") return { stopped: res.loop };
+  if (res.kind === "busy") return { waiting: "waiting for its worktree to be free" };
+  if (res.kind === "ahead") return { waiting: res.note };
   return { place: workPlace(ctx, project, item, pr) };
+}
+
+/** The work's agent on record, if its session still exists. */
+function agentOf(ctx: FactoryContext, item: FactoryItem): Session | undefined {
+  return item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
 }
 
 /**
@@ -249,28 +242,19 @@ export async function bringToHeadForGates(
   if (ctx.repo.inFolder(place.path).some((s) => s.projectId === project.id && isBusy(s))) {
     return null;
   }
-  let at: string;
-  try {
-    const reset = await ctx.runnerOf(place.owner.id).request(
-      {
-        name: "workspace.reset",
-        cwd: place.path,
-        sessionId: place.owner.id,
-        ref: head,
-        fetch: true,
-        branch: pr.headBranch,
-        whenNeeded: true,
-      },
-      RESET_MS,
-    );
-    at = reset.head;
-    recordSetAside(ctx, item, reset, "gates");
-  } catch (error) {
-    const code = runnerErrorCode(error);
-    // Someone took a turn or started a check in it since: tried again on the next pass.
-    if (code === "turn_running" || code === "check_running") return null;
-    return resetFailed(ctx, loop, item, error, "its pull request gates");
-  }
+  const res = await resetToHead(ctx, project, loop, item, pr, {
+    place,
+    agent,
+    why: "gates",
+    what: "its pull request gates",
+    onBranch: true,
+    whenNeeded: true,
+  });
+  if (res.kind === "stopped") return res.loop;
+  // Someone took a turn or started a check in it since: tried again on the next pass. Commits
+  // there that were never pushed: its agent was asked to push, and the gates wait for that head.
+  if (res.kind !== "done") return null;
+  const at = res.head;
   if (at !== head) {
     const error = new Error(`it is at ${at.slice(0, 7)} after the reset, not ${head.slice(0, 7)}`);
     return resetFailed(ctx, loop, item, error, "its pull request gates");
@@ -278,27 +262,6 @@ export async function bringToHeadForGates(
   ctx.gateRuns.markBrought(item.id, head);
   ctx.log?.(`factory: ${item.id}: worktree brought to ${head.slice(0, 7)} for its gates`);
   return null;
-}
-
-/** The runner refused to reset the work's worktree, or the reset failed: a person looks. */
-function resetFailed(
-  ctx: FactoryContext,
-  loop: FactoryLoop,
-  item: FactoryItem,
-  error: unknown,
-  what: string,
-): FactoryLoop {
-  const why =
-    runnerErrorCode(error) === "bad_request"
-      ? "the runner is from an earlier version and can't reset a worktree (restart CodeFactory's runner)"
-      : errorMessage(error);
-  return markStuck(
-    ctx,
-    loop,
-    item,
-    `The work's worktree couldn't be reset for ${what}: ${why}`,
-    "Fix the cause and retry the item. CodeFactory makes no second worktree for the same work.",
-  );
 }
 
 /**
@@ -375,25 +338,18 @@ export async function resetForReview(
       ctx.store.updateItem(item.id, (i) => ({ ...i, note }), { touch: false });
     return loop;
   }
-  try {
-    const reset = await ctx.runnerOf(place.owner.id).request(
-      {
-        name: "workspace.reset",
-        cwd: place.path,
-        sessionId: place.owner.id,
-        ref: pr.headSha ?? `origin/${pr.headBranch}`,
-        fetch: true,
-        ...(due ? {} : { whenNeeded: true }),
-      },
-      RESET_MS,
-    );
-    // Where the files that were there went: the work's agent is told in its next brief.
-    recordSetAside(ctx, item, reset, "review");
-  } catch (error) {
-    const code = runnerErrorCode(error);
-    // Someone took a turn or started a check in it since: not a failure, tried on the next pass.
-    if (code === "turn_running" || code === "check_running") return loop;
-    return resetFailed(ctx, loop, item, error, "a clean review");
-  }
+  // Where the files that were there went is recorded: the work's agent is told in its next
+  // brief. Commits there that were never pushed are not reset over: its agent is asked to push
+  // them, and the review waits for the head that push makes.
+  const res = await resetToHead(ctx, project, loop, item, pr, {
+    place,
+    agent: builder,
+    why: "review",
+    what: "a clean review",
+    whenNeeded: !due,
+  });
+  if (res.kind === "stopped") return res.loop;
+  // Someone took a turn or started a check in it since: not a failure, tried on the next pass.
+  if (res.kind !== "done") return loop;
   return done();
 }

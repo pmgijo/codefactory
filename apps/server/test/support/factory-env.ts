@@ -112,6 +112,11 @@ export interface FactoryEnv {
    * `workspace.guard` and `check.run`). Unscripted commands other than provider detection throw.
    */
   runnerAnswers: Record<string, (command: { name: string }) => unknown>;
+  /**
+   * The runner is one from before `workspace.reset` could be asked to lose no commit: its
+   * answers say nothing of how the worktree stood (no `relation`). Off by default.
+   */
+  oldRunner?: boolean;
   now: () => Date;
   /** Set a session's status a few ms later (so `updatedAt` moves past earlier nudges). */
   setStatus: (sessionId: string, status: Session["status"]) => Promise<void>;
@@ -314,13 +319,23 @@ export function createFactoryEnv(
     // Provider detection: installed and signed in unless a test says otherwise.
     request: async (command: { name: string }) => {
       const scripted = env.runnerAnswers[command.name];
-      if (scripted) return scripted(command);
+      if (scripted) {
+        const answer = await scripted(command);
+        // The scripted runner is a current one: asked to lose no commit, it says how the
+        // worktree stood. A test's answer that doesn't say reads as a worktree with no commits
+        // of its own (behind the commit, or at it). `env.oldRunner` leaves the answer as it is.
+        const asked = "keepCommitsAs" in command && command.name === "workspace.reset";
+        if (!asked || env.oldRunner || !answer || typeof answer !== "object") return answer;
+        const said = answer as { relation?: string; changed?: boolean };
+        return said.relation ? answer : { ...said, relation: said.changed ? "behind" : "same" };
+      }
       // Resetting a work's worktree succeeds unless a test scripts a refusal or a failure.
       if (command.name === "workspace.reset") {
         const reset = command as unknown as { ref: string; sessionId: string };
         return {
           head: reset.ref,
           changed: true,
+          ...(env.oldRunner ? {} : { relation: "behind" }),
           checkpoint: {
             index: 0,
             ref: `refs/codefactory/checkpoints/${reset.sessionId}/0`,

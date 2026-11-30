@@ -21,6 +21,18 @@ describe("the checkpoint a worktree reset moved the work's files to", () => {
     }
   });
 
+  it("names the ref that keeps the commits of a worktree that had diverged", () => {
+    const commits = { ref: "refs/codefactory/set-aside/item-1/1", commit: "fff0000" };
+    const value = { ...aside, for: "gates" as const, commits };
+    expect(FactorySetAside.parse(JSON.parse(JSON.stringify(value)))).toEqual(value);
+    // One recorded before the field, or for a worktree with no commits of its own, has none.
+    expect(FactorySetAside.parse(aside).commits).toBeUndefined();
+    expect(FactorySetAside.safeParse({ ...aside, commits: { ref: "", commit: "x" } }).success).toBe(
+      false,
+    );
+    expect(FactorySetAside.safeParse({ ...aside, commits: { ref: "r" } }).success).toBe(false);
+  });
+
   it("is null on an item from before it, and needs its ref, commit and head", () => {
     expect(FactoryItem.shape.setAside.parse(undefined)).toBeNull();
     expect(FactoryItem.shape.setAside.parse(null)).toBeNull();
