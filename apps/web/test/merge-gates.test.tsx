@@ -87,30 +87,81 @@ describe("the pull request panel's Squash and merge", () => {
   });
 });
 
+/** The inbox's pull request item (the mock's PR 58, head 4b1c9e2) with its Merge clicked. */
+async function inboxMerge(client: ReturnType<typeof createMockClient>) {
+  renderWithClient(<InboxPage />, client, { withRouter: true });
+  const entry = await waitFor(() => {
+    const el = document.getElementById("inbox-item-ib-pr");
+    if (!el) throw new Error("no entry");
+    return el;
+  });
+  // The item reads the pull request for its status line; the merge waits for its head.
+  await within(entry).findByText(/files/);
+  fireEvent.click(within(entry).getByRole("button", { name: "Merge" }));
+}
+
 describe("the inbox's Merge goes through the same check", () => {
-  it("opens Merge anyway for a pull request's item, and sends the reason with no sha", async () => {
+  it("sends the head the item shows, and the reason covers that head", async () => {
     const { client, calls } = clientWith(async (req) => {
       if (!req.allowRedGates) throw REFUSED.red;
       return { merged: true, sha: "s" };
     });
-    renderWithClient(<InboxPage />, client, { withRouter: true });
-    const entry = await waitFor(() => {
-      const el = document.getElementById("inbox-item-ib-pr");
-      if (!el) throw new Error("no entry");
-      return el;
-    });
-    fireEvent.click(within(entry).getByRole("button", { name: "Merge" }));
+    await inboxMerge(client);
     expect((await screen.findByTestId("merge-anyway-dialog")).textContent).toContain(
       "Gates are red",
     );
     fireEvent.change(reasonBox(), { target: { value: "Reviewed by hand" } });
     fireEvent.click(screen.getByTestId("merge-anyway"));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Merged #58"));
-    // The inbox merge names no head: the server checks the one it has.
     expect(calls).toEqual([
-      { method: "squash" },
-      { method: "squash", allowRedGates: { reason: "Reviewed by hand" } },
+      { method: "squash", sha: "4b1c9e2" },
+      { method: "squash", sha: "4b1c9e2", allowRedGates: { reason: "Reviewed by hand" } },
     ]);
+  });
+
+  it("gets stale_head, and no allowance, when the head moved after the item was shown", async () => {
+    const { client, calls } = clientWith(async (req) => {
+      if (req.allowRedGates) {
+        throw new ApiRequestError(409, "stale_head", "The pull request's head moved");
+      }
+      throw REFUSED.red;
+    });
+    await inboxMerge(client);
+    await screen.findByTestId("merge-anyway-dialog");
+    fireEvent.change(reasonBox(), { target: { value: "It was green when I looked" } });
+    fireEvent.click(screen.getByTestId("merge-anyway"));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't merge", {
+        description: "The pull request's head moved",
+      }),
+    );
+    // The refusal closes the dialog: nothing was merged, and it names the head it was asked about.
+    expect(screen.queryByTestId("merge-anyway-dialog")).toBeNull();
+    expect(calls.at(-1)).toMatchObject({ sha: "4b1c9e2", allowRedGates: expect.anything() });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("offers no Merge anyway when the item has no head, and points to the panel", async () => {
+    const { client, calls } = clientWith(async () => {
+      throw REFUSED.red;
+    });
+    // GitHub gave no head for this pull request.
+    const github = client.github as { pr: (id: string) => Promise<unknown> };
+    const realPr = github.pr.bind(github);
+    github.pr = async (id) => ({ ...((await realPr(id)) as object), headSha: null });
+    await inboxMerge(client);
+    const dialog = await screen.findByTestId("merge-anyway-dialog");
+    expect(dialog.textContent).toContain("Gates are red");
+    expect(screen.getByTestId("merge-needs-panel").textContent).toContain("pull request panel");
+    expect(screen.queryByTestId("merge-anyway")).toBeNull();
+    expect(screen.queryByLabelText("Why merge anyway?")).toBeNull();
+    // The merge that was refused named no head, and nothing more was sent.
+    expect(calls).toEqual([{ method: "squash" }]);
+    const footerClose = within(dialog)
+      .getAllByRole("button", { name: "Close" })
+      .find((b) => b.textContent === "Close");
+    fireEvent.click(footerClose as HTMLElement);
+    await waitFor(() => expect(screen.queryByTestId("merge-anyway-dialog")).toBeNull());
   });
 });
 
