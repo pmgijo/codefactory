@@ -51,6 +51,7 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     specApproval: null,
     interview: null,
     mechanical: false,
+    plan: null,
     attempts: 0,
     reason: null,
     note: null,

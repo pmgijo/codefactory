@@ -151,6 +151,7 @@ export const OUTCOME_LABEL: Record<InvestigationOutcome, string> = {
   reproduced: "Reproduced",
   not_reproduced: "Not reproduced",
   implement: "Build it",
+  plan: "Build it in planned parts",
   already_done: "Already possible",
   needs_info: "Needs more information",
   out_of_scope: "Out of scope",
@@ -180,6 +181,8 @@ export function stepLabel(step: PipelineStep, type: WorkType | null): string {
       return "Analyze feature";
     case "clarify":
       return "Clarify";
+    case "plan":
+      return "Plan";
     case "implement":
       return type === "bug"
         ? "Create fix"
@@ -190,6 +193,8 @@ export function stepLabel(step: PipelineStep, type: WorkType | null): string {
       return "Gates";
     case "review":
       return type === "bug" ? "Review fix" : type === "docs" ? "Checks" : "Review feature";
+    case "accept":
+      return "Accept";
     case "merge":
       return "Merge";
     case "ignored":
@@ -240,6 +245,10 @@ export function stepHelp(step: PipelineStep, type: WorkType | null, autoMerge: b
       return "An agent checks whether the feature exists already and fits the vision, then posts a spec with acceptance criteria on the issue. An accepted spec moves it on to Implement; otherwise the work stops with the reason.";
     case "clarify":
       return "The analyst's questions about what the issue left unsaid wait for answers: on the form, or in a reply on the issue from someone the project trusts. Once no blocking question is open the work moves on; after the wait set for the project, open questions become flagged assumptions, listed in the pull request. A dark factory answers them from context at once.";
+    case "plan":
+      return "A feature too large for one go is split by its analyst into 2 to 8 ordered parts, each owning some of the feature's criteria with the test that proves them. CodeFactory refuses a plan that leaves a criterion out; with spec approval on, you approve the plan with the spec. One planned feature is built at a time per project.";
+    case "accept":
+      return "After the last part, the reviewer checks the whole change against every criterion of the feature, with evidence. A criterion not met gets a fix part on the same pull request; one it can't verify waits for you (a dark factory flags it and merges).";
     case "implement":
       return type === "bug"
         ? "The same agent fixes the bug in its own worktree and opens a pull request with its test results. The pull request moves it on to review."

@@ -458,6 +458,7 @@ const ITEM_DEFAULTS = {
   specApproval: null,
   interview: null,
   mechanical: null,
+  plan: null,
   nudges: {},
   largeChange: null,
   sessionsArchivedAt: null,

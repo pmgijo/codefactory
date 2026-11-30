@@ -153,6 +153,7 @@ function work(w: FixtureWorkItem, limits?: Pick<FactoryLimits, "itemBudget">): F
     specApproval: w.specApproval ?? null,
     interview: null,
     mechanical: false,
+    plan: null,
     attempts: w.attempts ?? 0,
     reason:
       w.reason ??

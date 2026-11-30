@@ -40,9 +40,10 @@ export type FlowStep = z.infer<typeof FlowStep>;
  * - `off`: the gate exists but is turned off for this work, so nothing checked it.
  *
  * `checking` is returned for the Gates step only, from the standing of the pull request gates
- * (`GateTrailInput.gates`); `skipped` for the Gates step and for Clarify (a mechanical feature, or
- * work analyzed before Clarify existed); `passed_assumed` for Clarify, from its interview
- * (`GateTrailInput.clarify`). `off` is defined for the gates to come: nothing produces it yet.
+ * (`GateTrailInput.gates`); `skipped` for the Gates step, for Clarify (a mechanical feature, or
+ * work analyzed before Clarify existed), and for Plan and Accept (a feature built in one go);
+ * `passed_assumed` for Clarify, from its interview (`GateTrailInput.clarify`), and for Accept
+ * when a criterion was flagged unverifiable (`GateTrailInput.plan`). `off` is defined for the gates to come: nothing produces it yet.
  */
 export const GateState = z.enum([
   "locked",
@@ -80,9 +81,17 @@ export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
     INTAKE,
     { id: "analyze", worker: "analyst", gate: "The analysis is submitted and its spec accepted" },
     { id: "clarify", worker: "nobody", gate: "No blocking question is open" },
+    // A feature too large for one go is built in planned parts; one built in one go skips it.
+    {
+      id: "plan",
+      worker: "analyst",
+      gate: "The plan passes validation and, where approval is on, a person approved it",
+    },
+    // For a planned feature, Implement, Gates and Review are those of the part being built.
     { id: "implement", worker: "builder", gate: "The feature is pushed as a pull request" },
     GATES,
     { id: "review", worker: "reviewer", gate: "An approval that covers the head" },
+    { id: "accept", worker: "reviewer", gate: "Every criterion of the feature met, with evidence" },
     MERGE,
   ],
   docs: [
@@ -121,6 +130,23 @@ export interface ClarifyStanding {
   detail: string | null;
 }
 
+/** Where a step that work may skip stands: Plan or Accept (`GateTrailInput.plan`). */
+export interface StepStanding {
+  state: "working" | "waiting" | "passed" | "assumed" | "skipped";
+  detail: string | null;
+}
+
+/**
+ * A feature's Plan and Accept (§10.1 Plan, Parts and Accept): each step's standing, null when
+ * nothing is known yet, and `part`, the part being built ("P2 of 4"), shown on Implement, Gates
+ * and Review while it is built.
+ */
+export interface PlanStanding {
+  plan: StepStanding | null;
+  accept: StepStanding | null;
+  part: string | null;
+}
+
 /** What `gateTrail` needs to know about a piece of work. */
 export interface GateTrailInput {
   /** Its flow; null runs as a feature. */
@@ -147,6 +173,11 @@ export interface GateTrailInput {
    * other step.
    */
   clarify?: ClarifyStanding | null;
+  /**
+   * Its Plan and Accept (`planStanding`). Absent or null: none is known, and those steps read like
+   * any other step.
+   */
+  plan?: PlanStanding | null;
   /** Its pull request, when it has one. */
   pr: { state: "draft" | "open" | "closed" | "merged" } | null;
   /**
@@ -206,7 +237,7 @@ function sessionOf(
   if (at === "after" || step.id === "intake" || step.id === "merge") return null;
   // CodeFactory runs the gates itself, and Clarify waits on answers: no session works on them.
   if (step.id === "gates" || step.id === "clarify") return null;
-  if (step.id === "review") {
+  if (step.id === "review" || step.id === "accept") {
     // While it is reviewed, the session at work is the reviewer's, also before its id is known.
     const active = at === "current" && step.worker === "reviewer" ? input.activeSessionId : null;
     return input.reviewerSessionId ?? active;
@@ -253,6 +284,10 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       detail = "Waiting for you to approve the spec";
     } else if (step.id === "clarify" && input.clarify) {
       ({ state, detail } = clarifyState(input.clarify, state, here));
+    } else if (step.id === "plan" && input.plan?.plan) {
+      ({ state, detail } = standingState(input.plan.plan, state, here));
+    } else if (step.id === "accept" && input.plan?.accept) {
+      ({ state, detail } = standingState(input.plan.accept, state, here));
     } else if (here && step.id === "merge" && input.watching) {
       detail = "Merged; watching CI on the default branch";
     } else if (here && step.id === "merge" && input.mergeWaitsOnPerson) {
@@ -267,6 +302,9 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       // Shown wherever the work is now: nothing but the diff rules stood behind this pass.
       if (state === "passed" && input.gatesDiffRulesOnly) detail = DIFF_RULES_ONLY;
     }
+    // The part being built, on the steps that are that part's.
+    const partStep = step.id === "implement" || step.id === "gates" || step.id === "review";
+    if (here && partStep && input.plan?.part && !detail) detail = input.plan.part;
     const current = here && !stopped;
     // A queued step waits for an agent, and a step past the current one hasn't started.
     const started = i < at || (here && !queued);
@@ -296,4 +334,25 @@ function clarifyState(
     return { state: "passed_assumed", detail: clarify.detail };
   }
   return { state, detail: clarify.detail };
+}
+
+/**
+ * Plan's or Accept's state from its standing: Skipped all along when the work doesn't have it (a
+ * feature built in one go, a mechanical one), Waiting on a person when it waits here, Passed on an
+ * assumption when Accept flagged a criterion it couldn't verify.
+ */
+function standingState(
+  standing: StepStanding,
+  state: GateState,
+  here: boolean,
+): { state: GateState; detail: string | null } {
+  if (standing.state === "skipped") return { state: "skipped", detail: standing.detail };
+  if (state === "locked") return { state, detail: null };
+  if (here && standing.state === "waiting") {
+    return { state: "waiting_person", detail: standing.detail };
+  }
+  if (state === "passed" && standing.state === "assumed") {
+    return { state: "passed_assumed", detail: standing.detail };
+  }
+  return { state, detail: standing.detail };
 }
