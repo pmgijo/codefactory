@@ -19,6 +19,7 @@ import { stopBeforeAgentTurn } from "./item-budget";
 import { prDecidedOutside, readyForYou } from "./merge";
 import { escalate, failItem, runAudit } from "./outcomes";
 import { partChecks, sizeTuning } from "./part-checks";
+import { withPartSize } from "./part-size";
 import { partApproved, partPushed } from "./parts";
 import { changedPaths, isUiFile, withVisionFile } from "./policy";
 import { decidedPr } from "./pr-gone";
@@ -205,7 +206,10 @@ export async function advanceVerifying(
     now: now.toISOString(),
   });
   // While a planned feature's parts are built, a part waits on its gates and review, not on CI.
-  const parted = planInProgress(item) ? partChecks(evaluated.checks, conflicting) : null;
+  // Each part is held to the size limit by itself too (`part-size.ts`).
+  const parted = planInProgress(item)
+    ? partChecks(await withPartSize(ctx, item, pr, loop.tuning, evaluated.checks), conflicting)
+    : null;
   const { checks, outcome } = parted ?? evaluated;
   let current = ctx.store.updateItem(item.id, (i) => ({
     ...i,

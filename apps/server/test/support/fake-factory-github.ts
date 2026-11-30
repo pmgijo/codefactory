@@ -106,6 +106,12 @@ export class FakeFactoryGithub implements FactoryGithub {
   viewer: string | null = "codefactory";
   /** `update-branch` calls, in order. */
   updates: Array<{ number: number; expectedHeadSha: string }> = [];
+  /**
+   * What `compareLines` answers for a part, by `<base>...<head>`; absent: one 10-line file. The
+   * calls, in order, in `partCompares`.
+   */
+  partLines = new Map<string, Array<{ path: string; lines: number }>>();
+  partCompares: string[] = [];
   /** PRs marked ready for review through `markReady`. */
   readied: number[] = [];
   /** PRs closed through `closePr`, with their comment. */
@@ -399,6 +405,15 @@ export class FakeFactoryGithub implements FactoryGithub {
     this.comments.push({ number, body: comment });
     this.closed.push({ number, comment });
     pr.ref = { ...pr.ref, state: "closed" };
+  }
+
+  async compareLines(_projectId: string, base: string, head: string) {
+    const key = `${base}...${head}`;
+    this.partCompares.push(key);
+    return {
+      files: this.partLines.get(key) ?? [{ path: "src/part.ts", lines: 10 }],
+      fromDefault: [],
+    };
   }
 
   async markReady(_projectId: string, number: number): Promise<void> {

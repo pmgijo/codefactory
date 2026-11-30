@@ -234,6 +234,31 @@ describe("parts on one branch", () => {
     );
   });
 
+  it("holds each part to the size limit by itself, not only the whole pull request", async () => {
+    setUp("dark_factory", { maxChangedLines: 100 });
+    const id = await feature();
+    await analyze(id);
+    await submitPlan(id, {
+      parts: [part("Writer", ["C2"]), part("Button", ["C1"]), part("Polish", ["C1"])],
+    });
+    await env.setStatus(builderOf(id).id, "idle");
+    const pr = await pushFirst(id);
+    await approve(id);
+    await tick();
+    await pushPart(id, pr, "h2");
+    expect(env.gh.partCompares.at(-1)).toMatch(/\.\.\.h2$/);
+    await approve(id);
+    await tick();
+    // P3 alone changes 150 lines; the PR as a whole (22 lines) is far under 3 × 100.
+    env.gh.partLines.set("h2...h3", [{ path: "src/polish.ts", lines: 150 }]);
+    await pushPart(id, pr, "h3");
+    expect(item(id).stage).toBe("failed");
+    expect(item(id).checks.find((c) => c.name === "size")?.detail).toMatch(
+      /^P3 alone: 150 lines in 1 files since h2, over the limit of 100 lines per part/,
+    );
+    expect(item(id).plan?.current).toBe(2);
+  });
+
   it("counts revise rounds per part", async () => {
     setUp("dark_factory", { maxFixAttempts: 1 });
     const id = await planned();
