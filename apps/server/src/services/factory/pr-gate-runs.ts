@@ -65,6 +65,11 @@ export class PrGateRuns {
     return run && run.head === head && !run.cancelled ? run.gate : null;
   }
 
+  /** The head the item's run in flight is on (cancelled or not); null when none is. */
+  headOf(itemId: string): string | null {
+    return this.runs.get(itemId)?.head ?? null;
+  }
+
   /** Whether any run of the item is in flight, on whichever head. */
   isRunning(itemId: string): boolean {
     return this.runs.has(itemId);

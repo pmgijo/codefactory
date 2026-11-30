@@ -72,6 +72,8 @@ const LIVE_STATUSES = new Set([...ACTIVE_SESSION_STATUSES, "idle", "interrupted"
 export const SCOUT_WORK_KEY = "factory:scout";
 /** Work key prefix of the scout's area reviewers ("lenses": one long-lived session per area). */
 export const LENS_WORK_KEY_PREFIX = "factory:lens:";
+/** Work key prefix of the integrators that take a factory pull request over. */
+export const INTEGRATE_WORK_KEY_PREFIX = "factory:integrate:";
 /** Work key prefix of the independent reviewers of factory pull requests. */
 export const REVIEW_WORK_KEY_PREFIX = "factory:review:";
 
@@ -346,30 +348,28 @@ export class FactorySessions {
   }
 
   /**
-   * Start an integrator: a fresh session on a factory PR's head branch (fetched by CodeFactory) that
-   * resolves its merge conflicts because the session that wrote it is gone. Its worktree's
-   * branch is the PR's, so `create_pull_request` updates the same pull request. It runs on
-   * `agent`'s provider and model (chosen as the item's builder is, with fallback, `rebase.ts`).
+   * Start an integrator: a fresh session that takes a factory PR over because the session that
+   * wrote it is gone. It works in the work's worktree when one is on disk (`place.path`, which
+   * the caller has brought to the PR's branch at its head), and creates one on that branch,
+   * fetched by CodeFactory, only when none is. Either way the branch is the PR's, so
+   * `create_pull_request` updates the same pull request. It runs on `agent`'s provider and model
+   * (chosen as the item's builder is, with fallback, `rebase.ts`).
    */
   startIntegrator(
     item: FactoryItem,
     pr: { number: number; headBranch: string },
     text: string,
     agent: AgentChoice,
+    place: WorkPlace,
   ): Promise<StartSessionResponse> {
     return this.start({
       projectId: item.projectId,
       ...on(agent),
       purpose: `Factory integration: resolve the conflicts of #${pr.number}`,
-      workKey: `factory:integrate:${pr.number}`,
+      workKey: `${INTEGRATE_WORK_KEY_PREFIX}${pr.number}`,
       title: `Integrate #${pr.number}: ${item.title}`.slice(0, 200),
       issue: item.issue ?? undefined,
-      workspace: {
-        mode: "worktree",
-        branch: pr.headBranch,
-        baseRef: `origin/${pr.headBranch}`,
-        fetch: true,
-      },
+      workspace: workspaceOf(place),
       input: brief(text),
     });
   }

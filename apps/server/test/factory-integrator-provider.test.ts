@@ -190,6 +190,13 @@ describe("an integrator whose start never reached its provider (#540)", () => {
       expect(providerOf(fresh)).toBe("codex");
       expect(item(id).builderProvider).toBe("codex");
 
+      // The fresh integrator does its work (it resolves the conflicts, or starts CI) and its
+      // turn ends: the review held for it starts on the head it leaves, so the item no longer
+      // waits for a reviewer.
+      env.gh.rebase(pr, "integrated1", "success");
+      await env.setStatus(fresh, "idle");
+      await tick();
+      await tick();
       // The one that never started was an earlier session: cleanup archived it.
       await env.factory.archiver.idle();
       expect(env.archived).toContain(first);

@@ -15,7 +15,6 @@ const {
   item,
   tick,
   later,
-  lastMessageTo,
   enable,
   backlogItem,
   verifying,
@@ -73,11 +72,29 @@ describe("a re-check owed across an infrastructure failure", () => {
       expect(item(id).nudges[`recheck_${oldHead}`]).toBeDefined();
       expect(item(id).review?.summary).toBe(APPROVE.summary);
       expect(reviewCheck(id)?.state).toBe("pending");
+      let head = "resolved1";
+      if (cause === "ci") {
+        // The builder never ran a turn, so an integrator took the pull request over to start
+        // CI. The reviewer was mid-turn in the work's worktree: it was stopped, and the
+        // re-check waits for the head the integrator leaves.
+        const integrator = item(id).builderSessionId as string;
+        expect(env.starts.at(-1)?.workKey).toBe(`factory:integrate:${pr.ref.number}`);
+        expect(item(id).reviewerSessionId).toBeNull();
+        await tick();
+        expect(item(id).reviewerSessionId).toBeNull();
+        expect(env.starts.at(-1)?.workKey).toBe(`factory:integrate:${pr.ref.number}`);
+        // Its turn ends on a new head, where CI runs.
+        head = "kicked1";
+        env.gh.rebase(pr, head, "success");
+        await env.setStatus(integrator, "idle");
+        await tick();
+      }
       const rechecker = item(id).reviewerSessionId as string;
       expect(rechecker).toBeTruthy();
-      const asked =
-        cause === "reviewer" ? (env.starts.at(-1)?.input?.text ?? "") : lastMessageTo(rechecker);
-      expect(asked).toContain(`git range-diff ${oldHead}...resolved1`);
+      // A fresh reviewer takes the re-check: asked in its opening brief, from the head it reviews.
+      expect(env.starts.at(-1)?.workKey).toBe(`factory:review:${pr.ref.number}`);
+      const asked = env.starts.at(-1)?.input?.text ?? "";
+      expect(asked).toContain(`git range-diff ${oldHead}...${head}`);
       if (cause === "ci") pr.checks = "success";
       await tick();
       await tick();

@@ -6,6 +6,7 @@ import { prGone } from "./pr-gone";
 import { type IntegratorTask, integratorPrompt } from "./prompts-integration";
 import { claimSlot } from "./slots";
 import { FINISHED_STAGES } from "./store";
+import { takeOverWorktree } from "./work-worktree";
 
 /**
  * A fresh integrator takes over the PR when the session that wrote it is gone (or never started,
@@ -47,6 +48,16 @@ export async function startIntegrator(
     }));
     return false;
   }
+  // It takes over the work's worktree when one is on disk (`work-worktree.ts`): never under a
+  // reviewer's turn or a gate run there, and only once the folder is on the PR's branch at its
+  // head. With none on disk it creates one on that branch.
+  const ready = await takeOverWorktree(ctx, project, loop, item, pr);
+  if ("stopped" in ready) return false;
+  if ("waiting" in ready) {
+    const note = `${what}: ${ready.waiting}`;
+    if (item.note !== note) ctx.store.updateItem(item.id, (i) => ({ ...i, note }));
+    return false;
+  }
   const res = await ctx.sessions.startIntegrator(
     item,
     { number: pr.ref.number, headBranch: pr.headBranch },
@@ -57,6 +68,7 @@ export async function startIntegrator(
       task,
     ),
     agent,
+    ready.place,
   );
   if (res.status !== "started") {
     ctx.store.updateItem(item.id, (i) => ({

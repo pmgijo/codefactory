@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { RunnerCommandError } from "../src/runner/client";
 import { MAX_RECOVERIES } from "../src/services/factory/recover";
 import { READY_RECHECK_MS } from "../src/services/factory/verify";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
@@ -165,13 +166,62 @@ describe("rebuilds and integrators", () => {
   it("starts an integrator on the PR's branch when the session that wrote it is gone", async () => {
     env = createFactoryEnv();
     await enable();
-    const { id, pr } = await verifying("pending");
+    const { id, pr, builder } = await verifying("pending");
+    // The work's worktree: the reviewer works in it, though the session that made it is gone.
+    const worktree = env.repo.get(builder).worktreePath as string;
+    // What the runner is asked before the integrator's first turn there.
+    const resets: unknown[] = [];
+    env.runnerAnswers["workspace.reset"] = (command) => {
+      resets.push(command);
+      return { head: pr.headSha, changed: false };
+    };
     review(id, { ...APPROVE, verdict: "request_changes" });
     env.factory.data.updateItem(id, (i) => ({ ...i, builderSessionId: "deleted-session" }));
     pr.mergeable = "conflicting";
     await tick();
     const start = env.starts.at(-1);
+    // It takes the work's worktree over: no second worktree is made for the same work.
     expect(start).toMatchObject({
+      workKey: `factory:integrate:${pr.ref.number}`,
+      workspace: { mode: "existing", path: worktree },
+    });
+    // On the PR's branch at its head: the folder is fetched and, only when it isn't there
+    // already or has uncommitted changes, checkpointed and reset.
+    expect(resets).toEqual([
+      expect.objectContaining({
+        cwd: worktree,
+        ref: pr.headSha,
+        branch: pr.headBranch,
+        fetch: true,
+        whenNeeded: true,
+      }),
+    ]);
+    const brief = start?.input?.text ?? "";
+    expect(brief).toMatch(/\*\*Integrate\*\*/);
+    expect(brief).toContain("## Test results");
+    expect(brief).toContain("**request_changes**");
+    expect(item(id).builderSessionId).not.toBe("deleted-session");
+    expect(item(id).nudges.rebase_1).toBeDefined();
+  });
+
+  it("creates the work's worktree on the PR's branch when none is on disk", async () => {
+    env = createFactoryEnv();
+    await enable();
+    const { id, pr } = await verifying("pending");
+    const resets: unknown[] = [];
+    env.runnerAnswers["workspace.reset"] = (command) => {
+      resets.push(command);
+      return { head: pr.headSha, changed: false };
+    };
+    // Its author's session is gone and no reviewer holds a worktree: nothing is on disk.
+    env.factory.data.updateItem(id, (i) => ({
+      ...i,
+      builderSessionId: "deleted-session",
+      reviewerSessionId: null,
+    }));
+    pr.mergeable = "conflicting";
+    await tick();
+    expect(env.starts.at(-1)).toMatchObject({
       workKey: `factory:integrate:${pr.ref.number}`,
       workspace: {
         mode: "worktree",
@@ -180,12 +230,69 @@ describe("rebuilds and integrators", () => {
         fetch: true,
       },
     });
-    const brief = start?.input?.text ?? "";
-    expect(brief).toMatch(/\*\*Integrate\*\*/);
-    expect(brief).toContain("## Test results");
-    expect(brief).toContain("**request_changes**");
-    expect(item(id).builderSessionId).not.toBe("deleted-session");
-    expect(item(id).nudges.rebase_1).toBeDefined();
+    // A new worktree is at the PR's head already: nothing to reset.
+    expect(resets).toEqual([]);
+  });
+
+  it("resets a worktree that is dirty or behind before the integrator's first turn", async () => {
+    env = createFactoryEnv();
+    await enable();
+    const { id, pr, builder } = await verifying("pending");
+    const worktree = env.repo.get(builder).worktreePath as string;
+    const reviewer = item(id).reviewerSessionId as string;
+    await env.setStatus(reviewer, "idle");
+    // The runner finds the folder behind the PR's head with uncommitted changes: it takes a
+    // checkpoint and resets it, before anything starts there.
+    const order: string[] = [];
+    env.runnerAnswers["workspace.reset"] = (command) => {
+      const c = command as unknown as { sessionId: string; ref: string };
+      order.push(`reset (${env.starts.length} sessions started)`);
+      return {
+        head: c.ref,
+        changed: true,
+        checkpoint: {
+          index: 3,
+          ref: `refs/codefactory/checkpoints/${c.sessionId}/3`,
+          commit: "cp3",
+        },
+      };
+    };
+    const before = env.starts.length;
+    env.factory.data.updateItem(id, (i) => ({ ...i, builderSessionId: "deleted-session" }));
+    pr.mergeable = "conflicting";
+    await tick();
+    expect(order).toEqual([`reset (${before} sessions started)`]);
+    expect(env.starts.at(-1)).toMatchObject({
+      workKey: `factory:integrate:${pr.ref.number}`,
+      workspace: { mode: "existing", path: worktree },
+    });
+  });
+
+  it.each([
+    ["the runner refuses the reset", "bad_request", /runner is from an earlier version/],
+    ["the reset fails", "git_failed", /checkout failed/],
+  ] as const)("stops for a person, with no fresh worktree, when %s", async (_what, code, why) => {
+    env = createFactoryEnv();
+    await enable();
+    const { id, pr } = await verifying("pending");
+    await env.setStatus(item(id).reviewerSessionId as string, "idle");
+    env.runnerAnswers["workspace.reset"] = () => {
+      throw new RunnerCommandError(code, "checkout failed");
+    };
+    const before = env.starts.length;
+    env.factory.data.updateItem(id, (i) => ({ ...i, builderSessionId: "deleted-session" }));
+    pr.mergeable = "conflicting";
+    await tick();
+    expect(item(id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
+    expect(item(id).reason).toMatch(/worktree couldn't be reset/);
+    expect(item(id).reason).toMatch(why);
+    expect(env.inbox.find(`inbox:factory-stuck:${id}`)).toMatchObject({
+      status: "open",
+      notify: "needs_you",
+    });
+    // No integrator started, in that worktree or a new one, now or on the next pass.
+    await tick();
+    expect(env.starts).toHaveLength(before);
   });
 });
 
