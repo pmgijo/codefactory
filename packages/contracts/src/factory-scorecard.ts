@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id, ProviderId, Timestamp } from "./common";
+import { ModelTier, TierStep } from "./model-tiers";
 
 /**
  * The factory scorecard (§10.1, Visibility): how each builder and reviewer, by provider and
@@ -75,6 +76,40 @@ export const FactoryScorecardRow = z.object({
 });
 export type FactoryScorecardRow = z.infer<typeof FactoryScorecardRow>;
 
+/**
+ * One tier or one step over the window (§15.4), read from the tier recorded on each turn
+ * CodeFactory started, never inferred. Turn counts and cost are of the turns themselves; the
+ * outcomes of finished work are attributed to the tier (or step) its implementation turn ran
+ * on, so a project can compare what changed before and after a tier was set.
+ */
+export const TierScorecardRow = z.object({
+  /** The tier the turns ran on (`ranOn`). Null in the step list. */
+  tier: ModelTier.nullable(),
+  /** The step. Null in the tier list. */
+  step: TierStep.nullable(),
+  /** Turns CodeFactory started with this tier or step in the window. */
+  turns: z.int().nonnegative(),
+  /** Of those, turns that ran once on the next tier up after the round cap. */
+  escalated: z.int().nonnegative(),
+  /** Of those, turns where the tier was set but the session's model stayed (no live model). */
+  kept: z.int().nonnegative(),
+  /** Turns where no tier was set, so they ran where they would have without tiers. */
+  unset: z.int().nonnegative(),
+  inputTokens: z.int().nonnegative(),
+  cacheReadTokens: z.int().nonnegative(),
+  /** What the turns cost (reported, else estimated from the price table). */
+  costUsd: z.number().nonnegative(),
+  estimatedUsd: z.number().nonnegative(),
+  unpricedTurns: z.int().nonnegative(),
+  /** Finished work whose implementation ran on this tier or step (as in the other rows). */
+  finished: z.int().nonnegative(),
+  merged: z.int().nonnegative(),
+  firstPass: z.int().nonnegative(),
+  reviseRounds: z.int().nonnegative(),
+  costPerMergeUsd: z.number().nonnegative().nullable(),
+});
+export type TierScorecardRow = z.infer<typeof TierScorecardRow>;
+
 /** `GET /api/projects/:id/factory/scorecard`. Each list: most finished work first, then merges. */
 export const FactoryScorecard = z.object({
   projectId: Id,
@@ -89,5 +124,12 @@ export const FactoryScorecard = z.object({
   reviewers: z.array(FactoryScorecardRow),
   /** By builder and reviewer together. */
   pairs: z.array(FactoryScorecardRow),
+  /**
+   * By the tier the turns ran on (§15.4). Absent from a server from before tiers and empty
+   * until a tier is set and a turn has run on it.
+   */
+  tiers: z.array(TierScorecardRow).optional(),
+  /** By step (§15.4). Absent from a server from before tiers; empty until a turn has run. */
+  steps: z.array(TierScorecardRow).optional(),
 });
 export type FactoryScorecard = z.infer<typeof FactoryScorecard>;

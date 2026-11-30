@@ -38,6 +38,7 @@ import {
   SpotCheckPercent,
 } from "./factory-spot-checks";
 import { FactoryItemWorktree, FactorySetAside } from "./factory-worktree";
+import { ModelTiers } from "./model-tiers";
 
 /**
  * The factory loop of software-factory and dark-factory projects (§10.1): work items, merge
@@ -452,6 +453,17 @@ export const FactoryTuning = z.object({
   reviewerModel: z.string().min(1).nullable().default(null),
   /** What a review does when its chosen provider isn't available (see `ReviewerFallback`). */
   reviewerFallback: ReviewerFallback.default("builder"),
+  /**
+   * A model per step (§15.4): three tiers, each unset until chosen. A step that has a tier set
+   * runs on it; an unset tier means the step runs on the role's model above, as it always did.
+   * The factory's builders and reviewers use these; Assisted and Manual have their own on the
+   * project (`Project.tiers`). A factory builder's gate-fix round runs on the small tier, and a
+   * step on the small or mid tier that still fails at the round cap runs once more on the next
+   * tier up. Defaults to every tier unset, so a loop saved before it existed parses unchanged.
+   */
+  tiers: ModelTiers.prefault({}),
+  /** Off: no tier is used, whatever is set. On by default; an unset tier is the usual off. */
+  tiersEnabled: z.boolean().default(true),
   /** Minutes to wait for main CI after a merge before calling it done. */
   watchTimeoutMin: z.int().positive().default(120),
   /**

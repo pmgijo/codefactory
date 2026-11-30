@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort, Timestamp } from "../common";
 import { ProjectExecution } from "../execution";
 import { AutonomyMode, DEFAULT_VISION_PATH, FactoryLimits } from "../factory";
+import { ProjectTiers } from "../model-tiers";
 
 /**
  * Something re-detecting a project's folder found that CodeFactory does not apply on its own (§9).
@@ -71,6 +72,14 @@ const projectBase = {
    * on in Assisted, off in Manual). Optional, so events written before it existed still parse.
    */
   sessionReview: z.boolean().optional(),
+  /**
+   * A model per step for Assisted and Manual (§15.4): three tiers, each unset until chosen, and
+   * a switch that leaves them all unused. The session you start keeps the model you picked; a
+   * tier reaches only the turns CodeFactory starts itself, which in a person's session is the
+   * default review (its own turn): its gate-fix rounds stay on the session's model. Absent: no
+   * tier is set, and nothing changes. Optional, so events written before it existed still parse.
+   */
+  tiers: ProjectTiers.optional(),
   /**
    * Where the project's new agent sessions run (`docs/remote-runners.md` §5): `local` worktrees
    * (the default) or, experimentally, a Docker container per session. Only GitHub projects can

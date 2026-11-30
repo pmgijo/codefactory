@@ -66,6 +66,12 @@ export const ProviderCapabilities = z.object({
    */
   compact: z.boolean().optional(),
   /**
+   * The model of a running session can be changed between turns without losing the conversation
+   * (a step on another tier, §15.4). False or absent: a model change needs a new session, so a
+   * step on another tier stays on the session's model, and the turn records that it did.
+   */
+  liveModel: z.boolean().optional(),
+  /**
    * The provider reports each MCP server's live state while the session runs (connected,
    * starting, failed, needs sign-in, disabled) as `session.updated.mcpServers`. False or absent:
    * only the configured servers are known (What's loaded lists them from config, §12.4).
