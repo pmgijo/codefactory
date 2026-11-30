@@ -354,7 +354,7 @@ describe("the step and the rail", () => {
     const done = gateTrail({
       type: "feature",
       step: "merge",
-      plan: planStanding({ ...base, stage: "verifying", plan: flagged }),
+      plan: planStanding({ ...base, plan: flagged }),
       pr: { state: "open" },
       builderSessionId: "b",
       reviewerSessionId: "r",

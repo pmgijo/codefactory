@@ -140,6 +140,11 @@ export const PlanPart = PlanPartSubmission.extend({
   state: PlanPartState.default("next"),
   /** The head it started from: the previous part's approved head; null for the first part. */
   baseHead: z.string().nullable().default(null),
+  /**
+   * The pull request's own change at `baseHead` (`diffKey`, kept by an update from the default
+   * branch): while the PR still has it, nothing of this part was pushed. Null when unknown.
+   */
+  baseDiff: z.string().nullable().default(null),
   /** When its builder was sent it; null until the loop sends it (after a free agent). */
   sentAt: Timestamp.nullable().default(null),
   /** Times it was sent: a builder that ends without pushing gets it again, up to a limit. */
