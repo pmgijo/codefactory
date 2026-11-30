@@ -326,6 +326,7 @@ describe("the item sheet's steps (#181)", () => {
     expect(marks({ type: "feature", step: "merge", stage: "watching" })).toEqual([
       "intake:done",
       "analyze:done",
+      "clarify:done",
       "implement:done",
       "gates:done",
       "review:done",

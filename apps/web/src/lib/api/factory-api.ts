@@ -4,11 +4,13 @@ import {
   FactoryDigest,
   type FactoryDismissRequest,
   type FactoryFileFollowUpRequest,
+  type FactoryInterviewAnswerRequestInit,
   type FactoryItem,
   FactoryItemResponse,
   type FactoryLesson,
   FactoryLessonResponse,
   FactoryLoop,
+  type FactoryMechanicalRequest,
   type FactoryRetryOptions,
   FactoryScorecard,
   type FactorySetTypeRequest,
@@ -96,6 +98,26 @@ export interface FactoryApi {
     req: FactorySpecDecisionRequest,
   ): Promise<FactoryItem>;
   /**
+   * A person's answers to a feature's interview (§10.1 Clarify): options, typed answers or the
+   * suggestions, and "Answer the rest from context". After the work went on, an answer replaces an
+   * assumption (Answer now). 409 `interview_changed` when the questions were asked again since
+   * `version`, `already_answered` for a question a person answered after the work went on.
+   */
+  answerInterview(
+    projectId: string,
+    itemId: string,
+    req: FactoryInterviewAnswerRequestInit,
+  ): Promise<FactoryItem>;
+  /**
+   * Mark a feature mechanical (it skips Clarify), or take the mark off. 409 `item_started` once
+   * its work started.
+   */
+  setMechanical(
+    projectId: string,
+    itemId: string,
+    req: FactoryMechanicalRequest,
+  ): Promise<FactoryItem>;
+  /**
    * A person allows one diff-rule finding of the item's pull request, saying why. It covers that
    * exact finding only. 409 `finding_not_found` when it is no longer on the head,
    * `finding_allowed` when it is allowed already, `no_open_pr` without an open pull request.
@@ -172,6 +194,10 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
     dismiss: (id, itemId, req = {}) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/dismiss`, req, item),
     decideSpec: (id, itemId, req) => post(`${p(id)}/factory/items/${enc(itemId)}/spec`, req, item),
+    answerInterview: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/interview`, req, item),
+    setMechanical: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/mechanical`, req, item),
     allowFinding: (id, itemId, req) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/allowances`, req, item),
     forgetLesson: (id, lessonId) =>
