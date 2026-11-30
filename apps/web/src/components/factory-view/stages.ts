@@ -190,10 +190,12 @@ export function needOf(
     prWaitsForYou: pr?.state === "waiting_for_you",
     agentWaiting: session?.status === "waiting",
     specPending: w.specApproval === "pending",
+    interviewOpen: w.interview?.held ? w.interview.open : 0,
   });
   if (!kind) return null;
   const prNumber = openPrNumber(w, pr);
-  return { kind, label: factoryNeedLabel(kind, { attempts: w.attempts, prNumber }) };
+  const questions = w.interview?.open ?? 0;
+  return { kind, label: factoryNeedLabel(kind, { attempts: w.attempts, prNumber, questions }) };
 }
 
 /**
