@@ -1,4 +1,5 @@
 import {
+  FactoryAcceptanceDecisionRequest,
   FactoryAdmitRequest,
   FactoryAllowFindingRequest,
   FactoryDismissRequest,
@@ -105,6 +106,15 @@ export function projectFactoryRoutes(s: AppServices) {
       async (c) => {
         const id = c.req.param("id");
         const item = await f.answerInterview(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/acceptance",
+      jsonBody(FactoryAcceptanceDecisionRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.decideAcceptance(id, c.req.param("itemId"), c.req.valid("json"));
         return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
       },
     )

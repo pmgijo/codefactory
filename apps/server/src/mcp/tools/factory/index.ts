@@ -10,6 +10,7 @@ import { type AnyServerTool, defineTool } from "../../define";
 import { assertMayAdmit, assertMayRetry } from "../pm/issue-trust";
 import { factoryReportReproduction, factorySubmitAnalysis, factorySubmitReview } from "./builder";
 import { factoryHoldIssue, factoryReleaseIssue } from "./hold";
+import { factorySubmitAcceptance, factorySubmitPlan } from "./plan";
 import { factoryFileIssue, factoryPlanRound, factoryReportFindings } from "./scout";
 import { asTool, forSession, inFactoryProject } from "./shared";
 
@@ -180,6 +181,8 @@ export const factoryTools: AnyServerTool[] = [
   factoryReportReproduction,
   factorySubmitAnalysis,
   factorySubmitReview,
+  factorySubmitPlan,
+  factorySubmitAcceptance,
   factoryPlanRound,
   factoryReportFindings,
   factoryFileIssue,

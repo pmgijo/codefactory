@@ -1,6 +1,8 @@
 import {
   DRAIN_PER_PROJECT,
   DRAIN_UNAVAILABLE,
+  type FactoryAcceptanceDecisionRequest,
+  type FactoryAcceptanceSubmission,
   type FactoryAdmitRequest,
   type FactoryAllowFindingRequest,
   type FactoryAllowLargeChangeRequest,
@@ -21,6 +23,7 @@ import {
   type FactoryLoopState,
   type FactoryMechanicalRequest,
   type FactoryPlanRoundRequest,
+  type FactoryPlanSubmission,
   type FactoryReleaseRequest,
   type FactoryReproductionReport,
   type FactoryRetryMode,
@@ -35,6 +38,7 @@ import {
   type KillSwitchResponse,
   type Project,
   type ProjectCheck,
+  planInProgress,
   type RawEventEnvelope,
   type ReviewVerdict,
   type ScorecardDays,
@@ -56,6 +60,7 @@ import type { GateBaseline } from "../sessions/gate-runs";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
 import { seenSetups } from "../sessions/setup-gate";
+import { decideAcceptance, submitAcceptance } from "./accept";
 import { flagAllowList, isAllowListNotice } from "./allow-lists";
 import { allowFinding } from "./allowances";
 import { ProviderAvailability, type ProviderRunnable } from "./availability";
@@ -81,6 +86,7 @@ import { MainCiReads } from "./main-ci";
 import { prSectionsFor, setMechanical } from "./mechanical";
 import { PrFiles } from "./overlap";
 import { reportReproduction, submitAnalysis } from "./pipeline";
+import { submitPlan } from "./plan";
 import { localDay } from "./policy";
 import { PrGateRuns } from "./pr-gate-runs";
 import { assertNoMergedPr } from "./pr-gone";
@@ -790,6 +796,38 @@ export class FactoryService {
     const res = await submitAnalysis(this.ctx, session, report);
     if (session.projectId) this.soon(session.projectId);
     return res;
+  }
+
+  /** `factory_submit_plan`; the answer is Part 1, or that the plan waits (§10.1 Plan). */
+  async submitPlan(session: Session, plan: FactoryPlanSubmission) {
+    const res = await submitPlan(this.ctx, session, plan);
+    if (session.projectId) this.soon(session.projectId);
+    return res;
+  }
+
+  /** `factory_submit_acceptance`: Accept's verdicts; the next tick acts on them (§10.1 Accept). */
+  submitAcceptance(session: Session, sub: FactoryAcceptanceSubmission) {
+    const res = submitAcceptance(this.ctx, session, sub);
+    if (session.projectId) this.soon(session.projectId);
+    return res;
+  }
+
+  /** A person confirms Accept's unverifiable criteria, or asks for a fix part. */
+  async decideAcceptance(projectId: string, itemId: string, req: FactoryAcceptanceDecisionRequest) {
+    this.deps.projects.get(projectId);
+    const item = decideAcceptance(this.ctx, projectId, itemId, req);
+    this.soon(projectId);
+    return item;
+  }
+
+  /** Whether a factory builder's pull request opens as a draft: a planned feature's, until Accept. */
+  pullRequestDraft(sessionId: string): boolean {
+    const s = this.deps.repo.find(sessionId)?.session;
+    if (!s?.projectId || !isFactorySession(s)) return false;
+    const item = this.ctx.store
+      .items(s.projectId, ["building", "verifying"])
+      .find((i) => i.builderSessionId === s.id);
+    return item ? planInProgress(item) : false;
   }
 
   /** `factory_plan_round`: the scout's review areas for this round; the next tick starts them. */

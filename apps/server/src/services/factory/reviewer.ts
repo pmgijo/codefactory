@@ -80,7 +80,7 @@ function chooseReviewer(
 }
 
 /** Start a reviewer session for the item (the whole review, or the brief given). */
-async function startReviewer(
+export async function startReviewer(
   ctx: FactoryContext,
   project: Project,
   loop: FactoryLoop,
@@ -120,7 +120,7 @@ async function startReviewer(
  * reviewer it takes over from directly (a failed one, for a re-check) is let go as an earlier
  * session, which the loop archives now that it is replaced (#411).
  */
-function withReviewer(item: FactoryItem, res: StartedReviewer, at: string): FactoryItem {
+export function withReviewer(item: FactoryItem, res: StartedReviewer, at: string): FactoryItem {
   const { reviewer: _nudged, ...nudges } = item.nudges;
   return {
     ...item,
@@ -140,7 +140,7 @@ function withReviewer(item: FactoryItem, res: StartedReviewer, at: string): Fact
  * (`slots.ts`). `wake` is the reviewer session a message wakes, when it is between turns; a
  * message to one mid-turn waits behind that turn and needs no slot.
  */
-function reviewSlot(
+export function reviewSlot(
   ctx: FactoryContext,
   project: Project,
   item: FactoryItem,
