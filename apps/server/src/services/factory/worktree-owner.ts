@@ -51,6 +51,21 @@ export function folderPending(
 }
 
 /**
+ * Whether the recorded holder never got its folder: the wait is over (or its session failed)
+ * and it still has no worktree of its own. Its start may yet be running somewhere, so no second
+ * worktree is made in its place: a person looks. A holder whose worktree cleanup removed isn't
+ * this case (its agent brings it back), nor is one whose session is gone.
+ */
+export function folderNeverCame(
+  record: FactoryItemWorktree,
+  session: Pick<Session, "status" | "worktreePath" | "worktreeRemovedAt">,
+  now: Date,
+): boolean {
+  if (session.worktreePath || session.worktreeRemovedAt) return false;
+  return !folderPending(record, session, now);
+}
+
+/**
  * `worktree_owner_<session>`: where a version before `FactoryItem.worktree` kept the record, as
  * a nudge. Read once, for items in flight during the upgrade (`upgradeWorktreeOwner`).
  */

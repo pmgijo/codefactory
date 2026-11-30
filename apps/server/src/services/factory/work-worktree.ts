@@ -8,7 +8,7 @@ import { markStuck } from "./outcomes";
 import { recheckOf, withoutRecheckRequest } from "./recheck";
 import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
-import { folderPending } from "./worktree-owner";
+import { FOLDER_WAIT_MS, folderNeverCame, folderPending } from "./worktree-owner";
 
 /**
  * One worktree per piece of work (§10.1). Every agent on the same work uses that work's one
@@ -78,6 +78,35 @@ export function worktreeStarting(
 }
 
 /**
+ * The session recorded as creating the work's worktree never got its folder (`folderNeverCame`)
+ * and nothing else of the work has one on disk: the item stops for a person. No fresh worktree
+ * is made in its place. Null when that isn't so.
+ */
+export function stopWithoutWorktree(
+  ctx: FactoryContext,
+  project: Project,
+  loop: FactoryLoop,
+  item: FactoryItem,
+): FactoryLoop | null {
+  const record = item.worktree;
+  if (!record || workWorktree(ctx, project, item)) return null;
+  const holder = ctx.repo.find(record.sessionId)?.session;
+  if (!holder || !folderNeverCame(record, holder, ctx.now())) return null;
+  const minutes = Math.round(FOLDER_WAIT_MS / 60_000);
+  const why =
+    holder.status === "failed"
+      ? "the session that was to create it failed before it had one"
+      : `the session that was to create it had none after ${minutes} minutes`;
+  return markStuck(
+    ctx,
+    loop,
+    item,
+    `The work's worktree was never created: ${why}`,
+    "Check that session and the runner, then retry the item. CodeFactory makes no second worktree for the same work.",
+  );
+}
+
+/**
  * Where a session that joins the work starts: in its worktree when one is on disk, else in one
  * it creates on the pull request's own branch (which the caller then records as the work's).
  */
@@ -136,6 +165,9 @@ export async function takeOverWorktree(
   if (worktreeStarting(ctx, project, item)) {
     return { waiting: "waiting for the work's worktree, which a session is still creating" };
   }
+  // It never came: a person looks, and no second worktree is made in its place.
+  const stopped = stopWithoutWorktree(ctx, project, loop, item);
+  if (stopped) return { stopped };
   const found = workWorktree(ctx, project, item);
   if (!found) return { place: workPlace(ctx, project, item, pr) };
   const inIt = ctx.repo.inFolder(found.path).filter((s) => s.projectId === project.id);
