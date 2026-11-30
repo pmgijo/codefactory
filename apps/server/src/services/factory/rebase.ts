@@ -76,6 +76,18 @@ export function worktreeSettled(builder: Session): boolean {
   return !builder.worktreeRemovedAt && !isBusy(builder);
 }
 
+/**
+ * Whether the work's agent is still in the turn that brings its worktree back for this head
+ * (`restoreWorktree`): nothing else starts in the worktree until that turn is over.
+ */
+export function restoringWorktree(
+  item: Pick<FactoryItem, "nudges">,
+  agent: Session,
+  headSha: string | null,
+): boolean {
+  return Boolean(item.nudges[`${RESTORE}${headSha ?? "unknown"}`]) && isBusy(agent);
+}
+
 /** The head commit the factory last saw on the item's PR (`head_<sha>`), if any. */
 export function trackedHead(item: Pick<FactoryItem, "nudges">): string | null {
   const key = Object.keys(item.nudges).find((k) => k.startsWith(HEAD));

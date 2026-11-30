@@ -23,6 +23,7 @@ import {
   advanceConflicting,
   baseBranchOf,
   restoreWorktree,
+  restoringWorktree,
   settleConflict,
   trackHead,
   worktreeSettled,
@@ -237,6 +238,9 @@ export async function advanceVerifying(
       }
       return loop;
     }
+    // The work's agent is still in the turn that brings its worktree back: the review starts
+    // once that turn is over, as the audit and the gates do.
+    if (reviewerDue && builder && restoringWorktree(current, builder, pr.headSha)) return loop;
     // The work's worktree is being created by a session whose folder isn't known yet: the
     // reviewer waits for it rather than make a second one.
     if (reviewerDue && worktreeStarting(ctx, project, current)) {
