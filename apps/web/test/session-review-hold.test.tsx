@@ -159,9 +159,22 @@ describe("what a session's reviews cost", () => {
     const estimated = usage({ sessions: 1, totals: totals({ estimatedCostUsd: 0.4 }) });
     expect(reviewCostLabel(estimated)).toBe("+ review ≈ $0.40");
     const unpriced = usage({ sessions: 1, totals: totals({ unpricedTurns: 1 }) });
-    expect(reviewCostLabel(unpriced)).toBe("+ review not priced");
-    const fresh = usage({ sessions: 1, totals: totals({ turns: 0, costUsd: 0 }) });
-    expect(reviewCostLabel(fresh)).toBe("+ review");
+    expect(reviewCostLabel(unpriced)).toBe("+ review, not priced");
+    // No priced turn: a state, never a bare "+ review".
+    const none = totals({ turns: 0, costUsd: 0 });
+    expect(reviewCostLabel(usage({ sessions: 1, totals: none }))).toBe(
+      "+ review, nothing spent yet",
+    );
+    expect(reviewCostLabel(usage({ sessions: 1, totals: none, stopped: 1 }))).toBe(
+      "+ review, cancelled, nothing spent",
+    );
+    expect(reviewCostLabel(usage({ sessions: 2, totals: none, stopped: 2 }))).toBe(
+      "+ 2 reviews, cancelled, nothing spent",
+    );
+    // One of two stopped, the other not started: not all cancelled.
+    expect(reviewCostLabel(usage({ sessions: 2, totals: none, stopped: 1 }))).toBe(
+      "+ 2 reviews, nothing spent yet",
+    );
   });
 
   it("shows beside the session's cost, and nothing for a session never reviewed", async () => {

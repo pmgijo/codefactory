@@ -120,6 +120,16 @@ describe("what a session's reviews cost", () => {
     const reviewed = roundTrip(SessionUsage, { ...usage, reviews: { sessions: 2, totals } });
     expect(reviewed.reviews).toEqual({ sessions: 2, totals });
     expect(reviewed.totals).toEqual(totals);
+    // How many were stopped rides along; an older server says nothing and it reads as absent.
+    const stopped = roundTrip(SessionUsage, {
+      ...usage,
+      reviews: { sessions: 2, totals, stopped: 1 },
+    });
+    expect(stopped.reviews?.stopped).toBe(1);
+    expect(reviewed.reviews?.stopped).toBeUndefined();
+    expect(
+      SessionUsage.safeParse({ ...usage, reviews: { sessions: 1, totals, stopped: -1 } }).success,
+    ).toBe(false);
     expect(SessionUsage.safeParse({ ...usage, reviews: { sessions: 0, totals } }).success).toBe(
       false,
     );

@@ -109,6 +109,16 @@ describe("a session's usage", () => {
     expect(s1.reviews).toMatchObject({ sessions: 1, totals: { costUsd: 0, turns: 0 } });
   });
 
+  it("says how many of the reviews were stopped, and nothing when none was", async () => {
+    create("s1");
+    create("r1", reviewOf("s1"));
+    expect((await usage.sessionUsage("s1")).reviews?.stopped).toBeUndefined();
+    create("r2", { ...reviewOf("s1"), status: "stopped" });
+    create("r3", { ...reviewOf("s1"), status: "idle" });
+    const s1 = await usage.sessionUsage("s1");
+    expect(s1.reviews).toMatchObject({ sessions: 3, stopped: 1 });
+  });
+
   it("counts the same reviews in `sessions` and in `totals.sessions`", async () => {
     create("s1");
     // One review cancelled before its first turn (no ledger rows), one that used something.

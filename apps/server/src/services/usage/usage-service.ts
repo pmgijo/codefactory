@@ -172,17 +172,18 @@ export class UsageService {
    */
   private reviewsOf(sessionId: string): Pick<SessionUsage, "reviews"> {
     const reviewers = this.opts.db
-      .select({ id: sessions.id, forkedFrom: sessions.forkedFrom })
+      .select({ id: sessions.id, forkedFrom: sessions.forkedFrom, status: sessions.status })
       .from(sessions)
       .where(eq(sessions.workKey, `review:${sessionId}`))
       .all()
-      .filter((s) => s.forkedFrom?.kind === "review" && s.forkedFrom.sessionId === sessionId)
-      .map((s) => s.id);
+      .filter((s) => s.forkedFrom?.kind === "review" && s.forkedFrom.sessionId === sessionId);
+    const stopped = reviewers.filter((s) => s.status === "stopped").length;
+    const ids = reviewers.map((s) => s.id);
     if (reviewers.length === 0) return {};
     const raw = this.opts.db
       .select()
       .from(usageLedger)
-      .where(inArray(usageLedger.sessionId, reviewers))
+      .where(inArray(usageLedger.sessionId, ids))
       .all();
     const rows = priceRows(raw.map(toLedgerRow), this.settings().prices, this.timezone());
     // `totals.sessions` counts the sessions that have rows: a review that hasn't used anything
@@ -191,6 +192,7 @@ export class UsageService {
       reviews: {
         sessions: reviewers.length,
         totals: { ...totalsOf(rows), sessions: reviewers.length },
+        ...(stopped > 0 ? { stopped } : {}),
       },
     };
   }

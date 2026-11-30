@@ -108,14 +108,22 @@ export function SessionCostChip({
   );
 }
 
-/** "+ review ≈ $0.40" (two reviews: "+ 2 reviews ≈ $0.50"); null when it was never reviewed. */
+/**
+ * "+ review ≈ $0.40" (two reviews: "+ 2 reviews ≈ $0.50"); null when it was never reviewed.
+ * Without a priced turn it says why instead of a bare "+ review": "+ review, cancelled, nothing
+ * spent" (every review was stopped before its first turn), "+ review, nothing spent yet", or
+ * "+ review, not priced" (the provider's usage has no price).
+ */
 export function reviewCostLabel(u: SessionUsage): string | null {
   const r = u.reviews;
   if (!r) return null;
   const what = r.sessions === 1 ? "review" : `${r.sessions} reviews`;
   const unpriced = r.totals.turns > 0 && r.totals.unpricedTurns === r.totals.turns;
-  if (r.totals.turns === 0) return `+ ${what}`;
-  if (unpriced) return `+ ${what} ${NOT_PRICED.toLowerCase()}`;
+  if (r.totals.turns === 0) {
+    const cancelled = (r.stopped ?? 0) >= r.sessions;
+    return `+ ${what}, ${cancelled ? "cancelled, nothing spent" : "nothing spent yet"}`;
+  }
+  if (unpriced) return `+ ${what}, ${NOT_PRICED.toLowerCase()}`;
   // `money` puts its own "≈" before an estimate; an exact figure gets one here, as a rounding.
   const estimated = r.totals.estimatedCostUsd > 0;
   return `+ ${what} ${estimated ? "" : "≈ "}${money(r.totals.costUsd, estimated)}`;
