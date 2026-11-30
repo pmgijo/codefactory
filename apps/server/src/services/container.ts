@@ -704,6 +704,8 @@ export function createServices(opts: ServicesOptions): AppServices {
       workspaceFsFor({ runner: opts.runner, runners, home: opts.paths.home }, session),
   };
   services.tools = new ToolRegistry(allTools, services, opts.log, importToolLimit);
+  // A person's merge asks the session gates first (the factory's own merge opts out).
+  github.setMergeGate((prId, req) => services.prGates.checkMerge(prId, req));
   return services;
 }
 

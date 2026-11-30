@@ -380,11 +380,17 @@ export class GithubFactoryPort implements FactoryGithub {
   }
 
   async merge(projectId: string, number: number, opts: { sha: string | null; title: string }) {
-    return this.github.mergePr(githubPrId(projectId, number), {
-      method: "squash",
-      ...(opts.sha ? { sha: opts.sha } : {}),
-      commitTitle: opts.title,
-    });
+    // The factory holds a pull request to its own gates first, so it opts out of the check a
+    // person's merge goes through.
+    return this.github.mergePr(
+      githubPrId(projectId, number),
+      {
+        method: "squash",
+        ...(opts.sha ? { sha: opts.sha } : {}),
+        commitTitle: opts.title,
+      },
+      { gatedBy: "factory" },
+    );
   }
 
   async commitChecks(projectId: string, sha: string): Promise<CommitChecks> {
