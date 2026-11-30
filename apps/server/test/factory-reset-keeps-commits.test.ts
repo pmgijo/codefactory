@@ -27,9 +27,13 @@ type Reset = { ref: string; keepCommitsAs?: string };
  * A stopped item whose pull request got a new head, so it is re-reviewed (a clean review) with
  * its builder's worktree on disk. `answer` is what the runner says to each `workspace.reset`.
  */
-async function reReviewDue(answer: (reset: Reset) => unknown, oldRunner = false) {
+async function reReviewDue(
+  answer: (reset: Reset) => unknown,
+  runner: "current" | "old" | "bare" = "current",
+) {
   env = createFactoryEnv();
-  env.oldRunner = oldRunner;
+  env.oldRunner = runner === "old";
+  env.bareResetAnswers = runner === "bare";
   await enable();
   const made = await verifying("success");
   env.ranTurn(made.builder);
@@ -181,10 +185,31 @@ describe("the worktree has diverged from the pull request's head", () => {
   });
 });
 
+describe("a runner from before a reset could be asked to lose no commit", () => {
+  it("is sent no reset: its welcome doesn't say it can, and the item stops", async () => {
+    // Such a runner ignores the option and resets whatever is there, so it is never asked.
+    const w = await reReviewDue((r) => ({ head: r.ref, changed: true, checkpoint: CP }), "old");
+    await ticksUntil(() => stuck(w.id));
+    expect(w.resets).toEqual([]);
+    expect(item(w.id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
+    expect(item(w.id).reason).toMatch(/could drop commits that were never pushed/);
+    expect(item(w.id).reason).toMatch(/restart CodeFactory's runner/);
+    expect(item(w.id).reason).toMatch(/Nothing was reset/);
+    // Nothing moved, so nothing was set aside, and no reviewer read a stale tree.
+    expect(item(w.id).setAside).toBeNull();
+    expect(reviewStarts()).toHaveLength(w.reviews);
+    expect(env.inbox.find(`inbox:factory-stuck:${w.id}`)).toMatchObject({ status: "open" });
+    // Later passes ask it nothing either.
+    await tick();
+    await tick();
+    expect(w.resets).toEqual([]);
+  });
+});
+
 describe("a runner that doesn't say how the worktree stood", () => {
   it("is never taken as safe: the item stops for a person, and no review starts", async () => {
-    // A runner from before the option ignores it and resets whatever was there.
-    const w = await reReviewDue((r) => ({ head: r.ref, changed: true, checkpoint: CP }), true);
+    // It said its reset drops no commit, and then answered without saying what it found.
+    const w = await reReviewDue((r) => ({ head: r.ref, changed: true, checkpoint: CP }), "bare");
     await ticksUntil(() => stuck(w.id));
     expect(item(w.id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
     expect(item(w.id).reason).toMatch(/didn't say whether the worktree had commits of its own/);

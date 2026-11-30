@@ -35,6 +35,13 @@ export const RunnerCapabilities = z.object({
   browser: z.boolean(),
   git: z.boolean(),
   mcpProxy: z.boolean(),
+  /**
+   * `workspace.reset` honours `keepCommitsAs`: it compares the worktree's commit with the commit
+   * asked for before it touches anything, never resets over commits that were never pushed, and
+   * says how the two stood (`relation`). Absent from a runner built before that, which resets
+   * whatever is there: the server sends such a runner no reset at all.
+   */
+  resetKeepsCommits: z.boolean().optional(),
 });
 export type RunnerCapabilities = z.infer<typeof RunnerCapabilities>;
 
