@@ -1,5 +1,5 @@
 import { githubPrId, type InboxItem } from "@codefactory/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink, Eye, GitMerge, GitPullRequest, Play, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import { SPOT_CHECKS_ANCHOR } from "@/components/factory/spot-checks";
 import { ChecksBadge, ReviewDecisionBadge } from "@/components/github/github-bits";
 import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
+import { useGatedMerge } from "@/lib/merge-gates";
 import { platform } from "@/lib/platform";
 import { useLayoutStore } from "@/stores/layout";
 import { RunFailedActions } from "./run-failed-actions";
@@ -41,7 +42,6 @@ export function PrReviewStatus({ item }: { item: InboxItem }) {
 /** The in-place answer for non-mirrored inbox items (§11.1); triage has its own card. */
 export function InboxActions({ item }: { item: InboxItem }) {
   const client = useClient();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const openTab = useLayoutStore((s) => s.openRightTab);
   const fail = (e: Error) => toast.error("Couldn't update the item", { description: e.message });
@@ -56,19 +56,10 @@ export function InboxActions({ item }: { item: InboxItem }) {
     onError: fail,
     onSuccess: () => toast.success("New worktrees run these setup commands from now on"),
   });
-  const merge = useMutation({
-    mutationFn: async () => {
-      const prId = prIdOf(item);
-      if (!prId) throw new Error("This item has no pull request");
-      const res = await client.github.merge(prId, { method: "squash" });
-      if (!res.merged) throw new Error("GitHub did not merge the pull request");
-      return res;
-    },
-    onError: (e) => toast.error("Couldn't merge", { description: e.message }),
-    onSuccess: () => {
-      toast.success(`Merged #${item.pr?.number}`);
-      void queryClient.invalidateQueries({ queryKey: ["github"] });
-    },
+  // The same check as the pull request panel's: red or unfinished gates open "Merge anyway".
+  const { merge, dialog: mergeDialog } = useGatedMerge({
+    prId: prIdOf(item),
+    number: item.pr?.number,
   });
   // Archiving again retries the worktree removal; the server resolves the item when it works.
   // A container kept for work it hasn't pushed (#337) can be deleted anyway from here.
@@ -115,9 +106,14 @@ export function InboxActions({ item }: { item: InboxItem }) {
       };
       return (
         <>
-          <Button size="sm" onClick={() => merge.mutate()} disabled={busy || !prIdOf(item)}>
+          <Button
+            size="sm"
+            onClick={() => merge.mutate(undefined)}
+            disabled={busy || !prIdOf(item)}
+          >
             <GitMerge /> {merge.isPending ? "Merging…" : "Merge"}
           </Button>
+          {mergeDialog}
           <Button size="sm" variant="outline" onClick={openPr}>
             <GitPullRequest /> Open PR
           </Button>

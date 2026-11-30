@@ -132,6 +132,15 @@ In an Assisted project, when a session you start opens a pull request, CodeFacto
 - **Its cost** shows beside the session's own, as **+ review ≈ $0.40**. A review is a session of its own, so it is never added into the session's figure.
 - **Switch it off** per project under **Settings > General > Reviews of pull requests**. Manual projects start with it off. Sessions the factory started are reviewed by the factory, and Read-only sessions aren't reviewed.
 
+### Merging while the gates are red
+
+A merge you make in CodeFactory (the pull request panel's **Squash and merge**, or **Merge** on an inbox item) is checked against the pull request's gates first:
+
+- **Gates are red**: a `pr` gate of the head's own fails, or a diff-rule finding isn't allowed. Gates that also fail on the default branch don't count.
+- **Gates haven't finished**: they wait for a turn to end or for commits to be pushed, or one is still running.
+
+Either way the merge is refused and a dialog says what stands in the way. **Merge anyway** asks for a reason and goes ahead; the reason is recorded on the pull request's gates for that commit only. An allowance given while the gates were unfinished doesn't cover a commit that then fails. Gates that are off (the session's **Checks** switch is off, a Read-only session, no gates defined) or passed refuse nothing, and neither does a pull request no session worked on. The factory's own merge isn't asked: it holds a pull request to its own gates. A merge made on GitHub itself isn't checked either.
+
 ## Share a session
 
 Want to show how an agent solved something in an issue, a pull request or a write-up, or keep a record outside CodeFactory? Open the session's **⋯** menu (in the thread header, or on its row in the project switcher) and choose **Copy as Markdown** to put the whole transcript on the clipboard, or **Download as Markdown** to save it as `<title>-<date>.md`. It works for every session, including the project manager, the orchestrator, archived sessions and one that's still working (you get what it has done so far).

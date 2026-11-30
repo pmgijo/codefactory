@@ -1,14 +1,14 @@
 import type { GithubPrDetails } from "@codefactory/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ExternalLink, GitMerge, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { Markdown } from "@/components/thread/markdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { ago } from "@/lib/format";
+import { useGatedMerge } from "@/lib/merge-gates";
 import { platform } from "@/lib/platform";
 import { useSession } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -45,17 +45,11 @@ function Section({
 
 /** Merge (squash) when the PR is open, not conflicting and checks did not fail. */
 function MergeButton({ pr }: { pr: GithubPrDetails }) {
-  const client = useClient();
-  const queryClient = useQueryClient();
-  const merge = useMutation({
-    mutationFn: () =>
-      client.github.merge(pr.id, { method: "squash", sha: pr.headSha ?? undefined }),
-    onSuccess: (r) => {
-      if (r.merged) toast.success(`Merged #${pr.number}`);
-      else toast.error("GitHub did not merge the pull request");
-      void queryClient.invalidateQueries({ queryKey: ["github"] });
-    },
-    onError: (e) => toast.error("Couldn't merge", { description: e.message }),
+  // A refusal for the pull request's gates opens the "Merge anyway" dialog instead of a toast.
+  const { merge, dialog } = useGatedMerge({
+    prId: pr.id,
+    number: pr.number,
+    sha: pr.headSha ?? undefined,
   });
   if (pr.state !== "open") return null;
   const blocked =
@@ -71,14 +65,17 @@ function MergeButton({ pr }: { pr: GithubPrDetails }) {
           ? "Checks are still running"
           : "Squash and merge";
   return (
-    <Button
-      size="sm"
-      onClick={() => merge.mutate()}
-      disabled={blocked || merge.isPending}
-      title={why}
-    >
-      <GitMerge /> {merge.isPending ? "Merging…" : "Squash and merge"}
-    </Button>
+    <>
+      <Button
+        size="sm"
+        onClick={() => merge.mutate(undefined)}
+        disabled={blocked || merge.isPending}
+        title={why}
+      >
+        <GitMerge /> {merge.isPending ? "Merging…" : "Squash and merge"}
+      </Button>
+      {dialog}
+    </>
   );
 }
 
