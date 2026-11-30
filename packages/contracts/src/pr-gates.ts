@@ -33,6 +33,16 @@ export const PrGateRevise = z.object({
 });
 export type PrGateRevise = z.infer<typeof PrGateRevise>;
 
+/** The review CodeFactory started by itself for a pull request, and the head it covers. */
+export const PrGateReview = z.object({
+  /** The review session. */
+  sessionId: Id,
+  /** The pull request's head when it started. */
+  head: z.string().min(1),
+  at: Timestamp,
+});
+export type PrGateReview = z.infer<typeof PrGateReview>;
+
 /** The gates of one pull request: results per head, the diff rules' findings and allowances. */
 export const PrGateRecord = z.object({
   /** `prGateRecordId(projectId, number)`. */
@@ -54,6 +64,11 @@ export const PrGateRecord = z.object({
    * person hears instead. A head with nothing failing starts the count again.
    */
   revises: z.int().nonnegative().default(0),
+  /**
+   * The review CodeFactory started by itself for this pull request (§9 Reviewing a session):
+   * one per pull request, started again only when its head moved while it ran. Null: none yet.
+   */
+  review: PrGateReview.nullable().default(null),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

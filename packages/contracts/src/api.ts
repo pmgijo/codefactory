@@ -20,6 +20,7 @@ import { ProjectExecutionBackend } from "./execution";
 import { UserInput } from "./input";
 import { FollowupsItem } from "./items";
 import { BrokenExecutable, ProjectModels, ProviderInfo, RuntimeResponse } from "./provider";
+import { SessionReviewHold } from "./session-review";
 import { ConflictDecision, StartedBy, StartWorkResult, WorkKey } from "./work";
 import { SetupStep } from "./workbench";
 import { ClientSubscribe, ClientToServerMessage, ServerToClientMessage } from "./ws";
@@ -107,6 +108,11 @@ export const UpdateProjectRequest = z.object({
   pinned: z.boolean().optional(),
   /** Run this project's agent sessions with `CI=true`, or not (`Project.agentCiEnv`, §4.2). */
   agentCiEnv: z.boolean().optional(),
+  /**
+   * Whether CodeFactory reviews sessions' pull requests by itself (`Project.sessionReview`);
+   * null puts it back on the mode's default.
+   */
+  sessionReview: z.boolean().nullable().optional(),
   /**
    * Where new agent sessions run (`Project.execution`). `docker` is refused for a project that
    * isn't on GitHub and while Docker isn't available, with the reason.
@@ -305,10 +311,10 @@ export const REVIEW_FOCUS_MAX = 4_000;
 
 /**
  * `POST /api/sessions/:id/review`: an independent, read-only review of an agent session's
- * changes by a new session, usually on another provider (§9). The reviewer gets the source's
- * code as a handoff does (a new branch from the source's branch, its latest checkpoint
- * restored as uncommitted changes), runs with read-only permissions, and opens with a review
- * brief from CodeFactory. The source is only read.
+ * changes by a new session, usually on another provider (§9). The reviewer runs in the source's
+ * own folder, with read-only permissions, and opens with a review brief from CodeFactory. The
+ * source's files are only read, and the source takes no turn while the review runs
+ * (`SessionDetail.review`). 409 `review_running` while another review holds it.
  */
 export const ReviewSessionRequest = z.object({
   /** The provider that reviews; it must enforce read-only (`capabilities.readOnly`). */
@@ -421,6 +427,12 @@ export const SessionDetail = z.object({
   startMeta: SessionStartMeta.nullable(),
   /** Messages waiting to be sent when the current turn ends. */
   queuedMessages: z.int().nonnegative(),
+  /**
+   * The review that holds the session now (§9): it runs in the session's own folder, so the
+   * session takes no turn and its messages queue until the review ends or is cancelled. Null
+   * or absent: none.
+   */
+  review: SessionReviewHold.nullable().optional(),
 });
 export type SessionDetail = z.infer<typeof SessionDetail>;
 

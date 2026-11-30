@@ -1,5 +1,6 @@
 import {
   ArchiveSessionRequest,
+  type CancelReviewResponse,
   type CompactSessionResponse,
   EditQueuedMessageRequest,
   ForkSessionRequest,
@@ -95,6 +96,11 @@ export function sessionRoutes(s: AppServices, installToken: string) {
           c.req.param("id"),
           c.req.valid("json"),
         );
+        return c.json(body);
+      })
+      // Cancel review: stop the reviews holding this session, and deliver what queued up (§9).
+      .post("/:id/review/cancel", async (c) => {
+        const body: CancelReviewResponse = await s.sessions.cancelReview(c.req.param("id"));
         return c.json(body);
       })
       // The transcript as Markdown, secrets redacted, to copy or download and share (§13).

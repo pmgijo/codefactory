@@ -34,6 +34,7 @@ import type { ForkStart } from "./fork";
 import { withHandoffBrief } from "./handoff";
 import { ownBranch } from "./own-branch";
 import type { SessionRepo } from "./repo";
+import { isInPlaceReview } from "./review";
 import { withSetupNote } from "./setup-failure";
 import { seenSetups, settleSetup } from "./setup-gate";
 import { tokenSaverNote } from "./token-saver";
@@ -165,7 +166,16 @@ export class SessionLauncher {
     const sessionId = session.id;
     const runner = runnerForSession(this.deps, sessionId);
     await this.requireRunner(runner);
-    const ws = await this.prepareWorkspace(runner, session, project, opts.workspace, opts.fork);
+    const prepared = await this.prepareWorkspace(
+      runner,
+      session,
+      project,
+      opts.workspace,
+      opts.fork,
+    );
+    // A review in its source's folder has no branch of its own (§9): the folder's branch stays
+    // the source's on record, so its pull request is never linked to the review.
+    const ws = isInPlaceReview(session) ? { ...prepared, branch: null } : prepared;
     repo.update(sessionId, (s) => ({
       ...s,
       cwd: ws.cwd,

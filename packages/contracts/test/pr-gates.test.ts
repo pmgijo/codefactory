@@ -56,6 +56,7 @@ const full = {
   ],
   revised: { head: "abc1234", sessionId: "s1", at: ts },
   revises: 1,
+  review: { sessionId: "r1", head: "abc1234", at: ts },
   createdAt: ts,
   updatedAt: ts,
 };
@@ -71,6 +72,7 @@ describe("the gates of a session's pull request", () => {
       allowances: [],
       revised: null,
       revises: 0,
+      review: null,
     });
     expect(PrGateRecord.safeParse({ ...empty, number: 0 }).success).toBe(false);
     // Only a person allows a finding.

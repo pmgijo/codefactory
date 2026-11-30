@@ -66,6 +66,12 @@ const projectBase = {
    */
   agentCiEnv: z.boolean().default(true),
   /**
+   * Whether CodeFactory reviews the pull request of a session a person started, by itself, once
+   * its gates passed (§9 Reviewing a session). Absent: the mode's default (`sessionReviewOn`:
+   * on in Assisted, off in Manual). Optional, so events written before it existed still parse.
+   */
+  sessionReview: z.boolean().optional(),
+  /**
    * Where the project's new agent sessions run (`docs/remote-runners.md` §5): `local` worktrees
    * (the default) or, experimentally, a Docker container per session. Only GitHub projects can
    * use `docker`. Defaults to `local` so events written before the setting existed still parse.

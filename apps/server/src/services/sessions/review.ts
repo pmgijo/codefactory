@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
-import type {
-  Project,
-  ProviderInfo,
-  ReviewSessionRequest,
-  Session,
-  UserInput,
+import {
+  isActiveSession,
+  type Project,
+  type ProviderInfo,
+  type ReviewSessionRequest,
+  type Session,
+  type SessionReviewHold,
+  type UserInput,
+  type WorkspaceRequest,
 } from "@codefactory/contracts";
 import { badRequest, conflict, type ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
 import { type RunnerPort, toServiceError } from "../runner-port";
 import { freezeChecks } from "./checks";
-import type { ForkStart } from "./fork";
 import { inheritedStarter } from "./origin";
 import { readOnlyUnsupported } from "./permissions";
 import type { SessionRepo, StoredStartMeta } from "./repo";
@@ -32,7 +34,77 @@ const SETTLE_TIMEOUT_MS = 120_000;
 export interface ReviewPlan {
   session: Session;
   meta: StoredStartMeta;
-  start: ForkStart;
+  /** Where it runs: the source's own folder (`mode: "existing"`). */
+  workspace: WorkspaceRequest;
+}
+
+/** What only CodeFactory says about a review it starts by itself (`pr-gates/auto-review.ts`). */
+export interface ReviewOrigin {
+  /** CodeFactory started it: the default review of the source's pull request. */
+  auto?: boolean;
+  /** The head of the source's pull request it covers. */
+  prHead?: string;
+}
+
+/** Whether `session` is a review that runs in its source's own folder (§9). */
+export function isInPlaceReview(session: Pick<Session, "forkedFrom">): boolean {
+  return session.forkedFrom?.kind === "review" && session.forkedFrom.inPlace === true;
+}
+
+/**
+ * The reviews that hold `source` (§9, The session waits): reviews in its own folder that are
+ * working or about to. While there is one, the source takes no turn. Newest first.
+ */
+export function reviewsHolding(
+  repo: SessionRepo,
+  source: Pick<Session, "id" | "projectId">,
+): Session[] {
+  if (!source.projectId) return [];
+  return repo
+    .list({ projectId: source.projectId, workKey: `review:${source.id}` })
+    .filter((s) => isInPlaceReview(s) && s.forkedFrom?.sessionId === source.id)
+    .filter((s) => isActiveSession(s) && !s.archivedAt);
+}
+
+/**
+ * Why `session` may take no turn now, or null when it may (§9, The session waits). One folder,
+ * one agent at work:
+ * - a session waits while a review in its own folder is working, about to, or being sent a turn;
+ * - such a review waits while the session it reviews is in a turn or being sent one, so a later
+ *   message to the reviewer never reads a tree that is being written.
+ * `delivering` says whether a turn is on its way to a session the runner hasn't answered for.
+ */
+export function turnHold(
+  repo: SessionRepo,
+  session: Session,
+  delivering: (sessionId: string) => boolean,
+): string | null {
+  if (isInPlaceReview(session)) {
+    const source = repo.find(session.forkedFrom?.sessionId ?? "")?.session;
+    const busy = source && (BUSY.has(source.status) || delivering(source.id));
+    return busy ? "The session it reviews is working in this folder" : null;
+  }
+  if (!session.projectId) return null;
+  const held = repo
+    .list({ projectId: session.projectId, workKey: `review:${session.id}` })
+    .filter((s) => isInPlaceReview(s) && s.forkedFrom?.sessionId === session.id && !s.archivedAt)
+    .some((s) => isActiveSession(s) || delivering(s.id));
+  return held ? "A review of this session is running in its folder" : null;
+}
+
+/** The review that holds the session now, as its detail says it; null when none does. */
+export function reviewHold(
+  repo: SessionRepo,
+  source: Pick<Session, "id" | "projectId">,
+): SessionReviewHold | null {
+  const review = reviewsHolding(repo, source)[0];
+  if (!review) return null;
+  return {
+    sessionId: review.id,
+    provider: review.provider,
+    auto: review.forkedFrom?.auto === true,
+    startedAt: review.createdAt,
+  };
 }
 
 export interface ReviewDeps {
@@ -100,11 +172,12 @@ export async function planReview(
   deps: ReviewDeps,
   sourceId: string,
   req: ReviewSessionRequest,
+  origin: ReviewOrigin = {},
 ): Promise<ReviewPlan> {
   const { repo, runner } = deps;
   const source = repo.get(sourceId);
   const turns = repo.turnCount(source.id);
-  const blocker = reviewBlocker(source, turns);
+  const blocker = reviewBlocker(source, turns) ?? heldBlocker(repo, source);
   if (blocker) throw blocker;
   const project = reviewProject(deps.projects, source);
   const target = reviewerProvider(runner, req.provider);
@@ -119,7 +192,7 @@ export async function planReview(
   const checkpoint = checkpoints.at(-1)?.index ?? null;
 
   const now = repo.get(source.id);
-  const late = reviewBlocker(now, repo.turnCount(source.id));
+  const late = reviewBlocker(now, repo.turnCount(source.id)) ?? heldBlocker(repo, now);
   if (late) throw late;
   if (repo.turnCount(source.id) !== turns) {
     throw conflict(
@@ -133,6 +206,7 @@ export async function planReview(
     providerName: providerName(runner, now.provider),
     baseBranch,
     restored: checkpoint !== null,
+    inPlace: true,
     requests: repo
       .rootItems(now, ["user_message"])
       .flatMap((i) => (i.kind === "user_message" ? [i] : [])),
@@ -140,7 +214,16 @@ export async function planReview(
     edits: repo.fileEdits(now.id),
     focus: req.focus,
   });
-  return reviewPlan(now, project, target, checkpoint, brief, req);
+  return reviewPlan(now, project, target, checkpoint, brief, req, origin);
+}
+
+/** One review at a time in a session's folder: a second one waits for the first to end. */
+function heldBlocker(repo: SessionRepo, source: Session): ServiceError | null {
+  if (reviewsHolding(repo, source).length === 0) return null;
+  return conflict(
+    "A review of this session is already running. Wait for it to end, or cancel it.",
+    "review_running",
+  );
 }
 
 /**
@@ -148,10 +231,11 @@ export async function planReview(
  * `target` with read-only permissions and no plan mode, with the model and effort asked for
  * (else the source's on the same provider, else the provider's defaults). `forkedFrom` (kind
  * `review`) links it to the source and records who started the source's work when it wasn't
- * the user (`inheritedStarter`), so the review is trusted no more than its source. Its worktree
- * is made like a handoff's: a new branch from the source's branch with `checkpoint` restored,
- * the plan kept with its start metadata until the worktree exists. No §8.4 conflict check: it
- * is a deliberate, visible second opinion.
+ * the user (`inheritedStarter`), so the review is trusted no more than its source. It runs in
+ * the source's own folder (`inPlace`), with no worktree or branch of its own: `checkpoint` is
+ * the source's latest, which that folder already holds. It keeps no branch on record, so a
+ * pull request on the source's branch is never taken for the review's. No §8.4 conflict check:
+ * it is a deliberate, visible second opinion.
  */
 export function reviewPlan(
   source: Session,
@@ -160,6 +244,7 @@ export function reviewPlan(
   checkpoint: number | null,
   brief: string,
   req: ReviewSessionRequest,
+  origin: ReviewOrigin = {},
 ): ReviewPlan {
   const same = target.id === source.provider;
   const now = new Date().toISOString();
@@ -183,41 +268,46 @@ export function reviewPlan(
     // A reviewer runs checks itself; it has nothing to fix, so the loop stays off.
     checks: freezeChecks(project.path, "agent", { untilPass: false }),
     status: "starting",
-    cwd: project.path,
+    cwd: source.cwd,
     worktreePath: null,
     branch: null,
-    baseBranch: null,
+    baseBranch: source.baseBranch ?? project.defaultBranch ?? null,
     issue: source.issue,
     pr: null,
     resumeToken: null,
-    // The source's checkpoint lives on its runner: the review runs there.
+    // The source's folder is on its runner: the review runs there.
     runnerId: source.runnerId,
     automationRunId: null,
     rootThreadId: null,
-    forkedFrom: { sessionId: source.id, checkpoint, kind: "review", ...inheritedStarter(source) },
+    forkedFrom: {
+      sessionId: source.id,
+      checkpoint,
+      kind: "review",
+      inPlace: true,
+      ...(origin.auto ? { auto: true } : {}),
+      ...(origin.prHead ? { prHead: origin.prHead } : {}),
+      ...inheritedStarter(source),
+    },
     createdAt: now,
     updatedAt: now,
     endedAt: null,
   };
-  const start: ForkStart = {
-    workspace: { mode: "worktree", baseRef: source.branch ?? undefined, fetch: false },
-    fork: {
-      baseBranch: source.baseBranch ?? project.defaultBranch ?? null,
-      ...(checkpoint === null
-        ? {}
-        : { restoreCheckpoint: { sessionId: source.id, index: checkpoint } }),
-    },
+  const base = source.baseBranch ?? project.defaultBranch ?? undefined;
+  const workspace: WorkspaceRequest = {
+    mode: "existing",
+    path: source.cwd,
+    // What the change is measured against: recorded as the review's base branch.
+    ...(base ? { baseRef: base } : {}),
   };
   const input: UserInput = { text: brief, attachments: [], from: "codefactory" };
   return {
     session,
-    start,
+    workspace,
     meta: {
-      workspaceMode: "worktree",
+      workspaceMode: "existing",
       workspaceFallback: null,
       forced: null,
       queuedBehind: [],
-      forkStart: start,
       // Kept until a start delivers it, so a first start that fails doesn't lose it.
       handoffBrief: input,
     },
