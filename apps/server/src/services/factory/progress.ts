@@ -29,6 +29,7 @@ import { advanceSpec } from "./spec-approval";
 import { builderOpenPr, holdEarlyPr } from "./spec-early-pr";
 import { REVERTED_AT, revertedAt } from "./stats";
 import { endStopped, stoppedOnPurpose } from "./stops";
+import { advanceImplement } from "./tier-apply";
 import { cappedReason, gateHold } from "./turn-gates";
 import { awaitTurnRaceResume, BUILDER_FAILED_REASON } from "./turn-race";
 
@@ -63,6 +64,9 @@ export async function advanceBuilding(
   // A spec waiting for a person, or their decision on its way to the builder (`spec-approval.ts`).
   const held = await advanceSpec(ctx, project, loop, item, s);
   if (held) return held;
+  // A feature's implementation that starts on a turn of its own, on its tier (`tier-apply.ts`).
+  const implementing = s ? await advanceImplement(ctx, project, loop, item, s) : null;
+  if (implementing) return implementing;
   // The agent writing a revert couldn't start or carry on: it starts again (`revert-start.ts`).
   if (!s && revert) return revertStartFailed(ctx, project, loop, item, "its session is gone");
   if (!s) return failItem(ctx, loop, item, "The builder session is gone", infra);

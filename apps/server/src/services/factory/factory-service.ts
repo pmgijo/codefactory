@@ -39,6 +39,7 @@ import {
   type Session,
   type SetAutonomyModeRequest,
   type SetAutonomyModeResponse,
+  type TurnTier,
   type VisionResponse,
 } from "@codefactory/contracts";
 import type { Db } from "../../db/client";
@@ -98,6 +99,7 @@ import { decideSpotCheck, fileSpotCheckIssue } from "./spot-checks";
 import { buildStatus } from "./status";
 import { recordStop } from "./stops";
 import { FactoryStore } from "./store";
+import { escalateAtCap } from "./tier-apply";
 import { assertGatesAllowPr, gatesRunAfterTurn } from "./turn-gates";
 import { answerProviderQuestion, recordDecision, unattendedSession } from "./unattended";
 import { readVision, writeVision } from "./vision";
@@ -830,6 +832,15 @@ export class FactoryService {
   /** Whether gates run after a turn of this session (the checks loop asks, `turn-gates.ts`). */
   gatesRunAfterTurn(session: Session): boolean {
     return gatesRunAfterTurn(this.ctx, session);
+  }
+
+  /**
+   * The checks loop reached its round cap with the gates still failing: a factory builder gets
+   * one more round on the next tier up when the factory set one (`tier-apply.ts`). Null for
+   * every other session, so it stops at the cap as it always did.
+   */
+  escalateAtCap(session: Session): Promise<TurnTier | null> {
+    return escalateAtCap(this.ctx, session);
   }
 
   /**

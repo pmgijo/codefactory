@@ -104,8 +104,9 @@ export function roundAfter(input: UserInput, from: MessageSender): number | unde
  */
 export function withRound(checks: SessionChecks, round: number | undefined): SessionChecks {
   if (round === undefined || ((checks.round ?? 0) === round && !checks.capReached)) return checks;
-  const { round: _round, capReached: _capReached, ...rest } = checks;
-  return round > 0 ? { ...rest, round } : rest;
+  const { round: _round, capReached: _capReached, escalated, ...rest } = checks;
+  // The escalated round itself keeps its mark; the count starting again (round 0) gives it back.
+  return round > 0 ? { ...rest, ...(escalated ? { escalated } : {}), round } : rest;
 }
 
 /** Why the loop doesn't run after a turn of this session, or null when it does. */

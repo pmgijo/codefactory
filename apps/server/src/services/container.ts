@@ -358,6 +358,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     baseline: (session, failing) => factory.gateBaseline(session, failing),
     // A passing run lets an open "fails on the default branch" item look at the branch again.
     afterPass: (session) => factory.recheckGateRed(session),
+    // At the round cap a factory builder gets one more round on the next tier up (§15.4).
+    escalate: (session) => factory.escalateAtCap(session),
     // A session that stops with checks still failing is reported there (never a factory one).
     inbox,
     log: opts.log,

@@ -80,6 +80,12 @@ export const SessionChecks = z.object({
    * checks after any turn until the count starts again.
    */
   capReached: z.boolean().optional(),
+  /**
+   * A factory builder's one escalation (§15.4 rule 1) was used: at the round cap the loop sent
+   * one more round on the next tier up. Set once, so the escalated round that still fails ends
+   * at the cap as any other; cleared when the count starts again. Absent: not used.
+   */
+  escalated: z.boolean().optional(),
   /** How the last run that actually ran ended; absent before the first one. */
   lastRun: LastCheckRun.optional(),
 });

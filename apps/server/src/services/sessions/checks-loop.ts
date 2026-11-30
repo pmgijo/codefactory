@@ -7,6 +7,7 @@ import {
   type Project,
   type RawEventEnvelope,
   type Session,
+  type TurnTier,
   turnGates,
   type UserInput,
 } from "@codefactory/contracts";
@@ -67,6 +68,13 @@ export interface ChecksLoopDeps {
    * Absent: nothing is raised.
    */
   inbox?: InboxService;
+  /**
+   * Asked once at the round cap while the gates still fail: a factory builder's one escalation
+   * (§15.4 rule 1). Returns what the extra round's message records, with the session's model
+   * already changed where the provider can, or null for a session that doesn't escalate (every
+   * session a person started, and every factory one with no tier above its own). Absent: none.
+   */
+  escalate?: (session: Session) => Promise<TurnTier | null>;
   log?: (message: string) => void;
 }
 
@@ -282,12 +290,27 @@ export class ChecksLoop {
     }
     const maxRounds = session.checks?.maxRounds ?? run.data.maxRounds;
     run.data.maxRounds = maxRounds;
-    if (run.data.round >= maxRounds) {
+    // At the cap, one more round on the next tier up, for a factory builder that has one (§15.4
+    // rule 1). Once: the round after it that still fails ends at the cap as any other.
+    let tier: TurnTier | null = null;
+    if (run.data.round >= maxRounds && !session.checks?.escalated && this.deps.escalate) {
+      tier = await this.deps.escalate(session).catch((error: unknown) => {
+        this.deps.log?.(`checks for ${sessionId}: escalation: ${errorMessage(error)}`);
+        return null;
+      });
+      if (run.outcome) return;
+    }
+    if (run.data.round >= maxRounds && !tier) {
       // For good: no turn CodeFactory starts itself runs the checks again (#412).
       this.deps.repo.update(sessionId, (s) =>
         s.checks ? { ...s, checks: { ...s.checks, capReached: true } } : s,
       );
       return this.end(sessionId, run, "cap_reached");
+    }
+    if (tier) {
+      this.deps.repo.update(sessionId, (s) =>
+        s.checks ? { ...s, checks: { ...s.checks, escalated: true } } : s,
+      );
     }
     const round = run.data.round + 1;
     const text = checksMessage(run.data, round);
@@ -298,6 +321,7 @@ export class ChecksLoop {
         attachments: [],
         from: "codefactory",
         checksRound: round,
+        ...(tier ? { tier } : {}),
       });
     } catch (error) {
       this.deps.log?.(`checks for ${sessionId}: send: ${errorMessage(error)}`);

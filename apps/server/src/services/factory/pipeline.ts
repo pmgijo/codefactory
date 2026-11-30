@@ -10,6 +10,7 @@ import { type FactoryContext, raiseInbox } from "./context";
 import { fixStep, implementStep } from "./prompts";
 import { SPEC_AWAITS_APPROVAL } from "./prompts-spec";
 import { approvalOnSubmit, raiseSpecInbox, specGateOn, specPending } from "./spec-approval";
+import { IMPLEMENT_NEXT, implementNeedsNewTurn, markImplementPending } from "./tier-apply";
 
 /**
  * The first step of the bug and feature pipelines (§10.1). The builder reproduces the bug or
@@ -217,7 +218,15 @@ export async function submitAnalysis(
         : "Next: Implement.",
     ].join("\n"),
   );
-  if (!gated) return { recorded: true, next: implementStep(updated) };
+  if (!gated) {
+    // With a tier set for the implementation that differs from the session's model, it starts
+    // on a turn of its own, on that model (`tier-apply.ts`); else it goes on in this turn.
+    if (implementNeedsNewTurn(ctx, updated, session)) {
+      markImplementPending(ctx, updated);
+      return { recorded: true, next: IMPLEMENT_NEXT };
+    }
+    return { recorded: true, next: implementStep(updated) };
+  }
   raiseSpecInbox(ctx, updated);
   return { recorded: true, next: SPEC_AWAITS_APPROVAL };
 }
