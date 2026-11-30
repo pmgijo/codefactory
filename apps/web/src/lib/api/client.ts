@@ -2,6 +2,7 @@ import type {
   ArchivedSessionsPage,
   ArchivedSessionsQueryInit,
   ArchiveSessionResponse,
+  CancelReviewResponse,
   ClaudeSdkStatus,
   CompactSessionResponse,
   ConflictRecord,
@@ -185,6 +186,11 @@ export interface CodeFactoryClient {
    * code and a review brief. The source is unchanged.
    */
   reviewSession(sessionId: string, req: ReviewSessionRequest): Promise<ReviewSessionResponse>;
+  /**
+   * Cancel review (§9): stop the reviews that hold the session, which delivers the messages
+   * queued for it meanwhile. Answers how many were stopped.
+   */
+  cancelReview(sessionId: string): Promise<CancelReviewResponse>;
   /**
    * The session's transcript as Markdown, with a file name, to copy or download and share
    * outside CodeFactory (§13). Every thread is included; reasoning, tool output and diffs aren't.

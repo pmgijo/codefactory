@@ -35,7 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { SessionCostChip } from "@/components/usage/session-cost";
+import { ReviewCostChip, SessionCostChip } from "@/components/usage/session-cost";
 import { useClient } from "@/lib/api";
 import { copyWithFeedback } from "@/lib/copy";
 import { forkOriginLabel, isHandoff, isReview } from "@/lib/fork-origin";
@@ -185,6 +185,7 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
         )}
         <ContextMeter sessionId={session.id} className="hidden @[40rem]:inline-flex" />
         <SessionCostChip sessionId={session.id} className="hidden @[44rem]:inline-flex" />
+        <ReviewCostChip sessionId={session.id} className="hidden @[44rem]:inline-flex" />
         {/* Agents show their model and permissions under the message box; the PM and the
             orchestrator have no permission picker there, so their read-only badge stays. */}
         {session.role !== "agent" && <ReadOnlyBadge />}

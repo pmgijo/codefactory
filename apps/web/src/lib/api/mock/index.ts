@@ -331,6 +331,11 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
       runTurn(id, brief, "codefactory");
       return delay({ sessionId: id }, 400);
     },
+    async cancelReview(sessionId) {
+      // The mock's reviews don't hold their source: there is never one to stop.
+      void sessionId;
+      return delay({ cancelled: 0 }, 60);
+    },
     async reviewSession(sessionId, req) {
       const source = world.snapshot.sessions.find((s) => s.id === sessionId);
       if (!source) throw new Error("Session not found");
