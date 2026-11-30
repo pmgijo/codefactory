@@ -14,7 +14,7 @@ import { PipelineStep, type WorkType } from "./factory-pipeline";
  * Who works on a step: `nobody` (code does it, or the work waits), the `analyst` and the
  * `builder` (the session that carries the work), the independent `reviewer`, or a `person`.
  */
-export const WorkerRole = z.enum(["nobody", "analyst", "builder", "reviewer", "person"]);
+export const WorkerRole = z.enum(["nobody", "analyst", "builder", "reviewer", "person", "agent"]);
 export type WorkerRole = z.infer<typeof WorkerRole>;
 
 /** One step of a flow. */
@@ -39,9 +39,10 @@ export type FlowStep = z.infer<typeof FlowStep>;
  * - `skipped`: the flow has the step but this work doesn't need it;
  * - `off`: the gate exists but is turned off for this work, so nothing checked it.
  *
- * `checking` and `skipped` are returned for the Gates step only, from the standing of the pull
- * request gates (`GateTrailInput.gates`). `passed_assumed` and `off` are defined for the gates to
- * come: nothing produces them yet, and `gateTrail` never returns them today.
+ * `checking` and `off` are returned for the Gates step only, from the standing of the pull
+ * request gates (`GateTrailInput.gates`); `skipped` for the Gates step the same way, and for the
+ * Review step of work nobody reviews (`GateTrailInput.reviewSkipped`). `passed_assumed` is defined
+ * for the gates to come: nothing produces it yet, and `gateTrail` never returns it today.
  */
 export const GateState = z.enum([
   "locked",
@@ -93,8 +94,25 @@ export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
   ],
 };
 
+/**
+ * The flow of a session's own work outside the factory (§16.4): the session implements, CodeFactory
+ * runs the project's gates on its pull request, another agent reviews it, and a person merges.
+ * It has no Intake, since nothing identifies a type, and its worker is the `agent` the person is
+ * talking to.
+ */
+export const SESSION_FLOW: readonly FlowStep[] = [
+  { id: "implement", worker: "agent", gate: "The work is pushed as a pull request" },
+  GATES,
+  { id: "review", worker: "reviewer", gate: "A review of the head" },
+  { id: "merge", worker: "person", gate: "Every gate passed, or you allowed it" },
+];
+
+/** A flow: a factory work type's, or `session` for a session's own work. */
+export type FlowType = WorkType | "session";
+
 /** The steps of a type's flow. Work without a type (from before the flows) runs as a feature. */
-export function flowSteps(type: WorkType | null): readonly FlowStep[] {
+export function flowSteps(type: FlowType | null): readonly FlowStep[] {
+  if (type === "session") return SESSION_FLOW;
   return FLOWS[type ?? "feature"];
 }
 
@@ -105,9 +123,10 @@ export function firstWorkStep(type: WorkType | null): PipelineStep {
 
 /**
  * Where the gates on the work's pull request stand on its head: `checking` (they run, or wait to),
- * `passed`, `failed`, or `skipped` (the project has none, or this work doesn't need them).
+ * `passed`, `failed`, `skipped` (the project has none, or this work doesn't need them) or `off`
+ * (they are switched off for this work, so nothing checked it: shown as Off, never as missing).
  */
-export const GatesStanding = z.enum(["checking", "passed", "failed", "skipped"]);
+export const GatesStanding = z.enum(["checking", "passed", "failed", "skipped", "off"]);
 export type GatesStanding = z.infer<typeof GatesStanding>;
 
 /** The Gates step's line when it passed in a project that sets no pull request gates. */
@@ -116,7 +135,7 @@ export const DIFF_RULES_ONLY = "Diff rules only, no gates set";
 /** What `gateTrail` needs to know about a piece of work. */
 export interface GateTrailInput {
   /** Its flow; null runs as a feature. */
-  type: WorkType | null;
+  type: FlowType | null;
   /**
    * Where it is: a step of its flow, or `queued` (waits for a free agent), `ignored` (not taken
    * on), `done` (merged) or `stopped`.
@@ -144,6 +163,22 @@ export interface GateTrailInput {
    * step then says so on the rail (`DIFF_RULES_ONLY`), so "Passed" isn't read as "gates passed".
    */
   gatesDiffRulesOnly?: boolean;
+  /**
+   * One line on where the gates stand, in the words of whoever knows (a session's pull request
+   * gates say what they wait for, such as "its commits have to be pushed"). The Gates step shows
+   * it in place of its standard line for `checking`, `failed` and `off`.
+   */
+  gatesDetail?: string | null;
+  /**
+   * The Gates step shows `gates` before the work has reached it: a session's turn gates have a
+   * result before it opens a pull request, and gates that are off are Off from the start.
+   */
+  gatesEarly?: boolean;
+  /**
+   * Nobody reviews this work (a session's default review is switched off and none was asked
+   * for): the Review step then reads Skipped once the work is past it, not Passed.
+   */
+  reviewSkipped?: boolean;
   builderSessionId: string | null;
   reviewerSessionId: string | null;
   /** The session working on it right now. */
@@ -242,13 +277,23 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       state = "waiting_person";
       detail = "Waiting for you to merge";
       worker = "person";
-    } else if (step.id === "gates" && input.gates && i <= at) {
-      // The Gates step shows where the gates themselves stand, once the work has reached it.
+    } else if (step.id === "review" && input.reviewSkipped && i < at) {
+      state = "skipped";
+      detail = "No review was asked for";
+    } else if (step.id === "gates" && input.gates && (i <= at || input.gatesEarly)) {
+      // The Gates step shows where the gates themselves stand, once the work has reached it
+      // (or from the start, for work whose gates have a standing before its pull request).
       state = input.gates;
       if (here && state === "checking") detail = "Running the pull request gates";
       if (here && state === "failed") detail = "The pull request gates failed";
       // Shown wherever the work is now: nothing but the diff rules stood behind this pass.
       if (state === "passed" && input.gatesDiffRulesOnly) detail = DIFF_RULES_ONLY;
+      // Gates that are off say so wherever the work is, so nothing reads as checked.
+      if (state === "off") detail = "Switched off: nothing checked this work";
+      // Whoever knows what the gates wait on or why they failed says it in their own words.
+      if (input.gatesDetail && (state === "off" || state === "checking" || state === "failed")) {
+        detail = input.gatesDetail;
+      }
     }
     const current = here && !stopped;
     // A queued step waits for an agent, and a step past the current one hasn't started.
