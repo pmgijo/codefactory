@@ -98,6 +98,16 @@ export const InboxItem = z.object({
    * updates it in place, counting here, with the latest error as its `body`.
    */
   attempts: z.int().positive().optional(),
+  /**
+   * What a "gate fails on the default branch" item names (`gateRedInboxId`): the gates that were
+   * red there and the head they were red at. It closes only when a reading covers every one of
+   * them and they all pass; a reading of other gates neither closes nor changes it. Absent on
+   * every other item, and on one raised before it existed (which closes on any green reading,
+   * as it did).
+   */
+  redGates: z
+    .object({ commands: z.array(z.string().min(1)).min(1), head: z.string().nullable() })
+    .optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
   resolvedAt: Timestamp.nullable(),

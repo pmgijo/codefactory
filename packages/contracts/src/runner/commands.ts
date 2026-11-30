@@ -328,6 +328,13 @@ export const RunnerCommand = z.discriminatedUnion("name", [
     /** The default branch. */
     branch: z.string().min(1).max(250),
     seenSetups: z.array(z.array(z.string())).optional(),
+    /**
+     * Fetch `origin` before reading the default branch's head (default: yes). A read that
+     * prepares the worktree once per gate asks for the fetch on the first and says `false` on
+     * the others, so a large repository is fetched once per read: the later ones read the head
+     * the first fetch left. A runner from before this field fetches every time, as it did.
+     */
+    fetch: z.boolean().optional(),
   }),
   /**
    * Reset a work's worktree to a commit, in place (§10.1, One worktree per piece of work): a

@@ -94,11 +94,12 @@ export function rowToSession(r: SessionRow): Session {
 }
 
 export function inboxToRow(i: InboxItem): InboxRow {
-  return { ...i, attempts: inboxAttempts(i) };
+  return { ...i, attempts: inboxAttempts(i), redGates: i.redGates ?? null };
 }
 
 export function rowToInbox(r: InboxRow): InboxItem {
-  return InboxItem.parse(r);
+  const { redGates, ...rest } = r;
+  return InboxItem.parse({ ...rest, ...(redGates === null ? {} : { redGates }) });
 }
 
 export function automationToRow(a: Automation): AutomationRow {

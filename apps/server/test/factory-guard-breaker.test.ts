@@ -244,6 +244,54 @@ describe("a gate that fails on the default branch too", () => {
     expect(inbox(guardDownInboxId(env.project.id))).toBeUndefined();
   });
 
+  it("closes the item only when the gates it names pass, not when a builder's other gates do", async () => {
+    env = createFactoryEnv();
+    await enable();
+    const TEST: ProjectCheck = { command: "pnpm test", name: "Test" };
+    const dir = join(env.project.path, ".codefactory");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "project.json"), JSON.stringify({ checks: [LINT, TEST] }));
+    const red = (commands: string[], sha: string) => {
+      env.gh.main.sha = sha;
+      env.runnerAnswers["workspace.guard"] = () => ({
+        cwd: `${env.dir}/wt/app/guard`,
+        head: env.gh.main.sha,
+        created: false,
+      });
+      env.runnerAnswers["check.run"] = (command) => ({
+        exitCode: commands.includes((command as { command?: string }).command ?? "") ? 1 : 0,
+        timedOut: false,
+        cancelled: false,
+        durationMs: 5,
+        output: "",
+        truncated: false,
+      });
+    };
+    const { builder } = await building(3);
+    // `test` is red on the default branch, and a builder that runs it is told so.
+    red(["pnpm test"], "head-1");
+    env.repo.update(builder, (s) => ({
+      ...s,
+      checks: { commands: [TEST], untilPass: true, maxRounds: 3 },
+    }));
+    await env.factory.gateBaseline(env.repo.get(builder), [TEST]);
+    expect(inbox(gateRedInboxId(env.project.id))?.redGates).toEqual({
+      commands: ["pnpm test"],
+      head: "head-1",
+    });
+    // A builder that runs only `lint` reads lint, which is green: the item stays open.
+    env.repo.update(builder, (s) => ({ ...s, checks: GATES }));
+    const open = inbox(gateRedInboxId(env.project.id));
+    await env.factory.gateBaseline(env.repo.get(builder), [LINT]);
+    expect(inbox(gateRedInboxId(env.project.id))).toEqual(open);
+    await env.factory.recheckGateRed(env.repo.get(builder));
+    expect(inbox(gateRedInboxId(env.project.id))?.status).toBe("open");
+    // `test` passes on a new head: now it closes.
+    red([], "head-2");
+    await env.factory.recheckGateRed(env.repo.get(builder));
+    expect(inbox(gateRedInboxId(env.project.id))).toMatchObject({ status: "resolved" });
+  });
+
   it("is the builder's own when it passes there: the item stops and counts", async () => {
     env = createFactoryEnv();
     await enable();

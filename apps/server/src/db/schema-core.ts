@@ -222,6 +222,8 @@ export const inboxItems = sqliteTable(
     automationRunId: text("automation_run_id"),
     /** How many times it happened (`InboxItem.attempts`): a failed run counts each retry. */
     attempts: integer("attempts").notNull().default(1),
+    /** The gates a "fails on the default branch" item names, and the head (`InboxItem.redGates`). */
+    redGates: json<{ commands: string[]; head: string | null }>("red_gates"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
     resolvedAt: text("resolved_at"),
