@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GateResult, MergeCheck, ProjectCheck } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
+import { reversePatches } from "../src/services/factory/diff-rules";
 import {
   carriedResults,
   gateResult,
@@ -10,6 +11,7 @@ import {
 } from "../src/services/factory/pr-gates";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
+import type { FakePr } from "./support/fake-factory-github";
 
 /**
  * The `pr` gates of a factory item (§10.1, Gates on the pull request): run once per pushed head
@@ -273,5 +275,99 @@ describe("gate results per head", () => {
     expect(carriedResults(carried, "h2", "h3", at)[0]?.carriedFrom).toBe("h1");
     // A head that has results of its own takes none over.
     expect(carriedResults([...old, result(BUILD, "h2")], "h1", "h2", at)).toEqual([]);
+  });
+});
+
+describe("gate results across an update with the default branch", () => {
+  it("are carried over to the head update-branch makes, and the gates don't run again", async () => {
+    env = createFactoryEnv({ limits: { mergePolicy: "strict" } });
+    s.enable();
+    withGates([TESTS]);
+    const { id, pr } = await s.verifying();
+    await pass();
+    const before = pr.headSha as string;
+    expect(s.item(id).gates.map((g) => [g.command, g.head, g.status])).toEqual([
+      ["pnpm test", before, "passed"],
+    ]);
+    expect(ran).toHaveLength(1);
+
+    // Approved, but the default branch moved: the merge queue brings the PR up to date on
+    // GitHub (no agent), which makes a new head that only merged the default branch in.
+    env.gh.pushMain(["docs/notes.md"]);
+    s.review(id);
+    await s.tick();
+    expect(env.gh.updates).toEqual([{ number: pr.ref.number, expectedHeadSha: before }]);
+    const head = pr.headSha as string;
+    expect(head).not.toBe(before);
+
+    // The results of the head before it hold for the new one, each saying where it really ran.
+    // The item keeps the head before it too, as it ran there.
+    await pass();
+    expect(s.item(id).gates.map((g) => [g.command, g.head, g.status, g.carriedFrom])).toEqual([
+      ["pnpm test", before, "passed", undefined],
+      ["pnpm test", head, "passed", before],
+    ]);
+    expect(checksOf(id).gates).toMatchObject({ state: "pass" });
+    expect(checksOf(id).test_results?.detail).toBe("The tests gate passed on the head");
+    expect(ran).toHaveLength(1);
+
+    // CI passes on the new head: it merges, with no second gate run.
+    pr.checks = "success";
+    await pass();
+    expect(env.gh.merges.map((m) => m.number)).toEqual([pr.ref.number]);
+    expect(ran).toHaveLength(1);
+  });
+});
+
+describe("a revert that isn't exactly the reverse of its merge", () => {
+  it("has its lines read against the reverse: only what was added beyond it is found", async () => {
+    env = createFactoryEnv();
+    env.gh.revertsExact = false;
+    s.enable();
+    const { id } = await s.verifying();
+    s.review(id);
+    await s.tick();
+    expect(s.item(id).stage).toBe("watching");
+    const mergeSha = s.item(id).mergeSha as string;
+    // The merge removed a suppression; reverting it puts that reviewed line back.
+    const merged = [
+      {
+        path: "src/counter.ts",
+        status: "modified" as const,
+        patch: "@@ -5,3 +5,2 @@\n const a = 1;\n-// @ts-ignore\n const b: string = a;",
+      },
+    ];
+    env.gh.mergeChanges.set(mergeSha, merged);
+    env.gh.commitState.set(mergeSha, "failure");
+    await s.tick();
+    const revert = env.factory.data.items(env.project.id).find((i) => i.source === "revert");
+    expect(revert).toMatchObject({ stage: "verifying", revertOf: id });
+    const number = revert?.pr?.number as number;
+    const revertPr = env.gh.prs.get(number) as FakePr;
+
+    // Someone pushed to the revert: beside the reverse, it now adds a suppression of its own.
+    const reverse = reversePatches(merged);
+    env.gh.patches.set(number, [
+      ...reverse,
+      {
+        path: "src/extra.ts",
+        status: "modified",
+        patch: "@@ -1,1 +1,2 @@\n const x = 1;\n+// @ts-nocheck",
+      },
+    ]);
+    env.gh.push(revertPr, "revert-pushed", ["src/extra.ts"]);
+    await s.tick();
+
+    const rules = s.item(revert?.id as string).diffRules;
+    expect(rules?.head).toBe("revert-pushed");
+    expect(rules?.exactRevert).toBeFalsy();
+    // The restored `@ts-ignore` was reviewed before; the added `@ts-nocheck` wasn't.
+    expect(rules?.findings.map((f) => [f.rule, f.path, f.text])).toEqual([
+      ["suppression", "src/extra.ts", "// @ts-nocheck"],
+    ]);
+    const check = checksOf(revert?.id as string).diff_rules;
+    expect(check).toMatchObject({ state: "fail" });
+    expect(check?.detail).toContain("src/extra.ts");
+    expect(env.gh.merges.map((m) => m.number)).not.toContain(number);
   });
 });
