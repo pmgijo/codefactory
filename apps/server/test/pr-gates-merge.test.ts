@@ -14,6 +14,7 @@ afterEach(async () => {
   await p?.close();
 });
 
+const HEAD = "sha-work-1";
 const TESTS: ProjectCheck = { command: "pnpm test", name: "Tests", kind: "tests", stage: "pr" };
 
 /** A pull request GitHub knows (number 1, head `sha-work-1`), with a session gated on it. */
@@ -70,7 +71,11 @@ describe("a person's merge while the gates are red", () => {
 
   it("goes through with a reason, which is recorded for the head before GitHub is asked", async () => {
     await setup();
-    const merged = await merge({ method: "squash", allowRedGates: { reason: "Fixed in #9" } });
+    const merged = await merge({
+      method: "squash",
+      sha: HEAD,
+      allowRedGates: { reason: "Fixed in #9" },
+    });
     expect(merged).toEqual({ merged: true, sha: "merge-sha" });
     expect(mergeCalls()).toHaveLength(1);
     expect(mergeAllowances()).toMatchObject([
@@ -98,9 +103,45 @@ describe("a person's merge while the gates are red", () => {
     expect(mergeAllowances()).toEqual([]);
   });
 
+  it("refuses an allowance that names no head with a 400, and records nothing", async () => {
+    await setup();
+    const error = await refusal(merge({ method: "squash", allowRedGates: { reason: "Known" } }));
+    expect(error).toMatchObject({ status: 400, code: "allowance_needs_sha" });
+    expect(mergeCalls()).toHaveLength(0);
+    expect(mergeAllowances()).toEqual([]);
+    // It says so even when nothing is red: an allowance without a head is never taken.
+    await p.close();
+    await setup([TESTS], {}, (env) => {
+      env.exits["pnpm test"] = 0;
+    });
+    expect(p.gates.view(p.id(1)).standing.state).toBe("passed");
+    const passed = await refusal(merge({ method: "squash", allowRedGates: { reason: "Known" } }));
+    expect(passed.status).toBe(400);
+    expect(mergeCalls()).toHaveLength(0);
+  });
+
+  it("refuses a merge for a head that moved, from a person who never saw the new one", async () => {
+    await setup();
+    // The inbox item showed head sha-work-1; the session then pushed and the new head failed.
+    p.worktreeAt = "sha-work-2";
+    await p.push(1, "sha-work-2");
+    expect(p.gates.view(p.id(1)).standing).toMatchObject({ state: "failed", head: "sha-work-2" });
+    const error = await refusal(
+      merge({
+        method: "squash",
+        sha: HEAD,
+        allowRedGates: { reason: "It was green when I looked" },
+      }),
+    );
+    expect(error).toMatchObject({ status: 409, code: "stale_head" });
+    expect(mergeCalls()).toHaveLength(0);
+    // Nothing was recorded for either head: an allowance is for a head a person saw.
+    expect(mergeAllowances()).toEqual([]);
+  });
+
   it("is covered by an allowance for that head only: a new head needs its own", async () => {
     await setup();
-    await merge({ method: "squash", allowRedGates: { reason: "Known" } });
+    await merge({ method: "squash", sha: HEAD, allowRedGates: { reason: "Known" } });
     // The same head again (GitHub refused, say): the allowance stands, nothing is asked twice.
     await merge();
     expect(mergeCalls()).toHaveLength(2);
@@ -155,7 +196,7 @@ describe("a person's merge while the gates haven't finished", () => {
     await waitRunning();
     expect(p.gates.view(p.id(1)).standing.state).toBe("running");
     expect((await refusal(merge())).code).toBe("gates_unfinished");
-    await merge({ method: "squash", allowRedGates: { reason: "Urgent fix" } });
+    await merge({ method: "squash", sha: HEAD, allowRedGates: { reason: "Urgent fix" } });
     expect(mergeAllowances()).toMatchObject([{ head: "sha-work-1", why: "unfinished" }]);
     release();
     await syncing;
@@ -165,7 +206,7 @@ describe("a person's merge while the gates haven't finished", () => {
     await setup([TESTS], {}, (env) => {
       env.worktreeAt = "elsewhere";
     });
-    await merge({ method: "squash", allowRedGates: { reason: "Urgent" } });
+    await merge({ method: "squash", sha: HEAD, allowRedGates: { reason: "Urgent" } });
     // The commits get pushed and the gates then run on that head and fail: the earlier choice,
     // made while they were unfinished, didn't see that.
     const session = p.env.repo.list({ role: "agent" })[0];
