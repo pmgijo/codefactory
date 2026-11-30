@@ -4,6 +4,7 @@ import {
   type GithubPr,
   githubPrId,
   type ProjectCheck,
+  type ProviderInfo,
   type Session,
   type UserInput,
 } from "@codefactory/contracts";
@@ -41,6 +42,20 @@ export interface PrGatesEnv {
   ran: Array<{ head: string; command: string }>;
   /** Messages CodeFactory sent, in order. */
   sent: Array<{ sessionId: string; text: string }>;
+  /** The providers the runner offers (two that enforce read-only, unless a test changes them). */
+  providers: ProviderInfo[];
+  /** Providers that can't take new work now. */
+  unrunnable: Set<string>;
+  /** The default reviews CodeFactory started, in order. */
+  reviews: Array<{
+    of: string;
+    sessionId: string;
+    provider: string;
+    auto?: boolean;
+    prHead?: string;
+  }>;
+  /** Review sessions CodeFactory stopped. */
+  stopped: string[];
   /** A session with its Checks switch on, linked to pull request `number`. */
   session: (number: number, patch?: Partial<Session>) => Session;
   /** GitHub reports the pull request (a new head, or a change of state); waits for the gates. */
@@ -69,6 +84,15 @@ export function createPrGatesEnv(checks: ProjectCheck[]): PrGatesEnv {
     commands: [],
     ran: [],
     sent: [],
+    providers: ["fake", "codex"].map((id) => ({
+      id,
+      displayName: id,
+      models: [],
+      capabilities: { readOnly: true },
+    })) as unknown as ProviderInfo[],
+    unrunnable: new Set<string>(),
+    reviews: [],
+    stopped: [],
   } as unknown as PrGatesEnv;
   const runner = {
     isConnected: () => true,
@@ -119,6 +143,30 @@ export function createPrGatesEnv(checks: ProjectCheck[]): PrGatesEnv {
     busy: (id) => p.busy.has(id),
     send: async (sessionId, input: UserInput) => {
       p.sent.push({ sessionId, text: input.text });
+    },
+    // A default review is a session of its own, read-only, running in the source's folder.
+    review: {
+      providers: () => p.providers,
+      runnable: (provider) => !p.unrunnable.has(provider),
+      review: async (sessionId, req, origin) => {
+        const source = env.repo.get(sessionId);
+        const review = env.addSession({
+          status: "running",
+          provider: req.provider,
+          autonomy: "read_only",
+          workKey: `review:${sessionId}`,
+          cwd: source.cwd,
+          worktreePath: null,
+          branch: null,
+          forkedFrom: { sessionId, checkpoint: null, kind: "review", inPlace: true, ...origin },
+        });
+        p.reviews.push({ of: sessionId, sessionId: review.id, provider: req.provider, ...origin });
+        return { sessionId: review.id };
+      },
+      stop: async (sessionId) => {
+        p.stopped.push(sessionId);
+        env.repo.update(sessionId, (s) => ({ ...s, status: "stopped" }));
+      },
     },
   });
   p.gates.start();
