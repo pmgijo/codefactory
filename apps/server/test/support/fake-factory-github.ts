@@ -13,6 +13,7 @@ import type {
   FactoryGithub,
   FactoryPr,
   IssueAuthor,
+  IssueComment,
   MainSince,
   PrEvidence,
 } from "../../src/services/factory/github-port";
@@ -229,6 +230,24 @@ export class FakeFactoryGithub implements FactoryGithub {
   async unlabelIssue(_projectId: string, number: number, labels: string[]): Promise<void> {
     const issue = this.issues.find((i) => i.number === number);
     if (issue) issue.labels = issue.labels.filter((l) => !labels.includes(l));
+  }
+
+  async issueComments(
+    _projectId: string,
+    number: number,
+    afterId: number | null,
+  ): Promise<IssueComment[]> {
+    if (!this.commentsReadable) throw new Error("GitHub is having a moment (502)");
+    // A comment's id is its place in the list, from 1.
+    return this.comments
+      .map((c, i) => ({ c, id: i + 1 }))
+      .filter(({ c, id }) => c.number === number && (afterId === null || id > afterId))
+      .map(({ c, id }) => ({
+        id,
+        body: c.body,
+        login: c.author ?? this.viewer,
+        association: c.association ?? "none",
+      }));
   }
 
   async comment(_projectId: string, number: number, body: string): Promise<void> {

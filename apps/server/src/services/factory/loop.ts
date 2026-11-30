@@ -15,9 +15,11 @@ import { fileDueFollowUps } from "./follow-ups";
 import { GUARD_BROKEN_NOTE, guardBroken, settleGuard } from "./guard-state";
 import { itemHeld, settleHolds } from "./hold";
 import { classifyPending, intakeFailedChecks, intakeIssues } from "./intake";
+import { settleInterviewInbox } from "./interview";
 import { enforceItemBudgets } from "./item-budget";
 import { settleLateStarts } from "./late-start";
 import { briefLessons } from "./lessons";
+import { markFromLabel } from "./mechanical";
 import { openPrFiles, scheduleOrder } from "./overlap";
 import { advanceOwned } from "./owned";
 import { budgetExceeded, localDay, mayBuild, queueOrder } from "./policy";
@@ -162,6 +164,7 @@ export async function runTick(
   loop = sweepFailedSessions(ctx, projectId, loop);
   // Requests to approve a spec that waits for nothing any more are resolved.
   settleSpecInbox(ctx, projectId);
+  settleInterviewInbox(ctx, projectId);
   // The one "N merges to spot-check" item follows the merges set aside and the checks recorded.
   settleSpotCheckInbox(ctx, project);
   // A drain whose work is all done stops the loop here (also while paused).
@@ -341,6 +344,8 @@ async function startBuilder(
     return false;
   }
   const { provider, model } = choice;
+  // An issue labelled mechanical skips Clarify; its builder's brief says so (`mechanical.ts`).
+  item = markFromLabel(ctx, item);
   try {
     const lessons = await briefLessons(ctx, item);
     const res = await ctx.sessions.startBuilder(item, vision, provider, model, lessons);

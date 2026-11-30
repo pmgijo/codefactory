@@ -1,5 +1,7 @@
 import {
   type FactoryItem,
+  interviewHeld,
+  isMechanical,
   LESSONS_PER_VERDICT,
   type MergeCheck,
   REVIEW_SUMMARY_MAX,
@@ -8,6 +10,14 @@ import {
 } from "@codefactory/contracts";
 import { CODEFACTORY_HOME_RULE } from "../orchestration/prompts";
 import { commentersText, type UntrustedCommenter } from "./comment-trust";
+import {
+  answersBlock,
+  INTERVIEW_ASK,
+  INTERVIEW_PENDING_STEP,
+  MECHANICAL_ANALYZE,
+  reanalyzeStep,
+  reviewerAssumptions,
+} from "./prompts-clarify";
 import { SPEC_PENDING_STEP, specFeedback, specResumeStep } from "./prompts-spec";
 
 /**
@@ -19,7 +29,7 @@ import { SPEC_PENDING_STEP, specFeedback, specResumeStep } from "./prompts-spec"
 
 const PIPELINE: Record<WorkType, string> = {
   bug: "**Bug**: Reproduce → Create fix → Review fix → Merge",
-  feature: "**Feature**: Analyze → Implement → Review → Merge",
+  feature: "**Feature**: Analyze → Clarify → Implement → Review → Merge",
   docs: "**Docs**: Implement docs change → Merge",
 };
 
@@ -147,6 +157,7 @@ export function implementStep(item: FactoryItem): string {
   return [
     "**Implement feature** (step 2 of the feature pipeline): build it to the spec from your analysis.",
     spec ? ["", "<spec>", spec.trim(), "</spec>"].join("\n") : "",
+    ...(answersBlock(item) ? ["", answersBlock(item) ?? ""] : []),
     "",
     "Acceptance criteria:",
     criteriaList(item.acceptanceCriteria),
@@ -196,6 +207,7 @@ function analyzeStep(item: FactoryItem): string {
     "- Check that it fits the vision (and its out-of-scope list), the architecture, backward compatibility, and which docs would change.",
     "- Don't implement anything yet and don't open a pull request.",
     "- Call `factory_submit_analysis`: `implement` with a short spec and testable acceptance criteria; or `already_done`, `needs_info` or `out_of_scope` with the reason.",
+    isMechanical(item) ? MECHANICAL_ANALYZE : INTERVIEW_ASK,
     "CodeFactory then gives you the next step.",
   ].join("\n");
 }
@@ -205,7 +217,10 @@ function analyzeStep(item: FactoryItem): string {
  * spec stands; nothing while the spec waits for a person's approval (`spec-approval.ts`).
  */
 function featureStep(item: FactoryItem): string {
+  if (interviewHeld(item)) return INTERVIEW_PENDING_STEP;
   if (item.specApproval?.state === "pending") return SPEC_PENDING_STEP;
+  // It asked for the answers before deciding (`needs_info`): they are in.
+  if (!item.investigation && item.interview?.next === "reanalyze") return reanalyzeStep(item);
   return item.investigation && !specFeedback(item) ? implementStep(item) : analyzeStep(item);
 }
 
@@ -316,6 +331,7 @@ export function reviewerPrompt(
     visionBlock(vision),
     lessons.context ? ["", lessons.context].join("\n") : "",
     lessons.lessons.length > 0 ? ["", lessonsBlock(lessons.lessons)].join("\n") : "",
+    reviewerAssumptions(item) ? ["", reviewerAssumptions(item)].join("\n") : "",
     "",
     read,
     FOREGROUND_COMMANDS,

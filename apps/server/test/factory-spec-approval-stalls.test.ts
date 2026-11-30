@@ -7,6 +7,7 @@ import {
 } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { NO_QUESTIONS } from "./support/interview";
 
 /**
  * Issue #373, the spec approval (#363) against the work-in-progress limit and the kill switch:
@@ -43,6 +44,7 @@ const implementSent = (id: string) => toItem(id).some((t) => /Implement feature/
 
 const SPEC: FactoryAnalysisReport = {
   decision: "implement",
+  interview: NO_QUESTIONS,
   summary: "No export yet",
   spec: "An Export button that downloads the tasks as CSV",
   acceptanceCriteria: ["Export downloads a CSV of all tasks"],
