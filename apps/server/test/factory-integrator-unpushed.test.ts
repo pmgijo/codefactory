@@ -55,11 +55,13 @@ describe("an integrator needed for a worktree that has commits never pushed", ()
     const w = await inVerification(() => AHEAD);
     authorGone(w.id, w.pr);
     await tick();
-    // Every reset was asked to lose no commit, and none touched anything.
-    expect(w.resets.length).toBeGreaterThan(0);
-    for (const reset of w.resets) {
-      expect(reset).toMatchObject({ cwd: w.worktree, ref: w.pr.headSha, keepCommitsAs: w.id });
-    }
+    // One reset, asked to lose no commit, and it touched nothing.
+    expect(w.resets).toHaveLength(1);
+    expect(w.resets[0]).toMatchObject({
+      cwd: w.worktree,
+      ref: w.pr.headSha,
+      keepCommitsAs: w.id,
+    });
     expect(item(w.id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
     expect(item(w.id).reason).toMatch(
       /has 2 commits that were never pushed, so it wasn't reset for an agent to take it over/,
@@ -69,10 +71,14 @@ describe("an integrator needed for a worktree that has commits never pushed", ()
       status: "open",
       notify: "needs_you",
     });
-    // No integrator started over those commits in this pass, and nobody was asked to push.
+    // No integrator started over those commits, and nobody was asked to push.
     expect(integratorStarts(w.pr)).toEqual([]);
     expect(env.messages.filter((m) => m.text.includes("Push your commits"))).toEqual([]);
     expect(item(w.id).setAside).toBeNull();
+    // The next pass asks the runner nothing more (`factory-stuck-hold.test.ts` has the rest).
+    await tick();
+    expect(w.resets).toHaveLength(1);
+    expect(integratorStarts(w.pr)).toEqual([]);
   });
 
   it("asks the work's agent to push when it is still there, and waits", async () => {
