@@ -3,7 +3,7 @@ import { baseBranchOf, type FactoryContext } from "./context";
 import type { FactoryPr } from "./github-port";
 import { startIntegrator } from "./integrator";
 import { awaitingStart, awaitingStartNote } from "./late-start";
-import { failItem } from "./outcomes";
+import { failItem, markStuck } from "./outcomes";
 import { prGone } from "./pr-gone";
 import { REBASE_WHY, rebasePrompt } from "./prompts";
 import { providerFailure, providerWide } from "./provider-failure";
@@ -318,13 +318,18 @@ export async function advanceConflicting(
       const why = `it still conflicts with ${branch} after ${asked} requests to resolve them`;
       return revertBlocked(ctx, project, loop, item, why);
     }
-    return rebuild(
-      ctx,
-      project,
-      loop,
-      item,
-      `still had merge conflicts with ${branch} after ${asked} requests to rebase`,
-    );
+    const why = `still had merge conflicts with ${branch} after ${asked} requests to rebase`;
+    // A planned feature with a part built is never rebuilt: its parts are kept (§10.1 Parts).
+    if (item.plan?.parts.some((p) => p.state === "approved")) {
+      return markStuck(
+        ctx,
+        loop,
+        item,
+        `It ${why}`,
+        "Resolve the conflicts on the branch and retry it: its approved parts are kept.",
+      );
+    }
+    return rebuild(ctx, project, loop, item, why);
   }
   // The head the conflict started on, for the reviewer's re-check once it is resolved (kept as
   // first recorded when a refused integrator's request didn't count).

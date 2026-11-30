@@ -13,6 +13,7 @@ import { applyAnswers, closeInterview, suggestedAnswer } from "./interview";
 import { readReplies } from "./interview-replies";
 import { implementStep } from "./prompts";
 import { reanalyzeStep } from "./prompts-clarify";
+import { planStep } from "./prompts-plan";
 import { SPEC_AWAITS_APPROVAL } from "./prompts-spec";
 import { isBusy } from "./sessions";
 import { claimSlot } from "./slots";
@@ -41,6 +42,10 @@ export function stepAfterInterview(
 ): { item: FactoryItem; next: string; waitsForSpec: boolean } {
   if (item.interview?.next === "reanalyze") {
     return { item, next: reanalyzeStep(item), waitsForSpec: false };
+  }
+  // Planned: the parts come next; the spec waits for its approval with them (`plan.ts`).
+  if (item.investigation?.outcome === "plan" && !item.plan) {
+    return { item, next: planStep(item), waitsForSpec: false };
   }
   if (specGateOn(project, loop)) {
     const updated = ctx.store.updateItem(item.id, (i) => ({
@@ -119,7 +124,8 @@ export async function advanceInterview(
     note(ctx, item, "Questions settled: the builder carries on once the loop resumes");
     return loop;
   }
-  const building = iv.next === "implement" && !specGateOn(project, loop);
+  const building =
+    iv.next === "implement" && !specGateOn(project, loop) && item.investigation?.outcome !== "plan";
   // A build that will open a PR needs room under the limit, after the builds ahead of it.
   if (building && !finishesOpenWork(ctx, item)) {
     const wip = wipOf(ctx, project, loop);

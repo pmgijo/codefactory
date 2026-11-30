@@ -6,6 +6,7 @@ import {
   type Project,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
+import { settleAcceptInbox } from "./accept-decision";
 import { builderWanted, chooseAgent } from "./agent-choice";
 import { archiveFinished, sweepFailedSessions } from "./cleanup";
 import { closedIssueOf, settleClosedIssues } from "./closed-issues";
@@ -22,6 +23,7 @@ import { briefLessons } from "./lessons";
 import { markFromLabel } from "./mechanical";
 import { openPrFiles, scheduleOrder } from "./overlap";
 import { advanceOwned } from "./owned";
+import { settleRevisionInbox } from "./plan-revision";
 import { budgetExceeded, localDay, mayBuild, queueOrder } from "./policy";
 import { advanceBuilding, advanceWatching, inMergeOrder } from "./progress";
 import { advanceQueue } from "./queue-pass";
@@ -166,6 +168,8 @@ export async function runTick(
   // Requests to approve a spec that waits for nothing any more are resolved.
   settleSpecInbox(ctx, projectId);
   settleInterviewInbox(ctx, projectId);
+  settleAcceptInbox(ctx, projectId);
+  settleRevisionInbox(ctx, projectId);
   // The one "N merges to spot-check" item follows the merges set aside and the checks recorded.
   settleSpotCheckInbox(ctx, project);
   // A drain whose work is all done stops the loop here (also while paused).

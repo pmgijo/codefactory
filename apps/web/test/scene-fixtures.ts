@@ -39,6 +39,7 @@ export function w(id: string, n: number, patch: Partial<FactoryWorkItem>): Facto
     specApproval: null,
     interview: null,
     mechanical: false,
+    plan: null,
     attempts: 0,
     reason: null,
     note: null,

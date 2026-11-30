@@ -6,6 +6,7 @@ import {
   hasItemBudget,
   itemBudgetReached,
   type Project,
+  planAllowance,
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { capSpendOf, itemTurns } from "./item-cost";
@@ -42,6 +43,23 @@ function allowance(limits: Pick<FactoryLimits, "itemBudget">): string {
     .join(" and ");
 }
 
+/**
+ * The cap an item is held to: a planned feature gets the allowance times its parts, fix parts
+ * included (§10.1 Parts), shown when its plan waits for approval.
+ */
+export function budgetOf(limits: FactoryLimits, item: Pick<FactoryItem, "plan">): FactoryLimits {
+  const n = planAllowance(item);
+  if (n === 1) return limits;
+  const { usd, tokens } = limits.itemBudget;
+  return {
+    ...limits,
+    itemBudget: {
+      ...(usd !== undefined ? { usd: usd * n } : {}),
+      ...(tokens !== undefined ? { tokens: tokens * n } : {}),
+    },
+  };
+}
+
 /** The reason an item over its cap fails with. */
 export function itemBudgetReason(over: string): string {
   return `Spend cap reached: ${over} for this item`;
@@ -72,7 +90,7 @@ export async function enforceItemBudgets(
   const turns = itemTurns(ctx, project.id, items);
   for (const item of items) {
     const spent = capSpendOf(turns.get(item.id) ?? [], item.itemBudgetSince);
-    const over = itemBudgetReached(spent, limits);
+    const over = itemBudgetReached(spent, budgetOf(limits, item));
     if (!over) continue;
     if (item.stage === "verifying") await stopBusySessions(ctx, item, over);
     else loop = await stopOverBudget(ctx, loop, item, over, limits);
@@ -147,7 +165,7 @@ export function overItemBudget(
   project: Project,
   item: FactoryItem,
 ): string | null {
-  const limits = project.factoryLimits;
+  const limits = budgetOf(project.factoryLimits, item);
   if (!hasItemBudget(limits) || !ctx.usage.turnsOf) return null;
   const turns = itemTurns(ctx, project.id, [item]).get(item.id) ?? [];
   return itemBudgetReached(capSpendOf(turns, item.itemBudgetSince), limits);

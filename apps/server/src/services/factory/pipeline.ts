@@ -12,6 +12,7 @@ import { type FactoryContext, raiseInbox } from "./context";
 import { askInterview, handBackMechanical, interviewNeeded } from "./pipeline-interview";
 import { fixStep, implementStep } from "./prompts";
 import { INTERVIEW_WAITS } from "./prompts-clarify";
+import { MECHANICAL_NO_PLAN, planStep } from "./prompts-plan";
 import { SPEC_AWAITS_APPROVAL } from "./prompts-spec";
 import { approvalOnSubmit, raiseSpecInbox, specGateOn, specPending } from "./spec-approval";
 import { IMPLEMENT_NEXT, implementNeedsNewTurn, markImplementPending } from "./tier-apply";
@@ -166,6 +167,13 @@ export async function submitAnalysis(
       return { recorded: false, next: `Already recorded. ${SPEC_AWAITS_APPROVAL}` };
     return { recorded: false, next: `Already recorded. Carry on:\n\n${implementStep(item)}` };
   }
+  // A mechanical feature is built in one go (§10.1 Mechanical work).
+  if (report.decision === "plan" && isMechanical(item)) {
+    throw badRequest(
+      `${MECHANICAL_NO_PLAN} Decide \`implement\`, or \`needs_clarify\` with the reason to hand the mark back.`,
+      "mechanical_no_plan",
+    );
+  }
   // The interview is checked before anything is recorded (§10.1 Clarify).
   const asks = interviewNeeded(item, report);
   if (report.decision === "needs_info") {
@@ -187,7 +195,7 @@ export async function submitAnalysis(
     testPath: null,
     at: ctx.now().toISOString(),
   };
-  if (report.decision !== "implement") {
+  if (report.decision !== "implement" && report.decision !== "plan") {
     const label = STOP_REASON[report.decision];
     await stopAfterInvestigation(
       ctx,
@@ -208,6 +216,19 @@ export async function submitAnalysis(
     };
   }
   if (asks) return askInterview(ctx, session, item, report, investigation);
+  // Planned: the parts come next, and the spec waits for its approval with them (`plan.ts`).
+  if (report.decision === "plan") {
+    const updated = ctx.store.updateItem(item.id, (i) => ({
+      ...i,
+      investigation,
+      acceptanceCriteria: report.acceptanceCriteria ?? i.acceptanceCriteria,
+      specApproval: null,
+      plan: null,
+      note: null,
+    }));
+    await comment(ctx, item, analysisComment(updated, report.summary, revising, "plan"));
+    return { recorded: true, next: planStep(updated) };
+  }
   // With spec approval on (software factory), a person approves the spec before it is built.
   const gated = specGateOn(
     ctx.projects.get(item.projectId),
@@ -242,6 +263,7 @@ const NEXT_TEXT = {
   spec: "Next: a maintainer approves the spec in CodeFactory (or asks for changes) before it is built.",
   implement: "Next: Implement.",
   clarify: "Next: Clarify. The questions follow.",
+  plan: "Next: Plan. The analyst proposes the parts.",
 } as const;
 
 /** The issue's comment on an analysis that decided to build: the spec, its criteria, what's next. */
@@ -261,7 +283,7 @@ export function analysisComment(
     "</details>",
     "",
     "Acceptance criteria:",
-    ...item.acceptanceCriteria.map((c) => `- [ ] ${c}`),
+    ...item.acceptanceCriteria.map((c, i) => `- [ ] ${next === "plan" ? `C${i + 1}. ` : ""}${c}`),
     "",
     NEXT_TEXT[next],
   ].join("\n");

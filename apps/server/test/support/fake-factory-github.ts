@@ -106,6 +106,14 @@ export class FakeFactoryGithub implements FactoryGithub {
   viewer: string | null = "codefactory";
   /** `update-branch` calls, in order. */
   updates: Array<{ number: number; expectedHeadSha: string }> = [];
+  /**
+   * What `compareLines` answers for a part, by `<base>...<head>`; absent: one 10-line file. The
+   * calls, in order, in `partCompares`.
+   */
+  partLines = new Map<string, Array<{ path: string; lines: number }>>();
+  partCompares: string[] = [];
+  /** PRs marked ready for review through `markReady`. */
+  readied: number[] = [];
   /** PRs closed through `closePr`, with their comment. */
   closed: Array<{ number: number; comment: string }> = [];
   /** `closePr` calls, refused ones included. */
@@ -283,12 +291,14 @@ export class FakeFactoryGithub implements FactoryGithub {
     testOutput?: boolean;
     /** Default: a description with a `## Test results` section. */
     body?: string;
+    /** Opened as a draft. */
+    draft?: boolean;
   }): FakePr {
     const number = this.next++;
     const ref: GitHubPrRef = {
       number,
       url: `https://github.com/acme/app/pull/${number}`,
-      state: "open",
+      state: opts.draft ? "draft" : "open",
       title: opts.title,
     };
     const pr: FakePr = {
@@ -395,6 +405,22 @@ export class FakeFactoryGithub implements FactoryGithub {
     this.comments.push({ number, body: comment });
     this.closed.push({ number, comment });
     pr.ref = { ...pr.ref, state: "closed" };
+  }
+
+  async compareLines(_projectId: string, base: string, head: string) {
+    const key = `${base}...${head}`;
+    this.partCompares.push(key);
+    return {
+      files: this.partLines.get(key) ?? [{ path: "src/part.ts", lines: 10 }],
+      fromDefault: [],
+    };
+  }
+
+  async markReady(_projectId: string, number: number): Promise<void> {
+    const pr = this.prs.get(number);
+    if (!pr) throw new Error(`no PR ${number}`);
+    this.readied.push(number);
+    if (pr.ref.state === "draft") pr.ref = { ...pr.ref, state: "open" };
   }
 
   async actionsAvailable(): Promise<boolean | null> {

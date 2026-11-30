@@ -3,9 +3,11 @@ import {
   type FactoryLoop,
   isFactoryMode,
   type Project,
+  planInProgress,
   type ReviewVerdict,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
+import { advanceAccept, markPlanReady } from "./accept";
 import { settleApproval, verdictHead } from "./approval";
 import { codeFiles, evaluateChecks, hasTestResults, sameChecks } from "./checks";
 import { CI_KICK_NUDGE, kickCi } from "./ci-kick";
@@ -16,6 +18,9 @@ import { inheritedCi } from "./inherited-ci";
 import { stopBeforeAgentTurn } from "./item-budget";
 import { prDecidedOutside, readyForYou } from "./merge";
 import { escalate, failItem, runAudit } from "./outcomes";
+import { partChecks, sizeTuning } from "./part-checks";
+import { withPartSize } from "./part-size";
+import { partApproved, partPushed } from "./parts";
 import { changedPaths, isUiFile, withVisionFile } from "./policy";
 import { decidedPr } from "./pr-gone";
 import { joinQueue, leaveQueue } from "./queue";
@@ -149,6 +154,10 @@ export async function advanceVerifying(
   const checked = await checkRevert(ctx, project, item, pr);
   if (!checked) return loop;
   item = checked;
+  // A planned feature's part: back to its builder while nothing of it is pushed (`parts.ts`).
+  const unpushed = partPushed(ctx, loop, item, pr);
+  if (unpushed) return unpushed;
+  item = ctx.store.item(item.id) ?? item;
   // CI gets its time from when this head first appeared, not from when verification began. An
   // approval covers one head: a new head keeps it only with the same change (`approval.ts`).
   const at = now.toISOString();
@@ -172,7 +181,7 @@ export async function advanceVerifying(
   const audit = auditAt(item, pr.headSha, auditCommand);
   // Red CI that fails only what fails on the default branch waits for it (`inherited-ci.ts`).
   const ciInherited = await inheritedCi(ctx, project, item, pr);
-  const { checks, outcome } = evaluateChecks({
+  const evaluated = evaluateChecks({
     pr,
     issueTitle: item.issue?.title ?? item.title,
     review: item.review,
@@ -189,12 +198,19 @@ export async function advanceVerifying(
     ciTimedOut: !kicking && now.getTime() - Date.parse(head.since) > ctx.ciGraceMs,
     ciInherited,
     limits: project.factoryLimits,
-    tuning: loop.tuning,
+    // A planned feature's plan is its size allowance (`part-checks.ts`).
+    tuning: sizeTuning(loop.tuning, item),
     largeChange: item.largeChange ?? null,
     revert: item.source === "revert",
     areas: withVisionFile(vision.parsed.protectedAreas, project.visionPath),
     now: now.toISOString(),
   });
+  // While a planned feature's parts are built, a part waits on its gates and review, not on CI.
+  // Each part is held to the size limit by itself too (`part-size.ts`).
+  const parted = planInProgress(item)
+    ? partChecks(await withPartSize(ctx, item, pr, loop.tuning, evaluated.checks), conflicting)
+    : null;
+  const { checks, outcome } = parted ?? evaluated;
   let current = ctx.store.updateItem(item.id, (i) => ({
     ...i,
     pr: pr.ref,
@@ -202,6 +218,13 @@ export async function advanceVerifying(
     nudges: nudgesFor(i.nudges, i.review),
   }));
 
+  // Accepted: its draft pull request is marked ready (once), then it merges like any PR.
+  current = await markPlanReady(ctx, project, current);
+  if (parted && outcome === "pass") {
+    return current.plan?.phase === "accept"
+      ? advanceAccept(ctx, project, loop, current, pr)
+      : partApproved(ctx, project, loop, current, pr);
+  }
   if (outcome === "escalate") return escalate(ctx, loop, current, checks);
   if (outcome === "fail") {
     return handleFailure(ctx, project, loop, current, conflicting ? baseBranchOf(project) : null);

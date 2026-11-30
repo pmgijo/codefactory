@@ -32,6 +32,7 @@ import {
   stepLabel,
   TYPE_LABEL,
 } from "@/components/factory/meta";
+import { PartStrip } from "@/components/factory/part-strip";
 import { SpecApprovalCard } from "@/components/factory/spec-approval";
 import { SpotCheckSection } from "@/components/factory/spot-check-section";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -229,6 +230,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
             )}
             {/* After the spec and its criteria, so you read what you approve before deciding. */}
             <SpecApprovalCard item={item} projectId={projectId} />
+            <PartStrip item={item} projectId={projectId} />
             {item.stage !== "ignored" && (
               <section>
                 <SectionLabel className="mb-2">

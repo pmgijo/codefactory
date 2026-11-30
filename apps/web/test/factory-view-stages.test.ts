@@ -51,6 +51,7 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     specApproval: null,
     interview: null,
     mechanical: false,
+    plan: null,
     attempts: 0,
     reason: null,
     note: null,
@@ -327,9 +328,11 @@ describe("the item sheet's steps (#181)", () => {
       "intake:done",
       "analyze:done",
       "clarify:done",
+      "plan:done",
       "implement:done",
       "gates:done",
       "review:done",
+      "accept:done",
       "merge:current (Merged; watching CI on the default branch)",
     ]);
     expect(

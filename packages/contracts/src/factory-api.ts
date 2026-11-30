@@ -32,6 +32,7 @@ import {
   WorkTrust,
   WorkType,
 } from "./factory-pipeline";
+import { FactoryPlan } from "./factory-plan";
 import { FactoryFailureKind, FactoryPrEntry } from "./factory-prs";
 import {
   DigestSpotChecks,
@@ -248,8 +249,13 @@ export const FactoryItem = z.object({
    * analyst hands one in, and for work that has none (bugs, docs, a mechanical feature).
    */
   interview: Interview.nullable().default(null),
-  /** Who marked the feature mechanical (it skips Clarify); null when nobody did. */
+  /** Who marked the feature mechanical (it skips Clarify and Plan); null when nobody did. */
   mechanical: FactoryMechanical.nullable().default(null),
+  /**
+   * A planned feature's plan (§10.1 Plan, Parts and Accept): its parts, where each stands, and
+   * Accept. Null for work built in one go.
+   */
+  plan: FactoryPlan.nullable().default(null),
   issue: GitHubIssueRef.nullable(),
   pr: GitHubPrRef.nullable(),
   builderSessionId: Id.nullable(),
@@ -851,8 +857,10 @@ export const FactoryWorkItem = z.object({
   specApproval: SpecApprovalState.nullable().default(null),
   /** Its interview in counts (`FactoryItem.interview`), and whether it waits; null when none. */
   interview: InterviewCounts.extend({ held: z.boolean() }).nullable().default(null),
-  /** It is marked mechanical: it skips Clarify (`FactoryItem.mechanical`). */
+  /** It is marked mechanical: it skips Clarify and Plan (`FactoryItem.mechanical`). */
   mechanical: z.boolean().default(false),
+  /** A planned feature's plan (`FactoryItem.plan`); null for work built in one go. */
+  plan: FactoryPlan.nullable().default(null),
   /** Revise rounds so far. */
   attempts: z.int().nonnegative().default(0),
   reason: z.string().nullable(),

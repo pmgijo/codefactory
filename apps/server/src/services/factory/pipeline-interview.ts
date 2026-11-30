@@ -31,7 +31,11 @@ import { IMPLEMENT_NEXT, implementNeedsNewTurn, markImplementPending } from "./t
  */
 export function interviewNeeded(item: FactoryItem, report: FactoryAnalysisReport): boolean {
   if (isMechanical(item) || item.interview) return false;
-  return report.decision === "implement" || report.decision === "needs_info";
+  return (
+    report.decision === "implement" ||
+    report.decision === "plan" ||
+    report.decision === "needs_info"
+  );
 }
 
 /**
@@ -79,10 +83,17 @@ export async function askInterview(
       investigation,
       acceptanceCriteria: report.acceptanceCriteria ?? i.acceptanceCriteria,
       specApproval: null,
+      plan: null,
       note: null,
     }));
     const next =
-      sub.questions.length > 0 ? "clarify" : specGateOn(project, loop) ? "spec" : "implement";
+      sub.questions.length > 0
+        ? "clarify"
+        : investigation.outcome === "plan"
+          ? "plan"
+          : specGateOn(project, loop)
+            ? "spec"
+            : "implement";
     await comment(ctx, updated, analysisComment(updated, report.summary, revising, next));
   } else {
     await comment(

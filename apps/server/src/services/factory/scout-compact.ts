@@ -1,4 +1,4 @@
-import type { Session, Usage } from "@codefactory/contracts";
+import type { Session, TurnTier, Usage } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import type { FactoryContext } from "./context";
 import { isBusy } from "./sessions";
@@ -41,6 +41,8 @@ export async function wakeForRound(
   session: Session,
   text: string,
   who: string,
+  /** The step's tier and where it ran, recorded on the message (`UserInput.tier`). */
+  tier?: TurnTier,
 ): Promise<void> {
   const usage = ctx.repo.find(session.id)?.usage;
   if (!isBusy(session) && compactBeforeRound(usage)) {
@@ -48,7 +50,7 @@ export async function wakeForRound(
       ctx.log?.(`factory: ${who}: compacting its context (${usage?.contextTokens} tokens) first`);
     }
   }
-  await ctx.sessions.message(session.id, text);
+  await ctx.sessions.message(session.id, text, tier);
 }
 
 /**
