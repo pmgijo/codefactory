@@ -17,7 +17,12 @@ import type { FactoryFailureKind } from "./factory-prs";
  * - `answer`: its agent asked a question or for an approval;
  * - `approve_spec`: its feature spec waits for a person to approve it or ask for changes
  *   (`FactoryTuning.specApproval`);
- * - `answer_interview`: its feature's questions wait for answers at Clarify (§10.1).
+ * - `answer_interview`: its feature's questions wait for answers at Clarify (§10.1);
+ * - `confirm_acceptance`: a planned feature's Accept found criteria it couldn't verify, and a
+ *   person confirms them or asks for a fix (§10.1 Accept, software factory).
+ *
+ * A planned feature's plan waits for approval as its spec does (`approve_spec`, labelled with its
+ * part count).
  */
 export const FactoryNeedKind = z.enum([
   "merge",
@@ -26,6 +31,7 @@ export const FactoryNeedKind = z.enum([
   "answer",
   "approve_spec",
   "answer_interview",
+  "confirm_acceptance",
 ]);
 export type FactoryNeedKind = z.infer<typeof FactoryNeedKind>;
 
@@ -58,6 +64,8 @@ export interface FactoryNeedContext {
   specPending?: boolean;
   /** Its feature's questions waiting at Clarify (`FactoryItem.interview` open); 0 or absent: none. */
   interviewOpen?: number;
+  /** Accept's criteria waiting for a person to confirm them; 0 or absent: none. */
+  acceptWaiting?: number;
 }
 
 const LIVE: ReadonlySet<FactoryItemStage> = new Set([
@@ -83,6 +91,7 @@ export function factoryNeed(
   if (!LIVE.has(item.stage)) return null;
   if (ctx.agentWaiting) return "answer";
   if (ctx.interviewOpen) return "answer_interview";
+  if (ctx.acceptWaiting) return "confirm_acceptance";
   if (ctx.specPending) return "approve_spec";
   if (ctx.prWaitsForYou) return "merge";
   return null;
@@ -95,6 +104,10 @@ export function factoryNeedLabel(
     prNumber: number | null;
     /** Its open interview questions, for `answer_interview`. */
     questions?: number;
+    /** Its plan's parts, for `approve_spec` (a plan is approved with its spec). */
+    parts?: number;
+    /** Accept's criteria waiting for a person, for `confirm_acceptance`. */
+    criteria?: number;
   },
 ): string {
   const pr = item.prNumber ? `PR #${item.prNumber}` : "its pull request";
@@ -110,10 +123,14 @@ export function factoryNeedLabel(
     case "answer":
       return "Answer the agent's question";
     case "approve_spec":
-      return "Approve the spec";
+      return item.parts ? `Approve the plan (${item.parts} parts)` : "Approve the spec";
     case "answer_interview": {
       const n = item.questions ?? 0;
       return n > 0 ? `Answer ${n} question${n === 1 ? "" : "s"}` : "Answer the questions";
+    }
+    case "confirm_acceptance": {
+      const n = item.criteria ?? 0;
+      return n > 0 ? `Confirm ${n} criteri${n === 1 ? "on" : "a"}` : "Confirm the criteria";
     }
   }
 }

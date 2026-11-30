@@ -65,6 +65,7 @@ const item: FactoryItem = {
   },
   interview: null,
   mechanical: null,
+  plan: null,
   specApproval: {
     state: "approved",
     requestedAt: ts,

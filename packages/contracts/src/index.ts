@@ -40,6 +40,7 @@ export * from "./factory-lessons";
 export * from "./factory-mechanical";
 export * from "./factory-needs-you";
 export * from "./factory-pipeline";
+export * from "./factory-plan";
 export * from "./factory-prs";
 export * from "./factory-retry";
 export * from "./factory-scorecard";

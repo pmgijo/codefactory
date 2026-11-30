@@ -40,6 +40,7 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     specApproval: null,
     interview: null,
     mechanical: false,
+    plan: null,
     attempts: 0,
     reason: "The builder session stopped without a pull request",
     note: null,

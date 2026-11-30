@@ -45,9 +45,11 @@ describe("the flows (§10.1)", () => {
       "intake",
       "analyze",
       "clarify",
+      "plan",
       "implement",
       "gates",
       "review",
+      "accept",
       "merge",
     ]);
     expect(ids("docs")).toEqual(["intake", "implement", "gates", "review", "merge"]);
@@ -151,9 +153,11 @@ describe("the gate trail (§10.1)", () => {
       "intake:passed",
       "analyze:waiting_person",
       "clarify:locked",
+      "plan:locked",
       "implement:locked",
       "gates:locked",
       "review:locked",
+      "accept:locked",
       "merge:locked",
     ]);
     // The flag means nothing once the work has moved on.
@@ -238,7 +242,17 @@ describe("the gate trail (§10.1)", () => {
     expect(queued.every((s) => s.sessionId === null)).toBe(true);
     // Stopped at Review: the steps before it, and the one it stopped at, keep their sessions.
     const stopped = gateTrail(work({ step: "stopped", pr: { state: "open" }, ...sessions }));
-    expect(stopped.map((s) => s.sessionId)).toEqual([null, "b", null, "b", null, "r", null]);
+    expect(stopped.map((s) => s.sessionId)).toEqual([
+      null,
+      "b",
+      null,
+      "b",
+      "b",
+      null,
+      "r",
+      null,
+      null,
+    ]);
   });
 
   it("opens the session at work on Review before the reviewer's id is known", () => {
