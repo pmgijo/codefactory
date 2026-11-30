@@ -338,6 +338,35 @@ describe("answers from issue replies", () => {
     expect(item(id).interview?.readings).toHaveLength(1);
   });
 
+  it("asks GitHub only for comments updated since the last read", async () => {
+    setUp();
+    const id = await feature();
+    await submit(id);
+    const posted = item(id).interview?.postedAt;
+    env.gh.issueCommentReads = [];
+    await tick();
+    expect(env.gh.issueCommentReads.at(-1)).toMatchObject({ afterId: null, since: posted });
+    env.clock.offsetMs += 61_000;
+    const edited = "2026-11-30T12:00:00.000Z";
+    env.gh.comments.push({
+      number: item(id).issue?.number ?? 0,
+      body: "Thinking about it",
+      author: "ana",
+      association: "collaborator",
+      updatedAt: edited,
+    });
+    await tick();
+    const after = item(id).interview;
+    expect(after?.repliesSince).toBe(edited);
+    env.clock.offsetMs += 61_000;
+    await tick();
+    // The second read asks from the newest update read, after the newest comment read.
+    expect(env.gh.issueCommentReads.at(-1)).toMatchObject({
+      afterId: after?.lastCommentId,
+      since: edited,
+    });
+  });
+
   it("reads replies at most once a minute", async () => {
     setUp();
     const id = await feature();

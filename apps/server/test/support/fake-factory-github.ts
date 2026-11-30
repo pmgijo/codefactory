@@ -51,6 +51,8 @@ export class FakeFactoryGithub implements FactoryGithub {
     body: string;
     author?: string;
     association?: GithubAuthorAssociation;
+    /** When it was last edited, as GitHub reports it; absent when a test doesn't say. */
+    updatedAt?: string;
   }> = [];
   merges: Array<{ number: number; sha: string | null; title: string }> = [];
   reverts: Array<{ sha: string; prNumber: number }> = [];
@@ -232,11 +234,15 @@ export class FakeFactoryGithub implements FactoryGithub {
     if (issue) issue.labels = issue.labels.filter((l) => !labels.includes(l));
   }
 
+  /** `issueComments` calls, in order, with what they asked for. */
+  issueCommentReads: Array<{ number: number; afterId: number | null; since: string | null }> = [];
+
   async issueComments(
     _projectId: string,
     number: number,
-    afterId: number | null,
+    { afterId, since }: { afterId: number | null; since: string | null },
   ): Promise<IssueComment[]> {
+    this.issueCommentReads.push({ number, afterId, since });
     if (!this.commentsReadable) throw new Error("GitHub is having a moment (502)");
     // A comment's id is its place in the list, from 1.
     return this.comments
@@ -247,6 +253,7 @@ export class FakeFactoryGithub implements FactoryGithub {
         body: c.body,
         login: c.author ?? this.viewer,
         association: c.association ?? "none",
+        updatedAt: c.updatedAt ?? null,
       }));
   }
 

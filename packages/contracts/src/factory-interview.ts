@@ -275,6 +275,11 @@ export const Interview = z.object({
   /** When issue replies were last read, and the newest comment read so far. */
   repliesReadAt: Timestamp.nullable().default(null),
   lastCommentId: z.int().nonnegative().nullable().default(null),
+  /**
+   * The newest update time among the comments read so far: the next read asks GitHub only for
+   * comments updated since (`postedAt` before any was read).
+   */
+  repliesSince: Timestamp.nullable().default(null),
   readings: z.array(InterviewReading).max(INTERVIEW_READINGS_MAX).default([]),
   closedAt: Timestamp.nullable().default(null),
   closedBy: InterviewClosedBy.nullable().default(null),

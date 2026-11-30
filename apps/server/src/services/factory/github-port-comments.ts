@@ -44,19 +44,34 @@ export async function commenters(
   });
 }
 
-/** The issue's conversation after comment `afterId` (all when null), oldest first. */
+/**
+ * The issue's conversation after comment `afterId` (all when null), oldest first. With `since`,
+ * GitHub sends only comments updated at or after it, so a check reads the new ones rather than
+ * every page; an older comment edited since is dropped by `afterId`.
+ */
 export async function issueComments(
   github: GithubService,
   projectId: string,
   number: number,
-  afterId: number | null,
+  opts: { afterId: number | null; since: string | null },
 ): Promise<IssueComment[]> {
   const { owner, repo } = github.githubRepo(projectId);
   const all = await github.client.run((o) =>
-    o.paginate(o.rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 }),
+    o.paginate(o.rest.issues.listComments, {
+      owner,
+      repo,
+      issue_number: number,
+      per_page: 100,
+      ...(opts.since ? { since: opts.since } : {}),
+    }),
   );
   return all
-    .filter((c) => afterId === null || c.id > afterId)
+    .filter((c) => opts.afterId === null || c.id > opts.afterId)
     .sort((a, b) => a.id - b.id)
-    .map((c) => ({ ...commenter(c), id: c.id, body: c.body ?? "" }));
+    .map((c) => ({
+      ...commenter(c),
+      id: c.id,
+      body: c.body ?? "",
+      updatedAt: c.updated_at ?? null,
+    }));
 }
