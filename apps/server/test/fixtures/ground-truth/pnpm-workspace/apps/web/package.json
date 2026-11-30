@@ -1,0 +1,9 @@
+{
+	"name": "@acme/web",
+	"scripts": {
+		"dev": "vite"
+	},
+	"dependencies": {
+		"react": "^19.0.0"
+	}
+}
