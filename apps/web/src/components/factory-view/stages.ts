@@ -193,6 +193,7 @@ export function needOf(
     agentWaiting: session?.status === "waiting",
     specPending: w.specApproval === "pending",
     interviewOpen: w.interview?.held ? w.interview.open : 0,
+    planBlocked: w.plan?.revising ? null : (w.plan?.blocked?.part ?? null),
     acceptWaiting:
       w.plan?.accept?.state === "waiting" ? unconfirmedCriteria(w.plan.accept).length : 0,
   });
@@ -201,9 +202,17 @@ export function needOf(
   const questions = w.interview?.open ?? 0;
   const parts = w.plan?.parts.length;
   const criteria = unconfirmedCriteria(w.plan?.accept).length;
+  const part = w.plan?.blocked?.part ?? null;
   return {
     kind,
-    label: factoryNeedLabel(kind, { attempts: w.attempts, prNumber, questions, parts, criteria }),
+    label: factoryNeedLabel(kind, {
+      attempts: w.attempts,
+      prNumber,
+      questions,
+      parts,
+      criteria,
+      part,
+    }),
   };
 }
 

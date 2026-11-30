@@ -94,6 +94,17 @@ export function NeedActions({
           </Link>
         </Button>
       )}
+      {need.kind === "revise_plan" && (
+        <Button size="xs" variant="outline" asChild>
+          <Link
+            to="/projects/$projectId/factory/$itemId"
+            params={{ projectId, itemId: card.item.id }}
+            aria-label={`Revise the plan of ${name}`}
+          >
+            <FileCheck /> Revise plan
+          </Link>
+        </Button>
+      )}
       {need.kind === "confirm_acceptance" && (
         <Button size="xs" variant="outline" asChild>
           <Link

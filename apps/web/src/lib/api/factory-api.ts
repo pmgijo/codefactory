@@ -12,6 +12,7 @@ import {
   FactoryLessonResponse,
   FactoryLoop,
   type FactoryMechanicalRequest,
+  type FactoryPlanRevisionRequest,
   type FactoryRetryOptions,
   FactoryScorecard,
   type FactorySetTypeRequest,
@@ -128,6 +129,15 @@ export interface FactoryApi {
     req: FactoryAcceptanceDecisionRequest,
   ): Promise<FactoryItem>;
   /**
+   * Ask for a revised plan of a planned feature's parts not yet approved (§10.1 Plan revisions).
+   * 409 `no_plan_building` when no plan is being built, `revision_asked` when one is asked for.
+   */
+  requestPlanRevision(
+    projectId: string,
+    itemId: string,
+    req: FactoryPlanRevisionRequest,
+  ): Promise<FactoryItem>;
+  /**
    * A person allows one diff-rule finding of the item's pull request, saying why. It covers that
    * exact finding only. 409 `finding_not_found` when it is no longer on the head,
    * `finding_allowed` when it is allowed already, `no_open_pr` without an open pull request.
@@ -210,6 +220,8 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
       post(`${p(id)}/factory/items/${enc(itemId)}/mechanical`, req, item),
     decideAcceptance: (id, itemId, req) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/acceptance`, req, item),
+    requestPlanRevision: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/plan/revise`, req, item),
     allowFinding: (id, itemId, req) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/allowances`, req, item),
     forgetLesson: (id, lessonId) =>

@@ -90,6 +90,39 @@ describe("the part strip", () => {
   });
 });
 
+describe("revising the plan", () => {
+  it("calls out a blocked part and asks for a revision with what should change", async () => {
+    const { item, client } = await demoItem();
+    const plan = item.plan as NonNullable<FactoryItem["plan"]>;
+    const at = new Date().toISOString();
+    const blocked: FactoryItem = {
+      ...item,
+      plan: {
+        ...plan,
+        blocked: { part: "P2", reason: "Prices aren't indexed", at },
+        revisions: [
+          { at, by: "auto", reason: "No index yet", fromPart: "P2", replaced: ["Filters"] },
+        ],
+      },
+    };
+    const ask = vi.spyOn(client.factory, "requestPlanRevision").mockResolvedValue(blocked);
+    renderWithClient(<PartStrip item={blocked} projectId={PROJECT} />, client);
+    expect(screen.getByTestId("revise-plan").textContent).toMatch(
+      /Plan needs revising: P2 can't be built as planned\.\s*Prices aren't indexed/,
+    );
+    expect(screen.getByTestId("part-strip").textContent).toContain(
+      "Plan revised from P2 (replaced Filters): No index yet",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Revise the plan/ }));
+    fireEvent.change(screen.getByLabelText("What should change in the plan"), {
+      target: { value: "Index prices first" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Ask for a revision/ }));
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+    expect(ask.mock.calls[0]?.slice(1)).toEqual([PLAN_DEMO_ITEM, { note: "Index prices first" }]);
+  });
+});
+
 describe("the plan's spend cap on the approval page", () => {
   it("is the per-item cap times the parts", () => {
     expect(capText(FactoryLimits.parse({ itemBudget: { usd: 5 } }), 3)).toBe(

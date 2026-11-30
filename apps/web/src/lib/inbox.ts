@@ -14,6 +14,7 @@ const GROUPS: { id: InboxItemKind; title: string; filter: Exclude<InboxFilter, "
   { id: "interview", title: "Questions to answer", filter: "asks" },
   { id: "spec_approval", title: "Specs to approve", filter: "asks" },
   { id: "acceptance", title: "Criteria to confirm", filter: "asks" },
+  { id: "plan_revision", title: "Plans to revise", filter: "asks" },
   { id: "setup_change", title: "Setup changes", filter: "asks" },
   { id: "pr_review", title: "Pull requests ready", filter: "reviews" },
   { id: "spot_check", title: "Spot-checks", filter: "reviews" },
