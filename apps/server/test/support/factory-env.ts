@@ -100,6 +100,8 @@ export interface FactoryEnv {
   rateLimits: RateLimitReading[];
   /** The utility model's answer to the "Identify type" call (null: no model). */
   model: (system: string, prompt: string) => Promise<string | null>;
+  /** The slugs of the project's context library, for an interview's sources (none by default). */
+  contextSlugs: string[];
   /**
    * Shift of the factory clock (`now`) against the process clock (day rollover, CI grace).
    * Sessions, items and events are stamped by the process clock, which isn't shifted.
@@ -229,6 +231,7 @@ export function createFactoryEnv(
     detections: 0,
     rateLimits: [],
     model: async () => null,
+    contextSlugs: [],
     clock: { offsetMs: 0 },
     checking: new Set<string>(),
     runnerAnswers: {},
@@ -400,6 +403,7 @@ export function createFactoryEnv(
       exec,
       github: gh,
       complete: (_job, system, prompt) => env.model(system, prompt),
+      contextSlugs: () => env.contextSlugs,
       archiveSession: async (sessionId) => {
         env.archived.push(sessionId);
         const at = new Date().toISOString();

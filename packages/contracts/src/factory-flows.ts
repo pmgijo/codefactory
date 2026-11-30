@@ -40,9 +40,10 @@ export type FlowStep = z.infer<typeof FlowStep>;
  * - `off`: the gate exists but is turned off for this work, so nothing checked it.
  *
  * `checking` and `off` are returned for the Gates step only, from the standing of the pull
- * request gates (`GateTrailInput.gates`); `skipped` for the Gates step the same way, and for the
- * Review step of work nobody reviews (`GateTrailInput.reviewSkipped`). `passed_assumed` is defined
- * for the gates to come: nothing produces it yet, and `gateTrail` never returns it today.
+ * request gates (`GateTrailInput.gates`); `skipped` for the Gates step the same way, for the
+ * Review step of work nobody reviews (`GateTrailInput.reviewSkipped`), and for Clarify (a
+ * mechanical feature, or work analyzed before Clarify existed); `passed_assumed` for Clarify,
+ * from its interview (`GateTrailInput.clarify`).
  */
 export const GateState = z.enum([
   "locked",
@@ -79,6 +80,7 @@ export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
   feature: [
     INTAKE,
     { id: "analyze", worker: "analyst", gate: "The analysis is submitted and its spec accepted" },
+    { id: "clarify", worker: "nobody", gate: "No blocking question is open" },
     { id: "implement", worker: "builder", gate: "The feature is pushed as a pull request" },
     GATES,
     { id: "review", worker: "reviewer", gate: "An approval that covers the head" },
@@ -132,6 +134,12 @@ export type GatesStanding = z.infer<typeof GatesStanding>;
 /** The Gates step's line when it passed in a project that sets no pull request gates. */
 export const DIFF_RULES_ONLY = "Diff rules only, no gates set";
 
+/** Where a feature's interview stands, for its Clarify step (`GateTrailInput.clarify`). */
+export interface ClarifyStanding {
+  state: "waiting" | "passed" | "assumed" | "skipped";
+  detail: string | null;
+}
+
 /** What `gateTrail` needs to know about a piece of work. */
 export interface GateTrailInput {
   /** Its flow; null runs as a feature. */
@@ -151,6 +159,13 @@ export interface GateTrailInput {
   reverted?: boolean;
   /** Its flow's first working step (reproduce, analyze) cleared, so it may be built. */
   prepared?: boolean;
+  /**
+   * Where its interview stands (§10.1 Clarify, `clarifyStanding`): `waiting` (questions wait for
+   * answers), `passed`, `assumed` (passed on at least one assumption) or `skipped` (a mechanical
+   * feature), with its line. Absent or null: none is known, and the Clarify step reads like any
+   * other step.
+   */
+  clarify?: ClarifyStanding | null;
   /** Its pull request, when it has one. */
   pr: { state: "draft" | "open" | "closed" | "merged" } | null;
   /**
@@ -224,8 +239,8 @@ function sessionOf(
   input: GateTrailInput,
 ): string | null {
   if (at === "after" || step.id === "intake" || step.id === "merge") return null;
-  // CodeFactory runs the gates itself: no session works on them.
-  if (step.id === "gates") return null;
+  // CodeFactory runs the gates itself, and Clarify waits on answers: no session works on them.
+  if (step.id === "gates" || step.id === "clarify") return null;
   if (step.id === "review") {
     // While it is reviewed, the session at work is the reviewer's, also before its id is known.
     const active = at === "current" && step.worker === "reviewer" ? input.activeSessionId : null;
@@ -271,6 +286,8 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
     } else if (here && step.id === "analyze" && input.approvalPending) {
       state = "waiting_person";
       detail = "Waiting for you to approve the spec";
+    } else if (step.id === "clarify" && input.clarify) {
+      ({ state, detail } = clarifyState(input.clarify, state, here));
     } else if (here && step.id === "merge" && input.watching) {
       detail = "Merged; watching CI on the default branch";
     } else if (here && step.id === "merge" && input.mergeWaitsOnPerson) {
@@ -303,4 +320,25 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
     if (step.id === "review" && sessionId && worker === "nobody") worker = "reviewer";
     return { step: step.id, worker, gate: step.gate, state, current, sessionId, detail };
   });
+}
+
+/**
+ * The Clarify step's state from its interview's standing: Skipped all along when the work has no
+ * Clarify (a mechanical feature), Waiting on a person while questions wait, and once passed, Passed
+ * on an assumption when one was made.
+ */
+function clarifyState(
+  clarify: ClarifyStanding,
+  state: GateState,
+  here: boolean,
+): { state: GateState; detail: string | null } {
+  if (clarify.state === "skipped") return { state: "skipped", detail: clarify.detail };
+  if (state === "locked") return { state, detail: null };
+  if (here && clarify.state === "waiting") {
+    return { state: "waiting_person", detail: clarify.detail };
+  }
+  if (state === "passed" && clarify.state === "assumed") {
+    return { state: "passed_assumed", detail: clarify.detail };
+  }
+  return { state, detail: clarify.detail };
 }

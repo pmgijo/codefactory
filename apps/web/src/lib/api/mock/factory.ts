@@ -19,6 +19,7 @@ import {
 import type { FactoryApi } from "../factory-api";
 import { demoHeldFollowUps, withoutHeld } from "./factory-follow-ups";
 import { mockGates } from "./factory-gates";
+import { mockInterviews } from "./factory-interview";
 import { demoScorecard } from "./factory-scorecard";
 import {
   assertSpecVersion,
@@ -150,6 +151,8 @@ function work(w: FixtureWorkItem, limits?: Pick<FactoryLimits, "itemBudget">): F
     author: w.author ?? "hearth-co",
     source: w.workKey.startsWith("issue:") ? "issue" : "discovery",
     specApproval: w.specApproval ?? null,
+    interview: null,
+    mechanical: false,
     attempts: w.attempts ?? 0,
     reason:
       w.reason ??
@@ -189,6 +192,8 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
   const dismissedFollowUps = new Set<string>();
   /** The demo item's gate results and findings, and the allowances recorded here. */
   const gates = mockGates();
+  /** The demo interview and mechanical mark, and the answers given here. */
+  const interviews = mockInterviews();
   /** Issues filed from spot-checks so far (their numbers). */
   /**
    * `?crowd=N` in the mock UI's URL adds N more builders, for measuring Floor mode with a busy
@@ -219,6 +224,26 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     ];
   };
   let spotIssues = 0;
+  /** Put an item's interview and mark, as they are now, into the status the views read. */
+  const refreshWork = (projectId: string, itemId: string) => {
+    const s = status(projectId);
+    const fields = interviews.workFields(itemId);
+    if (!fields) return;
+    const fresh = (w: FactoryWorkItem): FactoryWorkItem =>
+      w.id !== itemId
+        ? w
+        : {
+            ...w,
+            ...fields,
+            note: fields.step === "clarify" ? w.note : null,
+            step: w.stage === "backlog" ? w.step : fields.step,
+          };
+    world.factory.set(projectId, {
+      ...s,
+      backlog: s.backlog.map(fresh),
+      inProgress: s.inProgress.map(fresh),
+    });
+  };
   const project = (id: string) => world.snapshot.projects.find((p) => p.id === id);
   // What Save settings sent, per project, so the dialog reads it back (tiers included).
   const savedTuning = new Map<string, Record<string, unknown>>();
@@ -231,7 +256,10 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       p?.autonomyMode ?? "assisted",
       p?.factoryLimits ?? defaultFactoryLimits,
     );
-    const toWork = (w: FixtureWorkItem) => work(w, f.limits);
+    const toWork = (w: FixtureWorkItem) => ({
+      ...work(w, f.limits),
+      ...(interviews.workFields(w.id) ?? {}),
+    });
     // Spec approval is on where a spec waits for it.
     const tuning = FactoryTuning.parse({
       specApproval: f.inProgress.some((w) => w.specApproval),
@@ -317,7 +345,13 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     return w;
   };
   const item = (projectId: string, itemId: string): FactoryItem => {
-    const { cost: _cost, specApproval: specState, ...w } = find(projectId, itemId);
+    const {
+      cost: _cost,
+      specApproval: specState,
+      interview: _interview,
+      mechanical: _mechanical,
+      ...w
+    } = find(projectId, itemId);
     const s = status(projectId);
     // A waiting spec's version is its inbox item's `updatedAt`, as the server raises it.
     const asked = world.snapshot.inbox.find((x) => x.id === specInboxId(itemId))?.updatedAt;
@@ -333,14 +367,18 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
         ? { type: w.type, confidence: "high", rationale: "From its label", by: "label", at: now() }
         : null,
       admittedBy: null,
-      investigation: spec
-        ? {
-            ...DEMO_ANALYSIS,
-            ...(isRevised(itemId) ? { details: REVISED_DETAILS } : {}),
-            at: spec.requestedAt,
-          }
-        : null,
+      investigation: interviews.interviewOf(itemId)
+        ? { ...DEMO_ANALYSIS, at: interviews.interviewOf(itemId)?.askedAt ?? now() }
+        : spec
+          ? {
+              ...DEMO_ANALYSIS,
+              ...(isRevised(itemId) ? { details: REVISED_DETAILS } : {}),
+              at: spec.requestedAt,
+            }
+          : null,
       specApproval: spec,
+      interview: interviews.interviewOf(itemId),
+      mechanical: interviews.mechanicalOf(itemId),
       acceptanceCriteria: spec
         ? DEMO_CRITERIA
         : ["Behaviour covered by tests", "No visual regressions"],
@@ -605,6 +643,16 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
           },
         });
       }
+      return delay(item(id, itemId));
+    },
+    async answerInterview(id, itemId, req) {
+      interviews.answer(itemId, req);
+      refreshWork(id, itemId);
+      return delay(item(id, itemId));
+    },
+    async setMechanical(id, itemId, req) {
+      interviews.setMechanical(itemId, req.mechanical, find(id, itemId).stage);
+      refreshWork(id, itemId);
       return delay(item(id, itemId));
     },
     async allowFinding(id, itemId, req) {

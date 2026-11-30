@@ -500,6 +500,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       });
       return contextBlock(plan, total);
     },
+    contextSlugs: (projectId) => context.docs(projectId).map((d) => d.slug),
     options: opts.factory,
     log: opts.log,
   });

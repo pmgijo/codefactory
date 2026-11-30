@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { SectionLabel } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
 import { FollowUps } from "@/components/factory/follow-ups";
+import { ClarifyCard, MechanicalMark } from "@/components/factory/interview-summary";
 import { capText } from "@/components/factory/item-cost";
 import {
   CheckRow,
@@ -196,6 +197,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
               </p>
             </section>
             <InvestigationCard item={item} />
+            <ClarifyCard item={item} projectId={projectId} />
             {item.acceptanceCriteria.length > 0 && (
               <section>
                 <SectionLabel className="mb-2">Acceptance criteria</SectionLabel>
@@ -264,6 +266,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
           </div>
           <aside className="space-y-3 rounded-xl border border-border bg-card p-4 self-start">
             <ItemActions item={item} projectId={projectId} />
+            <MechanicalMark item={item} projectId={projectId} />
             <Fact label="Source">
               {SOURCE_LABEL[item.source]}
               {item.area && ` · ${item.area.replace("_", " ")}`}

@@ -1,13 +1,17 @@
-import type {
-  FactoryAnalysisReport,
-  FactoryItem,
-  FactoryReproductionReport,
-  Investigation,
-  Session,
+import {
+  type FactoryAnalysisReport,
+  type FactoryItem,
+  type FactoryReproductionReport,
+  type Investigation,
+  interviewHeld,
+  isMechanical,
+  type Session,
 } from "@codefactory/contracts";
 import { badRequest, errorMessage } from "../errors";
 import { type FactoryContext, raiseInbox } from "./context";
+import { askInterview, handBackMechanical, interviewNeeded } from "./pipeline-interview";
 import { fixStep, implementStep } from "./prompts";
+import { INTERVIEW_WAITS } from "./prompts-clarify";
 import { SPEC_AWAITS_APPROVAL } from "./prompts-spec";
 import { approvalOnSubmit, raiseSpecInbox, specGateOn, specPending } from "./spec-approval";
 import { IMPLEMENT_NEXT, implementNeedsNewTurn, markImplementPending } from "./tier-apply";
@@ -16,9 +20,11 @@ import { IMPLEMENT_NEXT, implementNeedsNewTurn, markImplementPending } from "./t
  * The first step of the bug and feature pipelines (§10.1). The builder reproduces the bug or
  * analyzes the feature request and reports it; the answer to that tool call is the next step
  * (Create fix, Implement feature), so the same session carries on in the same turn. A bug that
- * doesn't reproduce, or a request that is done already, unclear or out of scope, stops here
- * with a comment on the issue. With spec approval on, a feature's spec waits for a person first
- * (`spec-approval.ts`); the loop sends their decision.
+ * doesn't reproduce, or a request that is done already or out of scope, stops here with a
+ * comment on the issue. A feature hands in its interview with the analysis (§10.1 Clarify,
+ * `pipeline-interview.ts`): its questions may hold it at Clarify, and an unclear request
+ * (`needs_info`) waits for its answers instead of stopping. With spec approval on, a feature's
+ * spec waits for a person after that (`spec-approval.ts`); the loop sends their decision.
  */
 
 function builderItem(ctx: FactoryContext, session: Session): FactoryItem {
@@ -39,7 +45,7 @@ function details(...parts: Array<[string, string | undefined]>): string | null {
   return text ? text.slice(0, 12_000) : null;
 }
 
-async function comment(ctx: FactoryContext, item: FactoryItem, body: string): Promise<void> {
+export async function comment(ctx: FactoryContext, item: FactoryItem, body: string): Promise<void> {
   if (!item.issue) return;
   await ctx.github
     .comment(item.projectId, item.issue.number, body)
@@ -135,9 +141,8 @@ export async function reportReproduction(
   return { recorded: true, next: fixStep(updated) };
 }
 
-const STOP_REASON: Record<Exclude<FactoryAnalysisReport["decision"], "implement">, string> = {
+const STOP_REASON: Record<"already_done" | "out_of_scope", string> = {
   already_done: "Already possible",
-  needs_info: "Needs more information",
   out_of_scope: "Out of scope for the vision",
 };
 
@@ -151,12 +156,28 @@ export async function submitAnalysis(
   if (item.type !== "feature") {
     throw badRequest(`This is a ${item.type ?? "untyped"} item, not a feature`, "wrong_pipeline");
   }
+  // The analyst hands a mechanical mark back: the item runs Clarify after all.
+  if (report.decision === "needs_clarify") return handBackMechanical(ctx, item, report);
+  if (interviewHeld(item)) return { recorded: false, next: `Already recorded. ${INTERVIEW_WAITS}` };
   // A person asked for changes to the spec on record: this analysis replaces it.
   const revising = item.specApproval?.state === "changes_requested";
   if (item.investigation && !revising) {
     if (specPending(item))
       return { recorded: false, next: `Already recorded. ${SPEC_AWAITS_APPROVAL}` };
     return { recorded: false, next: `Already recorded. Carry on:\n\n${implementStep(item)}` };
+  }
+  // The interview is checked before anything is recorded (§10.1 Clarify).
+  const asks = interviewNeeded(item, report);
+  if (report.decision === "needs_info") {
+    if (!asks) {
+      throw badRequest(
+        isMechanical(item)
+          ? "This item is marked mechanical: decide `needs_clarify` with the reason to hand the mark back, and the factory asks for an interview."
+          : "`needs_info` isn't accepted a second time: your questions were answered or assumed. Decide `implement` now, stating any assumption in the spec, or `already_done` or `out_of_scope`.",
+        "needs_info_refused",
+      );
+    }
+    return askInterview(ctx, session, item, report, null);
   }
   const investigation: Investigation = {
     kind: "analysis",
@@ -186,6 +207,7 @@ export async function submitAnalysis(
       next: "Recorded. The item stops here and the issue says why. Call `finish` now with outcome `blocked`.",
     };
   }
+  if (asks) return askInterview(ctx, session, item, report, investigation);
   // With spec approval on (software factory), a person approves the spec before it is built.
   const gated = specGateOn(
     ctx.projects.get(item.projectId),
@@ -201,22 +223,7 @@ export async function submitAnalysis(
   await comment(
     ctx,
     item,
-    [
-      `**CodeFactory software factory**: ${revising ? "revised the analysis" : "analyzed"}. ${report.summary}`,
-      "",
-      "<details><summary>Spec</summary>",
-      "",
-      investigation.details ?? "",
-      "",
-      "</details>",
-      "",
-      "Acceptance criteria:",
-      ...updated.acceptanceCriteria.map((c) => `- [ ] ${c}`),
-      "",
-      gated
-        ? "Next: a maintainer approves the spec in CodeFactory (or asks for changes) before it is built."
-        : "Next: Implement.",
-    ].join("\n"),
+    analysisComment(updated, report.summary, revising, gated ? "spec" : "implement"),
   );
   if (!gated) {
     // With a tier set for the implementation that differs from the session's model, it starts
@@ -229,4 +236,33 @@ export async function submitAnalysis(
   }
   raiseSpecInbox(ctx, updated);
   return { recorded: true, next: SPEC_AWAITS_APPROVAL };
+}
+
+const NEXT_TEXT = {
+  spec: "Next: a maintainer approves the spec in CodeFactory (or asks for changes) before it is built.",
+  implement: "Next: Implement.",
+  clarify: "Next: Clarify. The questions follow.",
+} as const;
+
+/** The issue's comment on an analysis that decided to build: the spec, its criteria, what's next. */
+export function analysisComment(
+  item: FactoryItem,
+  summary: string,
+  revising: boolean,
+  next: keyof typeof NEXT_TEXT,
+): string {
+  return [
+    `**CodeFactory software factory**: ${revising ? "revised the analysis" : "analyzed"}. ${summary}`,
+    "",
+    "<details><summary>Spec</summary>",
+    "",
+    item.investigation?.details ?? "",
+    "",
+    "</details>",
+    "",
+    "Acceptance criteria:",
+    ...item.acceptanceCriteria.map((c) => `- [ ] ${c}`),
+    "",
+    NEXT_TEXT[next],
+  ].join("\n");
 }

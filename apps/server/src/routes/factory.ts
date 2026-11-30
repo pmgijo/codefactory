@@ -3,8 +3,10 @@ import {
   FactoryAllowFindingRequest,
   FactoryDismissRequest,
   FactoryFileFollowUpRequest,
+  FactoryInterviewAnswerRequest,
   type FactoryItemResponse,
   type FactoryLessonResponse,
+  FactoryMechanicalRequest,
   FactoryRetryOptions,
   type FactoryScorecard,
   FactoryScorecardQuery,
@@ -97,6 +99,24 @@ export function projectFactoryRoutes(s: AppServices) {
       const item = await f.decideSpec(id, c.req.param("itemId"), c.req.valid("json"));
       return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
     })
+    .post(
+      "/:id/factory/items/:itemId/interview",
+      jsonBody(FactoryInterviewAnswerRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.answerInterview(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/mechanical",
+      jsonBody(FactoryMechanicalRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.setMechanical(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
     .post(
       "/:id/factory/items/:itemId/allowances",
       jsonBody(FactoryAllowFindingRequest),

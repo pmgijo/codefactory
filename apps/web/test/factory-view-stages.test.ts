@@ -49,6 +49,8 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     author: "octocat",
     source: "issue",
     specApproval: null,
+    interview: null,
+    mechanical: false,
     attempts: 0,
     reason: null,
     note: null,
@@ -324,6 +326,7 @@ describe("the item sheet's steps (#181)", () => {
     expect(marks({ type: "feature", step: "merge", stage: "watching" })).toEqual([
       "intake:done",
       "analyze:done",
+      "clarify:done",
       "implement:done",
       "gates:done",
       "review:done",

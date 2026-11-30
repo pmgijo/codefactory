@@ -1,4 +1,5 @@
-import type { FactoryItem } from "@codefactory/contracts";
+import { type FactoryItem, interviewHeld } from "@codefactory/contracts";
+import { INTERVIEW_PENDING_STEP } from "./prompts-clarify";
 
 /**
  * Prompts of the optional spec approval (§10.1, `spec-approval.ts`): what the builder hears while
@@ -48,9 +49,11 @@ export const SPEC_PENDING_STEP =
  * What a builder resumed after a failure outside its work (`continuePrompt`, `builderResume`)
  * still owes while its spec waits for a person or is being revised at their request: the revised
  * spec only, never a pull request (`create_pull_request` is refused until the spec is approved).
- * Null when the spec holds nothing up.
+ * The same while its interview's questions wait for answers. Null when neither holds anything up.
  */
 export function specResumeStep(item: FactoryItem): string | null {
+  // Its interview's questions wait for answers: nothing to build yet either.
+  if (interviewHeld(item)) return INTERVIEW_PENDING_STEP;
   const state = item.specApproval?.state;
   if (state === "pending") return SPEC_PENDING_STEP;
   if (state !== "changes_requested") return null;

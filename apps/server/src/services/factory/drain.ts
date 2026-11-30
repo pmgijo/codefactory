@@ -7,6 +7,7 @@ import {
   type FactoryItemStage,
   type FactoryLimits,
   type FactoryLoop,
+  interviewHeld,
   type Project,
 } from "@codefactory/contracts";
 import { type FactoryContext, factoryNotice, raiseInbox } from "./context";
@@ -71,6 +72,8 @@ function stillInFlight(
 ): boolean {
   // A spec waiting for a person's approval is theirs to move, like a PR only they merge.
   if (item.stage === "building" && specPending(item)) return false;
+  // So are questions waiting for their answers (`interview.ts`).
+  if (item.stage === "building" && interviewHeld(item)) return false;
   // A revert whose CI on the default branch never reported: the user was asked to look.
   if (unverifiedRevert(item)) return false;
   if (MOVING.includes(item.stage)) return !waitsForPersonsMerge(item, facts.limits);

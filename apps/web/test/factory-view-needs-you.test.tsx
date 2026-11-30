@@ -38,6 +38,8 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     author: "octocat",
     source: "issue",
     specApproval: null,
+    interview: null,
+    mechanical: false,
     attempts: 0,
     reason: "The builder session stopped without a pull request",
     note: null,

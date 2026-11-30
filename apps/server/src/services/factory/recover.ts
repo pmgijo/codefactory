@@ -1,6 +1,7 @@
 import {
   type FactoryItem,
   type FactoryLoop,
+  interviewHeld,
   type Project,
   type Session,
   specHeld,
@@ -78,7 +79,7 @@ function openPr(ctx: FactoryContext, project: Project, item: FactoryItem, builde
     const ref = ctx.github.prRef(project.id, item.pr.number) ?? item.pr;
     return ref.state === "open" || ref.state === "draft" ? ref : null;
   }
-  if (!builder || specHeld(item)) return null;
+  if (!builder || specHeld(item) || interviewHeld(item)) return null;
   return builderOpenPr(ctx, project.id, builder);
 }
 

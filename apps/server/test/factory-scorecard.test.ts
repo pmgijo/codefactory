@@ -42,6 +42,8 @@ const base: FactoryItem = {
   admittedBy: null,
   investigation: null,
   specApproval: null,
+  interview: null,
+  mechanical: null,
   issue: null,
   pr: null,
   builderSessionId: "b-claude",
