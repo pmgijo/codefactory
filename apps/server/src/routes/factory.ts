@@ -8,6 +8,7 @@ import {
   type FactoryItemResponse,
   type FactoryLessonResponse,
   FactoryMechanicalRequest,
+  FactoryPlanRevisionRequest,
   FactoryRetryOptions,
   type FactoryScorecard,
   FactoryScorecardQuery,
@@ -115,6 +116,15 @@ export function projectFactoryRoutes(s: AppServices) {
       async (c) => {
         const id = c.req.param("id");
         const item = await f.decideAcceptance(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/plan/revise",
+      jsonBody(FactoryPlanRevisionRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = f.requestPlanRevision(id, c.req.param("itemId"), c.req.valid("json"));
         return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
       },
     )

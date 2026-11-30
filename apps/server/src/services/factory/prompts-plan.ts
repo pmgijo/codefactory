@@ -109,9 +109,42 @@ export function partStep(item: FactoryItem): string {
   ].join("\n");
 }
 
+/**
+ * The Revise plan step (§10.1 Plan revisions): the approved parts stay; the analyst replaces the
+ * rest, on the same criteria, through `factory_submit_plan`.
+ */
+export function planRevisionStep(item: FactoryItem): string {
+  const plan = item.plan;
+  if (!plan) return planStep(item);
+  const kept = plan.parts.filter((p) => p.state === "approved");
+  const rest = plan.parts.filter((p) => p.state !== "approved");
+  const why = plan.blocked
+    ? `${plan.blocked.part} can't be built as planned: ${plan.blocked.reason}`
+    : null;
+  const asked = plan.revising?.by !== "auto" && plan.revising?.note ? plan.revising.note : null;
+  return [
+    "**Revise plan**: the parts not yet approved are proposed again. Don't build anything in this step.",
+    ...(why ? ["", `Why: ${why}`] : []),
+    ...(asked ? ["", `<request>\n${asked.replace(/<\/?request>/gi, "")}\n</request>`] : []),
+    "",
+    "The feature's criteria, by id (they don't change):",
+    criteriaWithIds(item),
+    "",
+    kept.length > 0
+      ? `Approved, and kept as they are: ${kept.map((p) => `${p.id} (${p.title}, ${p.criteria.join(", ")})`).join("; ")}.`
+      : "No part is approved yet.",
+    `To replace: ${rest.map((p) => `${p.id} (${p.title})`).join("; ")}.`,
+    "",
+    "- Call `factory_submit_plan` with only the new parts, in build order, from the current one on. With the approved parts they must own every criterion, each with its proof; the plan stays within 8 parts.",
+    "- Whatever the current part pushed stays on the branch: the first new part's review covers it, so build on it or revert it there.",
+    "- The revised plan may wait for a person's approval; CodeFactory sends you the next part when it starts.",
+  ].join("\n");
+}
+
 /** The step a builder gets after the analysis decided `plan`: propose the parts, or build one. */
 export function plannedStep(item: FactoryItem): string {
   if (!item.plan) return planStep(item);
+  if (item.plan.revising) return planRevisionStep(item);
   if (item.plan.phase === "proposed") return PLAN_PENDING_STEP;
   return partStep(item);
 }

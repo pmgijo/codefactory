@@ -94,7 +94,7 @@ export function needsYouItems(ctx: FactoryContext, projectId: string): DigestNee
   const now = ctx.now().getTime();
   const held = ctx.store
     .items(projectId, ["building"])
-    .filter((i) => specPending(i) || interviewHeld(i));
+    .filter((i) => specPending(i) || interviewHeld(i) || Boolean(i.plan?.blocked));
   return [...ctx.store.items(projectId, OWNED_STAGES), ...held].flatMap((item) => {
     const open = ownedPr(ctx, item);
     const asked = interviewHeld(item) && item.interview ? interviewCounts(item.interview).open : 0;
@@ -105,6 +105,7 @@ export function needsYouItems(ctx: FactoryContext, projectId: string): DigestNee
       specPending: specPending(item),
       interviewOpen: asked,
       acceptWaiting: unconfirmedCriteria(item.plan?.accept).length,
+      planBlocked: item.plan?.revising ? null : (item.plan?.blocked?.part ?? null),
     });
     if (!kind) return [];
     const need = factoryNeedLabel(kind, {
@@ -113,6 +114,7 @@ export function needsYouItems(ctx: FactoryContext, projectId: string): DigestNee
       questions: asked,
       parts: item.plan?.parts.length,
       criteria: unconfirmedCriteria(item.plan?.accept).length,
+      part: item.plan?.blocked?.part ?? null,
     });
     // Questions waiting at Clarify say how long until they become assumptions.
     const until = kind === "answer_interview" ? item.interview?.waitUntil : null;

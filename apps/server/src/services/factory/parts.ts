@@ -15,6 +15,7 @@ import { stoppedSinceNudge } from "./idle";
 import { startIntegrator } from "./integrator";
 import { failItem } from "./outcomes";
 import { plannedInFlight, startedPlan, waitingTurnNote } from "./plan";
+import { advanceRevision, recordBlocked } from "./plan-revision";
 import { partStep } from "./prompts-plan";
 import { repairSlot, usablePrAgent } from "./rebase";
 import { wakeForRound } from "./scout-compact";
@@ -64,6 +65,8 @@ export async function advancePlan(
     if (item.investigation?.outcome !== "plan" || specHeld(item)) return null;
     return awaitPlan(ctx, loop, item, builder);
   }
+  // A part that can't be built as planned, or a revision asked for (`plan-revision.ts`).
+  if (plan.blocked || plan.revising) return advanceRevision(ctx, project, loop, item, builder);
   if (plan.phase === "proposed") {
     if (specHeld(item)) return null;
     return startPlan(ctx, project, loop, item, builder);
@@ -74,7 +77,12 @@ export async function advancePlan(
   // Wait until its agent has taken a turn since it was sent the part.
   const unseen =
     builder?.status === "idle" && Date.parse(builder.updatedAt) <= Date.parse(part.sentAt);
-  return unseen ? loop : null;
+  if (unseen) return loop;
+  // Its agent says the part can't be built as planned: no resend, the plan is revised.
+  if (builder && !isBusy(builder) && recordBlocked(ctx, item, part, builder)) {
+    return advanceRevision(ctx, project, loop, ctx.store.item(item.id) ?? item, builder);
+  }
+  return null;
 }
 
 /** An analysis that decided `plan`, and no plan yet: remind the analyst once, then fail. */
