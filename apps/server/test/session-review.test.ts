@@ -234,23 +234,22 @@ describe("reviewing a session with another agent", () => {
       baseBranch: "main",
     });
     // Its own worktree, never the source's folder or the repo root.
-    expect(review.branch).not.toBe(src.branch);
+    // Since 2c-iii: the source's own folder, with no worktree and no branch of its own.
+    expect(review).toMatchObject({ cwd: src.cwd, worktreePath: null, branch: null });
+    expect(review.forkedFrom).toMatchObject({ inPlace: true });
     expect(calls.map((c) => c.name)).toEqual([
       "checkpoint.list",
       "workspace.prepare",
       "session.start",
     ]);
     expect(call("checkpoint.list")).toMatchObject({ sessionId: src.id, settled: true });
-    expect(call("workspace.prepare")).toMatchObject({
-      strategy: "worktree",
-      baseRef: "codefactory/add-login-s1ab",
-      restoreCheckpoint: { sessionId: src.id, index: 1 },
-    });
+    expect(call("workspace.prepare")).toMatchObject({ strategy: "existing", path: src.cwd });
+    expect(call("workspace.prepare").restoreCheckpoint).toBeUndefined();
 
     const start = call("session.start");
     expect(start.providerId).toBe("codex");
-    expect(start.options).toMatchObject({ autonomy: "read_only", cwd: review.worktreePath });
-    expect(start.options.cwd).not.toBe(src.worktreePath);
+    expect(start.options).toMatchObject({ autonomy: "read_only", cwd: src.cwd });
+    expect(start.options.cwd).toBe(src.worktreePath);
     expect(start.options.resumeToken).toBeUndefined();
     expect(start.input?.from).toBe("codefactory");
     const brief = start.input?.text ?? "";

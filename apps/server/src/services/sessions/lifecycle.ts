@@ -1,6 +1,7 @@
 import {
   type AgentEventOf,
   agentEventToNewEvent,
+  isActiveSession,
   type RawEventEnvelope,
   type Session,
 } from "@codefactory/contracts";
@@ -15,6 +16,7 @@ import { errorMessage } from "../errors";
 import type { UtilityService } from "../utility";
 import { findConflicts } from "./conflicts";
 import type { SessionRepo } from "./repo";
+import { isInPlaceReview } from "./review";
 import type { SessionService } from "./session-service";
 
 export interface LifecycleDeps {
@@ -58,6 +60,26 @@ export class SessionLifecycle {
     this.unsubscribe?.();
   }
 
+  /**
+   * `session` is no longer at work: deliver what was queued for the session it held meanwhile.
+   * A review in place held its source; a source held the reviews in its folder (`turnHold`).
+   */
+  private releaseHeld(session: Session): void {
+    const { repo, sessions } = this.deps;
+    const others = isInPlaceReview(session)
+      ? [session.forkedFrom?.sessionId ?? ""]
+      : session.projectId
+        ? repo
+            .list({ projectId: session.projectId, workKey: `review:${session.id}` })
+            .filter(isInPlaceReview)
+            .map((s) => s.id)
+        : [];
+    for (const id of others) {
+      if (!sessions.hasOutbox(id)) continue;
+      setImmediate(() => void sessions.flushOutbox(id).catch(() => undefined));
+    }
+  }
+
   /** Start every queued session that no longer conflicts with earlier work. */
   drainQueue(): void {
     const queued = this.deps.repo.queued();
@@ -82,6 +104,9 @@ export class SessionLifecycle {
         if (settled && this.deps.sessions.hasOutbox(session.id)) {
           setImmediate(() => void this.deps.sessions.flushOutbox(session.id));
         }
+        // A review in another session's folder held that session, and a session held its
+        // review (§9): once this one is no longer at work, what waited for the other is sent.
+        if (!isActiveSession(session)) this.releaseHeld(session);
       } else if (
         (e.type === "agent.item.started" || e.type === "agent.item.completed") &&
         e.sessionId

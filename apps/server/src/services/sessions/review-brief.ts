@@ -38,6 +38,11 @@ export interface ReviewSource {
   edits: FileEditCall[];
   /** What the user wants the reviewer to look at most closely. */
   focus?: string;
+  /**
+   * The review runs in the source's own folder (§9): there is no branch or worktree of its own,
+   * and the source waits while it runs. Absent: it has a worktree of its own.
+   */
+  inPlace?: boolean;
 }
 
 /**
@@ -73,7 +78,8 @@ function intro(src: ReviewSource): string {
     : "";
   const lines = [
     `You are an independent reviewer. Review the changes another CodeFactory session made, "${oneLine(title)}" (${providerName}${model}). You didn't write this code and you don't have its conversation: judge the change on its own merits, not on what the author says about it.`,
-    s.branch
+    s.branch ? (src.inPlace ? inPlaceCode(src) : "") : "",
+    s.branch && !src.inPlace
       ? `Its code is in this worktree: your branch starts from its branch \`${s.branch}\`${changes}, and its base branch is \`${src.baseBranch}\`.${folder}`
       : "",
     s.issue
@@ -84,6 +90,11 @@ function intro(src: ReviewSource): string {
     quotesUntrustedInput(src) ? UNTRUSTED_INPUT : "",
   ];
   return lines.filter(Boolean).join("\n");
+}
+
+/** Where the code is for a review in the source's own folder. */
+function inPlaceCode(src: ReviewSource): string {
+  return `Its code is in this folder, the session's own worktree, on its branch \`${src.session.branch}\`, with its uncommitted changes as they are; its base branch is \`${src.baseBranch}\`. The session takes no turn while you review, so the files stay as they are. Change nothing here.`;
 }
 
 /** The author's last reply, quoted as claims to check, never as facts. */

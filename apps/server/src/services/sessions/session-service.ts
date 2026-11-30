@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type {
   AutonomyLevel,
+  CancelReviewResponse,
   CompactSessionResponse,
   ForkSessionRequest,
   ForkSessionResponse,
@@ -60,7 +61,7 @@ import { autoOrder } from "./provider-order";
 import type { Answerer, QuestionBroker } from "./questions";
 import { applyPendingConfig, updateSession } from "./reconfigure";
 import type { SessionRepo, StoredStartMeta } from "./repo";
-import { planReview } from "./review";
+import { planReview, type ReviewOrigin, reviewHold, reviewsHolding, turnHold } from "./review";
 import { startWorkspace } from "./start-workspace";
 
 export interface SessionServiceDeps extends RunnerDeps {
@@ -202,6 +203,7 @@ export class SessionService {
       followups: this.deps.repo.latestFollowups(found.session),
       startMeta: this.deps.repo.publicStartMeta(found.startMeta),
       queuedMessages: this.deps.outbox.count(id),
+      review: reviewHold(this.deps.repo, found.session),
     };
   }
 
@@ -340,17 +342,43 @@ export class SessionService {
 
   /**
    * Review an agent session's changes (§9): a new read-only session, on any provider that
-   * enforces read-only, with its code as a handoff has it and a review brief as the first
-   * message, which starts a turn (`review.ts`). The worktree is made in the background, and the
-   * launcher delivers the brief as it does a handoff's.
+   * enforces read-only, in the session's own folder, with a review brief as the first message,
+   * which starts a turn (`review.ts`). It opens in the background, and the launcher delivers
+   * the brief as it does a handoff's. The session takes no turn while the review runs.
+   * `origin` is CodeFactory's own, for the review it starts by itself.
    */
-  async review(id: string, req: ReviewSessionRequest): Promise<ReviewSessionResponse> {
+  async review(
+    id: string,
+    req: ReviewSessionRequest,
+    origin: ReviewOrigin = {},
+  ): Promise<ReviewSessionResponse> {
     const { repo, projects } = this.deps;
     await this.sourceProjectChecked(id);
-    const plan = await planReview({ repo, projects, runner: this.runnerOf(id) }, id, req);
+    const plan = await planReview({ repo, projects, runner: this.runnerOf(id) }, id, req, origin);
+    // A message that got to the session while the review was set up starts its turn first.
+    if (this.delivering.has(id) || this.deps.outbox.count(id) > 0) {
+      throw conflict("A message is on its way to the session. Review it after.", "turn_running");
+    }
+    // From here the session is held: the review is on record as about to start (`turnHold`).
     repo.create(plan.session, plan.meta);
-    this.launchInBackground(plan.session.id, undefined, plan.start.workspace, plan.start.fork);
+    this.launchInBackground(plan.session.id, undefined, plan.workspace);
     return { sessionId: plan.session.id };
+  }
+
+  /**
+   * Cancel review (§9): stop every review that holds the session, then deliver what was queued
+   * for it meanwhile. Answers how many were stopped (0: none held it).
+   */
+  async cancelReview(id: string): Promise<CancelReviewResponse> {
+    const holding = reviewsHolding(this.deps.repo, this.deps.repo.get(id));
+    for (const review of holding) await this.stop(review.id);
+    this.flushIfSettled(id);
+    return { cancelled: holding.length };
+  }
+
+  /** Why the session may take no turn now (`turnHold`); null when it may. */
+  private held(session: Session): string | null {
+    return turnHold(this.deps.repo, session, (other) => this.delivering.has(other));
   }
 
   /** Fork, handoff and review refuse a project that isn't a git repository: check it first. */
@@ -398,6 +426,12 @@ export class SessionService {
           if (runnerErrorCode(error) !== "compacting") throw error;
         }
       }
+      return this.enqueue(id, req.input, from);
+    }
+    // A review is at work in its folder (or it is the review, and its source is): it waits.
+    const held = this.held(session);
+    if (held) {
+      if (req.whenBusy === "reject") throw conflict(held, "review_running");
       return this.enqueue(id, req.input, from);
     }
     // Its place in the queue, should it end up there: ahead of messages that arrive meanwhile.
@@ -467,6 +501,9 @@ export class SessionService {
       checking: this.checkRuns?.isRunning(id) ?? false,
     });
     if (refusal) throw refusal;
+    // A compaction is a turn: none while a review is at work in the folder.
+    const held = this.held(session);
+    if (held) throw conflict(`${held}: compact once it ends.`, "review_running");
     this.delivering.add(id);
     try {
       await startCompaction(
@@ -583,6 +620,8 @@ export class SessionService {
     if (!FLUSHABLE.has(session.status) || isArchivedRoleSession(session)) return;
     // Its project was archived while the message waited: it stays queued, undelivered.
     if (inArchivedProject(this.deps.projects, session)) return;
+    // Held by a review in its folder: delivered once that ends or is cancelled (§9).
+    if (this.held(session)) return;
     this.deps.outbox.remove(next, "sent");
     try {
       await this.sendNow(session, next.input, next.from);
@@ -621,7 +660,13 @@ export class SessionService {
     if (this.delivering.has(id)) return;
     const session = this.deps.repo.get(id);
     if (inArchivedProject(this.deps.projects, session) || isArchivedRoleSession(session)) return;
-    await this.sendNow(session, { text, attachments: [], from: "codefactory" }, "codefactory");
+    const input: UserInput = { text, attachments: [], from: "codefactory" };
+    // Held by a review in its folder: it carries on once that ends.
+    if (this.held(session)) {
+      this.enqueue(id, input, "codefactory");
+      return;
+    }
+    await this.sendNow(session, input, "codefactory");
   }
 
   sessionsWithQueuedMessages(): string[] {

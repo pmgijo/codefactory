@@ -113,13 +113,14 @@ Want a second opinion before you merge? Have another agent review a session's ch
 
 In the dialog, pick the reviewer's provider, model and effort (it starts on another provider that is signed in, when there is one), and optionally say what it should focus on ("The migration and its rollback"). Then choose **Start review on …**. CodeFactory starts a new session in the same project:
 
-- **A copy of the code.** Its own worktree on a new branch from the session's branch, with the session's files at the end of its last turn copied in, uncommitted changes included, so the session can keep working while it's reviewed. The project's setup commands run first, so the reviewer can run the tests.
+- **The session's own folder.** The reviewer works in the session's worktree, on its branch, with its files as they are, uncommitted changes included. No second copy of the code is made, which matters in a large repository.
+- **The session waits.** While its review runs, the session takes no turn. A message you send it is queued and goes out when the review ends, or at once when you cancel the review.
 - **Read-only.** The reviewer can read files and run checks (tests, lint, type-check), but can't edit, commit, push or open a pull request. Only providers that enforce read-only can review.
 - **A review brief.** Its first message, from CodeFactory, names the session, its branch and base branch, the linked issue and pull request, the task and your requests along the way, what the agent says it did (as claims to check), the files it edited and your focus. It tells the reviewer how to read the whole change and what to report.
 - **A verdict.** The reviewer ends with **Approve** or **Request changes**, then its findings, most severe first, each with the file and line, a case where it fails and whether it blocks the merge, and what it checked.
-- **Original unchanged.** Nothing about the reviewed session changes. To act on the findings, send them to it as a message.
+- **Original unchanged.** The review changes nothing in the reviewed session or its files. To act on the findings, send them to it as a message.
 
-The review's header shows **Review of …** with a link back, and **Details** shows where it came from. Reviews aren't listed under **Compare with** in the Diff panel, since they have no code of their own. Review is available once the session has done some work, and while no turn is running and nothing waits on you. It's disabled in a project whose folder isn't a git repository, since the reviewer needs a worktree. A review session can't itself be reviewed. Archive the review when you're done, and its worktree is removed.
+The review's header shows **Review of …** with a link back, and **Details** shows where it came from. Reviews aren't listed under **Compare with** in the Diff panel, since they have no code of their own. Review is available once the session has done some work, and while no turn is running and nothing waits on you. It's disabled in a project whose folder isn't a git repository. A review session can't itself be reviewed, and a session gets one review at a time. Archive the review when you're done; the session's worktree stays.
 
 ## Share a session
 
