@@ -11,6 +11,7 @@ import type { WSContext, WSEvents } from "hono/ws";
 import { executeCommand, type RunnerCore } from "./commands";
 import { CommandError } from "./errors";
 import type { McpLinkChannel } from "./mcp/link-upstream";
+import { reportedProviders } from "./provider-info";
 
 export type { RunnerCore };
 
@@ -86,7 +87,7 @@ export class ServerConnection implements McpLinkChannel {
             // `workspace.reset` compares commits first and drops none (`workspace/reset.ts`).
             resetKeepsCommits: true,
           },
-          providers: this.core.registry.info(),
+          providers: reportedProviders(this.core.registry, this.core.backend),
           sessions: this.core.host.list(),
           journal: { lastSeq: this.core.journal.lastSeq, unacked: this.core.journal.unacked },
           draining: this.core.isDraining(),
@@ -104,7 +105,10 @@ export class ServerConnection implements McpLinkChannel {
         this.attached = true;
         this.onAttach(this);
         // Models discovered between `welcome` and now would otherwise be missed.
-        this.send({ type: "providers", providers: this.core.registry.info() });
+        this.send({
+          type: "providers",
+          providers: reportedProviders(this.core.registry, this.core.backend),
+        });
         return;
       case "ack":
         this.core.journal.ack(msg.seq);

@@ -83,7 +83,7 @@ Every pull request comes with its test results, and screenshots when the look of
 
 A dark factory doesn't wait for you to file issues. You write down your vision for the app, and a scout regularly reviews the app against it. It files issues for what's missing or broken, and the factory builds them. You set the direction and the limits, then step away.
 
-- **Watch it work.** The Factory view shows every agent at its station as work moves from intake to merge, as a board or as a 3D factory floor.
+- **Watch it work.** The Factory view shows every item as a card as work moves from intake to merge, with what needs you on top.
 - **Stay in control.** Set how many agents run at once and a daily budget. Mark the areas agents must never touch. The factory pauses itself after repeated failures, and one click stops everything.
 - **It learns.** Reviewers note the rules of your codebase, so later agents get them right the first time.
 

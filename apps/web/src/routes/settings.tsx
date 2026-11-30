@@ -6,7 +6,6 @@ import {
   Bot,
   Cpu,
   GitPullRequest,
-  ImageIcon,
   Info,
   Keyboard,
   type LucideIcon,
@@ -25,7 +24,6 @@ import {
 } from "@/components/settings/sections-core";
 import { DesktopSettings } from "@/components/settings/sections-desktop";
 import { GithubSettings } from "@/components/settings/sections-github";
-import { ImageSettings } from "@/components/settings/sections-images";
 import { NotificationSettings } from "@/components/settings/sections-media";
 import { VoiceSettings } from "@/components/settings/sections-voice";
 import { SettingsSection } from "@/components/settings/settings-ui";
@@ -77,7 +75,6 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
   { id: "autonomy", label: "Autonomy", icon: ShieldCheck, render: () => <AutonomySettings /> },
   { id: "github", label: "GitHub", icon: GitPullRequest, render: () => <GithubSettings /> },
   { id: "voice", label: "Voice", icon: Mic, render: () => <VoiceSettings /> },
-  { id: "images", label: "Image generation", icon: ImageIcon, render: () => <ImageSettings /> },
   { id: "utility", label: "Utility model", icon: Cpu, render: () => <UtilitySettings /> },
   {
     id: "notifications",

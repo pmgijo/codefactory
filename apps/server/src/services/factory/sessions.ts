@@ -100,10 +100,17 @@ export class FactorySessions {
     return this.list(projectId).filter((s) => s.id !== except && isActiveSession(s)).length;
   }
 
-  /** Providers the runner offers (the Fake provider only when nothing else is there). */
+  /**
+   * Providers the runner offers whose sessions get CodeFactory's tools (`capabilities.mcp`):
+   * without them a factory session can't hand in its result. The Fake provider only when
+   * nothing else is there.
+   */
   registered(): string[] {
-    const ids = this.deps.runner.providers().map((p) => p.id);
-    const real = ids.filter((id) => id !== "fake");
+    const offered = this.deps.runner.providers();
+    const ids = offered.map((p) => p.id);
+    const real = offered
+      .filter((p) => p.id !== "fake" && p.capabilities?.mcp !== false)
+      .map((p) => p.id);
     return real.length > 0 ? real : ids;
   }
 
@@ -131,8 +138,11 @@ export class FactorySessions {
   runnable(provider: string, opts: { ignoreFailures?: boolean } = {}): ProviderRunnable {
     this.deps.availability.refresh();
     const name = this.displayName(provider);
-    if (!this.deps.runner.providers().some((p) => p.id === provider)) {
-      const reason = "not offered by the runner";
+    const offered = this.deps.runner.providers().find((p) => p.id === provider);
+    if (!offered || !this.registered().includes(provider)) {
+      const reason = offered
+        ? "unable to give its sessions CodeFactory's tools"
+        : "not offered by the runner";
       return {
         runnable: false,
         reason,
