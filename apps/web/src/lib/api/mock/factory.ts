@@ -220,6 +220,8 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
   };
   let spotIssues = 0;
   const project = (id: string) => world.snapshot.projects.find((p) => p.id === id);
+  // What Save settings sent, per project, so the dialog reads it back (tiers included).
+  const savedTuning = new Map<string, Record<string, unknown>>();
   const status = (projectId: string): FactoryStatus => {
     const cached = world.factory.get(projectId);
     if (cached) return cached;
@@ -231,7 +233,10 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     );
     const toWork = (w: FixtureWorkItem) => work(w, f.limits);
     // Spec approval is on where a spec waits for it.
-    const tuning = FactoryTuning.parse({ specApproval: f.inProgress.some((w) => w.specApproval) });
+    const tuning = FactoryTuning.parse({
+      specApproval: f.inProgress.some((w) => w.specApproval),
+      ...savedTuning.get(projectId),
+    });
     const s = FactoryStatus.parse({
       ...f,
       pausedReason: null,
@@ -426,6 +431,9 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       if (!p) throw new Error(`No project ${projectId}`);
       const limits = FactoryLimits.parse(req.limits ?? p.factoryLimits);
       const mode = AutonomyMode.parse(req.mode);
+      if (req.tuning) {
+        savedTuning.set(projectId, { ...savedTuning.get(projectId), ...req.tuning });
+      }
       world.emitDomain({
         type: "project.updated",
         sessionId: null,

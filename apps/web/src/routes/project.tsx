@@ -6,6 +6,7 @@ import { ProjectOverview } from "@/components/project/overview";
 import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { ProjectSettings } from "@/components/project/project-settings";
+import { ProjectTiersSettings } from "@/components/project/project-tiers";
 import { SessionsTab } from "@/components/project/sessions-tab";
 import { useProjectStatus } from "@/lib/orchestration";
 import { useSnapshot } from "@/lib/queries";
@@ -53,6 +54,7 @@ export function ProjectPage({
             <div className="space-y-10">
               <AutonomyPanel project={project} />
               <ProjectSettings project={project} />
+              <ProjectTiersSettings project={project} />
               <ProjectExecution project={project} />
             </div>
           ) : open === "sessions" ? (
