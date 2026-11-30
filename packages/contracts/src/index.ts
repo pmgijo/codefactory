@@ -52,6 +52,7 @@ export * from "./items";
 export * from "./mcp-status";
 export * from "./orchestration";
 export * from "./orchestration-api";
+export * from "./pr-gates";
 export * from "./project-config";
 export * from "./projects-api";
 export * from "./provider";
