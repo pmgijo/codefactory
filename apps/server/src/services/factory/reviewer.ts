@@ -32,6 +32,7 @@ import { environmentStrikes, replaceBlockedReviewer } from "./review-environment
 import { pickReviewer, type ReviewerChoice, type ReviewerWait } from "./reviewer-choice";
 import { isBusy } from "./sessions";
 import { claimSlot, reviewTier } from "./slots";
+import { startedOn, stepModel, tuningTiers } from "./tier-choice";
 import { mayAutoMerge } from "./trust";
 import { workPlace } from "./work-worktree";
 import { worktreeHeldBy } from "./worktree-owner";
@@ -67,12 +68,18 @@ function chooseReviewer(
 ): ReviewerChoice | ReviewerWait {
   const skipped = skippedProviders(item, ctx.now());
   const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
+  // The review step's tier (strong), when the factory set one, stands in for the reviewer
+  // setting; unset, the setting of today stands (§15.4).
+  const strong = stepModel("review", tuningTiers(loop.tuning)).model;
+  const tuning = strong
+    ? { ...loop.tuning, reviewerProvider: strong.provider, reviewerModel: strong.model }
+    : loop.tuning;
   return pickReviewer({
     author: {
       provider: item.builderProvider ?? builder?.provider ?? null,
       model: builder?.model ?? null,
     },
-    tuning: loop.tuning,
+    tuning,
     available: ctx.sessions.providers().filter((p) => !skipped.some((s) => s.provider === p)),
     unavailable: [...ctx.sessions.unavailable(), ...skipped],
     name: (id) => ctx.sessions.displayName(id),
@@ -91,6 +98,11 @@ async function startReviewer(
 ): Promise<StartedReviewer | { status: string } | { waiting: string }> {
   const choice = chooseReviewer(ctx, loop, item);
   if (choice.wait) return { waiting: choice.note };
+  // Recorded only when the factory set the review tier, and `chosen` only if the turn got it.
+  const picked = stepModel("review", tuningTiers(loop.tuning));
+  const tier = picked.model
+    ? startedOn(picked, { provider: picked.model.provider, model: picked.model.model }, choice)
+    : undefined;
   // In the work's one worktree (`work-worktree.ts`): the one on disk, or, when the work has
   // none yet, one this reviewer creates on the PR's branch.
   const place = workPlace(ctx, project, item, pr);
@@ -103,6 +115,7 @@ async function startReviewer(
     mayAutoMerge(item, project.factoryLimits),
     text,
     text ? undefined : await briefLessons(ctx, item),
+    tier,
   );
   if (res.status !== "started") return { status: res.status };
   return {

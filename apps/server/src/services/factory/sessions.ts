@@ -8,6 +8,7 @@ import {
   StartSessionRequest,
   type StartSessionRequestInit,
   type StartSessionResponse,
+  type TurnTier,
 } from "@codefactory/contracts";
 import { errorMessage, ServiceError } from "../errors";
 import type { RunnerPort } from "../runner-port";
@@ -254,8 +255,10 @@ export class FactorySessions {
     model: string | null = null,
     /** The project's lessons for its brief (`lessons.ts`). */
     lessons: BriefLessons = NO_LESSONS,
+    /** The step's tier and where it started (`UserInput.tier`). */
+    tier?: TurnTier,
   ): Promise<StartSessionResponse> {
-    return this.start(builderStart(item, vision, provider, model, lessons));
+    return this.start(builderStart(item, vision, provider, model, lessons, tier));
   }
 
   /** Start the item's reviewer in the work's one worktree (`reviewerStart`). */
@@ -271,9 +274,11 @@ export class FactorySessions {
     text?: string,
     /** The project's lessons for the whole review's brief (`lessons.ts`). */
     lessons: BriefLessons = NO_LESSONS,
+    /** The review step's tier and where it ran (`UserInput.tier`). */
+    tier?: TurnTier,
   ): Promise<StartSessionResponse> {
     return this.start(
-      reviewerStart(item, place, { vision, reviewer, note, autoMerge, text, lessons }),
+      reviewerStart(item, place, { vision, reviewer, note, autoMerge, text, lessons, tier }),
     );
   }
 

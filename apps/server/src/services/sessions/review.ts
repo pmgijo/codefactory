@@ -6,6 +6,7 @@ import {
   type ReviewSessionRequest,
   type Session,
   type SessionReviewHold,
+  type TurnTier,
   type UserInput,
   type WorkspaceRequest,
 } from "@codefactory/contracts";
@@ -44,6 +45,8 @@ export interface ReviewOrigin {
   auto?: boolean;
   /** The head of the source's pull request it covers. */
   prHead?: string;
+  /** The project's review tier and where the review ran (`UserInput.tier`), recorded on its brief. */
+  tier?: TurnTier;
 }
 
 /** Whether `session` is a review that runs in its source's own folder (§9). */
@@ -299,7 +302,12 @@ export function reviewPlan(
     // What the change is measured against: recorded as the review's base branch.
     ...(base ? { baseRef: base } : {}),
   };
-  const input: UserInput = { text: brief, attachments: [], from: "codefactory" };
+  const input: UserInput = {
+    text: brief,
+    attachments: [],
+    from: "codefactory",
+    ...(origin.tier ? { tier: origin.tier } : {}),
+  };
   return {
     session,
     workspace,

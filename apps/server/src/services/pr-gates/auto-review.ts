@@ -8,9 +8,11 @@ import {
   type ReviewSessionRequest,
   type Session,
   sessionReviewOn,
+  type TurnTier,
 } from "@codefactory/contracts";
 import { errorMessage, ServiceError } from "../errors";
 import { isFactorySession } from "../factory/starter";
+import { projectTiers, startedOn, stepModel } from "../factory/tier-choice";
 import type { SessionRepo } from "../sessions/repo";
 import type { ReviewOrigin } from "../sessions/review";
 import type { PrGateStore } from "./store";
@@ -66,6 +68,55 @@ export function reviewerFor(
   return other?.id ?? able.find((p) => p.id === session.provider)?.id ?? null;
 }
 
+/** Where a default review runs, and what to record about the tier that decided it. */
+export interface ReviewerPick {
+  provider: string;
+  model: string | null;
+  /** Set when the project's `strong` tier was in play (`UserInput.tier`); absent otherwise. */
+  tier?: TurnTier;
+}
+
+/**
+ * The default review's provider and model (§15.4): the project's `strong` tier when one is set,
+ * on and its provider can review now (it enforces read-only and can run), else `reviewerFor`'s
+ * choice with no model, as before tiers. A person's session never takes part: only this review,
+ * which CodeFactory starts as a session of its own, follows the tier. When the tier's provider
+ * can't review now the turn records `unset`, because the tier didn't decide where it ran.
+ */
+export function reviewerPick(
+  session: Pick<Session, "provider">,
+  project: Pick<Project, "tiers">,
+  providers: readonly ProviderInfo[],
+  runnable: (provider: string) => boolean,
+): ReviewerPick | null {
+  const picked = stepModel("review", projectTiers(project));
+  const set = picked.model;
+  const usable =
+    set !== null &&
+    providers.some((p) => p.id === set.provider && p.capabilities.readOnly) &&
+    runnable(set.provider);
+  if (set && usable) {
+    const wanted = { provider: set.provider, model: set.model };
+    return {
+      provider: set.provider,
+      model: set.model,
+      tier: startedOn(picked, wanted, wanted),
+    };
+  }
+  const provider = reviewerFor(session, providers, runnable);
+  if (!provider) return null;
+  if (!set) return { provider, model: null };
+  return {
+    provider,
+    model: null,
+    tier: startedOn(
+      picked,
+      { provider: set.provider, model: set.model },
+      { provider, model: null },
+    ),
+  };
+}
+
 /** Refusals after which the same start is worth trying again on a later pass. */
 const LATER = new Set(["turn_running", "source_changed", "review_running", "not_started"]);
 
@@ -110,13 +161,18 @@ export class AutoReview {
   ): Promise<boolean> {
     if (record?.review || (gates !== "passed" && gates !== "off")) return false;
     if (!reviewedByDefault(session, project) || session.status !== "idle") return false;
-    const provider = reviewerFor(session, this.deps.providers(session.id), this.deps.runnable);
-    if (!provider) return false;
+    const pick = reviewerPick(
+      session,
+      project,
+      this.deps.providers(session.id),
+      this.deps.runnable,
+    );
+    if (!pick) return false;
     try {
       const started = await this.deps.review(
         session.id,
-        { provider },
-        { auto: true, prHead: head },
+        { provider: pick.provider, ...(pick.model ? { model: pick.model } : {}) },
+        { auto: true, prHead: head, ...(pick.tier ? { tier: pick.tier } : {}) },
       );
       const review = { sessionId: started.sessionId, head, at: this.deps.now().toISOString() };
       this.deps.records.update(pr.projectId, pr.number, (r) => ({ ...r, review }));
