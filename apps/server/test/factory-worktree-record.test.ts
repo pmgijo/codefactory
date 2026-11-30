@@ -94,7 +94,7 @@ describe("the record of who holds a work's worktree", () => {
     expect(item(id).worktree).toMatchObject({ sessionId: first });
   });
 
-  it("stops waiting for a folder that never comes, and a fresh worktree is made", async () => {
+  it("stops for a person when the folder never comes, and makes no fresh worktree", async () => {
     const { id } = await authorGone();
     await tick();
     const first = item(id).reviewerSessionId as string;
@@ -104,12 +104,32 @@ describe("the record of who holds a work's worktree", () => {
     const before = env.starts.length;
     await tick();
     expect(env.starts).toHaveLength(before);
+    expect(item(id).stage).toBe("verifying");
     later(FOLDER_WAIT_MS + 1000);
     await tick();
-    expect(env.starts).toHaveLength(before + 1);
-    expect(reviewStarts().at(-1)?.workspace).toMatchObject({ mode: "worktree" });
-    const fresh = item(id).reviewerSessionId as string;
-    expect(item(id).worktree).toMatchObject({ sessionId: fresh });
+    await tick();
+    // No reviewer starts, in a new worktree or anywhere: the item waits for a person.
+    expect(env.starts).toHaveLength(before);
+    expect(item(id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
+    expect(item(id).reason).toMatch(/worktree was never created.*had none after 10 minutes/);
+    expect(env.inbox.find(`inbox:factory-stuck:${id}`)).toMatchObject({
+      status: "open",
+      notify: "needs_you",
+    });
+    expect(item(id).worktree).toMatchObject({ sessionId: first });
+  });
+
+  it("stops at once when the session that was to create it failed", async () => {
+    const { id } = await authorGone();
+    await tick();
+    const first = item(id).reviewerSessionId as string;
+    env.repo.update(first, (s) => ({ ...s, cwd: env.project.path, worktreePath: null }));
+    await env.setStatus(first, "failed");
+    const before = env.starts.length;
+    for (let n = 0; n < 4 && item(id).stage === "verifying"; n++) await tick();
+    expect(item(id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
+    expect(item(id).reason).toMatch(/worktree was never created.*failed before it had one/);
+    expect(env.starts).toHaveLength(before);
   });
 
   it("still finds the folder once the holder is archived with its worktree kept", async () => {

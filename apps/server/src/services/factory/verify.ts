@@ -46,6 +46,7 @@ import {
   integratorAtWork,
   resetForReview,
   reviewerToStart,
+  stopWithoutWorktree,
   WORKTREE_STARTING,
   worktreeStarting,
 } from "./work-worktree";
@@ -254,6 +255,11 @@ export async function advanceVerifying(
         ctx.store.updateItem(current.id, (i) => ({ ...i, note }), { touch: false });
       }
       return loop;
+    }
+    // That folder never came: the item stops for a person, with no second worktree made.
+    if (reviewerDue) {
+      const stopped = stopWithoutWorktree(ctx, project, loop, current);
+      if (stopped) return stopped;
     }
     // A reviewer whose environment couldn't verify the change, twice: the worktree is reset in
     // place before the next one starts. A refused or failed reset stops the item for a person.
