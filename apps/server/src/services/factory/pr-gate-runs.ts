@@ -41,7 +41,7 @@ interface ActiveRun {
 }
 
 /** The commit the worktree's checked-out branch is at; null when it can't be told. */
-async function worktreeCommit(runner: RunnerPort, cwd: string): Promise<string | null> {
+export async function worktreeCommit(runner: RunnerPort, cwd: string): Promise<string | null> {
   const git = await runner.request({ name: "git.branches", cwd }, 30_000);
   if (!git.current) return null;
   return git.branches.find((b) => !b.remote && b.name === git.current)?.commit ?? null;

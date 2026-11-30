@@ -814,8 +814,8 @@ So Assisted already has the pieces; what it lacks is anything that holds a sessi
 |---|---|
 | `turn` gates | Run after each turn that changed the session's worktree, with the checks loop on by default where the project has gates. A person can still turn it off for one session; the session view then says its work is ungated |
 | The round cap | The session stops with the failing gates' output and an inbox item. No loop counter, failure streak or pause: those belong to the factory loop |
-| `pr` gates and diff rules | Run on the head of the session's pull request, recorded per head as in the factory |
-| A diff-rule finding | Sent back to the session as a revise message; you can allow it, as only a person can in the factory |
+| `pr` gates and diff rules | Run on the head of the session's pull request, recorded per head in a record of the pull request's own (`PrGateRecord`), so a session that takes the work over reads the same results. They run in the session's worktree between turns, while its Checks switch is on. A worktree that isn't at the head is never reset: the gates wait and the standing says its commits have to be pushed |
+| A failing `pr` gate or a diff-rule finding | Sent back to the session once per head as a revise message, at most three heads in a row; then an inbox item instead. You can allow a finding, as only a person can in the factory |
 | Merge checks | Shown on the pull request in CodeFactory. CodeFactory's own merge action refuses while a gate is red, unless you allow it; that allowance is recorded |
 | A gate red on the default branch | Never sent to a session, as in the factory: the checks loop asks the same guard (built in 2c). Not covered: a project that isn't on GitHub, one whose sessions run in Docker, and a session on another runner; there every failure is the session's own |
 

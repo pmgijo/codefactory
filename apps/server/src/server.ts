@@ -281,6 +281,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   // Also shows the images of tool calls stored while the server stopped mid-copy.
   void services.generatedImages.start();
   services.prFeedback.start();
+  services.prGates.start();
   services.autoRetry.start();
   services.checksLoop.start();
   // Settles failed runs whose work moved on, including those left from before a restart.
@@ -415,6 +416,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.unwatchedApprovals.stop();
       services.generatedImages.stop();
       services.prFeedback.stop();
+      services.prGates.stop();
       services.autoRetry.stop();
       services.checksLoop.stop();
       services.inboxSettler.stop();
