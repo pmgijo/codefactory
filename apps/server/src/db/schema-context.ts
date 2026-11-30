@@ -1,4 +1,4 @@
-import type { ContextImport } from "@codefactory/contracts";
+import type { ContextImport, GroundTruth } from "@codefactory/contracts";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
@@ -44,3 +44,13 @@ export const contextDocStats = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.projectId, t.slug] })],
 );
+
+/**
+ * A project's ground truth (§12.8): its last scan, proposed gates and survey, one row per
+ * project, written in the same transaction as its `ground_truth.updated` event.
+ */
+export const groundTruth = sqliteTable("ground_truth", {
+  projectId: text("project_id").primaryKey(),
+  record: text("record", { mode: "json" }).$type<GroundTruth>().notNull(),
+  updatedAt: text("updated_at").notNull(),
+});

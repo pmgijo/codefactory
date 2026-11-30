@@ -73,6 +73,8 @@ export function ContextDraftReview({
   if (!data || draft === null) return <Skeleton className="m-6 h-64 rounded-xl" />;
   const problem = preview.data && !preview.data.meta ? preview.data.problem : null;
   const source = preview.data?.meta?.sourceUrl ?? data.draft.meta.sourceUrl;
+  // The ground-truth survey (§12.8) writes from the codebase, not a website.
+  const survey = !source && slug.startsWith("ground-truth/");
   const busy = approve.isPending || reject.isPending;
   const name = `${slug.split("/").at(-1)}.md`;
 
@@ -105,8 +107,9 @@ export function ContextDraftReview({
       <div className="flex shrink-0 items-start gap-2 border-b border-status-waiting/25 bg-status-waiting/[0.06] px-4 py-2 text-2xs">
         <ShieldAlert className="mt-px size-3.5 shrink-0 text-status-waiting" />
         <span>
-          An agent wrote this from a website. Check it against the source before you approve: once
-          approved, agents follow it.{" "}
+          {survey
+            ? "The ground-truth surveyor wrote this from the codebase. Check it against the files under Sources before you approve: once approved, agents follow it."
+            : "An agent wrote this from a website. Check it against the source before you approve: once approved, agents follow it."}{" "}
           {source && (
             <a
               href={source}

@@ -48,6 +48,10 @@ const ContextImportPage = lazyRouteComponent(
   "ContextImportPage",
 );
 const ContextAddPage = lazyRouteComponent(() => import("@/routes/context-add"), "ContextAddPage");
+const GroundTruthPage = lazyRouteComponent(
+  () => import("@/routes/ground-truth"),
+  "GroundTruthPage",
+);
 const ContextImportNewPage = lazyRouteComponent(
   () => import("@/routes/context-import-new"),
   "ContextImportNewPage",
@@ -306,6 +310,16 @@ const contextRoute = createRoute({
   }),
 });
 
+/** A project's ground truth: the scan's facts, proposed gates and the survey's drafts (§12.8). */
+const groundTruthRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/ground-truth",
+  component: withPage(GroundTruthPage, function GroundTruth() {
+    const { projectId } = groundTruthRoute.useParams();
+    return <GroundTruthPage key={projectId} projectId={projectId} />;
+  }),
+});
+
 /** Add a document to the context library, as a page of its own (§12.7). */
 const contextAddRoute = createRoute({
   getParentRoute: () => shell,
@@ -398,6 +412,7 @@ const routeTree = rootRoute.addChildren([
     visionRoute,
     contextRoute,
     contextAddRoute,
+    groundTruthRoute,
     contextImportNewRoute,
     contextImportRoute,
     createRoute({
