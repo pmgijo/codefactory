@@ -14,8 +14,6 @@ import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
 import { factoryKeys } from "@/lib/factory";
 import { cn } from "@/lib/utils";
-import type { ViewMode } from "./view-mode";
-import { ViewModeToggle } from "./view-mode-toggle";
 
 /** Browser full screen for the view (in the desktop app too; F11 there does the same). */
 function useFullscreen() {
@@ -101,16 +99,11 @@ export function ViewHeader({
   f,
   needsPerson,
   failed,
-  view,
-  storeys,
 }: {
   project: Project;
   f: FactoryStatus;
   needsPerson: number;
   failed: number;
-  view: ViewMode;
-  /** Floor mode's storey tabs, beside the mode toggle (a dark factory only). */
-  storeys?: ReactNode;
 }) {
   const client = useClient();
   const queryClient = useQueryClient();
@@ -170,8 +163,6 @@ export function ViewHeader({
           paused={f.loopState === "paused"}
         />
         <FactoryGuideButton />
-        {storeys}
-        {view.available && <ViewModeToggle view={view} />}
         {full.supported && (
           <Button
             size="sm"

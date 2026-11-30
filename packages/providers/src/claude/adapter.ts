@@ -55,6 +55,8 @@ const capabilities: ProviderCapabilities = {
   systemPrompt: true,
   // `ANTHROPIC_BASE_URL` and Portkey's headers (`claudeGatewayEnv`).
   gateway: true,
+  // CodeFactory's MCP server gives it the runner browser's computer-use tools.
+  computerUse: true,
 };
 
 const EFFORTS: ReasoningEffort[] = ["low", "medium", "high", "xhigh", "max"];

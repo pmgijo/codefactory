@@ -197,34 +197,6 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
   /** The demo interview and mechanical mark, and the answers given here. */
   const interviews = mockInterviews();
   /** Issues filed from spot-checks so far (their numbers). */
-  /**
-   * `?crowd=N` in the mock UI's URL adds N more builders, for measuring Floor mode with a busy
-   * floor (#476). Mock only: the real server never sees it.
-   */
-  const crowd = (items: FactoryWorkItem[]): FactoryWorkItem[] => {
-    const n = Number(new URLSearchParams(globalThis.location?.search ?? "").get("crowd") ?? 0);
-    const template = items.find((w) => w.stage === "building");
-    if (!template || !(n > 0)) return items;
-    const sessions = items.map((w) => w.sessionId).filter((id): id is string => Boolean(id));
-    return [
-      ...items,
-      ...Array.from({ length: Math.min(200, n) }, (_, i) => ({
-        ...template,
-        id: `fw-crowd-${i}`,
-        title: `Crowd item ${i + 1}`,
-        workKey: `issue:${900 + i}`,
-        issue: {
-          number: 900 + i,
-          url: `https://github.com/hearth-co/storefront/issues/${900 + i}`,
-        },
-        pr: null,
-        ownedPr: null,
-        sessionId: sessions[i % Math.max(1, sessions.length)] ?? null,
-        activeSessionId: sessions[i % Math.max(1, sessions.length)] ?? null,
-        step: i % 3 === 0 ? ("analyze" as const) : ("implement" as const),
-      })),
-    ];
-  };
   let spotIssues = 0;
   /** Put an item's interview and mark, as they are now, into the status the views read. */
   const refreshWork = (projectId: string, itemId: string) => {
@@ -281,16 +253,14 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
         holding: f.inProgress.filter((w) => w.pr).length >= f.limits.maxConcurrentSessions,
       },
       backlog: f.backlog.map(toWork),
-      inProgress: crowd(
-        f.inProgress.map(toWork).map((w) => {
-          // Check counts from the fixture's merge checks of the same pull request.
-          const c = f.mergeChecks.find((m) => m.prNumber === w.pr?.number)?.checks;
-          if (!c) return w;
-          const passed = c.filter((x) => x.state === "pass" || x.state === "skipped").length;
-          const failed = c.filter((x) => x.state === "fail").length;
-          return { ...w, checks: { passed, failed, total: c.length } };
-        }),
-      ),
+      inProgress: f.inProgress.map(toWork).map((w) => {
+        // Check counts from the fixture's merge checks of the same pull request.
+        const c = f.mergeChecks.find((m) => m.prNumber === w.pr?.number)?.checks;
+        if (!c) return w;
+        const passed = c.filter((x) => x.state === "pass" || x.state === "skipped").length;
+        const failed = c.filter((x) => x.state === "fail").length;
+        return { ...w, checks: { passed, failed, total: c.length } };
+      }),
       recent: f.recent.map(toWork),
       // What a server keeps for the view beyond the capped recent list.
       viewRecent: f.recent
@@ -302,8 +272,8 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       scout:
         f.mode === "dark_factory"
           ? {
-              // The round moves on by itself in the mock, so Floor's Lookout has work to show:
-              // its area reviewers at their pods, then capsules dropping while it files.
+              // The round moves on by itself in the mock, so the scout's card shows it reviewing,
+              // then filing.
               phase: Math.floor(Date.now() / 20_000) % 2 ? "filing" : "reviewing",
               sessionId: "s-audit",
               lenses: [

@@ -31,6 +31,7 @@ import { assertSingleInstance, readLock, removeOwnLock } from "./lock";
 import { LinkMcpUpstream } from "./mcp/link-upstream";
 import { HttpMcpUpstream, handleMcpRequest, type McpUpstream } from "./mcp/proxy";
 import { ProcessSupervisor } from "./process/supervisor";
+import { reportedProviders } from "./provider-info";
 import { TerminalHost } from "./pty/terminal-host";
 import { SessionHost } from "./session-host";
 import { CheckRunner } from "./workspace/checks";
@@ -170,7 +171,11 @@ export async function startRunner(opts: StartRunnerOptions): Promise<RunningRunn
   };
   // Model lists change after the handshake (discovery, sessions): keep the server current.
   const stopProviderUpdates = registry.onChange(() => {
-    if (!stopped) attached?.deliver({ type: "providers", providers: registry.info() });
+    if (!stopped)
+      attached?.deliver({
+        type: "providers",
+        providers: reportedProviders(registry, opts.backend ?? "local"),
+      });
   });
   const supervisor = new ProcessSupervisor();
   const host = new SessionHost(registry, emit, { log });

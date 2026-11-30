@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { stoppedAction, stoppedKind, stoppedLabel } from "@/components/factory/stopped-items";
-import { repairBay } from "@/components/factory-view/scene/repair-bay";
-import { viewPipeline } from "@/components/factory-view/stages";
-import { minutesAgo, NOW, prEntry, prRef, status, w } from "./scene-fixtures";
+import { minutesAgo, prEntry, prRef, w } from "./scene-fixtures";
 
 /**
  * Issue #264 (with #259): stopped work says why it stopped and offers the right action, by one
- * shared rule; the floor's repair bay groups it into a few crates with counts.
+ * shared rule.
  */
 
 const failed = (id: string, n: number, patch: Parameters<typeof w>[2]) =>
@@ -70,46 +68,5 @@ describe("stopped items (#264)", () => {
       failureKind: "checks",
     });
     expect(stoppedLabel(rebuild, null)).toBe("Stopped after 1 revise round; needs a re-review");
-  });
-});
-
-describe("the repair bay (#264)", () => {
-  it("groups what waits on a person into crates by kind, with counts", () => {
-    const f = status({
-      inProgress: [yours, live],
-      recent: [rounds, rebuilt, noCi, noPr, escalated],
-      pullRequests: [
-        prEntry("yours", 16, { state: "waiting_for_you" }),
-        prEntry("rebuilt", 12, { state: "stuck" }),
-      ],
-    });
-    const bay = repairBay(viewPipeline(f, new Map(), NOW));
-    expect(bay.map((c) => [c.kind, c.title, c.entries.map((e) => e.card.item.id)])).toEqual([
-      ["retry", "Needs a retry", ["rounds", "no-pr"]],
-      ["stuck", "Stuck", ["rebuilt", "no-ci"]],
-      // Live work first, as the pipeline lists it.
-      ["merge", "Yours to merge", ["yours", "protected"]],
-    ]);
-  });
-
-  it("leaves agents that wait on an answer at their station, and is empty when nothing waits", () => {
-    const asking = w("asking", 9, { activeSessionId: "s-ask" });
-    const f = status({ inProgress: [asking, live] });
-    const sessions = new Map([["s-ask", { status: "waiting" as const, progress: null }]]);
-    expect(repairBay(viewPipeline(f, sessions, NOW))).toEqual([]);
-  });
-
-  it("takes in a stuck pull request that is still in a stage", () => {
-    const stuck = w("stuck-pr", 10, { stage: "verifying", step: "merge", pr: prRef(20) });
-    const f = status({
-      inProgress: [stuck],
-      pullRequests: [
-        prEntry("stuck-pr", 20, { state: "stuck", note: "Rebuilt once and still conflicting" }),
-      ],
-    });
-    const bay = repairBay(viewPipeline(f, new Map(), NOW));
-    expect(bay.map((c) => [c.kind, c.entries.map((e) => [e.label, e.action])])).toEqual([
-      ["stuck", [["Rebuilt once and still conflicting", null]]],
-    ]);
   });
 });
