@@ -75,9 +75,12 @@ export function useGatedMerge(opts: {
       });
     },
   });
+  // An allowance covers the head the person was looking at, so it can only be given where that
+  // head is known (the server refuses one that names none).
   const dialog: ReactNode = refusal ? (
     <MergeAnywayDialog
       refusal={refusal}
+      canAllow={Boolean(opts.sha)}
       pending={merge.isPending}
       onCancel={() => setRefusal(null)}
       onConfirm={(reason) => merge.mutate({ reason })}
@@ -89,11 +92,14 @@ export function useGatedMerge(opts: {
 /** "Gates are red" or "Gates haven't finished", what stands in the way, and a reason to give. */
 export function MergeAnywayDialog({
   refusal,
+  canAllow,
   pending,
   onCancel,
   onConfirm,
 }: {
   refusal: MergeRefusal;
+  /** False where the head isn't known: nothing can be allowed, and it points to the panel. */
+  canAllow: boolean;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
@@ -109,32 +115,47 @@ export function MergeAnywayDialog({
           <DialogTitle>{red ? "Gates are red" : "Gates haven't finished"}</DialogTitle>
           <DialogDescription data-testid="merge-refusal">{refusal.message}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="merge-reason">Why merge anyway?</Label>
-          <Textarea
-            id="merge-reason"
-            value={reason}
-            maxLength={MAX_REASON}
-            rows={3}
-            placeholder="Recorded with this pull request's gates, for this commit only"
-            disabled={pending}
-            onChange={(e) => setReason(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
-        </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onCancel} disabled={pending}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={!ready || pending} data-testid="merge-anyway">
-            {pending ? "Merging…" : "Merge anyway"}
-          </Button>
-        </DialogFooter>
+        {!canAllow && (
+          <>
+            <p className="text-xs text-muted-foreground" data-testid="merge-needs-panel">
+              This item doesn't show which commit the gates checked, so it can't merge anyway. Open
+              the pull request panel, which shows the commit, and merge from there.
+            </p>
+            <DialogFooter>
+              <Button onClick={onCancel}>Close</Button>
+            </DialogFooter>
+          </>
+        )}
+        {canAllow && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="merge-reason">Why merge anyway?</Label>
+              <Textarea
+                id="merge-reason"
+                value={reason}
+                maxLength={MAX_REASON}
+                rows={3}
+                placeholder="Recorded with this pull request's gates, for this commit only"
+                disabled={pending}
+                onChange={(e) => setReason(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={onCancel} disabled={pending}>
+                Cancel
+              </Button>
+              <Button onClick={submit} disabled={!ready || pending} data-testid="merge-anyway">
+                {pending ? "Merging…" : "Merge anyway"}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

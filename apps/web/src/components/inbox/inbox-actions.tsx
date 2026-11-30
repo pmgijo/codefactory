@@ -56,10 +56,19 @@ export function InboxActions({ item }: { item: InboxItem }) {
     onError: fail,
     onSuccess: () => toast.success("New worktrees run these setup commands from now on"),
   });
+  // The head the item shows: the pull request the item's status line already reads. The merge
+  // names it, so "Merge anyway" covers that commit and no other; without one it can't be given.
+  const prId = prIdOf(item);
+  const livePr = useQuery({
+    queryKey: ["github", "pr", prId],
+    queryFn: () => client.github.pr(prId ?? ""),
+    enabled: Boolean(prId) && item.kind === "pr_review",
+  });
   // The same check as the pull request panel's: red or unfinished gates open "Merge anyway".
   const { merge, dialog: mergeDialog } = useGatedMerge({
-    prId: prIdOf(item),
+    prId,
     number: item.pr?.number,
+    sha: livePr.data?.headSha ?? undefined,
   });
   // Archiving again retries the worktree removal; the server resolves the item when it works.
   // A container kept for work it hasn't pushed (#337) can be deleted anyway from here.
