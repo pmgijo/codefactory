@@ -33,6 +33,10 @@ export function TiersTuning({
           ones for the bulk of the code. A tier you leave unset keeps its steps on the agents'
           models above.
         </p>
+        <p className="text-3xs text-muted-foreground">
+          A builder whose gates still fail at the round cap runs one more round on the next tier up
+          that is set, before its item stops.
+        </p>
       </div>
       <TiersSwitch
         checked={value.tiersEnabled}
