@@ -178,19 +178,23 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
   const pkg = facts.packageManagers.find((p) => !p.source.path.includes("/"))?.source.path;
   const rootSources = ["package.json", ...(pkg ? [pkg] : [])];
 
-  // Lint, every turn: the project's own lint script, else Oxlint.
+  // Lint. A fast linter script runs every turn. ESLint is too slow for every turn: the project's
+  // ESLint script runs once per head, and Oxlint takes the turn (§5.7).
   const lint = rootScript(facts, ["lint"]);
+  const slowLint = lint !== undefined && /\beslint\b/.test(lint.command);
   if (lint) {
     gates.push(
       gate(
         {
-          id: "lint",
-          name: "Lint",
+          id: slowLint ? "lint-pr" : "lint",
+          name: slowLint ? "Lint (ESLint)" : "Lint",
           kind: "lint",
-          stage: "turn",
+          stage: slowLint ? "pr" : "turn",
           command: runScript(pm.name, lint.name),
           tool: "the project's lint script",
-          reason: `The project's own linter (\`${lint.command}\`), run after each turn`,
+          reason: slowLint
+            ? `The project's own linter (${lint.command}), once per pushed head: ESLint is too slow to run after every turn`
+            : `The project's own linter (${lint.command}), run after each turn`,
           needsInstall: [],
           sources: [lint.source.path],
         },
@@ -198,7 +202,8 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
         [scriptNeedle(lint.name)],
       ),
     );
-  } else {
+  }
+  if (!lint || slowLint) {
     gates.push(
       gate(
         {
@@ -208,7 +213,9 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
           stage: "turn",
           command: `${exec} oxlint --deny-warnings`,
           tool: "Oxlint",
-          reason: "Fast enough to run after each turn: correctness, style and type-aware rules",
+          reason: slowLint
+            ? "Fast enough to run after each turn, so a builder hears about lint problems before the slower ESLint run"
+            : "Fast enough to run after each turn: correctness, style and type-aware rules",
           needsInstall: missing(facts, ["oxlint"]),
           sources: rootSources,
         },
@@ -231,7 +238,7 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
           stage: "turn",
           command: runScript(pm.name, types.name),
           tool: "the project's type check",
-          reason: `The project's own type check (\`${types.command}\`)`,
+          reason: `The project's own type check (${types.command})`,
           needsInstall: [],
           sources: [types.source.path],
         },
@@ -279,7 +286,7 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
           command: runScript(pm.name, "test"),
           timeoutSec: TEST_GATE_TIMEOUT_SEC,
           tool: "the project's tests",
-          reason: `The project's own tests (\`${test.command}\`), once per pushed head`,
+          reason: `The project's own tests (${test.command}), once per pushed head`,
           needsInstall: [],
           sources: [test.source.path],
         },
@@ -291,7 +298,7 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
     omitted.push({
       id: "tests",
       tool: "Tests",
-      reason: "No `test` script in the root package.json",
+      reason: "No test script in the root package.json",
     });
   }
 
@@ -302,6 +309,16 @@ export function proposeGates(facts: ProjectFacts): GateProposal {
       id: "eslint",
       tool: "ESLint with eslint-plugin-sonarjs and eslint-plugin-security",
       reason: `eslint-plugin-sonarjs and typescript-eslint declare support for TypeScript below ${ESLINT_TS_LIMIT.major}.${ESLINT_TS_LIMIT.minor}; this project uses ${tsv.text}. Oxlint's type-aware rules run on newer TypeScript.`,
+    });
+  } else if (slowLint) {
+    const plugins = missing(facts, ["eslint-plugin-sonarjs", "eslint-plugin-security"]);
+    omitted.push({
+      id: "eslint",
+      tool: "ESLint with eslint-plugin-sonarjs and eslint-plugin-security",
+      reason:
+        plugins.length > 0
+          ? `The project's lint script already runs ESLint once per head: add ${plugins.join(" and ")} to its config instead of a second ESLint run`
+          : "The project's lint script already runs ESLint with these plugins once per head",
     });
   } else {
     const hasConfig = facts.tools.some((t) => t.tool === "eslint" && t.config);
