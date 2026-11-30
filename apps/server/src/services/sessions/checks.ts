@@ -104,7 +104,13 @@ export function roundAfter(input: UserInput, from: MessageSender): number | unde
  */
 export function withRound(checks: SessionChecks, round: number | undefined): SessionChecks {
   if (round === undefined || ((checks.round ?? 0) === round && !checks.capReached)) return checks;
-  const { round: _round, capReached: _capReached, escalated, ...rest } = checks;
+  const {
+    round: _round,
+    capReached: _capReached,
+    escalationSkipped: _skipped,
+    escalated,
+    ...rest
+  } = checks;
   // The escalated round itself keeps its mark; the count starting again (round 0) gives it back.
   return round > 0 ? { ...rest, ...(escalated ? { escalated } : {}), round } : rest;
 }

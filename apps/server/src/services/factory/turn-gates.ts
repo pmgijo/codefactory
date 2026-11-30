@@ -65,7 +65,12 @@ export function cappedReason(s: Session): string {
   const last = s.checks?.lastRun;
   const rounds = s.checks?.round ?? 0;
   const after = rounds > 0 ? ` after ${rounds} fix round${rounds === 1 ? "" : "s"}` : "";
-  return `The gates still fail${after}: ${last?.detail ?? last?.failing.join(", ") ?? "unknown"}`;
+  const why = s.checks?.escalated
+    ? " (the last round ran on the next tier up)"
+    : s.checks?.escalationSkipped
+      ? " (no tier above its own is set, so it did not escalate)"
+      : "";
+  return `The gates still fail${after}${why}: ${last?.detail ?? last?.failing.join(", ") ?? "unknown"}`;
 }
 
 /**

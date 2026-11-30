@@ -86,6 +86,12 @@ export const SessionChecks = z.object({
    * at the cap as any other; cleared when the count starts again. Absent: not used.
    */
   escalated: z.boolean().optional(),
+  /**
+   * The cap was reached on a factory builder whose tiers are in use but none is set above its
+   * implementation tier, so there was nothing to escalate to; the stop says so. Cleared when
+   * the count starts again. Absent: not the case.
+   */
+  escalationSkipped: z.boolean().optional(),
   /** How the last run that actually ran ended; absent before the first one. */
   lastRun: LastCheckRun.optional(),
 });
