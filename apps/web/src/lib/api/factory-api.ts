@@ -1,4 +1,5 @@
 import {
+  type FactoryAcceptanceDecisionRequest,
   type FactoryAdmitRequest,
   type FactoryAllowFindingRequest,
   FactoryDigest,
@@ -118,6 +119,15 @@ export interface FactoryApi {
     req: FactoryMechanicalRequest,
   ): Promise<FactoryItem>;
   /**
+   * A person's decision on a planned feature's unverifiable criteria at Accept (§10.1 Accept):
+   * confirm them, or ask for a fix part. 409 `acceptance_not_waiting` when nothing waits.
+   */
+  decideAcceptance(
+    projectId: string,
+    itemId: string,
+    req: FactoryAcceptanceDecisionRequest,
+  ): Promise<FactoryItem>;
+  /**
    * A person allows one diff-rule finding of the item's pull request, saying why. It covers that
    * exact finding only. 409 `finding_not_found` when it is no longer on the head,
    * `finding_allowed` when it is allowed already, `no_open_pr` without an open pull request.
@@ -198,6 +208,8 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
       post(`${p(id)}/factory/items/${enc(itemId)}/interview`, req, item),
     setMechanical: (id, itemId, req) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/mechanical`, req, item),
+    decideAcceptance: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/acceptance`, req, item),
     allowFinding: (id, itemId, req) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/allowances`, req, item),
     forgetLesson: (id, lessonId) =>

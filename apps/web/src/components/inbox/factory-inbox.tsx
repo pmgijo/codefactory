@@ -13,15 +13,17 @@ const DIGEST = "inbox:factory-digest:";
 const ESCALATED = "inbox:factory-escalated:";
 const SPEC = "inbox:factory-spec:";
 const INTERVIEW = "inbox:factory-interview:";
+const ACCEPT = "inbox:factory-accept:";
 
 /** Which factory inbox item this is (§10.1), from the ids the factory gives them. */
 export function factoryInboxKind(
   item: InboxItem,
-): "digest" | "escalated" | "spec" | "interview" | null {
+): "digest" | "escalated" | "spec" | "interview" | "accept" | null {
   if (item.id.startsWith(DIGEST)) return "digest";
   if (item.id.startsWith(ESCALATED)) return "escalated";
   if (item.id.startsWith(SPEC)) return "spec";
   if (item.id.startsWith(INTERVIEW)) return "interview";
+  if (item.id.startsWith(ACCEPT)) return "accept";
   return null;
 }
 
@@ -201,6 +203,44 @@ function InterviewCard({ item }: { item: InboxItem }) {
 }
 
 /**
+ * A planned feature's Accept couldn't verify some criteria (§10.1 Accept): what they are, and the
+ * way to the item page, where a person confirms them or asks for a fix part.
+ */
+function AcceptCard({ item }: { item: InboxItem }) {
+  const itemId = item.id.slice(ACCEPT.length);
+  return (
+    <div
+      className="rounded-xl border border-status-waiting/35 bg-card"
+      data-testid="factory-accept"
+    >
+      <Header
+        icon={<MessageCircleQuestion className="size-3.5" />}
+        label="Criteria to confirm · needs you"
+        tone="border-status-waiting/20 bg-status-waiting/[0.06] text-status-waiting"
+      />
+      <div className="space-y-3 px-4 py-3">
+        <h3 className="text-[14px] font-medium">{item.title}</h3>
+        {item.body && (
+          <div className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px]">
+            <Markdown>{item.body}</Markdown>
+          </div>
+        )}
+        {item.projectId && (
+          <Button size="sm" asChild>
+            <Link
+              to="/projects/$projectId/factory/$itemId"
+              params={{ projectId: item.projectId, itemId }}
+            >
+              Review the criteria
+            </Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Factory inbox items (§10.1, §11.1): the daily digest, protected-area escalations, specs
  * waiting for approval and questions waiting for answers.
  */
@@ -209,5 +249,6 @@ export function FactoryInboxCard({ item }: { item: InboxItem }) {
   if (kind === "digest") return <DigestCard item={item} />;
   if (kind === "spec") return <SpecCard item={item} />;
   if (kind === "interview") return <InterviewCard item={item} />;
+  if (kind === "accept") return <AcceptCard item={item} />;
   return <EscalationCard item={item} />;
 }
