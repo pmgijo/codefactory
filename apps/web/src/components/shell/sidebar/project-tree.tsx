@@ -13,7 +13,7 @@ import { SortableProjectGroup } from "./project-list";
 
 /**
  * Every project with its sessions beneath it (§13): a Pinned group, then the rest, each sortable
- * by drag or from the row menu. It fills the phone drawer and the desktop project switcher.
+ * by drag or from the row menu. It fills the phone drawer and the pinned side panel.
  *
  * The scroll area wraps its content in a `display: table` box that grows to the widest row, which
  * stops `truncate` from ever applying. A block box keeps rows at the container's width, so titles

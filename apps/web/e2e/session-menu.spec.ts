@@ -55,13 +55,13 @@ test("archive a session from its right-click menu, find it under archived, unarc
   const before = await archivedCount(page, project);
 
   await page.evaluate((id) => {
-    const state = { expandedProjects: { [id]: true } };
+    const state = { expandedProjects: { [id]: true }, projectsPinned: true };
     localStorage.setItem("codefactory.layout", JSON.stringify({ state, version: 0 }));
   }, project);
   await page.goto(`${env("CODEFACTORY_E2E_URL")}/projects/${project}`);
 
-  await page.getByTestId("project-switcher-trigger").click();
-  const sidebar = page.getByTestId("project-switcher");
+  // The project tree pinned as the side panel.
+  const sidebar = page.getByTestId("projects-panel");
   const group = sidebar.locator(`[data-project-id="${project}"]`);
   const row = group.locator(`[data-session-id="${started.sessionId}"]`);
   const archivedRow = group.getByRole("link", { name: `${before + 1} archived` });
@@ -92,8 +92,6 @@ test("archive a session from its right-click menu, find it under archived, unarc
 
   await test.step("unarchive brings it back to the sidebar", async () => {
     await page.getByRole("button", { name: `Unarchive ${title}` }).click();
-    // The switcher closed when the page changed; the restored row shows when it opens again.
-    await page.getByTestId("project-switcher-trigger").click();
     await expect(page.getByText("Session restored to the sidebar")).toBeVisible();
     await expect(row).toBeVisible();
     await expect(page.locator("main").getByText(title)).toHaveCount(0);
