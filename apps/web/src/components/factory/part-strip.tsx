@@ -165,6 +165,81 @@ function AcceptDecision({ item, projectId }: { item: FactoryItem; projectId: str
   );
 }
 
+/**
+ * Ask for a revised plan of the parts not yet approved (§10.1 Plan revisions), with what should
+ * change: shown while the parts are built, and called out when a part can't be built as planned.
+ */
+function RevisePlan({ item, projectId }: { item: FactoryItem; projectId: string }) {
+  const client = useClient();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const ask = useMutation({
+    mutationFn: (note: string) => client.factory.requestPlanRevision(projectId, item.id, { note }),
+    onSuccess: () => {
+      toast.success("Revision asked for: the agent proposes the remaining parts again");
+      setOpen(false);
+      setText("");
+      void queryClient.invalidateQueries({ queryKey: factoryKeys.all });
+    },
+    onError: (e: Error) => {
+      toast.error("Couldn't ask for a revision", { description: e.message });
+      void queryClient.invalidateQueries({ queryKey: factoryKeys.all });
+    },
+  });
+  const plan = item.plan;
+  const blocked = plan?.blocked && !plan.revising ? plan.blocked : null;
+  const note = text.trim();
+  return (
+    <div
+      className={cn(
+        "space-y-2 rounded-xl border p-3 text-[13px]",
+        blocked ? "border-status-waiting/35 bg-status-waiting/[0.06]" : "border-border bg-card",
+      )}
+      data-testid="revise-plan"
+    >
+      {blocked && (
+        <p>
+          <span className="font-medium">
+            Plan needs revising: {blocked.part} can't be built as planned.
+          </span>{" "}
+          <span className="text-muted-foreground">{blocked.reason}</span>
+        </p>
+      )}
+      {plan?.revising ? (
+        <p className="text-muted-foreground">
+          A revision is asked for: the agent proposes the remaining parts again.
+        </p>
+      ) : (
+        <Button
+          size="sm"
+          variant={blocked ? "default" : "outline"}
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+        >
+          <Wrench /> Revise the plan
+        </Button>
+      )}
+      {open && (
+        <div className="space-y-1.5">
+          <Textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={4_000}
+            placeholder="What should change in the parts not yet built?"
+            aria-label="What should change in the plan"
+            className="min-h-16 text-[13px]"
+            autoFocus
+          />
+          <Button size="sm" onClick={() => ask.mutate(note)} disabled={ask.isPending || !note}>
+            Ask for a revision
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The part strip: nothing for work built in one go. */
 export function PartStrip({ item, projectId }: { item: FactoryItem; projectId: string }) {
   const plan = item.plan;
@@ -187,6 +262,15 @@ export function PartStrip({ item, projectId }: { item: FactoryItem; projectId: s
           <PartRow key={p.id} part={p} n={i + 1} />
         ))}
       </div>
+      {plan.revisions.map((r) => (
+        <p key={r.at} className="text-2xs text-muted-foreground">
+          Plan revised from {r.fromPart}
+          {r.replaced.length > 0 && ` (replaced ${r.replaced.join(", ")})`}: {r.reason}
+        </p>
+      ))}
+      {plan.phase === "building" && (item.stage === "building" || item.stage === "verifying") && (
+        <RevisePlan item={item} projectId={projectId} />
+      )}
       {waiting && <AcceptDecision item={item} projectId={projectId} />}
       <div
         className="overflow-hidden rounded-xl border border-border bg-card"

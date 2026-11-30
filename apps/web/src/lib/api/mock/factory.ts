@@ -654,6 +654,11 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       refreshWork(id, itemId);
       return delay(item(id, itemId));
     },
+    async requestPlanRevision(id, itemId) {
+      // The demo plan isn't blocked; a revision isn't simulated in the mock.
+      find(id, itemId);
+      throw new Error("The mock client doesn't revise plans");
+    },
     async decideAcceptance(id, itemId) {
       // The demo plan isn't at Accept: nothing waits on a person there.
       find(id, itemId);
