@@ -359,13 +359,30 @@ export class FactorySessions {
    * turn is running or the runner can't take it (away, timed out). For a session that is not
    * busy (the queue is only used for one that hasn't started yet).
    */
-  async startTurn(sessionId: string, text: string): Promise<void> {
+  async startTurn(sessionId: string, text: string, tier?: TurnTier): Promise<void> {
     const res = await this.deps.sessions.send(
       sessionId,
-      { input: brief(text), whenBusy: "reject" },
+      { input: brief(text, tier), whenBusy: "reject" },
       "factory",
     );
     if (res.status !== "sent") throw new Error(`The message was ${res.status}, not sent`);
+  }
+
+  /**
+   * Whether `provider` can change a running session's model and keep the conversation
+   * (`ProviderCapabilities.liveModel`, set by the Claude and ACP adapters).
+   */
+  canSwitchModel(provider: string): boolean {
+    const info = this.deps.runner.providers().find((p) => p.id === provider);
+    return info?.capabilities?.liveModel === true;
+  }
+
+  /**
+   * Set the model the session's next turn runs on (`PATCH /api/sessions/:id`): saved on the
+   * session and applied on the runner right before that turn, so a running turn keeps its own.
+   */
+  async setModel(sessionId: string, model: string | null): Promise<void> {
+    await this.deps.sessions.update(sessionId, { model });
   }
 
   /** Stop every live factory session of a project (kill switch). Returns the stopped ids. */

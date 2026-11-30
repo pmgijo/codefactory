@@ -14,6 +14,7 @@ import { specRevisionStep } from "./prompts-spec";
 import { isBusy } from "./sessions";
 import { claimSlot } from "./slots";
 import { builderOpenPr, holdEarlyPr } from "./spec-early-pr";
+import { startImplementation } from "./tier-apply";
 import { buildsAhead, finishesOpenWork, wipOf, wipText } from "./wip";
 
 /**
@@ -272,10 +273,9 @@ export async function advanceSpec(
     return loop;
   }
   try {
-    await ctx.sessions.startTurn(
-      builder.id,
-      approved ? implementStep(item) : specRevisionStep(item),
-    );
+    // An approved spec is built on the Implement tier when one is set (`tier-apply.ts`).
+    if (approved) await startImplementation(ctx, item, builder, implementStep(item));
+    else await ctx.sessions.startTurn(builder.id, specRevisionStep(item));
   } catch (error) {
     note(ctx, item, `Could not send the spec decision to its builder: ${errorMessage(error)}`);
     return loop;
