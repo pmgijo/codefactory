@@ -17,6 +17,7 @@ import {
   type Project,
   SPOT_CHECK_WINDOW_DAYS,
   spotCheckProblemPercent,
+  unconfirmedCriteria,
 } from "@codefactory/contracts";
 import type { InboxService } from "../inbox-service";
 import { budgetSpend, type FactoryContext, factoryNotice, raiseInbox } from "./context";
@@ -103,12 +104,15 @@ export function needsYouItems(ctx: FactoryContext, projectId: string): DigestNee
       recovering: recoverable(item),
       specPending: specPending(item),
       interviewOpen: asked,
+      acceptWaiting: unconfirmedCriteria(item.plan?.accept).length,
     });
     if (!kind) return [];
     const need = factoryNeedLabel(kind, {
       attempts: item.attempts,
       prNumber: open?.number ?? null,
       questions: asked,
+      parts: item.plan?.parts.length,
+      criteria: unconfirmedCriteria(item.plan?.accept).length,
     });
     // Questions waiting at Clarify say how long until they become assumptions.
     const until = kind === "answer_interview" ? item.interview?.waitUntil : null;

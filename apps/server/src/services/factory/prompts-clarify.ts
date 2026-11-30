@@ -19,12 +19,12 @@ import {
 
 /** The interview part of the Analyze step, for a feature that isn't marked mechanical. */
 export const INTERVIEW_ASK = [
-  "With `implement` or `needs_info`, hand in `interview`: what the issue left unsaid, asked before anything is built.",
+  "With `implement`, `plan` or `needs_info`, hand in `interview`: what the issue left unsaid, asked before anything is built.",
   "- `checklist`: every topic exactly once, each as `question` (asked below), `settled` (with the `source` that settles it) or `not_applicable` (with a reason in `note`):",
   ...ClarifyTopic.options.map((t) => `  - \`${t}\`: ${CLARIFY_TOPIC_LABEL[t]}`),
   "- `questions`: at most a handful, only what you can't settle yourself. Each has its topic, options where there are natural ones, `blocking: true` only if the work can't sensibly start without the answer, and a `suggestion`: the answer you would give and its `source`.",
   "- A source is checked to exist: `context` (a context library document's slug), `vision` (a heading of the vision), `ground_truth` (a ground-truth document's slug), `file` (a path in this repository), `answer` (an earlier item's question), or `none` when the suggestion is your guess. Cite only what you read.",
-  "- `implement` still carries the spec and the criteria, written on your suggestions. `needs_info` is for a request you can't even write a spec for: it needs at least one blocking question, and you analyze again once it is answered.",
+  "- `implement` and `plan` still carry the spec and the criteria, written on your suggestions. `needs_info` is for a request you can't even write a spec for: it needs at least one blocking question, and you analyze again once it is answered.",
 ].join("\n");
 
 /** The Analyze step's line for a feature marked mechanical: no interview. */

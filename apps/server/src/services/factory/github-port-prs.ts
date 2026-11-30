@@ -264,6 +264,27 @@ export async function updateBranch(
   github.sync.soon(projectId);
 }
 
+/**
+ * Mark a draft pull request ready for review (GitHub's `markPullRequestReadyForReview`; REST has
+ * no call for it). Nothing happens when it isn't a draft.
+ */
+export async function markReady(
+  github: GithubService,
+  projectId: string,
+  number: number,
+): Promise<void> {
+  const { owner, repo } = github.githubRepo(projectId);
+  const { data } = await github.client.run((o) =>
+    o.rest.pulls.get({ owner, repo, pull_number: number }),
+  );
+  if (!data.draft) return;
+  await github.client.graphql(
+    "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }",
+    { id: data.node_id },
+  );
+  github.sync.soon(projectId);
+}
+
 /** Comment on a pull request, then close it. */
 export async function closePr(
   github: GithubService,

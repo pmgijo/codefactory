@@ -3,6 +3,7 @@ import {
   type FactoryLoop,
   interviewHeld,
   type Project,
+  planHeld,
 } from "@codefactory/contracts";
 import { badRequest, conflict } from "../errors";
 import type { FactoryContext } from "./context";
@@ -44,7 +45,8 @@ export function assertCanEnter(
 export async function stopWork(ctx: FactoryContext, projectId: string): Promise<string[]> {
   const stopped = await ctx.sessions.stopAll(projectId);
   for (const item of ctx.store.items(projectId, ["building", "verifying"])) {
-    if (item.stage === "building" && (specPending(item) || interviewHeld(item))) continue;
+    if (item.stage === "building" && (specPending(item) || interviewHeld(item) || planHeld(item)))
+      continue;
     ctx.store.updateItem(item.id, (i) =>
       i.stage === "building" && !i.pr
         ? { ...i, stage: "backlog", builderSessionId: null, note: "Stopped by the kill switch" }

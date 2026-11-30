@@ -1,5 +1,6 @@
 import {
   checksPassed,
+  currentPart,
   drainText,
   type FactoryDrain,
   type FactoryDrainStatus,
@@ -9,6 +10,7 @@ import {
   type FactoryLoop,
   interviewHeld,
   type Project,
+  planHeld,
 } from "@codefactory/contracts";
 import { type FactoryContext, factoryNotice, raiseInbox } from "./context";
 import { stoppedLoop, stopWork } from "./controls";
@@ -74,6 +76,8 @@ function stillInFlight(
   if (item.stage === "building" && specPending(item)) return false;
   // So are questions waiting for their answers (`interview.ts`).
   if (item.stage === "building" && interviewHeld(item)) return false;
+  // A planned feature stops at a part boundary: its next part waits (`parts.ts`).
+  if (item.stage === "building" && (planHeld(item) || atPartBoundary(item))) return false;
   // A revert whose CI on the default branch never reported: the user was asked to look.
   if (unverifiedRevert(item)) return false;
   if (MOVING.includes(item.stage)) return !waitsForPersonsMerge(item, facts.limits);
@@ -81,6 +85,12 @@ function stillInFlight(
   if (item.stage === "backlog") return queued && !itemHeld(ctx, item);
   if (item.stage !== "failed" || !recoverable(item)) return false;
   return awaitedProvider(ctx, item, facts.available) === undefined;
+}
+
+/** A planned feature between two parts: the next part is due and not yet sent. */
+function atPartBoundary(item: FactoryItem): boolean {
+  const part = currentPart(item.plan);
+  return item.plan?.phase === "building" && part?.state === "building" && !part.sentAt;
 }
 
 /** The work in flight right now: what a drain that begins now waits for. */

@@ -4,6 +4,7 @@ import {
   type FactoryWip,
   interviewHeld,
   type Project,
+  planHeld,
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { repairsMain } from "./overlap";
@@ -89,7 +90,8 @@ export function finishesOpenWork(ctx: FactoryContext, item: FactoryItem): boolea
  * questions waiting for answers (`interview.ts`).
  */
 function takesRoom(ctx: FactoryContext, item: FactoryItem): boolean {
-  if (interviewHeld(item)) return false;
+  // So are questions waiting for answers, and a plan not started yet (`plan.ts`).
+  if (interviewHeld(item) || planHeld(item)) return false;
   return item.specApproval?.state !== "pending" && !finishesOpenWork(ctx, item);
 }
 

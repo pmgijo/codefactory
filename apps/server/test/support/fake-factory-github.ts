@@ -106,6 +106,8 @@ export class FakeFactoryGithub implements FactoryGithub {
   viewer: string | null = "codefactory";
   /** `update-branch` calls, in order. */
   updates: Array<{ number: number; expectedHeadSha: string }> = [];
+  /** PRs marked ready for review through `markReady`. */
+  readied: number[] = [];
   /** PRs closed through `closePr`, with their comment. */
   closed: Array<{ number: number; comment: string }> = [];
   /** `closePr` calls, refused ones included. */
@@ -283,12 +285,14 @@ export class FakeFactoryGithub implements FactoryGithub {
     testOutput?: boolean;
     /** Default: a description with a `## Test results` section. */
     body?: string;
+    /** Opened as a draft. */
+    draft?: boolean;
   }): FakePr {
     const number = this.next++;
     const ref: GitHubPrRef = {
       number,
       url: `https://github.com/acme/app/pull/${number}`,
-      state: "open",
+      state: opts.draft ? "draft" : "open",
       title: opts.title,
     };
     const pr: FakePr = {
@@ -395,6 +399,13 @@ export class FakeFactoryGithub implements FactoryGithub {
     this.comments.push({ number, body: comment });
     this.closed.push({ number, comment });
     pr.ref = { ...pr.ref, state: "closed" };
+  }
+
+  async markReady(_projectId: string, number: number): Promise<void> {
+    const pr = this.prs.get(number);
+    if (!pr) throw new Error(`no PR ${number}`);
+    this.readied.push(number);
+    if (pr.ref.state === "draft") pr.ref = { ...pr.ref, state: "open" };
   }
 
   async actionsAvailable(): Promise<boolean | null> {

@@ -31,6 +31,9 @@ function buildingItem(ctx: FactoryContext, s: Session): FactoryItem | undefined 
  */
 export function changesCode(item: FactoryItem): boolean {
   if (specHeld(item) || interviewHeld(item)) return false;
+  // A planned feature's analyst proposes its parts first: no code yet (§10.1 Plan).
+  if (item.investigation?.outcome === "plan" && (!item.plan || item.plan.phase === "proposed"))
+    return false;
   if (item.source === "revert") return true;
   if (item.type === "bug" || item.type === "feature") return item.investigation !== null;
   return true;

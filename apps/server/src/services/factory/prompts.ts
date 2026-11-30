@@ -18,6 +18,7 @@ import {
   reanalyzeStep,
   reviewerAssumptions,
 } from "./prompts-clarify";
+import { PLAN_DECIDE, partReviewPrompt, plannedStep, planReviewBlock } from "./prompts-plan";
 import { SPEC_PENDING_STEP, specFeedback, specResumeStep } from "./prompts-spec";
 
 /**
@@ -151,8 +152,9 @@ export function fixStep(item: FactoryItem): string {
   ].join("\n");
 }
 
-/** Step 2 of a feature: the implementation, after the analysis. */
+/** Step 2 of a feature: the implementation, after the analysis (a planned one's parts). */
 export function implementStep(item: FactoryItem): string {
+  if (item.investigation?.outcome === "plan") return plannedStep(item);
   const spec = item.investigation?.details;
   return [
     "**Implement feature** (step 2 of the feature pipeline): build it to the spec from your analysis.",
@@ -207,7 +209,7 @@ function analyzeStep(item: FactoryItem): string {
     "- Check that it fits the vision (and its out-of-scope list), the architecture, backward compatibility, and which docs would change.",
     "- Don't implement anything yet and don't open a pull request.",
     "- Call `factory_submit_analysis`: `implement` with a short spec and testable acceptance criteria; or `already_done`, `needs_info` or `out_of_scope` with the reason.",
-    isMechanical(item) ? MECHANICAL_ANALYZE : INTERVIEW_ASK,
+    isMechanical(item) ? MECHANICAL_ANALYZE : `${PLAN_DECIDE}\n${INTERVIEW_ASK}`,
     "CodeFactory then gives you the next step.",
   ].join("\n");
 }
@@ -332,6 +334,7 @@ export function reviewerPrompt(
     lessons.context ? ["", lessons.context].join("\n") : "",
     lessons.lessons.length > 0 ? ["", lessonsBlock(lessons.lessons)].join("\n") : "",
     reviewerAssumptions(item) ? ["", reviewerAssumptions(item)].join("\n") : "",
+    planReviewBlock(item) ? ["", planReviewBlock(item)].join("\n") : "",
     "",
     read,
     FOREGROUND_COMMANDS,
@@ -430,6 +433,8 @@ export function tooLargePrompt(item: FactoryItem, detail: string, failed: MergeC
 
 /** Ask a reviewer to look again after a revision. */
 export function reReviewPrompt(item: FactoryItem): string {
+  // A planned feature's reviewer reviews one part at a time (`prompts-plan.ts`).
+  if (planReviewBlock(item)) return partReviewPrompt(item);
   return `The author pushed a revision to pull request #${item.pr?.number ?? "?"}. Review the updated change again against the same criteria and submit one fresh verdict with \`factory_submit_review\`. CI on its new head is still the authority for the full test suite, and your local environment is never a reason to request changes. ${SUBMIT_REVIEW_RETRY}`;
 }
 
