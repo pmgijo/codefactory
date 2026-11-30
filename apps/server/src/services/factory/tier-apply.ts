@@ -112,9 +112,17 @@ export async function escalateAtCap(
   // The tier its implementation is on: a feature mid, a docs change or a bug small.
   const step: TierStep = builderStep({ type: item.type, investigation: item.investigation });
   const from = STEP_TIER[step === "analyze" ? "implement_feature" : step];
-  const to = nextTierUp(from);
+  // One tier up, skipping a tier that is not set: the next set tier above.
+  let to = nextTierUp(from);
+  while (to && !settings.tiers?.[to]) to = nextTierUp(to);
   const target = to ? settings.tiers?.[to] : null;
-  if (!to || !target) return null;
+  if (!to || !target) {
+    // Tiers are in use but none is set above: no escalation, and the stop says so.
+    ctx.repo.update(session.id, (s) =>
+      s.checks ? { ...s, checks: { ...s.checks, escalationSkipped: true } } : s,
+    );
+    return null;
+  }
   const plan = planSwitch({
     from,
     to,

@@ -6,6 +6,7 @@ import {
 } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { escalateAtCap } from "../src/services/factory/tier-apply";
+import { cappedReason } from "../src/services/factory/turn-gates";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
@@ -197,6 +198,45 @@ describe("a factory builder's one escalation at the round cap", () => {
     const noStrong = await onMid({ tiers: { strong: null, mid, small: null } }, true);
     expect(await escalateAtCap(env.factory.ctx, noStrong.session)).toBeNull();
     expect(noStrong.seen.models).toEqual([]);
+  });
+
+  it("skips an unset tier to the next one set above", async () => {
+    // A docs change or a bug builds on small: with mid unset, it goes to strong.
+    env = createFactoryEnv();
+    const seen = script(true);
+    enable("software_factory", { tuning: { tiers: { strong, mid: null, small: mid } } });
+    const bug = env.factory.data.createItem({
+      projectId: env.project.id,
+      workKey: "issue:9",
+      title: "Fix the counter",
+      summary: "It is off by one",
+      source: "issue",
+      stage: "backlog",
+      type: "docs",
+      score: null,
+      acceptanceCriteria: ["Fixed"],
+      issue: { number: 9, url: "https://github.com/acme/app/issues/9", title: "Fix" },
+    });
+    await tick();
+    const builder = builderOf(bug.id);
+    carries(builder.id, 12_000);
+    const tier = await escalateAtCap(env.factory.ctx, builder);
+    expect(seen.models.at(-1)).toEqual([builder.id, "opus"]);
+    expect(tier).toMatchObject({ tier: "small", ranOn: "strong", outcome: "escalated" });
+  });
+
+  it("records that nothing was set above, and says so when the item stops", async () => {
+    const { session, seen } = await onMid({ tiers: { strong: null, mid, small: null } }, true);
+    // The env's scripted sessions carry no checks; a real builder's always do.
+    env.repo.update(session.id, (s) => ({
+      ...s,
+      checks: { commands: [{ command: "pnpm test" }], untilPass: true, maxRounds: 3 },
+    }));
+    expect(await escalateAtCap(env.factory.ctx, session)).toBeNull();
+    expect(seen.models).toEqual([]);
+    const stopped = env.repo.get(session.id);
+    expect(stopped.checks?.escalationSkipped).toBe(true);
+    expect(cappedReason(stopped)).toMatch(/no tier above its own is set, so it did not escalate/);
   });
 
   it("does nothing when the factory's tiers are switched off", async () => {
