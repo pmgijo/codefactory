@@ -8,12 +8,14 @@ import {
   FactoryItem,
   FactoryItemRail,
   FactoryItemResponse,
+  FactoryItemStage,
   GateAllowance,
   GateResult,
   gateFails,
   MergeCheck,
   MergeCheckName,
   PipelineStep,
+  pipelineStep,
   prGates,
   SpotCheck,
   unallowedFindings,
@@ -173,5 +175,35 @@ describe("where the gates are recorded", () => {
     expect(FactoryItemRail.safeParse({ ...rail, step: "ship" }).success).toBe(false);
     expect(FactoryItemResponse.shape.rail.parse(undefined)).toBeNull();
     expect(FactoryItemResponse.shape.rail.parse(rail)).toEqual(rail);
+  });
+});
+
+describe("the pipeline step with gates on the pull request", () => {
+  const at = (checks: Array<{ name: string; state: string }>, stage = "verifying") =>
+    pipelineStep({ stage, type: "feature", investigation: null, checks, review: null });
+
+  it("stays where it was: gates that run or failed leave the item at Review", () => {
+    const others = [
+      { name: "ci", state: "pass" },
+      { name: "review", state: "pass" },
+    ];
+    for (const state of ["pending", "fail"]) {
+      expect(at([...others, { name: "gates", state }])).toBe("review");
+      expect(at([...others, { name: "diff_rules", state }])).toBe("review");
+    }
+    // Passed or skipped, they count like every other check: all through means Merge.
+    for (const state of ["pass", "skipped"]) {
+      const checks = [...others, { name: "gates", state }, { name: "diff_rules", state }];
+      expect(at(checks)).toBe("merge");
+    }
+  });
+
+  it("is never the Gates step, whatever the item's stage or checks", () => {
+    const sets = [
+      [],
+      ...["pending", "fail", "pass", "skipped"].map((s) => [{ name: "gates", state: s }]),
+    ];
+    for (const stage of FactoryItemStage.options)
+      for (const checks of sets) expect(at(checks, stage)).not.toBe("gates");
   });
 });
