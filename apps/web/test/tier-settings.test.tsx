@@ -65,7 +65,8 @@ describe("a project's models per step", () => {
     expect(strong.selectedOptions[0]?.textContent).toBe("Not set");
     expect(screen.queryByLabelText("Mid tier provider")).toBeNull();
     expect(screen.getByText(/Sessions you start keep the model you pick/)).toBeTruthy();
-    expect(screen.getByTestId("tier-cache-note")).toBeTruthy();
+    // No running session switches model here, so the prompt-cache note is the factory's only.
+    expect(screen.queryByTestId("tier-cache-note")).toBeNull();
 
     fireEvent.change(strong, { target: { value: "claude" } });
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));

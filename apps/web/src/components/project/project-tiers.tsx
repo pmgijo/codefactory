@@ -1,6 +1,6 @@
 import { type Project, ProjectTiers, sessionReviewOn } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { TierRow, TierSwitchNote, TiersSwitch } from "@/components/factory/tier-pickers";
+import { TierRow, TiersSwitch } from "@/components/factory/tier-pickers";
 import { SettingsSection } from "@/components/settings/settings-ui";
 import { useProjectActions } from "@/lib/project-actions";
 
@@ -9,7 +9,9 @@ import { useProjectActions } from "@/lib/project-actions";
  * `Project.tiers`). A session a person starts keeps the model they picked, so the only turns a
  * tier reaches here are CodeFactory's default review of the session's pull request, which runs
  * on the Strong tier. Mid and Small are used only by a factory's builders, so only Strong is
- * shown. Every change saves at once as a patch naming only what changed.
+ * shown. No running session changes model here (the review is a session of its own), so the
+ * prompt-cache note of the factory's tiers isn't shown. Every change saves at once as a patch
+ * naming only what changed.
  */
 export function ProjectTiersSettings({ project }: { project: Project }) {
   const { setTiers } = useProjectActions();
@@ -49,7 +51,6 @@ export function ProjectTiersSettings({ project }: { project: Project }) {
             .
           </p>
         )}
-        <TierSwitchNote />
       </div>
     </SettingsSection>
   );
