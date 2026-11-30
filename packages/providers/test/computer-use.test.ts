@@ -9,11 +9,13 @@ describe("computerUse capability", () => {
     expect(new FakeProvider().capabilities().computerUse).toBeUndefined();
   });
 
-  it("is off for an ACP agent that can't take HTTP MCP servers", () => {
+  it("stays on for an ACP agent that can't take HTTP MCP servers", () => {
     for (const adapter of [new CopilotAdapter(), new ClineAdapter()]) {
-      // What `initialize` reported for the last session (set by `onSetup`).
+      // What `initialize` reported for the last session (set by `onSetup`). CodeFactory's MCP
+      // server reaches such an agent through the stdio bridge (#15), so its tools, the
+      // computer-use ones among them, are still there.
       Object.assign(adapter, { info: { agentCapabilities: { mcpCapabilities: { http: false } } } });
-      expect(adapter.capabilities()).toMatchObject({ mcp: false, computerUse: false });
+      expect(adapter.capabilities()).toMatchObject({ mcp: true, computerUse: true });
     }
   });
 });
