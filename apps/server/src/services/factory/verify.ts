@@ -42,6 +42,7 @@ import {
   recordAudit,
 } from "./verify-gates";
 import {
+  bringToHeadForGates,
   integratorAtWork,
   resetForReview,
   reviewerToStart,
@@ -160,6 +161,10 @@ export async function advanceVerifying(
   // start in the work's worktree, and the diff rules read its lines once. An exact revert has
   // neither: it restores what was checked before.
   const exactRevert = isExactRevert(item, verdictHead(settled), pr.headSha);
+  // A head pushed from outside the work's worktree: the worktree is brought to it first, while
+  // its agent is between turns. A refused or failed reset stops the item for a person.
+  const unreachable = await bringToHeadForGates(ctx, project, loop, item, pr, builder);
+  if (unreachable) return unreachable;
   const gates = gateStanding(ctx, project, item, pr, builder, exactRevert);
   const rules = await diffRuleStanding(ctx, project, item, pr, exactRevert);
   item = rules.item;
