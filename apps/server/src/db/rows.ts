@@ -55,6 +55,7 @@ export function projectToRow(p: Project): ProjectRow {
     executionBackend: p.execution?.backend ?? "local",
     // Absent: the mode's default, which is a null column.
     sessionReview: p.sessionReview ?? null,
+    tiers: p.tiers ?? null,
     pinned: p.pinned,
     sortOrder: p.sortOrder,
     github: p.kind === "github" ? p.github : null,
@@ -66,11 +67,13 @@ export function projectToRow(p: Project): ProjectRow {
 }
 
 export function rowToProject(r: ProjectRow): Project {
-  const { github, factoryLimits, remoteWarning, executionBackend, sessionReview, ...rest } = r;
+  const { github, factoryLimits, remoteWarning, executionBackend, sessionReview, tiers, ...rest } =
+    r;
   return Project.parse({
     ...rest,
     execution: { backend: executionBackend },
     ...(sessionReview === null ? {} : { sessionReview }),
+    ...(tiers === null ? {} : { tiers }),
     factoryLimits: factoryLimits ?? undefined,
     ...(r.kind === "github" ? { github } : {}),
     ...(remoteWarning ? { remoteWarning } : {}),

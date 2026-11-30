@@ -45,6 +45,53 @@ async function add(): Promise<string> {
   return (await service.create({ source: { type: "local", path } })).project.id;
 }
 
+describe("a project's tiers", () => {
+  const strong = { provider: "claude", model: "opus" };
+  const mid = { provider: "claude", model: "sonnet" };
+
+  it("are unset for a project that sets nothing, and read back once set", async () => {
+    const id = await add();
+    expect(service.get(id).tiers).toBeUndefined();
+    service.update(id, { tiers: { tiers: { strong } } });
+    expect(service.get(id).tiers).toEqual({
+      tiers: { strong, mid: null, small: null },
+      enabled: true,
+    });
+    expect(service.list().find((p) => p.id === id)?.tiers?.tiers.strong).toEqual(strong);
+  });
+
+  it("change only the tiers a patch names, and the switch alone changes nothing else", async () => {
+    const id = await add();
+    service.update(id, { tiers: { tiers: { strong, mid } } });
+    service.update(id, { tiers: { tiers: { mid: null } } });
+    expect(service.get(id).tiers?.tiers).toEqual({ strong, mid: null, small: null });
+    service.update(id, { tiers: { enabled: false } });
+    expect(service.get(id).tiers).toEqual({
+      tiers: { strong, mid: null, small: null },
+      enabled: false,
+    });
+  });
+
+  it("are cleared with null, and survive a rebuild of the projections from the log", async () => {
+    const id = await add();
+    service.update(id, { tiers: { tiers: { strong } } });
+    const rebuilt = openDatabase(join(dir, "rebuilt.db"));
+    opened.push(rebuilt);
+    rebuilt.db.transaction((tx) => {
+      for (const raw of store.listAfter(0, 10_000)) applyProjection(tx, EventEnvelope.parse(raw));
+    });
+    const again = new ProjectService({
+      db: rebuilt.db,
+      store: new EventStore(rebuilt.db),
+      exec: runTool,
+      projectsDir: join(dir, "clones"),
+    });
+    expect(again.get(id).tiers?.tiers.strong).toEqual(strong);
+    service.update(id, { tiers: null });
+    expect(service.get(id).tiers).toBeUndefined();
+  });
+});
+
 describe("a project's review switch", () => {
   it("is read back from the table after it is set, and cleared with null", async () => {
     const id = await add();

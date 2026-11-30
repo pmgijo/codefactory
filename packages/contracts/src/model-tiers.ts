@@ -61,6 +61,23 @@ export const ProjectTiersPatch = z.object({
 });
 export type ProjectTiersPatch = z.infer<typeof ProjectTiersPatch>;
 
+/**
+ * A project's tiers after a patch: the tiers the patch names change (null unsets one), the
+ * rest and the switch stay as they were, and an absent `current` starts from nothing set.
+ */
+export function applyProjectTiersPatch(
+  current: ProjectTiers | undefined,
+  patch: ProjectTiersPatch,
+): ProjectTiers {
+  const base = current ?? ProjectTiers.parse({});
+  const tiers: ModelTiers = { ...base.tiers };
+  for (const tier of MODEL_TIER_ORDER) {
+    const change = patch.tiers?.[tier];
+    if (change !== undefined) tiers[tier] = change;
+  }
+  return { tiers, enabled: patch.enabled ?? base.enabled };
+}
+
 /** Whether any tier is set (and, for a project, on): the only case a step can change model. */
 export function tiersInUse(tiers: Partial<ModelTiers> | null | undefined, enabled = true): boolean {
   if (!enabled || !tiers) return false;
