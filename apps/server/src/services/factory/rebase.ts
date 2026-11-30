@@ -220,15 +220,16 @@ export function letGoPrAgent(
   agent: Session,
   refused: boolean,
   at: string,
-): Pick<FactoryItem, "builderSessionId" | "earlierSessionIds" | "nudges"> {
+): Pick<FactoryItem, "builderSessionId" | "earlierSessionIds" | "nudges" | "worktree"> {
   const n = rebaseAsks(item);
   const start = `${REBASE_START}${n}`;
   const { [`${REBASE}${n}`]: _ask, [start]: _start, ...uncounted } = item.nudges;
   return {
     builderSessionId: null,
     earlierSessionIds: [...new Set([...item.earlierSessionIds, agent.id])],
-    // A worktree it made stays the work's: the next agent starts there (`work-worktree.ts`).
-    nudges: keepingWorktreeOf(refused && item.nudges[start] ? uncounted : item.nudges, agent, at),
+    nudges: refused && item.nudges[start] ? uncounted : item.nudges,
+    // A worktree it made stays the work's: the next agent starts there (`worktree-owner.ts`).
+    worktree: keepingWorktreeOf(item, agent, at),
   };
 }
 

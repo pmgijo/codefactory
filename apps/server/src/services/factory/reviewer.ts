@@ -34,7 +34,7 @@ import { isBusy } from "./sessions";
 import { claimSlot, reviewTier } from "./slots";
 import { mayAutoMerge } from "./trust";
 import { workPlace } from "./work-worktree";
-import { withWorktreeOwner } from "./worktree-owner";
+import { worktreeHeldBy } from "./worktree-owner";
 
 /**
  * The independent reviewer (§10.1, Review): started on another provider when one is
@@ -128,8 +128,10 @@ function withReviewer(item: FactoryItem, res: StartedReviewer, at: string): Fact
     reviewerSessionId: res.sessionId,
     reviewerProvider: res.provider,
     reviewerNote: res.note,
-    // It created the work's worktree (the work had none): later agents find it through it.
-    nudges: res.created ? withWorktreeOwner(nudges, res.sessionId, at) : nudges,
+    nudges,
+    // It creates the work's worktree (the work had none): recorded now, though its folder is
+    // known only once it has started, so later agents find it through this session.
+    worktree: res.created ? worktreeHeldBy(res.sessionId, at) : item.worktree,
   };
 }
 

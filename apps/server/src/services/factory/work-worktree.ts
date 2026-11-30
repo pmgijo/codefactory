@@ -8,7 +8,7 @@ import { markStuck } from "./outcomes";
 import { recheckOf, withoutRecheckRequest } from "./recheck";
 import { RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
-import { worktreeOwnerId } from "./worktree-owner";
+import { folderPending } from "./worktree-owner";
 
 /**
  * One worktree per piece of work (§10.1). Every agent on the same work uses that work's one
@@ -28,7 +28,7 @@ export interface WorkWorktree {
 
 /**
  * The work's worktree, when one is on disk: the folder of the item's PR agent, of the session
- * recorded as having created it, or of its reviewer. A session that created it has it as
+ * recorded as holding it (`FactoryItem.worktree`), or of its reviewer. A session that created it has it as
  * `worktreePath`; one that joined it works there (`cwd`)
  * without owning it. Null when none is on disk: nobody made one yet, or cleanup removed it.
  */
@@ -37,20 +37,44 @@ export function workWorktree(
   project: Project,
   item: FactoryItem,
 ): WorkWorktree | null {
-  const ids = [...new Set([item.builderSessionId, worktreeOwnerId(item), item.reviewerSessionId])];
-  const sessions = ids
-    .map((id) => (id ? ctx.repo.find(id)?.session : undefined))
-    .filter((s): s is Session => s !== undefined && !s.archivedAt);
+  const find = (id: string | null | undefined) => (id ? ctx.repo.find(id)?.session : undefined);
+  const live = (s: Session | undefined) => (s && !s.archivedAt ? s : undefined);
+  // The recorded holder counts also once it is archived: an archive that kept its worktree (it
+  // had uncommitted changes) leaves the folder on disk, and its session says so.
+  const holder = find(item.worktree?.sessionId);
+  const [builder, reviewer] = [
+    live(find(item.builderSessionId)),
+    live(find(item.reviewerSessionId)),
+  ];
+  const sessions = [builder, holder, reviewer].filter((s): s is Session => s !== undefined);
   for (const owner of sessions) {
     if (owner.worktreePath && !owner.worktreeRemovedAt) return { path: owner.worktreePath, owner };
   }
-  for (const owner of sessions) {
+  for (const owner of [builder, reviewer].filter((s): s is Session => s !== undefined)) {
     // It joined another session's worktree: that folder is the work's.
     if (!owner.worktreePath && owner.cwd && owner.cwd !== project.path) {
       return { path: owner.cwd, owner };
     }
   }
   return null;
+}
+
+/** The item's note while an agent waits for the folder of the work's worktree to be known. */
+export const WORKTREE_STARTING =
+  "Waiting for the work's worktree: the session that creates it is still starting";
+
+/**
+ * Whether the work's worktree is being created and its folder isn't known yet (`folderPending`):
+ * no agent that needs it starts meanwhile, since it would make a second one.
+ */
+export function worktreeStarting(
+  ctx: FactoryContext,
+  project: Project,
+  item: FactoryItem,
+): boolean {
+  if (!item.worktree || workWorktree(ctx, project, item)) return false;
+  const holder = ctx.repo.find(item.worktree.sessionId)?.session;
+  return Boolean(holder && folderPending(item.worktree, holder, ctx.now()));
 }
 
 /**
@@ -108,6 +132,9 @@ export async function takeOverWorktree(
     if (gateHead !== pr.headSha)
       return { waiting: "waiting for the gates running in its worktree" };
     ctx.gateRuns.cancel(ctx, item.id);
+  }
+  if (worktreeStarting(ctx, project, item)) {
+    return { waiting: "waiting for the work's worktree, which a session is still creating" };
   }
   const found = workWorktree(ctx, project, item);
   if (!found) return { place: workPlace(ctx, project, item, pr) };
