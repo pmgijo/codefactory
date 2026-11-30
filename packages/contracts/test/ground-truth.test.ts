@@ -180,6 +180,31 @@ describe("proposeGates (the TypeScript preset)", () => {
       expect(gate.command).not.toMatch(/\bdlx\b|npx (?!--no-install)/);
   });
 
+  it("runs an ESLint lint script once per head, with Oxlint after each turn", () => {
+    const f = facts({
+      scripts: [
+        { package: ".", name: "lint", command: "eslint .", source: { path: "package.json" } },
+      ],
+      tools: [
+        {
+          tool: "eslint",
+          role: "lint",
+          config: "eslint.config.mjs",
+          source: { path: "eslint.config.mjs" },
+        },
+      ],
+    });
+    const p = proposeGates(f);
+    expect(
+      p.gates.filter((g) => g.kind === "lint").map((g) => `${g.id}:${g.stage}:${g.command}`),
+    ).toEqual(["lint-pr:pr:pnpm run lint", "lint:turn:pnpm exec oxlint --deny-warnings"]);
+    // No second ESLint run: the plugins belong in the project's own config.
+    expect(p.gates.map((g) => g.id)).not.toContain("eslint");
+    expect(p.omitted.find((o) => o.id === "eslint")?.reason).toContain(
+      "add eslint-plugin-sonarjs and eslint-plugin-security to its config",
+    );
+  });
+
   it("keeps ESLint below TypeScript 6.1", () => {
     const p = proposeGates(
       facts({

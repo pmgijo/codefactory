@@ -184,6 +184,7 @@ describe("ground truth scan: a single package", () => {
     ]);
     const proposal = proposeGates(facts);
     expect(proposal.gates.map((g) => g.id)).toEqual([
+      "lint-pr",
       "lint",
       "types",
       "tests",
