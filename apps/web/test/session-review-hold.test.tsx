@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionReviewSettings } from "@/components/settings/session-review-settings";
 import { QueuedMessages } from "@/components/thread/queued-messages";
+import { ThreadHeader } from "@/components/thread/thread-header";
 import { mockUsageApi } from "@/components/usage/mock-data";
 import { ReviewCostChip, reviewCostLabel, SessionCostChip } from "@/components/usage/session-cost";
 import { ContextWindow } from "@/components/workbench/context-window";
@@ -188,6 +189,36 @@ describe("what a session's reviews cost", () => {
     view.unmount();
     expect(withReviews.totals.costUsd).toBe(1.25);
     expect(withReviews.reviews?.totals.costUsd).toBe(0.4);
+  });
+});
+
+describe("the thread header while a review holds the session", () => {
+  const agent = (status: Session["status"]) => session({ status, projectId: "p-storefront" });
+  const header = (status: Session["status"], running: boolean, review: typeof hold | null) =>
+    renderWithClient(
+      <ThreadHeader session={agent(status)} running={running} />,
+      clientWith({ review }),
+      { withRouter: true },
+    );
+
+  it("says Review running instead of Idle, and Idle again when the review ends", async () => {
+    const view = header("idle", false, hold);
+    await waitFor(() =>
+      expect(screen.getByTestId("session-status").textContent).toBe("Review running"),
+    );
+    view.unmount();
+    header("idle", false, null);
+    await waitFor(() => expect(screen.getByTestId("session-status").textContent).toBe("Idle"));
+  });
+
+  it("keeps the status of a session that is working or needs you", async () => {
+    const view = header("running", true, hold);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(screen.getByTestId("session-status").textContent).toBe("Working");
+    view.unmount();
+    header("waiting", false, hold);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(screen.getByTestId("session-status").textContent).toBe("Needs you");
   });
 });
 
