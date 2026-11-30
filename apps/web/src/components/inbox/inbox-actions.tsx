@@ -180,6 +180,28 @@ export function InboxActions({ item }: { item: InboxItem }) {
     // A gate that fails on the default branch, or a guard that can't check it: the factory
     // closes these itself once they no longer hold. Dismissing the second lets builds start again.
     case "gate_guard":
+      return dismissButton;
+    // A session that stopped with checks still failing: open it to send it on or fix it.
+    // CodeFactory closes the item once the session's checks run again.
+    case "checks_stopped":
+      return (
+        <>
+          {item.sessionId && (
+            <Button
+              size="sm"
+              onClick={() =>
+                void navigate({
+                  to: "/sessions/$sessionId",
+                  params: { sessionId: item.sessionId as string },
+                })
+              }
+            >
+              <Eye /> Open session
+            </Button>
+          )}
+          {dismissButton}
+        </>
+      );
     case "automation_result":
     case "message":
       return dismissButton;

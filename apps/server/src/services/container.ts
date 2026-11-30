@@ -349,6 +349,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     runsAfterTurn: (session) => factory.gatesRunAfterTurn(session),
     // And knows which of a builder's failing gates fail on the default branch too.
     baseline: (session, failing) => factory.gateBaseline(session, failing),
+    // A session that stops with checks still failing is reported there (never a factory one).
+    inbox,
     log: opts.log,
   });
   sessions.setCheckRuns(checksLoop);

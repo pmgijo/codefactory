@@ -13,10 +13,12 @@ import {
 import type { Db } from "../../db/client";
 import type { EventStore } from "../../events/store";
 import { errorMessage } from "../errors";
+import type { InboxService } from "../inbox-service";
 import type { RunnerPort } from "../runner-port";
 import { type ActiveRun, writeCard } from "./check-card";
-import { leftoverRuns } from "./check-leftovers";
+import { latestFailedRun, leftoverRuns } from "./check-leftovers";
 import { checksMessage, loopSkipReason } from "./checks";
+import { raiseChecksStopped, settleChecksStopped } from "./checks-stopped";
 import { worktreeStanding } from "./gate-checkpoints";
 import {
   type BaselineReader,
@@ -54,6 +56,11 @@ export interface ChecksLoopDeps {
    * found failures. Absent, or null for a session: every failure is the session's own.
    */
   baseline?: BaselineReader;
+  /**
+   * Where a session that stopped with checks still failing is reported (`checks-stopped.ts`).
+   * Absent: nothing is raised.
+   */
+  inbox?: InboxService;
   log?: (message: string) => void;
 }
 
@@ -184,6 +191,8 @@ export class ChecksLoop {
       return;
     }
     this.card(sessionId, run);
+    // The checks run again: an item about an earlier stop no longer says how things stand.
+    if (this.deps.inbox) settleChecksStopped(this.deps.inbox, sessionId);
     try {
       await this.runChecks(session, run);
     } catch (error) {
@@ -328,6 +337,26 @@ export class ChecksLoop {
         : c,
     );
     this.card(sessionId, run);
+    if (outcome === "cap_reached") this.reportStop(sessionId, run);
+  }
+
+  /** The loop stopped with checks still failing: the person hears, through the inbox. */
+  private reportStop(sessionId: string, run: ActiveRun): void {
+    const session = this.deps.repo.find(sessionId)?.session;
+    if (!this.deps.inbox || !session) return;
+    // A round that changed nothing ran no checks: the item quotes the run that last failed.
+    const data = run.data.unchanged ? this.lastFailed(sessionId, run) : run.data;
+    try {
+      raiseChecksStopped(this.deps.inbox, session, data);
+    } catch (error) {
+      this.deps.log?.(`checks for ${sessionId}: inbox: ${errorMessage(error)}`);
+    }
+  }
+
+  /** The session's latest check card with a failing check, for a stop that ran none itself. */
+  private lastFailed(sessionId: string, run: ActiveRun): ActiveRun["data"] {
+    const earlier = latestFailedRun(this.deps.db, sessionId, run.turnId);
+    return earlier ? { ...earlier, unchanged: true, maxRounds: run.data.maxRounds } : run.data;
   }
 
   /** Write the run's card into the turn it follows: running, or ended with its outcome. */

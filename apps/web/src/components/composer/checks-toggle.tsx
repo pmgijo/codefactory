@@ -33,11 +33,14 @@ export function ChecksToggle({
   value,
   onChange,
   disabled,
+  onByDefault,
 }: {
   checks: ProjectCheck[];
   value: ChecksLoopValue;
   onChange: (next: ChecksLoopValue) => void;
   disabled?: boolean;
+  /** New sessions in this project start with it on (an Assisted project): the menu says so. */
+  onByDefault?: boolean;
 }) {
   const on = value.untilPass;
   return (
@@ -68,6 +71,14 @@ export function ChecksToggle({
             <span className="block text-2xs text-muted-foreground">
               After each turn CodeFactory runs the checks and sends failures back to the agent.
             </span>
+            {onByDefault && (
+              <span
+                className="mt-0.5 block text-2xs text-muted-foreground"
+                data-testid="checks-default"
+              >
+                On by default in this project (Assisted mode). Switch it off here for this session.
+              </span>
+            )}
           </span>
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />

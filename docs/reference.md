@@ -47,7 +47,7 @@ A minimal `.codefactory/project.json`:
 }
 ```
 
-With `checks`, sessions can **keep going until checks pass**: after each turn CodeFactory runs them in the session's worktree and sends failures back to the agent, up to a round cap.
+With `checks`, sessions can **keep going until checks pass**: after each turn CodeFactory runs them in the session's worktree and sends failures back to the agent, up to a round cap. New sessions in an Assisted project start with it on; in a Manual project it is off until you switch it on.
 
 A check can also say what it is, which makes it a **gate**:
 

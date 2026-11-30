@@ -1,7 +1,9 @@
 import {
   type AutonomyLevel,
+  type AutonomyMode,
   type ConflictRecord,
   type ContextChoiceInit,
+  checksLoopByDefault,
   DEFAULT_CHECK_ROUNDS,
   type ProviderInfo,
   type ReasoningEffort,
@@ -67,6 +69,8 @@ export interface DraftDefaults {
         autonomy: AutonomyLevel | null;
         /** False when the project folder isn't a git repository (`Project.isGitRepo`). */
         isGitRepo?: boolean;
+        /** The project's mode: in Assisted, new sessions keep going until checks pass. */
+        autonomyMode?: AutonomyMode;
       }
     | undefined;
   /** Settings → Providers → Agent sessions. */
@@ -86,6 +90,11 @@ export interface ResolvedDraft {
   planMode: boolean;
   /** Off at Read-only, where the agent can't fix anything. */
   untilChecksPass: boolean;
+  /**
+   * What the server does when the start request leaves the setting out: on in an Assisted
+   * project (above Read-only), so "off" has to be sent. Absent on values built before it: off.
+   */
+  untilChecksPassByDefault?: boolean;
   checkRounds: number;
   /**
    * Where the session runs (§9): its own worktree, or the project folder itself when the folder
@@ -106,7 +115,8 @@ export const NOT_A_REPO_REASON = "Not a git repository: sessions run in the proj
  *   else the provider's default model and the model's own effort. A default for another provider
  *   never applies: its model id means nothing there;
  * - autonomy: the one picked, else the project's, else the Settings default;
- * - keep going until checks pass: as picked, but never at Read-only;
+ * - keep going until checks pass: as picked, else on in an Assisted project and off in a Manual
+ *   one (`checksLoopByDefault`, the server's own rule), but never at Read-only;
  * - workspace: a new worktree, or the project folder when it isn't a git repository.
  */
 export function resolveDraftChoice(choice: DraftChoice, defaults: DraftDefaults): ResolvedDraft {
@@ -134,6 +144,10 @@ export function resolveDraftChoice(choice: DraftChoice, defaults: DraftDefaults)
   );
   const fallback = provider?.models.find((m) => m.isDefault) ?? provider?.models[0];
   const autonomy = choice.autonomy ?? project?.autonomy ?? defaults.defaultAutonomy;
+  // What the server does when the start doesn't say (the same rule, `checksLoopByDefault`).
+  const loopByDefault = project?.autonomyMode
+    ? checksLoopByDefault(project.autonomyMode, autonomy)
+    : false;
   return {
     provider,
     model: (mine ? choice.model : null) ?? preset?.model ?? fallback?.id ?? null,
@@ -142,7 +156,8 @@ export function resolveDraftChoice(choice: DraftChoice, defaults: DraftDefaults)
       : null,
     autonomy,
     planMode: choice.planMode && (provider?.capabilities.planMode ?? false),
-    untilChecksPass: (choice.untilChecksPass ?? false) && autonomy !== "read_only",
+    untilChecksPass: (choice.untilChecksPass ?? loopByDefault) && autonomy !== "read_only",
+    untilChecksPassByDefault: loopByDefault,
     checkRounds: choice.checkRounds ?? DEFAULT_CHECK_ROUNDS,
     workspace: project?.isGitRepo === false ? "repo_root" : "worktree",
   };
@@ -178,9 +193,13 @@ export function buildStartRequest(
     autonomy: resolved.autonomy,
     ...(resolved.planMode ? { planMode: true } : {}),
     // The server freezes the project's checks; without any it ignores these.
+    // Off where the server would turn it on by itself (an Assisted project): said outright, so
+    // switching it off in the draft holds.
     ...(resolved.untilChecksPass
       ? { untilChecksPass: true, checkRounds: resolved.checkRounds }
-      : {}),
+      : resolved.untilChecksPassByDefault
+        ? { untilChecksPass: false }
+        : {}),
     ...(resolved.provider ? { provider: resolved.provider.id } : {}),
     ...(resolved.model ? { model: resolved.model } : {}),
     ...(resolved.effort ? { effort: resolved.effort } : {}),

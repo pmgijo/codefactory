@@ -136,7 +136,9 @@ export function InboxEntry({ item, focused = false }: { item: InboxItem; focused
             // Changed setup commands come as a code block to read before allowing them, and the
             // gates on the default branch name gates and commands as code; other bodies keep
             // their line breaks (a changed automation's diff, a PM's change list).
-            (item.kind === "setup_change" || item.kind === "gate_guard" ? (
+            (item.kind === "setup_change" ||
+            item.kind === "gate_guard" ||
+            item.kind === "checks_stopped" ? (
               <div className="mt-2 text-[13px]">
                 <Markdown>{item.body}</Markdown>
               </div>
