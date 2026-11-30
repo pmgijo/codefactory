@@ -33,7 +33,9 @@ export async function startIntegrator(
   const what =
     task === "conflicts"
       ? `Merge conflicts with ${base}`
-      : "CI never started on its head and its author's session is gone";
+      : task === "part"
+        ? "Its builder's session is gone before the next part"
+        : "CI never started on its head and its author's session is gone";
   const agent = chooseAgent(ctx, project, builderWanted(item, loop.tuning), "integration");
   if ("waiting" in agent) {
     if (item.note !== agent.waiting) {

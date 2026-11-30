@@ -4,6 +4,7 @@ import {
   interviewHeld,
   isActiveSession,
   type Project,
+  planHeld,
   specHeld,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
@@ -14,6 +15,7 @@ import { advanceInterview } from "./interview-flow";
 import { awaitingStart, awaitingStartNote } from "./late-start";
 import { MERGED_AFTER } from "./merge";
 import { failItem } from "./outcomes";
+import { advancePlan } from "./parts";
 import { ANALYZE_NUDGE, BUILDER_NUDGE, REPRODUCE_NUDGE } from "./prompts";
 import { providerFailure, providerWide } from "./provider-failure";
 import { baseBranchOf } from "./rebase";
@@ -68,6 +70,10 @@ export async function advanceBuilding(
   const asked = await advanceInterview(ctx, project, loop, item, s);
   if (asked) return asked;
   item = ctx.store.item(item.id) ?? item;
+  // A planned feature's plan, or a part on its way to the builder (`parts.ts`).
+  const planned = await advancePlan(ctx, project, loop, item, s);
+  if (planned) return planned;
+  item = ctx.store.item(item.id) ?? item;
   // A spec waiting for a person, or their decision on its way to the builder (`spec-approval.ts`).
   const held = await advanceSpec(ctx, project, loop, item, s);
   if (held) return held;
@@ -91,7 +97,8 @@ export async function advanceBuilding(
   if (fixAt && Date.parse(s.updatedAt) <= Date.parse(fixAt) && s.status === "idle") return loop;
   const pr = builderOpenPr(ctx, project.id, s);
   // Opened while the spec is being revised: it waits for the approval (`spec-early-pr.ts`).
-  if (pr && (specHeld(item) || interviewHeld(item))) item = await holdEarlyPr(ctx, item, pr);
+  if (pr && (specHeld(item) || interviewHeld(item) || planHeld(item)))
+    item = await holdEarlyPr(ctx, item, pr);
   else if (pr) {
     const at = ctx.now().toISOString();
     ctx.store.updateItem(item.id, (i) => ({

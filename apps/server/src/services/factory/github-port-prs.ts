@@ -94,6 +94,42 @@ export async function mainSince(
   };
 }
 
+/** The lines of each file one commit changed against another, for a part's own size. */
+export interface CompareLines {
+  files: Array<{ path: string; previousPath?: string; lines: number }>;
+  /** Files the default branch changed since `base`, when a merge brought it in; else empty. */
+  fromDefault: string[];
+}
+
+/**
+ * What changed between two heads of a pull request (`<base>...<head>`), for a planned feature's
+ * part (§10.1 Parts): the lines per file, and, when the branch merged the default branch in
+ * since `base` (a merge commit among the commits), the files the default branch itself changed
+ * since `base`, so they can be left out of the part's count.
+ */
+export async function compareLines(
+  github: GithubService,
+  projectId: string,
+  base: string,
+  head: string,
+): Promise<CompareLines> {
+  const { owner, repo, defaultBranch } = github.githubRepo(projectId);
+  const compare = (basehead: string) =>
+    github.client.run(
+      async (o) => (await o.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead })).data,
+    );
+  const data = await compare(`${base}...${head}`);
+  const files = (data.files ?? []).map((f) => ({
+    path: f.filename,
+    ...(f.previous_filename ? { previousPath: f.previous_filename } : {}),
+    lines: f.additions + f.deletions,
+  }));
+  const merged = data.commits.some((c) => c.parents.length > 1);
+  if (!merged) return { files, fromDefault: [] };
+  const main = await compare(`${base}...${defaultBranch}`);
+  return { files, fromDefault: (main.files ?? []).map((f) => f.filename) };
+}
+
 /** Fingerprints kept per port (a commit's own change never changes, so they never go stale). */
 const DIFF_KEYS_KEPT = 64;
 
@@ -260,6 +296,27 @@ export async function updateBranch(
       pull_number: number,
       expected_head_sha: expectedHeadSha,
     }),
+  );
+  github.sync.soon(projectId);
+}
+
+/**
+ * Mark a draft pull request ready for review (GitHub's `markPullRequestReadyForReview`; REST has
+ * no call for it). Nothing happens when it isn't a draft.
+ */
+export async function markReady(
+  github: GithubService,
+  projectId: string,
+  number: number,
+): Promise<void> {
+  const { owner, repo } = github.githubRepo(projectId);
+  const { data } = await github.client.run((o) =>
+    o.rest.pulls.get({ owner, repo, pull_number: number }),
+  );
+  if (!data.draft) return;
+  await github.client.graphql(
+    "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }",
+    { id: data.node_id },
   );
   github.sync.soon(projectId);
 }

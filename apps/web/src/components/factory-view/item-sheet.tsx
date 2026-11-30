@@ -6,6 +6,7 @@ import { capText } from "@/components/factory/item-cost";
 import { CheckRow, CostValue, SessionLink } from "@/components/factory/item-parts";
 import { ItemGateRail } from "@/components/factory/item-trail";
 import { PR_STATE_LABEL, STAGE_LABEL } from "@/components/factory/meta";
+import { PartStrip } from "@/components/factory/part-strip";
 import {
   Sheet,
   SheetContent,
@@ -81,6 +82,7 @@ function Body({ projectId, card }: { projectId: string; card: ViewCard }) {
         <SectionLabel className="mb-1.5">Steps</SectionLabel>
         <ItemGateRail item={item} rail={data.rail} projectId={projectId} layout="column" />
       </section>
+      <PartStrip item={item} projectId={projectId} />
       <section className="space-y-2 rounded-xl border border-border bg-card p-3">
         <Fact label="Issue">
           {item.issue ? (

@@ -560,6 +560,27 @@ When the last part is approved and Accept has passed, the pull request is marked
 
 CI on the default branch is watched afterwards as for any merge. A regression reverts the whole feature in one automatic revert, and the feature goes back to its builder once, as reverted work does today.
 
+### 8.9 As built in phase 5
+
+Built 2026-12-01. §8.1 to §8.8 and §10 hold, with these details settled while building, and §8.7's "The plan was wrong" as reviewed and approved the same day (below).
+
+- **Two calls.** The analysis decides `plan` with the spec, the criteria and the interview; after Clarify the analyst submits the parts with `factory_submit_plan`. Criteria are numbered C1, C2, … by position. `validatePlan` also requires a proof for each criterion a part owns, and refuses proof of one it doesn't.
+- **Approval.** The spec's approval covers the plan: one decision, after the plan is submitted, with the parts and the spend cap (the per-item cap times the parts) on the page. A request for changes sends the analyst back to its analysis, and the plan is proposed again.
+- **One in flight.** Checked when Part 1 would start: a second plan waits at Plan with a note, holding no agent and no room.
+- **A part's review** goes through the reviewer's re-review path: at a part boundary the verdict is cleared, revise rounds restart, and the reviewer is asked about the part's commits since the previous part's approved head (`git log --no-merges <head>..HEAD`). Its first brief has a section on the part.
+- **What a part waits on.** Gates, diff rules, the review with its tests and security pass, the size allowance and merge conflicts. CI, test results, screenshots and protected paths read "Checked on the final head, after the last part" until Accept passes.
+- **Size.** Each part is held to the limit by itself: its change from the head it started at to the head it pushed, one GitHub compare per head (`compareLines`), kept per item and head, leaving out files the default branch brought in through an update. Over the limit, the size check fails as for any item. The pull request as a whole stays held to the limit times the parts built so far, as a backstop.
+- **A part with nothing pushed** (the PR's own change, `diffKey`, unchanged since the part started) goes back to its builder and is sent again, three times at most.
+- **A lost builder:** an integrator takes the pull request over with the current part (`IntegratorTask` `part`) and becomes the item's builder.
+- **Accept** is a tool of its own, `factory_submit_acceptance`, for the same reviewer; the verdict on every review (§9) is unchanged. The loop settles it: a fix part per round (at most two, then the item fails on its checks), a person's confirmation on the item page (`POST .../acceptance`, inbox kind `acceptance`, need `confirm_acceptance`) in an Automated Workflow, a high-priority inbox item in a dark factory. Accepted, the draft is marked ready through GitHub's `markPullRequestReadyForReview`.
+- **Drafts.** `create_pull_request` opens a planned feature's pull request as a draft until Accept passes, whatever the agent asks.
+- **Spot-checks.** A planned merge is set aside under the existing `large_change` reason.
+- **Stuck, not rebuilt.** After three requests to rebase, a feature with an approved part stops as stuck instead of being rebuilt.
+- **The rail.** The feature flow has Plan and Accept steps, Skipped for a feature built in one go or marked mechanical; Implement, Gates and Review name the part being built.
+- **Assisted and Manual.** A prompt rule for a session that starts from an issue: plan a feature too large for one go and build nothing until the user approves the plan in one `ask_user` question. No server-side plan there.
+- **The plan was wrong (§8.7).** A builder that finishes `blocked` on its part stops the resends: the feature waits as "Plan needs revising" (`FactoryPlan.blocked`, the `revise_plan` need, inbox kind `plan_revision`), holding no agent and no room. Only a blocked part or a request (a person's, `POST .../plan/revise`, or the Assistant's, `factory_revise_plan`) leads to a revision; a dark factory asks once per feature by itself, flagged, and a second blocked part waits for a person. The analyst gets a Revise plan step and resubmits only the parts not approved with `factory_submit_plan`; `validatePlanRevision` keeps the approved parts, requires the new ones with them to own every criterion with proof within 8 parts, and refuses changed criteria. New parts get fresh ids. The revision waits for approval like the first plan, and the first new part's review starts at the last approved head, covering what the blocked part pushed; nothing is reset. Its turn counts against the spend cap and waits while the loop is paused. At most two revisions (`FactoryPlan.revisions`); a further request or blocked part stops the feature for a person as stuck.
+- **Not built.** Per-part rows in the scorecard; Accept asked again after a person pushes to an accepted pull request (the reviewer's re-check of new commits still applies); a revision in the mock client.
+
 ## 9. Smaller changes to build and review
 
 - **Unmet criteria reach the builder.** The revise message (`fixPrompt`) carries the failed checks and the reviewer's summary but not which criteria were not met. `lateReviewPrompt` already lists them. The revise message should too.

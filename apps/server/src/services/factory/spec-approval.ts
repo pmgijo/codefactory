@@ -10,6 +10,7 @@ import {
 import { conflict, errorMessage, notFound } from "../errors";
 import { type FactoryContext, raiseInbox } from "./context";
 import { implementStep } from "./prompts";
+import { planText } from "./prompts-plan";
 import { specRevisionStep } from "./prompts-spec";
 import { isBusy } from "./sessions";
 import { claimSlot } from "./slots";
@@ -79,7 +80,9 @@ function specText(item: FactoryItem): string {
     inv?.details ?? "",
     "",
     "Acceptance criteria:",
-    ...item.acceptanceCriteria.map((c) => `- ${c}`),
+    ...item.acceptanceCriteria.map((c, i) => `- ${item.plan ? `C${i + 1}. ` : ""}${c}`),
+    // A planned feature's plan is approved with its spec (§10.1 Plan).
+    ...(item.plan ? ["", `Plan (${item.plan.parts.length} parts):`, planText(item.plan)] : []),
   ]
     .join("\n")
     .trim();

@@ -6,6 +6,7 @@ import {
   type GateTrailInput,
   gateTrail,
   pipelineStep,
+  planStanding,
 } from "@codefactory/contracts";
 import { useMemo } from "react";
 import { GateRail } from "@/components/gate-rail/gate-rail";
@@ -36,17 +37,18 @@ export function itemTrailInput(
     approvalPending: item.specApproval?.state === "pending",
     // Its interview's standing, or Skipped for a mechanical feature (§10.1 Clarify).
     clarify: clarifyStanding(item),
+    // Its Plan and Accept, or Skipped for a feature built in one go (§10.1 Plan).
+    plan: planStanding(item),
     mergeWaitsOnPerson: item.stage === "escalated" || prWaitsForYou,
     reverted: item.stage === "reverted",
     // A bug that wasn't reproduced, or a feature that isn't to be built, stopped at its first step.
-    prepared:
-      item.investigation?.outcome === "reproduced" || item.investigation?.outcome === "implement",
+    prepared: ["reproduced", "implement", "plan"].includes(item.investigation?.outcome ?? ""),
     pr: item.pr,
     builderSessionId: item.builderSessionId,
     reviewerSessionId: item.reviewerSessionId,
     activeSessionId:
       work?.activeSessionId ??
-      (step === "review" && item.reviewerSessionId
+      ((step === "review" || step === "accept") && item.reviewerSessionId
         ? item.reviewerSessionId
         : item.builderSessionId),
   };

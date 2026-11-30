@@ -68,7 +68,7 @@ export function spotCheckBucket(itemId: string): number {
  */
 export function spotCheckReason(
   item: Pick<FactoryItem, "id" | "source" | "trust" | "largeChange"> &
-    Partial<Pick<FactoryItem, "allowances" | "diffRules" | "interview">>,
+    Partial<Pick<FactoryItem, "allowances" | "diffRules" | "interview" | "plan">>,
   share: number,
   automatic: boolean,
 ): SpotCheckReason | null {
@@ -77,7 +77,8 @@ export function spotCheckReason(
   if (automatic && allowancesInUse(item).length > 0) return "allowance";
   if (share <= 0 || item.source === "revert") return null;
   if (item.trust === "admitted") return "untrusted_author";
-  if (item.largeChange !== null) return "large_change";
+  // A planned feature is a large change by definition (§10.1 Parts).
+  if (item.largeChange !== null || item.plan) return "large_change";
   // Built on an interview answer nobody confirmed (§10.1 Clarify): always set aside.
   if (assumptionsOf(item.interview).length > 0) return "assumption";
   if (automatic && spotCheckBucket(item.id) < share) return "sampled";

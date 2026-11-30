@@ -93,6 +93,48 @@ export async function startImplementation(
 }
 
 /**
+ * What to record on a planned part's message, with the model changed first where it should
+ * (§15.4): a planned part is implementation work, so it runs on the Mid tier; the plan itself
+ * (and Accept, through the reviewer) runs on Strong. Part 1 moves the builder from the Strong
+ * tier it planned on to Mid, where the provider can switch live and Mid is on its provider; later
+ * parts are already there. Null with no Mid tier set, or for a session that isn't a factory
+ * builder: the part is sent as it always was.
+ */
+export async function partTurnTier(
+  ctx: FactoryContext,
+  item: FactoryItem,
+  builder: Session,
+): Promise<TurnTier | null> {
+  if (!isFactorySession(builder)) return null;
+  const settings = tuningTiers(ctx.store.loopOrNew(item.projectId, ctx.now()).tuning);
+  const picked = stepModel("implement_feature", settings);
+  if (!picked.model) return null;
+  // Where the builder is now: already on Mid's model, or still on the tier it planned on. In a
+  // dark factory Part 1 is the plan's own answer, in the planning turn, so it is later parts
+  // that make the first switch.
+  const onMid = picked.model.provider === builder.provider && picked.model.model === builder.model;
+  const from = onMid ? picked.tier : STEP_TIER.analyze;
+  const plan = planSwitch({
+    from,
+    to: picked.tier,
+    target: picked.model,
+    session: builder,
+    live: ctx.sessions.canSwitchModel(builder.provider),
+    escalating: false,
+  });
+  const before = contextOf(ctx, builder.id);
+  if (plan.change) {
+    try {
+      await ctx.sessions.setModel(builder.id, plan.model);
+    } catch (error) {
+      ctx.log?.(`factory: switching ${builder.id} for a part: ${errorMessage(error)}`);
+      return null;
+    }
+  }
+  return switchRecord("implement_feature", plan, from, before);
+}
+
+/**
  * The one escalation at the round cap (§15.4 rule 1): the builder runs once more on the tier
  * above the one its implementation is on, then the item stops as before. Returns what the extra
  * round's message records, with the model already changed where the provider can; null when

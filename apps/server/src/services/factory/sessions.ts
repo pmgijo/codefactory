@@ -309,8 +309,12 @@ export class FactorySessions {
   }
 
   /** Send a follow-up to a session (queued behind a running turn). */
-  async message(sessionId: string, text: string): Promise<void> {
-    await this.deps.sessions.send(sessionId, { input: brief(text), whenBusy: "queue" }, "factory");
+  async message(sessionId: string, text: string, tier?: TurnTier): Promise<void> {
+    await this.deps.sessions.send(
+      sessionId,
+      { input: brief(text, tier), whenBusy: "queue" },
+      "factory",
+    );
   }
 
   /**
