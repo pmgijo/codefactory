@@ -122,6 +122,16 @@ In the dialog, pick the reviewer's provider, model and effort (it starts on anot
 
 The review's header shows **Review of …** with a link back, and **Details** shows where it came from. Reviews aren't listed under **Compare with** in the Diff panel, since they have no code of their own. Review is available once the session has done some work, and while no turn is running and nothing waits on you. It's disabled in a project whose folder isn't a git repository. A review session can't itself be reviewed, and a session gets one review at a time. Archive the review when you're done; the session's worktree stays.
 
+### Reviews that start by themselves
+
+In an Assisted project, when a session you start opens a pull request, CodeFactory has another agent review it, with no click from you. Gates come first: if the project has pull request gates (checks with `"stage": "pr"`), they run on the pull request's head and the review starts once they have passed, or once you have allowed what the diff rules found. When something fails, the failure goes back to the session and the review waits for the head that passes. When the session's **Checks** switch is off, the review starts at once.
+
+- **It starts on another provider** that is signed in and can run read-only, else on the session's own, as the dialog's default does.
+- **One review per pull request.** If the head moves while it runs, that review is marked stale and a new one starts on the new head. Once a review has finished, later heads aren't reviewed again by themselves; use **Review with another agent** for those.
+- **The session waits** while it runs. The session view says **Review running: your message is queued** and offers **Cancel review**, which stops it and sends what you queued at once.
+- **Its cost** shows beside the session's own, as **+ review ≈ $0.40**. A review is a session of its own, so it is never added into the session's figure.
+- **Switch it off** per project under **Settings > General > Reviews of pull requests**. Manual projects start with it off. Sessions the factory started are reviewed by the factory, and Read-only sessions aren't reviewed.
+
 ## Share a session
 
 Want to show how an agent solved something in an issue, a pull request or a write-up, or keep a record outside CodeFactory? Open the session's **⋯** menu (in the thread header, or on its row in the project switcher) and choose **Copy as Markdown** to put the whole transcript on the clipboard, or **Download as Markdown** to save it as `<title>-<date>.md`. It works for every session, including the project manager, the orchestrator, archived sessions and one that's still working (you get what it has done so far).

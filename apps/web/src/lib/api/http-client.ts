@@ -1,5 +1,6 @@
 import {
   ArchivedSessionsPage,
+  CancelReviewResponse,
   ClaudeSdkStatus,
   CompactSessionResponse,
   CreateProjectResponse,
@@ -154,6 +155,8 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
       post(`/sessions/${enc(id)}/handoff`, req, (v) => HandoffSessionResponse.parse(v)),
     reviewSession: (id, req) =>
       post(`/sessions/${enc(id)}/review`, req, (v) => ReviewSessionResponse.parse(v)),
+    cancelReview: (id) =>
+      post(`/sessions/${enc(id)}/review/cancel`, {}, (v) => CancelReviewResponse.parse(v)),
     exportSession: (id) =>
       get(`/sessions/${enc(id)}/export`, (v) => SessionTranscriptExport.parse(v)),
     queue: httpQueueApi(http),

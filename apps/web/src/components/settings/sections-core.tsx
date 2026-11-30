@@ -18,6 +18,7 @@ import { GatewaySettings } from "./gateway";
 import { ModelVisibilitySettings } from "./model-visibility";
 import { ProviderHistorySettings } from "./provider-history";
 import { useRecheckOnReturn } from "./recheck-on-return";
+import { SessionReviewSettings } from "./session-review-settings";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { TokenSaverSettingsSection } from "./token-saver";
 import { UpdateModeSetting } from "./update-mode";
@@ -89,6 +90,7 @@ export function GeneralSettings() {
       </SettingsSection>
       <TokenSaverSettingsSection />
       <AgentEnvironmentSettings />
+      <SessionReviewSettings />
       <SettingsSection title="Background work">
         <SettingRow
           label="Automations"

@@ -83,6 +83,24 @@ export function useProjectActions() {
           return false;
         }
       },
+      /** Whether CodeFactory reviews sessions' pull requests by itself in this project (§9). */
+      setSessionReview: async (project: Project, sessionReview: boolean) => {
+        const set = (value: boolean | undefined) =>
+          setProjects((list) =>
+            list.map((p) => (p.id === project.id ? { ...p, sessionReview: value } : p)),
+          );
+        set(sessionReview);
+        try {
+          await client.updateProject(project.id, { sessionReview });
+          return true;
+        } catch (error) {
+          set(project.sessionReview);
+          toast.error(`Couldn't change ${project.name}'s pull request reviews`, {
+            description: message(error),
+          });
+          return false;
+        }
+      },
       setAgentCiEnv: async (project: Project, agentCiEnv: boolean) => {
         const set = (value: boolean) =>
           setProjects((list) =>
