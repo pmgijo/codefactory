@@ -232,8 +232,10 @@ export function reviewerToStart(ctx: FactoryContext, item: FactoryItem): boolean
 
 /**
  * Before a reviewer starts in a worktree where a reviewer's environment couldn't verify the
- * change twice (`RESET_DUE`): reset it in place. A review resumed for any other reason shares the
- * worktree as it is, so a builder's unpushed work is never moved for it. The runner takes a
+ * change twice (`RESET_DUE`): reset it in place. Before one that must see the pull request's
+ * head as it is (`CLEAN_REVIEW`, which stays on the item once set): reset it only when it isn't
+ * at that head or has uncommitted changes. Either way uncommitted work in the worktree is moved
+ * aside, after a checkpoint. Any other review shares the worktree as it is. The runner takes a
  * checkpoint first, sets tracked files to the pull request's head and removes
  * untracked files; ignored files stay. Null when the review may start. When the runner refuses
  * the reset or it fails, the item stops for a person: no fresh worktree is made instead.
