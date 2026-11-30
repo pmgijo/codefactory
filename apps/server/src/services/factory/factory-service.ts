@@ -833,8 +833,9 @@ export class FactoryService {
   }
 
   /**
-   * Where a builder's failing gates stand on the default branch (the checks loop asks,
-   * `guard-state.ts`); null for a session the factory doesn't guard.
+   * Where a session's failing gates stand on the default branch (the checks loop asks,
+   * `guard-state.ts`): a builder's, or those of a session a person started. Null where the
+   * guard doesn't reach.
    */
   gateBaseline(session: Session, failing: ProjectCheck[]): Promise<GateBaseline | null> {
     return builderBaseline(this.ctx, session, failing);

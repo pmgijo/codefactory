@@ -3,16 +3,17 @@ import {
   type FactoryItem,
   type FactoryLoop,
   GUARD_BREAKER_STOPS,
-  gateName,
   type Project,
   type ProjectCheck,
   type Session,
   turnGates,
 } from "@codefactory/contracts";
 import { readProjectConfig } from "../projects/project-config";
+import { isRemoteRunner } from "../runner-port";
 import type { GateBaseline } from "../sessions/gate-runs";
 import { type FactoryContext, raiseInbox } from "./context";
 import type { GuardUnavailable } from "./gate-guard";
+import { gateRedText, guardDownText } from "./guard-wording";
 import { failItem } from "./outcomes";
 import { isFactorySession } from "./starter";
 import { cappedReason } from "./turn-gates";
@@ -60,10 +61,8 @@ function raiseGuardDown(
     id,
     kind: "gate_guard",
     notify: "failure",
-    priority: "high",
     projectId: project.id,
-    title: `Gates can't be checked on the default branch (${project.name})`,
-    body: `CodeFactory couldn't check ${project.name}'s gates on the default branch: ${why.detail}. Until it can, a gate that already fails there is sent to builders as if it were theirs. After ${GUARD_BREAKER_STOPS} builds in a row stop on their gates this way, no new build starts. Fix the cause, or dismiss this to let builds start again.`,
+    ...guardDownText(project, why.detail),
   });
 }
 
@@ -74,30 +73,49 @@ function raiseGateRed(
   red: ProjectCheck[],
   head: string | null,
 ): void {
-  const one = red.length === 1;
-  const names = red.map((g) => `\`${gateName(g)}\``).join(", ");
   raiseInbox(ctx, {
     id: gateRedInboxId(project.id),
     kind: "gate_guard",
     notify: "failure",
     projectId: project.id,
-    title: `${one ? "A gate fails" : "Gates fail"} on the default branch (${project.name})`,
-    body: `${names} ${one ? "fails" : "fail"} on the default branch itself (${head?.slice(0, 7) ?? "its head"}), so ${one ? "it isn't" : "they aren't"} sent to builders and ${one ? "fails" : "fail"} no work. Fix ${one ? "it" : "them"} there; this closes once ${one ? "it passes" : "they pass"}.`,
+    ...gateRedText(project, red, head),
   });
 }
 
 /**
  * The baseline of a factory builder's failing gates (the checks loop's `baseline`): which fail on
- * the default branch too, and whether that could be read. Null for any other session.
+ * the default branch too, and whether that could be read. Null for a factory session that
+ * builds no item; a session outside the factory is read by `sessionBaseline`.
  */
 export async function builderBaseline(
   ctx: FactoryContext,
   session: Session,
   failing: ProjectCheck[],
 ): Promise<GateBaseline | null> {
-  if (!session.projectId || !isFactorySession(session) || !ctx.guard) return null;
+  if (!session.projectId || !ctx.guard) return null;
+  if (!isFactorySession(session)) return sessionBaseline(ctx, session, failing);
   if (!ctx.store.itemForSession(session.projectId, session.id)) return null;
   return gatesOnBase(ctx, ctx.projects.get(session.projectId), failing);
+}
+
+/**
+ * The baseline of a failing gate of a session outside the factory (one a person, the Assistant
+ * or an automation started): the same guard, so a gate red on the default branch isn't sent
+ * back to the session and doesn't run it to its round cap. Null, which leaves every failure
+ * the session's own as before, where the guard doesn't reach: a project that isn't on GitHub
+ * (the guard reads the default branch's head there), one whose sessions run in Docker, and a
+ * session on any runner but the home runner, which has its own disk.
+ */
+async function sessionBaseline(
+  ctx: FactoryContext,
+  session: Session,
+  failing: ProjectCheck[],
+): Promise<GateBaseline | null> {
+  if (!session.projectId || session.role !== "agent") return null;
+  const project = ctx.projects.get(session.projectId);
+  if (project.kind !== "github" || project.execution?.backend === "docker") return null;
+  if (isRemoteRunner(ctx.runnerOf(session.id))) return null;
+  return gatesOnBase(ctx, project, failing);
 }
 
 /**

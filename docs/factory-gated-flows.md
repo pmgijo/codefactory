@@ -817,7 +817,7 @@ So Assisted already has the pieces; what it lacks is anything that holds a sessi
 | `pr` gates and diff rules | Run on the head of the session's pull request, recorded per head as in the factory |
 | A diff-rule finding | Sent back to the session as a revise message; you can allow it, as only a person can in the factory |
 | Merge checks | Shown on the pull request in CodeFactory. CodeFactory's own merge action refuses while a gate is red, unless you allow it; that allowance is recorded |
-| A gate red on the default branch | Never sent to a session, as in the factory |
+| A gate red on the default branch | Never sent to a session, as in the factory: the checks loop asks the same guard (built in 2c). Not covered: a project that isn't on GitHub, one whose sessions run in Docker, and a session on another runner; there every failure is the session's own |
 
 A person can still merge on GitHub while gates are red. Publishing the gates as a GitHub status check, so branch protection can require them, is an open point (§14).
 
