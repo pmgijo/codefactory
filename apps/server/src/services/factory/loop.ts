@@ -6,7 +6,7 @@ import {
   type Project,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
-import { settleAcceptInbox } from "./accept";
+import { settleAcceptInbox } from "./accept-decision";
 import { builderWanted, chooseAgent } from "./agent-choice";
 import { archiveFinished, sweepFailedSessions } from "./cleanup";
 import { closedIssueOf, settleClosedIssues } from "./closed-issues";
