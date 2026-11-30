@@ -18,6 +18,7 @@ import type { ProjectService } from "../../src/services/projects/project-service
 import type { RunnerPort } from "../../src/services/runner-port";
 import { AutoRetry } from "../../src/services/sessions/auto-retry";
 import { ChecksLoop } from "../../src/services/sessions/checks-loop";
+import type { BaselineReader } from "../../src/services/sessions/gate-runs";
 import { Outbox } from "../../src/services/sessions/outbox";
 import {
   SessionService,
@@ -124,6 +125,8 @@ export function createChecksEnv(
     runsAfterTurn?: (session: Session) => boolean;
     /** Give the loop the inbox, as the server does: a stop with checks failing raises an item. */
     reportStops?: boolean;
+    /** Where a session's failing gates stand on the default branch, as the server's guard says. */
+    baseline?: BaselineReader;
   } = {},
 ): ChecksEnv {
   const env = createGithubEnv();
@@ -232,6 +235,7 @@ export function createChecksEnv(
     hasPendingMessage: (id) => sessions.hasOutbox(id) || sessions.isDelivering(id),
     ...(opts.runsAfterTurn ? { runsAfterTurn: opts.runsAfterTurn } : {}),
     ...(opts.reportStops ? { inbox: env.inbox } : {}),
+    ...(opts.baseline ? { baseline: opts.baseline } : {}),
   });
   sessions.setCheckRuns(loop);
   const autoRetry = new AutoRetry({

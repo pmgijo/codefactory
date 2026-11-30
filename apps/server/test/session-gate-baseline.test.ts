@@ -1,0 +1,202 @@
+import type { Project, ProjectCheck, StartSessionRequest } from "@codefactory/contracts";
+import { afterEach, describe, expect, it } from "vitest";
+import { gateRedInboxId, guardDownInboxId } from "../src/services/factory/guard-state";
+import type { RunnerPort } from "../src/services/runner-port";
+import { checksStoppedInboxId } from "../src/services/sessions/checks-stopped";
+import { CHECKS, type ChecksEnv, createChecksEnv, fail, until, user } from "./support/checks-env";
+import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { factorySteps } from "./support/factory-steps";
+
+/**
+ * The default-branch guard for sessions outside the factory (§10.1): a session a person started
+ * asks the same guard when one of its gates fails, so a gate red on the default branch isn't
+ * its failure. Where the guard doesn't reach, nothing is read and every failure stays its own.
+ */
+
+let env: FactoryEnv;
+afterEach(() => env?.close());
+const { enable } = factorySteps(() => env);
+
+const LINT: ProjectCheck = { command: "pnpm lint", name: "Lint" };
+
+/** The guard's commands the runner was sent. */
+let guardCalls: string[] = [];
+
+/** The guard's worktree: ready, and `exit` is how the gate ends there. */
+function guardWorks(exit: number) {
+  guardCalls = [];
+  env.runnerAnswers["workspace.guard"] = () => {
+    guardCalls.push("workspace.guard");
+    return { cwd: `${env.dir}/wt/app/guard`, head: env.gh.main.sha, created: false };
+  };
+  env.runnerAnswers["check.run"] = () => {
+    guardCalls.push("check.run");
+    return {
+      exitCode: exit,
+      timedOut: false,
+      cancelled: false,
+      durationMs: 5,
+      output: "",
+      truncated: false,
+    };
+  };
+}
+/** The guard can't prepare its worktree: its setup fails. */
+function guardFails() {
+  guardCalls = [];
+  env.runnerAnswers["workspace.guard"] = () => ({
+    cwd: `${env.dir}/wt/app/guard`,
+    head: env.gh.main.sha,
+    created: true,
+    setup: [{ command: "pnpm install", exitCode: 1, ok: false, outputTail: "ENOSPC" }],
+  });
+}
+
+/** A session a person started in the project (Assisted unless the test changed the mode). */
+async function personSession() {
+  const started = await env.sessions.start({
+    projectId: env.project.id,
+    role: "agent",
+    provider: "claude",
+    startedBy: { kind: "user" },
+    workspace: { mode: "worktree" },
+  } as StartSessionRequest);
+  if (started.status !== "started") throw new Error(started.status);
+  return env.repo.get(started.sessionId);
+}
+const baseline = async () => env.factory.gateBaseline(await personSession(), [LINT]);
+const inbox = (id: string) => env.inbox.find(id);
+
+describe("a failing gate of a session a person started", () => {
+  it("isn't the session's when it fails on the default branch too", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    const red = inbox(gateRedInboxId(env.project.id));
+    expect(red).toMatchObject({ status: "open", kind: "gate_guard", priority: "normal" });
+    // Worded for sessions: this project has no builders.
+    expect(red?.body).toContain("`Lint` fails on the default branch itself");
+    expect(red?.body).toContain("isn't sent back to a session");
+    expect(red?.body).not.toMatch(/builder/);
+    // Read once per head: a second session's failure asks the runner nothing more.
+    const asked = guardCalls.length;
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(guardCalls).toHaveLength(asked);
+  });
+
+  it("is the session's own when it passes on the default branch", async () => {
+    env = createFactoryEnv();
+    guardWorks(0);
+    expect(await baseline()).toEqual({ onBase: [], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))).toBeUndefined();
+    expect(inbox(guardDownInboxId(env.project.id))).toBeUndefined();
+  });
+
+  it("stays the session's own when the guard can't run, said once at normal priority", async () => {
+    env = createFactoryEnv();
+    guardFails();
+    expect(await baseline()).toEqual({ onBase: [], unguarded: true });
+    const down = inbox(guardDownInboxId(env.project.id));
+    expect(down).toMatchObject({ status: "open", kind: "gate_guard", priority: "normal" });
+    expect(down?.body).toContain("setup failed there (`pnpm install`)");
+    expect(down?.body).toContain("Nothing is held up by this");
+    expect(down?.body).not.toMatch(/build/);
+    await baseline();
+    expect(inbox(guardDownInboxId(env.project.id))?.updatedAt).toBe(down?.updatedAt);
+  });
+
+  it("keeps the factory's wording and priority in a factory mode", async () => {
+    env = createFactoryEnv();
+    await enable();
+    guardFails();
+    expect(await baseline()).toEqual({ onBase: [], unguarded: true });
+    const down = inbox(guardDownInboxId(env.project.id));
+    expect(down).toMatchObject({ priority: "high" });
+    expect(down?.body).toContain("no new build starts");
+  });
+});
+
+describe("the checks loop of a session, told a gate fails on the default branch too", () => {
+  let c: ChecksEnv;
+  afterEach(async () => {
+    await c?.close();
+  });
+  const stopped = (id: string) => c.env.inbox.find(checksStoppedInboxId(id));
+
+  it("sends the agent nothing and uses no round when that is the only failure", async () => {
+    c = createChecksEnv({
+      reportStops: true,
+      baseline: async () => ({ onBase: ["pnpm test"], unguarded: false }),
+    });
+    c.script.set("pnpm test", [fail("main is broken")]);
+    const id = c.newSession(CHECKS);
+    const first = c.turn(id, user("Add the feature"));
+    await until(c.ended(id, first));
+    const card = c.card(id, first);
+    expect(card?.data.outcome).toBe("passed");
+    expect(card?.item.message).toBe(
+      "Nothing of this session's failed; 1 of 2 checks fails on the default branch too",
+    );
+    // No round was spent on it, so the session never reaches its cap this way.
+    expect(c.sends()).toEqual([]);
+    expect(c.env.repo.get(id).checks).toMatchObject({ lastRun: { failing: [] } });
+    expect(c.env.repo.get(id).checks?.capReached).toBeUndefined();
+    expect(stopped(id)).toBeUndefined();
+  });
+
+  it("sends back only the session's own failure, and names the other apart at the cap", async () => {
+    c = createChecksEnv({
+      reportStops: true,
+      baseline: async () => ({ onBase: ["pnpm test"], unguarded: false }),
+    });
+    c.script.set("pnpm test", [fail("main is broken")]);
+    c.script.set("pnpm typecheck", [fail("TS2322 in src/a.ts")]);
+    const id = c.newSession({ ...CHECKS, maxRounds: 1 });
+    c.turn(id, user("Add the feature"));
+    await until(() => c.env.repo.get(id).checks?.capReached === true);
+    const sent = c.sends()[0]?.text ?? "";
+    expect(sent).toContain("`pnpm typecheck` failed (exit 1)");
+    expect(sent).toContain("Leave `pnpm test` alone: it fails on the default branch too");
+    const item = stopped(id);
+    expect(item?.title).toMatch(/^1 check still fails: /);
+    expect(item?.body).toContain(
+      "Also failing, on the default branch too (not this session's): `pnpm test`.",
+    );
+  });
+});
+
+describe("where the guard doesn't reach", () => {
+  it.each([
+    ["a project whose sessions run in Docker", { execution: { backend: "docker" } }],
+    ["a project that isn't on GitHub", { kind: "local" }],
+  ] as const)("reads nothing for %s", async (_what, patch) => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    env.updateProject(patch as unknown as Partial<Project>);
+    expect(await baseline()).toBeNull();
+    expect(guardCalls).toEqual([]);
+    expect(inbox(gateRedInboxId(env.project.id))).toBeUndefined();
+    expect(inbox(guardDownInboxId(env.project.id))).toBeUndefined();
+  });
+
+  it("reads nothing for a session on a runner other than the home runner", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    const session = await personSession();
+    const home = env.factory.ctx.runnerOf;
+    env.factory.ctx.runnerOf = (id) =>
+      id === session.id
+        ? ({ ...home(id), remote: () => ({ backend: "docker" }) } as RunnerPort)
+        : home(id);
+    expect(await env.factory.gateBaseline(session, [LINT])).toBeNull();
+    expect(guardCalls).toEqual([]);
+  });
+
+  it("reads nothing for a session that isn't an agent's", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    const session = { ...(await personSession()), role: "pm" as const };
+    expect(await env.factory.gateBaseline(session, [LINT])).toBeNull();
+    expect(guardCalls).toEqual([]);
+  });
+});
