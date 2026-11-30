@@ -17,6 +17,9 @@ import {
 
 const ts = "2026-11-07T10:00:00.000Z";
 
+const roundTrip = <T>(schema: { parse: (v: unknown) => T }, value: unknown): T =>
+  schema.parse(JSON.parse(JSON.stringify(schema.parse(value))));
+
 const issue: GithubIssue = {
   projectId: "p1",
   number: 3,
@@ -210,14 +213,31 @@ describe("github contracts", () => {
     expect(parseGithubPrId("p:0")).toBeNull();
   });
 
-  it("takes a merge allowance with a reason, and refuses an empty one", () => {
-    const allowed = MergePrRequest.parse({ allowRedGates: { reason: "  Fixed next  " } });
-    expect(allowed.allowRedGates).toEqual({ reason: "Fixed next" });
-    expect(MergePrRequest.safeParse({ allowRedGates: { reason: "  " } }).success).toBe(false);
-    expect(MergePrRequest.safeParse({ allowRedGates: {} }).success).toBe(false);
-    expect(MergePrRequest.safeParse({ allowRedGates: { reason: "x".repeat(501) } }).success).toBe(
-      false,
-    );
+  it("takes a merge allowance with a reason and the head it covers, and refuses the rest", () => {
+    const allowed = MergePrRequest.parse({
+      sha: "abc1234",
+      allowRedGates: { reason: "  Fixed next  " },
+    });
+    expect(roundTrip(MergePrRequest, allowed)).toEqual({
+      method: "squash",
+      sha: "abc1234",
+      allowRedGates: { reason: "Fixed next" },
+    });
+    const bad = (req: unknown) => MergePrRequest.safeParse(req).success;
+    expect(bad({ sha: "abc1234", allowRedGates: { reason: "  " } })).toBe(false);
+    expect(bad({ sha: "abc1234", allowRedGates: {} })).toBe(false);
+    expect(bad({ sha: "abc1234", allowRedGates: { reason: "x".repeat(501) } })).toBe(false);
+  });
+
+  it("refuses an allowance that names no head", () => {
+    const noSha = MergePrRequest.safeParse({ allowRedGates: { reason: "Fixed next" } });
+    expect(noSha.success).toBe(false);
+    expect(noSha.error?.issues[0]).toMatchObject({ path: ["sha"] });
+    // An empty sha names nothing either; a merge with no allowance needs no sha.
+    expect(
+      MergePrRequest.safeParse({ sha: "", allowRedGates: { reason: "Fixed next" } }).success,
+    ).toBe(false);
+    expect(MergePrRequest.safeParse({ method: "squash" }).success).toBe(true);
   });
 
   it("applies request defaults", () => {
