@@ -16,7 +16,7 @@ import { RowMenu, RowMenuButton, useRowMenu } from "./row-menu";
 
 const order: Record<string, number> = { waiting: 0, running: 1, starting: 1, failed: 2, queued: 3 };
 
-function sortSessions(list: Session[]): Session[] {
+export function sortSessions(list: Session[]): Session[] {
   return [...list].sort(
     (a, b) =>
       (order[a.status] ?? 4) - (order[b.status] ?? 4) ||

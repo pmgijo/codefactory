@@ -13,7 +13,8 @@ import type {
 import { applyDomainEvent } from "@/lib/snapshot-reducer";
 import { applyAgentEvent, type TranscriptState } from "@/lib/transcript/reducer";
 import { mockArchivedCounts } from "./archived";
-import { conflicts, inboxItems, sessions } from "./fixtures/sessions";
+import { mockProjectCount, withProjectCount } from "./fixtures/extra-projects";
+import { conflicts, sessions as fixtureSessions, inboxItems } from "./fixtures/sessions";
 import { checkoutTranscript } from "./fixtures/transcript-checkout";
 import { a11yTranscript, orchestratorTranscript, searchTranscript } from "./fixtures/transcripts-a";
 import {
@@ -24,7 +25,14 @@ import {
   pmStorefrontTranscript,
   webhooksTranscript,
 } from "./fixtures/transcripts-b";
-import { automations, projects, runner, runners, scheduled, settings } from "./fixtures/world";
+import {
+  automations,
+  projects as fixtureProjects,
+  runner,
+  runners,
+  scheduled,
+  settings,
+} from "./fixtures/world";
 
 type Listener = (msg: ServerToClientMessage) => void;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -49,6 +57,11 @@ export class MockWorld {
   private listeners = new Set<Listener>();
 
   constructor() {
+    const count = mockProjectCount();
+    const { projects, sessions } =
+      count === null
+        ? { projects: fixtureProjects, sessions: fixtureSessions }
+        : withProjectCount(count, fixtureProjects, fixtureSessions);
     this.snapshot = {
       seq: this.seq,
       serverVersion: "0.1.0",
