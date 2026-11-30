@@ -127,12 +127,21 @@ export class GateGuard {
    */
   private async readLocal(project: Project, gates: readonly ProjectCheck[]): Promise<GuardRead> {
     const result: GuardRead = { head: null, gates: new Map(), unavailable: null };
+    // One fetch per read: the first prepare fetches, the later ones read the head it left. A
+    // large repository is fetched once, not once per gate. If the first prepare didn't get as
+    // far as a head (it failed), the next one fetches instead.
+    let fetched = false;
     for (const gate of gates) {
-      const taken = await this.useWorktree(project, gate, (head) =>
-        this.reads.has(readKey(project.id, head, gate))
-          ? this.known.get(readKey(project.id, head, gate))
-          : undefined,
+      const taken = await this.useWorktree(
+        project,
+        gate,
+        (head) =>
+          this.reads.has(readKey(project.id, head, gate))
+            ? this.known.get(readKey(project.id, head, gate))
+            : undefined,
+        !fetched,
       );
+      if (!("unavailable" in taken)) fetched = true;
       if ("unavailable" in taken) {
         result.unavailable ??= taken.unavailable;
         continue;
@@ -264,9 +273,10 @@ export class GateGuard {
     project: Project,
     gate: ProjectCheck,
     known?: (head: string) => GateOnBase | undefined,
+    fetch = true,
   ): Promise<WorktreeReading> {
     const before = this.worktree.get(project.id) ?? Promise.resolve();
-    const run = before.then(() => this.runInWorktree(project, gate, known));
+    const run = before.then(() => this.runInWorktree(project, gate, known, fetch));
     // The chain never breaks on a failed use.
     this.worktree.set(
       project.id,
@@ -280,6 +290,7 @@ export class GateGuard {
     project: Project,
     gate: ProjectCheck,
     known?: (head: string) => GateOnBase | undefined,
+    fetch = true,
   ): Promise<WorktreeReading> {
     const branch = project.kind === "github" ? project.github.defaultBranch : project.defaultBranch;
     try {
@@ -290,6 +301,8 @@ export class GateGuard {
           projectSlug: project.slug,
           branch: branch ?? "main",
           seenSetups: this.deps.seenSetups(project),
+          // Only a later gate of the same read leaves it out; every other prepare fetches.
+          ...(fetch ? {} : { fetch: false }),
         },
         GUARD_PREPARE_MS,
       );

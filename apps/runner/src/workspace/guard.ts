@@ -46,10 +46,15 @@ export function guardPath(home: string, projectSlug: string): string {
 }
 
 /** The default branch's head: the fetched `origin/<branch>` when there is one, else the local one. */
-async function branchHead(repo: string, branch: string): Promise<string> {
+async function branchHead(repo: string, branch: string, fetch: boolean): Promise<string> {
   if (await gitOk(repo, ["remote", "get-url", "origin"])) {
-    // A failed fetch (offline) reads the head as last fetched.
-    await git(repo, ["fetch", "--prune", "origin"], { timeoutMs: 120_000 }).catch(() => undefined);
+    // A failed fetch (offline) reads the head as last fetched. `fetch: false` reads it as the
+    // last fetch left it: a later gate of the same read, whose first one just fetched.
+    if (fetch) {
+      await git(repo, ["fetch", "--prune", "origin"], { timeoutMs: 120_000 }).catch(
+        () => undefined,
+      );
+    }
     const remote = `refs/remotes/origin/${branch}`;
     if (await gitOk(repo, ["rev-parse", "--verify", "--quiet", remote])) {
       return gitText(repo, ["rev-parse", remote]);
@@ -125,7 +130,7 @@ export async function prepareGuard(
   if (checks.runningIn(path)) {
     throw new CommandError("check_running", "A check is running in the guard's worktree");
   }
-  const head = await branchHead(repo, cmd.branch);
+  const head = await branchHead(repo, cmd.branch, cmd.fetch !== false);
   const info = await worktreeState(repo, path);
   let created = false;
   if (info.state === "registered") {

@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type {
   CheckRunData,
   Project,
@@ -35,6 +37,14 @@ afterEach(() => env?.close());
 const { enable } = factorySteps(() => env);
 
 const LINT: ProjectCheck = { command: "pnpm lint", name: "Lint" };
+const TEST: ProjectCheck = { command: "pnpm test", name: "Test" };
+
+/** What the project's own `.codefactory/project.json` says its checks are (read afresh). */
+function projectChecks(...checks: ProjectCheck[]) {
+  const dir = join(env.project.path, ".codefactory");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "project.json"), JSON.stringify({ checks }));
+}
 
 /** The guard's commands the runner was sent. */
 let guardCalls: string[] = [];
@@ -112,6 +122,7 @@ describe("a failing gate of a session a person started", () => {
 
   it("closes its inbox item once a later reading, on a newer head, finds the gate green", async () => {
     env = createFactoryEnv();
+    projectChecks(LINT);
     guardWorks(1);
     expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
     expect(inbox(gateRedInboxId(env.project.id))?.status).toBe("open");
@@ -236,6 +247,7 @@ describe("the default-branch item outside the factory modes", () => {
       defaultBranch: "main",
       branches: [],
     });
+    projectChecks(LINT);
     guardWorks(1);
     const session = await gatedSession();
     expect(await env.factory.gateBaseline(session, [LINT])).toMatchObject({
@@ -244,7 +256,7 @@ describe("the default-branch item outside the factory modes", () => {
     expect(redItem()?.status).toBe("open");
     // The body no longer tells a person to close it by hand.
     expect(redItem()?.body).toContain("closes once it passes");
-    // The project's turn gates are what is asked again; the test project has `pnpm lint`.
+    // The gates the item names are what is asked again, from the project's checks.
     env.gh.main.sha = "fixed-head";
     guardWorks(0);
     await env.factory.recheckGateRed(session);
@@ -278,6 +290,7 @@ describe("the default-branch item outside the factory modes", () => {
 
   it("does nothing while the item is closed, dismissed or the branch is still red", async () => {
     env = createFactoryEnv();
+    projectChecks(LINT);
     guardWorks(1);
     const session = await gatedSession();
     // No item: nothing is read.
@@ -297,8 +310,9 @@ describe("the default-branch item outside the factory modes", () => {
     expect(redItem()?.status).toBe("dismissed");
   });
 
-  it("is left to the factory's own tick in a factory mode", async () => {
+  it("is read in a factory mode too: nothing re-reads the branch on a timer there either", async () => {
     env = createFactoryEnv();
+    projectChecks(LINT);
     guardWorks(1);
     const session = await gatedSession();
     await env.factory.gateBaseline(session, [LINT]);
@@ -306,8 +320,133 @@ describe("the default-branch item outside the factory modes", () => {
     env.gh.main.sha = "fixed-head";
     guardWorks(0);
     await env.factory.recheckGateRed(session);
-    expect(guardCalls).toEqual([]);
+    expect(redItem()?.status).toBe("resolved");
+  });
+});
+
+describe("the item closes only when the gates it names pass", () => {
+  const redItem = () => inbox(gateRedInboxId(env.project.id));
+  /** A gate that fails on the default branch only for the commands in `red`. */
+  function branch(sha: string, red: string[]) {
+    guardCalls = [];
+    env.gh.main.sha = sha;
+    env.runnerAnswers["workspace.guard"] = () => ({
+      cwd: `${env.dir}/wt/app/guard`,
+      head: env.gh.main.sha,
+      created: false,
+    });
+    env.runnerAnswers["check.run"] = (command) => {
+      const ran = (command as { command?: string }).command ?? "?";
+      guardCalls.push(ran);
+      const fails = red.includes(ran);
+      return {
+        exitCode: fails ? 1 : 0,
+        timedOut: false,
+        cancelled: false,
+        durationMs: 5,
+        output: "",
+        truncated: false,
+      };
+    };
+  }
+  /** A session that runs only `gates` (its own turn gates). */
+  async function sessionRunning(...gates: ProjectCheck[]) {
+    const session = await personSession();
+    env.repo.update(session.id, (s) => ({
+      ...s,
+      checks: { commands: gates, untilPass: true, maxRounds: 3 },
+    }));
+    return env.repo.get(session.id);
+  }
+
+  it("records the red gates and the head on the item, and adds gates found red later", async () => {
+    env = createFactoryEnv();
+    projectChecks(LINT, TEST);
+    branch("head-1", ["pnpm test"]);
+    await env.factory.gateBaseline(await sessionRunning(TEST), [TEST]);
+    expect(redItem()?.redGates).toEqual({ commands: ["pnpm test"], head: "head-1" });
+    // Another gate is found red while it is open: it is added, and both are named.
+    branch("head-1", ["pnpm test", "pnpm lint"]);
+    await env.factory.gateBaseline(await sessionRunning(LINT), [LINT]);
+    expect(redItem()?.redGates?.commands.sort()).toEqual(["pnpm lint", "pnpm test"]);
+    expect(redItem()?.body).toContain("`Lint`");
+    expect(redItem()?.body).toContain("`Test`");
+  });
+
+  it("stays open when a session that runs only lint passes, and closes when test passes", async () => {
+    env = createFactoryEnv();
+    projectChecks(LINT, TEST);
+    branch("head-1", ["pnpm test"]);
+    const testSession = await sessionRunning(TEST);
+    await env.factory.gateBaseline(testSession, [TEST]);
     expect(redItem()?.status).toBe("open");
+    // A session that runs only `lint` fails and reads it: lint is green on the branch, which
+    // says nothing about `test`. The item neither closes nor changes.
+    const before = redItem();
+    await env.factory.gateBaseline(await sessionRunning(LINT), [LINT]);
+    expect(redItem()).toEqual(before);
+    // Its passing run looks again at the gates the item names, not at lint: test is still red.
+    await env.factory.recheckGateRed(await sessionRunning(LINT));
+    expect(redItem()?.status).toBe("open");
+    expect(guardCalls).toContain("pnpm test");
+    // `test` passes on a new head: now it closes.
+    branch("head-2", []);
+    await env.factory.recheckGateRed(await sessionRunning(LINT));
+    expect(redItem()).toMatchObject({
+      status: "resolved",
+      resolution: { reason: "The gates read there pass" },
+    });
+  });
+
+  it("closes only when every gate it names was read and passes", async () => {
+    env = createFactoryEnv();
+    projectChecks(LINT, TEST);
+    branch("head-1", ["pnpm test", "pnpm lint"]);
+    await env.factory.gateBaseline(await sessionRunning(LINT, TEST), [LINT, TEST]);
+    expect(redItem()?.redGates?.commands.sort()).toEqual(["pnpm lint", "pnpm test"]);
+    // A reading that finds lint green, but never read test: it stays open.
+    branch("head-2", ["pnpm test"]);
+    await env.factory.gateBaseline(await sessionRunning(LINT), [LINT]);
+    expect(redItem()?.status).toBe("open");
+    // Test still red on a later head: still open. Both green: closed.
+    await env.factory.recheckGateRed(await sessionRunning(LINT));
+    expect(redItem()?.status).toBe("open");
+    branch("head-3", []);
+    await env.factory.recheckGateRed(await sessionRunning(LINT));
+    expect(redItem()?.status).toBe("resolved");
+  });
+
+  it("is no longer held open by a gate that has left the project's checks", async () => {
+    env = createFactoryEnv();
+    projectChecks(LINT, TEST);
+    branch("head-1", ["pnpm test"]);
+    const session = await sessionRunning(TEST);
+    await env.factory.gateBaseline(session, [TEST]);
+    expect(redItem()?.status).toBe("open");
+    // `test` is taken out of the project's checks: nothing is left that could be read green.
+    projectChecks(LINT);
+    guardCalls = [];
+    await env.factory.recheckGateRed(session);
+    expect(redItem()).toMatchObject({
+      status: "resolved",
+      resolution: { reason: "None of its gates is in the project's checks any more" },
+    });
+    expect(guardCalls).toEqual([]);
+  });
+
+  it("closes an item raised before it named its gates on a green reading, as it did", async () => {
+    env = createFactoryEnv();
+    projectChecks(LINT);
+    branch("head-1", ["pnpm lint"]);
+    const session = await gatedSession();
+    await env.factory.gateBaseline(session, [LINT]);
+    // The same item as an older server stored it: no gates on it.
+    const stored = redItem();
+    if (stored) env.inbox.put({ ...stored, redGates: undefined });
+    expect(redItem()?.redGates).toBeUndefined();
+    branch("head-2", []);
+    await env.factory.recheckGateRed(session);
+    expect(redItem()?.status).toBe("resolved");
   });
 });
 
@@ -329,6 +468,35 @@ describe("a project that isn't on GitHub", () => {
     const asked = guardCalls.length;
     expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
     expect(guardCalls.slice(asked)).toEqual(["workspace.guard"]);
+  });
+
+  it("fetches once per read, on the first prepare only, however many gates it reads", async () => {
+    env = createFactoryEnv();
+    projectChecks(LINT, TEST);
+    local();
+    const prepares: Array<{ fetch?: boolean }> = [];
+    env.runnerAnswers["workspace.guard"] = (command) => {
+      prepares.push(command as { fetch?: boolean });
+      return { cwd: `${env.dir}/wt/app/guard`, head: "local-head-1", created: false };
+    };
+    env.runnerAnswers["check.run"] = () => ({
+      exitCode: 0,
+      timedOut: false,
+      cancelled: false,
+      durationMs: 5,
+      output: "",
+      truncated: false,
+    });
+    const session = await personSession();
+    await env.factory.gateBaseline(session, [LINT, TEST]);
+    // Two gates, two prepares: only the first is asked to fetch.
+    expect(prepares).toHaveLength(2);
+    expect(prepares[0]?.fetch).toBeUndefined();
+    expect(prepares[1]?.fetch).toBe(false);
+    // The next read starts with a fetch again: the branch may have moved since.
+    prepares.length = 0;
+    await env.factory.gateBaseline(session, [LINT, TEST]);
+    expect(prepares[0]?.fetch).toBeUndefined();
   });
 
   it("is green when the gate passes there, so it stays the session's own", async () => {

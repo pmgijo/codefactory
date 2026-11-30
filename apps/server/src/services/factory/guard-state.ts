@@ -3,7 +3,6 @@ import {
   type FactoryItem,
   type FactoryLoop,
   GUARD_BREAKER_STOPS,
-  isFactoryMode,
   type Project,
   type ProjectCheck,
   type Session,
@@ -13,7 +12,7 @@ import { readProjectConfig } from "../projects/project-config";
 import { isRemoteRunner } from "../runner-port";
 import type { GateBaseline } from "../sessions/gate-runs";
 import { type FactoryContext, raiseInbox } from "./context";
-import type { GuardUnavailable } from "./gate-guard";
+import type { GuardRead, GuardUnavailable } from "./gate-guard";
 import { gateRedText, guardDownText } from "./guard-wording";
 import { failItem } from "./outcomes";
 import { isFactorySession } from "./starter";
@@ -67,20 +66,76 @@ function raiseGuardDown(
   });
 }
 
-/** One item names the gates that fail on the default branch itself. */
+/**
+ * One item names the gates that fail on the default branch itself, and records them (with the
+ * head they were red at) on the item, so a later reading closes it only when it covers all of
+ * them. Gates found red while it is open are added to it; reading other gates changes nothing.
+ * A dismissed item that a new red gate brings back names only what is red now.
+ */
 function raiseGateRed(
   ctx: FactoryContext,
   project: Project,
   red: ProjectCheck[],
   head: string | null,
 ): void {
+  const open = ctx.inbox.find(gateRedInboxId(project.id));
+  const named = open?.status === "open" ? (open.redGates?.commands ?? []) : [];
+  const commands = [...new Set([...named, ...red.map((g) => g.command)])];
+  // The item's own wording names every gate it holds, found now or before, by the project's
+  // name for it (a gate no longer in the project's checks keeps its command).
+  const known = new Map(checksOf(readProjectConfig(project.path)).map((c) => [c.command, c]));
+  const held = commands.map(
+    (c) => red.find((g) => g.command === c) ?? known.get(c) ?? { command: c },
+  );
   raiseInbox(ctx, {
     id: gateRedInboxId(project.id),
     kind: "gate_guard",
     notify: "failure",
     projectId: project.id,
-    ...gateRedText(project, red, head),
+    redGates: { commands, head },
+    ...gateRedText(project, held, head),
   });
+}
+
+/** Whether a gate is still among the project's checks, read from its own folder now. */
+function gateInChecks(project: Project): (command: string) => boolean {
+  const commands = new Set(checksOf(readProjectConfig(project.path)).map((c) => c.command));
+  return (command) => commands.has(command);
+}
+
+/**
+ * Close the "fails on the default branch" item when a reading proves it: every gate it names
+ * and that is still in the project's checks was read, and all of them pass. A reading that
+ * leaves one out, or finds one red, neither closes nor changes it. A gate that has left the
+ * project's checks no longer holds it open. An item raised before it recorded its gates closes
+ * on any green reading, as it did.
+ */
+function settleGateRed(
+  ctx: FactoryContext,
+  project: Project,
+  read: GuardRead,
+  stillThere: (command: string) => boolean,
+): void {
+  const item = ctx.inbox.find(gateRedInboxId(project.id));
+  if (item?.status !== "open") return;
+  const named = item.redGates?.commands;
+  if (!named) {
+    // From before the item named its gates: any reading with nothing red closes it.
+    const allGreen = read.gates.size > 0 && [...read.gates.values()].every((s) => s === "green");
+    if (allGreen) resolveItem(ctx, item.id, "The gates read there pass");
+    return;
+  }
+  const owed = named.filter(stillThere);
+  const covered = owed.every((c) => read.gates.has(c));
+  const green = owed.every((c) => read.gates.get(c) === "green");
+  if (!covered || !green) return;
+  resolveItem(
+    ctx,
+    item.id,
+    owed.length === 0
+      ? "None of its gates is in the project's checks any more"
+      : "The gates read there pass",
+  );
 }
 
 /**
@@ -136,22 +191,32 @@ function guardReaches(ctx: FactoryContext, session: Session, project: Project): 
 }
 
 /**
- * Outside the factory modes nothing reads the default branch on a timer, so the item for a gate
- * that fails there (`gateRedInboxId`) would stay open after the branch is fixed. A session's
- * gate run that ends in such a project, passing or failing, looks again while that item is
- * open: the session's own turn gates are read on the head the default branch is at now, which
- * costs nothing for a head already read, and the item closes once they pass. In the factory
- * modes its own tick does this.
+ * Nothing reads the default branch on a timer, in any mode: only a failing gate of a session or
+ * a builder, a pull request's gates, and the guard's probe do. So the item for a gate that
+ * fails there (`gateRedInboxId`) would stay open after the branch is fixed. A gate run that
+ * passes looks again while that item is open: the gates the item names, those still among the
+ * project's checks (not the run's own, which may be others), are read on the head the default
+ * branch is at now, which costs nothing for a head already read. The item closes when all of
+ * them pass.
  */
 export async function recheckGateRed(ctx: FactoryContext, session: Session): Promise<void> {
   if (!ctx.guard || !session.projectId || session.role !== "agent") return;
   const project = ctx.projects.get(session.projectId);
-  if (isFactoryMode(project.autonomyMode)) return;
-  if (ctx.inbox.find(gateRedInboxId(project.id))?.status !== "open") return;
+  const item = ctx.inbox.find(gateRedInboxId(project.id));
+  if (item?.status !== "open") return;
   if (!guardReaches(ctx, session, project)) return;
-  // The gates the session's own loop runs (frozen when it started): what it just ran and passed.
-  const gates = turnGates(session.checks?.commands ?? []);
-  if (gates.length > 0) await gatesOnBase(ctx, project, gates);
+  const checks = checksOf(readProjectConfig(project.path));
+  // An item from before it named its gates is read through the project's gates, as it was.
+  const named = item.redGates?.commands;
+  const gates = named
+    ? checks.filter((c) => named.includes(c.command))
+    : turnGates(session.checks?.commands ?? []);
+  if (gates.length > 0) {
+    await gatesOnBase(ctx, project, gates);
+  } else if (named) {
+    // None of its gates is in the project's checks any more: nothing holds it open.
+    resolveItem(ctx, item.id, "None of its gates is in the project's checks any more");
+  }
 }
 
 /**
@@ -177,7 +242,8 @@ export async function gatesOnBase(
   const red = failing.filter((g) => read.gates.get(g.command) === "red");
   const unread = failing.some((g) => !read.gates.has(g.command));
   if (red.length > 0) raiseGateRed(ctx, project, red, read.head);
-  else if (!unread) resolveItem(ctx, gateRedInboxId(project.id), "The gates read there pass");
+  // Reading some gates closes the item only if they are every gate it names (and they pass).
+  else if (!unread) settleGateRed(ctx, project, read, gateInChecks(project));
   // A branch that keeps moving isn't a guard that can't run: nobody is told, and it isn't closed.
   const moved = read.unavailable?.kind === "moved";
   if (read.unavailable && unread && !moved) {
