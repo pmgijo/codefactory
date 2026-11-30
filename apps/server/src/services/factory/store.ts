@@ -472,6 +472,7 @@ const ITEM_DEFAULTS = {
   gates: [],
   diffRules: null,
   allowances: [],
+  worktree: null,
 } satisfies Partial<FactoryItem>;
 
 /** An item as read from the projection, with the fields newer versions added. */
