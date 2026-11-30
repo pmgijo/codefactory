@@ -70,6 +70,7 @@ const base: FactoryItem = {
   diffRules: null,
   allowances: [],
   worktree: null,
+  setAside: null,
   sessionsArchivedAt: null,
   earlierSessionIds: [],
   sessionIds: [],

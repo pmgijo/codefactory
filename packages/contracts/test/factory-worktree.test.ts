@@ -1,6 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { FactoryItem, FactoryItemWorktree } from "../src";
+import { FactoryItem, FactoryItemWorktree, FactorySetAside } from "../src";
 import { ts } from "./fixtures";
+
+/** What a reset of the work's worktree moved aside, until its agent is told. */
+describe("the checkpoint a worktree reset moved the work's files to", () => {
+  const aside = {
+    ref: "refs/codefactory/checkpoints/s-build/4",
+    commit: "c0ffee1",
+    head: "abc1234",
+    for: "review" as const,
+    at: ts,
+  };
+
+  it("round-trips, for a review and for the gates", () => {
+    for (const why of ["review", "gates"] as const) {
+      const value = { ...aside, for: why };
+      const parsed = FactorySetAside.parse(JSON.parse(JSON.stringify(value)));
+      expect(parsed).toEqual(value);
+      expect(FactoryItem.shape.setAside.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(value);
+    }
+  });
+
+  it("is null on an item from before it, and needs its ref, commit and head", () => {
+    expect(FactoryItem.shape.setAside.parse(undefined)).toBeNull();
+    expect(FactoryItem.shape.setAside.parse(null)).toBeNull();
+    for (const key of ["ref", "commit", "head", "for", "at"] as const) {
+      const { [key]: _gone, ...rest } = aside;
+      expect(FactorySetAside.safeParse(rest).success, key).toBe(false);
+    }
+    expect(FactorySetAside.safeParse({ ...aside, for: "integrator" }).success).toBe(false);
+    expect(FactorySetAside.safeParse({ ...aside, ref: "" }).success).toBe(false);
+  });
+});
 
 /** Who holds a factory item's one worktree (§10.1, One worktree per piece of work). */
 describe("the holder of a factory item's worktree", () => {

@@ -20,3 +20,25 @@ export const FactoryItemWorktree = z.object({
   since: Timestamp,
 });
 export type FactoryItemWorktree = z.infer<typeof FactoryItemWorktree>;
+
+/** Why the work's worktree was reset in place: for a review, or for the pull request gates. */
+export const FactorySetAsideFor = z.enum(["review", "gates"]);
+export type FactorySetAsideFor = z.infer<typeof FactorySetAsideFor>;
+
+/**
+ * What a reset of the work's worktree moved aside (§10.1, One worktree per piece of work), until
+ * the work's agent has been told. The runner takes a checkpoint before it resets, so the files
+ * that were there, uncommitted ones included, are kept under that checkpoint's ref. The agent's
+ * next brief names it, and the record is cleared once that brief is sent.
+ */
+export const FactorySetAside = z.object({
+  /** The checkpoint's ref (`refs/codefactory/checkpoints/<session>/<n>`). */
+  ref: z.string().min(1).max(300),
+  /** The checkpoint's commit. */
+  commit: z.string().min(1),
+  /** The commit the worktree was reset to (the pull request's head then). */
+  head: z.string().min(1),
+  for: FactorySetAsideFor,
+  at: Timestamp,
+});
+export type FactorySetAside = z.infer<typeof FactorySetAside>;

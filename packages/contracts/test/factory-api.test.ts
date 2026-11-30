@@ -100,6 +100,7 @@ const item: FactoryItem = {
   diffRules: null,
   allowances: [],
   worktree: null,
+  setAside: null,
   sessionsArchivedAt: null,
   earlierSessionIds: [],
   sessionIds: ["s1", "s2"],
