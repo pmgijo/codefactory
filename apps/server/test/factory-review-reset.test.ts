@@ -38,6 +38,71 @@ async function twoStrikes(opts: { builderRan?: boolean } = {}) {
 
 const reviewStarts = () => env.starts.filter((s) => s.workKey?.startsWith("factory:review:"));
 
+describe("a re-review of stopped work whose worktree is still on disk", () => {
+  const steps = factorySteps(() => env);
+
+  it("brings the worktree to the pull request's head before the reviewer starts there", async () => {
+    env = createFactoryEnv();
+    await enable();
+    const { id, pr, builder } = await verifying("success");
+    env.ranTurn(builder);
+    const worktree = env.repo.get(builder).worktreePath as string;
+    review(id, { ...APPROVE, verdict: "request_changes" });
+    steps.failed(id);
+    await env.setStatus(item(id).reviewerSessionId as string, "idle");
+    // Its sessions were handled already, and the builder's worktree stayed on disk.
+    env.factory.data.updateItem(id, (i) => ({ ...i, sessionsArchivedAt: env.now().toISOString() }));
+    const order: string[] = [];
+    env.runnerAnswers["workspace.reset"] = (command) => {
+      const c = command as unknown as Record<string, unknown>;
+      order.push(
+        `reset ${String(c.ref)} whenNeeded=${String(c.whenNeeded)} fetch=${String(c.fetch)}`,
+      );
+      expect(c.cwd).toBe(worktree);
+      return { head: c.ref, changed: true };
+    };
+    const before = reviewStarts().length;
+    // A commit lands on the pull request from outside that worktree.
+    env.gh.push(pr, "pushed-from-outside", ["src/extra.ts"]);
+    steps.readAgainSoon(id);
+    for (let n = 0; n < 3 && reviewStarts().length === before; n++) {
+      order.push(`tick (reviews started: ${reviewStarts().length - before})`);
+      await tick();
+    }
+    // The reset to the new head came before the reviewer's start, and only when needed.
+    const reset = order.findIndex((o) => o.startsWith("reset "));
+    expect(order[reset]).toBe("reset pushed-from-outside whenNeeded=true fetch=true");
+    expect(order.filter((o) => o.startsWith("reset "))).toHaveLength(1);
+    expect(reviewStarts()).toHaveLength(before + 1);
+    expect(reviewStarts().at(-1)?.workspace).toEqual({ mode: "existing", path: worktree });
+    // Not the reset after environment failures: a later one of those still gets its own.
+    expect(item(id).nudges.review_worktree_reset).toBeUndefined();
+  });
+
+  it("starts no reviewer on a stale checkout when that reset fails", async () => {
+    env = createFactoryEnv();
+    await enable();
+    const { id, pr, builder } = await verifying("success");
+    env.ranTurn(builder);
+    review(id, { ...APPROVE, verdict: "request_changes" });
+    steps.failed(id);
+    await env.setStatus(item(id).reviewerSessionId as string, "idle");
+    env.factory.data.updateItem(id, (i) => ({ ...i, sessionsArchivedAt: env.now().toISOString() }));
+    env.runnerAnswers["workspace.reset"] = () => {
+      throw new RunnerCommandError("git_failed", "fetch failed");
+    };
+    const before = reviewStarts().length;
+    env.gh.push(pr, "pushed-from-outside", ["src/extra.ts"]);
+    steps.readAgainSoon(id);
+    await tick();
+    await tick();
+    await tick();
+    expect(reviewStarts()).toHaveLength(before);
+    expect(item(id)).toMatchObject({ stage: "failed", failureKind: "stuck" });
+    expect(item(id).reason).toMatch(/worktree couldn't be reset for a clean review: fetch failed/);
+  });
+});
+
 describe("the reset of the work's worktree for a clean review", () => {
   it.each([
     ["the runner refuses the reset", "bad_request", /runner is from an earlier version/],

@@ -6,7 +6,7 @@ import { baseBranchOf, type FactoryContext } from "./context";
 import type { FactoryPr } from "./github-port";
 import { markStuck } from "./outcomes";
 import { recheckOf, withoutRecheckRequest } from "./recheck";
-import { RESET_DUE, REVIEW_RESET } from "./review-environment";
+import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
 import { folderPending } from "./worktree-owner";
 
@@ -245,8 +245,14 @@ export async function resetForReview(
   item: FactoryItem,
   pr: FactoryPr,
 ): Promise<FactoryLoop | null> {
-  if (!item.nudges[RESET_DUE]) return null;
+  const due = Boolean(item.nudges[RESET_DUE]);
+  // A review that must see the pull request's head as it is (`CLEAN_REVIEW`: a re-review of
+  // stopped work, a retry): the worktree is brought to that head first, and only when it isn't
+  // there already or has uncommitted changes. The reviewer reads it offline, so a head pushed
+  // from elsewhere would otherwise be judged from a stale checkout.
+  if (!due && !item.nudges[CLEAN_REVIEW]) return null;
   const done = () => {
+    if (!due) return null;
     const at = ctx.now().toISOString();
     ctx.store.updateItem(
       item.id,
@@ -276,6 +282,7 @@ export async function resetForReview(
         sessionId: place.owner.id,
         ref: pr.headSha ?? `origin/${pr.headBranch}`,
         fetch: true,
+        ...(due ? {} : { whenNeeded: true }),
       },
       RESET_MS,
     );
