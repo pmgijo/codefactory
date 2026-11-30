@@ -22,6 +22,7 @@ import { factoryTools } from "./factory";
 import { finish } from "./finish";
 import { generateImage } from "./generate-image";
 import { githubTools } from "./github";
+import { groundTruthTools } from "./ground-truth";
 import { orchestratorTools } from "./orchestrator";
 import { pmTools } from "./pm";
 import { reportProgress } from "./report-progress";
@@ -58,4 +59,5 @@ export const allTools: AnyServerTool[] = [
   ...factoryTools,
   ...contextTools,
   ...contextImportTools,
+  ...groundTruthTools,
 ];

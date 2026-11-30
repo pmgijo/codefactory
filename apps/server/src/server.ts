@@ -276,6 +276,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   services.factory.start();
   // Carries on the site imports that were under way before a restart (§12.7).
   services.contextImports.start();
+  // Checks projects with ground truth for a moved default branch (§12.8).
+  services.groundTruth.start();
+  services.groundTruthSurveys.start();
   services.worktreeCleanup.start();
   services.unwatchedApprovals.start();
   // Also shows the images of tool calls stored while the server stopped mid-copy.
@@ -412,6 +415,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.automations.stop();
       services.factory.stop();
       services.contextImports.stop();
+      services.groundTruth.stop();
+      services.groundTruthSurveys.stop();
       services.worktreeCleanup.stop();
       services.unwatchedApprovals.stop();
       services.generatedImages.stop();
