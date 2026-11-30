@@ -1,4 +1,10 @@
-import type { FactoryItem, FactoryLoop, FactoryWip, Project } from "@codefactory/contracts";
+import {
+  type FactoryItem,
+  type FactoryLoop,
+  type FactoryWip,
+  interviewHeld,
+  type Project,
+} from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { repairsMain } from "./overlap";
 import { ownedPr } from "./pr-status";
@@ -78,8 +84,12 @@ export function finishesOpenWork(ctx: FactoryContext, item: FactoryItem): boolea
   return repairsMain(item) || ownedPr(ctx, item) !== null;
 }
 
-/** A building item that will open a PR, so takes room: not a spec waiting for a person. */
+/**
+ * A building item that will open a PR, so takes room: not a spec waiting for a person, nor
+ * questions waiting for answers (`interview.ts`).
+ */
 function takesRoom(ctx: FactoryContext, item: FactoryItem): boolean {
+  if (interviewHeld(item)) return false;
   return item.specApproval?.state !== "pending" && !finishesOpenWork(ctx, item);
 }
 

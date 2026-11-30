@@ -89,6 +89,11 @@ export interface FactoryContext {
    * library (§12.7); empty when the project has none. Absent: briefs carry no context.
    */
   contextBlock?: (item: FactoryItem) => string;
+  /**
+   * The slugs of the project's context library, for the sources an interview cites (§10.1
+   * Clarify). Absent: no library, so no context source checks out.
+   */
+  contextSlugs?: (projectId: string) => string[];
   /** Turn a project's kill switch on or off (a `project.updated` event); no-op when it is already. */
   setKillSwitch: (projectId: string, on: boolean) => void;
   now: () => Date;

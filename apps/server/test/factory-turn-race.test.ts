@@ -12,6 +12,7 @@ import { Outbox } from "../src/services/sessions/outbox";
 import { SessionService, type SessionServiceDeps } from "../src/services/sessions/session-service";
 import { sampleSession } from "./helpers";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { NO_QUESTIONS } from "./support/interview";
 
 /**
  * Issue #96: factory builders that a message racing their turn marked failed ("A turn is already
@@ -413,6 +414,7 @@ describe("a recovered builder's factory tools (#96)", () => {
   }
   const ANALYSIS = {
     decision: "implement",
+    interview: NO_QUESTIONS,
     summary: "Search the transcript",
     spec: "A search box over the session's items",
     acceptanceCriteria: ["Search finds a message"],

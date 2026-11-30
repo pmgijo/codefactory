@@ -104,6 +104,13 @@ export interface IssueAuthor {
 /** Who wrote a comment or a review on an issue or pull request, fresh from GitHub. */
 export type Commenter = IssueAuthor;
 
+/** A comment on an issue's conversation, with what it says, fresh from GitHub. */
+export interface IssueComment extends Commenter {
+  /** GitHub's id of the comment; ids grow with time. */
+  id: number;
+  body: string;
+}
+
 /**
  * What the factory needs from GitHub (§9), as a port so tests can run the loop against a
  * scripted GitHub. `GithubFactoryPort` implements it over `GithubService`.
@@ -127,6 +134,11 @@ export interface FactoryGithub {
   /** Remove labels from an issue (one it doesn't have is no error); the projection follows. */
   unlabelIssue(projectId: string, number: number, labels: string[]): Promise<void>;
   comment(projectId: string, number: number, body: string): Promise<void>;
+  /**
+   * The comments on an issue's conversation after the one with id `afterId` (all when null),
+   * oldest first: the replies an interview reads its answers from (§10.1 Clarify).
+   */
+  issueComments(projectId: string, number: number, afterId: number | null): Promise<IssueComment[]>;
   /** Open issues (projection), for intake. */
   openIssues(projectId: string): GithubIssue[];
   /** One issue from the projection (open or closed); null when it was never synced. */
@@ -276,6 +288,14 @@ export class GithubFactoryPort implements FactoryGithub {
 
   async unlabelIssue(projectId: string, number: number, labels: string[]): Promise<void> {
     await this.github.labelIssue(projectId, number, { add: [], remove: labels });
+  }
+
+  issueComments(
+    projectId: string,
+    number: number,
+    afterId: number | null,
+  ): Promise<IssueComment[]> {
+    return commentOps.issueComments(this.github, projectId, number, afterId);
   }
 
   async comment(projectId: string, number: number, body: string): Promise<void> {

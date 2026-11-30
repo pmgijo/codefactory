@@ -9,6 +9,7 @@ import {
   REVIEWER_NUDGE,
 } from "../src/services/factory/prompts";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { NO_QUESTIONS } from "./support/interview";
 
 /**
  * Issue #124: an agent that runs a command in the background ends its turn ("the install is
@@ -87,6 +88,7 @@ async function implementingFeature(): Promise<string> {
   const id = byIssue(feat.number).id;
   await env.factory.submitAnalysis(builderOf(id), {
     decision: "implement",
+    interview: NO_QUESTIONS,
     summary: "Not there yet",
     spec: "An Export button that downloads CSV",
     acceptanceCriteria: ["Export downloads a CSV"],

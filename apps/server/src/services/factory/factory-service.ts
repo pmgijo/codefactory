@@ -13,11 +13,13 @@ import {
   type FactoryHoldBy,
   type FactoryHoldRequest,
   type FactoryHoldResult,
+  type FactoryInterviewAnswerRequest,
   type FactoryItem,
   type FactoryItemResponse,
   type FactoryLesson,
   type FactoryLoop,
   type FactoryLoopState,
+  type FactoryMechanicalRequest,
   type FactoryPlanRoundRequest,
   type FactoryReleaseRequest,
   type FactoryReproductionReport,
@@ -69,11 +71,14 @@ import { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
 import { builderBaseline } from "./guard-state";
 import { holdIssue, releaseIssue } from "./hold";
+import { assertInterviewAllowsPr } from "./interview";
+import { answerInterview } from "./interview-flow";
 import { itemCosts } from "./item-cost";
 import { allowLargeChange } from "./large-change";
 import { forgetLesson, keepLessons } from "./lessons";
 import { runTick } from "./loop";
 import { MainCiReads } from "./main-ci";
+import { prSectionsFor, setMechanical } from "./mechanical";
 import { PrFiles } from "./overlap";
 import { reportReproduction, submitAnalysis } from "./pipeline";
 import { localDay } from "./policy";
@@ -140,6 +145,8 @@ export interface FactoryServiceDeps {
   archiveSession: (sessionId: string) => Promise<unknown>;
   /** The `<context>` block of a brief, from the project's context library (§12.7). */
   contextBlock?: (item: FactoryItem) => string;
+  /** The slugs of a project's context library (`FactoryContext.contextSlugs`). */
+  contextSlugs?: (projectId: string) => string[];
   /** Whether a session's checks are running now (the checks loop, §9 Gates). */
   checkRuns?: { isRunning(sessionId: string): boolean };
   options?: FactoryOptions;
@@ -227,6 +234,7 @@ export class FactoryService {
       }),
       settle: () => wait(deps.options?.settleMs ?? 2_000),
       contextBlock: deps.contextBlock,
+      contextSlugs: deps.contextSlugs,
       setKillSwitch: (projectId, on) => this.writeKillSwitch(projectId, on),
       now: deps.options?.now ?? (() => new Date()),
       ciGraceMs: deps.options?.ciGraceMs ?? 10 * 60_000,
@@ -728,6 +736,40 @@ export class FactoryService {
     return item;
   }
 
+  /**
+   * A person's answers to a feature's interview, on the form (`interview-flow.ts`); the loop sends
+   * the builder its next step once no blocking question is open.
+   */
+  async answerInterview(
+    projectId: string,
+    itemId: string,
+    req: FactoryInterviewAnswerRequest,
+  ): Promise<FactoryItem> {
+    const item = await answerInterview(this.ctx, projectId, itemId, req);
+    this.soon(projectId);
+    return item;
+  }
+
+  /** Mark a feature mechanical, or take the mark off, before its work starts (`mechanical.ts`). */
+  async setMechanical(
+    projectId: string,
+    itemId: string,
+    req: FactoryMechanicalRequest,
+  ): Promise<FactoryItem> {
+    const login = await this.ctx.github.viewerLogin().catch(() => null);
+    return setMechanical(this.ctx, projectId, itemId, req, login);
+  }
+
+  /**
+   * The sections CodeFactory adds to a factory builder's pull request description (its
+   * assumptions, its mechanical mark); empty for any other session.
+   */
+  pullRequestSections(sessionId: string): string[] {
+    const s = this.deps.repo.find(sessionId)?.session;
+    if (!s || !isFactorySession(s)) return [];
+    return prSectionsFor(this.ctx, s);
+  }
+
   /** Forget one of the project's lessons: it leaves the briefs and is never learned again. */
   forgetLesson(projectId: string, lessonId: string): FactoryLesson {
     this.deps.projects.get(projectId);
@@ -823,6 +865,7 @@ export class FactoryService {
     const s = this.deps.repo.find(sessionId)?.session;
     if (!s || !isFactorySession(s)) return;
     assertSpecAllowsPr(this.ctx, s);
+    assertInterviewAllowsPr(this.ctx, s);
     assertNoMergedPr(this.ctx, s);
     assertGatesAllowPr(s);
   }
