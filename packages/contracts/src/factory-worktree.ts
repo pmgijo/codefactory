@@ -21,8 +21,11 @@ export const FactoryItemWorktree = z.object({
 });
 export type FactoryItemWorktree = z.infer<typeof FactoryItemWorktree>;
 
-/** Why the work's worktree was reset in place: for a review, or for the pull request gates. */
-export const FactorySetAsideFor = z.enum(["review", "gates"]);
+/**
+ * Why the work's worktree was reset in place: for a review, for the pull request gates, or for
+ * an agent that took the pull request over (`takeover`).
+ */
+export const FactorySetAsideFor = z.enum(["review", "gates", "takeover"]);
 export type FactorySetAsideFor = z.infer<typeof FactorySetAsideFor>;
 
 /**
@@ -39,6 +42,12 @@ export const FactorySetAside = z.object({
   /** The commit the worktree was reset to (the pull request's head then). */
   head: z.string().min(1),
   for: FactorySetAsideFor,
+  /**
+   * The worktree had commits the pull request's head lacks (it had diverged): the commit it was
+   * at, kept as `refs/codefactory/set-aside/<item>/<n>` before the reset. A checkpoint keeps
+   * files, not commits, so this is what keeps them. Absent when it had none of its own.
+   */
+  commits: z.object({ ref: z.string().min(1).max(300), commit: z.string().min(1) }).optional(),
   at: Timestamp,
 });
 export type FactorySetAside = z.infer<typeof FactorySetAside>;
