@@ -100,7 +100,10 @@ export async function readReplies(ctx: FactoryContext, item: FactoryItem): Promi
   let trusted: Set<string>;
   let viewer: string | null;
   try {
-    comments = await ctx.github.issueComments(item.projectId, item.issue.number, iv.lastCommentId);
+    comments = await ctx.github.issueComments(item.projectId, item.issue.number, {
+      afterId: iv.lastCommentId,
+      since: iv.repliesSince ?? iv.postedAt,
+    });
     const limits = ctx.projects.get(item.projectId).factoryLimits;
     viewer = (await ctx.github.viewerLogin())?.toLowerCase() ?? null;
     trusted = trustedLogins(limits, viewer);
@@ -117,8 +120,10 @@ export async function readReplies(ctx: FactoryContext, item: FactoryItem): Promi
   const readings: InterviewReading[] = [];
   const answers: Array<{ questionId: string; answer: ParsedAnswerRecord }> = [];
   let last = iv.lastCommentId;
+  let since = iv.repliesSince;
   for (const c of comments) {
     last = Math.max(last ?? 0, c.id);
+    if (c.updatedAt && (!since || Date.parse(c.updatedAt) > Date.parse(since))) since = c.updatedAt;
     // CodeFactory's own account is also the one its agents' `gh` uses: a reply from it may be an
     // agent's, so it never answers. That person answers on the form.
     if (viewer && c.login?.toLowerCase() === viewer) continue;
@@ -159,6 +164,7 @@ export async function readReplies(ctx: FactoryContext, item: FactoryItem): Promi
               ...i.interview,
               repliesReadAt: at,
               lastCommentId: last,
+              repliesSince: since,
               readings: [...i.interview.readings, ...readings].slice(-INTERVIEW_READINGS_MAX),
             },
           }

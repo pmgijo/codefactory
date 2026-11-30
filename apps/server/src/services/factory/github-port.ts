@@ -109,6 +109,8 @@ export interface IssueComment extends Commenter {
   /** GitHub's id of the comment; ids grow with time. */
   id: number;
   body: string;
+  /** When it was last edited (or written); null when GitHub didn't say. */
+  updatedAt: string | null;
 }
 
 /**
@@ -136,9 +138,15 @@ export interface FactoryGithub {
   comment(projectId: string, number: number, body: string): Promise<void>;
   /**
    * The comments on an issue's conversation after the one with id `afterId` (all when null),
-   * oldest first: the replies an interview reads its answers from (§10.1 Clarify).
+   * oldest first: the replies an interview reads its answers from (§10.1 Clarify). `since` asks
+   * GitHub only for comments updated at or after that time, so a check doesn't page through the
+   * whole conversation; `afterId` still drops older comments edited since.
    */
-  issueComments(projectId: string, number: number, afterId: number | null): Promise<IssueComment[]>;
+  issueComments(
+    projectId: string,
+    number: number,
+    opts: { afterId: number | null; since: string | null },
+  ): Promise<IssueComment[]>;
   /** Open issues (projection), for intake. */
   openIssues(projectId: string): GithubIssue[];
   /** One issue from the projection (open or closed); null when it was never synced. */
@@ -293,9 +301,9 @@ export class GithubFactoryPort implements FactoryGithub {
   issueComments(
     projectId: string,
     number: number,
-    afterId: number | null,
+    opts: { afterId: number | null; since: string | null },
   ): Promise<IssueComment[]> {
-    return commentOps.issueComments(this.github, projectId, number, afterId);
+    return commentOps.issueComments(this.github, projectId, number, opts);
   }
 
   async comment(projectId: string, number: number, body: string): Promise<void> {

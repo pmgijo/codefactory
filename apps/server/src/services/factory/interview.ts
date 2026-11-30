@@ -50,6 +50,7 @@ export function storedInterview(
     postedAt: null,
     repliesReadAt: null,
     lastCommentId: null,
+    repliesSince: null,
     readings: [],
     closedAt: null,
     closedBy: null,
