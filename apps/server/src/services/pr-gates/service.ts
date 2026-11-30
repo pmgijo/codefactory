@@ -151,11 +151,20 @@ export class PrGatesService {
    */
   checkMerge(prId: string, req: Pick<MergePrRequest, "sha" | "allowRedGates">): void {
     const { projectId, number } = this.parse(prId);
+    // An allowance covers the head the person was looking at, so it has to name it. The route's
+    // schema says so too; this holds for any other caller, and whether or not anything is red.
+    if (req.allowRedGates && !req.sha) {
+      throw badRequest(
+        "allowRedGates needs `sha`: name the head the allowance covers",
+        "allowance_needs_sha",
+      );
+    }
     const { record, standing } = this.view(prId);
     const why = mergeObstacle(standing);
     const head = standing.head;
     if (!why || !head) return;
-    // What was checked is what merges: a request for another head isn't covered.
+    // What was checked is what merges: a request for another head isn't covered, and no
+    // allowance is recorded for it.
     if (req.sha && req.sha !== head) {
       throw conflict(
         `The pull request's head is ${short(head)}, not ${short(req.sha)}: it moved. Look at it again before merging`,
