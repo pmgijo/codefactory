@@ -892,6 +892,11 @@ Added 2026-11-29, at the owner's request. The repositories CodeFactory builds ca
 - **A re-review of stopped work.** Its reviewer reads the change offline in the work's worktree, so the worktree is first brought to the pull request's head, in the same way as for an integrator.
 - **A head pushed from outside the worktree** (a person's push, a suggestion accepted on GitHub) gets its `pr` gates: while nobody is mid-turn in the worktree it is brought to that head, once per head, and the gates run there.
 - **What a reset moved aside.** A reset never runs while the builder is mid-turn, and the runner refuses it under any turn in the worktree. The item records the checkpoint the files went to, and the work's agent is told in its next brief, with the commands to look at it and take a file back.
+- **Commits in the worktree that the pull request doesn't have.** A checkpoint keeps files, not commits, and git's reflog is not a place to keep work. Before any reset the runner compares the worktree's commit with the pull request's head:
+  - **Behind** it: the reset is a fast-forward.
+  - **Ahead** of it (commits that were never pushed): nothing is reset. The work's agent is asked to push, once per head, and what needed the reset waits for the head that push makes. If the agent ends its turn without pushing, or the work has no agent to ask, the item stops for a person. The commits are still on its branch.
+  - **Diverged**: the worktree's commit is kept as `refs/codefactory/set-aside/<item>/<n>` before the reset. The item records the ref beside the checkpoint, and the agent's next brief names both.
+  - A runner that doesn't say which of these it found (one from before this) is not relied on: the item stops for a person, who restarts the runner.
 - **A reset that is refused or fails** stops the item for a person, in every case above. No fresh worktree is made instead.
 
 **In Assisted and Manual** (phase 2c). The default review of a session's pull request, and "Review with another agent", run read-only in the session's own worktree, with no new branch.
