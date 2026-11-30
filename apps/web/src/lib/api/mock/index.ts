@@ -18,6 +18,7 @@ import { startFactoryDemo } from "./factory-demo";
 import { mockFeatureApis } from "./feature-apis";
 import { makeSession } from "./fixtures/helpers";
 import { setupChecks } from "./fixtures/ops";
+import { mockGroundTruthApi, mockSurveyDrafts } from "./ground-truth";
 import { mockInboxBulkApi } from "./inbox-bulk";
 import { type Script, scriptedTurn, uid } from "./live";
 import { mockOrchestration } from "./orchestration";
@@ -95,6 +96,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     return id;
   };
 
+  const context = mockContextApi({ seedDrafts: mockSurveyDrafts });
   const client: CodeFactoryClient = {
     kind: "mock",
     getSnapshot: () => delay(world.snapshot, 150),
@@ -448,7 +450,8 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     ...mockProjectApi(world),
     automations: mockAutomationsApi(world),
     factory: mockFactoryApi(world),
-    context: mockContextApi(),
+    context,
+    groundTruth: mockGroundTruthApi(context),
 
     async updateSettings(patch: SettingsPatch) {
       const settings = Settings.parse(deepMerge(world.snapshot.settings, patch));

@@ -26,7 +26,12 @@ const delay = <T>(value: T, ms = 90): Promise<T> =>
 const NO_PREVIEW = { meta: null, summary: "", summaryTokens: 0, bodyTokens: 0 };
 
 /** In-memory context library (§12.7): every project starts with the same few documents. */
-export function mockContextApi(): ContextApi {
+export function mockContextApi(
+  opts: {
+    /** Drafts a project starts with besides the shared ones (the ground-truth survey's). */
+    seedDrafts?: (projectId: string) => Record<string, string>;
+  } = {},
+): ContextApi {
   const files = new Map<string, Map<string, string>>();
   const of = (projectId: string) => {
     let own = files.get(projectId);
@@ -66,7 +71,7 @@ export function mockContextApi(): ContextApi {
   const draftsOf = (projectId: string) => {
     let own = drafts.get(projectId);
     if (!own) {
-      own = new Map(Object.entries(MOCK_CONTEXT_DRAFTS));
+      own = new Map(Object.entries({ ...MOCK_CONTEXT_DRAFTS, ...opts.seedDrafts?.(projectId) }));
       drafts.set(projectId, own);
     }
     return own;
