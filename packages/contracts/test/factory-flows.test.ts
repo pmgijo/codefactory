@@ -41,7 +41,15 @@ describe("the flows (§10.1)", () => {
   it("lists today's steps of each flow, in order", () => {
     const ids = (type: WorkType) => flowSteps(type).map((s) => s.id);
     expect(ids("bug")).toEqual(["intake", "reproduce", "implement", "gates", "review", "merge"]);
-    expect(ids("feature")).toEqual(["intake", "analyze", "implement", "gates", "review", "merge"]);
+    expect(ids("feature")).toEqual([
+      "intake",
+      "analyze",
+      "clarify",
+      "implement",
+      "gates",
+      "review",
+      "merge",
+    ]);
     expect(ids("docs")).toEqual(["intake", "implement", "gates", "review", "merge"]);
     // Work from before the flows had no type: it runs as a feature.
     expect(flowSteps(null)).toBe(FLOWS.feature);
@@ -142,6 +150,7 @@ describe("the gate trail (§10.1)", () => {
     expect(marks({ step: "analyze", approvalPending: true })).toEqual([
       "intake:passed",
       "analyze:waiting_person",
+      "clarify:locked",
       "implement:locked",
       "gates:locked",
       "review:locked",
@@ -229,7 +238,7 @@ describe("the gate trail (§10.1)", () => {
     expect(queued.every((s) => s.sessionId === null)).toBe(true);
     // Stopped at Review: the steps before it, and the one it stopped at, keep their sessions.
     const stopped = gateTrail(work({ step: "stopped", pr: { state: "open" }, ...sessions }));
-    expect(stopped.map((s) => s.sessionId)).toEqual([null, "b", "b", null, "r", null]);
+    expect(stopped.map((s) => s.sessionId)).toEqual([null, "b", null, "b", null, "r", null]);
   });
 
   it("opens the session at work on Review before the reviewer's id is known", () => {
