@@ -5,10 +5,8 @@ import {
   type FactoryWorkItem,
   type ScoutStatus,
 } from "@codefactory/contracts";
-import type { AgentInputs } from "@/components/factory-view/scene/agents";
-import { type SessionInfo, viewPipeline } from "@/components/factory-view/stages";
 
-/** Builders for the Factory view's scene tests (#209, #264, #476): work items, PR entries, a status. */
+/** Builders for the Factory view's tests (#209, #264): work items, PR entries, a status. */
 
 export const NOW = new Date(2026, 10, 13, 15, 0, 0).getTime();
 export const minutesAgo = (m: number) => new Date(NOW - m * 60_000).toISOString();
@@ -111,28 +109,4 @@ export function status(patch: Partial<FactoryStatus> = {}): FactoryStatus {
     scout: scoutStatus,
     ...patch,
   });
-}
-
-/** A running session that reported progress `m` minutes ago. */
-export const running = (
-  progress: string | null,
-  m: number,
-  more: Partial<SessionInfo> = {},
-): SessionInfo => ({
-  status: "running",
-  progress,
-  progressAt: progress ? minutesAgo(m) : null,
-  provider: "Claude Code",
-  model: "opus",
-  workKey: "issue:1",
-  ...more,
-});
-
-/** The inputs of the agents model for a status, its sessions and the PM's session id. */
-export function inputs(
-  f: FactoryStatus,
-  sessions: ReadonlyMap<string, SessionInfo> = new Map(),
-  pmSessionId: string | null = null,
-): AgentInputs {
-  return { f, pipeline: viewPipeline(f, sessions, NOW), sessions, pmSessionId };
 }
