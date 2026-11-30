@@ -69,6 +69,7 @@ import { QuestionBroker } from "./sessions/questions";
 import { QueueService } from "./sessions/queue";
 import { SessionRecovery } from "./sessions/recovery";
 import { SessionRepo } from "./sessions/repo";
+import { reviewsHolding } from "./sessions/review";
 import { SessionService } from "./sessions/session-service";
 import { UnwatchedApprovals, type UnwatchedApprovalsDeps } from "./sessions/unwatched-approvals";
 import { WorktreeCleanup, type WorktreeCleanupDeps } from "./sessions/worktree-cleanup";
@@ -639,8 +640,20 @@ export function createServices(opts: ServicesOptions): AppServices {
       // The same guard the checks loop asks: red on the default branch too isn't the session's.
       onBase: async (_project, session, failing) =>
         (await factory.gateBaseline(session, failing))?.onBase ?? [],
-      busy: (id) => checksLoop.isRunning(id) || sessions.hasOutbox(id) || sessions.isDelivering(id),
+      // Also while a review is at work in its folder: its gates wait, like its turns.
+      busy: (id) =>
+        checksLoop.isRunning(id) ||
+        sessions.hasOutbox(id) ||
+        sessions.isDelivering(id) ||
+        reviewsHolding(sessionRepo, sessionRepo.get(id)).length > 0,
       send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
+      // The default review of a session's pull request, once its gates passed (§9).
+      review: {
+        providers: (id) => runners.forSession(id).providers(),
+        runnable: (provider) => factory.providerRunnable(provider).runnable,
+        review: (id, req, origin) => sessions.review(id, req, origin),
+        stop: (id) => sessions.stop(id),
+      },
       log: opts.log,
     }),
     providerHistory,

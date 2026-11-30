@@ -141,6 +141,9 @@ export class ProjectService {
     if (patch.pinned !== undefined) next.pinned = patch.pinned;
     // Applies to agent sessions opened from now on; running ones keep the environment they have.
     if (patch.agentCiEnv !== undefined) next.agentCiEnv = patch.agentCiEnv;
+    // The default review of sessions' pull requests (§9); null goes back to the mode's default.
+    if (patch.sessionReview === null) delete next.sessionReview;
+    else if (patch.sessionReview !== undefined) next.sessionReview = patch.sessionReview;
     // Applies to sessions started from now on; running ones stay where they run.
     if (patch.execution !== undefined) {
       if (patch.execution.backend === "docker" && current.kind !== "github") {

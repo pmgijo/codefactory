@@ -51,8 +51,10 @@ describe("the pr gates of a session's pull request", () => {
     p.session(7, { checks: { commands: [], untilPass: false, maxRounds: 3 } });
     p.worktreeAt = "head1";
     await p.push(7, "head1");
+    // No gate ran and no line was read (the default review is `pr-gates-review.test.ts`'s).
     expect(p.commands).toEqual([]);
-    expect(record(7)).toBeNull();
+    expect(record(7)?.gates ?? []).toEqual([]);
+    expect(record(7)?.diffRules ?? null).toBeNull();
     expect(standing(7)).toMatchObject({ state: "off" });
     expect(standing(7).detail).toMatch(/Checks are switched off/);
   });

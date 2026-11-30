@@ -25,6 +25,7 @@ import type { InboxService } from "../inbox-service";
 import { readProjectConfig } from "../projects/project-config";
 import type { RunnerPort } from "../runner-port";
 import type { SessionRepo } from "../sessions/repo";
+import { AutoReview, type AutoReviewDeps } from "./auto-review";
 import { raiseStillFailing, reviseMessage, settleStillFailing } from "./revise";
 import { SESSION_GATE_RETRY_MS, SessionGateRuns } from "./runs";
 import { failuresAt, prGateStanding, resultsAt, sessionGated } from "./standing";
@@ -55,6 +56,11 @@ export interface PrGatesDeps {
   busy: (sessionId: string) => boolean;
   /** Send CodeFactory's message to the session (queued behind a running turn). */
   send: (sessionId: string, input: UserInput) => Promise<unknown>;
+  /**
+   * What the default review of a pull request needs (`auto-review.ts`). Absent: CodeFactory
+   * starts no review by itself.
+   */
+  review?: Pick<AutoReviewDeps, "providers" | "runnable" | "review" | "stop">;
   now?: () => Date;
   log?: (message: string) => void;
 }
@@ -72,9 +78,19 @@ export class PrGatesService {
   private unsubscribe: (() => void) | undefined;
   private chain: Promise<void> = Promise.resolve();
   private readonly now: () => Date;
+  private readonly autoReview: AutoReview | undefined;
 
   constructor(private readonly deps: PrGatesDeps) {
     this.now = deps.now ?? (() => new Date());
+    this.autoReview = deps.review
+      ? new AutoReview({
+          ...deps.review,
+          records: deps.records,
+          repo: deps.repo,
+          now: this.now,
+          log: deps.log,
+        })
+      : undefined;
     this.runs = new SessionGateRuns({
       records: deps.records,
       repo: deps.repo,
@@ -242,14 +258,39 @@ export class PrGatesService {
     const head = pr?.headSha;
     if (!pr || !project || !head || !OPEN.has(pr.state)) return;
     const session = this.sessionOf(pr);
-    if (!session || !sessionGated(session)) return;
+    if (!session) return;
+    // A default review still running on an older head is stale: it starts again for this one.
+    await this.autoReview?.retireStale(pr, head);
+    // Checks off: nothing is gated, and the review starts at once.
+    if (!sessionGated(session)) return this.reviewWhenDue(pr, project, session, head);
     await this.readRules(pr, head);
     const id = githubPrId(projectId, number);
     const defined = this.gatesOf(project);
     const owed = gatesToRun(defined, resultsAt(this.deps.records.find(projectId, number), head));
-    if (owed.length === 0) return this.settle(pr, session, head, defined);
+    if (owed.length === 0) {
+      await this.settle(pr, session, head, defined);
+      // Gates first, then the review: only once they passed on this head.
+      return this.reviewWhenDue(pr, project, session, head);
+    }
     if (this.runs.isRunning(id) || this.waitingFor(pr, session, head)) return;
     this.runs.start(id, project, session, head, owed, () => this.soon(projectId, number));
+  }
+
+  /**
+   * Start the pull request's default review when it is due (`AutoReview.startWhenDue`): the
+   * gates passed on the head, or are off. While they fail or wait, no review starts.
+   */
+  private async reviewWhenDue(
+    pr: GithubPr,
+    project: Project,
+    session: Session,
+    head: string,
+  ): Promise<void> {
+    if (!this.autoReview || this.deps.busy(session.id)) return;
+    const { record, standing } = this.view(githubPrId(pr.projectId, pr.number));
+    if (standing.head !== head) return;
+    const at = record ?? undefined;
+    await this.autoReview.startWhenDue(pr, project, session, head, standing.state, at);
   }
 
   /** Read the diff rules once per head, from the head's patches. */
