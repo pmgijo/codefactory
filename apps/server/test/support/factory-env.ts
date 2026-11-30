@@ -114,9 +114,15 @@ export interface FactoryEnv {
   runnerAnswers: Record<string, (command: { name: string }) => unknown>;
   /**
    * The runner is one from before `workspace.reset` could be asked to lose no commit: its
+   * welcome doesn't say it can (`RunnerCapabilities.resetKeepsCommits` is absent), and its
    * answers say nothing of how the worktree stood (no `relation`). Off by default.
    */
   oldRunner?: boolean;
+  /**
+   * A current runner (its welcome says its reset drops no commit) whose `workspace.reset`
+   * answers are passed on as the test wrote them, with no `relation` filled in. Off by default.
+   */
+  bareResetAnswers?: boolean;
   now: () => Date;
   /** Set a session's status a few ms later (so `updatedAt` moves past earlier nudges). */
   setStatus: (sessionId: string, status: Session["status"]) => Promise<void>;
@@ -316,6 +322,14 @@ export function createFactoryEnv(
         (id) => ({ id, displayName: id, models: env.models[id] ?? [] }) as ProviderInfo,
       ),
     isConnected: () => true,
+    // What its welcome said: a current runner's reset drops no commit; an old one's doesn't say.
+    capabilities: () => ({
+      pty: true,
+      browser: true,
+      git: true,
+      mcpProxy: true,
+      ...(env.oldRunner ? {} : { resetKeepsCommits: true }),
+    }),
     // Provider detection: installed and signed in unless a test says otherwise.
     request: async (command: { name: string }) => {
       const scripted = env.runnerAnswers[command.name];
@@ -323,9 +337,11 @@ export function createFactoryEnv(
         const answer = await scripted(command);
         // The scripted runner is a current one: asked to lose no commit, it says how the
         // worktree stood. A test's answer that doesn't say reads as a worktree with no commits
-        // of its own (behind the commit, or at it). `env.oldRunner` leaves the answer as it is.
+        // of its own (behind the commit, or at it). `env.oldRunner` and `env.bareResetAnswers`
+        // leave the answer as it is.
         const asked = "keepCommitsAs" in command && command.name === "workspace.reset";
-        if (!asked || env.oldRunner || !answer || typeof answer !== "object") return answer;
+        const bare = env.oldRunner || env.bareResetAnswers;
+        if (!asked || bare || !answer || typeof answer !== "object") return answer;
         const said = answer as { relation?: string; changed?: boolean };
         return said.relation ? answer : { ...said, relation: said.changed ? "behind" : "same" };
       }

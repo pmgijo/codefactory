@@ -896,7 +896,7 @@ Added 2026-11-29, at the owner's request. The repositories CodeFactory builds ca
   - **Behind** it: the reset is a fast-forward.
   - **Ahead** of it (commits that were never pushed): nothing is reset. The work's agent is asked to push, once per head, and what needed the reset waits for the head that push makes. If the agent ends its turn without pushing, or the work has no agent to ask, the item stops for a person. The commits are still on its branch.
   - **Diverged**: the worktree's commit is kept as `refs/codefactory/set-aside/<item>/<n>` before the reset. The item records the ref beside the checkpoint, and the agent's next brief names both.
-  - A runner that doesn't say which of these it found (one from before this) is not relied on: the item stops for a person, who restarts the runner.
+  - **A runner from before this is sent no reset.** A runner says in its `welcome` that its reset drops no commit (`RunnerCapabilities.resetKeepsCommits`). One that doesn't say would ignore the request and reset whatever is there, so the server checks first: nothing is sent, nothing is reset, and the item stops for a person, who restarts the runner. As a second guard, an answer that doesn't say which of the three it found also stops the item.
 - **A reset that is refused or fails** stops the item for a person, in every case above. No fresh worktree is made instead.
 
 **In Assisted and Manual** (phase 2c). The default review of a session's pull request, and "Review with another agent", run read-only in the session's own worktree, with no new branch.

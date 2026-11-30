@@ -83,6 +83,8 @@ export class ServerConnection implements McpLinkChannel {
             browser: true,
             git: true,
             mcpProxy: true,
+            // `workspace.reset` compares commits first and drops none (`workspace/reset.ts`).
+            resetKeepsCommits: true,
           },
           providers: this.core.registry.info(),
           sessions: this.core.host.list(),

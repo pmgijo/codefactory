@@ -6,6 +6,7 @@ import { join } from "node:path";
 import {
   CODEFACTORY_VERSION,
   RUNNER_PROTOCOL_VERSION,
+  type RunnerCapabilities,
   type RunnerEvent,
   type RunnerLock,
   type RunnerStream,
@@ -41,7 +42,12 @@ export interface FakeRunner {
 }
 
 /** Start a scripted runner whose lock file is written to `dir`. */
-export async function startFakeRunner(dir: string, runnerId: string): Promise<FakeRunner> {
+export async function startFakeRunner(
+  dir: string,
+  runnerId: string,
+  /** Added to the capabilities its welcome reports (none of the optional ones by default). */
+  capabilities: Partial<RunnerCapabilities> = {},
+): Promise<FakeRunner> {
   const token = "t".repeat(32);
   const acked: number[] = [];
   let claimed = runnerId;
@@ -61,7 +67,7 @@ export async function startFakeRunner(dir: string, runnerId: string): Promise<Fa
           id?: string;
           command?: { name: string };
         };
-        if (msg.type === "hello") ws.send(JSON.stringify(welcome(claimed)));
+        if (msg.type === "hello") ws.send(JSON.stringify(welcome(claimed, capabilities)));
         if (msg.type === "ack" && msg.seq !== undefined) acked.push(msg.seq);
         if (msg.type === "command") {
           const result = msg.command?.name === "pty.open" ? { pid: 1 } : {};
@@ -109,7 +115,7 @@ export async function startFakeRunner(dir: string, runnerId: string): Promise<Fa
   };
 }
 
-function welcome(runnerId: string): RunnerWelcome {
+function welcome(runnerId: string, capabilities: Partial<RunnerCapabilities>): RunnerWelcome {
   return {
     type: "welcome",
     protocolVersion: RUNNER_PROTOCOL_VERSION,
@@ -117,7 +123,7 @@ function welcome(runnerId: string): RunnerWelcome {
     runnerVersion: CODEFACTORY_VERSION,
     pid: process.pid,
     startedAt: TS,
-    capabilities: { pty: true, browser: true, git: true, mcpProxy: false },
+    capabilities: { pty: true, browser: true, git: true, mcpProxy: false, ...capabilities },
     providers: [],
     sessions: [],
     journal: { lastSeq: 0, unacked: 0 },

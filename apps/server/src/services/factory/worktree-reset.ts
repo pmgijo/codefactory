@@ -6,7 +6,7 @@ import type {
   Session,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
-import { runnerErrorCode } from "../runner-port";
+import { resetKeepsCommits, runnerErrorCode } from "../runner-port";
 import type { FactoryContext } from "./context";
 import type { FactoryPr } from "./github-port";
 import { stoppedSinceNudge } from "./idle";
@@ -101,9 +101,21 @@ export async function resetToHead(
   if (asked && req.agent && !stoppedSinceNudge(req.agent, asked, ctx.now(), loop.tuning)) {
     return { kind: "ahead", note: item.note ?? "Waiting for its agent to push its commits" };
   }
+  // No reset reaches a runner that can't compare the two commits: one built before
+  // `keepCommitsAs` ignores it and resets whatever is there. Nothing is sent, nothing is
+  // reset, and the item stops for a person.
+  const runner = ctx.runnerOf(req.place.owner.id);
+  if (!resetKeepsCommits(runner)) {
+    const error = new Error(
+      runner.isConnected()
+        ? "the runner is from an earlier version and could drop commits that were never pushed (restart CodeFactory's runner). Nothing was reset"
+        : "the runner is not connected. Nothing was reset",
+    );
+    return { kind: "stopped", loop: resetFailed(ctx, loop, item, error, req.what) };
+  }
   let reset: ResetAnswer;
   try {
-    reset = await ctx.runnerOf(req.place.owner.id).request(
+    reset = await runner.request(
       {
         name: "workspace.reset",
         cwd: req.place.path,

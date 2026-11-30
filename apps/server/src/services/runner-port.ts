@@ -2,6 +2,7 @@ import type {
   ProviderInfo,
   RefreshModelsResponse,
   RunnerBackendId,
+  RunnerCapabilities,
   RunnerCommandName,
   RunnerCommandOf,
   RunnerCommandResult,
@@ -26,6 +27,11 @@ export interface RunnerPort {
     timeoutMs?: number,
   ): Promise<RunnerCommandResult<N>>;
   /**
+   * What the runner said it can do in its last `welcome` (`RunnerCapabilities`); null before
+   * one. Absent on a port that can't say: whoever needs a capability then takes it as missing.
+   */
+  capabilities?(): RunnerCapabilities | null;
+  /**
    * Names the runner in errors ("Runner rn-1 (docker)"); absent for the home runner, whose
    * errors keep saying "the runner".
    */
@@ -37,6 +43,15 @@ export interface RunnerPort {
    * for the home runner, whose sessions' folders are on the server's own disk.
    */
   remote?(): RunnerPlacement;
+}
+
+/**
+ * Whether a reset may be sent to this runner: only one that said, in its `welcome`, that its
+ * `workspace.reset` drops no commit (`RunnerCapabilities.resetKeepsCommits`). A runner built
+ * before that ignores the option and resets whatever is there, so it is sent no reset at all.
+ */
+export function resetKeepsCommits(runner: RunnerPort): boolean {
+  return runner.capabilities?.()?.resetKeepsCommits === true;
 }
 
 /** Where a runner other than the home runner runs, as it reported in `welcome`. */
@@ -187,6 +202,7 @@ export function runnerPort(
     ...(describe ? { describe } : {}),
     ...(remote ? { remote } : {}),
     isConnected: () => get()?.status.state === "connected",
+    capabilities: () => get()?.capabilities ?? null,
     runnerId: () => get()?.status.runnerId ?? null,
     providers: () => get()?.status.providers ?? [],
     mcpProxyUrl: () => get()?.mcpProxyUrl ?? null,
