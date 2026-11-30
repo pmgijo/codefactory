@@ -278,6 +278,7 @@ The **Needs you** lane in the Factory view, and the header's **need you** count,
 - **Retry or dismiss: stopped without a pull request**: work that stopped in the last day without one.
 - **Answer the agent's question**: an agent asked you something or wants an approval.
 - **Answer N questions**: a feature's interview has a blocking question open. **Answer** opens the form; while it waits it holds no agent and no room under **PRs open at most**, and after the wait set for the project the open questions become assumptions.
+- **Revise the plan: P3 can't be built as planned**: a planned feature's agent can't build its part as planned. **Revise the plan** on the item page, with what should change.
 - **Confirm N criteria**: a planned feature's Accept couldn't verify some criteria. Confirm them on the item page, or ask for a fix part.
 - **Approve the spec** (or **Approve the plan (N parts)**): with [Approve specs before building](software-factory.md#approve-specs-before-building) on, a feature's spec waits for you after Analyze. Approve it and the agent builds it, or ask for changes and it revises the spec. While it waits it holds no agent and no room under **PRs open at most**.
 
