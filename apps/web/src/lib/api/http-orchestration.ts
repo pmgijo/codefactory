@@ -11,6 +11,7 @@ import {
   MergePrResponse,
   Notice,
   Overview,
+  PrGatesResponse,
   ProjectStatus,
   ResolveConflictResponse,
   RoleMessageResponse,
@@ -70,6 +71,9 @@ export function httpGithubApi(http: Fetcher): GithubApi {
     prDiff: (prId) => get(`/prs/${enc(prId)}/diff`, (v) => GithubPrDiff.parse(v)),
     merge: (prId, req = {}) =>
       post(`/prs/${enc(prId)}/merge`, req, (v) => MergePrResponse.parse(v)),
+    gates: (prId) => get(`/prs/${enc(prId)}/gates`, (v) => PrGatesResponse.parse(v)),
+    allowFinding: (prId, req) =>
+      post(`/prs/${enc(prId)}/gates/allowances`, req, (v) => PrGatesResponse.parse(v)),
     session: (id) => get(`/sessions/${enc(id)}/github`, (v) => SessionGithubResponse.parse(v)),
     triage: (id, number, req) =>
       post(`${project(id)}/issues/${number}/triage`, req, (v) => TriageIssueResult.parse(v)),

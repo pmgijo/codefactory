@@ -37,6 +37,7 @@ const ROLE: Record<WorkerRole, string> = {
   builder: "builder",
   reviewer: "reviewer",
   person: "you",
+  agent: "this session",
 };
 
 /** "6m" into its turn, or "just started". */

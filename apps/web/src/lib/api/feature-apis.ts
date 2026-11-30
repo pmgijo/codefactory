@@ -45,6 +45,8 @@ import type {
   MergePrResponse,
   Notice,
   Overview,
+  PrAllowFindingRequest,
+  PrGatesResponse,
   ProjectStatus,
   RoleMessageResponse,
   SecretKey,
@@ -240,6 +242,13 @@ export interface GithubApi {
   /** Every changed file of a PR with its patch, at the PR's current head. */
   prDiff(prId: string): Promise<GithubPrDiff>;
   merge(prId: string, req?: Partial<MergePrRequest>): Promise<MergePrResponse>;
+  /**
+   * The gates of a session's pull request and where they stand on its head (§9): the record and
+   * its standing. Rejects with 404 from a server from before them.
+   */
+  gates(prId: string): Promise<PrGatesResponse>;
+  /** A person allows one diff-rule finding of the pull request, saying why. */
+  allowFinding(prId: string, req: PrAllowFindingRequest): Promise<PrGatesResponse>;
   session(sessionId: string): Promise<SessionGithubResponse>;
   triage(
     projectId: string,

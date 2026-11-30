@@ -132,6 +132,18 @@ In an Assisted project, when a session you start opens a pull request, CodeFacto
 - **Its cost** shows beside the session's own, as **+ review ≈ $0.40**. A review is a session of its own, so it is never added into the session's figure.
 - **Switch it off** per project under **Settings > General > Reviews of pull requests**. Manual projects start with it off. Sessions the factory started are reviewed by the factory, and Read-only sessions aren't reviewed.
 
+### The gates and review rail
+
+A session that can change code shows where its work stands, under its header and at the top of the GitHub panel: **Implement**, **Gates**, **Review** and **Merge**. It is the same picture the Factory view draws for an item, so one rail reads the same in every mode.
+
+- **Gates** shows the project's pull request gates on the commit the pull request is at: running, passed, or failed, with the reason in a line beneath it. While the pull request has none yet it shows the last turn's run of the session's checks. Click its mark to see each gate and how it ended.
+- **"Its commits have to be pushed"** is what Gates says while the session's worktree is ahead of the pull request: CodeFactory never moves a worktree, so the gates wait for the push, and nothing asks an agent to do it.
+- **Off, never missing.** With the session's **Checks** switch off the Gates step reads **Off** from the start, and a project with no gates reads **Skipped**: the rail never suggests work was checked when it wasn't.
+- **Review** is the reviewer's step while a review runs in the session's folder, and reads **Skipped** where the project's default review is off and none was asked for.
+- **Merge** is yours: it says "Waiting for you to merge" once the gates passed and the review ended, and the pull request panel's merge refuses red or unfinished gates (below).
+
+The Assistant, Chief and Read-only sessions carry no work and show no rail.
+
 ### Merging while the gates are red
 
 A merge you make in CodeFactory (the pull request panel's **Squash and merge**, or **Merge** on an inbox item) is checked against the pull request's gates first:
