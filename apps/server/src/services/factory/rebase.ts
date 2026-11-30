@@ -11,6 +11,7 @@ import { rebuild } from "./rebuild";
 import { owedRecheck, recheckOf, settleRecheck } from "./recheck";
 import { revertBlocked } from "./revert-blocked";
 import { isBusy, neverRanTurn } from "./sessions";
+import { toldSetAside, withSetAside } from "./set-aside";
 import { claimSlot } from "./slots";
 import { FINISHED_STAGES } from "./store";
 import { keepingWorktreeOf } from "./worktree-owner";
@@ -263,7 +264,12 @@ async function askToRebase(
   if (prGone(ctx, item)) return;
   const ask = rebaseAsks(item) + 1;
   const at = ctx.now().toISOString();
-  await ctx.sessions.message(agent.id, rebasePrompt(item, baseBranchOf(project), why, ask));
+  const text = rebasePrompt(item, baseBranchOf(project), why, ask);
+  // A reset of its worktree since its last turn: the request names the checkpoint its files
+  // went to (`set-aside.ts`). Only the work's own agent is told, never a session let go.
+  const mine = agent.id === item.builderSessionId;
+  await ctx.sessions.message(agent.id, mine ? withSetAside(item, text) : text);
+  if (mine) toldSetAside(ctx, item);
   const marks = Object.fromEntries([`${REBASE}${ask}`, ...also].map((k) => [k, at]));
   ctx.store.updateItem(item.id, (i) => ({
     ...i,
