@@ -10,6 +10,7 @@ import { BudgetFields } from "./budget-fields";
 import { WIP_HELP } from "./meta";
 import { type ScoutDraft, ScoutTuning } from "./scout-tuning";
 import { SpotCheckField } from "./spot-check-tuning";
+import { type TiersDraft, TiersTuning } from "./tiers-tuning";
 
 /**
  * The tuning knobs the editor exposes. It saves them as a patch, so the rest (review areas, the
@@ -17,6 +18,7 @@ import { SpotCheckField } from "./spot-check-tuning";
  */
 export type TuningDraft = AgentsDraft &
   ScoutDraft &
+  TiersDraft &
   Pick<
     FactoryTuning,
     | "requireCi"
@@ -57,6 +59,8 @@ export function tuningDraft(t: FactoryTuning): TuningDraft {
     reviewerProvider: t.reviewerProvider,
     reviewerModel: t.reviewerModel,
     reviewerFallback: t.reviewerFallback,
+    tiers: t.tiers,
+    tiersEnabled: t.tiersEnabled,
   };
 }
 
@@ -414,6 +418,9 @@ export function LimitsEditor({
       )}
       {tuning && onTuningChange && (
         <AgentsTuning value={tuning} onChange={(a) => onTuningChange({ ...tuning, ...a })} />
+      )}
+      {tuning && onTuningChange && (
+        <TiersTuning value={tuning} onChange={(t) => onTuningChange({ ...tuning, ...t })} />
       )}
     </div>
   );
