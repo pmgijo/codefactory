@@ -205,6 +205,8 @@ export interface FactoryGithub {
   closePr(projectId: string, number: number, comment: string): Promise<void>;
   /** Mark a draft pull request ready for review (a planned feature, after Accept). */
   markReady(projectId: string, number: number): Promise<void>;
+  /** What changed between two heads, for a planned feature's part (`compareLines`). */
+  compareLines(projectId: string, base: string, head: string): Promise<prOps.CompareLines>;
   /**
    * Whether CI can run on the repository: Actions enabled with an active workflow. Null when
    * GitHub doesn't say.
@@ -482,6 +484,10 @@ export class GithubFactoryPort implements FactoryGithub {
 
   markReady(projectId: string, number: number): Promise<void> {
     return prOps.markReady(this.github, projectId, number);
+  }
+
+  compareLines(projectId: string, base: string, head: string): Promise<prOps.CompareLines> {
+    return prOps.compareLines(this.github, projectId, base, head);
   }
 
   actionsAvailable(projectId: string): Promise<boolean | null> {
