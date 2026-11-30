@@ -16,6 +16,7 @@ import { LiveEffects } from "./live-effects";
 import { MobileNavDrawer } from "./mobile-nav";
 import { ResizeHandle } from "./resize-handle";
 import { ShortcutsDialog, useGlobalShortcuts } from "./shortcuts";
+import { ProjectsPanel } from "./sidebar/sidebar";
 import { SessionStrip } from "./top-bar/session-strip";
 import { TopBar } from "./top-bar/top-bar";
 import { UpdateBanner } from "./update-banner";
@@ -43,8 +44,8 @@ function useFirstRunRedirect() {
 }
 
 /**
- * Top bar and session strip over the centre and the right panel, with resizable dividers and
- * an optional terminal drawer (§13). On phones and portrait tablets there is no bar: pages
+ * Top bar and session strip over the centre and the right panel (and, when pinned, the project
+ * tree on the left), with resizable dividers and an optional terminal drawer (§13). On phones and portrait tablets there is no bar: pages
  * carry a menu button that opens the navigation drawer, and the right panel is a full-screen
  * sheet; touch tablets in landscape keep the bar and get an overlay panel.
  */
@@ -67,6 +68,7 @@ export function AppShell() {
         </>
       )}
       <div className="flex min-h-0 flex-1">
+        {layout.projectsPinned && !viewport.drawerNav && <ProjectsPanel width={272} />}
         <main className="relative flex min-w-0 flex-1 flex-col">
           <UpdateBanner />
           <div className="flex min-h-0 flex-1 flex-col">

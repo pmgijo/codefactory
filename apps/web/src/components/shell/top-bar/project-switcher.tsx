@@ -1,11 +1,13 @@
 import { useRouterState } from "@tanstack/react-router";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, PanelLeft, PanelLeftClose, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useSnapshot } from "@/lib/queries";
 import { formatCombo, shortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
+import { useLayoutStore } from "@/stores/layout";
 import { useUiStore } from "@/stores/ui";
 import { ProjectTile } from "../sidebar/project-group";
 import { barItem, barItemActive } from "./bar-item";
@@ -16,18 +18,21 @@ import { useCurrentProject } from "./use-current-project";
 function HeaderButton({
   label,
   onClick,
+  pressed,
   children,
 }: {
   label: string;
   onClick: () => void;
+  pressed?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <Button
       variant="ghost"
       size="icon-xs"
-      className="text-muted-foreground"
+      className="text-muted-foreground aria-pressed:text-foreground"
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
       onClick={onClick}
     >
@@ -52,12 +57,17 @@ function focusIn(root: HTMLElement) {
 
 /**
  * The project switcher in the top bar: the current project's name, and on click every project
- * as one row, with search once there are several. It closes when you go somewhere, and focus returns to the trigger.
+ * as one row, with search once there are several. The header pins the project tree as a side
+ * panel instead (it stays pinned in this browser); the switcher keeps working beside it as a
+ * quick jump list. It closes when you go somewhere, and focus returns to the trigger.
  */
 export function ProjectSwitcher() {
   const open = useUiStore((s) => s.projectsOpen);
   const setOpen = useUiStore((s) => s.setProjectsOpen);
   const openAddProject = useUiStore((s) => s.setAddProjectOpen);
+  const pinned = useLayoutStore((s) => s.projectsPinned);
+  const setPinned = useLayoutStore((s) => s.setProjectsPinned);
+  const { drawerNav } = useViewport();
   const project = useCurrentProject();
   const { data } = useSnapshot();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -125,6 +135,18 @@ export function ProjectSwitcher() {
           <HeaderButton label="Add a project" onClick={() => openAddProject(true)}>
             <Plus />
           </HeaderButton>
+          {!drawerNav && (
+            <HeaderButton
+              label={pinned ? "Close the projects side panel" : "Pin projects as a side panel"}
+              pressed={pinned}
+              onClick={() => {
+                setPinned(!pinned);
+                if (!pinned) setOpen(false);
+              }}
+            >
+              {pinned ? <PanelLeftClose /> : <PanelLeft />}
+            </HeaderButton>
+          )}
         </div>
         <SwitcherList
           current={project}
