@@ -452,6 +452,21 @@ Added 2026-11-29, at the owner's request. Some features are mechanical: a rename
 - **Bugs and docs changes** have no Clarify or Plan step, so the mark changes nothing for them.
 - **In Assisted and Manual** a session's work skips Clarify unless it starts from an issue (§16.4). For one that does, the same mark on the issue or in the new-session form skips Clarify and Plan.
 
+### 7.8 As built in phase 4
+
+Built 2026-12-01. §7.1 to §7.7 hold, with these details settled while building:
+
+- **Order.** Analyze, then Clarify, then the spec's approval when that is on. The spec comes with the questions; the builder gets the answers with its Implement step and follows them where they differ, and an approver sees the answers beside the spec.
+- **`needs_info`** carries at least one blocking question. The item waits at Clarify, then the analyst is asked to analyze again with the answers (its interview stands; no new one). A second `needs_info` is refused.
+- **Only blocking questions hold.** With none, the questions are posted and the work goes on at once; unanswered questions take their suggestions (from context when sourced, otherwise an assumption). The same happens to non-blocking questions when the last blocking one is answered.
+- **Sources.** `context` and `ground_truth` name context library documents (ground truth under `ground-truth/`, where phase 3's approved drafts land; facts are not citable until the branches meet). `vision` is a heading of the vision file, `file` a path in the builder's worktree read through its runner (`fs.stat`), `answer` an earlier item's question answered by a person or from context.
+- **Replies** are read from the loop, at most once a minute per waiting item, comments after the last one read. CodeFactory's own interview comments carry a marker and are skipped. A reply read by code is not said back; one read by the utility model is.
+- **Late answers.** "Answer now" replaces an assumption or an answer from context. While the work is open the builder gets a revise message (queued, outside the agent-slot accounting); after the merge a follow-up issue is filed. Issue replies after Clarify closed are not read.
+- **Spot-checks.** `assumption` is always included while spot-checks are on; a share of 0 turns it off with the other always-included reasons.
+- **The mark.** Set on the item while it is a candidate or queued; the label is read when its build starts. `needs_clarify` clears it and keeps the record. The mark skips Clarify only: Plan comes with phase 5.
+- **Assisted and Manual.** A rule in the agent's system prompt for a session that starts from an issue: clarify a feature with one `ask_user` question before building, unless the issue carries the mechanical label. No server-side checklist there, and the mark in the new-session form is not built.
+- **Not built.** The scorecard's separate count of mechanical items, and the session flow's Clarify state on the session rail (2c-v).
+
 ## 8. Planned features
 
 A feature too large to build and review in one go is built in ordered parts on one branch and merged as one pull request. The default branch gets the whole feature or none of it, and a revert undoes all of it.
