@@ -108,4 +108,20 @@ describe("a session's usage", () => {
     const s1 = await usage.sessionUsage("s1");
     expect(s1.reviews).toMatchObject({ sessions: 1, totals: { costUsd: 0, turns: 0 } });
   });
+
+  it("counts the same reviews in `sessions` and in `totals.sessions`", async () => {
+    create("s1");
+    // One review cancelled before its first turn (no ledger rows), one that used something.
+    create("r1", reviewOf("s1"));
+    create("r2", reviewOf("s1"));
+    turn("r2", "u1", 0.1);
+    const s1 = await usage.sessionUsage("s1");
+    expect(s1.reviews?.sessions).toBe(2);
+    expect(s1.reviews?.totals.sessions).toBe(2);
+    // With none of them used, the two still agree (this was 1 and 0).
+    create("s2");
+    create("r3", reviewOf("s2"));
+    const s2 = await usage.sessionUsage("s2");
+    expect(s2.reviews).toMatchObject({ sessions: 1, totals: { sessions: 1, turns: 0 } });
+  });
 });

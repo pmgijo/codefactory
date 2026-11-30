@@ -185,7 +185,14 @@ export class UsageService {
       .where(inArray(usageLedger.sessionId, reviewers))
       .all();
     const rows = priceRows(raw.map(toLedgerRow), this.settings().prices, this.timezone());
-    return { reviews: { sessions: reviewers.length, totals: totalsOf(rows) } };
+    // `totals.sessions` counts the sessions that have rows: a review that hasn't used anything
+    // (cancelled before its first turn) has none, but it is still one of the reviews.
+    return {
+      reviews: {
+        sessions: reviewers.length,
+        totals: { ...totalsOf(rows), sessions: reviewers.length },
+      },
+    };
   }
 
   async projectSpend(projectId: string): Promise<ProjectSpend> {
