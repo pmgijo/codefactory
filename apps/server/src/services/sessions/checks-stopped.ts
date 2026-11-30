@@ -12,9 +12,11 @@ import { failingChecks } from "./checks";
 /**
  * A session that keeps going until checks pass stopped with checks still failing (§9 Gates):
  * its rounds ran out, or a round changed nothing. The person hears through one inbox item per
- * session, with the failing checks and the end of their output. It is closed once the session's
- * checks run again. There is no counter and nothing pauses: those belong to the factory loop,
- * which handles its own sessions' stops (no item is raised for them).
+ * session, with the failing checks and the end of their output. When the only checks still
+ * failing fail on the default branch too, the item says that and does not blame the session.
+ * It is closed once the session's checks run again. There is no counter and nothing pauses:
+ * those belong to the factory loop, which handles its own sessions' stops (no item is raised
+ * for them).
  */
 
 /** The id of a session's item: one per session, replaced by a later stop. */
@@ -40,6 +42,7 @@ function ending(c: CheckResult): string {
 export function checksStoppedBody(data: CheckRunData): string {
   const own = failingChecks(data).filter((c) => !c.onBase);
   const inherited = failingChecks(data).filter((c) => c.onBase);
+  if (own.length === 0 && inherited.length > 0) return onBaseOnlyBody(inherited);
   const lines: string[] = [
     data.unchanged
       ? "The last round changed nothing, so the checks would fail the same way. CodeFactory stopped sending them back."
@@ -67,14 +70,37 @@ export function checksStoppedBody(data: CheckRunData): string {
   return lines.join("\n");
 }
 
-/** The item's title: how many of the session's own checks fail. */
+/**
+ * What the item says when every failing check fails on the default branch too: the session
+ * didn't cause any of them and has nothing to fix, so it is not told to go on.
+ */
+function onBaseOnlyBody(inherited: CheckResult[]): string {
+  const one = inherited.length === 1;
+  return [
+    `${one ? "The check that still fails also fails" : "The checks that still fail also fail"} on the default branch, so ${one ? "it isn't" : "they aren't"} this session's to fix. CodeFactory stopped sending ${one ? "it" : "them"} back.`,
+    "Fix the default branch first. A message to the session then runs its checks again.",
+    "",
+    ...inherited.map((c) => `${named(c)} ${ending(c)}, on the default branch too.`),
+  ].join("\n");
+}
+
+/**
+ * The item's title: how many of the session's own checks fail, or, when none of the failing
+ * checks is its own, how many fail on the default branch.
+ */
 export function checksStoppedTitle(
   session: Pick<Session, "title" | "purpose">,
   data: CheckRunData,
 ): string {
-  const own = failingChecks(data).filter((c) => !c.onBase).length;
+  const failing = failingChecks(data);
+  const own = failing.filter((c) => !c.onBase).length;
+  const name = session.title ?? session.purpose;
+  if (own === 0 && failing.length > 0) {
+    const n = failing.length;
+    return `${n === 1 ? "1 check fails" : `${n} checks fail`} on the default branch: ${name}`;
+  }
   const what = own === 1 ? "1 check still fails" : `${own} checks still fail`;
-  return `${what}: ${session.title ?? session.purpose}`;
+  return `${what}: ${name}`;
 }
 
 /** Raise (or replace) the session's item. Nothing for a factory session. */
@@ -85,8 +111,9 @@ export function raiseChecksStopped(
   now = new Date(),
 ): void {
   if (isFactorySession(session)) return;
-  // Only checks that fail on the default branch too: nothing here is the session's to fix.
-  if (failingChecks(data).every((c) => c.onBase)) return;
+  // Nothing failing: there is nothing to say. When every failing check fails on the default
+  // branch too, the item still goes out, and says that instead of blaming the session.
+  if (failingChecks(data).length === 0) return;
   const at = now.toISOString();
   const id = checksStoppedInboxId(session.id);
   inbox.put({
