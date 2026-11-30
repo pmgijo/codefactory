@@ -11,6 +11,7 @@ import {
   GateResult,
 } from "./factory-gates";
 import { FactoryHeldIssue, FactoryHold, FactoryStop } from "./factory-hold";
+import { INTERVIEW_WAIT_HOURS_MAX, Interview, InterviewCounts } from "./factory-interview";
 import {
   DigestLesson,
   FactoryLesson,
@@ -18,6 +19,7 @@ import {
   LESSONS_DESCRIPTION,
   LESSONS_PER_VERDICT,
 } from "./factory-lessons";
+import { FactoryMechanical } from "./factory-mechanical";
 import {
   Classification,
   DiscoveryArea,
@@ -240,6 +242,13 @@ export const FactoryItem = z.object({
    * null when the spec needed none (approval off, a dark factory, or not a feature).
    */
   specApproval: SpecApproval.nullable().default(null),
+  /**
+   * The feature's interview (§10.1 Clarify): its checklist, questions and answers. Null before the
+   * analyst hands one in, and for work that has none (bugs, docs, a mechanical feature).
+   */
+  interview: Interview.nullable().default(null),
+  /** Who marked the feature mechanical (it skips Clarify); null when nobody did. */
+  mechanical: FactoryMechanical.nullable().default(null),
   issue: GitHubIssueRef.nullable(),
   pr: GitHubPrRef.nullable(),
   builderSessionId: Id.nullable(),
@@ -475,6 +484,12 @@ export const FactoryTuning = z.object({
    * still waiting.
    */
   specApproval: z.boolean().default(false),
+  /**
+   * "Wait before assuming" (software factory): hours a feature's open interview questions wait
+   * for an answer on the issue or the form before they become flagged assumptions and the work
+   * goes on (§10.1 Clarify). A dark factory never waits.
+   */
+  interviewWaitHours: z.int().min(1).max(INTERVIEW_WAIT_HOURS_MAX).default(24),
   /**
    * "Spot-check share of automatic merges" (`factory-spot-checks.ts`): the percentage of automatic
    * merges set aside for a person's quick look, picked deterministically by work item. Merges of
@@ -822,6 +837,10 @@ export const FactoryWorkItem = z.object({
   source: FactoryItemSource,
   /** Where its spec is in a person's approval (`FactoryItem.specApproval`); null when none. */
   specApproval: SpecApprovalState.nullable().default(null),
+  /** Its interview in counts (`FactoryItem.interview`), and whether it waits; null when none. */
+  interview: InterviewCounts.extend({ held: z.boolean() }).nullable().default(null),
+  /** It is marked mechanical: it skips Clarify (`FactoryItem.mechanical`). */
+  mechanical: z.boolean().default(false),
   /** Revise rounds so far. */
   attempts: z.int().nonnegative().default(0),
   reason: z.string().nullable(),

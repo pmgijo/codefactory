@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { HeldFollowUp } from "./factory-follow-ups";
+import { InterviewSubmission } from "./factory-interview";
 
 /**
  * The software factory's pipelines (§10.1): every piece of work is classified as a bug, a
@@ -102,10 +103,15 @@ export const FactoryReproductionReport = z.object({
 });
 export type FactoryReproductionReport = z.infer<typeof FactoryReproductionReport>;
 
-/** `factory_submit_analysis`: the feature pipeline's Analyze step. */
+/**
+ * `factory_submit_analysis`: the feature pipeline's Analyze step. `implement` builds it, after its
+ * interview (§10.1 Clarify); `needs_info` asks the interview's questions first and analyzes again
+ * with the answers; `needs_clarify` hands a mechanical mark back (the item then runs Clarify);
+ * `already_done` and `out_of_scope` stop it.
+ */
 export const FactoryAnalysisReport = z
   .object({
-    decision: z.enum(["implement", "already_done", "needs_info", "out_of_scope"]),
+    decision: z.enum(["implement", "already_done", "needs_info", "out_of_scope", "needs_clarify"]),
     summary: z.string().trim().min(1).max(2_000).describe("Your conclusion, in a few sentences"),
     spec: z
       .string()
@@ -118,11 +124,15 @@ export const FactoryAnalysisReport = z
       .max(12)
       .optional()
       .describe("For `implement`: testable acceptance criteria"),
+    interview: InterviewSubmission.optional().describe(
+      "For `implement` and `needs_info` (unless the item is marked mechanical): the checklist, every topic once, and your questions, each with a suggested answer and its source",
+    ),
   })
   .refine((r) => r.decision !== "implement" || (r.spec && r.acceptanceCriteria), {
     message: "`implement` needs a spec and acceptance criteria",
   });
 export type FactoryAnalysisReport = z.infer<typeof FactoryAnalysisReport>;
+export type FactoryAnalysisReportInit = z.input<typeof FactoryAnalysisReport>;
 
 /**
  * Where a feature's spec is in its approval (`FactoryTuning.specApproval`, software factory only):
@@ -189,7 +199,8 @@ export type FactorySpecDecisionRequest = z.infer<typeof FactorySpecDecisionReque
  * Where a work item is in its pipeline (what the dashboard diagram shows):
  * `intake` (waiting to be classified), `ignored` (untrusted author), `queued` (waiting for a
  * free agent), `reproduce` / `analyze` (first step of bugs and features; a feature whose spec
- * waits for a person's approval is still at `analyze`), `implement` (fix,
+ * waits for a person's approval is still at `analyze`), `clarify` (a feature's questions wait
+ * for answers), `implement` (fix,
  * feature or docs change), `review` (merge checks and the independent review), `merge` (ready
  * for you, merging, or watching the default branch after it), `done`, `stopped`.
  */
@@ -199,6 +210,8 @@ export const PipelineStep = z.enum([
   "queued",
   "reproduce",
   "analyze",
+  /** A feature's questions wait for answers (§10.1 Clarify). */
+  "clarify",
   "implement",
   /**
    * The gates on the pull request: a step of the flows and the gate rail only. `pipelineStep`
@@ -221,6 +234,8 @@ export interface PipelineStepInput {
   review: { verdict: string } | null;
   /** The spec's approval; a feature waiting on it is still at Analyze. */
   specApproval?: { state: string } | null;
+  /** Its interview; a feature whose questions wait for answers is at Clarify. */
+  interview?: { state: string } | null;
 }
 
 /** Whether the item's merge checks all passed (none pending or failed). */
@@ -240,6 +255,7 @@ export function pipelineStep(item: PipelineStepInput): PipelineStep {
     case "backlog":
       return "queued";
     case "building":
+      if (item.interview?.state === "open") return "clarify";
       if (!item.investigation && item.type === "bug") return "reproduce";
       if (!item.investigation && item.type === "feature") return "analyze";
       // Its spec waits for a person, or is being revised at their request.

@@ -37,6 +37,8 @@ export function w(id: string, n: number, patch: Partial<FactoryWorkItem>): Facto
     author: "octocat",
     source: "issue",
     specApproval: null,
+    interview: null,
+    mechanical: false,
     attempts: 0,
     reason: null,
     note: null,

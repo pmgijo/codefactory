@@ -16,7 +16,8 @@ import type { FactoryFailureKind } from "./factory-prs";
  * - `retry_or_dismiss`: it stopped without a pull request;
  * - `answer`: its agent asked a question or for an approval;
  * - `approve_spec`: its feature spec waits for a person to approve it or ask for changes
- *   (`FactoryTuning.specApproval`).
+ *   (`FactoryTuning.specApproval`);
+ * - `answer_interview`: its feature's questions wait for answers at Clarify (§10.1).
  */
 export const FactoryNeedKind = z.enum([
   "merge",
@@ -24,6 +25,7 @@ export const FactoryNeedKind = z.enum([
   "retry_or_dismiss",
   "answer",
   "approve_spec",
+  "answer_interview",
 ]);
 export type FactoryNeedKind = z.infer<typeof FactoryNeedKind>;
 
@@ -54,6 +56,8 @@ export interface FactoryNeedContext {
   agentWaiting?: boolean;
   /** Its spec waits for a person's approval (`SpecApproval` pending). */
   specPending?: boolean;
+  /** Its feature's questions waiting at Clarify (`FactoryItem.interview` open); 0 or absent: none. */
+  interviewOpen?: number;
 }
 
 const LIVE: ReadonlySet<FactoryItemStage> = new Set([
@@ -78,6 +82,7 @@ export function factoryNeed(
   }
   if (!LIVE.has(item.stage)) return null;
   if (ctx.agentWaiting) return "answer";
+  if (ctx.interviewOpen) return "answer_interview";
   if (ctx.specPending) return "approve_spec";
   if (ctx.prWaitsForYou) return "merge";
   return null;
@@ -86,7 +91,11 @@ export function factoryNeed(
 /** The need in a few words, e.g. "Review and merge PR #12" or "Retry: stopped after 3 review rounds". */
 export function factoryNeedLabel(
   kind: FactoryNeedKind,
-  item: Pick<FactoryNeedItem, "attempts"> & { prNumber: number | null },
+  item: Pick<FactoryNeedItem, "attempts"> & {
+    prNumber: number | null;
+    /** Its open interview questions, for `answer_interview`. */
+    questions?: number;
+  },
 ): string {
   const pr = item.prNumber ? `PR #${item.prNumber}` : "its pull request";
   switch (kind) {
@@ -102,5 +111,9 @@ export function factoryNeedLabel(
       return "Answer the agent's question";
     case "approve_spec":
       return "Approve the spec";
+    case "answer_interview": {
+      const n = item.questions ?? 0;
+      return n > 0 ? `Answer ${n} question${n === 1 ? "" : "s"}` : "Answer the questions";
+    }
   }
 }

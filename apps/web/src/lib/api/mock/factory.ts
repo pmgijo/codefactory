@@ -150,6 +150,8 @@ function work(w: FixtureWorkItem, limits?: Pick<FactoryLimits, "itemBudget">): F
     author: w.author ?? "hearth-co",
     source: w.workKey.startsWith("issue:") ? "issue" : "discovery",
     specApproval: w.specApproval ?? null,
+    interview: null,
+    mechanical: false,
     attempts: w.attempts ?? 0,
     reason:
       w.reason ??
@@ -312,7 +314,13 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     return w;
   };
   const item = (projectId: string, itemId: string): FactoryItem => {
-    const { cost: _cost, specApproval: specState, ...w } = find(projectId, itemId);
+    const {
+      cost: _cost,
+      specApproval: specState,
+      interview: _interview,
+      mechanical: _mechanical,
+      ...w
+    } = find(projectId, itemId);
     const s = status(projectId);
     // A waiting spec's version is its inbox item's `updatedAt`, as the server raises it.
     const asked = world.snapshot.inbox.find((x) => x.id === specInboxId(itemId))?.updatedAt;
@@ -336,6 +344,8 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
           }
         : null,
       specApproval: spec,
+      interview: null,
+      mechanical: null,
       acceptanceCriteria: spec
         ? DEMO_CRITERIA
         : ["Behaviour covered by tests", "No visual regressions"],
