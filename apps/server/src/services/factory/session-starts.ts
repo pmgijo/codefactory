@@ -3,6 +3,7 @@ import type {
   FactoryItem,
   StartSessionRequest,
   StartSessionRequestInit,
+  TurnTier,
   UserInput,
 } from "@codefactory/contracts";
 import type { AgentChoice } from "./agent-choice";
@@ -28,8 +29,8 @@ export const REVIEW_WORK_KEY_PREFIX = "factory:review:";
  * A brief or follow-up from the factory loop, recorded as the factory's so the transcript shows
  * it as a Markdown card headed "Factory" instead of the user's plain text.
  */
-export function brief(text: string): UserInput {
-  return { text, attachments: [], from: "factory" };
+export function brief(text: string, tier?: TurnTier): UserInput {
+  return { text, attachments: [], from: "factory", ...(tier ? { tier } : {}) };
 }
 
 /** A start request's provider and model: a model only when one is chosen. */
@@ -96,6 +97,7 @@ export function builderStart(
   provider: string,
   model: string | null,
   lessons: BriefLessons,
+  tier?: TurnTier,
 ): StartSessionRequestInit {
   const step = item.type ? ` (${item.type})` : "";
   return {
@@ -109,7 +111,7 @@ export function builderStart(
     // The project's turn gates run after each turn that changes code (§10.1 Turn gates for
     // builders). Ignored in a project without checks.
     untilChecksPass: true,
-    input: brief(builderPrompt(item, vision, lessons)),
+    input: brief(builderPrompt(item, vision, lessons), tier),
   };
 }
 
@@ -123,6 +125,8 @@ export interface ReviewerStart {
   text?: string;
   /** The project's lessons for the whole review's brief (`lessons.ts`). */
   lessons: BriefLessons;
+  /** The step's tier and where it ran (`UserInput.tier`), recorded on the first message. */
+  tier?: TurnTier;
 }
 
 /**
@@ -154,6 +158,7 @@ export function reviewerStart(
     workspace: place ? workspaceOf(place) : { mode: "worktree" },
     input: brief(
       s.text ?? reviewerPrompt(item, s.vision, s.note, localBase, s.autoMerge, s.lessons),
+      s.tier,
     ),
   };
 }

@@ -33,6 +33,7 @@ import { settleSpecInbox } from "./spec-approval";
 import { closeEarlyPrs } from "./spec-early-pr";
 import { settleSpotCheckInbox } from "./spot-checks";
 import { OWNED_STAGES } from "./store";
+import { builderStep, startedOn, tuningTiers, wantedForStep } from "./tier-choice";
 import { mayAutoMerge } from "./trust";
 import { recoverTurnRaceFailures } from "./turn-race";
 import { advanceVerifying } from "./verify";
@@ -335,7 +336,13 @@ async function startBuilder(
   vision: string,
   loop: FactoryLoop,
 ): Promise<boolean> {
-  const choice = chooseAgent(ctx, project, builderWanted(item, loop.tuning), "build");
+  // The step's tier, when the factory set one; else the role's choice, as before tiers (§15.4).
+  const { wanted, picked } = wantedForStep(
+    builderStep(item),
+    builderWanted(item, loop.tuning),
+    tuningTiers(loop.tuning),
+  );
+  const choice = chooseAgent(ctx, project, wanted, "build");
   if ("waiting" in choice) {
     ctx.store.updateItem(item.id, (i) => ({ ...i, note: choice.waiting }));
     return false;
@@ -343,7 +350,9 @@ async function startBuilder(
   const { provider, model } = choice;
   try {
     const lessons = await briefLessons(ctx, item);
-    const res = await ctx.sessions.startBuilder(item, vision, provider, model, lessons);
+    // Recorded only when a tier is in play: a factory that sets none sends what it always sent.
+    const tier = picked.model ? startedOn(picked, wanted, choice) : undefined;
+    const res = await ctx.sessions.startBuilder(item, vision, provider, model, lessons, tier);
     if (res.status === "conflict") {
       const other = res.existing.map((w) => w.workKey).join(", ");
       ctx.store.updateItem(item.id, (i) => ({
