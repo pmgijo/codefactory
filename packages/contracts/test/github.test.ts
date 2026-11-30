@@ -210,6 +210,16 @@ describe("github contracts", () => {
     expect(parseGithubPrId("p:0")).toBeNull();
   });
 
+  it("takes a merge allowance with a reason, and refuses an empty one", () => {
+    const allowed = MergePrRequest.parse({ allowRedGates: { reason: "  Fixed next  " } });
+    expect(allowed.allowRedGates).toEqual({ reason: "Fixed next" });
+    expect(MergePrRequest.safeParse({ allowRedGates: { reason: "  " } }).success).toBe(false);
+    expect(MergePrRequest.safeParse({ allowRedGates: {} }).success).toBe(false);
+    expect(MergePrRequest.safeParse({ allowRedGates: { reason: "x".repeat(501) } }).success).toBe(
+      false,
+    );
+  });
+
   it("applies request defaults", () => {
     expect(MergePrRequest.parse({})).toEqual({ method: "squash" });
     expect(GithubListQuery.parse({ limit: "5" })).toEqual({ state: "open", limit: 5 });

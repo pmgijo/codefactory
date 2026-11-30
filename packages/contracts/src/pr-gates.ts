@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import {
+  ALLOWANCE_REASON_MAX,
   DiffRulesResult,
   FactoryAllowFindingRequest,
   GATE_RESULTS_MAX,
@@ -43,6 +44,31 @@ export const PrGateReview = z.object({
 });
 export type PrGateReview = z.infer<typeof PrGateReview>;
 
+/**
+ * Why a merge needed an allowance: `red` (a gate of the head's own fails, or a finding isn't
+ * allowed) or `unfinished` (the gates hadn't finished: waiting for a turn or for commits to be
+ * pushed, or still running).
+ */
+export const GateMergeReason = z.enum(["red", "unfinished"]);
+export type GateMergeReason = z.infer<typeof GateMergeReason>;
+
+/**
+ * A person's choice to merge the pull request's head in CodeFactory while its gates were red or
+ * hadn't finished (§9, `MergePrRequest.allowRedGates`). It covers that head only, and is
+ * recorded before GitHub is asked: if GitHub then refuses, it stays. Only a person records one.
+ */
+export const GateMergeAllowance = z.object({
+  /** The head it covers: a new head needs its own. */
+  head: z.string().min(1),
+  why: GateMergeReason,
+  /** What was red or unfinished, in a line (the gates' standing at that moment). */
+  detail: z.string().max(1_000).nullable().default(null),
+  by: z.literal("user"),
+  reason: z.string().trim().min(1).max(ALLOWANCE_REASON_MAX),
+  at: Timestamp,
+});
+export type GateMergeAllowance = z.infer<typeof GateMergeAllowance>;
+
 /** The gates of one pull request: results per head, the diff rules' findings and allowances. */
 export const PrGateRecord = z.object({
   /** `prGateRecordId(projectId, number)`. */
@@ -57,6 +83,8 @@ export const PrGateRecord = z.object({
   diffRules: DiffRulesResult.nullable().default(null),
   /** Findings a person allowed. Only a person records one. */
   allowances: z.array(GateAllowance).default([]),
+  /** Merges a person allowed while the gates were red or unfinished, newest last. */
+  mergeAllowances: z.array(GateMergeAllowance).max(GATE_RESULTS_MAX).default([]),
   /** The last head whose failures went back to the session; null when none did. */
   revised: PrGateRevise.nullable().default(null),
   /**
