@@ -186,6 +186,66 @@ export async function takeOverWorktree(
   return { place: workPlace(ctx, project, item, pr) };
 }
 
+/**
+ * The pull request's head isn't in the work's worktree (a person pushed to the branch, or
+ * accepted a suggestion on GitHub), so its `pr` gates found the worktree at another commit and
+ * recorded nothing. While the work's agent is between turns, the worktree is brought to that
+ * head (`workspace.reset` with `whenNeeded`: fetched, and checkpointed and reset only when it
+ * isn't there or has uncommitted changes), once per head, and the gates then run on it. Null
+ * when there is nothing to do or it waits; the loop when the reset was refused or failed, which
+ * stops the item for a person.
+ */
+export async function bringToHeadForGates(
+  ctx: FactoryContext,
+  project: Project,
+  loop: FactoryLoop,
+  item: FactoryItem,
+  pr: FactoryPr,
+  agent: Session | undefined,
+): Promise<FactoryLoop | null> {
+  const head = pr.headSha;
+  if (!head || !agent || agent.worktreeRemovedAt || isBusy(agent)) return null;
+  if (ctx.gateRuns.stopped(item.id, head)?.kind !== "off_head") return null;
+  // Once per head: a worktree still elsewhere after the reset waits, as before.
+  if (ctx.gateRuns.broughtTo(item.id, head) || ctx.gateRuns.isRunning(item.id)) return null;
+  // A conflicting head is about to be replaced by a rebase.
+  if (pr.mergeable === "conflicting") return null;
+  const place = workWorktree(ctx, project, item);
+  if (!place) return null;
+  // Never under anyone's turn there (a reviewer's included): it waits for the turn to end.
+  if (ctx.repo.inFolder(place.path).some((s) => s.projectId === project.id && isBusy(s))) {
+    return null;
+  }
+  let at: string;
+  try {
+    const reset = await ctx.runnerOf(place.owner.id).request(
+      {
+        name: "workspace.reset",
+        cwd: place.path,
+        sessionId: place.owner.id,
+        ref: head,
+        fetch: true,
+        branch: pr.headBranch,
+        whenNeeded: true,
+      },
+      RESET_MS,
+    );
+    at = reset.head;
+  } catch (error) {
+    const code = runnerErrorCode(error);
+    // Someone took a turn or started a check in it since: tried again on the next pass.
+    if (code === "turn_running" || code === "check_running") return null;
+    return resetFailed(ctx, loop, item, error, "its pull request gates");
+  }
+  if (at !== head) {
+    const error = new Error(`it is at ${at.slice(0, 7)} after the reset, not ${head.slice(0, 7)}`);
+    return resetFailed(ctx, loop, item, error, "its pull request gates");
+  }
+  ctx.gateRuns.markBrought(item.id, head);
+  ctx.log?.(`factory: ${item.id}: worktree brought to ${head.slice(0, 7)} for its gates`);
+  return null;
+}
+
 /** The runner refused to reset the work's worktree, or the reset failed: a person looks. */
 function resetFailed(
   ctx: FactoryContext,

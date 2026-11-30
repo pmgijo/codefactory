@@ -58,6 +58,8 @@ async function worktreeCommit(runner: RunnerPort, cwd: string): Promise<string |
 export class PrGateRuns {
   private readonly runs = new Map<string, ActiveRun>();
   private readonly stops = new Map<string, GateRunStop>();
+  /** The head each item's worktree was last brought to for its gates (`work-worktree.ts`). */
+  private readonly brought = new Map<string, string>();
 
   /** The gate running for the item now, if a run is in flight on `head`. */
   running(itemId: string, head: string): string | null {
@@ -83,6 +85,17 @@ export class PrGateRuns {
 
   /** The worktree was brought to the head, or the head moved on: the next run starts afresh. */
   forget(itemId: string): void {
+    this.stops.delete(itemId);
+  }
+
+  /** Whether the item's worktree was already brought to `head` for its gates (once per head). */
+  broughtTo(itemId: string, head: string): boolean {
+    return this.brought.get(itemId) === head;
+  }
+
+  /** The item's worktree was brought to `head`: its gates start afresh there. */
+  markBrought(itemId: string, head: string): void {
+    this.brought.set(itemId, head);
     this.stops.delete(itemId);
   }
 
