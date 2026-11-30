@@ -356,6 +356,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     // And reads which failing gates fail on the default branch too: for its builders, and for
     // sessions a person started where its guard reaches (`guard-state.ts`).
     baseline: (session, failing) => factory.gateBaseline(session, failing),
+    // A passing run lets an open "fails on the default branch" item look at the branch again.
+    afterPass: (session) => factory.recheckGateRed(session),
     // A session that stops with checks still failing is reported there (never a factory one).
     inbox,
     log: opts.log,

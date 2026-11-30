@@ -12,7 +12,15 @@ import {
   checksStoppedInboxId,
   UNGUARDED_NOTE,
 } from "../src/services/sessions/checks-stopped";
-import { CHECKS, type ChecksEnv, createChecksEnv, fail, until, user } from "./support/checks-env";
+import {
+  CHECKS,
+  type ChecksEnv,
+  createChecksEnv,
+  fail,
+  pass,
+  until,
+  user,
+} from "./support/checks-env";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
@@ -72,6 +80,15 @@ async function personSession() {
   } as StartSessionRequest);
   if (started.status !== "started") throw new Error(started.status);
   return env.repo.get(started.sessionId);
+}
+/** The same session with its checks loop on and `pnpm lint` as its turn gate, as it ran it. */
+async function gatedSession() {
+  const session = await personSession();
+  env.repo.update(session.id, (s) => ({
+    ...s,
+    checks: { commands: [LINT], untilPass: true, maxRounds: 3 },
+  }));
+  return env.repo.get(session.id);
 }
 const baseline = async () => env.factory.gateBaseline(await personSession(), [LINT]);
 const inbox = (id: string) => env.inbox.find(id);
@@ -208,10 +225,140 @@ describe("the checks loop of a session, told a gate fails on the default branch 
   });
 });
 
+describe("the default-branch item outside the factory modes", () => {
+  /** Outside a factory mode nothing reads on a timer: a session's passing gates look again. */
+  const redItem = () => inbox(gateRedInboxId(env.project.id));
+
+  it("closes once a session's gates run and pass on a newer head, and opens again if red", async () => {
+    env = createFactoryEnv();
+    env.runnerAnswers["git.branches"] = () => ({
+      current: "main",
+      defaultBranch: "main",
+      branches: [],
+    });
+    guardWorks(1);
+    const session = await gatedSession();
+    expect(await env.factory.gateBaseline(session, [LINT])).toMatchObject({
+      onBase: ["pnpm lint"],
+    });
+    expect(redItem()?.status).toBe("open");
+    // The body no longer tells a person to close it by hand.
+    expect(redItem()?.body).toContain("closes once it passes");
+    // The project's turn gates are what is asked again; the test project has `pnpm lint`.
+    env.gh.main.sha = "fixed-head";
+    guardWorks(0);
+    await env.factory.recheckGateRed(session);
+    expect(redItem()).toMatchObject({ status: "resolved" });
+  });
+
+  it("is asked by the checks loop when a run passes, and only then", async () => {
+    const asked: string[] = [];
+    const c = createChecksEnv({
+      afterPass: async (session) => {
+        asked.push(session.id);
+      },
+    });
+    try {
+      // The first run fails and is sent back: a failing run asks nothing. The agent's fix turn
+      // then passes the gates, and that run asks, once.
+      c.script.set("pnpm test", [fail("1 failed"), pass()]);
+      const id = c.newSession();
+      const first = c.turn(id, user("Add the feature"));
+      await until(() => c.sends().length === 1);
+      expect(c.card(id, first)?.data.outcome).toBe("continuing");
+      await until(c.ended(id, "u2"));
+      expect(c.card(id, "u2")?.data.outcome).toBe("passed");
+      await until(() => asked.length > 0);
+      // Two runs, one of them failed: it asked once, for the run that passed.
+      expect(asked).toEqual([id]);
+    } finally {
+      await c.close();
+    }
+  });
+
+  it("does nothing while the item is closed, dismissed or the branch is still red", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    const session = await gatedSession();
+    // No item: nothing is read.
+    guardCalls = [];
+    await env.factory.recheckGateRed(session);
+    expect(guardCalls).toEqual([]);
+    await env.factory.gateBaseline(session, [LINT]);
+    // Still red on the same head: the item stays open.
+    await env.factory.recheckGateRed(session);
+    expect(redItem()?.status).toBe("open");
+    // A person dismissed it: it isn't asked about again.
+    await env.inbox.resolve(gateRedInboxId(env.project.id), { status: "dismissed" });
+    env.gh.main.sha = "fixed-head";
+    guardWorks(0);
+    await env.factory.recheckGateRed(session);
+    expect(guardCalls).toEqual([]);
+    expect(redItem()?.status).toBe("dismissed");
+  });
+
+  it("is left to the factory's own tick in a factory mode", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    const session = await gatedSession();
+    await env.factory.gateBaseline(session, [LINT]);
+    env.updateProject({ autonomyMode: "dark_factory" } as Partial<Project>);
+    env.gh.main.sha = "fixed-head";
+    guardWorks(0);
+    await env.factory.recheckGateRed(session);
+    expect(guardCalls).toEqual([]);
+    expect(redItem()?.status).toBe("open");
+  });
+});
+
+describe("a project that isn't on GitHub", () => {
+  /** The same project, kept as a local git repository: no GitHub to ask for the default branch. */
+  const local = () =>
+    env.updateProject({ kind: "local", isGitRepo: true } as unknown as Partial<Project>);
+
+  it("is read from its own repository, by the runner, never through GitHub", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    local();
+    // The default branch's head is the one the runner's worktree is at after its fetch.
+    env.gh.main.sha = "local-head-1";
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(guardCalls).toEqual(["workspace.guard", "check.run"]);
+    expect(inbox(gateRedInboxId(env.project.id))).toMatchObject({ status: "open" });
+    // Read once per head: a second failure asks the runner to run nothing more.
+    const asked = guardCalls.length;
+    expect(await baseline()).toEqual({ onBase: ["pnpm lint"], unguarded: false });
+    expect(guardCalls.slice(asked)).toEqual(["workspace.guard"]);
+  });
+
+  it("is green when the gate passes there, so it stays the session's own", async () => {
+    env = createFactoryEnv();
+    guardWorks(0);
+    local();
+    expect(await baseline()).toEqual({ onBase: [], unguarded: false });
+    expect(inbox(gateRedInboxId(env.project.id))).toBeUndefined();
+  });
+
+  it("says it couldn't be checked when the runner can't prepare its worktree", async () => {
+    env = createFactoryEnv();
+    guardFails();
+    local();
+    expect(await baseline()).toEqual({ onBase: [], unguarded: true });
+    expect(inbox(guardDownInboxId(env.project.id))).toMatchObject({ status: "open" });
+  });
+
+  it("is not read when it isn't a git repository at all", async () => {
+    env = createFactoryEnv();
+    guardWorks(1);
+    env.updateProject({ kind: "local", isGitRepo: false } as unknown as Partial<Project>);
+    expect(await baseline()).toEqual({ onBase: [], unguarded: true });
+    expect(guardCalls).toEqual([]);
+  });
+});
+
 describe("where the guard doesn't reach", () => {
   it.each([
     ["a project whose sessions run in Docker", { execution: { backend: "docker" } }],
-    ["a project that isn't on GitHub", { kind: "local" }],
   ] as const)(
     "reads nothing for %s, and notes that it couldn't be checked",
     async (_what, patch) => {

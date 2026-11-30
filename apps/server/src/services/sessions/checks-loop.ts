@@ -57,6 +57,12 @@ export interface ChecksLoopDeps {
    */
   baseline?: BaselineReader;
   /**
+   * Asked when a run passes, so a "fails on the default branch" item that is still open can look
+   * again and close once the branch is green (`recheckGateRed`). Best effort: it never holds the
+   * run. Absent: nothing is looked at again.
+   */
+  afterPass?: (session: Session) => Promise<void>;
+  /**
    * Where a session that stopped with checks still failing is reported (`checks-stopped.ts`).
    * Absent: nothing is raised.
    */
@@ -264,7 +270,11 @@ export class ChecksLoop {
     this.deps.repo.update(sessionId, (s) =>
       s.checks ? { ...s, checks: { ...s.checks, lastRun } } : s,
     );
-    if (ownFailures(run.data).length === 0) return this.end(sessionId, run, "passed");
+    if (ownFailures(run.data).length === 0) {
+      this.end(sessionId, run, "passed");
+      this.lookAgainAtBase(sessionId);
+      return;
+    }
     const session = this.deps.repo.find(sessionId)?.session;
     // Switched off, or another message got there first while the last check ran.
     if (!session || loopSkipReason(session) || this.deps.hasPendingMessage(sessionId)) {
@@ -292,6 +302,15 @@ export class ChecksLoop {
     } catch (error) {
       this.deps.log?.(`checks for ${sessionId}: send: ${errorMessage(error)}`);
     }
+  }
+
+  /** A run passed: let an open default-branch item look at the branch again (`afterPass`). */
+  private lookAgainAtBase(sessionId: string): void {
+    const session = this.deps.repo.find(sessionId)?.session;
+    if (!this.deps.afterPass || !session) return;
+    this.deps.afterPass(session).catch((error: unknown) => {
+      this.deps.log?.(`checks for ${sessionId}: default branch: ${errorMessage(error)}`);
+    });
   }
 
   /**

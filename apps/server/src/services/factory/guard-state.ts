@@ -3,6 +3,7 @@ import {
   type FactoryItem,
   type FactoryLoop,
   GUARD_BREAKER_STOPS,
+  isFactoryMode,
   type Project,
   type ProjectCheck,
   type Session,
@@ -101,10 +102,12 @@ export async function builderBaseline(
 /**
  * The baseline of a failing gate of a session outside the factory (one a person, the Assistant
  * or an automation started): the same guard, so a gate red on the default branch isn't sent
- * back to the session and doesn't run it to its round cap. Null, which leaves every failure
- * the session's own as before, where the guard doesn't reach: a project that isn't on GitHub
- * (the guard reads the default branch's head there), one whose sessions run in Docker, and a
- * session on any runner but the home runner, which has its own disk.
+ * back to the session and doesn't run it to its round cap. A project that isn't on GitHub is
+ * read from its own repository (the runner fetches `origin` when it has one, else the local
+ * default branch is the head). Where the guard doesn't reach (a project that isn't a git
+ * repository, one whose sessions run in Docker, a session on any runner but the home runner,
+ * which has its own disk) nothing is read, every failure stays the session's own, and the run
+ * says the default branch couldn't be checked.
  */
 async function sessionBaseline(
   ctx: FactoryContext,
@@ -116,10 +119,39 @@ async function sessionBaseline(
   // Where the guard doesn't reach, nothing is read, no item is raised, and the failure is the
   // session's own as before: but the run says the default branch couldn't be checked, so the
   // item of a session that stops on it can say so (`checks-stopped.ts`).
-  const unreached = { onBase: [], unguarded: true };
-  if (project.kind !== "github" || project.execution?.backend === "docker") return unreached;
-  if (isRemoteRunner(ctx.runnerOf(session.id))) return unreached;
+  if (!guardReaches(ctx, session, project)) return { onBase: [], unguarded: true };
+  // A project that isn't on GitHub is read from its own repository: the runner fetches, and
+  // the head of the default branch is the one it reads (`GateGuard.readLocal`).
   return gatesOnBase(ctx, project, failing);
+}
+
+/**
+ * Whether the guard can read the default branch for a session: not in a Docker project, not on
+ * a runner with a disk of its own, and not in a project that isn't a git repository.
+ */
+function guardReaches(ctx: FactoryContext, session: Session, project: Project): boolean {
+  if (project.execution?.backend === "docker") return false;
+  if (isRemoteRunner(ctx.runnerOf(session.id))) return false;
+  return project.kind === "github" || project.isGitRepo;
+}
+
+/**
+ * Outside the factory modes nothing reads the default branch on a timer, so the item for a gate
+ * that fails there (`gateRedInboxId`) would stay open after the branch is fixed. A session's
+ * gate run that ends in such a project, passing or failing, looks again while that item is
+ * open: the session's own turn gates are read on the head the default branch is at now, which
+ * costs nothing for a head already read, and the item closes once they pass. In the factory
+ * modes its own tick does this.
+ */
+export async function recheckGateRed(ctx: FactoryContext, session: Session): Promise<void> {
+  if (!ctx.guard || !session.projectId || session.role !== "agent") return;
+  const project = ctx.projects.get(session.projectId);
+  if (isFactoryMode(project.autonomyMode)) return;
+  if (ctx.inbox.find(gateRedInboxId(project.id))?.status !== "open") return;
+  if (!guardReaches(ctx, session, project)) return;
+  // The gates the session's own loop runs (frozen when it started): what it just ran and passed.
+  const gates = turnGates(session.checks?.commands ?? []);
+  if (gates.length > 0) await gatesOnBase(ctx, project, gates);
 }
 
 /**

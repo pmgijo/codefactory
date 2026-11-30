@@ -67,7 +67,7 @@ import { fileFollowUp } from "./follow-ups";
 import { dismissFollowUp } from "./follow-ups-held";
 import { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
-import { builderBaseline } from "./guard-state";
+import { builderBaseline, recheckGateRed } from "./guard-state";
 import { holdIssue, releaseIssue } from "./hold";
 import { itemCosts } from "./item-cost";
 import { allowLargeChange } from "./large-change";
@@ -839,6 +839,14 @@ export class FactoryService {
    */
   gateBaseline(session: Session, failing: ProjectCheck[]): Promise<GateBaseline | null> {
     return builderBaseline(this.ctx, session, failing);
+  }
+
+  /**
+   * A session's gate run passed: an open "gate fails on the default branch" item looks at the
+   * branch again, outside the factory modes where nothing else does (`recheckGateRed`).
+   */
+  recheckGateRed(session: Session): Promise<void> {
+    return recheckGateRed(this.ctx, session);
   }
 
   /** Whether a session is the dark factory's scout. */

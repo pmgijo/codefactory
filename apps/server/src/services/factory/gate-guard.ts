@@ -63,6 +63,9 @@ const MAX_HEAD_RETRIES = 3;
 /** What one use of the worktree gave: a standing at the head it was at, or why it gave none. */
 type WorktreeReading = { head: string; standing: GateOnBase } | { unavailable: GuardUnavailable };
 
+const readKey = (projectId: string, head: string, gate: ProjectCheck) =>
+  `${projectId}\0${head}\0${gate.command}`;
+
 /** The session id the guard's checks run under: one per project, so they never overlap. */
 export function guardSessionId(projectId: string): string {
   return `guard:${projectId}`;
@@ -75,6 +78,8 @@ export class GateGuard {
   private readonly busy = new Map<string, number>();
   /** One use of the worktree at a time per project: a move, or the gates run in it. */
   private readonly worktree = new Map<string, Promise<unknown>>();
+  /** The standing of each gate at the latest head it was read at, by project, head and gate. */
+  private readonly known = new Map<string, GateOnBase>();
 
   constructor(private readonly deps: GateGuardDeps) {}
 
@@ -90,6 +95,8 @@ export class GateGuard {
   async read(project: Project, gates: readonly ProjectCheck[]): Promise<GuardRead> {
     this.busy.set(project.id, (this.busy.get(project.id) ?? 0) + 1);
     try {
+      // No GitHub to ask for the default branch's head: the runner's own fetch gives it.
+      if (project.kind !== "github") return await this.readLocal(project, gates);
       const head = await this.deps.mainHead(project.id).catch(() => null);
       if (!head) {
         const unavailable = { kind: "github" as const, detail: "GitHub couldn't be read" };
@@ -110,6 +117,39 @@ export class GateGuard {
       if (left > 0) this.busy.set(project.id, left);
       else this.busy.delete(project.id);
     }
+  }
+
+  /**
+   * A project that isn't on GitHub: the guard's worktree is moved to the default branch's head as
+   * the runner finds it (`origin/<branch>` after a fetch, else the local branch), and that is the
+   * head read. A gate already read at that head isn't run again; there is no CI to ask. When the
+   * head differs between two gates, the branch moved: nothing is wrong, it is read again next time.
+   */
+  private async readLocal(project: Project, gates: readonly ProjectCheck[]): Promise<GuardRead> {
+    const result: GuardRead = { head: null, gates: new Map(), unavailable: null };
+    for (const gate of gates) {
+      const taken = await this.useWorktree(project, gate, (head) =>
+        this.reads.has(readKey(project.id, head, gate))
+          ? this.known.get(readKey(project.id, head, gate))
+          : undefined,
+      );
+      if ("unavailable" in taken) {
+        result.unavailable ??= taken.unavailable;
+        continue;
+      }
+      if (result.head !== null && result.head !== taken.head) {
+        result.unavailable ??= {
+          kind: "moved",
+          detail:
+            "the default branch moved on while it was being checked; it is read again next time",
+        };
+        continue;
+      }
+      result.head = taken.head;
+      this.remember(project.id, taken.head, gate, taken.standing);
+      result.gates.set(gate.command, taken.standing);
+    }
+    return result;
   }
 
   /** One gate on one head: read once, then answered from memory. */
@@ -206,14 +246,27 @@ export class GateGuard {
 
   /** Keep a reading under the head it was taken at, unless that head already has one. */
   private remember(projectId: string, head: string, gate: ProjectCheck, standing: GateOnBase) {
-    const key = `${projectId}\0${head}\0${gate.command}`;
+    const key = readKey(projectId, head, gate);
     if (!this.reads.has(key)) this.reads.set(key, Promise.resolve(standing));
+    this.known.set(key, standing);
+    // A newer head forgets the older head's readings.
+    const keep = `${projectId}\0${head}\0`;
+    for (const k of this.known.keys()) {
+      if (k.startsWith(`${projectId}\0`) && !k.startsWith(keep)) this.known.delete(k);
+    }
   }
 
-  /** One use of the worktree at a time per project: a move, then the gate run in it. */
-  private useWorktree(project: Project, gate: ProjectCheck): Promise<WorktreeReading> {
+  /**
+   * One use of the worktree at a time per project: a move, then the gate run in it. With
+   * `known`, a gate already read at the head the worktree moved to isn't run again.
+   */
+  private useWorktree(
+    project: Project,
+    gate: ProjectCheck,
+    known?: (head: string) => GateOnBase | undefined,
+  ): Promise<WorktreeReading> {
     const before = this.worktree.get(project.id) ?? Promise.resolve();
-    const run = before.then(() => this.runInWorktree(project, gate));
+    const run = before.then(() => this.runInWorktree(project, gate, known));
     // The chain never breaks on a failed use.
     this.worktree.set(
       project.id,
@@ -223,7 +276,11 @@ export class GateGuard {
   }
 
   /** Move the worktree to the default branch's head and run the gate there. */
-  private async runInWorktree(project: Project, gate: ProjectCheck): Promise<WorktreeReading> {
+  private async runInWorktree(
+    project: Project,
+    gate: ProjectCheck,
+    known?: (head: string) => GateOnBase | undefined,
+  ): Promise<WorktreeReading> {
     const branch = project.kind === "github" ? project.github.defaultBranch : project.defaultBranch;
     try {
       const prepared = await this.deps.runner.request(
@@ -255,6 +312,9 @@ export class GateGuard {
           },
         };
       }
+      // Read at this head before: nothing runs again.
+      const earlier = known?.(prepared.head);
+      if (earlier) return { head: prepared.head, standing: earlier };
       const timeoutMs = checkTimeoutMs(gate);
       const result = await this.deps.runner.request(
         {
