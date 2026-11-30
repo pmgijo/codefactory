@@ -38,6 +38,16 @@ export function gatesStanding(item: Pick<FactoryItem, "checks">): GatesStanding 
   return states.includes("pass") ? "passed" : "skipped";
 }
 
+/**
+ * Whether the item's Gates step passed on the diff rules alone: its `gates` check was skipped
+ * (the project sets no pull request gates) and its `diff_rules` check passed. An exact revert,
+ * which skips both, isn't this.
+ */
+export function diffRulesOnly(item: Pick<FactoryItem, "checks">): boolean {
+  const state = (name: "gates" | "diff_rules") => item.checks.find((c) => c.name === name)?.state;
+  return state("gates") === "skipped" && state("diff_rules") === "pass";
+}
+
 /** One finding, with the allowance that covers it when a person recorded one. */
 export interface FindingRow {
   finding: DiffRuleFinding;

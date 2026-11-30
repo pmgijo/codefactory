@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIFF_RULES_ONLY,
   FactoryItemStage,
   FLOWS,
   FlowStep,
@@ -335,6 +336,25 @@ describe("the gate trail (§10.1)", () => {
       "merge:locked",
     ]);
     expect(at({ step: "stopped", pr, gates: "passed" }, "review").state).toBe("failed");
+    // A project with no pull request gates: Passed, and the rail says what stood behind it,
+    // wherever the work is now.
+    for (const step of ["review", "merge", "done"] as const) {
+      const only = at({ step, pr, gates: "passed", gatesDiffRulesOnly: true }, "gates");
+      expect(only).toMatchObject({ state: "passed", detail: DIFF_RULES_ONLY });
+    }
+    expect(DIFF_RULES_ONLY).toBe("Diff rules only, no gates set");
+    // Never beside another state, and not when gates did run.
+    expect(at({ step: "review", pr, gates: "passed" }, "gates").detail).toBeNull();
+    for (const gates of ["checking", "failed", "skipped"] as const) {
+      const other = at({ step: "review", pr, gates, gatesDiffRulesOnly: true }, "gates");
+      expect(other.detail).not.toBe(DIFF_RULES_ONLY);
+    }
+    expect(
+      at({ step: "implement", pr, gates: "passed", gatesDiffRulesOnly: true }, "gates"),
+    ).toMatchObject({
+      state: "locked",
+      detail: null,
+    });
     for (const s of GatesStanding.options)
       expect(GatesStanding.parse(JSON.parse(JSON.stringify(s)))).toBe(s);
     expect(GatesStanding.safeParse("off").success).toBe(false);

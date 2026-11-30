@@ -110,6 +110,9 @@ export function firstWorkStep(type: WorkType | null): PipelineStep {
 export const GatesStanding = z.enum(["checking", "passed", "failed", "skipped"]);
 export type GatesStanding = z.infer<typeof GatesStanding>;
 
+/** The Gates step's line when it passed in a project that sets no pull request gates. */
+export const DIFF_RULES_ONLY = "Diff rules only, no gates set";
+
 /** What `gateTrail` needs to know about a piece of work. */
 export interface GateTrailInput {
   /** Its flow; null runs as a feature. */
@@ -136,6 +139,11 @@ export interface GateTrailInput {
    * request yet, work from before the gates). The Gates step then reads like any other step.
    */
   gates?: GatesStanding | null;
+  /**
+   * The Gates step passed on the diff rules alone: the project sets no pull request gates. The
+   * step then says so on the rail (`DIFF_RULES_ONLY`), so "Passed" isn't read as "gates passed".
+   */
+  gatesDiffRulesOnly?: boolean;
   builderSessionId: string | null;
   reviewerSessionId: string | null;
   /** The session working on it right now. */
@@ -239,6 +247,8 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       state = input.gates;
       if (here && state === "checking") detail = "Running the pull request gates";
       if (here && state === "failed") detail = "The pull request gates failed";
+      // Shown wherever the work is now: nothing but the diff rules stood behind this pass.
+      if (state === "passed" && input.gatesDiffRulesOnly) detail = DIFF_RULES_ONLY;
     }
     const current = here && !stopped;
     // A queued step waits for an agent, and a step past the current one hasn't started.
