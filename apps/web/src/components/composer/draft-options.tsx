@@ -76,6 +76,7 @@ export function DraftOptions({
         <ChecksToggle
           checks={checks}
           value={{ untilPass: resolved.untilChecksPass, maxRounds: resolved.checkRounds }}
+          onByDefault={resolved.untilChecksPassByDefault}
           onChange={(next) =>
             onChange({ ...choice, untilChecksPass: next.untilPass, checkRounds: next.maxRounds })
           }

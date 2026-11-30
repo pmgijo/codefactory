@@ -1,5 +1,5 @@
 import { CHECK_RUN_NOTICE, CheckRunData } from "@codefactory/contracts";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { items } from "../../db/schema";
 import type { ActiveRun } from "./check-card";
@@ -32,4 +32,34 @@ export function leftoverRuns(db: Db): Array<{ sessionId: string; run: ActiveRun 
     });
   }
   return runs;
+}
+
+/**
+ * The session's most recent finished check run in which a check failed or timed out, other than
+ * the card of `exceptTurnId`: what a stop that ran no checks itself (a round that changed
+ * nothing) has to show. Undefined when the session has none.
+ */
+export function latestFailedRun(
+  db: Db,
+  sessionId: string,
+  exceptTurnId: string,
+): CheckRunData | undefined {
+  const rows = db
+    .select()
+    .from(items)
+    .where(and(eq(items.sessionId, sessionId), eq(items.kind, "notice")))
+    .orderBy(desc(items.updatedAt), desc(items.position))
+    .all();
+  for (const row of rows) {
+    const item = row.data;
+    if (item.kind !== "notice" || item.code !== CHECK_RUN_NOTICE) continue;
+    if (row.turnId === exceptTurnId) continue;
+    const parsed = CheckRunData.safeParse(item.data);
+    if (!parsed.success) continue;
+    const failed = parsed.data.checks.some(
+      (c) => c.status === "failed" || c.status === "timed_out",
+    );
+    if (failed) return parsed.data;
+  }
+  return undefined;
 }

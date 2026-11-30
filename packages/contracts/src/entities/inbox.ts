@@ -42,6 +42,13 @@ export const InboxItemKind = z.enum([
    * dismissing the "can't run" item lets the project's builds start again.
    */
   "gate_guard",
+  /**
+   * A session that keeps going until checks pass stopped with checks still failing (§9 Gates):
+   * its rounds ran out, or a round changed nothing. One item per session, with the failing
+   * checks and the end of their output. Closed by CodeFactory once the session's checks run
+   * again. Never raised for a factory session, whose stop the factory handles itself.
+   */
+  "checks_stopped",
 ]);
 export type InboxItemKind = z.infer<typeof InboxItemKind>;
 

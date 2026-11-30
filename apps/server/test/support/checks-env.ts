@@ -120,7 +120,11 @@ export interface ChecksEnv {
 }
 
 export function createChecksEnv(
-  opts: { runsAfterTurn?: (session: Session) => boolean } = {},
+  opts: {
+    runsAfterTurn?: (session: Session) => boolean;
+    /** Give the loop the inbox, as the server does: a stop with checks failing raises an item. */
+    reportStops?: boolean;
+  } = {},
 ): ChecksEnv {
   const env = createGithubEnv();
   const calls: Command[] = [];
@@ -227,6 +231,7 @@ export function createChecksEnv(
     send,
     hasPendingMessage: (id) => sessions.hasOutbox(id) || sessions.isDelivering(id),
     ...(opts.runsAfterTurn ? { runsAfterTurn: opts.runsAfterTurn } : {}),
+    ...(opts.reportStops ? { inbox: env.inbox } : {}),
   });
   sessions.setCheckRuns(loop);
   const autoRetry = new AutoRetry({

@@ -21,6 +21,7 @@ const ICONS: Partial<Record<InboxItemKind, LucideIcon>> = {
   run_failed: TriangleAlert,
   cleanup_failed: TriangleAlert,
   gate_guard: TriangleAlert,
+  checks_stopped: TriangleAlert,
 };
 
 const LABELS: Partial<Record<InboxItemKind, string>> = {
@@ -32,6 +33,7 @@ const LABELS: Partial<Record<InboxItemKind, string>> = {
   spot_check: "Review",
   triage: "Decide",
   run_failed: "Look",
+  checks_stopped: "Look",
 };
 
 /**

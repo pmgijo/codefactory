@@ -16,6 +16,7 @@ const GROUPS: { id: InboxItemKind; title: string; filter: Exclude<InboxFilter, "
   { id: "pr_review", title: "Pull requests ready", filter: "reviews" },
   { id: "spot_check", title: "Spot-checks", filter: "reviews" },
   { id: "run_failed", title: "Failed runs", filter: "problems" },
+  { id: "checks_stopped", title: "Checks still failing", filter: "problems" },
   { id: "cleanup_failed", title: "Worktrees not removed", filter: "problems" },
   { id: "gate_guard", title: "Gates on the default branch", filter: "problems" },
   { id: "triage", title: "Triage decisions", filter: "asks" },

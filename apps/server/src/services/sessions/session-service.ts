@@ -46,7 +46,7 @@ import {
 import type { UtilityService } from "../utility";
 import { assertProjectActive, inArchivedProject } from "./archived-project";
 import { archivedRoleRefusal, isArchivedRoleSession } from "./archived-role";
-import { freezeChecks, roundAfter, withRound } from "./checks";
+import { freezeChecks, loopByDefault, roundAfter, withRound } from "./checks";
 import { compactingRefusal, compactionRunning, compactRefusal, startCompaction } from "./compact";
 import { derivePurpose, deriveWorkKey, findConflicts } from "./conflicts";
 import { planFork } from "./fork";
@@ -869,7 +869,9 @@ export class SessionService {
       planMode: req.planMode ?? false,
       // Frozen now, from the project's own folder (§9 Project checks).
       checks: freezeChecks(project?.path, req.role, {
-        untilPass: req.untilChecksPass,
+        // Left out of the request: on in an Assisted project, for sessions a person, the
+        // Assistant or an automation starts (§9 Gates). A request that says keeps its say.
+        untilPass: req.untilChecksPass ?? loopByDefault(req, project, autonomy),
         maxRounds: req.checkRounds,
       }),
       status: work.queued ? "queued" : "starting",

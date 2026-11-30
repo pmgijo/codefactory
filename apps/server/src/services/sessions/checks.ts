@@ -1,18 +1,23 @@
 import {
+  type AutonomyLevel,
   CHECK_MESSAGE_LIMIT,
   CHECK_MESSAGE_TAIL,
   type CheckResult,
   type CheckRunData,
   type CheckRunOutcome,
+  checksLoopByDefault,
   checksOf,
   DEFAULT_CHECK_ROUNDS,
   type MessageSender,
+  type Project,
   type Role,
   type Session,
   type SessionChecks,
+  type StartSessionRequest,
   type UpdateSessionRequest,
   type UserInput,
 } from "@codefactory/contracts";
+import { isFactorySession } from "../factory/starter";
 import { readProjectConfig } from "../projects/project-config";
 
 /**
@@ -40,6 +45,26 @@ export function freezeChecks(
     maxRounds: loop.maxRounds ?? DEFAULT_CHECK_ROUNDS,
   };
 }
+
+/**
+ * Whether a new session keeps going until checks pass when its start request doesn't say
+ * (§9 Gates): an agent session started by a person, the project's Assistant or an automation,
+ * in an Assisted project, above Read-only (`checksLoopByDefault`). Never a session the factory
+ * starts: the factory sets the loop itself, for its builders only. A fork or a handoff takes
+ * its source's setting and a review has it off; neither comes through here.
+ */
+export function loopByDefault(
+  req: Pick<StartSessionRequest, "role" | "startedBy">,
+  project: Pick<Project, "autonomyMode"> | null | undefined,
+  autonomy: AutonomyLevel,
+): boolean {
+  if (req.role !== "agent" || !project) return false;
+  if (!DEFAULT_LOOP_STARTERS.has(req.startedBy.kind) || isFactorySession(req)) return false;
+  return checksLoopByDefault(project.autonomyMode, autonomy);
+}
+
+/** Who starts a session that gets the default: a person, the Assistant (a PM), an automation. */
+const DEFAULT_LOOP_STARTERS: ReadonlySet<string> = new Set(["user", "pm", "automation"]);
 
 /**
  * The session's loop setting after a PATCH; the frozen commands never change. Switching the

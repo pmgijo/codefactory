@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { AutonomyLevel } from "./common";
+import type { AutonomyMode } from "./factory";
 import { MAX_PROJECT_CHECKS, ProjectCheck } from "./project-config";
 
 /** Most automatic rounds a session may keep going for. */
@@ -14,6 +16,17 @@ export const CHECK_MESSAGE_LIMIT = 12_000;
 
 /** How many automatic rounds a session keeps going for. */
 export const CheckRounds = z.int().min(1).max(MAX_CHECK_ROUNDS);
+
+/**
+ * Whether a new session keeps going until checks pass when its start doesn't say (§9 Gates):
+ * on in an Assisted project, off in a Manual one, and never at Read-only, where the agent can't
+ * fix what fails. The factory modes set it themselves for the sessions they start. It only has
+ * an effect in a project with checks. The server applies it and the New session view shows it,
+ * from this one rule.
+ */
+export function checksLoopByDefault(mode: AutonomyMode, autonomy: AutonomyLevel): boolean {
+  return mode === "assisted" && autonomy !== "read_only";
+}
 
 /**
  * How a session's last check run that actually ran ended (§9 Gates). A turn that left the
