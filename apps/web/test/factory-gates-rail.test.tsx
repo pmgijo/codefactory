@@ -1,7 +1,7 @@
 import { type FactoryItem, gateTrail, type MergeCheck } from "@codefactory/contracts";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { gatesDetail, gatesStanding } from "@/components/factory/gates-standing";
+import { diffRulesOnly, gatesDetail, gatesStanding } from "@/components/factory/gates-standing";
 import { ItemGateRail, itemTrailInput } from "@/components/factory/item-trail";
 import { gatesAndReviewHelp, stepHelp } from "@/components/factory/meta";
 import { createMockClient } from "@/lib/api/mock";
@@ -78,6 +78,58 @@ describe("where an item's gates stand", () => {
       ["k1", "Generated file"],
       ["k2", null],
     ]);
+  });
+});
+
+describe("a project that sets no pull request gates", () => {
+  const prRef = { number: 9, url: "https://github.com/acme/app/pull/9", state: "open" as const };
+  const gatesStep = (item: FactoryItem) =>
+    gateTrail(itemTrailInput(item, null, false)).find((s) => s.step === "gates");
+
+  it('reads Passed on the rail, with "Diff rules only, no gates set" beside it', async () => {
+    const { item: base } = await createMockClient().factory.item(PROJECT, GATES_DEMO_ITEM);
+    const item = (checks: MergeCheck[]): FactoryItem => ({ ...base, pr: prRef, checks });
+    const only = item([check("gates", "skipped"), check("diff_rules", "pass")]);
+    expect(diffRulesOnly(only)).toBe(true);
+    expect(gatesStep(only)).toMatchObject({
+      state: "passed",
+      detail: "Diff rules only, no gates set",
+    });
+    // Gates that ran and passed say nothing more; an exact revert (both skipped) is Skipped.
+    const ran = item([check("gates", "pass"), check("diff_rules", "pass")]);
+    expect(diffRulesOnly(ran)).toBe(false);
+    expect(gatesStep(ran)).toMatchObject({ state: "passed", detail: null });
+    const revert = item([check("gates", "skipped"), check("diff_rules", "skipped")]);
+    expect(diffRulesOnly(revert)).toBe(false);
+    expect(gatesStep(revert)).toMatchObject({ state: "skipped", detail: null });
+    // While the diff rules still read, or after a finding, it is not a pass.
+    expect(diffRulesOnly(item([check("gates", "skipped"), check("diff_rules", "pending")]))).toBe(
+      false,
+    );
+    expect(diffRulesOnly(item([check("gates", "skipped"), check("diff_rules", "fail")]))).toBe(
+      false,
+    );
+  });
+
+  it("shows that line on the rail itself, without opening the mark", async () => {
+    const client = createMockClient();
+    const { item: base, rail } = await client.factory.item(PROJECT, GATES_DEMO_ITEM);
+    const only: FactoryItem = {
+      ...base,
+      pr: prRef,
+      checks: [check("gates", "skipped"), check("diff_rules", "pass")],
+      gates: [],
+      diffRules: null,
+    };
+    renderWithClient(<ItemGateRail item={only} rail={rail} projectId={PROJECT} />, client, {
+      withRouter: true,
+    });
+    const step = (await screen.findByTestId("gate-rail")).querySelector('[data-step="gates"]');
+    expect(step?.getAttribute("data-state")).toBe("passed");
+    expect(within(step as HTMLElement).getByTestId("gate-rail-detail").textContent).toBe(
+      "Diff rules only, no gates set",
+    );
+    expect(screen.queryByTestId("gates-detail")).toBeNull();
   });
 });
 

@@ -10,7 +10,7 @@ import { useMemo } from "react";
 import { GateRail } from "@/components/gate-rail/gate-rail";
 import { useRailWorkers } from "@/components/gate-rail/workers";
 import { GatesDetailView } from "./gates-detail";
-import { gatesStanding } from "./gates-standing";
+import { diffRulesOnly, gatesStanding } from "./gates-standing";
 import { stepLabel } from "./meta";
 
 /**
@@ -30,6 +30,7 @@ export function itemTrailInput(
     step,
     // Where its pull request gates stand, once it has a pull request (`gates-standing.ts`).
     gates: item.pr ? gatesStanding(item) : null,
+    gatesDiffRulesOnly: Boolean(item.pr) && diffRulesOnly(item),
     watching: item.stage === "watching",
     approvalPending: item.specApproval?.state === "pending",
     mergeWaitsOnPerson: item.stage === "escalated" || prWaitsForYou,
