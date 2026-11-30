@@ -107,6 +107,16 @@ function clarifyLine(session: PromptSession, project: PromptProject): string | n
   return `- This session starts from issue #${session.issue.number}. If it asks for a new or changed feature (not a bug fix or a docs change) and the issue isn't labelled \`${MECHANICAL_LABEL}\`, clarify before you build: what it must not do or change, edge cases (empty input, limits, repeated use), what a person sees when it fails, what they open or type to use it, what existing behaviour must keep working, and how each criterion will be shown to hold. Settle what the issue, the code, the vision or the context library answers; ask the user the rest in one \`ask_user\` question, each point with your suggested answer and where it comes from. Then build on their answers, and list anything you still assumed in the pull request under \`## Assumptions\`.`;
 }
 
+/**
+ * Planned work in Assisted and Manual projects (§9, gated flows): a feature from an issue that is
+ * too large for one go is built in parts, and its plan always waits for the user's approval in the
+ * session. Only where Clarify applies, so the rule reaches only the sessions that may need it.
+ */
+function planLine(session: PromptSession, project: PromptProject): string | null {
+  if (!clarifyLine(session, project)) return null;
+  return `- If that feature is too large to build and review in one go (and isn't labelled \`${MECHANICAL_LABEL}\`), plan it before you build: 2 to 8 ordered parts, least certain first, each owning some of its acceptance criteria with the test that proves them, and every criterion owned by a part. Ask the user to approve the plan in one \`ask_user\` question and build nothing until they do. Then build the parts in order on one branch and one pull request, each passing the project's checks before the next; after the last, check every criterion against the whole change and say in the pull request how each holds.`;
+}
+
 /** The agent's section of the system prompt (§8.3): how to work, then CodeFactory's tools. */
 export function agentPrompt(session: PromptSession, project: PromptProject): string {
   const lines = [
@@ -116,6 +126,7 @@ export function agentPrompt(session: PromptSession, project: PromptProject): str
     `- Ask with \`ask_user\` only for a decision that is the user's to make: ${USER_DECISIONS}. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.`,
     starterLine(session),
     clarifyLine(session, project),
+    planLine(session, project),
     `- ${CODEFACTORY_HOME_RULE}`,
     '- End each turn with what you did and what you assumed, not with a question. Put optional next steps in `suggest_followups` instead of asking "Want me to ...?".',
   ].filter((l): l is string => l !== null);
