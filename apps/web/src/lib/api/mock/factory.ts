@@ -20,6 +20,7 @@ import type { FactoryApi } from "../factory-api";
 import { demoHeldFollowUps, withoutHeld } from "./factory-follow-ups";
 import { mockGates } from "./factory-gates";
 import { mockInterviews } from "./factory-interview";
+import { demoPlan, PLAN_DEMO_CRITERIA, PLAN_DEMO_ITEM } from "./factory-plan";
 import { demoScorecard } from "./factory-scorecard";
 import {
   assertSpecVersion,
@@ -258,6 +259,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     const toWork = (w: FixtureWorkItem) => ({
       ...work(w, f.limits),
       ...(interviews.workFields(w.id) ?? {}),
+      ...(w.id === PLAN_DEMO_ITEM ? { plan: demoPlan(), note: "Part 2 of 3 · review" } : {}),
     });
     // Spec approval is on where a spec waits for it.
     const tuning = FactoryTuning.parse({ specApproval: f.inProgress.some((w) => w.specApproval) });
@@ -363,21 +365,25 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
         ? { type: w.type, confidence: "high", rationale: "From its label", by: "label", at: now() }
         : null,
       admittedBy: null,
-      investigation: interviews.interviewOf(itemId)
-        ? { ...DEMO_ANALYSIS, at: interviews.interviewOf(itemId)?.askedAt ?? now() }
-        : spec
-          ? {
-              ...DEMO_ANALYSIS,
-              ...(isRevised(itemId) ? { details: REVISED_DETAILS } : {}),
-              at: spec.requestedAt,
-            }
-          : null,
+      investigation: w.plan
+        ? { ...DEMO_ANALYSIS, outcome: "plan", at: w.plan.submittedAt }
+        : interviews.interviewOf(itemId)
+          ? { ...DEMO_ANALYSIS, at: interviews.interviewOf(itemId)?.askedAt ?? now() }
+          : spec
+            ? {
+                ...DEMO_ANALYSIS,
+                ...(isRevised(itemId) ? { details: REVISED_DETAILS } : {}),
+                at: spec.requestedAt,
+              }
+            : null,
       specApproval: spec,
       interview: interviews.interviewOf(itemId),
       mechanical: interviews.mechanicalOf(itemId),
-      acceptanceCriteria: spec
-        ? DEMO_CRITERIA
-        : ["Behaviour covered by tests", "No visual regressions"],
+      acceptanceCriteria: w.plan
+        ? PLAN_DEMO_CRITERIA
+        : spec
+          ? DEMO_CRITERIA
+          : ["Behaviour covered by tests", "No visual regressions"],
       builderSessionId: w.sessionId,
       builderProvider: "claude",
       reviewerSessionId: w.reviewerSessionId,
@@ -647,6 +653,11 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       interviews.setMechanical(itemId, req.mechanical, find(id, itemId).stage);
       refreshWork(id, itemId);
       return delay(item(id, itemId));
+    },
+    async decideAcceptance(id, itemId) {
+      // The demo plan isn't at Accept: nothing waits on a person there.
+      find(id, itemId);
+      throw new Error(`Item ${itemId} has no criteria waiting for you`);
     },
     async allowFinding(id, itemId, req) {
       find(id, itemId);

@@ -75,6 +75,7 @@ describe("approving a spec on the item page (#392)", () => {
       reproduced: "Reproduced",
       not_reproduced: "Not reproduced",
       implement: "Build it",
+      plan: "Build it in planned parts",
       already_done: "Already possible",
       needs_info: "Needs more information",
       out_of_scope: "Out of scope",
