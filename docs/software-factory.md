@@ -286,6 +286,17 @@ Strongly recommended as well:
 - **Protected areas** for anything you never want changed without you.
 - **Auto-merge off** until you trust what the factory ships.
 
+### Ground truth: what CodeFactory reads about your codebase
+
+The first time you switch a project to a factory mode, CodeFactory reads its manifests and config files (no model) and starts one **Read-only agent survey** in the background. Both land on the project's **Ground truth** page (Context, then **Ground truth**, or **Ground truth** on the Overview's Context card):
+
+- **Facts**: languages and the TypeScript version, package managers and their lockfiles (nested ones too), the workspace, scripts, linters and test runners, CI jobs and where tests live, each with the file it was read from. In a git repository they are read from your default branch's latest commit, so a branch you have checked out never changes them. On very large repositories the scan lists only the first five folder levels and reads only manifests and configs, never source files; anything it left out is listed.
+- **Proposed gates**: for a TypeScript project, your own lint, type-check and test scripts (or Oxlint and `tsc` where you have none; an ESLint lint script runs once per pushed head, with Oxlint after each turn), copy-paste and unused-code checks, and your package manager's audit. ESLint with the Sonar and security plugins is proposed only below TypeScript 6.1, and the page says why when it is left out. Nothing is installed or switched on: **Apply** writes the ticked gates into `.codefactory/project.json`, and committing it is yours. A gate that needs a tool you don't have says which package to add.
+- **Protected paths**: your lint, type, test and CI configs, so a builder's change to them comes to you.
+- **Survey drafts**: the architecture, the conventions the code follows, how to run and test it, and what the surveyor couldn't work out. Each is a context draft you approve or reject in the usual draft review; nothing it wrote reaches another agent before you approve it. Each is due for review every 90 days.
+
+**Survey the project** runs it again whenever you like, in any mode. Ground truth never holds the factory: without it, the factory runs as before. When your default branch's manifests change, the page shows what changed.
+
 ## The vision file
 
 Agents get the vision in their prompts, the analyzer checks feature requests against it, and the scout finds work with it. It's plain Markdown: `##` headings are sections, bullets under them are the entries. Unknown sections are ignored.
