@@ -1,11 +1,12 @@
 import type { Session } from "@codefactory/contracts";
-import { ChartColumnBig, House, Inbox, Search, X } from "lucide-react";
+import { ChartColumnBig, House, Inbox, PanelLeftClose, Search, X } from "lucide-react";
 import { Hotkey } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import { TodaySpend } from "@/components/usage/today-spend";
 import { useSnapshot } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { useLayoutStore } from "@/stores/layout";
 import { useUiStore } from "@/stores/ui";
 import { Logo } from "../logo";
 import { NavRow } from "./nav-row";
@@ -52,9 +53,44 @@ function WaitingOnYou({
 }
 
 /**
+ * The project tree pinned beside the page on wider screens, from the top bar's project
+ * switcher. The top bar keeps Home, search, the Inbox and the app's actions, so the panel
+ * holds only the projects, with the control that unpins it in its header.
+ */
+export function ProjectsPanel({ width }: { width: number }) {
+  const unpin = () => useLayoutStore.getState().setProjectsPinned(false);
+  return (
+    <aside
+      style={{ width }}
+      aria-label="Projects"
+      data-testid="projects-panel"
+      className="flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
+    >
+      <div className="flex h-10 shrink-0 items-center pr-2 pl-5">
+        <span className="text-2xs font-medium tracking-wider text-muted-foreground uppercase">
+          Projects
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="ml-auto text-muted-foreground"
+          onClick={unpin}
+          aria-label="Unpin the projects side panel"
+          title="Unpin the projects side panel"
+        >
+          <PanelLeftClose />
+        </Button>
+      </div>
+      <ProjectTree />
+    </aside>
+  );
+}
+
+/**
  * The navigation drawer's content on phones and portrait tablets (§13): Home, Inbox, Usage,
  * what waits on you, the projects and the runner's state. Wider screens use the top bar
- * (`TopBar`) and its project switcher, which show the same project tree.
+ * (`TopBar`), whose project switcher lists the projects and can pin this tree beside the page
+ * (`ProjectsPanel`).
  */
 export function Sidebar({ width, onClose }: { width: number | string; onClose?: () => void }) {
   const { data } = useSnapshot();

@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
+import { safeLocalStorage } from "@/lib/safe-storage";
 
 export type RightTab =
   | "diff"
@@ -40,7 +41,13 @@ interface LayoutState {
   chiefOpen: boolean;
   /** Width of Chief's panel, set by dragging its divider. */
   chiefWidth: number;
+  /** Projects expanded in the sidebar's tree (the top bar's switcher keeps its own). */
   expandedProjects: Record<string, boolean>;
+  /**
+   * The project tree pinned as a left side panel on wider screens, beside the top bar's
+   * switcher. Phones and portrait tablets keep their drawer either way.
+   */
+  projectsPinned: boolean;
   setRightWidth: (w: number) => void;
   toggleRight: (open?: boolean) => void;
   openRightTab: (tab: RightTab) => void;
@@ -51,6 +58,7 @@ interface LayoutState {
   toggleChief: (open?: boolean) => void;
   setChiefWidth: (w: number) => void;
   toggleProject: (id: string, open?: boolean) => void;
+  setProjectsPinned: (pinned: boolean) => void;
 }
 
 /** Shell layout: panel sizes, open state and tabs. Persisted per browser. */
@@ -68,6 +76,7 @@ export const useLayoutStore = create<LayoutState>()(
       chiefOpen: true,
       chiefWidth: CHIEF.default,
       expandedProjects: { "p-storefront": true, "p-billing": true },
+      projectsPinned: false,
       setRightWidth: (w) => set({ rightWidth: clamp(w, RIGHT.min, RIGHT.max) }),
       toggleRight: (open) =>
         set((s) => {
@@ -91,9 +100,11 @@ export const useLayoutStore = create<LayoutState>()(
         set((s) => ({
           expandedProjects: { ...s.expandedProjects, [id]: open ?? !s.expandedProjects[id] },
         })),
+      setProjectsPinned: (projectsPinned) => set({ projectsPinned }),
     }),
     {
       name: "codefactory.layout",
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: ({ childThread: _c, rightSheetOpen: _s, ...rest }) => rest,
     },
   ),

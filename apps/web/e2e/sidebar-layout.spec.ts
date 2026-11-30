@@ -62,13 +62,13 @@ test("the sidebar truncates long titles and keeps trailing details at its narrow
 
   // The narrowest sidebar, with the project expanded and the right panel open.
   await page.evaluate((id) => {
-    const state = { expandedProjects: { [id]: true }, rightOpen: true };
+    const state = { expandedProjects: { [id]: true }, rightOpen: true, projectsPinned: true };
     localStorage.setItem("codefactory.layout", JSON.stringify({ state, version: 0 }));
   }, project);
   await page.goto(`${env("CODEFACTORY_E2E_URL")}/sessions/${started.sessionId}`);
 
-  await page.getByTestId("project-switcher-trigger").click();
-  const sidebar = page.getByTestId("project-switcher");
+  // The project tree pinned as the side panel.
+  const sidebar = page.getByTestId("projects-panel");
   const scroller = sidebar.getByTestId("sidebar-projects");
   const group = sidebar.locator(`[data-project-id="${project}"]`);
   const row = group.getByRole("link", { name: new RegExp(LONG_TITLE.slice(0, 30)) });
