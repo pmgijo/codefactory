@@ -62,7 +62,7 @@ describe("a factory item's gate trail (§10.1)", () => {
     expect(marks(item({ stage: "failed", investigation: found("reproduced") }))[2]).toBe(
       "implement:failed",
     );
-    expect(marks(item({ stage: "failed", investigation: found("reproduced"), pr }))[3]).toBe(
+    expect(marks(item({ stage: "failed", investigation: found("reproduced"), pr }))[4]).toBe(
       "review:failed",
     );
     // A reverted merge stopped after it merged.
