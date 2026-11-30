@@ -49,7 +49,7 @@ Confirmed in discussion:
 | Planned features in flight | One per project at a time; a second waits in the queue while other work carries on |
 | Builder of a planned feature | One session for every part, compacted between parts |
 | An unverifiable criterion at Accept | Automated Workflow: waits for a person. Dark factory: flagged at high priority, merged and spot-checked |
-| Build order | Flows, gates, ground truth, clarify, planned features, then the Floor (§12) |
+| Build order | Flows, gates, ground truth, clarify, planned features (§12). The Floor, once the last step, is dropped (§4.7) |
 | Modes | Gates and flows hold in Assisted as well as the factory modes, so a person merges work that was held to the same checks (§16) |
 | Models | A model tier per step (strong, mid, small), one escalation before stopping, the user's model kept in Assisted and Manual, and no tier on by default until measured (§15.4) |
 | Worktrees | One worktree per piece of work, shared by every agent on it (analyst, builder, gate-fix rounds, reviewer, integrator, parts). Separate pieces of work run in parallel, each in its own. The one exception is the default-branch guard's worktree: one per project, holding no work (§16.7) |
@@ -96,7 +96,7 @@ Read in the code on 2026-11-29:
 
 - **The factory panel's diagram** (`apps/web/src/components/factory/pipeline-diagram.tsx`): Issue, Identify type, the Bug, Feature and Docs lanes, Merge. Each item is a chip on the node of its step.
 - **The Factory view's Board** (`factory-view/stages.ts`): six stages (Intake, Identify type, Building, Reviewing, Merge queue, Merged) and a **Needs you** lane. Every card has one of four markers: running, waiting, needs a person, failed.
-- **The Factory view's Floor** (`factory-view/floor/`): the 3D workshop, with a figure per agent at the station for its step.
+- **The Factory view's Floor** (`factory-view/floor/`): the 3D workshop, with a figure per agent at the station for its step. *(Being removed from the product, 2026-12-01; §4.7.)*
 - **The item's step trail** (`factory-view/step-trail.ts`), in the side sheet.
 
 The steps are written out in three places: `pipelineStep` in the contracts, `PIPELINE_STEPS` in `step-trail.ts` and `place()` in `pipeline-diagram.tsx`. A new step today means three edits that must agree.
@@ -172,13 +172,15 @@ A planned feature's item page and side sheet show its parts under the rail, in b
 
 ### 4.7 The Floor
 
-The Floor already places a figure at the station for its step and shows what it waits on. The additions are small and come last (phase 6):
+**Dropped (the owner, 2026-12-01).** The additions below, which were phase 6, are dropped, and the Floor mode itself is being removed from the Factory view, on a branch of its own off `main`. Nothing in this design builds on the Floor any more: the gate rail (§4.2), the step trail and the Factory view's other modes carry what the Floor was to show. The text is kept for the record and is not to be built.
 
-- **PREP** gains an interview desk. An analyst whose questions wait on a person stands beside it in the existing "waiting for approval" pose.
-- **A gate arch** stands between zones. It lights green, amber or red for the items passing through it, from the same gate states.
-- **A planned feature's crate** shows its part count ("3/5").
+~~The Floor already places a figure at the station for its step and shows what it waits on. The additions are small and come last (phase 6):~~
 
-I read the Floor's entry files only, so this part is sized roughly.
+- ~~**PREP** gains an interview desk. An analyst whose questions wait on a person stands beside it in the existing "waiting for approval" pose.~~
+- ~~**A gate arch** stands between zones. It lights green, amber or red for the items passing through it, from the same gate states.~~
+- ~~**A planned feature's crate** shows its part count ("3/5").~~
+
+~~I read the Floor's entry files only, so this part is sized roughly.~~
 
 ### 4.8 Needs you
 
@@ -622,7 +624,7 @@ Each gets JSDoc and a round-trip test, as the conventions require. New fields ha
 | `components/factory-view/item-sheet.tsx`, `routes/factory-item.tsx` | The gate rail and the part strip |
 | New lazy routes | The interview form and the ground-truth page |
 | `components/factory-view/need-actions.tsx` | Actions for the new needs |
-| `components/factory-view/floor/` | The interview desk, gate arches and part counts (phase 6) |
+| ~~`components/factory-view/floor/`~~ | ~~The interview desk, gate arches and part counts (phase 6)~~ Dropped 2026-12-01: the Floor is being removed (§4.7) |
 | Session view (thread header and the session's pull request in the GitHub panel) | The gate rail for a session's work, from phase 2 (§16.5) |
 | `lib/api/mock/fixtures/` | The new fields in the mock client |
 
@@ -639,7 +641,7 @@ Each phase is useful by itself and ends with `pnpm typecheck && pnpm lint && pnp
 | 3. Ground truth | The scan, the survey, the page, the TypeScript preset | A new project gets proposed gates and drafts | The scan on fixture folders |
 | 4. Clarify | The interview, the form, issue replies, the wait, assumptions in the pull request; the mechanical mark (§7.7) | Features ask before building; `needs_info` no longer stops an item; a feature marked mechanical skips the interview | Checklist validation; reply parsing; the wait; the Assumptions section; the mark skipping Clarify and Plan and being handed back |
 | 5. Planned features | Plans, parts on one branch, per-part review, the adapted limits, the part strip, Accept | Large features are built in checked parts and merged once | `validatePlan`; part progress and resume; per-part rounds; the adapted limits; verdict completeness |
-| 6. The Floor | The Floor's additions | None | None beyond the existing scene tests |
+| ~~6. The Floor~~ | ~~The Floor's additions~~ | ~~None~~ | ~~None beyond the existing scene tests~~ **Dropped by the owner on 2026-12-01.** The Floor mode itself is being removed from the Factory view (§4.7). |
 
 Phase 2 comes before phases 4 and 5 on purpose: gates are what stop a mistake early, and a planned feature builds each part on the one before.
 
