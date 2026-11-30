@@ -6,16 +6,15 @@ import {
   type Item,
   type Session,
 } from "@codefactory/contracts";
-import { startActivityDemo } from "./factory-demo-activity";
 import { Script, streamSteps, uid } from "./live";
 import type { MockWorld } from "./world";
 
 /**
  * A busy factory for the Factory view in the mock UI (#264): while the storefront's Factory view
- * is open, a short script moves its work along every few seconds so Floor mode has real
- * transitions to act out. A build starts from the pile, a build reaches review, a review passes
+ * is open, a short script moves its work along every few seconds so the Board has real
+ * changes to show. A build starts from the pile, a build reaches review, a review passes
  * into the merge queue, a pull request merges, a rebase reports progress, a build fails into the
- * repair bay, and the PM replies in its chat. Then it starts over. Mock only: the real server
+ * Needs you lane, and the PM replies in its chat. Then it starts over. Mock only: the real server
  * never runs this, and nothing here calls a model.
  */
 
@@ -280,7 +279,7 @@ export function startFactoryDemo(world: MockWorld): () => void {
       script?.cancel();
       script = pmReply(world).start();
     },
-    // A build fails into the repair bay: a puff of smoke and a slump.
+    // A build fails and lands in Needs you.
     () =>
       apply(
         patchItem("fw-12", {
@@ -306,10 +305,8 @@ export function startFactoryDemo(world: MockWorld): () => void {
     beat = (beat + 1) % beats.length;
     notify();
   }, BEAT_MS);
-  const stopActivity = startActivityDemo(world, onView);
   return () => {
     window.clearInterval(timer);
-    stopActivity();
     script?.cancel();
   };
 }

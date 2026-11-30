@@ -182,27 +182,3 @@ export function providerHue(provider: string): number {
   if (Object.hasOwn(monogramHue, provider)) return monogramHue[provider] as number;
   return provider ? (provider.charCodeAt(0) * 37) % 360 : 0;
 }
-
-/** An OKLCH colour: lightness 0..1, chroma, hue in degrees. */
-export interface Tone {
-  l: number;
-  c: number;
-  h: number;
-}
-
-const providerTones: Readonly<Record<string, Tone>> = {
-  claude: { l: 0.7, c: 0.11, h: 45 },
-  gemini: { l: 0.7, c: 0.1, h: 265 },
-  codex: { l: 0.93, c: 0.005, h: 260 },
-  cursor: { l: 0.42, c: 0.01, h: 260 },
-  opencode: { l: 0.62, c: 0.02, h: 250 },
-};
-
-/**
- * A provider's body tone on the Factory floor (#420): its own clay colour, else a soft one at its
- * monogram hue. Presentation only, like the logos: nothing may branch on it.
- */
-export function providerTone(provider: string): Tone {
-  if (Object.hasOwn(providerTones, provider)) return providerTones[provider] as Tone;
-  return { l: 0.72, c: 0.09, h: providerHue(provider) };
-}
