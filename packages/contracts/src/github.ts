@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GitHubIssueRef, GitHubPrRef, Id, Timestamp } from "./common";
+import { ALLOWANCE_REASON_MAX } from "./factory-gates";
 
 /**
  * GitHub issue and pull request flow (§9): projections synced from GitHub, the events the
@@ -350,6 +351,14 @@ export const MergePrRequest = z.object({
   sha: z.string().optional(),
   commitTitle: z.string().max(256).optional(),
   commitMessage: z.string().max(65_000).optional(),
+  /**
+   * Merge although the pull request's gates are red or haven't finished (§9). Without it such a
+   * merge is refused with 409 `gates_red` or `gates_unfinished`. The reason is recorded with the
+   * head it covers. Only a person's request carries it: no agent tool reaches this route.
+   */
+  allowRedGates: z
+    .object({ reason: z.string().trim().min(1).max(ALLOWANCE_REASON_MAX) })
+    .optional(),
 });
 export type MergePrRequest = z.infer<typeof MergePrRequest>;
 

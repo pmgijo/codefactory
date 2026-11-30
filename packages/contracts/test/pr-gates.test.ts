@@ -54,6 +54,16 @@ const full = {
       at: ts,
     },
   ],
+  mergeAllowances: [
+    {
+      head: "abc1234",
+      why: "red" as const,
+      detail: "`pnpm test` fails on the head",
+      by: "user" as const,
+      reason: "Fixed in the next pull request",
+      at: ts,
+    },
+  ],
   revised: { head: "abc1234", sessionId: "s1", at: ts },
   revises: 1,
   review: { sessionId: "r1", head: "abc1234", at: ts },
@@ -70,11 +80,21 @@ describe("the gates of a session's pull request", () => {
       gates: [],
       diffRules: null,
       allowances: [],
+      mergeAllowances: [],
       revised: null,
       revises: 0,
       review: null,
     });
     expect(PrGateRecord.safeParse({ ...empty, number: 0 }).success).toBe(false);
+    // A merge allowance is a person's, covers a head, and says why with a reason.
+    const merge = full.mergeAllowances[0];
+    for (const bad of [{ by: "agent" }, { reason: "  " }, { head: "" }, { why: "other" }]) {
+      const record = { ...full, mergeAllowances: [{ ...merge, ...bad }] };
+      expect(PrGateRecord.safeParse(record).success).toBe(false);
+    }
+    // A stored record from before merge allowances existed reads with none.
+    const { mergeAllowances: _omitted, ...older } = full;
+    expect(PrGateRecord.parse(older).mergeAllowances).toEqual([]);
     // Only a person allows a finding.
     const byAgent = { ...full, allowances: [{ ...full.allowances[0], by: "agent" }] };
     expect(PrGateRecord.safeParse(byAgent).success).toBe(false);
