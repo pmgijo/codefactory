@@ -11,6 +11,7 @@ import type {
   JsonValue,
   McpServerState,
   ProjectRemoteWarning,
+  ProjectTiers,
   QueueSender,
   SessionChecks,
   SessionResult,
@@ -83,6 +84,8 @@ export const projects = sqliteTable(
      * null: the mode's default.
      */
     sessionReview: integer("session_review", { mode: "boolean" }),
+    /** A model per step for Assisted and Manual (`Project.tiers`); null: no tier is set. */
+    tiers: json<ProjectTiers>("tiers"),
     pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
     /** Manual list position (§13); the migration backfills it from the alphabetical order. */
     sortOrder: integer("sort_order").notNull().default(0),

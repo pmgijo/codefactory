@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyProjectTiersPatch,
   FactoryScorecard,
   FactoryTuning,
   FactoryTuningPatch,
@@ -286,5 +287,29 @@ describe("the tiers on the wire", () => {
     expect(parsed.tiers).toEqual([row]);
     expect(parsed.steps?.[0]?.step).toBe("gate_fix");
     expect(TierScorecardRow.safeParse({ ...row, tier: "huge" }).success).toBe(false);
+  });
+});
+
+describe("applying a patch to a project's tiers", () => {
+  const strong = { provider: "claude", model: "opus" };
+  const mid = { provider: "claude", model: "sonnet" };
+
+  it("starts from nothing set, and changes only what it names", () => {
+    const first = applyProjectTiersPatch(undefined, { tiers: { strong } });
+    expect(first).toEqual({ tiers: { strong, mid: null, small: null }, enabled: true });
+    const second = applyProjectTiersPatch(first, { tiers: { mid } });
+    expect(second.tiers).toEqual({ strong, mid, small: null });
+    const unset = applyProjectTiersPatch(second, { tiers: { strong: null } });
+    expect(unset.tiers.strong).toBeNull();
+    expect(unset.tiers.mid).toEqual(mid);
+  });
+
+  it("turns the switch off and on without touching the tiers", () => {
+    const set = applyProjectTiersPatch(undefined, { tiers: { strong } });
+    const off = applyProjectTiersPatch(set, { enabled: false });
+    expect(off).toEqual({ tiers: set.tiers, enabled: false });
+    expect(tiersInUse(off.tiers, off.enabled)).toBe(false);
+    expect(applyProjectTiersPatch(off, { enabled: true }).enabled).toBe(true);
+    expect(applyProjectTiersPatch(off, {})).toEqual(off);
   });
 });
