@@ -28,6 +28,7 @@ import { ContextStatsStore } from "./context/stats";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
+import { type PatchSet, patchesAt } from "./factory/github-port-prs";
 import { FILE_RESET_NOTICES, reportFileReset } from "./file-reset-notice";
 import { ConfigFiles } from "./files/config-files";
 import { resolveGateway } from "./gateway";
@@ -43,6 +44,8 @@ import {
   OrchestrationService,
 } from "./orchestration/orchestration-service";
 import type { AutomationPort, GithubPort } from "./orchestration/ports";
+import { PrGatesService } from "./pr-gates/service";
+import { PrGateStore } from "./pr-gates/store";
 import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
@@ -219,6 +222,8 @@ export interface AppServices {
   generatedImages: GeneratedImages;
   /** CI failures, requested changes and conflicts sent to user-started sessions' agents (§9). */
   prFeedback: PrFeedbackService;
+  /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
+  prGates: PrGatesService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
@@ -390,6 +395,8 @@ export function createServices(opts: ServicesOptions): AppServices {
   });
   // The factory and issue triage share it, so both trust the same issue authors.
   const factoryGithub = opts.factory?.github ?? new GithubFactoryPort(github);
+  // The patches of sessions' pull requests, per head (the diff rules read them once).
+  const prPatchSets = new Map<string, PatchSet>();
   const trustedAuthors = projectTrustedAuthors(projects);
   const setup = new SetupService({
     exec,
@@ -611,6 +618,29 @@ export function createServices(opts: ServicesOptions): AppServices {
       settings: () => opts.settings.get(),
       send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
       trustedAuthors,
+      log: opts.log,
+    }),
+    prGates: new PrGatesService({
+      store: opts.store,
+      records: new PrGateStore(opts.db, opts.store),
+      repo: sessionRepo,
+      inbox,
+      project: (id) => {
+        try {
+          return projects.get(id);
+        } catch {
+          return undefined;
+        }
+      },
+      pr: (projectId, number) => github.data.pr(projectId, number),
+      // Against the pull request's own base, pinned to the head: provably that head's lines.
+      patches: (pr, head) => patchesAt(github, pr.projectId, pr.baseBranch, head, prPatchSets),
+      runnerOf: (id) => runners.forSession(id),
+      // The same guard the checks loop asks: red on the default branch too isn't the session's.
+      onBase: async (_project, session, failing) =>
+        (await factory.gateBaseline(session, failing))?.onBase ?? [],
+      busy: (id) => checksLoop.isRunning(id) || sessions.hasOutbox(id) || sessions.isDelivering(id),
+      send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
       log: opts.log,
     }),
     providerHistory,
