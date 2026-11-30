@@ -10,6 +10,7 @@ import { MERGE_QUEUED } from "./queue";
 import { repairSlot } from "./rebase";
 import { reviseRoundsAllowed } from "./rereview";
 import { revertBlocked } from "./revert-blocked";
+import { toldSetAside, withSetAside } from "./set-aside";
 
 /**
  * Failed merge checks (§10.1, Review and revise): a revise round when one is allowed, the
@@ -102,7 +103,13 @@ export async function handleFailure(
         },
       };
     });
-    await ctx.sessions.message(builder.id, fixPrompt(item, failed, conflictsWith));
+    // A reset of its worktree since its last turn: the brief names the checkpoint its files
+    // went to (`set-aside.ts`).
+    await ctx.sessions.message(
+      builder.id,
+      withSetAside(item, fixPrompt(item, failed, conflictsWith)),
+    );
+    toldSetAside(ctx, item);
     return loop;
   }
   if (failed.length > 0 && failed.every(notAuthorFixable)) return ciNeverStarted(ctx, loop, item);

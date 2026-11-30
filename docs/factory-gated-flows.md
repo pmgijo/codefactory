@@ -890,6 +890,8 @@ Added 2026-11-29, at the owner's request. The repositories CodeFactory builds ca
 - **An integrator taking over.** A reviewer mid-turn in the worktree is stopped and let go: its review was of a head about to change. A gate run on the head being replaced is cancelled; a gate run on another head, or another agent's turn, is waited for. The folder is then fetched and, only when it is not on the pull request's branch at its head or has uncommitted changes, checkpointed and reset. No reviewer starts while the integrator's turn runs; the review starts after, on the head it leaves.
 - **A restored worktree.** The agent that brings a removed worktree back does so in a turn of its own, and the review starts once that turn is over.
 - **A re-review of stopped work.** Its reviewer reads the change offline in the work's worktree, so the worktree is first brought to the pull request's head, in the same way as for an integrator.
+- **A head pushed from outside the worktree** (a person's push, a suggestion accepted on GitHub) gets its `pr` gates: while nobody is mid-turn in the worktree it is brought to that head, once per head, and the gates run there.
+- **What a reset moved aside.** A reset never runs while the builder is mid-turn, and the runner refuses it under any turn in the worktree. The item records the checkpoint the files went to, and the work's agent is told in its next brief, with the commands to look at it and take a file back.
 - **A reset that is refused or fails** stops the item for a person, in every case above. No fresh worktree is made instead.
 
 **In Assisted and Manual** (phase 2c). The default review of a session's pull request, and "Review with another agent", run read-only in the session's own worktree, with no new branch.

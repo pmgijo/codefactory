@@ -169,6 +169,7 @@ export function retry(
     reviewerNote: null,
     // The fresh builder makes its own worktree: the earlier one is no longer the work's.
     worktree: null,
+    setAside: null,
     // Its PRs stay owned: the open one and any still to be closed are closed, with a link,
     // once the new attempt's PR is open.
     nudges: ownershipAfterRetry(ctx, i),

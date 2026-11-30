@@ -60,6 +60,7 @@ export async function rebuild(
     reviewerNote: null,
     // The fresh builder makes its own worktree: the earlier one is no longer the work's.
     worktree: null,
+    setAside: null,
     nudges: pendingClosures(i.nudges),
     reason: null,
     failureKind: null,

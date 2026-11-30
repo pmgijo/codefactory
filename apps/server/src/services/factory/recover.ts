@@ -19,6 +19,7 @@ import { isRecheckObligation } from "./recheck";
 import { isReReviewRecord } from "./rereview";
 import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { isBusy, neverRanTurn } from "./sessions";
+import { toldSetAside, withSetAside } from "./set-aside";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
 import { ownsTurnRaceFailure } from "./turn-race";
@@ -264,6 +265,7 @@ async function recoverOne(
       note: "Back in the queue after a failure outside its code: its builder is gone",
       // The fresh builder makes its own worktree: the earlier one is no longer the work's.
       worktree: null,
+      setAside: null,
       nudges: freshNudges(i.nudges, at),
       earlierSessionIds: [...new Set([...earlierSessionIds, ...(builder ? [builder.id] : [])])],
     };
@@ -302,7 +304,10 @@ async function resumeBuilder(
     nudges: freshNudges(i.nudges, at),
   }));
   try {
-    await ctx.sessions.startTurn(builder.id, continuePrompt(item));
+    // A reset of its worktree since its last turn: the brief names the checkpoint its files
+    // went to (`set-aside.ts`).
+    await ctx.sessions.startTurn(builder.id, withSetAside(item, continuePrompt(item)));
+    toldSetAside(ctx, item);
   } catch (error) {
     const passing = isTransientRunnerError(error) || isTurnRunningError(error);
     ctx.store.updateItem(item.id, (i) =>

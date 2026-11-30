@@ -8,6 +8,7 @@ import { markStuck } from "./outcomes";
 import { recheckOf, withoutRecheckRequest } from "./recheck";
 import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { INTEGRATE_WORK_KEY_PREFIX, isBusy, type WorkPlace } from "./sessions";
+import { recordSetAside } from "./set-aside";
 import { FOLDER_WAIT_MS, folderNeverCame, folderPending } from "./worktree-owner";
 
 /**
@@ -263,6 +264,7 @@ export async function bringToHeadForGates(
       RESET_MS,
     );
     at = reset.head;
+    recordSetAside(ctx, item, reset, "gates");
   } catch (error) {
     const code = runnerErrorCode(error);
     // Someone took a turn or started a check in it since: tried again on the next pass.
@@ -327,7 +329,9 @@ export function reviewerToStart(ctx: FactoryContext, item: FactoryItem): boolean
  * change twice (`RESET_DUE`): reset it in place. Before one that must see the pull request's
  * head as it is (`CLEAN_REVIEW`, which stays on the item once set): reset it only when it isn't
  * at that head or has uncommitted changes. Either way uncommitted work in the worktree is moved
- * aside, after a checkpoint. Any other review shares the worktree as it is. The runner takes a
+ * aside, after a checkpoint, never while the builder is mid-turn, and the work's agent is told
+ * in its next brief which checkpoint its files went to (`set-aside.ts`). Any other review shares
+ * the worktree as it is. The runner takes a
  * checkpoint first, sets tracked files to the pull request's head and removes
  * untracked files; ignored files stay. Null when the review may start. When the runner refuses
  * the reset or it fails, the item stops for a person: no fresh worktree is made instead.
@@ -361,15 +365,18 @@ export async function resetForReview(
   const place = workWorktree(ctx, project, item);
   // Nothing on disk to reset: the worktree the review gets is new, and so clean.
   if (!place) return done();
-  // Never under a turn or a check: the runner refuses too, and the review waits for it.
-  if (isBusy(place.owner) || ctx.gateRuns.isRunning(item.id)) {
+  // Never under the builder's turn, whoever owns the folder, nor under its owner's or a check.
+  // The runner refuses under any other turn there too (below), and the review waits for it.
+  const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
+  const builderAtWork = builder !== undefined && isBusy(builder);
+  if (isBusy(place.owner) || builderAtWork || ctx.gateRuns.isRunning(item.id)) {
     const note = "Waiting for the work's worktree to be free, to reset it for a clean review";
     if (item.note !== note)
       ctx.store.updateItem(item.id, (i) => ({ ...i, note }), { touch: false });
     return loop;
   }
   try {
-    await ctx.runnerOf(place.owner.id).request(
+    const reset = await ctx.runnerOf(place.owner.id).request(
       {
         name: "workspace.reset",
         cwd: place.path,
@@ -380,6 +387,8 @@ export async function resetForReview(
       },
       RESET_MS,
     );
+    // Where the files that were there went: the work's agent is told in its next brief.
+    recordSetAside(ctx, item, reset, "review");
   } catch (error) {
     const code = runnerErrorCode(error);
     // Someone took a turn or started a check in it since: not a failure, tried on the next pass.
