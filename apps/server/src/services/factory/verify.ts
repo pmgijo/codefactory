@@ -40,7 +40,13 @@ import {
   gateStanding,
   recordAudit,
 } from "./verify-gates";
-import { integratorAtWork, resetForReview, reviewerToStart } from "./work-worktree";
+import {
+  integratorAtWork,
+  resetForReview,
+  reviewerToStart,
+  WORKTREE_STARTING,
+  worktreeStarting,
+} from "./work-worktree";
 
 /** Evidence found per item and head commit (only what was found; misses are looked up again). */
 const evidenceCache = new Map<string, PrEvidence>();
@@ -227,6 +233,15 @@ export async function advanceVerifying(
     if (reviewerDue && integratorAtWork(ctx, current)) {
       const note = "The review starts once the integrator's turn ends, on the head it leaves";
       if (current.note !== note) {
+        ctx.store.updateItem(current.id, (i) => ({ ...i, note }), { touch: false });
+      }
+      return loop;
+    }
+    // The work's worktree is being created by a session whose folder isn't known yet: the
+    // reviewer waits for it rather than make a second one.
+    if (reviewerDue && worktreeStarting(ctx, project, current)) {
+      if (current.note !== WORKTREE_STARTING) {
+        const note = WORKTREE_STARTING;
         ctx.store.updateItem(current.id, (i) => ({ ...i, note }), { touch: false });
       }
       return loop;

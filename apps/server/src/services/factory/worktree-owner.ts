@@ -1,49 +1,71 @@
-import type { FactoryItem, Session } from "@codefactory/contracts";
+import type { FactoryItem, FactoryItemWorktree, Session } from "@codefactory/contracts";
 
 /**
  * Who holds a piece of work's one worktree (§10.1, One worktree per piece of work) when that is
  * not the item's builder: the session that created it, or a PR agent that was let go while its
- * worktree was still on disk. The worktree stays the work's, and is found through this record.
+ * worktree was still on disk. Recorded on the item (`FactoryItem.worktree`) when that session
+ * starts or is let go. The folder, and whether it is still on disk, are always read from the
+ * session itself, also once it is archived.
  */
 
-/**
- * `worktree_owner_<session>`: the session that created the work's worktree when the work had
- * none (a reviewer of a revert opened through the API, or of work whose author is gone). It may
- * stop being the item's reviewer; the worktree stays the work's, and is found through this.
- */
-const OWNER = "worktree_owner_";
-
-/** Whether a nudge records who created the work's worktree (kept when the item starts afresh). */
-export function isWorktreeOwnerRecord(key: string): boolean {
-  return key.startsWith(OWNER);
-}
-
-/** The nudges recording that `sessionId` created the work's worktree. */
-export function withWorktreeOwner(
-  nudges: FactoryItem["nudges"],
-  sessionId: string,
-  at: string,
-): FactoryItem["nudges"] {
-  const rest = Object.fromEntries(Object.entries(nudges).filter(([k]) => !k.startsWith(OWNER)));
-  return { ...rest, [`${OWNER}${sessionId}`]: at };
+/** The record that `sessionId` holds the work's worktree, from `at`. */
+export function worktreeHeldBy(sessionId: string, at: string): FactoryItemWorktree {
+  return { sessionId, since: at };
 }
 
 /**
- * The nudges once `session` stops being the item's agent (a PR agent let go): when the work's
- * worktree is its own and still on disk, it stays recorded as the work's, so the next agent
- * starts there instead of making a second one beside it.
+ * The item's record once `session` stops being its agent (a PR agent let go): when the session
+ * has a worktree of its own still on disk, that stays the work's, so the next agent starts
+ * there instead of making a second one beside it. Otherwise the record is as it was.
  */
 export function keepingWorktreeOf(
-  nudges: FactoryItem["nudges"],
+  item: Pick<FactoryItem, "worktree">,
   session: Pick<Session, "id" | "worktreePath" | "worktreeRemovedAt">,
   at: string,
-): FactoryItem["nudges"] {
-  if (!session.worktreePath || session.worktreeRemovedAt) return nudges;
-  return withWorktreeOwner(nudges, session.id, at);
+): FactoryItemWorktree | null {
+  if (!session.worktreePath || session.worktreeRemovedAt) return item.worktree;
+  return item.worktree?.sessionId === session.id ? item.worktree : worktreeHeldBy(session.id, at);
 }
 
-/** The session recorded as holding the work's worktree; null when none is. */
-export function worktreeOwnerId(item: Pick<FactoryItem, "nudges">): string | null {
-  const key = Object.keys(item.nudges).find((k) => k.startsWith(OWNER));
-  return key ? key.slice(OWNER.length) : null;
+/**
+ * How long a recorded holder is given to get its folder: the runner's limit for preparing a
+ * workspace. A session starts in the background, so its folder is known a little after it is
+ * recorded.
+ */
+export const FOLDER_WAIT_MS = 10 * 60_000;
+
+/**
+ * Whether the recorded holder's folder isn't known yet but may still come: its session has none,
+ * didn't fail, and was recorded less than `FOLDER_WAIT_MS` ago. Agents that need the work's
+ * worktree wait for it meanwhile, rather than make a second one, and cleanup keeps the session.
+ */
+export function folderPending(
+  record: FactoryItemWorktree,
+  session: Pick<Session, "status" | "worktreePath" | "worktreeRemovedAt">,
+  now: Date,
+): boolean {
+  if (session.worktreePath || session.worktreeRemovedAt || session.status === "failed") {
+    return false;
+  }
+  return now.getTime() - Date.parse(record.since) < FOLDER_WAIT_MS;
+}
+
+/**
+ * `worktree_owner_<session>`: where a version before `FactoryItem.worktree` kept the record, as
+ * a nudge. Read once, for items in flight during the upgrade (`upgradeWorktreeOwner`).
+ */
+const OWNER_NUDGE = "worktree_owner_";
+
+/**
+ * An item read from the projection with its worktree record where it belongs: one an earlier
+ * version kept as a nudge moves to `worktree`, and the nudge goes. The item's next write saves
+ * it that way, so each item is read like this once.
+ */
+export function upgradeWorktreeOwner(item: FactoryItem): FactoryItem {
+  const key = Object.keys(item.nudges ?? {}).find((k) => k.startsWith(OWNER_NUDGE));
+  if (!key) return item;
+  const { [key]: since, ...nudges } = item.nudges;
+  const sessionId = key.slice(OWNER_NUDGE.length);
+  const worktree = item.worktree ?? (sessionId && since ? worktreeHeldBy(sessionId, since) : null);
+  return { ...item, nudges, worktree };
 }

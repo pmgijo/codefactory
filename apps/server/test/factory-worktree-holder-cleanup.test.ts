@@ -49,7 +49,7 @@ function factorySession(id: string, patch: Partial<Session>): string {
 
 /** The record that `sessionId` holds the item's worktree. */
 const heldBy = (sessionId: string): Partial<FactoryItem> => ({
-  nudges: { [`worktree_owner_${sessionId}`]: old },
+  worktree: { sessionId, since: old },
 });
 
 /** An item in verification with these fields. */

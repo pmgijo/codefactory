@@ -23,6 +23,7 @@ import type { EventStore } from "../../events/store";
 import { ItemReads } from "./item-reads";
 import { localDay } from "./policy";
 import { keepScoutReports } from "./scout-merge";
+import { upgradeWorktreeOwner } from "./worktree-owner";
 
 /** A new item: the identifying fields, plus anything else to set. */
 export type NewFactoryItem = Pick<
@@ -475,9 +476,12 @@ const ITEM_DEFAULTS = {
   worktree: null,
 } satisfies Partial<FactoryItem>;
 
-/** An item as read from the projection, with the fields newer versions added. */
+/**
+ * An item as read from the projection, with the fields newer versions added, and the holder of
+ * its worktree moved out of the nudges an earlier version kept it in (`worktree-owner.ts`).
+ */
 export function withItemDefaults(item: FactoryItem): FactoryItem {
-  return { ...ITEM_DEFAULTS, ...item };
+  return upgradeWorktreeOwner({ ...ITEM_DEFAULTS, ...item });
 }
 
 /**

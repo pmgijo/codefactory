@@ -5,7 +5,7 @@ import type { FactoryContext } from "./context";
 import { itemSessionIds, sessionsByWorkKey } from "./item-cost";
 import { isBusy, isFactorySession, LENS_WORK_KEY_PREFIX, SCOUT_WORK_KEY } from "./sessions";
 import { FINISHED_STAGES } from "./store";
-import { worktreeOwnerId } from "./worktree-owner";
+import { folderPending } from "./worktree-owner";
 
 /**
  * Cleaning up finished work (§10.1, §9): once an item is done, the factory archives its builder
@@ -39,14 +39,17 @@ function endedInFailure(ctx: FactoryContext, s: Session): boolean {
 
 /**
  * The session that holds the work's one worktree without being the item's builder or reviewer
- * (`worktree-owner.ts`: the session that created it, or a PR agent let go), while that worktree
- * is on disk. Archiving it would remove the worktree from under the work, so it counts as one
- * of the item's current sessions until the item is finished.
+ * (`FactoryItem.worktree`: the session that created it, or a PR agent let go), while that
+ * worktree is on disk or its folder is still to come (`folderPending`). Archiving it would
+ * remove the worktree from under the work, so it counts as one of the item's current sessions
+ * until the item is finished.
  */
 function worktreeHolder(ctx: FactoryContext, item: FactoryItem): string | null {
-  const id = worktreeOwnerId(item);
-  const s = id ? ctx.repo.find(id)?.session : undefined;
-  return s && !s.archivedAt && s.worktreePath && !s.worktreeRemovedAt ? s.id : null;
+  const record = item.worktree;
+  const s = record ? ctx.repo.find(record.sessionId)?.session : undefined;
+  if (!record || !s || s.archivedAt) return null;
+  const onDisk = Boolean(s.worktreePath && !s.worktreeRemovedAt);
+  return onDisk || folderPending(record, s, ctx.now()) ? s.id : null;
 }
 
 /**

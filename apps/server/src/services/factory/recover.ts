@@ -22,7 +22,6 @@ import { isBusy, neverRanTurn } from "./sessions";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
 import { ownsTurnRaceFailure } from "./turn-race";
-import { isWorktreeOwnerRecord } from "./worktree-owner";
 
 /**
  * Infrastructure failures don't strand work (§10.1). An item that failed for a reason outside
@@ -101,8 +100,6 @@ function freshNudges(nudges: FactoryItem["nudges"], at: string): FactoryItem["nu
       isEarlyPrRecord(k) ||
       isReReviewRecord(k) ||
       k === CLEAN_REVIEW ||
-      // Where the work's worktree is, when a reviewer created it (`work-worktree.ts`).
-      isWorktreeOwnerRecord(k) ||
       // A reset still due, and one done: the next environment failure stops for a person.
       k === RESET_DUE ||
       k === REVIEW_RESET,
@@ -220,6 +217,7 @@ async function recoverOne(
               builderSessionId: builder ? i.builderSessionId : null,
               earlierSessionIds: reviewers.earlierSessionIds,
               nudges: i.nudges,
+              worktree: i.worktree,
             };
       return {
         ...i,
@@ -229,6 +227,8 @@ async function recoverOne(
         builderSessionId: agent.builderSessionId,
         reviewerSessionId: reviewers.reviewerSessionId,
         earlierSessionIds: agent.earlierSessionIds,
+        // A PR agent let go keeps its worktree for the work (`worktree-owner.ts`).
+        worktree: agent.worktree,
         note: "Back in verification after a failure outside its code",
         // A fresh CI clock: the head is timed again from now. CI that never started is started
         // again by the verify step (`ci-kick.ts`).
@@ -262,6 +262,8 @@ async function recoverOne(
       review: null,
       checks: [],
       note: "Back in the queue after a failure outside its code: its builder is gone",
+      // The fresh builder makes its own worktree: the earlier one is no longer the work's.
+      worktree: null,
       nudges: freshNudges(i.nudges, at),
       earlierSessionIds: [...new Set([...earlierSessionIds, ...(builder ? [builder.id] : [])])],
     };
