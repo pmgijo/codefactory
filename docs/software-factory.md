@@ -102,6 +102,13 @@ You choose who builds and who reviews under **Agents** in the [settings](#settin
 | **Cost / merge** | What the finished work cost, failures included, divided by the merges. Each item's cost counts every session that worked on it, with the same "≈" and API-equivalent labels as its [cost](usage-and-costs.md) |
 | **To merge** | The median time from the factory taking the issue in to its merge |
 
+With models per step set (see [Models per step](#models-per-step)), **Group by** also offers **Tier** and **Step**:
+
+- **By tier** shows the turns that ran on each tier (Strong, Mid, Small) and what they cost, and how the work built on it did: finished, merged, first pass, revise rounds, reverted, cost per merge and time to merge. An item counts once, under the tier its last implementation turn ran on, so an item built on Mid whose gate fixes ran on Small counts under Mid. **Cost / merge** here is the whole cost of the work built on that tier, every turn included, per merge: what a merge cost when it was built on this tier. Turns that ran on the role's model, because no tier was set for their step, show under **No tier**.
+- **By step** shows the turns and cost of each step (analyze, implementation, gate fixes, review), how often a gate-fix round needed the one round on the next tier up (**Escalated**, "1 of 6"; a step on the Strong tier has nothing above it, so it shows "—"), and the merges whose last implementation turn was the step. Under it, **switched turns** lists the turns whose model was changed in the middle of a session: the context they carried, and how much of their input was read at full price instead of from the provider's prompt cache.
+
+Both read the tier each turn recorded when CodeFactory started it, never a guess from a model's name. Until a tier is set, they say that every turn ran on the role's model.
+
 Each item counts for the builder and reviewer of its last attempt, with the model their sessions ran ("default model" when the provider reported none). A **Retry** starts the count afresh. Failures outside the work (a session that died, CI that never started), rejected and escalated work, and the factory's own revert PRs don't count. Docs-only changes with no agent review appear as **No review**. A row of two or three items says little, so look at **Finished** before comparing rates.
 
 ### Spot-checks
@@ -502,7 +509,26 @@ Settings are **enforced by the server**, never left to agent judgement. Open the
 
 **Agents.** This section picks who builds and who reviews. A reviewer on a different provider from the builder gives the most independent review, which is what **Automatic** does. A model applies only to a provider you chose; with **Automatic**, each provider uses its default model. Changing a provider resets its model to **Provider default**.
 
-**Route work to the model it needs.** Sending simple, well-scoped work to a cheaper model and hard work to a stronger one is the main lever on agent cost. The [scorecard](#the-scorecard) shows whether the cheaper model causes rework.
+**Route work to the model it needs.** Sending simple, well-scoped work to a cheaper model and hard work to a stronger one is the main lever on agent cost. The [scorecard](#the-scorecard) shows whether the cheaper model causes rework. [Models per step](#models-per-step) does it by step.
+
+### Models per step
+
+Below **Agents** in a factory's settings, **Models per step** has three tiers, **Strong**, **Mid** and **Small**, each a provider and model or **Not set** (the default), and a switch, **Use models per step**, that turns all three off. A factory that sets nothing runs exactly as before: a step whose tier is not set stays on the agents' models above.
+
+| Step | Tier |
+|---|---|
+| A feature's analysis | Strong |
+| A feature's implementation | Mid |
+| A docs change or a bug | Small |
+| The review | Strong, on another provider when one is available |
+
+- **Small is small by evidence.** A change counts as small from its type (a docs change or a bug), never from a model's say-so.
+- **A feature changes model once.** Its builder starts on Strong, because analysis is the judgement step. When it has posted its analysis (and a person has approved the spec, if that is on), its implementation starts as a turn of its own on Mid. The model is changed in the running session where the provider can do that and keep the conversation (Claude Code and the ACP providers can); Mid has to be on the same provider. Otherwise the builder stays on the model it has, and its turn records that it did.
+- **One escalation before stopping.** When a builder's gates still fail at the round cap, it runs one more round on the next tier up that is set (a feature on Mid goes to Strong, a docs change or a bug on Small goes to Mid, skipping a tier that is not set). That round counts against the item's cap and the daily budget like any other. If it still fails, or no tier above is set, the item stops as before, and its reason says which. The model is not switched back afterwards. A gate-fix round otherwise stays on the builder's model.
+- **Switching can cost the provider's prompt cache.** The context the session carries is then read again at the new model's full price. CodeFactory records the context size before every switch and the turn's input cost, so the scorecard can show what switches cost; there is no threshold yet.
+- **Sessions you start are never switched.** In Assisted and Manual, a session you start keeps the model you picked for everything it does, and never escalates. A project's **Strong** tier, in **Settings > General**, applies only to the default review of your session's pull request, which CodeFactory starts as a session of its own. The project's switch turns it off.
+
+Each turn CodeFactory starts for a step records its step, its tier, the tier it ran on and why (chosen, escalated, kept, or unset when no tier decided it). The [scorecard](#the-scorecard) reads those.
 
 - **Docs builder** picks the provider and model for docs items (READMEs, guides, comments). **Same as builders** (the default) builds them like everything else. Feature and bug builds, and items not yet classified, always use the **Builder**'s choice.
 - **Scout provider** and **Scout model**, in **The scout** section of a dark factory, pick where the scout and its area reviewers run. They are long-lived sessions that read a lot of code each round, often the factory's biggest token users. **Automatic** keeps the project's provider. A scout or area reviewer already running on another provider or model is replaced by a fresh session at its next round, and the old one is archived. A session on the model an alias runs counts as the same model (Claude Code's **Haiku** runs as `claude-haiku-…`), so it isn't replaced.
