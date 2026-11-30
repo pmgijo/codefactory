@@ -19,6 +19,7 @@ import { ItemRecord, Session, SessionStatus, Thread, Turn } from "./entities/ses
 import { ProjectExecutionBackend } from "./execution";
 import { UserInput } from "./input";
 import { FollowupsItem } from "./items";
+import { ProjectTiersPatch } from "./model-tiers";
 import { BrokenExecutable, ProjectModels, ProviderInfo, RuntimeResponse } from "./provider";
 import { SessionReviewHold } from "./session-review";
 import { ConflictDecision, StartedBy, StartWorkResult, WorkKey } from "./work";
@@ -113,6 +114,12 @@ export const UpdateProjectRequest = z.object({
    * null puts it back on the mode's default.
    */
   sessionReview: z.boolean().nullable().optional(),
+  /**
+   * The project's tiers for Assisted and Manual (`Project.tiers`): each tier's provider and
+   * model, and the switch that leaves them unused. A partial change keeps the tiers it doesn't
+   * name; null takes every tier away.
+   */
+  tiers: ProjectTiersPatch.nullable().optional(),
   /**
    * Where new agent sessions run (`Project.execution`). `docker` is refused for a project that
    * isn't on GitHub and while Docker isn't available, with the reason.
