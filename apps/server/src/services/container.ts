@@ -41,6 +41,7 @@ import { GroundTruthSurveys } from "./ground-truth/survey";
 import { ImageService } from "./images/image-service";
 import { InboxService } from "./inbox-service";
 import { RunFailedSettler } from "./inbox-settle";
+import { JiraService, type JiraServiceDeps } from "./jira/service";
 import { GithubServicePort } from "./orchestration/github-port";
 import {
   type OrchestrationOptions,
@@ -132,6 +133,13 @@ export interface ServicesOptions {
   orchestration?: OrchestrationOptions & { github?: GithubPort; automation?: AutomationPort };
   /** GitHub API transport and poll intervals (tests point them at a fake GitHub). */
   github?: Pick<GithubServiceDeps, "fetch" | "baseUrl" | "idleIntervalMs" | "activeIntervalMs">;
+  /**
+   * Jira (`docs/jira-issue-source.md`): the server's own address, for Atlassian to send the
+   * browser back to, and the connection, sign-in and timing seams tests script.
+   */
+  jira?: Partial<Pick<JiraServiceDeps, "url" | "mcp" | "auth" | "intervalMs">> & {
+    serverUrl?: () => string;
+  };
   /** Automation clock, scheduler timings and file rescans (tests). */
   automations?: Pick<
     AutomationServiceDeps,
@@ -230,6 +238,8 @@ export interface AppServices {
   prFeedback: PrFeedbackService;
   /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
   prGates: PrGatesService;
+  /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
+  jira: JiraService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
@@ -658,6 +668,18 @@ export function createServices(opts: ServicesOptions): AppServices {
       settings: () => opts.settings.get(),
       send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
       trustedAuthors,
+      log: opts.log,
+    }),
+    jira: new JiraService({
+      db: opts.db,
+      store: opts.store,
+      secrets: opts.secrets,
+      projects,
+      callbackUrl: () => `${opts.jira?.serverUrl?.() ?? "http://127.0.0.1"}/api/jira/callback`,
+      url: opts.jira?.url,
+      mcp: opts.jira?.mcp,
+      auth: opts.jira?.auth,
+      intervalMs: opts.jira?.intervalMs,
       log: opts.log,
     }),
     prGates: new PrGatesService({

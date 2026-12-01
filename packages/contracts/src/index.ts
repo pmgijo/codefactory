@@ -58,6 +58,7 @@ export * from "./hook-output";
 export * from "./images-api";
 export * from "./input";
 export * from "./items";
+export * from "./jira";
 export * from "./mcp-status";
 export * from "./model-tiers";
 export * from "./orchestration";

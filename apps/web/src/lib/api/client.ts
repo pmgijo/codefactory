@@ -79,6 +79,7 @@ import type {
   VoiceApi,
 } from "./feature-apis";
 import type { GroundTruthApi } from "./ground-truth-api";
+import type { JiraApi } from "./jira-api";
 import type { QueueApi } from "./queue-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
@@ -270,6 +271,8 @@ export interface CodeFactoryClient {
   readonly context: ContextApi;
   /** What CodeFactory read about the codebase, its proposed gates and the survey (§12.8). */
   readonly groundTruth: GroundTruthApi;
+  /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
+  readonly jira: JiraApi;
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;
