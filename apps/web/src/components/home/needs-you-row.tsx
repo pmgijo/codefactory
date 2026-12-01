@@ -66,7 +66,10 @@ export function NeedsYouRow({ item }: { item: InboxItem }) {
           variant={item.kind === "approval" ? "default" : "outline"}
           className={cn(
             "w-20 shrink-0 justify-center",
-            item.kind !== "approval" && "border-border bg-card shadow-none dark:bg-card",
+            // In dark the card's edge is too faint to hold a button on the card itself, so it
+            // gets a fill a step lighter than the card and the input's edge.
+            item.kind !== "approval" &&
+              "border-border bg-card shadow-none dark:border-input dark:bg-muted dark:hover:bg-accent",
           )}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
