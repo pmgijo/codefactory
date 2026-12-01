@@ -1,6 +1,6 @@
 # Jira as a project's issue source
 
-> Status: **in progress**, 2026-12-01. Proposed the same day; the owner's decisions are in §11, and slice 1 (§12) is built. It touches Principle 3 and the GitHub-only issue flow that `docs/DESIGN.md` describes.
+> Status: **in progress**, 2026-12-01. Proposed the same day; the owner's decisions are in §11, and slices 1 to 3 (§12) are built. It touches Principle 3 and the GitHub-only issue flow that `docs/DESIGN.md` describes.
 
 ## 1. Why
 
@@ -120,8 +120,8 @@ Still open: trust (accounts, a group or a project role), one source or both, and
 Phase 1 changes the issue reference in about 74 files, too much for one change, so it is built in slices, the list first because it is what a person starts from:
 
 1. **Sign-in and the task list** (built). Settings → Jira on a project: sign in to Atlassian (one sign-in for every project) and link a space (site, project key, optional JQL, `Project.jira`). The server reads each linked project's open tasks every 3 minutes and on **Refresh** (`searchJiraIssuesUsingJql`, after `getAccessibleAtlassianResources` gives the site's cloud id), into `jira_tasks` through `jira.tasks.synced`. The project's **Jira** tab lists them; **Start session** opens New session with the task's key, summary and link written in and the work key `jira:<KEY>`. Read-only: nothing is written to Jira. The browser comes back to `/api/jira/callback`, which takes no install token (the token's cookie is SameSite=Strict, so a return from Atlassian carries none) and finishes only the sign-in the server started, by its one-time `state`. Tool arguments are fitted to each tool's input schema as the server lists it, and answers are read from Jira's REST shapes wherever they sit, because Atlassian documents the tools' names but not their parameters or results.
-2. **A source-tagged `IssueRef`** replacing `GitHubIssueRef`, so a session and a factory item carry their Jira task.
-3. **Factory intake and issue triage** reading the project's source (the `codefactory` label).
-4. **Write-back** (§6).
+2. **Work carries its Jira task** (built, 2026-12-01). Not the source-tagged `IssueRef` of §7: the factory already handles items without a GitHub issue everywhere (`item.issue` is checked before each GitHub call), so work on a Jira task keeps `issue` null and carries the task in its work key, `jira:<KEY>` (`jiraKeyOf`, `jiraWorkKey`). No stored ref changes and nothing GitHub does changes. The session header, the sidebar and a factory item's sheet and page show the task (`PAY-142`), opening it on the project's linked site.
+3. **Factory intake from Jira** (built, 2026-12-01; `intake-jira.ts`). Each tick, a linked project's synced tasks labelled `codefactory` (any case) that aren't done become items: source `jira`, work key `jira:<KEY>`, title `KEY: summary`, the task's description as the summary (now synced, as plain text from Jira's rich text, cut to 4,000 characters; untrusted input, quoted like an issue body), the reporter as author. They are **admitted**, not trusted: they run through the pipeline but a person merges the result, until trust is decided. "Identify type" reads the task's labels and its type (Bug → bug; Story, Feature, Improvement, Epic → feature; Documentation → docs) before asking the model, and no GitHub issue is made for the item. A task that leaves the list later doesn't stop its item yet.
+4. **Issue triage from Jira**, then **write-back** (§6): the item's PR title and branch carrying the key, status transitions and the PR link as a comment.
 
 Not yet verified against a live Atlassian site: whether its OAuth accepts the `http://127.0.0.1:<port>` return address, and the exact shape of its search answer. Both are covered by tests against a scripted server only.
