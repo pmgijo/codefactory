@@ -1,5 +1,6 @@
 import type { ConflictRecord, InboxItem, Session } from "@codefactory/contracts";
 import { ago, gh, makeSession } from "./helpers";
+import { railDemoSessions } from "./rail-demo";
 
 const sf = gh("hearth-co/storefront");
 const bl = gh("hearth-co/billing-api");
@@ -211,10 +212,17 @@ export const sessions: Session[] = [
     worktreePath: wt("notes-cli", "export-md"),
     branch: "codefactory/export-markdown",
     baseBranch: "main",
+    // Its Checks are switched off: the rail offers to turn them back on.
+    checks: {
+      commands: [{ command: "npm test", name: "Tests" }],
+      untilPass: false,
+      maxRounds: 3,
+    },
     createdAt: ago(60 * 26),
     updatedAt: ago(60 * 25),
     endedAt: ago(60 * 25),
   }),
+  ...railDemoSessions,
 ];
 
 function inbox(i: Partial<InboxItem> & Pick<InboxItem, "id" | "kind" | "title">): InboxItem {

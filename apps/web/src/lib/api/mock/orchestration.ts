@@ -13,9 +13,13 @@ import { ApiRequestError } from "../http";
 import { checks, mockIssues, mockPrs, searchPrChecksLater } from "./fixtures/github";
 import { mockPrDiff } from "./fixtures/github-pr-diffs";
 import { makeSession } from "./fixtures/helpers";
+import { railDemoPrs } from "./fixtures/rail-demo";
 import { uid } from "./live";
 import { mockPrGates } from "./pr-gates";
 import type { MockWorld } from "./world";
+
+/** The fixtures' pull requests, with the rail's demo ones. */
+const allPrs = [...mockPrs, ...railDemoPrs];
 
 const delay = <T>(value: T, ms = 120): Promise<T> =>
   new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
@@ -120,14 +124,14 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
       ? { ...p, checks: checks(searchPrChecksLater) }
       : p;
   const prsFor = (projectId: string): GithubPr[] =>
-    mockPrs
+    allPrs
       .filter((p) => p.projectId === projectId)
       .map(live)
       .map(
         ({ body: _b, additions: _a, deletions: _d, changedFiles: _c, files: _f, ...rest }) => rest,
       );
   const prById = (id: string) => {
-    const found = mockPrs.find((p) => p.id === id);
+    const found = allPrs.find((p) => p.id === id);
     if (!found) throw new Error(`No PR ${id}`);
     return live(found);
   };
@@ -243,7 +247,7 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
       allowFinding: async (id) => delay(mockPrGates(id), 80),
       async session(sessionId) {
         const session = world.snapshot.sessions.find((s) => s.id === sessionId);
-        const pr = mockPrs.find((p) => p.sessionId === sessionId);
+        const pr = allPrs.find((p) => p.sessionId === sessionId);
         return delay({
           connection,
           issue: session?.issue ?? null,
