@@ -1,4 +1,9 @@
-import { MECHANICAL_LABEL, type Project, type Session } from "@codefactory/contracts";
+import {
+  clarifyApplies,
+  MECHANICAL_LABEL,
+  type Project,
+  type Session,
+} from "@codefactory/contracts";
 import { CODEFACTORY_HOME_RULE, rolePrompt } from "../services/orchestration/prompts";
 
 /** Name of CodeFactory's MCP server inside agent sessions (tools appear as `codefactory` tools). */
@@ -101,9 +106,10 @@ function starterLine(session: PromptSession): string | null {
  * the factory modes the factory runs its own interview instead.
  */
 function clarifyLine(session: PromptSession, project: PromptProject): string | null {
-  const mode = project?.autonomyMode;
-  if (!session.issue || project?.kind !== "github") return null;
-  if (mode !== "assisted" && mode !== "manual") return null;
+  // The session rail shows Clarify for the same sessions (`clarifyApplies`).
+  const autonomyMode = project?.autonomyMode;
+  if (!project || !autonomyMode || !session.issue) return null;
+  if (!clarifyApplies(session, { kind: project.kind, autonomyMode })) return null;
   return `- This session starts from issue #${session.issue.number}. If it asks for a new or changed feature (not a bug fix or a docs change) and the issue isn't labelled \`${MECHANICAL_LABEL}\`, clarify before you build: what it must not do or change, edge cases (empty input, limits, repeated use), what a person sees when it fails, what they open or type to use it, what existing behaviour must keep working, and how each criterion will be shown to hold. Settle what the issue, the code, the vision or the context library answers; ask the user the rest in one \`ask_user\` question, each point with your suggested answer and where it comes from. Then build on their answers, and list anything you still assumed in the pull request under \`## Assumptions\`.`;
 }
 

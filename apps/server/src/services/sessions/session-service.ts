@@ -8,6 +8,7 @@ import type {
   HandoffSessionRequest,
   HandoffSessionResponse,
   JsonValue,
+  Project,
   ProviderInfo,
   QueuedMessage,
   QueueSender,
@@ -204,7 +205,18 @@ export class SessionService {
       startMeta: this.deps.repo.publicStartMeta(found.startMeta),
       queuedMessages: this.deps.outbox.count(id),
       review: reviewHold(this.deps.repo, found.session),
+      clarify: this.deps.repo.clarify(found.session, this.projectOf(found.session)),
     };
+  }
+
+  /** The session's project, or null for one without (or whose project is gone). */
+  private projectOf(session: Session): Project | null {
+    if (!session.projectId) return null;
+    try {
+      return this.deps.projects.get(session.projectId);
+    } catch {
+      return null;
+    }
   }
 
   async start(req: StartSessionRequest): Promise<StartSessionResponse> {

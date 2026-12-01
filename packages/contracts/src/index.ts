@@ -79,6 +79,7 @@ export * from "./runner/workspace-fs";
 export * from "./runners";
 export * from "./search";
 export * from "./search-text";
+export * from "./session-clarify";
 export * from "./session-files";
 export * from "./session-review";
 export * from "./settings";

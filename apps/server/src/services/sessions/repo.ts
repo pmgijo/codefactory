@@ -38,6 +38,7 @@ import { turnsOldestFirst } from "../../db/turn-order";
 import type { EventStore } from "../../events/store";
 import { notFound } from "../errors";
 import type { RoleFallback } from "../orchestration/role-fallback";
+import { sessionClarify } from "./clarify";
 import { ACTIVE_RUN_STATUSES, ACTIVE_SESSION_STATUSES } from "./conflicts";
 import type { ForkStart } from "./fork";
 import { type RecordedTurnTier, readTurnTiers } from "./turn-tiers";
@@ -554,6 +555,14 @@ export class SessionRepo {
   }
 
   /** Follow-ups of the latest root-thread turn that produced some (§7.5). */
+  /** The session's Clarify record, where Clarify applies to it (`sessionClarify`). */
+  clarify(
+    session: Session,
+    project: Parameters<typeof sessionClarify>[2],
+  ): ReturnType<typeof sessionClarify> {
+    return sessionClarify(this.db, session, project);
+  }
+
   latestFollowups(session: Session): ItemOf<"followups"> | null {
     if (!session.rootThreadId) return null;
     const row = this.db

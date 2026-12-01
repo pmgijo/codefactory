@@ -50,14 +50,16 @@ describe("a session's own flow (§16.4)", () => {
   const states = (patch: Partial<GateTrailInput>) =>
     gateTrail(session(patch)).map((s) => `${s.step}:${s.state}`);
 
-  it("is Implement, Gates, Review and Merge, with the session as its agent and no Intake", () => {
+  it("is Clarify, Implement, Gates, Review and Merge, with the session as its agent and no Intake", () => {
     expect(flowSteps("session").map((s) => s.id)).toEqual([
+      "clarify",
       "implement",
       "gates",
       "review",
       "merge",
     ]);
     expect(flowSteps("session").map((s) => s.worker)).toEqual([
+      "agent",
       "agent",
       "nobody",
       "reviewer",
