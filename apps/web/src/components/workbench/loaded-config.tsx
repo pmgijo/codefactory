@@ -1,7 +1,7 @@
 import type { AgentConfigFile, AgentSkill, Session } from "@codefactory/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Bot, FileText, Plug, Sparkles, Webhook } from "lucide-react";
+import { Bot, FileText, Package, Plug, Sparkles, Webhook } from "lucide-react";
 import type { ReactNode } from "react";
 import { skillStateLabel, skillStateTitle } from "@/components/agents/skill-state";
 import { useClient } from "@/lib/api";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/mcp-status";
 import { useSnapshotData } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { basisLine, pluginRow, providerFilesOf, reportedRow, WORKTREE_NOTE } from "./loaded-extra";
 import { hookNotices, hookRows, type LoadedRow } from "./loaded-hooks";
 
 const fileRow = (f: AgentConfigFile): LoadedRow => ({
@@ -88,21 +89,34 @@ export function LoadedConfig({ session }: { session: Session }) {
         <p className="text-2xs text-status-failed">{(loaded.error as Error).message}</p>
       )}
       {d && (
-        <p className="truncate font-mono text-3xs text-muted-foreground" title={d.cwd}>
-          {d.provider} · from {d.cwd}
-        </p>
+        <>
+          <p className="truncate font-mono text-3xs text-muted-foreground" title={d.cwd}>
+            {d.provider} · from {d.cwd}
+          </p>
+          <p
+            className="text-3xs text-muted-foreground"
+            data-testid="loaded-basis"
+            title={WORKTREE_NOTE}
+          >
+            {basisLine(d)}
+          </p>
+        </>
       )}
       <LoadedList
         icon={<FileText />}
         title="Memory"
         loading={loaded.isLoading}
-        rows={(d?.memory ?? []).map(fileRow)}
+        rows={[...(d?.memory ?? []).map(fileRow), ...providerFilesOf(d, ["memory", "rule"])]}
       />
       <LoadedList
         icon={<Sparkles />}
         title="Skills"
         loading={loaded.isLoading}
-        rows={(d?.skills ?? []).map(skillRow)}
+        rows={[
+          ...(d?.skills ?? []).map(skillRow),
+          ...providerFilesOf(d, ["skill"]),
+          ...(d?.reportedOnly.skills ?? []).map(reportedRow),
+        ]}
         testId="loaded-skills"
         action={
           <Link
@@ -118,8 +132,21 @@ export function LoadedConfig({ session }: { session: Session }) {
         icon={<Bot />}
         title="Subagents"
         loading={loaded.isLoading}
-        rows={(d?.subagents ?? []).map(fileRow)}
+        rows={[
+          ...(d?.subagents ?? []).map(fileRow),
+          ...providerFilesOf(d, ["subagent"]),
+          ...(d?.reportedOnly.subagents ?? []).map(reportedRow),
+        ]}
       />
+      {d && d.plugins.length > 0 && (
+        <LoadedList
+          icon={<Package />}
+          title="Plugins"
+          loading={false}
+          rows={d.plugins.map(pluginRow)}
+          testId="loaded-plugins"
+        />
+      )}
       <LoadedList
         icon={<Plug />}
         title="MCP servers"
