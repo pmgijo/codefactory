@@ -27,7 +27,8 @@ const STATUSES: Session["status"][] = ["running", "idle", "waiting", "idle", "fa
 /**
  * The `?mock-projects=N` flag (dev only): the mock world with exactly N projects, so long and
  * short project lists can be checked. Below the three fixtures it keeps the first N; above,
- * it adds made-up projects, every third one with many sessions and one of them pinned.
+ * it adds made-up projects, every third one with many sessions and one of them pinned. Zero is
+ * a fresh install: no projects, no sessions (Chief's included) and an empty inbox.
  */
 export function mockProjectCount(): number | null {
   if (typeof window === "undefined") return null;
