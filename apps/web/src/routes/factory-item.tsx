@@ -170,6 +170,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
               item={item}
               rail={data.rail}
               projectId={projectId}
+              headline
               className="rounded-xl border border-border bg-card px-2 py-2"
             />
           </div>

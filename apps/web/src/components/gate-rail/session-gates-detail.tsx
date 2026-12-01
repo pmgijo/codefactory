@@ -6,6 +6,7 @@ import {
   type Session,
 } from "@codefactory/contracts";
 import { gateOutcome } from "@/components/factory/gates-standing";
+import { headResults } from "@/lib/rail-steps";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,22 +15,35 @@ import { cn } from "@/lib/utils";
  * before there is a pull request. Findings are allowed in the pull request panel.
  */
 
+/** One gate's result: its name, how it ended, its command and the end of its output. */
+export function GateResultView({ result: r }: { result: GateResult }) {
+  return (
+    <div data-testid="gate-result" data-status={r.status}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate font-medium">{r.name ?? r.command}</span>
+        <span className={cn("shrink-0", gateFails(r) ? "text-status-failed" : "text-status-done")}>
+          {gateOutcome(r)}
+        </span>
+      </div>
+      <code className="block truncate font-mono text-3xs text-muted-foreground">{r.command}</code>
+      {gateFails(r) && r.outputTail && (
+        <pre
+          className="mt-1.5 max-h-48 overflow-auto rounded-md bg-muted/60 p-2 font-mono text-3xs whitespace-pre-wrap scroll-thin"
+          data-testid="gate-result-output"
+        >
+          {r.outputTail}
+        </pre>
+      )}
+    </div>
+  );
+}
+
 function Results({ results }: { results: GateResult[] }) {
   return (
     <ul className="space-y-2">
       {results.map((r) => (
-        <li key={`${r.source}:${r.command}`} data-testid="gate-result" data-status={r.status}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate font-medium">{r.name ?? r.command}</span>
-            <span
-              className={cn("shrink-0", gateFails(r) ? "text-status-failed" : "text-status-done")}
-            >
-              {gateOutcome(r)}
-            </span>
-          </div>
-          <code className="block truncate font-mono text-3xs text-muted-foreground">
-            {r.command}
-          </code>
+        <li key={`${r.source}:${r.command}`}>
+          <GateResultView result={r} />
         </li>
       ))}
     </ul>
@@ -63,7 +77,7 @@ export function SessionGatesDetail({
 }) {
   const record = gates?.record ?? null;
   const head = record?.diffRules?.head ?? gates?.standing.head ?? null;
-  const results = (record?.gates ?? []).filter((r) => r.head === head && r.source === "pr");
+  const results = headResults(gates);
   const findings = record?.diffRules?.head === head ? (record?.diffRules?.findings ?? []) : [];
   const allowed = new Set((record?.allowances ?? []).map((a) => a.key));
   const last = session.checks?.lastRun;

@@ -1,7 +1,9 @@
 import type { GateTrailStep, PipelineStep } from "@codefactory/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useNow } from "@/components/factory-view/hooks";
+import { foldsAway } from "@/lib/rail-steps";
 import { cn } from "@/lib/utils";
+import { FoldedStep } from "./folded-step";
 import { GateNode } from "./gate-node";
 import { StepText } from "./gate-step";
 import type { RailWorker } from "./workers";
@@ -12,10 +14,14 @@ import type { RailWorker } from "./workers";
  * note beside it; the line between nodes is solid up to where the work has reached and dashed
  * after. It draws what `gateTrail` returns and knows nothing about where the work comes from, so
  * any view that has a trail can show it. A node whose caller has something to show
- * (`gateDetail`) is a button that opens it.
+ * (`gateDetail`) is a button that opens it. In a column a caller can add a card under each step
+ * (`card`) and fold the finished steps to one line each (`fold`).
  */
 
-/** The line between a step and the next: solid once the work has reached the next step. */
+/**
+ * The line between a step and the next: dashed, and filled solid once the work has reached the
+ * next step. The fill grows along the line when that happens.
+ */
 function Connector({ reached, vertical }: { reached: boolean; vertical: boolean }) {
   return (
     <span
@@ -23,10 +29,18 @@ function Connector({ reached, vertical }: { reached: boolean; vertical: boolean 
       data-testid="gate-rail-line"
       data-reached={reached}
       className={cn(
-        vertical ? "my-0.5 min-h-2 w-0 flex-1 border-l" : "mx-1 h-0 min-w-3 flex-1 border-t",
-        reached ? "border-muted-foreground/50" : "border-dashed border-border",
+        "relative flex-1 border-dashed border-border",
+        vertical ? "my-0.5 min-h-2 w-0 border-l" : "mx-1 h-0 min-w-3 border-t",
       )}
-    />
+    >
+      <span
+        className={cn(
+          "absolute bg-muted-foreground/55 motion-safe:transition-[width,height] motion-safe:duration-700 motion-safe:ease-out",
+          vertical ? "top-0 -left-px w-px" : "-top-px left-0 h-px",
+          vertical ? (reached ? "h-full" : "h-0") : reached ? "w-full" : "w-0",
+        )}
+      />
+    </span>
   );
 }
 
@@ -37,6 +51,8 @@ export function GateRail({
   layout = "row",
   className,
   gateDetail,
+  card,
+  fold,
 }: {
   /** The work's steps with their gate states (`gateTrail`). */
   trail: readonly GateTrailStep[];
@@ -52,10 +68,27 @@ export function GateRail({
    * Null for a gate with nothing behind it.
    */
   gateDetail?: (step: GateTrailStep) => ReactNode;
+  /** In a column: what a step holds, as a card under its text (nothing for a step without one). */
+  card?: (step: GateTrailStep) => ReactNode;
+  /**
+   * In a column: fold the passed and skipped steps before the current one (`foldsAway`) to one
+   * line each, with this summary beside the name; each opens on its own, or all with "Show all".
+   */
+  fold?: (step: GateTrailStep) => string | null;
 }) {
   const now = useNow();
   const vertical = layout === "column";
-  return (
+  const [showAll, setShowAll] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<PipelineStep>>(new Set());
+  const folding = vertical && fold !== undefined;
+  const folded = (i: number) => {
+    const step = trail[i];
+    return (
+      folding && !showAll && step !== undefined && !opened.has(step.step) && foldsAway(trail, i)
+    );
+  };
+  const anyFolds = folding && trail.some((_, i) => foldsAway(trail, i));
+  const list = (
     <ol
       aria-label="Steps and gates"
       data-testid="gate-rail"
@@ -83,15 +116,26 @@ export function GateRail({
         const line = next ? (
           <Connector reached={next.state !== "locked"} vertical={vertical} />
         ) : null;
-        const text = (
-          <StepText
+        const text = folded(i) ? (
+          <FoldedStep
             step={step}
             name={name}
-            worker={step.sessionId ? workers.get(step.sessionId) : undefined}
-            now={now}
-            clampNote={!vertical}
-            className={vertical ? cn("mt-px flex-1", next && "mb-2.5") : "mt-0.5"}
+            summary={fold?.(step) ?? null}
+            onOpen={() => setOpened((o) => new Set(o).add(step.step))}
+            className={cn(next && "mb-1.5")}
           />
+        ) : (
+          <div className={cn("min-w-0", vertical && cn("mt-px flex-1", next && "mb-2.5"))}>
+            <StepText
+              step={step}
+              name={name}
+              worker={step.sessionId ? workers.get(step.sessionId) : undefined}
+              now={now}
+              clampNote={!vertical}
+              className={vertical ? undefined : "mt-0.5"}
+            />
+            {vertical && card?.(step)}
+          </div>
         );
         return (
           <li
@@ -123,5 +167,25 @@ export function GateRail({
         );
       })}
     </ol>
+  );
+  if (!anyFolds) return list;
+  return (
+    <div className="space-y-1">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          aria-pressed={showAll}
+          onClick={() => {
+            setShowAll((v) => !v);
+            setOpened(new Set());
+          }}
+          className="rounded text-2xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="gate-rail-show-all"
+        >
+          {showAll ? "Fold finished steps" : "Show all"}
+        </button>
+      </div>
+      {list}
+    </div>
   );
 }

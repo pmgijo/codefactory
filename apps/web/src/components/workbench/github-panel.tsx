@@ -166,7 +166,8 @@ export function GitHubPanel({ sessionId }: { sessionId: string }) {
   }
   return (
     <div className="h-full space-y-6 overflow-y-auto p-4 scroll-thin">
-      {data.pr && session && <RailSection session={session} />}
+      {/* Before its pull request too: a session from an issue clarifies it first. */}
+      {session && <RailSection session={session} />}
       {data.pr && (
         <Section title="Pull request">
           <PrDetailsView prId={githubPrId(data.pr.projectId, data.pr.number)} showSession={false} />
