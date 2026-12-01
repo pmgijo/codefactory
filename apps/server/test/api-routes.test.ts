@@ -42,7 +42,7 @@ beforeEach(async () => {
   mkdirSync(join(home, "user", ".copilot"));
   writeFileSync(
     join(home, "user", ".copilot", "config.json"),
-    JSON.stringify({ last_logged_in_user: { login: "ada" } }),
+    JSON.stringify({ lastLoggedInUser: { login: "ada" } }),
   );
   server = await startServer({
     port: 0,
