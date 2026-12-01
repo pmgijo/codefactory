@@ -86,6 +86,8 @@ export function ProjectJira({ project }: { project: Project }) {
   const start = (task: JiraTask) => {
     useComposerStore.getState().setText(newSessionDraftKey(project.id), taskPrompt(task));
     useNewSessionStore.getState().setWorkKey(project.id, `jira:${task.key}`);
+    // A Jira task replaces a GitHub issue an earlier start linked the draft to.
+    useNewSessionStore.getState().setIssue(project.id, null);
     void navigate({ to: "/projects/$projectId/new", params: { projectId: project.id } });
   };
 
