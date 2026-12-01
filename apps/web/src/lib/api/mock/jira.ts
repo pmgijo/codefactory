@@ -76,6 +76,20 @@ const DEMO: Array<
   },
 ];
 
+/** What the demo tasks say, as Jira's rich text reads in plain text. */
+const DESCRIPTIONS: Record<number, string> = {
+  142: [
+    "When a payment provider's webhook delivery fails (timeout or 5xx from us), we drop it. Refunds and disputes then never reach the ledger.",
+    "",
+    "Acceptance criteria:",
+    "- Failed deliveries are retried with exponential backoff (1m, 4m, 10m, 20m, 30m)",
+    "- After the last attempt the payload is kept for manual replay",
+    "- Retries are idempotent: a delivery processed twice changes nothing",
+  ].join("\n"),
+  139: "A refund can be created for more than the original charge when the request is split across two calls. Reproduce: refund 60 then 50 on a 100 charge; both succeed.",
+  131: "Finance needs a CSV export of invoices for a date range, with one row per line item.",
+};
+
 export function mockJiraApi(world: MockWorld): JiraApi {
   let connected = false;
   const synced = new Map<string, string>();
@@ -93,7 +107,7 @@ export function mockJiraApi(world: MockWorld): JiraApi {
       link,
       tasks: DEMO.map(({ n, ...t }) => ({
         ...t,
-        description: null,
+        description: DESCRIPTIONS[n] ?? null,
         // "You" is the signed-in account in the mock.
         assigneeId: t.assignee === "You" ? ME : t.assignee ? `mock-${t.assignee}` : null,
         projectId,
