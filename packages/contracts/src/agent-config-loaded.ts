@@ -6,8 +6,8 @@ import { Id } from "./common";
 
 /**
  * What's loaded (§12.4): for one session, the memory files, skills, subagents, MCP servers and
- * hooks its provider takes from its working directory. Computed from each provider's discovery
- * rules (not reported by the provider).
+ * hooks its provider takes from its working directory. Built from what the agent reports it
+ * loaded where it reports that, matched with each provider's discovery rules (`basis`).
  */
 
 /**
@@ -30,6 +30,21 @@ export const LoadedHooks = z.object({
 export type LoadedHooks = z.infer<typeof LoadedHooks>;
 
 /**
+ * A file a provider loads that CodeFactory lists but doesn't edit: instructions, rules, skills
+ * or agents of a provider outside `AgentConfigProvider` (§12.4).
+ */
+export const LoadedProviderFile = z.object({
+  kind: z.enum(["memory", "rule", "skill", "subagent"]),
+  scope: z.enum(["user", "project"]),
+  /** The file name, or the skill or agent name. */
+  name: z.string(),
+  /** Shown relative to the working folder (project files) or `~` (user files). */
+  displayPath: z.string(),
+  absolutePath: z.string(),
+});
+export type LoadedProviderFile = z.infer<typeof LoadedProviderFile>;
+
+/**
  * `GET /api/sessions/:id/agent-config/loaded`: what the session's provider loads into its
  * context from its working directory, in load order.
  */
@@ -46,5 +61,39 @@ export const LoadedAgentConfig = z.object({
   mcpServers: z.array(McpServerEntry),
   /** Hooks from the provider's settings files; null when its native config has no hooks. */
   hooks: LoadedHooks.nullable(),
+  /**
+   * How this list was made. `reported`: the agent said what it loaded when the session started
+   * (`ReportedLoaded`), and no files matched. `reported_and_files`: that report, matched with the
+   * files found on disk. `files`: only files found by the provider's discovery rules, because the
+   * agent reports nothing (or hasn't yet). Absent on older servers, which only read files.
+   */
+  basis: z.enum(["reported", "reported_and_files", "files"]).default("files"),
+  /** The plugins the agent reported loading (Claude Code's `system/init` `plugins`). */
+  plugins: z.array(z.object({ name: z.string(), path: z.string() })).default([]),
+  /**
+   * Skills and subagents the agent reported loading that have no file in the folders read here:
+   * they come from a plugin, an organisation's synced set, or are built into the agent.
+   */
+  reportedOnly: z
+    .object({ skills: z.array(z.string()), subagents: z.array(z.string()) })
+    .default({ skills: [], subagents: [] }),
+  /**
+   * Instruction, skill and agent files of providers whose native config CodeFactory doesn't edit
+   * (GitHub Copilot, Cline, Cursor, Gemini CLI, OpenCode), found by their documented locations.
+   * Read-only; empty for Claude Code and Codex, whose files are in `memory`, `skills` and
+   * `subagents`.
+   */
+  providerFiles: z.array(LoadedProviderFile).default([]),
 });
 export type LoadedAgentConfig = z.infer<typeof LoadedAgentConfig>;
+
+/**
+ * What an agent reported loading when its session started (Claude Code's `system/init`): skill
+ * and subagent names, plugin ones included, and its plugins. Carried on `session.updated`.
+ */
+export const ReportedLoaded = z.object({
+  skills: z.array(z.string()),
+  subagents: z.array(z.string()),
+  plugins: z.array(z.object({ name: z.string(), path: z.string() })),
+});
+export type ReportedLoaded = z.infer<typeof ReportedLoaded>;
