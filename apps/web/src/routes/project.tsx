@@ -9,6 +9,7 @@ import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { ProjectSettings } from "@/components/project/project-settings";
 import { ProjectTiersSettings } from "@/components/project/project-tiers";
+import { RemoveProject } from "@/components/project/remove-project";
 import { SessionsTab } from "@/components/project/sessions-tab";
 import { useProjectStatus } from "@/lib/orchestration";
 import { useSnapshot } from "@/lib/queries";
@@ -61,6 +62,7 @@ export function ProjectPage({
               <ProjectTiersSettings project={project} />
               <ProjectExecution project={project} />
               <ProjectJiraSettings project={project} />
+              <RemoveProject project={project} />
             </div>
           ) : open === "sessions" ? (
             <SessionsTab
