@@ -17,6 +17,7 @@ import {
   resetGithubProjection,
 } from "../services/github/projection";
 import { applyGroundTruthProjection } from "../services/ground-truth/store";
+import { applyJiraProjection } from "../services/jira/store";
 import { applyOrchestrationProjection } from "../services/orchestration/projection";
 import { applyPrGatesProjection } from "../services/pr-gates/store";
 import { indexUnfinishedItems } from "../services/search/index-writer";
@@ -143,6 +144,9 @@ export function applyProjection(tx: Tx, e: EventEnvelope): NewEvent[] {
       return [];
     case "ground_truth.updated":
       applyGroundTruthProjection(tx, e);
+      return [];
+    case "jira.tasks.synced":
+      applyJiraProjection(tx, e);
       return [];
     case "runner.registered":
     case "runner.deleted":
