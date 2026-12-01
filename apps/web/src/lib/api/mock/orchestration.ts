@@ -3,9 +3,11 @@ import {
   type GithubConnection,
   type GithubPr,
   type GithubPrDetails,
+  type GithubReview,
   type ProjectStatus,
   type Session,
   type StartSessionResponse,
+  SubmitPrReviewRequest,
   type WorkSummary,
 } from "@codefactory/contracts";
 import type { CodeFactoryClient } from "../client";
@@ -16,6 +18,7 @@ import { makeSession } from "./fixtures/helpers";
 import { railDemoPrs } from "./fixtures/rail-demo";
 import { uid } from "./live";
 import { mockPrGates } from "./pr-gates";
+import { MOCK_LOGIN, mockViewer } from "./pr-viewer";
 import type { MockWorld } from "./world";
 
 /** The fixtures' pull requests, with the rail's demo ones. */
@@ -135,6 +138,13 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
     if (!found) throw new Error(`No PR ${id}`);
     return live(found);
   };
+  // Reviews a person sent from the mock's pull request view, newest last.
+  const sentReviews = new Map<string, GithubReview[]>();
+  const withViewer = (p: GithubPrDetails): GithubPrDetails => ({
+    ...p,
+    reviews: [...p.reviews, ...(sentReviews.get(p.id) ?? [])],
+    viewer: mockViewer(p),
+  });
 
   return {
     async updateSession(id, patch) {
@@ -228,7 +238,7 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
           intervalMs: 60_000,
           nextSyncAt: null,
         }),
-      pr: (id) => delay(prById(id)),
+      pr: (id) => delay(withViewer(prById(id))),
       prDiff: (id) => delay(mockPrDiff(prById(id)), 300),
       // PR 58's gates are red in the mock: a merge is refused until a person gives a reason.
       merge: async (id, req) => {
@@ -240,6 +250,25 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
           );
         }
         return delay({ merged: true, sha: "9f8e7d6" });
+      },
+      async review(id, req) {
+        const parsed = SubmitPrReviewRequest.parse(req);
+        const review: GithubReview = {
+          id: uid("r"),
+          author: MOCK_LOGIN,
+          authorAssociation: "owner",
+          state:
+            parsed.event === "approve"
+              ? "approved"
+              : parsed.event === "request_changes"
+                ? "changes_requested"
+                : "commented",
+          body: parsed.body,
+          submittedAt: now(),
+          url: null,
+        };
+        sentReviews.set(id, [...(sentReviews.get(id) ?? []), review]);
+        return delay({ review });
       },
       // The mock's pull requests have no gate runs of their own: PR 58 is the red one the merge
       // refuses, PR 57 is still running its gates, and any other has passed.
