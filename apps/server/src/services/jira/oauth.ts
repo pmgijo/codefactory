@@ -6,6 +6,7 @@ import type {
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { SecretStore } from "../secrets";
+import { readJiraSecret, writeJiraSecret } from "./secret";
 
 /**
  * The sign-in to Atlassian's MCP server (`docs/jira-issue-source.md` §4): OAuth 2.1 in the
@@ -16,7 +17,7 @@ import type { SecretStore } from "../secrets";
  */
 
 /** The keychain entry that holds the client and tokens, as JSON. */
-export const JIRA_SECRET = "jira.oauth" as const;
+export { JIRA_SECRET } from "./secret";
 
 /** How long a sign-in may wait for the browser to come back. */
 const PENDING_MS = 10 * 60_000;
@@ -122,7 +123,7 @@ export class JiraOAuth implements OAuthClientProvider {
 
   private async load(): Promise<Saved> {
     if (!this.loaded) {
-      const raw = await this.secrets.get(JIRA_SECRET);
+      const raw = await readJiraSecret(this.secrets);
       try {
         this.saved = raw ? (JSON.parse(raw) as Saved) : {};
       } catch {
@@ -135,9 +136,17 @@ export class JiraOAuth implements OAuthClientProvider {
 
   private async save(change: (s: Saved) => Saved): Promise<void> {
     const next = change(await this.load());
-    this.saved = next;
-    if (!next.client && !next.tokens) await this.secrets.delete(JIRA_SECRET).catch(() => undefined);
-    else await this.secrets.set(JIRA_SECRET, JSON.stringify(next));
+    try {
+      await writeJiraSecret(
+        this.secrets,
+        !next.client && !next.tokens ? null : JSON.stringify(next),
+      );
+      this.saved = next;
+    } catch (error) {
+      this.loaded = false;
+      this.saved = null;
+      throw error;
+    }
   }
 
   async clientInformation(): Promise<OAuthClientInformationMixed | undefined> {
