@@ -1,6 +1,7 @@
 import {
   JIRA_DESCRIPTION_MAX,
   JIRA_TASKS_MAX,
+  type JiraAccount,
   type JiraSiteAccess,
   type JiraStatusCategory,
   type JiraTask,
@@ -163,6 +164,9 @@ export function parseTask(projectId: string, site: string, issue: Json): JiraTas
     type: named(f.issuetype) ?? named(f.issueType),
     priority: named(f.priority),
     assignee: person(f.assignee),
+    assigneeId: isObject(f.assignee)
+      ? (str(f.assignee.accountId) ?? str(f.assignee.account_id))
+      : null,
     reporter: person(f.reporter),
     labels: labels.slice(0, 100),
     description: descriptionText(f.description),
@@ -204,4 +208,13 @@ export function argsFor(
     out[name] = Array.isArray(value) && wantsString ? value.join(",") : value;
   }
   return out;
+}
+
+/** The signed-in account `atlassianUserInfo` answers with, wherever its id sits. */
+export function parseAccount(payload: Json): JiraAccount | null {
+  const v = isObject(payload) && isObject(payload.user) ? payload.user : payload;
+  if (!isObject(v)) return null;
+  const accountId = str(v.account_id) ?? str(v.accountId) ?? str(v.id);
+  if (!accountId) return null;
+  return { accountId, name: str(v.name) ?? str(v.displayName) ?? str(v.email) ?? accountId };
 }
