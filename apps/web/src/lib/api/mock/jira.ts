@@ -9,8 +9,11 @@ import type { MockWorld } from "./world";
  */
 
 const SITE = { cloudId: "mock-cloud", url: "https://acme.atlassian.net", name: "Acme" };
+const ME = "mock-me";
 
-const DEMO: Array<Omit<JiraTask, "projectId" | "key" | "url" | "description"> & { n: number }> = [
+const DEMO: Array<
+  Omit<JiraTask, "projectId" | "key" | "url" | "description" | "assigneeId"> & { n: number }
+> = [
   {
     n: 142,
     summary: "Retry failed payment webhooks with backoff",
@@ -32,7 +35,7 @@ const DEMO: Array<Omit<JiraTask, "projectId" | "key" | "url" | "description"> & 
     priority: "Highest",
     assignee: "You",
     reporter: "Support",
-    labels: [],
+    labels: ["codefactory"],
     updatedAt: ago(45),
   },
   {
@@ -78,23 +81,28 @@ export function mockJiraApi(world: MockWorld): JiraApi {
   const synced = new Map<string, string>();
   const status = (): JiraConnection =>
     connected
-      ? { state: "connected", sites: [SITE], error: null }
-      : { state: "disconnected", sites: [], error: null };
+      ? { state: "connected", sites: [SITE], error: null, account: { accountId: ME, name: "You" } }
+      : { state: "disconnected", sites: [], error: null, account: null };
   const tasks = (projectId: string): JiraTasksResponse => {
     const link = world.snapshot.projects.find((p) => p.id === projectId)?.jira ?? null;
-    if (!link) return { link: null, tasks: [], syncedAt: null, error: null };
-    if (!connected) return { link, tasks: [], syncedAt: null, error: "Sign in to Atlassian first" };
+    if (!link) return { link: null, tasks: [], syncedAt: null, error: null, me: null };
+    if (!connected) {
+      return { link, tasks: [], syncedAt: null, error: "Sign in to Atlassian first", me: null };
+    }
     return {
       link,
       tasks: DEMO.map(({ n, ...t }) => ({
         ...t,
         description: null,
+        // "You" is the signed-in account in the mock.
+        assigneeId: t.assignee === "You" ? ME : t.assignee ? `mock-${t.assignee}` : null,
         projectId,
         key: `${link.projectKey}-${n}`,
         url: `https://${link.site}/browse/${link.projectKey}-${n}`,
       })),
       syncedAt: synced.get(projectId) ?? ago(2),
       error: null,
+      me: ME,
     };
   };
   return {

@@ -1,4 +1,9 @@
-import type { JiraStatusCategory, JiraTask, Project } from "@codefactory/contracts";
+import {
+  type JiraStatusCategory,
+  type JiraTask,
+  jiraTaskIsMine,
+  type Project,
+} from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ExternalLink, Play, RefreshCw, Search, SquareKanban } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -42,10 +47,22 @@ export function taskPrompt(task: JiraTask): string {
   ].join("\n");
 }
 
-function TaskRow({ task, onStart, now }: { task: JiraTask; onStart: () => void; now: number }) {
+function TaskRow({
+  task,
+  onStart,
+  now,
+  forCodeFactory,
+}: {
+  task: JiraTask;
+  onStart: () => void;
+  now: number;
+  /** Assigned to you and labelled: CodeFactory takes it on by itself. */
+  forCodeFactory: boolean;
+}) {
   return (
     <li
-      className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-accent/40"
+      // On a narrow screen the summary takes its own line and the rest wraps under it.
+      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 hover:bg-accent/40"
       data-testid="jira-task"
       data-key={task.key}
     >
@@ -58,7 +75,7 @@ function TaskRow({ task, onStart, now }: { task: JiraTask; onStart: () => void; 
         {task.key}
         <ExternalLink className="size-3 opacity-0 group-hover:opacity-100" />
       </button>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-56">
         <div className="truncate text-[13px]" title={task.summary}>
           {task.summary}
         </div>
@@ -67,6 +84,15 @@ function TaskRow({ task, onStart, now }: { task: JiraTask; onStart: () => void; 
           {task.priority && <span>· {task.priority}</span>}
           <span>· {task.assignee ?? "Unassigned"}</span>
           {task.labels.length > 0 && <span className="truncate">· {task.labels.join(", ")}</span>}
+          {forCodeFactory && (
+            <span
+              className="text-status-running"
+              title="Assigned to you and labelled codefactory: CodeFactory takes it on (the factory, or triage when it is on)"
+              data-testid="jira-task-for-codefactory"
+            >
+              · For CodeFactory
+            </span>
+          )}
         </div>
       </div>
       <span
@@ -99,16 +125,18 @@ export function ProjectJira({ project }: { project: Project }) {
   const navigate = useNavigate();
   const now = useNow();
   const [query, setQuery] = useState("");
+  const [mine, setMine] = useState(false);
+  const me = data?.me ?? null;
   const tasks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = data?.tasks ?? [];
+    const all = (data?.tasks ?? []).filter((t) => !mine || (me !== null && t.assigneeId === me));
     if (!q) return all;
     return all.filter((t) =>
       [t.key, t.summary, t.status, t.type, t.assignee, ...t.labels]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q)),
     );
-  }, [data?.tasks, query]);
+  }, [data?.tasks, query, mine, me]);
 
   if (!project.jira) {
     return (
@@ -146,7 +174,21 @@ export function ProjectJira({ project }: { project: Project }) {
             {project.jira.jql && <span className="font-mono"> · {project.jira.jql}</span>}
           </p>
         </div>
-        <div className="relative ml-auto w-full max-w-64">
+        <Button
+          size="sm"
+          variant={mine ? "secondary" : "ghost"}
+          className="ml-auto"
+          aria-pressed={mine}
+          disabled={me === null}
+          title={
+            me === null ? "Sign in to Atlassian to see your tasks" : "Only tasks assigned to you"
+          }
+          onClick={() => setMine((v) => !v)}
+          data-testid="jira-mine"
+        >
+          Mine
+        </Button>
+        <div className="relative w-full max-w-64">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
@@ -189,7 +231,13 @@ export function ProjectJira({ project }: { project: Project }) {
           aria-label="Jira tasks"
         >
           {tasks.map((t) => (
-            <TaskRow key={t.key} task={t} now={now} onStart={() => start(t)} />
+            <TaskRow
+              key={t.key}
+              task={t}
+              now={now}
+              onStart={() => start(t)}
+              forCodeFactory={jiraTaskIsMine(t, me)}
+            />
           ))}
         </ul>
       )}

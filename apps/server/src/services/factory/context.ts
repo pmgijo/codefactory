@@ -71,7 +71,13 @@ export interface FactoryContext {
   /** The runner that hosts a session, and so its worktree: where its work's `pr` gates run. */
   runnerOf: (sessionId: string) => RunnerPort;
   /** Linked projects' synced Jira tasks, for intake from Jira (`intake-jira.ts`). Absent: none. */
-  jira?: { tasks(projectId: string): JiraTask[] };
+  jira?: {
+    tasks(projectId: string): JiraTask[];
+    /** The Atlassian account CodeFactory is signed in with; null while not known. */
+    me(): string | null;
+    /** Whether the project's tasks were read and the last read succeeded. */
+    healthy(projectId: string): boolean;
+  };
   /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
   gateRuns: PrGateRuns;
   /** Who gets the next free agent slot (`slots.ts`), in memory. */
