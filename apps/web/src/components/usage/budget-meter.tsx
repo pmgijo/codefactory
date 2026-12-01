@@ -1,6 +1,7 @@
 import type { ProviderBudgetStatus } from "@codefactory/contracts";
 import { cn } from "@/lib/utils";
 import {
+  CREDITS_RULE,
   compactAmount,
   exactAmount,
   PERIOD_SHORT,
@@ -31,10 +32,11 @@ export function BudgetBar({
   );
 }
 
-/** "Claude $212 / $360 wk". */
+/** "Claude $212 / $360 wk", "Copilot 48k / 150k credits mo". */
 export function meterText(s: ProviderBudgetStatus): string {
   const { unit, limit, period } = s.budget;
-  return `${s.providerName} ${compactAmount(s.used, unit)} / ${compactAmount(limit, unit)} ${PERIOD_SHORT[period]}`;
+  const word = unit === "usd" ? "" : ` ${unit}`;
+  return `${s.providerName} ${compactAmount(s.used, unit)} / ${compactAmount(limit, unit)}${word} ${PERIOD_SHORT[period]}`;
 }
 
 /** One line per budget for screen readers: "Claude: 59% of the weekly budget, on track". */
@@ -94,6 +96,12 @@ export function BudgetMeterDetails({ statuses }: { statuses: ProviderBudgetStatu
             {s.estimated ? " (partly estimated)" : ""}
           </div>
           <div className="opacity-70">{periodDates(s.periodStart, s.periodEnd)}</div>
+          {s.budget.unit === "credits" && <div className="opacity-70">{CREDITS_RULE}</div>}
+          {s.unmultipliedModels.length > 0 && (
+            <div data-testid="budget-missing-multipliers">
+              No multiplier yet, counted as 1: {s.unmultipliedModels.join(", ")}
+            </div>
+          )}
         </div>
       ))}
       {dollars && (

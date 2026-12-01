@@ -34,6 +34,7 @@ function status(
     percent,
     state: percent >= 100 ? "exceeded" : percent >= b.warnAtPercent ? "warning" : "ok",
     estimated: false,
+    unmultipliedModels: [],
     ...over,
   };
 }
@@ -72,7 +73,7 @@ describe("top bar budget meters", () => {
     const meters = await screen.findAllByTestId("top-bar-budget");
     expect(meters.map((m) => [m.textContent, m.dataset.state])).toEqual([
       ["Codex $400 / $360 wk", "exceeded"],
-      ["GitHub Copilot 135k / 150k mo", "warning"],
+      ["GitHub Copilot 135k / 150k tokens mo", "warning"],
       ["Claude $212 / $360 wk", "ok"],
     ]);
     const bars = screen.getAllByTestId("budget-bar");
@@ -95,6 +96,25 @@ describe("top bar budget meters", () => {
     expect(text).toContain("$212.40 of $360.00 API-equivalent (partly estimated)");
     expect(text).toContain("Mon 30 Nov – Sun 6 Dec");
     expect(text).toContain("not your bill");
+  });
+
+  it("names the unit for counts and explains credits with the models missing a multiplier", async () => {
+    withBudgets([
+      status(
+        "copilot",
+        "Copilot",
+        { used: 48_000, unmultipliedModels: ["o9-preview"] },
+        { unit: "credits", limit: 150_000, period: "monthly" },
+      ),
+    ]);
+    const meter = await screen.findByTestId("top-bar-budget");
+    expect(meter.textContent).toBe("Copilot 48k / 150k credits mo");
+    fireEvent.focus(screen.getByRole("link"));
+    const text = (await screen.findAllByTestId("budget-details"))[0]?.textContent ?? "";
+    expect(text).toContain("48,000 credits of 150,000 credits");
+    expect(text).toContain("One request per turn CodeFactory starts");
+    expect(text).toContain("No multiplier yet, counted as 1: o9-preview");
+    expect(text).not.toContain("API-equivalent");
   });
 
   it("keeps today's spend when there are no enabled budgets", async () => {

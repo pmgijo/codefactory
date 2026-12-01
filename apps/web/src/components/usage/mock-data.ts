@@ -7,7 +7,11 @@ import type {
   UsageTotals,
 } from "@codefactory/contracts";
 import type { UsageApi } from "./api";
-import { MOCK_PROVIDER_BUDGETS, mockProviderStatuses } from "./mock-provider-budgets";
+import {
+  MOCK_MULTIPLIERS,
+  MOCK_PROVIDER_BUDGETS,
+  mockProviderStatuses,
+} from "./mock-provider-budgets";
 
 /** Sample usage for the mock client (`VITE_CODEFACTORY_MOCK=1`): deterministic, never persisted. */
 
@@ -140,6 +144,7 @@ let settings: UsageSettings = {
   prices: [],
   budgets: [],
   providerBudgets: MOCK_PROVIDER_BUDGETS,
+  multipliers: MOCK_MULTIPLIERS,
   rateLimitWarnPercent: 85,
   timezone: null,
 };
