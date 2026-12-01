@@ -90,6 +90,12 @@ export const JiraTask = z.object({
   priority: z.string().max(200).nullable(),
   /** Display names; null when unassigned or not read. */
   assignee: z.string().max(200).nullable(),
+  /**
+   * The assignee's Atlassian account id: CodeFactory acts only on tasks assigned to the account
+   * it is signed in with (`jiraTaskIsMine`). Null when unassigned or not read; defaults to null
+   * so tasks synced before it was read still parse.
+   */
+  assigneeId: z.string().max(200).nullable().default(null),
   reporter: z.string().max(200).nullable(),
   labels: z.array(z.string().max(255)).max(100),
   /**
@@ -114,6 +120,30 @@ export const JiraSiteAccess = z.object({
 });
 export type JiraSiteAccess = z.infer<typeof JiraSiteAccess>;
 
+/** The Atlassian account CodeFactory is signed in with. */
+export const JiraAccount = z.object({
+  accountId: z.string().min(1).max(200),
+  name: z.string().max(200),
+});
+export type JiraAccount = z.infer<typeof JiraAccount>;
+
+/**
+ * Whether a task is the signed-in person's to hand to CodeFactory: assigned to their account and
+ * labelled `codefactory`. Engineers assign tasks in Jira, and each person's CodeFactory takes only
+ * their own, so two people's never take the same task (decided 2026-12-01).
+ */
+export function jiraTaskIsMine(
+  task: Pick<JiraTask, "assigneeId" | "labels" | "statusCategory">,
+  accountId: string | null,
+): boolean {
+  return (
+    accountId !== null &&
+    task.assigneeId === accountId &&
+    task.statusCategory !== "done" &&
+    task.labels.some((l) => l.toLowerCase() === JIRA_INTAKE_LABEL)
+  );
+}
+
 /**
  * `GET /api/jira`: whether CodeFactory is signed in to Atlassian.
  * - `disconnected`: never signed in, or signed out;
@@ -125,6 +155,8 @@ export const JiraConnection = z.object({
   state: z.enum(["disconnected", "pending", "connected", "error"]),
   sites: z.array(JiraSiteAccess),
   error: z.string().nullable(),
+  /** The account signed in, once read; null before. Its tasks are the ones CodeFactory takes. */
+  account: JiraAccount.nullable().default(null),
 });
 export type JiraConnection = z.infer<typeof JiraConnection>;
 
@@ -144,6 +176,8 @@ export const JiraTasksResponse = z.object({
   syncedAt: Timestamp.nullable(),
   /** Why the last read failed; null when it didn't. */
   error: z.string().nullable(),
+  /** The signed-in account's id, for "Mine"; null when not known. */
+  me: z.string().nullable().default(null),
 });
 export type JiraTasksResponse = z.infer<typeof JiraTasksResponse>;
 
