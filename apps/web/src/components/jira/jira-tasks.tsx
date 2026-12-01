@@ -1,11 +1,6 @@
-import {
-  type JiraStatusCategory,
-  type JiraTask,
-  jiraTaskIsMine,
-  type Project,
-} from "@codefactory/contracts";
+import { type JiraTask, jiraTaskIsMine, type Project } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ExternalLink, Play, RefreshCw, Search, SquareKanban } from "lucide-react";
+import { RefreshCw, Search, SquareKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { useNow } from "@/components/factory-view/hooks";
@@ -19,19 +14,13 @@ import { cn } from "@/lib/utils";
 import { newSessionDraftKey, useComposerStore } from "@/stores/composer";
 import { useNewSessionStore } from "@/stores/new-session";
 import { JiraSignIn } from "./jira-settings";
+import { JiraTaskRow } from "./jira-task-row";
 
 /**
  * Project page > Jira (`docs/jira-issue-source.md`): the linked Jira space's open tasks, newest
- * updated first, to pick work from. **Start session** opens New session with the task's key,
+ * updated first, to pick work from. A task opens to its details (`jira-task-row.tsx`). **Start session** opens New session with the task's key,
  * summary and link written in, and the work key `jira:<KEY>`, so the session is tied to the task.
  */
-
-const CATEGORY: Record<JiraStatusCategory, string> = {
-  todo: "bg-muted text-muted-foreground",
-  in_progress: "bg-status-running/15 text-status-running",
-  done: "bg-status-done/15 text-status-done",
-  unknown: "bg-muted text-muted-foreground",
-};
 
 /** What New session starts with for a task. */
 export function taskPrompt(task: JiraTask): string {
@@ -42,80 +31,10 @@ export function taskPrompt(task: JiraTask): string {
     `Jira task ${task.key}: ${task.summary}`,
     task.url,
     facts,
+    ...(task.description ? ["", "What the task says:", task.description] : []),
     "",
     "Read the task in Jira before you start, and work on it in this session.",
   ].join("\n");
-}
-
-function TaskRow({
-  task,
-  onStart,
-  now,
-  forCodeFactory,
-}: {
-  task: JiraTask;
-  onStart: () => void;
-  now: number;
-  /** Assigned to you and labelled: CodeFactory takes it on by itself. */
-  forCodeFactory: boolean;
-}) {
-  return (
-    <li
-      // On a narrow screen the summary takes its own line and the rest wraps under it.
-      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 hover:bg-accent/40"
-      data-testid="jira-task"
-      data-key={task.key}
-    >
-      <button
-        type="button"
-        onClick={() => platform.openExternal(task.url)}
-        className="group flex w-20 shrink-0 items-center gap-1 font-mono text-2xs text-primary hover:underline"
-        title={`Open ${task.key} in Jira`}
-      >
-        {task.key}
-        <ExternalLink className="size-3 opacity-0 group-hover:opacity-100" />
-      </button>
-      <div className="min-w-0 flex-1 basis-56">
-        <div className="truncate text-[13px]" title={task.summary}>
-          {task.summary}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 text-3xs text-muted-foreground">
-          {task.type && <span>{task.type}</span>}
-          {task.priority && <span>· {task.priority}</span>}
-          <span>· {task.assignee ?? "Unassigned"}</span>
-          {task.labels.length > 0 && <span className="truncate">· {task.labels.join(", ")}</span>}
-          {forCodeFactory && (
-            <span
-              className="text-status-running"
-              title="Assigned to you and labelled codefactory: CodeFactory takes it on (the factory, or triage when it is on)"
-              data-testid="jira-task-for-codefactory"
-            >
-              · For CodeFactory
-            </span>
-          )}
-        </div>
-      </div>
-      <span
-        className={cn(
-          "shrink-0 rounded-full px-2 py-0.5 text-3xs font-medium",
-          CATEGORY[task.statusCategory],
-        )}
-      >
-        {task.status}
-      </span>
-      <span className="hidden w-10 shrink-0 text-right text-3xs text-muted-foreground tabular-nums sm:block">
-        {task.updatedAt ? ageShort(task.updatedAt, now) : ""}
-      </span>
-      <Button
-        size="xs"
-        variant="outline"
-        onClick={onStart}
-        aria-label={`Start a session for ${task.key}`}
-      >
-        <Play /> Start session
-      </Button>
-    </li>
-  );
 }
 
 export function ProjectJira({ project }: { project: Project }) {
@@ -126,6 +45,15 @@ export function ProjectJira({ project }: { project: Project }) {
   const now = useNow();
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
+  // The tasks whose details are open.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (key: string) =>
+    setOpened((o) => {
+      const next = new Set(o);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const me = data?.me ?? null;
   const tasks = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -231,12 +159,14 @@ export function ProjectJira({ project }: { project: Project }) {
           aria-label="Jira tasks"
         >
           {tasks.map((t) => (
-            <TaskRow
+            <JiraTaskRow
               key={t.key}
               task={t}
               now={now}
               onStart={() => start(t)}
               forCodeFactory={jiraTaskIsMine(t, me)}
+              open={opened.has(t.key)}
+              onToggle={() => toggle(t.key)}
             />
           ))}
         </ul>
