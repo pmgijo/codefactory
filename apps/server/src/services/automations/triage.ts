@@ -5,6 +5,8 @@ import {
   type GitHubIssueRef,
   type GithubIssue,
   type InboxItem,
+  type JiraTask,
+  jiraTaskUrl,
   type Project,
   type StartedBy,
   StartSessionRequest,
@@ -26,6 +28,12 @@ import type { InboxService } from "../inbox-service";
 import type { OrchestrationService } from "../orchestration/orchestration-service";
 import type { ProjectService } from "../projects/project-service";
 import type { SessionService } from "../sessions/session-service";
+import {
+  hasJiraSession,
+  jiraKeyOfTriageItem,
+  startForJiraTask,
+  triageJiraTasks,
+} from "./triage-jira";
 import { issueSessionPrompt, triageRequestText } from "./triage-prompts";
 
 /** What triage asks GitHub to decide whether an issue's author is trusted. */
@@ -160,20 +168,65 @@ export class TriageService {
     return { status: "inbox", inboxItemId: id };
   }
 
-  /** Accept a triage decision: start a session for the issue and close the item. */
+  /**
+   * Triage the person's Jira tasks after a read (`triage-jira.ts`): only with the project's
+   * triage automation on, and only outside the factory modes.
+   */
+  async jiraTasks(project: Project, tasks: JiraTask[], me: string | null): Promise<void> {
+    const automation = this.deps.triageAutomation(project.id);
+    const triage = automation
+      ? { policy: this.sessionPolicy(automation, project), automationId: automation.id }
+      : null;
+    await triageJiraTasks(
+      {
+        hasSession: (projectId, key) => hasJiraSession(this.deps.db, projectId, key),
+        inbox: this.deps.inbox,
+        start: (r) => this.deps.sessions.start(r),
+      },
+      project,
+      tasks,
+      me,
+      triage,
+    );
+  }
+
+  /** Accept a triage decision: start a session for the issue (or Jira task), close the item. */
   async accept(itemId: string, req: TriageDecisionRequest): Promise<TriageDecisionResponse> {
     const item = this.openItem(itemId);
     const project = this.deps.projects.get(item.projectId ?? "");
-    if (!item.issue) throw badRequest("The decision has no issue", "no_issue");
     const policy = this.sessionPolicy(this.deps.triageAutomation(project.id), project);
-    const start = await this.startForIssue(
-      project,
-      item.issue,
-      item.body ?? "",
-      { ...policy, provider: req.provider ?? policy.provider, model: req.model ?? policy.model },
-      { kind: "user" },
-      req.conflict,
-    );
+    const chosen = {
+      ...policy,
+      provider: req.provider ?? policy.provider,
+      model: req.model ?? policy.model,
+    };
+    const jiraKey = jiraKeyOfTriageItem(item.id, project.id);
+    if (!item.issue && !(jiraKey && project.jira)) {
+      throw badRequest("The decision has no issue", "no_issue");
+    }
+    const start =
+      jiraKey && project.jira && !item.issue
+        ? await startForJiraTask(
+            { start: (r) => this.deps.sessions.start(r) },
+            project,
+            {
+              key: jiraKey,
+              summary: item.title.replace(/^Should I take this on\? \S+ /, ""),
+              url: jiraTaskUrl(project.jira.site, jiraKey),
+              description: item.body,
+            },
+            chosen,
+            { kind: "user" },
+            req.conflict,
+          )
+        : await this.startForIssue(
+            project,
+            item.issue as GitHubIssueRef,
+            item.body ?? "",
+            chosen,
+            { kind: "user" },
+            req.conflict,
+          );
     if (start.status === "conflict") return { item, start };
     const closed = this.deps.inbox.close(item, "resolved", {
       decision: "accept",
