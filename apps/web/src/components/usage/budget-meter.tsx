@@ -1,0 +1,103 @@
+import type { ProviderBudgetStatus } from "@codefactory/contracts";
+import { cn } from "@/lib/utils";
+import {
+  compactAmount,
+  exactAmount,
+  PERIOD_SHORT,
+  periodDates,
+  STATE_BAR,
+  STATE_TEXT,
+} from "./budget-format";
+
+/** A slim bar for a provider budget: green, amber at the warn share, red when over. */
+export function BudgetBar({
+  status,
+  className,
+}: {
+  status: ProviderBudgetStatus;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn("block h-1 overflow-hidden rounded-full bg-muted", className)}
+      data-testid="budget-bar"
+      data-state={status.state}
+    >
+      <span
+        className={cn("block h-full rounded-full", STATE_BAR[status.state])}
+        style={{ width: `${Math.min(100, Math.max(status.percent, status.used > 0 ? 3 : 0))}%` }}
+      />
+    </span>
+  );
+}
+
+/** "Claude $212 / $360 wk". */
+export function meterText(s: ProviderBudgetStatus): string {
+  const { unit, limit, period } = s.budget;
+  return `${s.providerName} ${compactAmount(s.used, unit)} / ${compactAmount(limit, unit)} ${PERIOD_SHORT[period]}`;
+}
+
+/** One line per budget for screen readers: "Claude: 59% of the weekly budget, on track". */
+export function meterLabel(statuses: ProviderBudgetStatus[]): string {
+  const parts = statuses.map(
+    (s) =>
+      `${s.providerName}: ${Math.round(s.percent)}% of the ${s.budget.period === "weekly" ? "weekly" : "monthly"} budget, ${STATE_TEXT[s.state].toLowerCase()}`,
+  );
+  return `Usage. ${parts.join(". ")}`;
+}
+
+/**
+ * The top bar's budget meters: name, figures and bar per provider on wide screens, the bars
+ * alone on narrower ones. Details live in the tooltip (`BudgetMeterDetails`).
+ */
+export function TopBarBudgetMeters({ statuses }: { statuses: ProviderBudgetStatus[] }) {
+  return (
+    <span className="hidden items-center gap-3 sm:flex" data-testid="top-bar-budgets">
+      {statuses.map((s) => (
+        <span
+          key={s.budget.id}
+          className="flex flex-col gap-0.5"
+          data-testid="top-bar-budget"
+          data-state={s.state}
+        >
+          <span
+            className={cn(
+              "hidden text-3xs whitespace-nowrap tabular-nums lg:inline",
+              s.state === "ok" ? "text-muted-foreground" : "font-medium text-foreground",
+            )}
+          >
+            {meterText(s)}
+          </span>
+          <BudgetBar status={s} className="w-10 lg:w-full" />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The tooltip body: period dates, exact figures and unit per budget, and what dollars are. */
+export function BudgetMeterDetails({ statuses }: { statuses: ProviderBudgetStatus[] }) {
+  const dollars = statuses.some((s) => s.budget.unit === "usd");
+  return (
+    <div className="space-y-2 py-0.5" data-testid="budget-details">
+      {statuses.map((s) => (
+        <div key={s.budget.id} className="space-y-0.5">
+          <div className="font-medium">
+            {s.providerName} · {STATE_TEXT[s.state]} ({Math.round(s.percent)}%)
+          </div>
+          <div className="tabular-nums">
+            {exactAmount(s.used, s.budget.unit)} of {exactAmount(s.budget.limit, s.budget.unit)}
+            {s.budget.unit === "usd" ? " API-equivalent" : ""}
+            {s.estimated ? " (partly estimated)" : ""}
+          </div>
+          <div className="opacity-70">{periodDates(s.periodStart, s.periodEnd)}</div>
+        </div>
+      ))}
+      {dollars && (
+        <p className="opacity-70">
+          Dollars are API-equivalent: what the work would cost on API credits, not your bill.
+        </p>
+      )}
+    </div>
+  );
+}
