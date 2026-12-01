@@ -50,7 +50,8 @@ function ChiefThread({ session }: { session: Session }) {
           transcript={latest.transcript}
           threadId={threadId}
           sessionId={session.id}
-          contentClassName="max-w-none px-3 pt-3 pb-2 text-[13px]"
+          contentClassName="max-w-none px-3 pt-3 pb-2"
+          compact
         />
       ) : isLoading ? (
         <div className="flex-1 space-y-3 p-3">

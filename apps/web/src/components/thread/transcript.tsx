@@ -40,6 +40,7 @@ export function Transcript({
   earlier,
   className,
   contentClassName,
+  compact = false,
 }: {
   transcript: TranscriptState;
   threadId: string;
@@ -50,6 +51,8 @@ export function Transcript({
   earlier?: EarlierTurns;
   className?: string;
   contentClassName?: string;
+  /** A docked chat beside another page: replies and messages one step smaller (13px). */
+  compact?: boolean;
 }) {
   const rows = useMemo(() => buildTimeline(transcript, threadId), [transcript, threadId]);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -156,6 +159,7 @@ export function Transcript({
         <div
           className={cn(
             "mx-auto w-full max-w-[46rem] overflow-x-clip px-6 pt-6 pb-4 wrap-break-word",
+            compact && "chat-compact",
             contentClassName,
           )}
         >
