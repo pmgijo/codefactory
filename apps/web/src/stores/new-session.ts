@@ -1,4 +1,4 @@
-import type { ContextChoiceInit, UserInputInit } from "@codefactory/contracts";
+import type { ContextChoiceInit, GitHubIssueRef, UserInputInit } from "@codefactory/contracts";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { type DraftChoice, emptyChoice } from "@/lib/new-session";
@@ -13,6 +13,11 @@ export interface NewSessionDraft {
    * (§12.7), over the selector's choice for the text. Absent on drafts saved before it existed.
    */
   context?: ContextChoiceInit;
+  /**
+   * The GitHub issue the session will be linked to (`CreateSessionRequest.issue`), when it was
+   * started from one. Absent on other drafts.
+   */
+  issue?: GitHubIssueRef;
 }
 
 export const emptyNewSessionDraft: NewSessionDraft = { choice: emptyChoice, workKey: "" };
@@ -30,6 +35,8 @@ interface NewSessionState {
   setWorkKey: (projectId: string, workKey: string) => void;
   /** Take a document out of the first message, or put it back, or add one (`ContextChoice`). */
   setContext: (projectId: string, context: ContextChoiceInit) => void;
+  /** Link the draft to a GitHub issue, or (null) drop the link. */
+  setIssue: (projectId: string, issue: GitHubIssueRef | null) => void;
   /** Forget a project's draft options and work key (after its session started). */
   reset: (projectId: string) => void;
   setFirstMessage: (sessionId: string, input: UserInputInit) => void;
@@ -63,6 +70,11 @@ export const useNewSessionStore = create<NewSessionState>()(
         set((s) => ({
           drafts: { ...s.drafts, [projectId]: { ...getNewSessionDraft(s, projectId), context } },
         })),
+      setIssue: (projectId, issue) =>
+        set((s) => {
+          const { issue: _old, ...d } = getNewSessionDraft(s, projectId);
+          return { drafts: { ...s.drafts, [projectId]: issue ? { ...d, issue } : d } };
+        }),
       reset: (projectId) =>
         set((s) => {
           const { [projectId]: _gone, ...rest } = s.drafts;
