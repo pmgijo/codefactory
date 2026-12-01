@@ -4,6 +4,12 @@
  */
 export const SOURCE_VERSION = "0.7.10";
 
+declare const __CODEFACTORY_INTERNAL_BUILD__: boolean;
+
+/** Whether this package was built for distribution through the internal registry. */
+export const INTERNAL_BUILD =
+  typeof __CODEFACTORY_INTERNAL_BUILD__ !== "undefined" && __CODEFACTORY_INTERNAL_BUILD__;
+
 /**
  * CodeFactory release version. Server and runner exchange it during the runner handshake to detect
  * upgrades. The published entries (`dist/cli.js`, `dist/runner.js`) set

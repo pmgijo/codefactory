@@ -1,4 +1,9 @@
-import { CODEFACTORY_VERSION, isNewerVersion, UpdateStatus } from "@codefactory/contracts";
+import {
+  CODEFACTORY_VERSION,
+  INTERNAL_BUILD,
+  isNewerVersion,
+  UpdateStatus,
+} from "@codefactory/contracts";
 import {
   applyRollback,
   ensureInstallToken,
@@ -24,6 +29,12 @@ export async function updateCommand(
   home: string,
   opts: { rollback: boolean; launch: LaunchInfo },
 ): Promise<number> {
+  if (INTERNAL_BUILD) {
+    console.error(
+      "Self-update is disabled for this internal build. Update it using your internal npm registry.",
+    );
+    return 1;
+  }
   if (opts.launch.source === "source") {
     console.error(FROM_SOURCE);
     return 1;
