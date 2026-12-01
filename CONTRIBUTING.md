@@ -17,6 +17,8 @@ pnpm dev
 
 `pnpm dev` starts the server on `127.0.0.1:4318` (data in `.codefactory-dev/`, the scripted **Fake** provider enabled) and the Vite dev server on <http://localhost:5173>. Open the Vite URL; its proxy adds the dev install token for you.
 
+The development servers use Node's system certificate store, including certificates trusted by your operating system, and preserve existing `NODE_OPTIONS`.
+
 To work on the UI with no server at all:
 
 ```sh
