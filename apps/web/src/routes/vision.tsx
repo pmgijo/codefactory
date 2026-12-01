@@ -121,14 +121,9 @@ export function VisionPage({ projectId }: { projectId: string }) {
       projectId={projectId}
       section="vision"
       actions={
-        <>
-          <code className="hidden font-mono text-2xs text-muted-foreground lg:block">
-            {data?.path ?? project?.visionPath}
-          </code>
-          <Button size="sm" disabled={!dirty} onClick={() => setReview(true)}>
-            {exists ? "Save" : "Create vision file"}
-          </Button>
-        </>
+        <code className="hidden font-mono text-2xs text-muted-foreground lg:block">
+          {data?.path ?? project?.visionPath}
+        </code>
       }
     >
       {data && !exists && (
