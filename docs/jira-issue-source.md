@@ -1,6 +1,6 @@
 # Jira as a project's issue source
 
-> Status: **proposal**, 2026-12-01. Nothing here is built. It touches Principle 3 and the GitHub-only issue flow that `docs/DESIGN.md` describes, so it needs the owner's decisions (the open questions at the end) before any code.
+> Status: **in progress**, 2026-12-01. Proposed the same day; the owner's decisions are in §11, and slice 1 (§12) is built. It touches Principle 3 and the GitHub-only issue flow that `docs/DESIGN.md` describes.
 
 ## 1. Why
 
@@ -103,3 +103,25 @@ Phase 1 is the one that changes contracts; 2 and 3 build on it without touching 
 5. **One source per project, or both** (GitHub issues and Jira tasks together)? This proposal says one, which keeps intake and triage simple.
 6. **Write-back to *done***: CodeFactory on merge, or left to the team's own Jira automation?
 7. **Code host**: is the target team on GitHub? If not, the code-host gap (§8) comes first.
+
+## 11. Decisions (owner, 2026-12-01)
+
+| Question | Decision |
+|---|---|
+| Credential | **Atlassian's remote MCP server with OAuth** (option C in §4), not a token typed in Settings. The server is an MCP client of `https://mcp.atlassian.com/v2/mcp`, signed in once in the browser; the MCP SDK runs discovery, client registration, PKCE and refresh, and the registered client and tokens are kept in the OS keychain (`jira.oauth`), never in a file, a log or an API answer. |
+| Jira kind | **Jira Cloud** first (the MCP server is Cloud only). |
+| Code host | **GitHub**: pull requests, CI and merges stay as they are. |
+| Factory intake | Tasks labelled **`codefactory`**, from trusted reporters. |
+
+Still open: trust (accounts, a group or a project role), one source or both, and who moves a task to done.
+
+## 12. Slices
+
+Phase 1 changes the issue reference in about 74 files, too much for one change, so it is built in slices, the list first because it is what a person starts from:
+
+1. **Sign-in and the task list** (built). Settings → Jira on a project: sign in to Atlassian (one sign-in for every project) and link a space (site, project key, optional JQL, `Project.jira`). The server reads each linked project's open tasks every 3 minutes and on **Refresh** (`searchJiraIssuesUsingJql`, after `getAccessibleAtlassianResources` gives the site's cloud id), into `jira_tasks` through `jira.tasks.synced`. The project's **Jira** tab lists them; **Start session** opens New session with the task's key, summary and link written in and the work key `jira:<KEY>`. Read-only: nothing is written to Jira. The browser comes back to `/api/jira/callback`, which takes no install token (the token's cookie is SameSite=Strict, so a return from Atlassian carries none) and finishes only the sign-in the server started, by its one-time `state`. Tool arguments are fitted to each tool's input schema as the server lists it, and answers are read from Jira's REST shapes wherever they sit, because Atlassian documents the tools' names but not their parameters or results.
+2. **A source-tagged `IssueRef`** replacing `GitHubIssueRef`, so a session and a factory item carry their Jira task.
+3. **Factory intake and issue triage** reading the project's source (the `codefactory` label).
+4. **Write-back** (§6).
+
+Not yet verified against a live Atlassian site: whether its OAuth accepts the `http://127.0.0.1:<port>` return address, and the exact shape of its search answer. Both are covered by tests against a scripted server only.
