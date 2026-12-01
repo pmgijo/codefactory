@@ -12,6 +12,7 @@ import { importToolLimit } from "../mcp/tools/context-import";
 import type { HomePaths } from "../paths";
 import type { SettingsStore } from "../settings-store";
 import { AgentConfigService } from "./agent-config/agent-config-service";
+import { reportedLoaded } from "./agent-config/reported-loaded";
 import { reportedCommands } from "./agent-config/slash-commands";
 import { ArtifactService } from "./artifacts";
 import { AutomationService, type AutomationServiceDeps } from "./automations/automation-service";
@@ -755,6 +756,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       mcpProxyUrl: (sessionId) => runners.forSession(sessionId).mcpProxyUrl(),
       runner: opts.runner,
       reportedCommands: (sessionId) => reportedCommands(opts.db, sessionId),
+      reportedLoaded: (sessionId) => reportedLoaded(opts.db, sessionId),
       isRemote: (sessionId) => isRemoteRunner(runners.forSession(sessionId)),
     }),
     github,
