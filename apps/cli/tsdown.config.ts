@@ -30,6 +30,10 @@ export default defineConfig({
   fixedExtension: false,
   sourcemap: true,
   deps: { onlyBundle: false, neverBundle: ON_DEMAND },
-  define: { __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__: "true" },
+  define: {
+    __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__: "true",
+    __CODEFACTORY_INTERNAL_BUILD__:
+      process.env.CODEFACTORY_INTERNAL_BUILD === "1" ? "true" : "false",
+  },
   plugins: [thirdPartyNotices({ forbidden: ON_DEMAND })],
 });

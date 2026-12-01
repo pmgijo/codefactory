@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { messageFrom, type Session } from "@codefactory/contracts";
+import { INTERNAL_BUILD, messageFrom, type Session } from "@codefactory/contracts";
 import { createImageEngineRegistry, type ImageEngineRegistry } from "@codefactory/providers";
 import type { Db } from "../db/client";
 import type { EventStore } from "../events/store";
@@ -844,6 +844,7 @@ function createUpdates(opts: ServicesOptions): Updates {
   if (desktop) return new DesktopUpdateService({ ...common, desktop });
   return new UpdateService({
     ...common,
+    selfUpdateDisabled: INTERNAL_BUILD,
     home: opts.paths.home,
     host: opts.selfUpdate,
     registry: updateRegistry(),
