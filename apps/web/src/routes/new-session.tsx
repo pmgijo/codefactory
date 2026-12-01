@@ -1,5 +1,5 @@
 import type { AutonomyLevel } from "@codefactory/contracts";
-import { FolderX, MessageSquareDashed } from "lucide-react";
+import { CircleDot, FolderX, MessageSquareDashed, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { Composer } from "@/components/composer/composer";
@@ -32,7 +32,7 @@ export function NewSessionPage({ projectId }: { projectId: string }) {
   // Settings → Providers → Agent sessions: provider, model and effort.
   const agent = useSnapshotData((s) => s.settings.providers.agent, null);
   const draft = useNewSessionStore((s) => getNewSessionDraft(s, projectId));
-  const { setChoice, setWorkKey } = useNewSessionStore.getState();
+  const { setChoice, setWorkKey, setIssue } = useNewSessionStore.getState();
   const resolved = useMemo(
     () =>
       resolveDraftChoice(draft.choice, {
@@ -83,6 +83,28 @@ export function NewSessionPage({ projectId }: { projectId: string }) {
             startBlocked={start.startBlocked}
             replace
           />
+        </div>
+      )}
+      {draft.issue && (
+        <div className="mx-auto w-full max-w-[46rem] px-3 pb-2 sm:px-6">
+          <span
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card py-0.5 pr-1 pl-2.5 text-2xs"
+            data-testid="new-session-issue"
+          >
+            <CircleDot className="size-3 shrink-0 text-status-done" />
+            <span className="truncate" title={draft.issue.url}>
+              Issue #{draft.issue.number}
+              {draft.issue.title ? `: ${draft.issue.title}` : ""}
+            </span>
+            <button
+              type="button"
+              aria-label={`Don't link issue #${draft.issue.number}`}
+              onClick={() => setIssue(projectId, null)}
+              className="rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="size-3" />
+            </button>
+          </span>
         </div>
       )}
       <ContextStrip projectId={projectId} />

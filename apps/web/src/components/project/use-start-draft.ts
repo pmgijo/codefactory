@@ -62,6 +62,12 @@ export function useStartDraft(projectId: string, resolved: ResolvedDraft, workKe
   const draft = useComposerStore((s) => getDraft(s, draftKey));
   // The documents the strip under the composer left out or added: read when sending.
   const contextChoice = () => getNewSessionDraft(useNewSessionStore.getState(), projectId).context;
+  /** The draft's start request, linked to the issue it was started from, if any. */
+  const requestFor = (input: UserInputInit): StartSessionRequestInit => {
+    const issue = getNewSessionDraft(useNewSessionStore.getState(), projectId).issue;
+    const request = buildStartRequest(projectId, input, resolved, workKey, contextChoice());
+    return issue ? { ...request, issue } : request;
+  };
   const [conflict, setConflict] = useState<{
     record: ConflictRecord;
     request: StartSessionRequestInit;
@@ -83,14 +89,14 @@ export function useStartDraft(projectId: string, resolved: ResolvedDraft, workKe
   const currentRequest = (): StartSessionRequestInit => {
     const now = getDraft(useComposerStore.getState(), draftKey);
     if (!canSendDraft(now)) throw new Error("Write the task in the composer first");
-    return buildStartRequest(projectId, draftInput(now), resolved, workKey, contextChoice());
+    return requestFor(draftInput(now));
   };
 
   const start = useMutation({
     mutationFn: async (input: UserInputInit) => {
       // Sent again while the card is up: the server closes the conflict this replaces.
       const replaced = conflict && isPersisted(conflict.record) ? conflict.record.id : undefined;
-      const request = buildStartRequest(projectId, input, resolved, workKey, contextChoice());
+      const request = requestFor(input);
       const result = await client.startSession(
         replaced ? { ...request, replacesConflict: replaced } : request,
       );
