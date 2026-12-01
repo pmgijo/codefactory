@@ -1,6 +1,7 @@
 import { type ChildProcess, type SpawnOptions, spawn } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { shimTarget } from "./shim";
 
 /**
  * How to launch a resolved executable. On Windows, npm-style `.cmd` shims cannot be spawned
@@ -84,6 +85,8 @@ function splitPath(opts: ResolveOptions, win: boolean): string[] {
 export function classify(file: string, win: boolean): ResolvedCommand {
   const ext = path.extname(file).toLowerCase();
   if (win && (ext === ".cmd" || ext === ".bat")) {
+    const native = nativeFromCmdShim(file);
+    if (native) return { kind: "native", path: native };
     const script = scriptFromCmdShim(file);
     return script
       ? { kind: "node-script", path: file, script }
@@ -92,6 +95,28 @@ export function classify(file: string, win: boolean): ResolvedCommand {
   if ([".js", ".mjs", ".cjs"].includes(ext))
     return { kind: "node-script", path: file, script: file };
   return { kind: "native", path: file };
+}
+
+/** Unwrap only npm's simple native executable shim, without executing arbitrary batch commands. */
+export function nativeFromCmdShim(shimPath: string, content?: string): string | undefined {
+  let text = content;
+  if (text === undefined) {
+    try {
+      text = readFileSync(shimPath, "utf8");
+    } catch {
+      return undefined;
+    }
+  }
+  if (
+    !/^\s*@echo off\s+goto start\s+:find_dp0\s+set dp0=%~dp0\s+exit \/b\s+:start\s+setlocal\s+call :find_dp0\s+"%dp0%\\[^"%]+\.exe"\s+%\*\s*$/i.test(
+      text,
+    )
+  ) {
+    return undefined;
+  }
+  const target = shimTarget(shimPath, text);
+  if (!target || (content === undefined && !isFile(target))) return undefined;
+  return target;
 }
 
 /**
