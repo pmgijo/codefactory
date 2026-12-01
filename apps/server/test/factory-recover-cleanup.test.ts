@@ -1,5 +1,5 @@
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CLEAN_REVIEW } from "../src/services/factory/review-environment";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
@@ -27,16 +27,15 @@ describe("recovery back to the queue after the builder is gone (#480)", () => {
     env = createFactoryEnv();
     enable();
     const created = backlogItem();
-    // The item's reviews run in a clean worktree on the PR's head, not the builder's.
-    env.factory.data.updateItem(created.id, (i) => ({
-      ...i,
-      nudges: { ...i.nudges, [CLEAN_REVIEW]: new Date().toISOString() },
-    }));
     await tick();
     const { pr, builder } = await openPr(created.id);
     await tick();
     expect(item(created.id).stage).toBe("verifying");
     const reviewer = item(created.id).reviewerSessionId as string;
+    // A reviewer from before one worktree per piece of work: it reviewed in a clean worktree
+    // of its own, not the builder's. Reviewers no longer get one, so this one is seeded.
+    const own = join(env.dir, "wt", "own-reviewer");
+    env.repo.update(reviewer, (s) => ({ ...s, cwd: own, worktreePath: own }));
     expect(session(reviewer).worktreePath).toBeTruthy();
     expect(session(reviewer).worktreePath).not.toBe(session(builder).worktreePath);
     await env.setStatus(reviewer, "idle");

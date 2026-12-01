@@ -1,5 +1,6 @@
 import {
   type FactoryItem,
+  type FactoryLimits,
   type FactorySpecDecisionRequest,
   SPEC_FEEDBACK_MAX,
   type SpecApproval,
@@ -9,10 +10,11 @@ import { Check, MessageSquareWarning, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { SectionLabel } from "@/components/common/bits";
+import { PlanSummary } from "@/components/factory/part-strip";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
-import { factoryKeys } from "@/lib/factory";
+import { factoryKeys, useFactoryStatus } from "@/lib/factory";
 import { ago } from "@/lib/format";
 
 /**
@@ -107,6 +109,24 @@ export function SpecDecision({
   );
 }
 
+/**
+ * The spend cap a planned feature gets (§10.1 Parts): the per-item cap times its parts, e.g.
+ * "$5.00 × 3 parts = $15.00". Null without a cap.
+ */
+export function capText(limits: FactoryLimits | undefined, parts: number): string | null {
+  const { usd, tokens } = limits?.itemBudget ?? {};
+  const money = (n: number) => `$${n.toFixed(2)}`;
+  const count = (n: number) => `${n.toLocaleString("en-US")} tokens`;
+  const each = [usd !== undefined ? money(usd) : null, tokens !== undefined ? count(tokens) : null];
+  const total = [
+    usd !== undefined ? money(usd * parts) : null,
+    tokens !== undefined ? count(tokens * parts) : null,
+  ];
+  if (usd === undefined && tokens === undefined) return null;
+  const join = (l: Array<string | null>) => l.filter(Boolean).join(" and ");
+  return `${join(each)} × ${parts} parts = ${join(total)}`;
+}
+
 /** Why a revised analysis decided not to build the feature after all. */
 const NOT_BUILT: Record<string, string> = {
   already_done: "it is already possible",
@@ -146,6 +166,7 @@ function ChangesRequested({ item, spec }: { item: FactoryItem; spec: SpecApprova
  * waits for you, then what was decided. Nothing for a spec that needed no approval.
  */
 export function SpecApprovalCard({ item, projectId }: { item: FactoryItem; projectId: string }) {
+  const limits = useFactoryStatus(projectId, Boolean(item.plan)).data?.limits;
   const spec = item.specApproval;
   if (!spec) return null;
   const waiting = spec.state === "pending" && item.stage === "building";
@@ -155,7 +176,9 @@ export function SpecApprovalCard({ item, projectId }: { item: FactoryItem; proje
       {waiting ? (
         <div className="space-y-3 rounded-xl border border-status-waiting/35 bg-status-waiting/[0.06] p-4 text-[13px]">
           <p className="leading-relaxed">
-            <span className="font-medium">The spec waits for you</span>
+            <span className="font-medium">
+              {item.plan ? "The spec and its plan wait for you" : "The spec waits for you"}
+            </span>
             <span className="text-muted-foreground">
               {" "}
               (submitted {ago(spec.requestedAt)}). Read the analysis and the acceptance criteria
@@ -167,6 +190,9 @@ export function SpecApprovalCard({ item, projectId }: { item: FactoryItem; proje
             <p className="text-2xs text-muted-foreground">
               You asked earlier: <span className="text-foreground">{spec.feedback}</span>
             </p>
+          )}
+          {item.plan && (
+            <PlanSummary plan={item.plan} cap={capText(limits, item.plan.parts.length)} />
           )}
           <SpecDecision projectId={projectId} itemId={item.id} version={spec.requestedAt} />
         </div>

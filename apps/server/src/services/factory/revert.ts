@@ -40,6 +40,30 @@ const AFTER_REVERT_DUE = "after_revert_due";
 /** On the reverted item: the checks that failed on its merge commit, `failed_on_main:<names>`. */
 const FAILED_ON_MAIN = "failed_on_main:";
 
+/** The reviewer note of a revert whose automated check stood in for the review. */
+const EXACT_NOTE = "An exact revert: an automated check (tree comparison) stands in for the review";
+
+/**
+ * Whether `head` is a revert that is exactly the reverse of the merge it reverts: the automated
+ * check approved it (`checkRevert`), no reviewer has taken it up since, and that approval covers
+ * `head` (`approvedHead`, as settled for this pass: a head that only brought the default branch
+ * in keeps it). Such a head runs no `pr` gates and no diff rules.
+ */
+export function isExactRevert(
+  item: Pick<FactoryItem, "source" | "review" | "reviewerNote" | "reviewerSessionId">,
+  approvedHead: string | null,
+  head: string | null,
+): boolean {
+  return (
+    item.source === "revert" &&
+    item.review?.verdict === "approve" &&
+    item.reviewerSessionId === null &&
+    item.reviewerNote === EXACT_NOTE &&
+    head !== null &&
+    approvedHead === head
+  );
+}
+
 /** The item whose merge a revert item reverts. */
 function revertedItem(ctx: FactoryContext, revert: FactoryItem): FactoryItem | undefined {
   return revert.revertOf ? ctx.store.item(revert.revertOf) : undefined;
@@ -112,7 +136,7 @@ export async function checkRevert(
   return ctx.store.updateItem(item.id, (i) => ({
     ...i,
     review: verdict,
-    reviewerNote: "An exact revert: an automated check (tree comparison) stands in for the review",
+    reviewerNote: EXACT_NOTE,
     note: null,
     nudges: withVerdictHead(i.nudges, head, at),
   }));

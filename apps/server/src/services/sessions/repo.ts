@@ -40,6 +40,7 @@ import { notFound } from "../errors";
 import type { RoleFallback } from "../orchestration/role-fallback";
 import { ACTIVE_RUN_STATUSES, ACTIVE_SESSION_STATUSES } from "./conflicts";
 import type { ForkStart } from "./fork";
+import { type RecordedTurnTier, readTurnTiers } from "./turn-tiers";
 import type { UnansweredStart } from "./unanswered-start";
 
 /** Session ids per query of `modelsOf`, so no query has too many parameters. */
@@ -212,6 +213,11 @@ export class SessionRepo {
       for (const r of rows) out.set(r.id, r.model);
     }
     return out;
+  }
+
+  /** The tier each of these sessions' turns recorded (`turn-tiers.ts`), for the scorecard. */
+  turnTiersOf(ids: Iterable<string>): RecordedTurnTier[] {
+    return readTurnTiers(this.db, ids);
   }
 
   /**

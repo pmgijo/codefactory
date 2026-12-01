@@ -3,7 +3,7 @@ import { baseBranchOf, type FactoryContext } from "./context";
 import type { FactoryPr } from "./github-port";
 import { startIntegrator } from "./integrator";
 import { awaitingStart, awaitingStartNote } from "./late-start";
-import { failItem } from "./outcomes";
+import { failItem, markStuck } from "./outcomes";
 import { prGone } from "./pr-gone";
 import { REBASE_WHY, rebasePrompt } from "./prompts";
 import { providerFailure, providerWide } from "./provider-failure";
@@ -11,8 +11,10 @@ import { rebuild } from "./rebuild";
 import { owedRecheck, recheckOf, settleRecheck } from "./recheck";
 import { revertBlocked } from "./revert-blocked";
 import { isBusy, neverRanTurn } from "./sessions";
+import { toldSetAside, withSetAside } from "./set-aside";
 import { claimSlot } from "./slots";
 import { FINISHED_STAGES } from "./store";
+import { keepingWorktreeOf } from "./worktree-owner";
 
 /**
  * Merge conflicts and the CI clock (§10.1, Review and Merge). When another merge leaves a
@@ -73,6 +75,18 @@ export function lastRebaseAsk(item: FactoryItem): string | null {
 /** Whether the audit can run in the builder's worktree: it exists and the builder is between turns. */
 export function worktreeSettled(builder: Session): boolean {
   return !builder.worktreeRemovedAt && !isBusy(builder);
+}
+
+/**
+ * Whether the work's agent is still in the turn that brings its worktree back for this head
+ * (`restoreWorktree`): nothing else starts in the worktree until that turn is over.
+ */
+export function restoringWorktree(
+  item: Pick<FactoryItem, "nudges">,
+  agent: Session,
+  headSha: string | null,
+): boolean {
+  return Boolean(item.nudges[`${RESTORE}${headSha ?? "unknown"}`]) && isBusy(agent);
 }
 
 /** The head commit the factory last saw on the item's PR (`head_<sha>`), if any. */
@@ -187,7 +201,9 @@ export function usablePrAgent(ctx: FactoryContext, item: FactoryItem): UsablePrA
   if (until) return { awaiting: until };
   const refused = backOffRefused(ctx, agent);
   ctx.store.updateItem(item.id, (i) =>
-    i.builderSessionId === agent.id ? { ...i, ...letGoPrAgent(i, agent.id, refused) } : i,
+    i.builderSessionId === agent.id
+      ? { ...i, ...letGoPrAgent(i, agent, refused, ctx.now().toISOString()) }
+      : i,
   );
   ctx.log?.(`factory: ${item.id}: its PR agent ${agent.id} never started; let go`);
   return { agent: undefined, refused };
@@ -214,16 +230,19 @@ export function backOffRefused(ctx: FactoryContext, s: Session): boolean {
  */
 export function letGoPrAgent(
   item: FactoryItem,
-  sessionId: string,
+  agent: Session,
   refused: boolean,
-): Pick<FactoryItem, "builderSessionId" | "earlierSessionIds" | "nudges"> {
+  at: string,
+): Pick<FactoryItem, "builderSessionId" | "earlierSessionIds" | "nudges" | "worktree"> {
   const n = rebaseAsks(item);
   const start = `${REBASE_START}${n}`;
   const { [`${REBASE}${n}`]: _ask, [start]: _start, ...uncounted } = item.nudges;
   return {
     builderSessionId: null,
-    earlierSessionIds: [...new Set([...item.earlierSessionIds, sessionId])],
+    earlierSessionIds: [...new Set([...item.earlierSessionIds, agent.id])],
     nudges: refused && item.nudges[start] ? uncounted : item.nudges,
+    // A worktree it made stays the work's: the next agent starts there (`worktree-owner.ts`).
+    worktree: keepingWorktreeOf(item, agent, at),
   };
 }
 
@@ -245,7 +264,12 @@ async function askToRebase(
   if (prGone(ctx, item)) return;
   const ask = rebaseAsks(item) + 1;
   const at = ctx.now().toISOString();
-  await ctx.sessions.message(agent.id, rebasePrompt(item, baseBranchOf(project), why, ask));
+  const text = rebasePrompt(item, baseBranchOf(project), why, ask);
+  // A reset of its worktree since its last turn: the request names the checkpoint its files
+  // went to (`set-aside.ts`). Only the work's own agent is told, never a session let go.
+  const mine = agent.id === item.builderSessionId;
+  await ctx.sessions.message(agent.id, mine ? withSetAside(item, text) : text);
+  if (mine) toldSetAside(ctx, item);
   const marks = Object.fromEntries([`${REBASE}${ask}`, ...also].map((k) => [k, at]));
   ctx.store.updateItem(item.id, (i) => ({
     ...i,
@@ -294,13 +318,18 @@ export async function advanceConflicting(
       const why = `it still conflicts with ${branch} after ${asked} requests to resolve them`;
       return revertBlocked(ctx, project, loop, item, why);
     }
-    return rebuild(
-      ctx,
-      project,
-      loop,
-      item,
-      `still had merge conflicts with ${branch} after ${asked} requests to rebase`,
-    );
+    const why = `still had merge conflicts with ${branch} after ${asked} requests to rebase`;
+    // A planned feature with a part built is never rebuilt: its parts are kept (§10.1 Parts).
+    if (item.plan?.parts.some((p) => p.state === "approved")) {
+      return markStuck(
+        ctx,
+        loop,
+        item,
+        `It ${why}`,
+        "Resolve the conflicts on the branch and retry it: its approved parts are kept.",
+      );
+    }
+    return rebuild(ctx, project, loop, item, why);
   }
   // The head the conflict started on, for the reviewer's re-check once it is resolved (kept as
   // first recorded when a refused integrator's request didn't count).
@@ -325,31 +354,40 @@ export async function advanceConflicting(
   return loop;
 }
 
+/** What needs the work's worktree back, as its agent and the item's note are told. */
+const RESTORE_FOR = {
+  audit: "the audit",
+  gates: "the pull request gates",
+  review: "the review",
+} as const;
+
 /**
- * The audit is required but cleanup removed the builder's worktree (its sessions were archived
- * while the item waited): a message brings the builder and its worktree back, asking it to
- * bring the branch up to date. Once per head; when its turn ends and the worktree is still
- * gone, the item fails, saying so. The audit never runs in a missing directory.
+ * The audit, the pull request gates or a reviewer need the work's worktree, but cleanup removed
+ * it (its sessions were archived while the item waited): a message brings its agent and the
+ * worktree back, asking it to bring the branch up to date. Once per head; when its turn ends and
+ * the worktree is still gone, the item fails, saying so. Nothing runs in a missing directory,
+ * and no second worktree is made for the same work (§10.1, One worktree per piece of work).
  */
-export async function restoreForAudit(
+export async function restoreWorktree(
   ctx: FactoryContext,
   project: Project,
   loop: FactoryLoop,
   item: FactoryItem,
   builder: Session,
   headSha: string | null,
+  need: keyof typeof RESTORE_FOR,
 ): Promise<FactoryLoop> {
+  const what = RESTORE_FOR[need];
   const key = `${RESTORE}${headSha ?? "unknown"}`;
   const asked = item.nudges[key];
   if (!asked) {
     if (!repairSlot(ctx, project, item, builder)) {
-      const waiting =
-        "The builder's worktree was cleaned up: waiting for a free agent to bring it back for the audit";
+      const waiting = `The builder's worktree was cleaned up: waiting for a free agent to bring it back for ${what}`;
       ctx.store.updateItem(item.id, (i) => ({ ...i, note: waiting }), { touch: false });
       return loop;
     }
-    const note = "The builder's worktree was cleaned up: bringing it back for the audit";
-    await askToRebase(ctx, project, item, builder, REBASE_WHY.worktree, note, [key]);
+    const note = `The builder's worktree was cleaned up: bringing it back for ${what}`;
+    await askToRebase(ctx, project, item, builder, REBASE_WHY.worktree(what), note, [key]);
     return loop;
   }
   if (isBusy(builder) || Date.parse(builder.updatedAt) <= Date.parse(asked)) return loop;
@@ -357,6 +395,6 @@ export async function restoreForAudit(
     ctx,
     loop,
     item,
-    "The builder's worktree was cleaned up and could not be brought back for the audit: message the builder session to restore it, then retry",
+    `The builder's worktree was cleaned up and could not be brought back for ${what}: message the builder session to restore it, then retry`,
   );
 }

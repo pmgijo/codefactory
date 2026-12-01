@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id, ProviderId, Timestamp } from "./common";
+import { ModelTier, SwitchedTurn, TierStep } from "./model-tiers";
 
 /**
  * The factory scorecard (§10.1, Visibility): how each builder and reviewer, by provider and
@@ -75,6 +76,61 @@ export const FactoryScorecardRow = z.object({
 });
 export type FactoryScorecardRow = z.infer<typeof FactoryScorecardRow>;
 
+/**
+ * One tier or one step over the window (§15.4), read from the tier recorded on each turn
+ * CodeFactory started, never inferred. Turn counts and cost are of the turns themselves; the
+ * outcomes of finished work are attributed to the tier (or step) its implementation turn ran
+ * on, so a project can compare what changed before and after a tier was set.
+ *
+ * The turns are those of the work that finished in the window (every turn of each counted
+ * item, all time, as its cost is). In the tier list a turn counts under the tier it ran on when
+ * it was `chosen` or `escalated`; one with no record, `unset` or `kept` ran on the role's or the
+ * session's model and counts under the row with no tier (`tier: null`). An item counts under
+ * the tier of its last implementation turn (no tier when it has none recorded); in the step
+ * list under that turn's step.
+ */
+export const TierScorecardRow = z.object({
+  /**
+   * The tier the turns ran on (`ranOn`). In the tier list, null is the row of turns that ran on
+   * the role's model (no tier set, none recorded, or kept); in the step list always null.
+   */
+  tier: ModelTier.nullable(),
+  /** The step. Null in the tier list. */
+  step: TierStep.nullable(),
+  /** Turns of the finished work with this tier or step. */
+  turns: z.int().nonnegative(),
+  /** Of those, turns that ran once on the next tier up after the round cap. */
+  escalated: z.int().nonnegative(),
+  /** Of those, turns where the tier was set but the session's model stayed (no live model). */
+  kept: z.int().nonnegative(),
+  /** Turns where no tier was set, so they ran where they would have without tiers. */
+  unset: z.int().nonnegative(),
+  inputTokens: z.int().nonnegative(),
+  cacheReadTokens: z.int().nonnegative(),
+  /** What the turns cost (reported, else estimated from the price table). */
+  costUsd: z.number().nonnegative(),
+  estimatedUsd: z.number().nonnegative(),
+  unpricedTurns: z.int().nonnegative(),
+  /** Finished work whose implementation ran on this tier or step (as in the other rows). */
+  finished: z.int().nonnegative(),
+  merged: z.int().nonnegative(),
+  firstPass: z.int().nonnegative(),
+  reviseRounds: z.int().nonnegative(),
+  /**
+   * What the row's finished work cost all told (every turn of each item, whatever its tier)
+   * per merge: what a merge cost when it was built on this tier. `costUsd` is split by each
+   * turn's own tier instead, so the two have different bases. Null without a merge.
+   */
+  costPerMergeUsd: z.number().nonnegative().nullable(),
+  /** Finished work that failed because of its own work. Absent from a server from before it. */
+  failed: z.int().nonnegative().optional(),
+  /** Merges reverted since. Absent from a server from before it. */
+  reverted: z.int().nonnegative().optional(),
+  /** Median time from intake to merge, in milliseconds; null without a merge. */
+  medianMergeMs: z.number().nonnegative().nullable().optional(),
+});
+export type TierScorecardRow = z.infer<typeof TierScorecardRow>;
+
 /** `GET /api/projects/:id/factory/scorecard`. Each list: most finished work first, then merges. */
 export const FactoryScorecard = z.object({
   projectId: Id,
@@ -89,5 +145,18 @@ export const FactoryScorecard = z.object({
   reviewers: z.array(FactoryScorecardRow),
   /** By builder and reviewer together. */
   pairs: z.array(FactoryScorecardRow),
+  /**
+   * By the tier the turns ran on (§15.4). Absent from a server from before tiers and empty
+   * until a tier is set and a turn has run on it.
+   */
+  tiers: z.array(TierScorecardRow).optional(),
+  /** By step (§15.4). Absent from a server from before tiers; empty until a turn has run. */
+  steps: z.array(TierScorecardRow).optional(),
+  /**
+   * The turns of the finished work whose model was switched (a `contextBefore` recorded), with
+   * their input read from the usage ledger, newest first: what the switch threshold is set
+   * from. Absent from a server from before tiers.
+   */
+  switched: z.array(SwitchedTurn).optional(),
 });
 export type FactoryScorecard = z.infer<typeof FactoryScorecard>;

@@ -151,6 +151,7 @@ export const OUTCOME_LABEL: Record<InvestigationOutcome, string> = {
   reproduced: "Reproduced",
   not_reproduced: "Not reproduced",
   implement: "Build it",
+  plan: "Build it in planned parts",
   already_done: "Already possible",
   needs_info: "Needs more information",
   out_of_scope: "Out of scope",
@@ -178,14 +179,22 @@ export function stepLabel(step: PipelineStep, type: WorkType | null): string {
       return "Reproduce";
     case "analyze":
       return "Analyze feature";
+    case "clarify":
+      return "Clarify";
+    case "plan":
+      return "Plan";
     case "implement":
       return type === "bug"
         ? "Create fix"
         : type === "docs"
           ? "Implement docs change"
           : "Implement feature";
+    case "gates":
+      return "Gates";
     case "review":
       return type === "bug" ? "Review fix" : type === "docs" ? "Checks" : "Review feature";
+    case "accept":
+      return "Accept";
     case "merge":
       return "Merge";
     case "ignored":
@@ -216,6 +225,14 @@ export function issueHelp(dark: boolean): string {
 }
 
 /** What happens at a pipeline step and what moves the work on (the diagram's node hints). */
+/**
+ * The pipeline diagram's hint on a review node, "Gates and review": the diagram draws no node
+ * for the gates (work whose gates run or failed is placed at Review), so the node says both.
+ */
+export function gatesAndReviewHelp(type: WorkType | null, autoMerge: boolean): string {
+  return `Gates and review. First: ${stepHelp("gates", type, autoMerge)} Then: ${stepHelp("review", type, autoMerge)}`;
+}
+
 export function stepHelp(step: PipelineStep, type: WorkType | null, autoMerge: boolean): string {
   switch (step) {
     case "intake":
@@ -226,12 +243,20 @@ export function stepHelp(step: PipelineStep, type: WorkType | null, autoMerge: b
       return "An agent writes a failing test or probe that shows the bug. Once it's reproduced, the same agent moves on to the fix; if it can't be, the work stops and the issue asks for more information.";
     case "analyze":
       return "An agent checks whether the feature exists already and fits the vision, then posts a spec with acceptance criteria on the issue. An accepted spec moves it on to Implement; otherwise the work stops with the reason.";
+    case "clarify":
+      return "The analyst's questions about what the issue left unsaid wait for answers: on the form, or in a reply on the issue from someone the project trusts. Once no blocking question is open the work moves on; after the wait set for the project, open questions become flagged assumptions, listed in the pull request. A dark factory answers them from context at once.";
+    case "plan":
+      return "A feature too large for one go is split by its analyst into 2 to 8 ordered parts, each owning some of the feature's criteria with the test that proves them. CodeFactory refuses a plan that leaves a criterion out; with spec approval on, you approve the plan with the spec. One planned feature is built at a time per project.";
+    case "accept":
+      return "After the last part, the reviewer checks the whole change against every criterion of the feature, with evidence. A criterion not met gets a fix part on the same pull request; one it can't verify waits for you (a dark factory flags it and merges).";
     case "implement":
       return type === "bug"
         ? "The same agent fixes the bug in its own worktree and opens a pull request with its test results. The pull request moves it on to review."
         : type === "docs"
           ? "An agent makes the documentation change in its own worktree and opens a pull request. The pull request moves it on to the checks."
           : "The same agent builds the feature to the spec in its own worktree and opens a pull request with test results, and screenshots for UI changes. The pull request moves it on to review.";
+    case "gates":
+      return "CodeFactory runs the project's pull request gates on each head the agent pushes, and reads the changed lines for shortcuts: a new suppression, a switched-off test, a weakened gate config, a placeholder. A failure goes back to the agent; only you can allow a finding.";
     case "review":
       return type === "docs"
         ? "The merge checks run on the pull request; a change that touches only documentation skips the agent review. With every check green it moves on to Merge."
@@ -296,6 +321,8 @@ export const CHECK_LABEL: Record<MergeCheckName, string> = {
   ui_evidence: "Screenshots",
   size: "Size",
   protected_paths: "Protected areas",
+  gates: "Gates",
+  diff_rules: "Diff rules",
 };
 
 export const CHECK_HELP: Record<MergeCheckName, string> = {
@@ -307,4 +334,7 @@ export const CHECK_HELP: Record<MergeCheckName, string> = {
   ui_evidence: "UI changes have screenshots attached.",
   size: "Small enough for the factory.",
   protected_paths: "Touches no protected area from the vision or the limits.",
+  gates: "The project's pull request gates passed on the head, or fail on the default branch too.",
+  diff_rules:
+    "No new suppression, switched-off test, weakened gate config or placeholder, unless a person allowed it.",
 };

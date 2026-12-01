@@ -1,8 +1,9 @@
-import type {
-  FactoryStatus,
-  FactoryWorkItem,
-  PipelineStep,
-  WorkType,
+import {
+  type FactoryStatus,
+  type FactoryWorkItem,
+  firstWorkStep,
+  type PipelineStep,
+  type WorkType,
 } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, RotateCcw, ShieldAlert } from "lucide-react";
@@ -13,7 +14,15 @@ import { heldReason } from "@/components/factory-view/held-issues";
 import { statusTone, type Tone } from "@/lib/format";
 import { useSnapshot } from "@/lib/queries";
 import { cn } from "@/lib/utils";
-import { issueHelp, LANE_HELP, REVISE_HELP, stepHelp, stepLabel, TYPE_LABEL } from "./meta";
+import {
+  gatesAndReviewHelp,
+  issueHelp,
+  LANE_HELP,
+  REVISE_HELP,
+  stepHelp,
+  stepLabel,
+  TYPE_LABEL,
+} from "./meta";
 import { Badge, type Kind } from "./node-badge";
 import { ScoutNode } from "./scout-node";
 
@@ -29,11 +38,8 @@ const MAX_CHIPS = 4;
 function place(w: FactoryWorkItem): { lane: WorkType | null; node: PipelineStep } {
   // Items from before the pipelines existed have no type once they started: the feature lane.
   const lane = w.type ?? (w.step === "intake" ? null : "feature");
-  if (w.step === "queued") {
-    if (lane === "bug") return { lane, node: "reproduce" };
-    if (lane === "feature") return { lane, node: "analyze" };
-    return { lane, node: "implement" };
-  }
+  // A queued item waits on its flow's first step after Intake.
+  if (w.step === "queued") return { lane, node: firstWorkStep(lane) };
   return { lane, node: w.step };
 }
 
@@ -258,7 +264,11 @@ export function PipelineDiagram({ f }: { f: FactoryStatus }) {
     <Node
       kind={kind}
       title={stepLabel(step, lane)}
-      hint={stepHelp(step, lane, f.limits.autoMerge)}
+      hint={
+        step === "review"
+          ? gatesAndReviewHelp(lane, f.limits.autoMerge)
+          : stepHelp(step, lane, f.limits.autoMerge)
+      }
       items={at(lane, step)}
       queued={queuedAt(lane, step)}
       projectId={projectId}

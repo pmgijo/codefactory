@@ -49,6 +49,9 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     author: "octocat",
     source: "issue",
     specApproval: null,
+    interview: null,
+    mechanical: false,
+    plan: null,
     attempts: 0,
     reason: null,
     note: null,
@@ -305,6 +308,7 @@ describe("the item sheet's steps (#181)", () => {
       "intake:done",
       "reproduce:done",
       "implement:current",
+      "gates:next",
       "review:next",
       "merge:next",
     ]);
@@ -315,6 +319,7 @@ describe("the item sheet's steps (#181)", () => {
     expect(marks({ type: "docs", step: "queued", stage: "backlog" })).toEqual([
       "intake:done",
       "implement:current (Waiting for a free agent)",
+      "gates:next",
       "review:next",
       "merge:next",
     ]);
@@ -322,8 +327,12 @@ describe("the item sheet's steps (#181)", () => {
     expect(marks({ type: "feature", step: "merge", stage: "watching" })).toEqual([
       "intake:done",
       "analyze:done",
+      "clarify:done",
+      "plan:done",
       "implement:done",
+      "gates:done",
       "review:done",
+      "accept:done",
       "merge:current (Merged; watching CI on the default branch)",
     ]);
     expect(

@@ -152,12 +152,8 @@ describe("work whose author's session is gone", () => {
     await env.setStatus(reviewer, "idle");
     await tick();
     const start = env.starts.find((s) => s.workKey === `factory:integrate:${pr.ref.number}`);
-    expect(start?.workspace).toMatchObject({
-      mode: "worktree",
-      branch: pr.headBranch,
-      baseRef: `origin/${pr.headBranch}`,
-      fetch: true,
-    });
+    // It takes over the work's worktree, where the reviewer worked: no second one is made.
+    expect(start?.workspace).toEqual({ mode: "existing", path: env.repo.get(reviewer).cwd });
     expect(start?.input?.text).toMatch(/No CI ever started[\s\S]*empty commit/);
     expect(item(id).builderSessionId).not.toBeNull();
     // While the integrator works on it, CI isn't timed out; then CI runs on its new head.
@@ -169,6 +165,30 @@ describe("work whose author's session is gone", () => {
     await tick();
     expect(item(id).checks.find((c) => c.name === "ci")?.state).toBe("pass");
     expect(item(id).nudges.infra_2).toBeUndefined();
+  });
+
+  it("creates a worktree on the PR's branch for the integrator when none is on disk", async () => {
+    env = createFactoryEnv();
+    await enable();
+    const { id, pr } = await verifying("none");
+    // Its author's session is gone and no reviewer holds a worktree: nothing is on disk.
+    env.factory.data.updateItem(id, (i) => ({
+      ...i,
+      builderSessionId: "deleted-session",
+      reviewerSessionId: null,
+    }));
+    later(2 * 60_000);
+    await tick();
+    expect(item(id)).toMatchObject({ stage: "failed", failureKind: "infrastructure" });
+    await tick();
+    await tick();
+    const start = env.starts.find((s) => s.workKey === `factory:integrate:${pr.ref.number}`);
+    expect(start?.workspace).toMatchObject({
+      mode: "worktree",
+      branch: pr.headBranch,
+      baseRef: `origin/${pr.headBranch}`,
+      fetch: true,
+    });
   });
 
   it("reviews a PR whose author's session is gone in a fresh worktree of its head", async () => {

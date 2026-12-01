@@ -13,6 +13,7 @@ import { syncSessionQueries } from "./archived-sessions";
 import { invalidateAutomations } from "./automations";
 import { invalidateContextImports } from "./context";
 import { invalidateFactory } from "./factory";
+import { invalidateGroundTruth } from "./ground-truth";
 import { snapshotKey } from "./queries";
 import { applyDomainEvent } from "./snapshot-reducer";
 import { updatesKey } from "./updates";
@@ -80,6 +81,7 @@ export function startRealtime(client: CodeFactoryClient, queryClient: QueryClien
       invalidateAutomations(queryClient, env);
       invalidateFactory(queryClient, env);
       invalidateContextImports(queryClient, env);
+      invalidateGroundTruth(queryClient, env);
     }
     if (env.seq > conn().seq) conn().setSeq(env.seq);
     for (const l of listeners) l(env);

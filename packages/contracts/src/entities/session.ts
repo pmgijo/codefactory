@@ -104,6 +104,17 @@ export const ForkOrigin = z.object({
    * the source. Absent: the user's (and on sessions recorded before it existed).
    */
   startedBy: StartedBy.optional(),
+  /**
+   * A review that runs in the source's own folder, with no worktree of its own (§9). While it
+   * is working or about to, the source takes no turn. Absent: it has its own worktree.
+   */
+  inPlace: z.boolean().optional(),
+  /** A review CodeFactory started by itself: the default review of the source's pull request. */
+  auto: z.boolean().optional(),
+  /** The head of the source's pull request when the review started. Absent: none, or unknown. */
+  prHead: z.string().min(1).optional(),
+  /** Set when that head moved while the review ran: what it says is about an older head. */
+  staleAt: Timestamp.optional(),
 });
 export type ForkOrigin = z.infer<typeof ForkOrigin>;
 

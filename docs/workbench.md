@@ -113,13 +113,45 @@ Want a second opinion before you merge? Have another agent review a session's ch
 
 In the dialog, pick the reviewer's provider, model and effort (it starts on another provider that is signed in, when there is one), and optionally say what it should focus on ("The migration and its rollback"). Then choose **Start review on …**. CodeFactory starts a new session in the same project:
 
-- **A copy of the code.** Its own worktree on a new branch from the session's branch, with the session's files at the end of its last turn copied in, uncommitted changes included, so the session can keep working while it's reviewed. The project's setup commands run first, so the reviewer can run the tests.
+- **The session's own folder.** The reviewer works in the session's worktree, on its branch, with its files as they are, uncommitted changes included. No second copy of the code is made, which matters in a large repository.
+- **The session waits.** While its review runs, the session takes no turn. A message you send it is queued and goes out when the review ends, or at once when you cancel the review.
 - **Read-only.** The reviewer can read files and run checks (tests, lint, type-check), but can't edit, commit, push or open a pull request. Only providers that enforce read-only can review.
 - **A review brief.** Its first message, from CodeFactory, names the session, its branch and base branch, the linked issue and pull request, the task and your requests along the way, what the agent says it did (as claims to check), the files it edited and your focus. It tells the reviewer how to read the whole change and what to report.
 - **A verdict.** The reviewer ends with **Approve** or **Request changes**, then its findings, most severe first, each with the file and line, a case where it fails and whether it blocks the merge, and what it checked.
-- **Original unchanged.** Nothing about the reviewed session changes. To act on the findings, send them to it as a message.
+- **Original unchanged.** The review changes nothing in the reviewed session or its files. To act on the findings, send them to it as a message.
 
-The review's header shows **Review of …** with a link back, and **Details** shows where it came from. Reviews aren't listed under **Compare with** in the Diff panel, since they have no code of their own. Review is available once the session has done some work, and while no turn is running and nothing waits on you. It's disabled in a project whose folder isn't a git repository, since the reviewer needs a worktree. A review session can't itself be reviewed. Archive the review when you're done, and its worktree is removed.
+The review's header shows **Review of …** with a link back, and **Details** shows where it came from. Reviews aren't listed under **Compare with** in the Diff panel, since they have no code of their own. Review is available once the session has done some work, and while no turn is running and nothing waits on you. It's disabled in a project whose folder isn't a git repository. A review session can't itself be reviewed, and a session gets one review at a time. Archive the review when you're done; the session's worktree stays.
+
+### Reviews that start by themselves
+
+In an Assisted project, when a session you start opens a pull request, CodeFactory has another agent review it, with no click from you. Gates come first: if the project has pull request gates (checks with `"stage": "pr"`), they run on the pull request's head and the review starts once they have passed, or once you have allowed what the diff rules found. When something fails, the failure goes back to the session and the review waits for the head that passes. When the session's **Checks** switch is off, the review starts at once.
+
+- **It starts on another provider** that is signed in and can run read-only, else on the session's own, as the dialog's default does. If the project sets a **Strong** model under **Settings > General > Models per step**, the review runs on it when that provider can review now. Your session keeps the model you picked and is never switched; only this review follows the tier.
+- **One review per pull request.** If the head moves while it runs, that review is marked stale and a new one starts on the new head. Once a review has finished, later heads aren't reviewed again by themselves; use **Review with another agent** for those.
+- **The session waits** while it runs. The session view says **Review running: your message is queued** and offers **Cancel review**, which stops it and sends what you queued at once.
+- **Its cost** shows beside the session's own, as **+ review ≈ $0.40**. A review is a session of its own, so it is never added into the session's figure.
+- **Switch it off** per project under **Settings > General > Reviews of pull requests**. Manual projects start with it off. Sessions the factory started are reviewed by the factory, and Read-only sessions aren't reviewed.
+
+### The gates and review rail
+
+A session that can change code shows where its work stands, under its header and at the top of the GitHub panel: **Implement**, **Gates**, **Review** and **Merge**. It is the same picture the Factory view draws for an item, so one rail reads the same in every mode.
+
+- **Gates** shows the project's pull request gates on the commit the pull request is at: running, passed, or failed, with the reason in a line beneath it. While the pull request has none yet it shows the last turn's run of the session's checks. Click its mark to see each gate and how it ended.
+- **"Its commits have to be pushed"** is what Gates says while the session's worktree is ahead of the pull request: CodeFactory never moves a worktree, so the gates wait for the push, and nothing asks an agent to do it.
+- **Off, never missing.** With the session's **Checks** switch off the Gates step reads **Off** from the start, and a project with no gates reads **Skipped**: the rail never suggests work was checked when it wasn't.
+- **Review** is the reviewer's step while a review runs in the session's folder, and reads **Skipped** where the project's default review is off and none was asked for.
+- **Merge** is yours: it says "Waiting for you to merge" once the gates passed and the review ended, and the pull request panel's merge refuses red or unfinished gates (below).
+
+The Assistant, Chief and Read-only sessions carry no work and show no rail.
+
+### Merging while the gates are red
+
+A merge you make in CodeFactory (the pull request panel's **Squash and merge**, or **Merge** on an inbox item) is checked against the pull request's gates first:
+
+- **Gates are red**: a `pr` gate of the head's own fails, or a diff-rule finding isn't allowed. Gates that also fail on the default branch don't count.
+- **Gates haven't finished**: they wait for a turn to end or for commits to be pushed, or one is still running.
+
+Either way the merge is refused and a dialog says what stands in the way. **Merge anyway** asks for a reason and goes ahead; the reason is recorded on the pull request's gates for that commit only. An allowance given while the gates were unfinished doesn't cover a commit that then fails. Gates that are off (the session's **Checks** switch is off, a Read-only session, no gates defined) or passed refuse nothing, and neither does a pull request no session worked on. The factory's own merge isn't asked: it holds a pull request to its own gates. A merge made on GitHub itself isn't checked either.
 
 ## Share a session
 

@@ -28,11 +28,14 @@ import {
   recheckWhy,
   withoutRecheckRequest,
 } from "./recheck";
-import { CLEAN_REVIEW, environmentStrikes, replaceBlockedReviewer } from "./review-environment";
+import { environmentStrikes, replaceBlockedReviewer } from "./review-environment";
 import { pickReviewer, type ReviewerChoice, type ReviewerWait } from "./reviewer-choice";
 import { isBusy } from "./sessions";
 import { claimSlot, reviewTier } from "./slots";
+import { startedOn, stepModel, tuningTiers } from "./tier-choice";
 import { mayAutoMerge } from "./trust";
+import { workPlace } from "./work-worktree";
+import { worktreeHeldBy } from "./worktree-owner";
 
 /**
  * The independent reviewer (§10.1, Review): started on another provider when one is
@@ -43,26 +46,16 @@ import { mayAutoMerge } from "./trust";
 
 const ENDED = new Set(["idle", "interrupted", "completed", "failed", "stopped"]);
 
+/** A reviewer session that started, and whether it created the work's worktree. */
+interface StartedReviewer {
+  sessionId: string;
+  provider: string;
+  note: string | null;
+  created: boolean;
+}
+
 /** Times a reviewer session that died is replaced before the item fails (infrastructure). */
 const MAX_REVIEWER_RESTARTS = 3;
-
-/**
- * Where a new reviewer works: in the PR agent's worktree while it is there (offline, on the
- * PR branch), otherwise in a fresh worktree on the PR's head, fetched by CodeFactory (a revert PR
- * opened through the API, an author whose session is gone, a worktree cleanup removed, or an
- * earlier reviewer whose environment there couldn't verify the change).
- */
-function reviewHead(
-  ctx: FactoryContext,
-  project: Project,
-  item: FactoryItem,
-  pr: FactoryPr,
-): { headBranch: string; baseBranch: string } | null {
-  const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
-  const shared = builder?.worktreePath && !builder.worktreeRemovedAt;
-  if (shared && !item.nudges[CLEAN_REVIEW]) return null;
-  return { headBranch: pr.headBranch, baseBranch: baseBranchOf(project) };
-}
 
 /**
  * Where the item's next review runs: the settings' reviewer among the providers available now
@@ -75,12 +68,18 @@ function chooseReviewer(
 ): ReviewerChoice | ReviewerWait {
   const skipped = skippedProviders(item, ctx.now());
   const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
+  // The review step's tier (strong), when the factory set one, stands in for the reviewer
+  // setting; unset, the setting of today stands (§15.4).
+  const strong = stepModel("review", tuningTiers(loop.tuning)).model;
+  const tuning = strong
+    ? { ...loop.tuning, reviewerProvider: strong.provider, reviewerModel: strong.model }
+    : loop.tuning;
   return pickReviewer({
     author: {
       provider: item.builderProvider ?? builder?.provider ?? null,
       model: builder?.model ?? null,
     },
-    tuning: loop.tuning,
+    tuning,
     available: ctx.sessions.providers().filter((p) => !skipped.some((s) => s.provider === p)),
     unavailable: [...ctx.sessions.unavailable(), ...skipped],
     name: (id) => ctx.sessions.displayName(id),
@@ -88,7 +87,7 @@ function chooseReviewer(
 }
 
 /** Start a reviewer session for the item (the whole review, or the brief given). */
-async function startReviewer(
+export async function startReviewer(
   ctx: FactoryContext,
   project: Project,
   loop: FactoryLoop,
@@ -96,25 +95,35 @@ async function startReviewer(
   vision: string,
   pr: FactoryPr,
   text?: string,
-): Promise<
-  | { sessionId: string; provider: string; note: string | null }
-  | { status: string }
-  | { waiting: string }
-> {
+): Promise<StartedReviewer | { status: string } | { waiting: string }> {
   const choice = chooseReviewer(ctx, loop, item);
   if (choice.wait) return { waiting: choice.note };
+  // Recorded only when the factory set the review tier, and `chosen` only if the turn got it.
+  const picked = stepModel("review", tuningTiers(loop.tuning));
+  const tier = picked.model
+    ? startedOn(picked, { provider: picked.model.provider, model: picked.model.model }, choice)
+    : undefined;
+  // In the work's one worktree (`work-worktree.ts`): the one on disk, or, when the work has
+  // none yet, one this reviewer creates on the PR's branch.
+  const place = workPlace(ctx, project, item, pr);
   const res = await ctx.sessions.startReviewer(
     item,
     vision,
     choice,
     choice.note,
-    reviewHead(ctx, project, item, pr),
+    place,
     mayAutoMerge(item, project.factoryLimits),
     text,
     text ? undefined : await briefLessons(ctx, item),
+    tier,
   );
   if (res.status !== "started") return { status: res.status };
-  return { sessionId: res.sessionId, provider: choice.provider, note: choice.note };
+  return {
+    sessionId: res.sessionId,
+    provider: choice.provider,
+    note: choice.note,
+    created: "create" in place,
+  };
 }
 
 /**
@@ -124,10 +133,7 @@ async function startReviewer(
  * reviewer it takes over from directly (a failed one, for a re-check) is let go as an earlier
  * session, which the loop archives now that it is replaced (#411).
  */
-function withReviewer(
-  item: FactoryItem,
-  res: { sessionId: string; provider: string; note: string | null },
-): FactoryItem {
+export function withReviewer(item: FactoryItem, res: StartedReviewer, at: string): FactoryItem {
   const { reviewer: _nudged, ...nudges } = item.nudges;
   return {
     ...item,
@@ -136,6 +142,9 @@ function withReviewer(
     reviewerProvider: res.provider,
     reviewerNote: res.note,
     nudges,
+    // It creates the work's worktree (the work had none): recorded now, though its folder is
+    // known only once it has started, so later agents find it through this session.
+    worktree: res.created ? worktreeHeldBy(res.sessionId, at) : item.worktree,
   };
 }
 
@@ -144,7 +153,7 @@ function withReviewer(
  * (`slots.ts`). `wake` is the reviewer session a message wakes, when it is between turns; a
  * message to one mid-turn waits behind that turn and needs no slot.
  */
-function reviewSlot(
+export function reviewSlot(
   ctx: FactoryContext,
   project: Project,
   item: FactoryItem,
@@ -201,8 +210,9 @@ export async function ensureReviewer(
     }));
   }
   return ctx.store.updateItem(item.id, (i) => {
-    const next = withReviewer(i, res);
-    const nudges = withAskedHead(next.nudges, pr.headSha, ctx.now().toISOString());
+    const started = ctx.now().toISOString();
+    const next = withReviewer(i, res, started);
+    const nudges = withAskedHead(next.nudges, pr.headSha, started);
     return { ...next, note: null, nudges };
   });
 }
@@ -272,7 +282,7 @@ async function requestRecheck(
     }));
   }
   return ctx.store.updateItem(item.id, (i) => {
-    const next = withReviewer(i, res);
+    const next = withReviewer(i, res, at);
     return {
       ...next,
       note: `${why}: a fresh reviewer ${commits ? "re-reviews them" : "re-checks the conflict resolution"}`,

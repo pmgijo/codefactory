@@ -10,6 +10,7 @@ import { type AnyServerTool, defineTool } from "../../define";
 import { assertMayAdmit, assertMayRetry } from "../pm/issue-trust";
 import { factoryReportReproduction, factorySubmitAnalysis, factorySubmitReview } from "./builder";
 import { factoryHoldIssue, factoryReleaseIssue } from "./hold";
+import { factorySubmitAcceptance, factorySubmitPlan } from "./plan";
 import { factoryFileIssue, factoryPlanRound, factoryReportFindings } from "./scout";
 import { asTool, forSession, inFactoryProject } from "./shared";
 
@@ -162,6 +163,33 @@ export const factoryRetryItem = defineTool({
     }),
 });
 
+/** `factory_revise_plan`: the Assistant asks for a revised plan of a planned feature's parts not yet built. */
+export const factoryRevisePlan = defineTool({
+  name: "factory_revise_plan",
+  description:
+    "Ask for a revised plan of a planned feature being built: its agent proposes the parts not yet approved again (the approved parts and the feature's criteria stay), with your note on what should change. Use it when a part can't be built as planned (factory_status shows 'Plan needs revising') or the rest should be done differently. At most two revisions per feature; a further request stops it for the user. Work let in from an untrusted author is revised only when the user asked you to in this turn.",
+  roles: ["pm"],
+  scope: "project",
+  alwaysLoad: true,
+  isAvailable: inFactoryProject,
+  input: z.object({ itemId: z.string(), note: z.string().trim().min(1).max(4_000) }),
+  handler: async (input, { services, projectId, sessionId, caller }) =>
+    asTool(() => {
+      assertMayRetry(
+        services,
+        { caller, sessionId },
+        services.factory.item(projectId, input.itemId),
+      );
+      const item = services.factory.requestPlanRevision(
+        projectId,
+        input.itemId,
+        { note: input.note },
+        "assistant",
+      );
+      return { itemId: item.id, stage: item.stage, note: item.note };
+    }),
+});
+
 /** `factory_record_decision`: a dark-factory agent records a call it made instead of asking. */
 export const factoryRecordDecision = defineTool({
   name: "factory_record_decision",
@@ -180,6 +208,9 @@ export const factoryTools: AnyServerTool[] = [
   factoryReportReproduction,
   factorySubmitAnalysis,
   factorySubmitReview,
+  factorySubmitPlan,
+  factoryRevisePlan,
+  factorySubmitAcceptance,
   factoryPlanRound,
   factoryReportFindings,
   factoryFileIssue,

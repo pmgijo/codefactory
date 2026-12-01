@@ -1,5 +1,6 @@
 import {
   ArchivedSessionsPage,
+  CancelReviewResponse,
   ClaudeSdkStatus,
   CompactSessionResponse,
   CreateProjectResponse,
@@ -50,6 +51,7 @@ import { httpAutomationsApi } from "./automations-api";
 import type { CodeFactoryClient, SendMode } from "./client";
 import { httpContextApi } from "./context-api";
 import { httpFactoryApi } from "./factory-api";
+import { httpGroundTruthApi } from "./ground-truth-api";
 import { createFetcher } from "./http";
 import {
   httpAgentConfigApi,
@@ -154,6 +156,8 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
       post(`/sessions/${enc(id)}/handoff`, req, (v) => HandoffSessionResponse.parse(v)),
     reviewSession: (id, req) =>
       post(`/sessions/${enc(id)}/review`, req, (v) => ReviewSessionResponse.parse(v)),
+    cancelReview: (id) =>
+      post(`/sessions/${enc(id)}/review/cancel`, {}, (v) => CancelReviewResponse.parse(v)),
     exportSession: (id) =>
       get(`/sessions/${enc(id)}/export`, (v) => SessionTranscriptExport.parse(v)),
     queue: httpQueueApi(http),
@@ -198,6 +202,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     automations: httpAutomationsApi(http),
     factory: httpFactoryApi(http),
     context: httpContextApi(http),
+    groundTruth: httpGroundTruthApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
     secrets: httpSecretsApi(http),

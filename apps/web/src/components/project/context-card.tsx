@@ -22,9 +22,17 @@ export function ContextCard({ projectId }: { projectId: string }) {
       <div className="mb-2 flex items-center gap-2">
         <SectionLabel>Context</SectionLabel>
         <Link
-          to="/projects/$projectId/context"
+          to="/projects/$projectId/ground-truth"
           params={{ projectId }}
           className="ml-auto text-2xs text-muted-foreground hover:text-foreground"
+          data-testid="context-card-ground-truth"
+        >
+          Ground truth
+        </Link>
+        <Link
+          to="/projects/$projectId/context"
+          params={{ projectId }}
+          className="text-2xs text-muted-foreground hover:text-foreground"
         >
           Open →
         </Link>

@@ -19,6 +19,10 @@ import type { FactoryContext } from "./context";
 /** One priced ledger turn, as the usage service reads it (`UsageService.turnsOf`). */
 export interface LedgerTurn {
   sessionId: string;
+  /** The turn, for joining what the turn recorded (the scorecard's tiers). */
+  turnId?: string;
+  /** The model the ledger recorded for the turn (priced input of a switched turn). */
+  model?: string;
   provider: string;
   ts: string;
   inputTokens: number;
@@ -150,8 +154,8 @@ export function itemTurns(
   ctx: Pick<FactoryContext, "usage" | "sessions">,
   projectId: string,
   items: FactoryItem[],
+  sessionsOf: Map<string, Set<string>> = sessionsOfItems(ctx, projectId, items),
 ): Map<string, LedgerTurn[]> {
-  const sessionsOf = sessionsOfItems(ctx, projectId, items);
   const all = new Set([...sessionsOf.values()].flatMap((ids) => [...ids]));
   const bySession = turnsBySession(ctx, all);
   return new Map(

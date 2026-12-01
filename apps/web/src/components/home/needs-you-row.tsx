@@ -17,20 +17,25 @@ const ICONS: Partial<Record<InboxItemKind, LucideIcon>> = {
   approval: ShieldQuestion,
   question: CircleHelp,
   spec_approval: FileCheck,
+  interview: CircleHelp,
   pr_review: GitPullRequest,
   run_failed: TriangleAlert,
   cleanup_failed: TriangleAlert,
+  gate_guard: TriangleAlert,
+  checks_stopped: TriangleAlert,
 };
 
 const LABELS: Partial<Record<InboxItemKind, string>> = {
   approval: "Approve",
   question: "Answer",
   spec_approval: "Review",
+  interview: "Answer",
   setup_change: "Review",
   pr_review: "Review",
   spot_check: "Review",
   triage: "Decide",
   run_failed: "Look",
+  checks_stopped: "Look",
 };
 
 /**

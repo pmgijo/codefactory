@@ -1,6 +1,6 @@
 import type { GithubService } from "../github/github-service";
 import { authorAssociation } from "../github/graphql";
-import type { Commenter } from "./github-port";
+import type { Commenter, IssueComment } from "./github-port";
 
 /**
  * Who commented on an issue or pull request, for the factory's trust checks (`comment-trust.ts`):
@@ -42,4 +42,36 @@ export async function commenters(
     ]);
     return [...conversation, ...reviews, ...inline].map(commenter);
   });
+}
+
+/**
+ * The issue's conversation after comment `afterId` (all when null), oldest first. With `since`,
+ * GitHub sends only comments updated at or after it, so a check reads the new ones rather than
+ * every page; an older comment edited since is dropped by `afterId`.
+ */
+export async function issueComments(
+  github: GithubService,
+  projectId: string,
+  number: number,
+  opts: { afterId: number | null; since: string | null },
+): Promise<IssueComment[]> {
+  const { owner, repo } = github.githubRepo(projectId);
+  const all = await github.client.run((o) =>
+    o.paginate(o.rest.issues.listComments, {
+      owner,
+      repo,
+      issue_number: number,
+      per_page: 100,
+      ...(opts.since ? { since: opts.since } : {}),
+    }),
+  );
+  return all
+    .filter((c) => opts.afterId === null || c.id > opts.afterId)
+    .sort((a, b) => a.id - b.id)
+    .map((c) => ({
+      ...commenter(c),
+      id: c.id,
+      body: c.body ?? "",
+      updatedAt: c.updated_at ?? null,
+    }));
 }

@@ -53,6 +53,9 @@ export function projectToRow(p: Project): ProjectRow {
     agentCiEnv: p.agentCiEnv,
     // Events written before the setting existed carry none: those projects run locally.
     executionBackend: p.execution?.backend ?? "local",
+    // Absent: the mode's default, which is a null column.
+    sessionReview: p.sessionReview ?? null,
+    tiers: p.tiers ?? null,
     pinned: p.pinned,
     sortOrder: p.sortOrder,
     github: p.kind === "github" ? p.github : null,
@@ -64,10 +67,13 @@ export function projectToRow(p: Project): ProjectRow {
 }
 
 export function rowToProject(r: ProjectRow): Project {
-  const { github, factoryLimits, remoteWarning, executionBackend, ...rest } = r;
+  const { github, factoryLimits, remoteWarning, executionBackend, sessionReview, tiers, ...rest } =
+    r;
   return Project.parse({
     ...rest,
     execution: { backend: executionBackend },
+    ...(sessionReview === null ? {} : { sessionReview }),
+    ...(tiers === null ? {} : { tiers }),
     factoryLimits: factoryLimits ?? undefined,
     ...(r.kind === "github" ? { github } : {}),
     ...(remoteWarning ? { remoteWarning } : {}),
@@ -94,11 +100,12 @@ export function rowToSession(r: SessionRow): Session {
 }
 
 export function inboxToRow(i: InboxItem): InboxRow {
-  return { ...i, attempts: inboxAttempts(i) };
+  return { ...i, attempts: inboxAttempts(i), redGates: i.redGates ?? null };
 }
 
 export function rowToInbox(r: InboxRow): InboxItem {
-  return InboxItem.parse(r);
+  const { redGates, ...rest } = r;
+  return InboxItem.parse({ ...rest, ...(redGates === null ? {} : { redGates }) });
 }
 
 export function automationToRow(a: Automation): AutomationRow {

@@ -5,6 +5,7 @@ import { createPullRequestTool } from "../src/mcp/tools/github/create-pull-reque
 import type { AppServices } from "../src/services/container";
 import { builderResume } from "../src/services/factory/prompts";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { NO_QUESTIONS } from "./support/interview";
 
 /**
  * Issue #365, follow-ups to the spec approval (#363): a builder restarted while it revises its
@@ -32,6 +33,7 @@ const toBuilder = (id: string) =>
 
 const SPEC: FactoryAnalysisReport = {
   decision: "implement",
+  interview: NO_QUESTIONS,
   summary: "No export yet",
   spec: "An Export button that downloads the tasks as CSV",
   acceptanceCriteria: ["Export downloads a CSV of all tasks"],

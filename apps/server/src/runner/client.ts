@@ -4,6 +4,7 @@ import {
   CODEFACTORY_VERSION,
   HOME_RUNNER_ID,
   RUNNER_PROTOCOL_VERSION,
+  type RunnerCapabilities,
   type RunnerCommand,
   type RunnerCommandName,
   type RunnerCommandOf,
@@ -160,6 +161,7 @@ export class RunnerClient {
   private proxyUrl: string | null = null;
   private runnerPid: number | undefined;
   private where: RunnerHostInfo | null = null;
+  private features: RunnerCapabilities | null = null;
   private current: RunnerConnectionStatus = {
     state: "starting",
     runnerId: null,
@@ -187,6 +189,14 @@ export class RunnerClient {
   /** Where the runner runs, from its last `welcome`; null before one (or from older runners). */
   get hostInfo(): RunnerHostInfo | null {
     return this.where;
+  }
+
+  /**
+   * What the runner said it can do in its last `welcome`; null before one. It is the running
+   * process's own word: a runner replaced by a newer one says so in its next `welcome`.
+   */
+  get capabilities(): RunnerCapabilities | null {
+    return this.features;
   }
 
   /** The current exec link process's pid, when the link is a local child process. */
@@ -481,6 +491,7 @@ export class RunnerClient {
     this.runnerId = msg.runnerId;
     const { platform, arch, home, backend } = msg;
     this.where = platform || arch || home || backend ? { platform, arch, home, backend } : null;
+    this.features = msg.capabilities;
     const row = this.opts.db
       .select()
       .from(runnerState)

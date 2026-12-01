@@ -3,7 +3,6 @@ import type { FactoryItem, ReviewVerdictInit, Session } from "@codefactory/contr
 import { ReviewVerdict } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { SessionArchiver, type SessionArchiverDeps } from "../src/services/factory/cleanup";
-import { CLEAN_REVIEW } from "../src/services/factory/review-environment";
 import { FACTORY_STARTER } from "../src/services/factory/sessions";
 import { VIEW_ITEMS } from "../src/services/factory/store";
 import { sampleSession } from "./helpers";
@@ -192,15 +191,14 @@ describe("archiving finished factory work (§10.1)", () => {
     env = createFactoryEnv();
     enable();
     const it1 = backlogItem();
-    // The item's reviews run in a clean worktree on the PR's head, not the builder's.
-    env.factory.data.updateItem(it1.id, (i) => ({
-      ...i,
-      nudges: { ...i.nudges, [CLEAN_REVIEW]: new Date().toISOString() },
-    }));
     const verifying = await toVerifying(it1);
     expect(verifying.stage).toBe("verifying");
     const builder = verifying.builderSessionId as string;
     const first = verifying.reviewerSessionId as string;
+    // A reviewer from before one worktree per piece of work: it reviewed in a clean worktree
+    // of its own, not the builder's. Reviewers no longer get one, so this one is seeded.
+    const own = join(env.dir, "wt", "own-reviewer");
+    env.repo.update(first, (s) => ({ ...s, cwd: own, worktreePath: own }));
     expect(session(first).worktreePath).toBeTruthy();
     expect(session(first).worktreePath).not.toBe(session(builder).worktreePath);
 

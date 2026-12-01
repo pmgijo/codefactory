@@ -1,10 +1,12 @@
 import {
   checksPassed,
   type FactoryItem,
+  type FactoryItemRail,
   type FactoryPrEntry,
   type FactoryPrState,
   type GitHubPrRef,
   type Project,
+  pipelineStep,
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { localDay } from "./policy";
@@ -134,6 +136,27 @@ export function ownedPr(ctx: FactoryContext, i: FactoryItem): GitHubPrRef | null
   if (!OWNING_STAGES.includes(i.stage)) return null;
   if (i.pr) return isOpen(i) ? i.pr : null;
   return unreplacedOriginal(ctx, i);
+}
+
+/**
+ * What an item's gate rail needs beyond the item (`FactoryItemResponse.rail`): the same step and
+ * active session its row in the status carries, and whether its pull request waits for a person
+ * to merge it, as `pullRequests` would list it.
+ */
+export function itemRail(
+  ctx: FactoryContext,
+  project: Project,
+  item: FactoryItem,
+): FactoryItemRail {
+  const step = pipelineStep(item);
+  const queued = mergeQueue(ctx, project).some((i) => i.id === item.id);
+  const listed = Boolean(item.pr) && isOpen(item) && OWNING_STAGES.includes(item.stage);
+  return {
+    step,
+    activeSessionId:
+      step === "review" && item.reviewerSessionId ? item.reviewerSessionId : item.builderSessionId,
+    mergeWaitsOnPerson: listed && prState(item, project, queued) === "waiting_for_you",
+  };
 }
 
 /** Most PRs the panel lists (the queue comes first, so it is never cut). */

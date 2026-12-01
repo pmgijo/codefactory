@@ -2,6 +2,7 @@ import type { FactoryItem, ReviewVerdictInit } from "@codefactory/contracts";
 import { pipelineStep, ReviewVerdict } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { NO_QUESTIONS } from "./support/interview";
 
 const APPROVE: ReviewVerdictInit = {
   verdict: "approve",
@@ -176,6 +177,7 @@ describe("the pipelines (§10.1)", () => {
     expect(pipelineStep(item(id))).toBe("analyze");
     const res = await env.factory.submitAnalysis(builderOf(id), {
       decision: "implement",
+      interview: NO_QUESTIONS,
       summary: "Not there yet",
       spec: "An Export button that downloads CSV",
       acceptanceCriteria: ["Export downloads a CSV of all tasks"],
@@ -217,6 +219,7 @@ describe("the pipelines (§10.1)", () => {
     const id = byIssue(feat.number).id;
     await env.factory.submitAnalysis(builderOf(id), {
       decision: "implement",
+      interview: NO_QUESTIONS,
       summary: "Missing",
       spec: "Export",
       acceptanceCriteria: ["Exports"],

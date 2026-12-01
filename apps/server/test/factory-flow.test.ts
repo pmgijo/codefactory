@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { VISION_TEMPLATE } from "../src/services/factory/vision";
 import { FakeFactoryGithub } from "./support/fake-factory-github";
 import { type Harness, startHarness, waitUntil } from "./support/harness";
+import { NO_QUESTIONS } from "./support/interview";
 
 /**
  * The software and dark factory end to end on a real server and runner with the Fake
@@ -234,6 +235,7 @@ describe("factory pipelines with the Fake provider (§10.1)", () => {
       "factory_submit_analysis",
       {
         decision: "implement",
+        interview: NO_QUESTIONS,
         summary: "No theme support yet",
         spec: "A theme toggle in settings",
         acceptanceCriteria: ["A dark theme can be chosen"],
@@ -291,6 +293,7 @@ describe("factory pipelines with the Fake provider (§10.1)", () => {
       "factory_submit_analysis",
       {
         decision: "implement",
+        interview: NO_QUESTIONS,
         summary: "Nothing exists yet",
         spec: "The app skeleton",
         acceptanceCriteria: ["The app starts"],

@@ -1,5 +1,5 @@
 import { githubPrId, type InboxItem } from "@codefactory/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ExternalLink, Eye, GitMerge, GitPullRequest, Play, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +7,7 @@ import { SPOT_CHECKS_ANCHOR } from "@/components/factory/spot-checks";
 import { ChecksBadge, ReviewDecisionBadge } from "@/components/github/github-bits";
 import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
+import { useGatedMerge } from "@/lib/merge-gates";
 import { platform } from "@/lib/platform";
 import { useLayoutStore } from "@/stores/layout";
 import { RunFailedActions } from "./run-failed-actions";
@@ -41,7 +42,6 @@ export function PrReviewStatus({ item }: { item: InboxItem }) {
 /** The in-place answer for non-mirrored inbox items (§11.1); triage has its own card. */
 export function InboxActions({ item }: { item: InboxItem }) {
   const client = useClient();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const openTab = useLayoutStore((s) => s.openRightTab);
   const fail = (e: Error) => toast.error("Couldn't update the item", { description: e.message });
@@ -56,19 +56,19 @@ export function InboxActions({ item }: { item: InboxItem }) {
     onError: fail,
     onSuccess: () => toast.success("New worktrees run these setup commands from now on"),
   });
-  const merge = useMutation({
-    mutationFn: async () => {
-      const prId = prIdOf(item);
-      if (!prId) throw new Error("This item has no pull request");
-      const res = await client.github.merge(prId, { method: "squash" });
-      if (!res.merged) throw new Error("GitHub did not merge the pull request");
-      return res;
-    },
-    onError: (e) => toast.error("Couldn't merge", { description: e.message }),
-    onSuccess: () => {
-      toast.success(`Merged #${item.pr?.number}`);
-      void queryClient.invalidateQueries({ queryKey: ["github"] });
-    },
+  // The head the item shows: the pull request the item's status line already reads. The merge
+  // names it, so "Merge anyway" covers that commit and no other; without one it can't be given.
+  const prId = prIdOf(item);
+  const livePr = useQuery({
+    queryKey: ["github", "pr", prId],
+    queryFn: () => client.github.pr(prId ?? ""),
+    enabled: Boolean(prId) && item.kind === "pr_review",
+  });
+  // The same check as the pull request panel's: red or unfinished gates open "Merge anyway".
+  const { merge, dialog: mergeDialog } = useGatedMerge({
+    prId,
+    number: item.pr?.number,
+    sha: livePr.data?.headSha ?? undefined,
   });
   // Archiving again retries the worktree removal; the server resolves the item when it works.
   // A container kept for work it hasn't pushed (#337) can be deleted anyway from here.
@@ -115,9 +115,14 @@ export function InboxActions({ item }: { item: InboxItem }) {
       };
       return (
         <>
-          <Button size="sm" onClick={() => merge.mutate()} disabled={busy || !prIdOf(item)}>
+          <Button
+            size="sm"
+            onClick={() => merge.mutate(undefined)}
+            disabled={busy || !prIdOf(item)}
+          >
             <GitMerge /> {merge.isPending ? "Merging…" : "Merge"}
           </Button>
+          {mergeDialog}
           <Button size="sm" variant="outline" onClick={openPr}>
             <GitPullRequest /> Open PR
           </Button>
@@ -175,6 +180,31 @@ export function InboxActions({ item }: { item: InboxItem }) {
           <Button size="sm" variant="ghost" onClick={() => dismiss.mutate()} disabled={busy}>
             Don't run
           </Button>
+        </>
+      );
+    // A gate that fails on the default branch, or a guard that can't check it: the factory
+    // closes these itself once they no longer hold. Dismissing the second lets builds start again.
+    case "gate_guard":
+      return dismissButton;
+    // A session that stopped with checks still failing: open it to send it on or fix it.
+    // CodeFactory closes the item once the session's checks run again.
+    case "checks_stopped":
+      return (
+        <>
+          {item.sessionId && (
+            <Button
+              size="sm"
+              onClick={() =>
+                void navigate({
+                  to: "/sessions/$sessionId",
+                  params: { sessionId: item.sessionId as string },
+                })
+              }
+            >
+              <Eye /> Open session
+            </Button>
+          )}
+          {dismissButton}
         </>
       );
     case "automation_result":

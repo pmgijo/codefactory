@@ -22,7 +22,9 @@ import { Project } from "./entities/project";
 import { Session } from "./entities/session";
 import { FACTORY_EVENT_PAYLOADS } from "./factory-api";
 import { GITHUB_EVENT_PAYLOADS } from "./github";
+import { GROUND_TRUTH_EVENT_PAYLOADS } from "./ground-truth";
 import { ConflictRecord, Notice } from "./orchestration";
+import { PR_GATE_EVENT_PAYLOADS } from "./pr-gates";
 import { PtyId } from "./runner/commands";
 import { RunnerDeletedPayload, RunnerRecordRef, RunnerRegisteredPayload } from "./runners";
 import { Settings } from "./settings";
@@ -181,6 +183,11 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   globalEvent("factory.lesson.updated", FACTORY_EVENT_PAYLOADS["factory.lesson.updated"]),
   // A site import of the context library (§12.7): the whole record after every step.
   globalEvent("context.import.updated", CONTEXT_IMPORT_EVENT_PAYLOADS["context.import.updated"]),
+  // The gates of a session's pull request (§9): the whole record after every change. Its name
+  // doesn't start with `pr.`, which is what GitHub's own pull request events start with.
+  globalEvent("pr_gates.updated", PR_GATE_EVENT_PAYLOADS["pr_gates.updated"]),
+  // A project's ground truth (§12.8): its scan, proposed gates and survey, whole after every change.
+  globalEvent("ground_truth.updated", GROUND_TRUTH_EVENT_PAYLOADS["ground_truth.updated"]),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 export type EventType = EventEnvelope["type"];

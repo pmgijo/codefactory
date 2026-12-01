@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GitHubIssueRef, GitHubPrRef, Id, Timestamp } from "./common";
+import { ALLOWANCE_REASON_MAX } from "./factory-gates";
 
 /**
  * GitHub issue and pull request flow (§9): projections synced from GitHub, the events the
@@ -344,13 +345,28 @@ export const GithubLabelRequest = z.object({
 });
 export type GithubLabelRequest = z.infer<typeof GithubLabelRequest>;
 
-export const MergePrRequest = z.object({
-  method: z.enum(["squash", "merge", "rebase"]).default("squash"),
-  /** Only merge when the head is still this commit. */
-  sha: z.string().optional(),
-  commitTitle: z.string().max(256).optional(),
-  commitMessage: z.string().max(65_000).optional(),
-});
+export const MergePrRequest = z
+  .object({
+    method: z.enum(["squash", "merge", "rebase"]).default("squash"),
+    /** Only merge when the head is still this commit. */
+    sha: z.string().optional(),
+    commitTitle: z.string().max(256).optional(),
+    commitMessage: z.string().max(65_000).optional(),
+    /**
+     * Merge although the pull request's gates are red or haven't finished (§9). Without it such
+     * a merge is refused with 409 `gates_red` or `gates_unfinished`. It needs `sha`: the
+     * allowance covers the head the person was looking at, so it names it, and the reason is
+     * recorded with that head. Only a person's request carries it: no agent tool reaches this
+     * route.
+     */
+    allowRedGates: z
+      .object({ reason: z.string().trim().min(1).max(ALLOWANCE_REASON_MAX) })
+      .optional(),
+  })
+  .refine((req) => !req.allowRedGates || Boolean(req.sha), {
+    message: "allowRedGates needs `sha`: name the head the allowance covers",
+    path: ["sha"],
+  });
 export type MergePrRequest = z.infer<typeof MergePrRequest>;
 
 export const MergePrResponse = z.object({ merged: z.boolean(), sha: z.string().nullable() });

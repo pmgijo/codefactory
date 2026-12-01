@@ -66,6 +66,36 @@ describe("runner protocol", () => {
     });
   });
 
+  it("round-trips a welcome that says its reset drops no commit, and one that doesn't say", () => {
+    const welcome = {
+      type: "welcome" as const,
+      protocolVersion: RUNNER_PROTOCOL_VERSION,
+      runnerId: "runner-3",
+      runnerVersion: "0.0.0",
+      pid: 9,
+      startedAt: ts,
+      providers: [],
+      sessions: [],
+      journal: { lastSeq: 0, unacked: 0 },
+      draining: false,
+    };
+    const base = { pty: true, browser: true, git: true, mcpProxy: true };
+    const current = roundTrip(RunnerToServerMessage, {
+      ...welcome,
+      capabilities: { ...base, resetKeepsCommits: true },
+    });
+    expect(current.type === "welcome" && current.capabilities.resetKeepsCommits).toBe(true);
+    // An older runner's welcome has no such field: it parses, and the field stays absent.
+    const older = roundTrip(RunnerToServerMessage, { ...welcome, capabilities: base });
+    expect(older.type === "welcome" && "resetKeepsCommits" in older.capabilities).toBe(false);
+    expect(
+      RunnerToServerMessage.safeParse({
+        ...welcome,
+        capabilities: { ...base, resetKeepsCommits: "yes" },
+      }).success,
+    ).toBe(false);
+  });
+
   it("round-trips provider list updates", () => {
     const update = roundTrip(RunnerToServerMessage, {
       type: "providers",

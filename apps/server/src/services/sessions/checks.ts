@@ -1,18 +1,23 @@
 import {
+  type AutonomyLevel,
   CHECK_MESSAGE_LIMIT,
   CHECK_MESSAGE_TAIL,
   type CheckResult,
   type CheckRunData,
   type CheckRunOutcome,
+  checksLoopByDefault,
   checksOf,
   DEFAULT_CHECK_ROUNDS,
   type MessageSender,
+  type Project,
   type Role,
   type Session,
   type SessionChecks,
+  type StartSessionRequest,
   type UpdateSessionRequest,
   type UserInput,
 } from "@codefactory/contracts";
+import { isFactorySession } from "../factory/starter";
 import { readProjectConfig } from "../projects/project-config";
 
 /**
@@ -40,6 +45,26 @@ export function freezeChecks(
     maxRounds: loop.maxRounds ?? DEFAULT_CHECK_ROUNDS,
   };
 }
+
+/**
+ * Whether a new session keeps going until checks pass when its start request doesn't say
+ * (§9 Gates): an agent session started by a person, the project's Assistant or an automation,
+ * in an Assisted project, above Read-only (`checksLoopByDefault`). Never a session the factory
+ * starts: the factory sets the loop itself, for its builders only. A fork or a handoff takes
+ * its source's setting and a review has it off; neither comes through here.
+ */
+export function loopByDefault(
+  req: Pick<StartSessionRequest, "role" | "startedBy">,
+  project: Pick<Project, "autonomyMode"> | null | undefined,
+  autonomy: AutonomyLevel,
+): boolean {
+  if (req.role !== "agent" || !project) return false;
+  if (!DEFAULT_LOOP_STARTERS.has(req.startedBy.kind) || isFactorySession(req)) return false;
+  return checksLoopByDefault(project.autonomyMode, autonomy);
+}
+
+/** Who starts a session that gets the default: a person, the Assistant (a PM), an automation. */
+const DEFAULT_LOOP_STARTERS: ReadonlySet<string> = new Set(["user", "pm", "automation"]);
 
 /**
  * The session's loop setting after a PATCH; the frozen commands never change. Switching the
@@ -79,8 +104,15 @@ export function roundAfter(input: UserInput, from: MessageSender): number | unde
  */
 export function withRound(checks: SessionChecks, round: number | undefined): SessionChecks {
   if (round === undefined || ((checks.round ?? 0) === round && !checks.capReached)) return checks;
-  const { round: _round, capReached: _capReached, ...rest } = checks;
-  return round > 0 ? { ...rest, round } : rest;
+  const {
+    round: _round,
+    capReached: _capReached,
+    escalationSkipped: _skipped,
+    escalated,
+    ...rest
+  } = checks;
+  // The escalated round itself keeps its mark; the count starting again (round 0) gives it back.
+  return round > 0 ? { ...rest, ...(escalated ? { escalated } : {}), round } : rest;
 }
 
 /** Why the loop doesn't run after a turn of this session, or null when it does. */
@@ -124,10 +156,19 @@ function ending(c: CheckResult): string {
  * which passed, and what to do. `round` is the round it starts, counted from 1.
  */
 export function checksMessage(data: CheckRunData, round: number): string {
-  const failed = failingChecks(data);
+  // Gates that fail on the default branch too aren't the agent's to fix: it is told so, briefly.
+  const failed = failingChecks(data).filter((c) => !c.onBase);
+  const inherited = failingChecks(data).filter((c) => c.onBase);
   const lines = [
     `CodeFactory ran the project's checks after your last turn and ${failed.length} of ${data.checks.length} failed (round ${round} of ${data.maxRounds}). Fix what they report, then end your turn: CodeFactory runs the checks again.`,
   ];
+  if (inherited.length > 0) {
+    const names = inherited.map((c) => `\`${c.command}\``).join(", ");
+    lines.push(
+      "",
+      `Leave ${names} alone: ${inherited.length === 1 ? "it fails" : "they fail"} on the default branch too, so ${inherited.length === 1 ? "it isn't" : "they aren't"} yours to fix.`,
+    );
+  }
   let budget = CHECK_MESSAGE_LIMIT;
   for (const c of failed) {
     lines.push("", `\`${c.command}\` ${ending(c)}.`);
@@ -153,7 +194,8 @@ export function checksMessage(data: CheckRunData, round: number): string {
 /** The card's one-line summary for a run in progress or ended with `outcome`. */
 export function cardMessage(data: CheckRunData, outcome?: CheckRunOutcome): string {
   const total = data.checks.length;
-  const failed = failingChecks(data).length;
+  const inherited = failingChecks(data).filter((c) => c.onBase).length;
+  const failed = failingChecks(data).length - inherited;
   const noun = total === 1 ? "check" : "checks";
   switch (outcome) {
     case undefined: {
@@ -161,10 +203,16 @@ export function cardMessage(data: CheckRunData, outcome?: CheckRunOutcome): stri
       return `Running ${total} ${noun} (${done.length} of ${total} done)`;
     }
     case "passed":
+      if (inherited > 0) {
+        return `Nothing of this session's failed; ${inherited} of ${total} ${noun} ${inherited === 1 ? "fails" : "fail"} on the default branch too`;
+      }
       return total === 1 ? "The check passed" : `All ${total} checks passed`;
     case "continuing":
       return `${failed} of ${total} ${noun} failed; sent to the agent (round ${data.round + 1} of ${data.maxRounds})`;
     case "cap_reached":
+      if (data.unchanged) {
+        return "Nothing changed since the checks last failed; CodeFactory stopped";
+      }
       return `${failed} of ${total} ${noun} still fail after ${data.maxRounds} ${data.maxRounds === 1 ? "round" : "rounds"}; CodeFactory stopped`;
     case "stopped":
       return "Checks stopped";

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   CHECK_OUTPUT_LIMIT,
   type RunnerCommandOf,
@@ -19,6 +20,8 @@ import type { ProcessSupervisor } from "../process/supervisor";
  */
 export class CheckRunner {
   private readonly running = new Map<string, AbortController>();
+  /** The folder each running check runs in, by session. */
+  private readonly folders = new Map<string, string>();
 
   constructor(
     private readonly supervisor: ProcessSupervisor,
@@ -32,6 +35,7 @@ export class CheckRunner {
     }
     const abort = new AbortController();
     this.running.set(cmd.sessionId, abort);
+    this.folders.set(cmd.sessionId, resolve(cmd.cwd));
     const started = Date.now();
     let output = "";
     let total = 0;
@@ -40,7 +44,8 @@ export class CheckRunner {
         cwd: cmd.cwd,
         timeoutMs: cmd.timeoutMs,
         // Like an agent's shell (§4.2): tools behave as in CI and never wait on a prompt.
-        env: cmd.ciEnv === false ? {} : { CI: this.env.CI || "true" },
+        // The server's own variables for it (`CODEFACTORY_BASE`, §9 Gates) come last.
+        env: { ...(cmd.ciEnv === false ? {} : { CI: this.env.CI || "true" }), ...cmd.env },
         label: `check: ${cmd.command}`,
         signal: abort.signal,
         // A server or watcher a check leaves behind goes with it, and can't hold up its end.
@@ -60,8 +65,17 @@ export class CheckRunner {
         truncated: total > output.length,
       };
     } finally {
-      if (this.running.get(cmd.sessionId) === abort) this.running.delete(cmd.sessionId);
+      if (this.running.get(cmd.sessionId) === abort) {
+        this.running.delete(cmd.sessionId);
+        this.folders.delete(cmd.sessionId);
+      }
     }
+  }
+
+  /** Whether a check is running in this folder now, for whichever session. */
+  runningIn(cwd: string): boolean {
+    const target = resolve(cwd);
+    return [...this.folders.values()].some((folder) => folder === target);
   }
 
   /** Kill the session's running check; false when none runs. */

@@ -13,6 +13,7 @@ import { EVIDENCE_HEADING } from "../github/evidence";
 import type { GithubService } from "../github/github-service";
 import { authorAssociation } from "../github/graphql";
 import * as commentOps from "./github-port-comments";
+import type { PatchSet } from "./github-port-prs";
 import * as prOps from "./github-port-prs";
 import * as revertOps from "./github-port-revert";
 
@@ -78,6 +79,11 @@ export interface MainHead {
   checks: CommitChecks;
   /** Names of the checks that failed on it. */
   failed: string[];
+  /**
+   * Names of the checks that passed on it, so a gate that names a CI check (`ciCheck`) can tell
+   * "passed" from "still running or never ran". Absent from a reader that doesn't list them.
+   */
+  passed?: string[];
 }
 
 /** Evidence attached to a PR (or its issue) through `attach_evidence`. */
@@ -97,6 +103,15 @@ export interface IssueAuthor {
 
 /** Who wrote a comment or a review on an issue or pull request, fresh from GitHub. */
 export type Commenter = IssueAuthor;
+
+/** A comment on an issue's conversation, with what it says, fresh from GitHub. */
+export interface IssueComment extends Commenter {
+  /** GitHub's id of the comment; ids grow with time. */
+  id: number;
+  body: string;
+  /** When it was last edited (or written); null when GitHub didn't say. */
+  updatedAt: string | null;
+}
 
 /**
  * What the factory needs from GitHub (§9), as a port so tests can run the loop against a
@@ -121,6 +136,17 @@ export interface FactoryGithub {
   /** Remove labels from an issue (one it doesn't have is no error); the projection follows. */
   unlabelIssue(projectId: string, number: number, labels: string[]): Promise<void>;
   comment(projectId: string, number: number, body: string): Promise<void>;
+  /**
+   * The comments on an issue's conversation after the one with id `afterId` (all when null),
+   * oldest first: the replies an interview reads its answers from (§10.1 Clarify). `since` asks
+   * GitHub only for comments updated at or after that time, so a check doesn't page through the
+   * whole conversation; `afterId` still drops older comments edited since.
+   */
+  issueComments(
+    projectId: string,
+    number: number,
+    opts: { afterId: number | null; since: string | null },
+  ): Promise<IssueComment[]>;
   /** Open issues (projection), for intake. */
   openIssues(projectId: string): GithubIssue[];
   /** One issue from the projection (open or closed); null when it was never synced. */
@@ -135,6 +161,17 @@ export interface FactoryGithub {
   /** The PR a session opened (or whose head is its branch), if known. */
   prForSession(projectId: string, sessionId: string, branch: string | null): GitHubPrRef | null;
   prDetails(projectId: string, number: number): Promise<FactoryPr>;
+  /**
+   * What the PR at `headSha` itself changes, file by file with patches, for the diff rules
+   * (`diff-rules.ts`): read pinned to that commit, as its fingerprint is. Null when GitHub
+   * doesn't know the commit.
+   */
+  prPatches(projectId: string, number: number, headSha: string): Promise<PatchSet | null>;
+  /**
+   * What a merge commit on the default branch changed (a squash merge: the change it merged),
+   * for telling what a revert of it changes beyond the exact reverse. Null when unknown.
+   */
+  mergePatches(projectId: string, mergeSha: string): Promise<PatchSet | null>;
   /** Screenshots and test output attached to the PR (or its issue) with `attach_evidence`. */
   evidence(projectId: string, prNumber: number, issueNumber: number | null): Promise<PrEvidence>;
   merge(
@@ -166,6 +203,10 @@ export interface FactoryGithub {
   updateBranch(projectId: string, number: number, expectedHeadSha: string): Promise<void>;
   /** Comment on a pull request, then close it (a rebuild replaced it). */
   closePr(projectId: string, number: number, comment: string): Promise<void>;
+  /** Mark a draft pull request ready for review (a planned feature, after Accept). */
+  markReady(projectId: string, number: number): Promise<void>;
+  /** What changed between two heads, for a planned feature's part (`compareLines`). */
+  compareLines(projectId: string, base: string, head: string): Promise<prOps.CompareLines>;
   /**
    * Whether CI can run on the repository: Actions enabled with an active workflow. Null when
    * GitHub doesn't say.
@@ -204,6 +245,10 @@ export class GithubFactoryPort implements FactoryGithub {
   private login: { value: string | null; at: number } | null = null;
   /** `diffKeyAt`'s fingerprints per head commit. */
   private readonly diffKeys = new Map<string, string | null>();
+  /** The patches behind them, and those of merge commits (`patchesAt`, `commitPatches`). */
+  private readonly patchSets = new Map<string, PatchSet>();
+  /** The base branch each PR was last read with, by PR number. */
+  private readonly bases = new Map<number, string>();
 
   constructor(private readonly github: GithubService) {}
 
@@ -257,6 +302,14 @@ export class GithubFactoryPort implements FactoryGithub {
     await this.github.labelIssue(projectId, number, { add: [], remove: labels });
   }
 
+  issueComments(
+    projectId: string,
+    number: number,
+    opts: { afterId: number | null; since: string | null },
+  ): Promise<IssueComment[]> {
+    return commentOps.issueComments(this.github, projectId, number, opts);
+  }
+
   async comment(projectId: string, number: number, body: string): Promise<void> {
     await this.github.commentOnIssue(projectId, number, body);
   }
@@ -292,8 +345,16 @@ export class GithubFactoryPort implements FactoryGithub {
     const pr = await this.github.getPrDetails(githubPrId(projectId, number));
     // Read pinned to this read's head commit, so it is that head's (`diffKeyAt`).
     const diffKey = pr.headSha
-      ? await prOps.diffKeyAt(this.github, projectId, pr.baseBranch, pr.headSha, this.diffKeys)
+      ? await prOps.diffKeyAt(
+          this.github,
+          projectId,
+          pr.baseBranch,
+          pr.headSha,
+          this.diffKeys,
+          this.patchSets,
+        )
       : null;
+    this.bases.set(number, pr.baseBranch);
     return {
       diffKey,
       ref: { number: pr.number, url: pr.url, state: pr.state, title: pr.title },
@@ -351,11 +412,17 @@ export class GithubFactoryPort implements FactoryGithub {
   }
 
   async merge(projectId: string, number: number, opts: { sha: string | null; title: string }) {
-    return this.github.mergePr(githubPrId(projectId, number), {
-      method: "squash",
-      ...(opts.sha ? { sha: opts.sha } : {}),
-      commitTitle: opts.title,
-    });
+    // The factory holds a pull request to its own gates first, so it opts out of the check a
+    // person's merge goes through.
+    return this.github.mergePr(
+      githubPrId(projectId, number),
+      {
+        method: "squash",
+        ...(opts.sha ? { sha: opts.sha } : {}),
+        commitTitle: opts.title,
+      },
+      { gatedBy: "factory" },
+    );
   }
 
   async commitChecks(projectId: string, sha: string): Promise<CommitChecks> {
@@ -378,8 +445,8 @@ export class GithubFactoryPort implements FactoryGithub {
           })
         ).data,
     );
-    const { state, failed } = await this.checksFor(projectId, branch.commit.sha);
-    return { sha: branch.commit.sha, checks: state, failed };
+    const { state, failed, passed } = await this.checksFor(projectId, branch.commit.sha);
+    return { sha: branch.commit.sha, checks: state, failed, passed };
   }
 
   async mainHeadAt(projectId: string, at: string): Promise<MainHead | null> {
@@ -387,6 +454,16 @@ export class GithubFactoryPort implements FactoryGithub {
     if (!sha) return null;
     const { state, failed } = await this.checksFor(projectId, sha);
     return { sha, checks: state, failed };
+  }
+
+  prPatches(projectId: string, number: number, headSha: string): Promise<PatchSet | null> {
+    // The base the PR was last read with; a PR never read here targets the default branch.
+    const base = this.bases.get(number) ?? this.github.githubRepo(projectId).defaultBranch;
+    return prOps.patchesAt(this.github, projectId, base, headSha, this.patchSets);
+  }
+
+  mergePatches(projectId: string, mergeSha: string): Promise<PatchSet | null> {
+    return prOps.commitPatches(this.github, projectId, mergeSha, this.patchSets);
   }
 
   behindBy(projectId: string, _number: number, headSha: string): Promise<number> {
@@ -403,6 +480,14 @@ export class GithubFactoryPort implements FactoryGithub {
 
   closePr(projectId: string, number: number, comment: string): Promise<void> {
     return prOps.closePr(this.github, projectId, number, comment);
+  }
+
+  markReady(projectId: string, number: number): Promise<void> {
+    return prOps.markReady(this.github, projectId, number);
+  }
+
+  compareLines(projectId: string, base: string, head: string): Promise<prOps.CompareLines> {
+    return prOps.compareLines(this.github, projectId, base, head);
   }
 
   actionsAvailable(projectId: string): Promise<boolean | null> {
@@ -492,7 +577,7 @@ export class GithubFactoryPort implements FactoryGithub {
   private async checksFor(
     projectId: string,
     sha: string,
-  ): Promise<{ state: CommitChecks; failed: string[] }> {
+  ): Promise<{ state: CommitChecks; failed: string[]; passed: string[] }> {
     const repo = this.github.githubRepo(projectId);
     try {
       return await this.github.client.run(async (o) => {
@@ -521,10 +606,15 @@ export class GithubFactoryPort implements FactoryGithub {
           })),
         ];
         const failed = states.filter((s) => s.state === "failure").map((s) => s.name);
-        if (states.length === 0) return { state: "none" as const, failed };
-        if (failed.length > 0) return { state: "failure" as const, failed };
-        if (states.some((s) => s.state === "pending")) return { state: "pending" as const, failed };
-        return { state: "success" as const, failed };
+        // A name counts as passed only when nothing by that name failed or still runs.
+        const unsettled = new Set(states.filter((s) => s.state !== "success").map((s) => s.name));
+        const passed = [...new Set(states.map((s) => s.name))].filter((n) => !unsettled.has(n));
+        const read = { failed, passed };
+        if (states.length === 0) return { state: "none" as const, ...read };
+        if (failed.length > 0) return { state: "failure" as const, ...read };
+        if (states.some((s) => s.state === "pending"))
+          return { state: "pending" as const, ...read };
+        return { state: "success" as const, ...read };
       });
     } catch (error) {
       throw new Error(`checks for ${sha.slice(0, 7)}: ${errorMessage(error)}`);

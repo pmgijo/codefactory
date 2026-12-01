@@ -9,6 +9,7 @@ import {
   type RunnerCommandName,
   type RunnerCommandOf,
   type RunnerCommandResult,
+  type Session,
   type SessionChecks,
   type TurnKind,
   type UserInput,
@@ -17,6 +18,7 @@ import type { ProjectService } from "../../src/services/projects/project-service
 import type { RunnerPort } from "../../src/services/runner-port";
 import { AutoRetry } from "../../src/services/sessions/auto-retry";
 import { ChecksLoop } from "../../src/services/sessions/checks-loop";
+import type { BaselineReader } from "../../src/services/sessions/gate-runs";
 import { Outbox } from "../../src/services/sessions/outbox";
 import {
   SessionService,
@@ -94,6 +96,8 @@ export interface ChecksEnv {
   autoRetry: AutoRetry;
   /** Every command the runner was sent, in order. */
   calls: Command[];
+  /** What the runner answers to a command a test scripts by name (default: as below, or `{}`). */
+  answers: Map<RunnerCommandName, (command: Command) => unknown>;
   /** What each `check.run` answers, by command: the next result in its list (the last repeats). */
   script: Map<string, Array<CheckRunResult | "hang">>;
   /** How the provider ends the turns it runs next, in order; then they complete. */
@@ -116,9 +120,20 @@ export interface ChecksEnv {
   close: () => Promise<void>;
 }
 
-export function createChecksEnv(): ChecksEnv {
+export function createChecksEnv(
+  opts: {
+    runsAfterTurn?: (session: Session) => boolean;
+    /** Give the loop the inbox, as the server does: a stop with checks failing raises an item. */
+    reportStops?: boolean;
+    /** Where a session's failing gates stand on the default branch, as the server's guard says. */
+    baseline?: BaselineReader;
+    /** What the server does when a run passes (looking again at the default branch). */
+    afterPass?: (session: Session) => Promise<void>;
+  } = {},
+): ChecksEnv {
   const env = createGithubEnv();
   const calls: Command[] = [];
+  const answers = new Map<RunnerCommandName, (command: Command) => unknown>();
   const script = new Map<string, Array<CheckRunResult | "hang">>();
   const ran = new Map<string, number>();
   const turnEnds: TurnEnd[] = [];
@@ -163,6 +178,8 @@ export function createChecksEnv(): ChecksEnv {
     waitForConnection: async () => true,
     request: (async (command: Command) => {
       calls.push(command);
+      const scripted = answers.get(command.name);
+      if (scripted) return scripted(command);
       if (command.name === "check.run") {
         const list = script.get(command.command) ?? [pass()];
         const n = ran.get(command.command) ?? 0;
@@ -218,6 +235,10 @@ export function createChecksEnv(): ChecksEnv {
     runnerOf: () => runner,
     send,
     hasPendingMessage: (id) => sessions.hasOutbox(id) || sessions.isDelivering(id),
+    ...(opts.runsAfterTurn ? { runsAfterTurn: opts.runsAfterTurn } : {}),
+    ...(opts.reportStops ? { inbox: env.inbox } : {}),
+    ...(opts.baseline ? { baseline: opts.baseline } : {}),
+    ...(opts.afterPass ? { afterPass: opts.afterPass } : {}),
   });
   sessions.setCheckRuns(loop);
   const autoRetry = new AutoRetry({
@@ -243,6 +264,7 @@ export function createChecksEnv(): ChecksEnv {
     loop,
     autoRetry,
     calls,
+    answers,
     script,
     turnEnds,
     hanging: () => release !== undefined,

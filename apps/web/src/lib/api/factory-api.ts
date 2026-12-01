@@ -1,13 +1,18 @@
 import {
+  type FactoryAcceptanceDecisionRequest,
   type FactoryAdmitRequest,
+  type FactoryAllowFindingRequest,
   FactoryDigest,
   type FactoryDismissRequest,
   type FactoryFileFollowUpRequest,
+  type FactoryInterviewAnswerRequestInit,
   type FactoryItem,
   FactoryItemResponse,
   type FactoryLesson,
   FactoryLessonResponse,
   FactoryLoop,
+  type FactoryMechanicalRequest,
+  type FactoryPlanRevisionRequest,
   type FactoryRetryOptions,
   FactoryScorecard,
   type FactorySetTypeRequest,
@@ -95,6 +100,54 @@ export interface FactoryApi {
     req: FactorySpecDecisionRequest,
   ): Promise<FactoryItem>;
   /**
+   * A person's answers to a feature's interview (§10.1 Clarify): options, typed answers or the
+   * suggestions, and "Answer the rest from context". After the work went on, an answer replaces an
+   * assumption (Answer now). 409 `interview_changed` when the questions were asked again since
+   * `version`, `already_answered` for a question a person answered after the work went on.
+   */
+  answerInterview(
+    projectId: string,
+    itemId: string,
+    req: FactoryInterviewAnswerRequestInit,
+  ): Promise<FactoryItem>;
+  /**
+   * Mark a feature mechanical (it skips Clarify), or take the mark off. 409 `item_started` once
+   * its work started.
+   */
+  setMechanical(
+    projectId: string,
+    itemId: string,
+    req: FactoryMechanicalRequest,
+  ): Promise<FactoryItem>;
+  /**
+   * A person's decision on a planned feature's unverifiable criteria at Accept (§10.1 Accept):
+   * confirm them, or ask for a fix part. 409 `acceptance_not_waiting` when nothing waits.
+   */
+  decideAcceptance(
+    projectId: string,
+    itemId: string,
+    req: FactoryAcceptanceDecisionRequest,
+  ): Promise<FactoryItem>;
+  /**
+   * Ask for a revised plan of a planned feature's parts not yet approved (§10.1 Plan revisions).
+   * 409 `no_plan_building` when no plan is being built, `revision_asked` when one is asked for.
+   */
+  requestPlanRevision(
+    projectId: string,
+    itemId: string,
+    req: FactoryPlanRevisionRequest,
+  ): Promise<FactoryItem>;
+  /**
+   * A person allows one diff-rule finding of the item's pull request, saying why. It covers that
+   * exact finding only. 409 `finding_not_found` when it is no longer on the head,
+   * `finding_allowed` when it is allowed already, `no_open_pr` without an open pull request.
+   */
+  allowFinding(
+    projectId: string,
+    itemId: string,
+    req: FactoryAllowFindingRequest,
+  ): Promise<FactoryItem>;
+  /**
    * Forget one of the lessons the factory's reviewers recorded: it leaves the briefs and is never
    * learned again. 404 `lesson_not_found`.
    */
@@ -161,6 +214,16 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
     dismiss: (id, itemId, req = {}) =>
       post(`${p(id)}/factory/items/${enc(itemId)}/dismiss`, req, item),
     decideSpec: (id, itemId, req) => post(`${p(id)}/factory/items/${enc(itemId)}/spec`, req, item),
+    answerInterview: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/interview`, req, item),
+    setMechanical: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/mechanical`, req, item),
+    decideAcceptance: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/acceptance`, req, item),
+    requestPlanRevision: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/plan/revise`, req, item),
+    allowFinding: (id, itemId, req) =>
+      post(`${p(id)}/factory/items/${enc(itemId)}/allowances`, req, item),
     forgetLesson: (id, lessonId) =>
       call(
         "DELETE",

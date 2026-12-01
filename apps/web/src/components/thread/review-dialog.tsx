@@ -68,8 +68,8 @@ export function reviewTargetProblem(target: ProviderInfo | undefined, availabili
 
 /**
  * Review a session's changes (§9): a new read-only session on the chosen provider with this
- * one's code and a review brief, then open it. Setting up its worktree waits for the source's
- * latest checkpoint, so a loading toast shows meanwhile.
+ * one's code and a review brief, then open it. It runs in this session's folder, which waits
+ * for the source's latest checkpoint, so a loading toast shows meanwhile.
  */
 function useReviewSession(session: Session) {
   const client = useClient();
@@ -82,7 +82,8 @@ function useReviewSession(session: Session) {
       const name = providers.find((p) => p.id === req.provider)?.displayName ?? req.provider;
       toast.success(`${name} is reviewing this session's changes`, {
         id: context?.toastId,
-        description: "It works read-only on a copy of the code. This session is unchanged.",
+        description:
+          "It works read-only in this session's folder. This session waits until it's done.",
       });
       void navigate({ to: "/sessions/$sessionId", params: { sessionId } });
     },
@@ -161,9 +162,9 @@ function ReviewForm({
         </DialogTitle>
         <DialogDescription>
           A new session reviews this session's changes and reports a verdict with its findings. It
-          gets a copy of the code (a new branch with the uncommitted changes) and a brief of the
-          task, and it's read-only: it can run checks but can't edit, commit or push. This session
-          stays as it is.
+          works in this session's folder, with a brief of the task, and it's read-only: it can run
+          checks but can't edit, commit or push. This session waits while the review runs: a message
+          you send it is queued until the review ends or you cancel it.
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-4">

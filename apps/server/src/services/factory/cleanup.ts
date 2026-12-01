@@ -5,6 +5,7 @@ import type { FactoryContext } from "./context";
 import { itemSessionIds, sessionsByWorkKey } from "./item-cost";
 import { isBusy, isFactorySession, LENS_WORK_KEY_PREFIX, SCOUT_WORK_KEY } from "./sessions";
 import { FINISHED_STAGES } from "./store";
+import { folderPending } from "./worktree-owner";
 
 /**
  * Cleaning up finished work (§10.1, §9): once an item is done, the factory archives its builder
@@ -37,6 +38,21 @@ function endedInFailure(ctx: FactoryContext, s: Session): boolean {
 }
 
 /**
+ * The session that holds the work's one worktree without being the item's builder or reviewer
+ * (`FactoryItem.worktree`: the session that created it, or a PR agent let go), while that
+ * worktree is on disk or its folder is still to come (`folderPending`). Archiving it would
+ * remove the worktree from under the work, so it counts as one of the item's current sessions
+ * until the item is finished.
+ */
+function worktreeHolder(ctx: FactoryContext, item: FactoryItem): string | null {
+  const record = item.worktree;
+  const s = record ? ctx.repo.find(record.sessionId)?.session : undefined;
+  if (!record || !s || s.archivedAt) return null;
+  const onDisk = Boolean(s.worktreePath && !s.worktreeRemovedAt);
+  return onDisk || folderPending(record, s, ctx.now()) ? s.id : null;
+}
+
+/**
  * The item's sessions that ended in failure and aren't its current builder or reviewer any
  * more, from every session that ever worked on it (`sessionIds`), wherever they worked: also
  * one let go without being recorded as an earlier session (by a version before #411). Those
@@ -44,7 +60,12 @@ function endedInFailure(ctx: FactoryContext, s: Session): boolean {
  * worktree they worked in isn't kept for them.
  */
 function replacedFailures(ctx: FactoryContext, item: FactoryItem): Session[] {
-  const current = new Set([item.builderSessionId, item.reviewerSessionId]);
+  // The holder of the work's worktree goes last (`sessionsToArchive`), not with these.
+  const current = new Set([
+    item.builderSessionId,
+    item.reviewerSessionId,
+    worktreeHolder(ctx, item),
+  ]);
   return (item.sessionIds ?? [])
     .filter((id) => !current.has(id))
     .map((id) => ctx.repo.find(id)?.session)
@@ -57,7 +78,8 @@ function replacedFailures(ctx: FactoryContext, item: FactoryItem): Session[] {
  * sessions working in the builder's worktree first (its reviewers, including one restarted
  * after it failed), so the builder's worktree isn't kept for a session still shown in it; then
  * the sessions of the item that failed and were replaced, wherever they worked; then the
- * reviewer; then the builder.
+ * reviewer; then the builder; then the holder of the work's worktree when that is neither
+ * (`worktreeHolder`), last for the same reason.
  */
 export function sessionsToArchive(ctx: FactoryContext, item: FactoryItem): Session[] {
   const find = (id: string | null) => (id ? ctx.repo.find(id)?.session : undefined);
@@ -73,6 +95,7 @@ export function sessionsToArchive(ctx: FactoryContext, item: FactoryItem): Sessi
     ...replacedFailures(ctx, item),
     find(item.reviewerSessionId),
     builder,
+    find(worktreeHolder(ctx, item)),
   ].filter((s): s is Session => {
     if (!s || seen.has(s.id)) return false;
     seen.add(s.id);
@@ -141,16 +164,22 @@ export function archiveFinished(ctx: FactoryContext, projectId: string): void {
 /**
  * Archive the earlier sessions (attempts before a retry, replaced reviewers) once none of them
  * is busy. One that ended in failure waits while the item still waits for its replacement
- * reviewer (`awaitingReviewer`). Each is handled once: a session restored after stays.
+ * reviewer (`awaitingReviewer`). The holder of the work's worktree waits until the item's
+ * sessions are archived with it (`archiveFinished`, which takes it last): until then the work
+ * still needs that worktree. Each is handled once: a session restored after stays.
  */
 function archiveEarlier(ctx: FactoryContext, item: FactoryItem): void {
   const sessions = item.earlierSessionIds
     .map((id) => ctx.repo.find(id)?.session)
     .filter(archivable);
   if (sessions.some(isBusy)) return;
-  const held = new Set(
-    awaitingReviewer(item) ? sessions.filter((s) => endedInFailure(ctx, s)).map((s) => s.id) : [],
-  );
+  const holder = item.sessionsArchivedAt ? null : worktreeHolder(ctx, item);
+  const held = new Set([
+    ...(awaitingReviewer(item)
+      ? sessions.filter((s) => endedInFailure(ctx, s)).map((s) => s.id)
+      : []),
+    ...(holder ? [holder] : []),
+  ]);
   const handled = new Set(item.earlierSessionIds.filter((id) => !held.has(id)));
   if (handled.size === 0) return;
   ctx.store.updateItem(
@@ -187,7 +216,10 @@ export function sweepFailedSessions(
   if (failed.length > 0) {
     const items = ctx.store.items(projectId);
     const inPlay = items.filter((i) => !DONE_STAGES.includes(i.stage));
-    const current = new Set(inPlay.flatMap((i) => [i.builderSessionId, i.reviewerSessionId]));
+    // The holder of an in-play item's worktree is current too: the work still needs it.
+    const current = new Set(
+      inPlay.flatMap((i) => [i.builderSessionId, i.reviewerSessionId, worktreeHolder(ctx, i)]),
+    );
     const created = (id: string | null) => (id && ctx.repo.find(id)?.session.createdAt) || "";
     const byId = new Map(failed.map((s) => [s.id, s]));
     const byKey = sessionsByWorkKey(failed);

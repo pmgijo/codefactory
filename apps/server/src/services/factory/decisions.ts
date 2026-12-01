@@ -156,6 +156,8 @@ export function retry(
     // From the first step: a fresh analysis, and a fresh approval of its spec when that is on.
     investigation: null,
     specApproval: null,
+    // A fresh analysis plans again, if it still needs a plan.
+    plan: null,
     attempts: 0,
     // A retry is a call to spend more: the per-item cap counts afresh (its cost still shows all).
     itemBudgetSince: ctx.now().toISOString(),
@@ -167,6 +169,9 @@ export function retry(
     reviewerSessionId: null,
     reviewerProvider: null,
     reviewerNote: null,
+    // The fresh builder makes its own worktree: the earlier one is no longer the work's.
+    worktree: null,
+    setAside: null,
     // Its PRs stay owned: the open one and any still to be closed are closed, with a link,
     // once the new attempt's PR is open.
     nudges: ownershipAfterRetry(ctx, i),

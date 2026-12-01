@@ -32,6 +32,15 @@ export const SETUP_TAIL_LIMIT = 2000;
 /** Index of a turn checkpoint: 0 is the baseline at session start, n the end of turn n. */
 export const CheckpointIndex = z.int().nonnegative();
 
+/**
+ * How a worktree's commit stood to the commit a reset was asked for (`workspace.reset` with
+ * `keepCommitsAs`): `same`, `behind` it (the reset is a fast-forward), `ahead` of it (it has
+ * commits that were never pushed, so nothing was reset) or `diverged` (each has commits the
+ * other lacks; the worktree's commit was kept under a ref before the reset).
+ */
+export const WorkspaceResetRelation = z.enum(["same", "behind", "ahead", "diverged"]);
+export type WorkspaceResetRelation = z.infer<typeof WorkspaceResetRelation>;
+
 /** Per-file change summary of a diff. */
 export const DiffFileStat = z.object({
   path: z.string(),
@@ -297,6 +306,80 @@ export const RunnerCommand = z.discriminatedUnion("name", [
      * environment sets is kept. Default true; false (`Project.agentCiEnv` off) adds nothing.
      */
     ciEnv: z.boolean().optional(),
+    /**
+     * More variables for its environment (`CODEFACTORY_BASE`, §9 Gates). A runner from before
+     * this field drops it and runs the check without them.
+     */
+    env: z.record(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/), z.string().max(2000)).optional(),
+  }),
+  /**
+   * Create or move the default-branch guard's worktree (§10.1): one per project at
+   * `<home>/wt/<projectSlug>/guard`, detached at the freshly fetched head of `branch`, never
+   * the project's own checkout. It moves in place, so nothing is copied again; the project's
+   * setup runs only when the worktree is new, or the setup commands or a lockfile changed since
+   * setup last ran there. Setup that matches none of `seenSetups` is held, as for a session's
+   * worktree. Fails with `check_running` while a check runs in it. A runner from before this
+   * command refuses it (`bad_request`).
+   */
+  z.object({
+    name: z.literal("workspace.guard"),
+    repoPath: z.string().min(1),
+    projectSlug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+    /** The default branch. */
+    branch: z.string().min(1).max(250),
+    seenSetups: z.array(z.array(z.string())).optional(),
+    /**
+     * Fetch `origin` before reading the default branch's head (default: yes). A read that
+     * prepares the worktree once per gate asks for the fetch on the first and says `false` on
+     * the others, so a large repository is fetched once per read: the later ones read the head
+     * the first fetch left. A runner from before this field fetches every time, as it did.
+     */
+    fetch: z.boolean().optional(),
+  }),
+  /**
+   * Reset a work's worktree to a commit, in place (§10.1, One worktree per piece of work): a
+   * checkpoint of what is there first (under `sessionId`, so nothing is lost), then its branch
+   * and tracked files to `ref`, then untracked files removed. Ignored files (dependencies, build
+   * caches) are kept. Only a CodeFactory worktree (`<home>/wt/<project>/<session>`) is reset,
+   * never the project's own checkout (`not_a_worktree`). Refused, with nothing touched, while a
+   * session hosted in the folder has a turn running (`turn_running`) or a check runs in it
+   * (`check_running`). A runner from before this command refuses it (`bad_request`).
+   */
+  z.object({
+    name: z.literal("workspace.reset"),
+    /** The worktree's folder. */
+    cwd: z.string().min(1),
+    /** The session whose checkpoints get the one taken before the reset. */
+    sessionId: Id,
+    /** The commit to reset to: a sha, or a ref such as `origin/<branch>`. */
+    ref: z.string().min(1).max(250),
+    /** `git fetch origin` first (when an `origin` remote exists), so `ref` is current. */
+    fetch: z.boolean().optional(),
+    /**
+     * The branch the worktree must be on afterwards (a pull request's head branch, for an agent
+     * that pushes from it). A worktree on another branch, or detached, is switched to it at
+     * `ref`. Absent: the branch checked out stays, and moves to `ref`.
+     */
+    branch: z.string().min(1).max(250).optional(),
+    /**
+     * Do nothing, and take no checkpoint, when the worktree is already at `ref` (on `branch`,
+     * when given) with no uncommitted changes. Absent: it is always checkpointed and reset.
+     */
+    whenNeeded: z.boolean().optional(),
+    /**
+     * Look at how the worktree's commit relates to `ref` first, so no commit is lost (the answer
+     * says which in `relation`):
+     * - behind `ref`, or at it: reset as usual (a fast-forward);
+     * - ahead of it (commits that were never pushed): nothing is touched, and the answer says
+     *   how many (`ahead`);
+     * - diverged: the worktree's commit is kept as `refs/codefactory/set-aside/<this>/<n>`
+     *   before the reset, and the answer names it (`setAside`).
+     * Absent: the worktree goes to `ref` whatever it was at.
+     */
+    keepCommitsAs: z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)
+      .optional(),
   }),
   /** Kill the session's running check, if any (`cancelled` says whether one ran). */
   z.object({ name: z.literal("check.cancel"), sessionId: Id }),
@@ -466,6 +549,26 @@ export const RunnerCommandResults = {
       })
       .optional(),
   }),
+  "workspace.guard": z.object({
+    cwd: z.string(),
+    /** The commit it is at: the default branch's head as fetched. */
+    head: z.string(),
+    /** It was created by this call. */
+    created: z.boolean(),
+    /** Setup ran in this call, and how each command ended; absent when it wasn't due. */
+    setup: z
+      .array(
+        z.object({
+          command: z.string(),
+          exitCode: z.int().nullable(),
+          ok: z.boolean(),
+          outputTail: z.string().max(SETUP_TAIL_LIMIT).optional(),
+        }),
+      )
+      .optional(),
+    /** Project setup no person has seen yet, so it did not run (`workspace.prepare`). */
+    heldSetup: z.object({ commands: z.array(z.string()) }).optional(),
+  }),
   "check.run": z.object({
     /** Null when it was killed (timed out, cancelled) or couldn't start. */
     exitCode: z.int().nullable(),
@@ -478,6 +581,25 @@ export const RunnerCommandResults = {
     truncated: z.boolean(),
   }),
   "check.cancel": z.object({ cancelled: z.boolean() }),
+  "workspace.reset": z.object({
+    /** The commit the worktree is at now. */
+    head: z.string(),
+    /**
+     * The checkpoint taken before the reset: what was there, to get back with a restore. Absent
+     * only when `whenNeeded` found nothing to reset.
+     */
+    checkpoint: z
+      .object({ index: CheckpointIndex, ref: z.string(), commit: z.string() })
+      .optional(),
+    /** Whether there was anything to reset: uncommitted changes, or another commit. */
+    changed: z.boolean(),
+    /** How the worktree's commit stood to `ref` before; only with `keepCommitsAs`. */
+    relation: WorkspaceResetRelation.optional(),
+    /** With `relation: "ahead"`: how many commits the worktree has that `ref` doesn't. */
+    ahead: z.int().positive().optional(),
+    /** With `relation: "diverged"`: where the worktree's commit was kept before the reset. */
+    setAside: z.object({ ref: z.string().min(1), commit: z.string().min(1) }).optional(),
+  }),
   "workspace.remove": z.object({
     removed: z.boolean(),
     /** A forced removal deleted uncommitted changes (absent from older runners). */

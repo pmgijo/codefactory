@@ -10,10 +10,12 @@ import {
 import { conflict, errorMessage, notFound } from "../errors";
 import { type FactoryContext, raiseInbox } from "./context";
 import { implementStep } from "./prompts";
+import { planText } from "./prompts-plan";
 import { specRevisionStep } from "./prompts-spec";
 import { isBusy } from "./sessions";
 import { claimSlot } from "./slots";
 import { builderOpenPr, holdEarlyPr } from "./spec-early-pr";
+import { startImplementation } from "./tier-apply";
 import { buildsAhead, finishesOpenWork, wipOf, wipText } from "./wip";
 
 /**
@@ -78,7 +80,9 @@ function specText(item: FactoryItem): string {
     inv?.details ?? "",
     "",
     "Acceptance criteria:",
-    ...item.acceptanceCriteria.map((c) => `- ${c}`),
+    ...item.acceptanceCriteria.map((c, i) => `- ${item.plan ? `C${i + 1}. ` : ""}${c}`),
+    // A planned feature's plan is approved with its spec (§10.1 Plan).
+    ...(item.plan ? ["", `Plan (${item.plan.parts.length} parts):`, planText(item.plan)] : []),
   ]
     .join("\n")
     .trim();
@@ -272,10 +276,9 @@ export async function advanceSpec(
     return loop;
   }
   try {
-    await ctx.sessions.startTurn(
-      builder.id,
-      approved ? implementStep(item) : specRevisionStep(item),
-    );
+    // An approved spec is built on the Implement tier when one is set (`tier-apply.ts`).
+    if (approved) await startImplementation(ctx, item, builder, implementStep(item));
+    else await ctx.sessions.startTurn(builder.id, specRevisionStep(item));
   } catch (error) {
     note(ctx, item, `Could not send the spec decision to its builder: ${errorMessage(error)}`);
     return loop;

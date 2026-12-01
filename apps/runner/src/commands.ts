@@ -29,7 +29,9 @@ import type { TerminalHost } from "./pty/terminal-host";
 import type { SessionHost } from "./session-host";
 import type { CheckRunner } from "./workspace/checks";
 import type { WorkspaceFsHost } from "./workspace/fs";
+import { prepareGuard } from "./workspace/guard";
 import { removeWithLeftovers, stopWithLeftovers } from "./workspace/leftover-processes";
+import { resetWorkspace } from "./workspace/reset";
 import { prepareWorkspace } from "./workspace/worktree";
 
 /** Everything command handlers need; owned by `startRunner`. */
@@ -182,6 +184,20 @@ export async function executeCommand(core: RunnerCore, command: RunnerCommand): 
         supervisor: core.supervisor,
         emit: core.emit,
       });
+    case "workspace.guard":
+      if (core.isDraining()) throw new CommandError("draining", "Runner is draining");
+      return prepareGuard(
+        command,
+        { home: core.home, supervisor: core.supervisor, emit: core.emit },
+        core.checks,
+      );
+    case "workspace.reset":
+      if (core.isDraining()) throw new CommandError("draining", "Runner is draining");
+      return resetWorkspace(
+        command,
+        { home: core.home, emit: core.emit },
+        { turnsIn: (cwd) => host.runningIn(cwd), checks: core.checks },
+      );
     case "workspace.remove":
       return removeWithLeftovers(command, {
         home: core.home,

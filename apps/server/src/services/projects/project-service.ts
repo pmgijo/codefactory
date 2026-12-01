@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   ACTIVE_SESSION_STATUSES,
+  applyProjectTiersPatch,
   type CreateProjectRequest,
   type CreateProjectResponse,
   DEFAULT_VISION_PATH,
@@ -141,6 +142,14 @@ export class ProjectService {
     if (patch.pinned !== undefined) next.pinned = patch.pinned;
     // Applies to agent sessions opened from now on; running ones keep the environment they have.
     if (patch.agentCiEnv !== undefined) next.agentCiEnv = patch.agentCiEnv;
+    // The default review of sessions' pull requests (§9); null goes back to the mode's default.
+    if (patch.sessionReview === null) delete next.sessionReview;
+    else if (patch.sessionReview !== undefined) next.sessionReview = patch.sessionReview;
+    // A model per step (§15.4): a patch changes the tiers it names; null clears them all.
+    if (patch.tiers === null) delete next.tiers;
+    else if (patch.tiers !== undefined) {
+      next.tiers = applyProjectTiersPatch(current.tiers, patch.tiers);
+    }
     // Applies to sessions started from now on; running ones stay where they run.
     if (patch.execution !== undefined) {
       if (patch.execution.backend === "docker" && current.kind !== "github") {

@@ -18,6 +18,9 @@ import {
 } from "@codefactory/contracts";
 import type { FactoryApi } from "../factory-api";
 import { demoHeldFollowUps, withoutHeld } from "./factory-follow-ups";
+import { mockGates } from "./factory-gates";
+import { mockInterviews } from "./factory-interview";
+import { demoPlan, PLAN_DEMO_CRITERIA, PLAN_DEMO_ITEM } from "./factory-plan";
 import { demoScorecard } from "./factory-scorecard";
 import {
   assertSpecVersion,
@@ -149,6 +152,9 @@ function work(w: FixtureWorkItem, limits?: Pick<FactoryLimits, "itemBudget">): F
     author: w.author ?? "hearth-co",
     source: w.workKey.startsWith("issue:") ? "issue" : "discovery",
     specApproval: w.specApproval ?? null,
+    interview: null,
+    mechanical: false,
+    plan: null,
     attempts: w.attempts ?? 0,
     reason:
       w.reason ??
@@ -186,9 +192,35 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
   const filedFollowUps = new Map<string, GitHubIssueRef>();
   /** Held follow-ups dismissed from the scout's list, by `<itemId>:<index>`. */
   const dismissedFollowUps = new Set<string>();
+  /** The demo item's gate results and findings, and the allowances recorded here. */
+  const gates = mockGates();
+  /** The demo interview and mechanical mark, and the answers given here. */
+  const interviews = mockInterviews();
   /** Issues filed from spot-checks so far (their numbers). */
   let spotIssues = 0;
+  /** Put an item's interview and mark, as they are now, into the status the views read. */
+  const refreshWork = (projectId: string, itemId: string) => {
+    const s = status(projectId);
+    const fields = interviews.workFields(itemId);
+    if (!fields) return;
+    const fresh = (w: FactoryWorkItem): FactoryWorkItem =>
+      w.id !== itemId
+        ? w
+        : {
+            ...w,
+            ...fields,
+            note: fields.step === "clarify" ? w.note : null,
+            step: w.stage === "backlog" ? w.step : fields.step,
+          };
+    world.factory.set(projectId, {
+      ...s,
+      backlog: s.backlog.map(fresh),
+      inProgress: s.inProgress.map(fresh),
+    });
+  };
   const project = (id: string) => world.snapshot.projects.find((p) => p.id === id);
+  // What Save settings sent, per project, so the dialog reads it back (tiers included).
+  const savedTuning = new Map<string, Record<string, unknown>>();
   const status = (projectId: string): FactoryStatus => {
     const cached = world.factory.get(projectId);
     if (cached) return cached;
@@ -198,9 +230,16 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       p?.autonomyMode ?? "assisted",
       p?.factoryLimits ?? defaultFactoryLimits,
     );
-    const toWork = (w: FixtureWorkItem) => work(w, f.limits);
+    const toWork = (w: FixtureWorkItem) => ({
+      ...work(w, f.limits),
+      ...(interviews.workFields(w.id) ?? {}),
+      ...(w.id === PLAN_DEMO_ITEM ? { plan: demoPlan(), note: "Part 2 of 3 · review" } : {}),
+    });
     // Spec approval is on where a spec waits for it.
-    const tuning = FactoryTuning.parse({ specApproval: f.inProgress.some((w) => w.specApproval) });
+    const tuning = FactoryTuning.parse({
+      specApproval: f.inProgress.some((w) => w.specApproval),
+      ...savedTuning.get(projectId),
+    });
     const s = FactoryStatus.parse({
       ...f,
       pausedReason: null,
@@ -279,7 +318,13 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
     return w;
   };
   const item = (projectId: string, itemId: string): FactoryItem => {
-    const { cost: _cost, specApproval: specState, ...w } = find(projectId, itemId);
+    const {
+      cost: _cost,
+      specApproval: specState,
+      interview: _interview,
+      mechanical: _mechanical,
+      ...w
+    } = find(projectId, itemId);
     const s = status(projectId);
     // A waiting spec's version is its inbox item's `updatedAt`, as the server raises it.
     const asked = world.snapshot.inbox.find((x) => x.id === specInboxId(itemId))?.updatedAt;
@@ -295,20 +340,28 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
         ? { type: w.type, confidence: "high", rationale: "From its label", by: "label", at: now() }
         : null,
       admittedBy: null,
-      investigation: spec
-        ? {
-            ...DEMO_ANALYSIS,
-            ...(isRevised(itemId) ? { details: REVISED_DETAILS } : {}),
-            at: spec.requestedAt,
-          }
-        : null,
+      investigation: w.plan
+        ? { ...DEMO_ANALYSIS, outcome: "plan", at: w.plan.submittedAt }
+        : interviews.interviewOf(itemId)
+          ? { ...DEMO_ANALYSIS, at: interviews.interviewOf(itemId)?.askedAt ?? now() }
+          : spec
+            ? {
+                ...DEMO_ANALYSIS,
+                ...(isRevised(itemId) ? { details: REVISED_DETAILS } : {}),
+                at: spec.requestedAt,
+              }
+            : null,
       specApproval: spec,
-      acceptanceCriteria: spec
-        ? DEMO_CRITERIA
-        : ["Behaviour covered by tests", "No visual regressions"],
+      interview: interviews.interviewOf(itemId),
+      mechanical: interviews.mechanicalOf(itemId),
+      acceptanceCriteria: w.plan
+        ? PLAN_DEMO_CRITERIA
+        : spec
+          ? DEMO_CRITERIA
+          : ["Behaviour covered by tests", "No visual regressions"],
       builderSessionId: w.sessionId,
       builderProvider: "claude",
-      reviewerSessionId: null,
+      reviewerSessionId: w.reviewerSessionId,
       reviewerProvider: "codex",
       reviewerNote: null,
       review: w.mergedAt ? demoReview(itemId) : null,
@@ -335,7 +388,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
               : {}),
           }))
         : [],
-      checks: s.mergeChecks.find((c) => c.itemId === itemId)?.checks ?? [],
+      checks: gates.checks(itemId, s.mergeChecks.find((c) => c.itemId === itemId)?.checks ?? []),
       attempts: w.attempts,
       failureKind: w.failureKind,
       stop: null,
@@ -346,6 +399,9 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       triageRequestedAt: null,
       nudges: {},
       largeChange: null,
+      ...gates.fields(itemId),
+      worktree: null,
+      setAside: null,
       sessionsArchivedAt: null,
       earlierSessionIds: [],
       sessionIds: w.sessionId ? [w.sessionId] : [],
@@ -375,7 +431,14 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
 
   return {
     status: (id) => delay(status(id), 140),
-    item: (id, itemId) => delay({ item: item(id, itemId), cost: find(id, itemId).cost }),
+    item: (id, itemId) => {
+      const w = find(id, itemId);
+      const waits = status(id).pullRequests.some(
+        (p) => p.itemId === itemId && p.state === "waiting_for_you",
+      );
+      const rail = { step: w.step, activeSessionId: w.activeSessionId, mergeWaitsOnPerson: waits };
+      return delay({ item: item(id, itemId), cost: w.cost, rail });
+    },
     scorecard: (id, days) =>
       delay(demoScorecard(id, days, isFactoryMode(project(id)?.autonomyMode ?? "assisted"))),
     async setMode(projectId, req) {
@@ -383,6 +446,9 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       if (!p) throw new Error(`No project ${projectId}`);
       const limits = FactoryLimits.parse(req.limits ?? p.factoryLimits);
       const mode = AutonomyMode.parse(req.mode);
+      if (req.tuning) {
+        savedTuning.set(projectId, { ...savedTuning.get(projectId), ...req.tuning });
+      }
       world.emitDomain({
         type: "project.updated",
         sessionId: null,
@@ -554,6 +620,31 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
           },
         });
       }
+      return delay(item(id, itemId));
+    },
+    async answerInterview(id, itemId, req) {
+      interviews.answer(itemId, req);
+      refreshWork(id, itemId);
+      return delay(item(id, itemId));
+    },
+    async setMechanical(id, itemId, req) {
+      interviews.setMechanical(itemId, req.mechanical, find(id, itemId).stage);
+      refreshWork(id, itemId);
+      return delay(item(id, itemId));
+    },
+    async requestPlanRevision(id, itemId) {
+      // The demo plan isn't blocked; a revision isn't simulated in the mock.
+      find(id, itemId);
+      throw new Error("The mock client doesn't revise plans");
+    },
+    async decideAcceptance(id, itemId) {
+      // The demo plan isn't at Accept: nothing waits on a person there.
+      find(id, itemId);
+      throw new Error(`Item ${itemId} has no criteria waiting for you`);
+    },
+    async allowFinding(id, itemId, req) {
+      find(id, itemId);
+      gates.allow(itemId, req);
       return delay(item(id, itemId));
     },
     forgetLesson: async (id, lessonId) => {

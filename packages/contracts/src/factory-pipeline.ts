@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { HeldFollowUp } from "./factory-follow-ups";
+import { InterviewSubmission } from "./factory-interview";
 
 /**
  * The software factory's pipelines (§10.1): every piece of work is classified as a bug, a
@@ -61,6 +62,8 @@ export const InvestigationOutcome = z.enum([
   "reproduced",
   "not_reproduced",
   "implement",
+  /** A feature too large for one go: it is built in planned parts (§10.1 Plan). */
+  "plan",
   "already_done",
   "needs_info",
   "out_of_scope",
@@ -102,27 +105,50 @@ export const FactoryReproductionReport = z.object({
 });
 export type FactoryReproductionReport = z.infer<typeof FactoryReproductionReport>;
 
-/** `factory_submit_analysis`: the feature pipeline's Analyze step. */
+/**
+ * `factory_submit_analysis`: the feature pipeline's Analyze step. `implement` builds it, after its
+ * interview (§10.1 Clarify); `needs_info` asks the interview's questions first and analyzes again
+ * with the answers; `needs_clarify` hands a mechanical mark back (the item then runs Clarify);
+ * `plan` builds it in ordered parts, proposed with `factory_submit_plan` after Clarify (§10.1
+ * Plan); `already_done` and `out_of_scope` stop it.
+ */
 export const FactoryAnalysisReport = z
   .object({
-    decision: z.enum(["implement", "already_done", "needs_info", "out_of_scope"]),
+    decision: z.enum([
+      "implement",
+      "plan",
+      "already_done",
+      "needs_info",
+      "out_of_scope",
+      "needs_clarify",
+    ]),
     summary: z.string().trim().min(1).max(2_000).describe("Your conclusion, in a few sentences"),
     spec: z
       .string()
       .max(12_000)
       .optional()
-      .describe("For `implement`: the spec you will build (API, behaviour, edge cases, docs)"),
+      .describe(
+        "For `implement` and `plan`: the spec you will build (API, behaviour, edge cases, docs)",
+      ),
     acceptanceCriteria: z
       .array(z.string().trim().min(1).max(500))
       .min(1)
       .max(12)
       .optional()
-      .describe("For `implement`: testable acceptance criteria"),
+      .describe(
+        "For `implement` and `plan`: testable acceptance criteria (a plan refers to them as C1, C2, …)",
+      ),
+    interview: InterviewSubmission.optional().describe(
+      "For `implement`, `plan` and `needs_info` (unless the item is marked mechanical): the checklist, every topic once, and your questions, each with a suggested answer and its source",
+    ),
   })
-  .refine((r) => r.decision !== "implement" || (r.spec && r.acceptanceCriteria), {
-    message: "`implement` needs a spec and acceptance criteria",
-  });
+  .refine(
+    (r) =>
+      (r.decision !== "implement" && r.decision !== "plan") || (r.spec && r.acceptanceCriteria),
+    { message: "`implement` and `plan` need a spec and acceptance criteria" },
+  );
 export type FactoryAnalysisReport = z.infer<typeof FactoryAnalysisReport>;
+export type FactoryAnalysisReportInit = z.input<typeof FactoryAnalysisReport>;
 
 /**
  * Where a feature's spec is in its approval (`FactoryTuning.specApproval`, software factory only):
@@ -189,9 +215,11 @@ export type FactorySpecDecisionRequest = z.infer<typeof FactorySpecDecisionReque
  * Where a work item is in its pipeline (what the dashboard diagram shows):
  * `intake` (waiting to be classified), `ignored` (untrusted author), `queued` (waiting for a
  * free agent), `reproduce` / `analyze` (first step of bugs and features; a feature whose spec
- * waits for a person's approval is still at `analyze`), `implement` (fix,
- * feature or docs change), `review` (merge checks and the independent review), `merge` (ready
- * for you, merging, or watching the default branch after it), `done`, `stopped`.
+ * waits for a person's approval is still at `analyze`), `clarify` (a feature's questions wait
+ * for answers), `plan` (a feature's plan waits to start), `implement` (fix, feature, docs change
+ * or a planned feature's part), `review` (merge checks and the independent review), `accept` (a
+ * planned feature's last verdict), `merge` (ready for you, merging, or watching the default
+ * branch after it), `done`, `stopped`.
  */
 export const PipelineStep = z.enum([
   "intake",
@@ -199,8 +227,19 @@ export const PipelineStep = z.enum([
   "queued",
   "reproduce",
   "analyze",
+  /** A feature's questions wait for answers (§10.1 Clarify). */
+  "clarify",
+  /** A feature too large for one go is planned in parts; the plan waits to start (§10.1 Plan). */
+  "plan",
   "implement",
+  /**
+   * The gates on the pull request: a step of the flows and the gate rail only. `pipelineStep`
+   * never returns it; an item whose gates run or failed is at `review`.
+   */
+  "gates",
   "review",
+  /** A planned feature's last verdict, one per criterion, before it merges (§10.1 Accept). */
+  "accept",
   "merge",
   "done",
   "stopped",
@@ -216,6 +255,10 @@ export interface PipelineStepInput {
   review: { verdict: string } | null;
   /** The spec's approval; a feature waiting on it is still at Analyze. */
   specApproval?: { state: string } | null;
+  /** Its interview; a feature whose questions wait for answers is at Clarify. */
+  interview?: { state: string } | null;
+  /** Its plan; a planned feature is at Plan until its first part starts, then at Accept. */
+  plan?: { phase: string } | null;
 }
 
 /** Whether the item's merge checks all passed (none pending or failed). */
@@ -235,12 +278,17 @@ export function pipelineStep(item: PipelineStepInput): PipelineStep {
     case "backlog":
       return "queued";
     case "building":
+      if (item.interview?.state === "open") return "clarify";
       if (!item.investigation && item.type === "bug") return "reproduce";
       if (!item.investigation && item.type === "feature") return "analyze";
+      // Planned: the parts are proposed next, or wait for approval or their turn.
+      if (item.investigation?.outcome === "plan" && (!item.plan || item.plan.phase === "proposed"))
+        return "plan";
       // Its spec waits for a person, or is being revised at their request.
       if (specHeld(item)) return "analyze";
       return "implement";
     case "verifying":
+      if (item.plan?.phase === "accept") return "accept";
       return checksPassed(item) ? "merge" : "review";
     case "watching":
     case "escalated":

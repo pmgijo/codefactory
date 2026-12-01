@@ -6,6 +6,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { APPROVE } from "./support/factory-steps";
+import { NO_QUESTIONS } from "./support/interview";
 
 /**
  * Issue #367: `create_pull_request` is refused while a spec waits for approval or is being revised
@@ -31,6 +32,7 @@ const builderOf = (id: string) => env.repo.get(item(id).builderSessionId as stri
 
 const SPEC: FactoryAnalysisReport = {
   decision: "implement",
+  interview: NO_QUESTIONS,
   summary: "No export yet",
   spec: "An Export button that downloads the tasks as CSV",
   acceptanceCriteria: ["Export downloads a CSV of all tasks"],

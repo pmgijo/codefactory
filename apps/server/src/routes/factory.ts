@@ -1,9 +1,14 @@
 import {
+  FactoryAcceptanceDecisionRequest,
   FactoryAdmitRequest,
+  FactoryAllowFindingRequest,
   FactoryDismissRequest,
   FactoryFileFollowUpRequest,
+  FactoryInterviewAnswerRequest,
   type FactoryItemResponse,
   type FactoryLessonResponse,
+  FactoryMechanicalRequest,
+  FactoryPlanRevisionRequest,
   FactoryRetryOptions,
   type FactoryScorecard,
   FactoryScorecardQuery,
@@ -33,6 +38,9 @@ import { jsonBody, queryOf } from "./validate";
  * `items/:itemId/spot-check` records a person's spot-check of a merge (409
  * `spot_check_not_pending` unless one waits); `spot-check/file-issue` files the follow-up issue of
  * a problem recorded without one (409 `spot_check_not_problem` or `spot_check_issue_filed`).
+ * `items/:itemId/allowances` is a person allowing one diff-rule finding of the item's pull
+ * request, with a reason (409 `finding_not_found`, `finding_allowed` or `no_open_pr`). It is the
+ * only way to an allowance: no agent tool reaches it.
  */
 export function projectFactoryRoutes(s: AppServices) {
   const f = s.factory;
@@ -93,6 +101,51 @@ export function projectFactoryRoutes(s: AppServices) {
       const item = await f.decideSpec(id, c.req.param("itemId"), c.req.valid("json"));
       return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
     })
+    .post(
+      "/:id/factory/items/:itemId/interview",
+      jsonBody(FactoryInterviewAnswerRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.answerInterview(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/acceptance",
+      jsonBody(FactoryAcceptanceDecisionRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.decideAcceptance(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/plan/revise",
+      jsonBody(FactoryPlanRevisionRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = f.requestPlanRevision(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/mechanical",
+      jsonBody(FactoryMechanicalRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.setMechanical(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
+    .post(
+      "/:id/factory/items/:itemId/allowances",
+      jsonBody(FactoryAllowFindingRequest),
+      async (c) => {
+        const id = c.req.param("id");
+        const item = await f.allowFinding(id, c.req.param("itemId"), c.req.valid("json"));
+        return c.json<FactoryItemResponse>(await f.itemResponse(id, item));
+      },
+    )
     .post("/:id/factory/items/:itemId/spot-check", jsonBody(FactorySpotCheckRequest), async (c) =>
       c.json<FactorySpotCheckResponse>(
         await f.decideSpotCheck(c.req.param("id"), c.req.param("itemId"), c.req.valid("json")),

@@ -6,19 +6,24 @@ import {
   type Project,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
+import { settleAcceptInbox } from "./accept-decision";
 import { builderWanted, chooseAgent } from "./agent-choice";
 import { archiveFinished, sweepFailedSessions } from "./cleanup";
 import { closedIssueOf, settleClosedIssues } from "./closed-issues";
 import { budgetSpend, type FactoryContext, visionOf } from "./context";
 import { advanceDrain } from "./drain";
 import { fileDueFollowUps } from "./follow-ups";
+import { GUARD_BROKEN_NOTE, guardBroken, settleGuard } from "./guard-state";
 import { itemHeld, settleHolds } from "./hold";
 import { classifyPending, intakeFailedChecks, intakeIssues } from "./intake";
+import { settleInterviewInbox } from "./interview";
 import { enforceItemBudgets } from "./item-budget";
 import { settleLateStarts } from "./late-start";
 import { briefLessons } from "./lessons";
+import { markFromLabel } from "./mechanical";
 import { openPrFiles, scheduleOrder } from "./overlap";
 import { advanceOwned } from "./owned";
+import { settleRevisionInbox } from "./plan-revision";
 import { budgetExceeded, localDay, mayBuild, queueOrder } from "./policy";
 import { advanceBuilding, advanceWatching, inMergeOrder } from "./progress";
 import { advanceQueue } from "./queue-pass";
@@ -32,6 +37,7 @@ import { settleSpecInbox } from "./spec-approval";
 import { closeEarlyPrs } from "./spec-early-pr";
 import { settleSpotCheckInbox } from "./spot-checks";
 import { OWNED_STAGES } from "./store";
+import { builderStep, startedOn, tuningTiers, wantedForStep } from "./tier-choice";
 import { mayAutoMerge } from "./trust";
 import { recoverTurnRaceFailures } from "./turn-race";
 import { advanceVerifying } from "./verify";
@@ -97,6 +103,8 @@ export async function runTick(
   settleClosedIssues(ctx, project);
   // Records of holds whose label is gone (or whose issue closed) are dropped (`hold.ts`).
   loop = settleHolds(ctx, projectId, loop);
+  // The guard's breaker lets go once the guard works again or a person cleared its inbox item.
+  loop = await settleGuard(ctx, project, loop);
   // Sessions that started after their runner left the start unanswered are adopted by the work
   // still waiting for them, or stopped when another took their place (`late-start.ts`), before
   // anything below replaces them.
@@ -159,6 +167,9 @@ export async function runTick(
   loop = sweepFailedSessions(ctx, projectId, loop);
   // Requests to approve a spec that waits for nothing any more are resolved.
   settleSpecInbox(ctx, projectId);
+  settleInterviewInbox(ctx, projectId);
+  settleAcceptInbox(ctx, projectId);
+  settleRevisionInbox(ctx, projectId);
   // The one "N merges to spot-check" item follows the merges set aside and the checks recorded.
   settleSpotCheckInbox(ctx, project);
   // A drain whose work is all done stops the loop here (also while paused).
@@ -230,7 +241,8 @@ function deriveState(ctx: FactoryContext, projectId: string, loop: FactoryLoop):
 }
 
 /** Notes the scheduler writes on queued items (replaced or cleared as things change). */
-const HOLD_NOTE = /^(Waiting: finishing open work|Deferred: likely overlaps)/;
+const HOLD_NOTE =
+  /^(Waiting: finishing open work|Deferred: likely overlaps|Waiting: the gates can't be checked)/;
 
 /** Say why a queued item waits (`note`), or clear such a note once it no longer holds (null). */
 function scheduleNote(ctx: FactoryContext, itemId: string, note: string | null): void {
@@ -282,8 +294,15 @@ async function assignAgents(
     .filter((i) => i.source !== "revert" && (!only || only.has(i.id)) && !itemHeld(ctx, i));
   const queue = scheduleOrder(queued.sort(queueOrder), openPrFiles(ctx, project));
   const vision = visionOf(project).text;
+  // The breaker (`guard-state.ts`): builds kept stopping on gates nobody could check against the
+  // default branch, so no new one starts until that works or a person clears its inbox item.
+  const broken = guardBroken(ctx, loop);
   let full = false;
   for (const { item, overlap } of queue) {
+    if (broken) {
+      scheduleNote(ctx, item.id, GUARD_BROKEN_NOTE);
+      continue;
+    }
     if (closedIssueOf(ctx, project.id, item)) {
       ctx.store.updateItem(item.id, (i) => ({
         ...i,
@@ -324,15 +343,25 @@ async function startBuilder(
   vision: string,
   loop: FactoryLoop,
 ): Promise<boolean> {
-  const choice = chooseAgent(ctx, project, builderWanted(item, loop.tuning), "build");
+  // The step's tier, when the factory set one; else the role's choice, as before tiers (§15.4).
+  const { wanted, picked } = wantedForStep(
+    builderStep(item),
+    builderWanted(item, loop.tuning),
+    tuningTiers(loop.tuning),
+  );
+  const choice = chooseAgent(ctx, project, wanted, "build");
   if ("waiting" in choice) {
     ctx.store.updateItem(item.id, (i) => ({ ...i, note: choice.waiting }));
     return false;
   }
   const { provider, model } = choice;
+  // An issue labelled mechanical skips Clarify; its builder's brief says so (`mechanical.ts`).
+  item = markFromLabel(ctx, item);
   try {
     const lessons = await briefLessons(ctx, item);
-    const res = await ctx.sessions.startBuilder(item, vision, provider, model, lessons);
+    // Recorded only when a tier is in play: a factory that sets none sends what it always sent.
+    const tier = picked.model ? startedOn(picked, wanted, choice) : undefined;
+    const res = await ctx.sessions.startBuilder(item, vision, provider, model, lessons, tier);
     if (res.status === "conflict") {
       const other = res.existing.map((w) => w.workKey).join(", ");
       ctx.store.updateItem(item.id, (i) => ({

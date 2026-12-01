@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id } from "./common";
+import { TurnTier } from "./model-tiers";
 
 /** Where the bytes of an attachment come from. */
 export const AttachmentSource = z.discriminatedUnion("type", [
@@ -98,6 +99,13 @@ export const UserInput = z.object({
    * else's starts it again. Absent on every other message.
    */
   checksRound: z.int().positive().optional(),
+  /**
+   * Set by CodeFactory on a message it sends for a step that has a tier (§15.4): the step, the
+   * tier chosen, what the turn ran on and why, and the context carried when the model was
+   * switched. The turn it starts is that step's, which is how the scorecard knows: recorded,
+   * never inferred. Absent on everything a person sends and on every message from before tiers.
+   */
+  tier: TurnTier.optional(),
 });
 export type UserInput = z.infer<typeof UserInput>;
 /** Input shape accepted before defaults are applied (`attachments` optional). */

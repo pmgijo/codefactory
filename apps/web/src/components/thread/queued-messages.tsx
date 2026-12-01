@@ -1,4 +1,4 @@
-import type { Attachment, QueuedMessage, Session } from "@codefactory/contracts";
+import type { Attachment, QueuedMessage, Session, SessionReviewHold } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileText, ListOrdered, Pencil, SendHorizontal, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -10,6 +10,7 @@ import { useClient } from "@/lib/api";
 import { attachmentGallery } from "@/lib/attachments";
 import { useSnapshotData } from "@/lib/queries";
 import { queueKey, queuePosition, senderLabel, useQueuedMessages } from "@/lib/queue";
+import { useCancelReview, useReviewHold } from "@/lib/session-review";
 
 function attachmentName(attachment: Attachment): string {
   if (attachment.type === "file") return attachment.name ?? attachment.path;
@@ -200,6 +201,49 @@ function QueuedRow({
 }
 
 /**
+ * "Review running: your message is queued" with **Cancel review** (§9): a review works in this
+ * session's folder, so the session takes no turn until it ends. Cancelling stops the review and
+ * sends what is queued at once. Without a message waiting it says what the review does.
+ */
+function ReviewHoldNotice({
+  review,
+  queued,
+  cancel,
+}: {
+  review: SessionReviewHold;
+  queued: number;
+  cancel: ReturnType<typeof useCancelReview>;
+}) {
+  const waiting =
+    queued === 0
+      ? "Review running: a message you send is queued"
+      : queued === 1
+        ? "Review running: your message is queued"
+        : `Review running: your ${queued} messages are queued`;
+  return (
+    <div
+      role="status"
+      data-testid="review-hold"
+      className="mb-2 flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground"
+    >
+      <span className="min-w-0 flex-1">
+        {waiting}
+        {review.auto ? " (CodeFactory started it for this pull request)" : ""}
+      </span>
+      <Button
+        size="xs"
+        variant="outline"
+        disabled={cancel.isPending}
+        onClick={() => cancel.mutate()}
+        data-testid="cancel-review"
+      >
+        Cancel review
+      </Button>
+    </div>
+  );
+}
+
+/**
  * Messages waiting for the running turn to end, just above the composer: each with its
  * position, sender, text and thumbnails, and edit, delete and send-now actions. Send-now
  * steers the running turn, so it shows only while a turn runs on a provider that can steer.
@@ -207,23 +251,37 @@ function QueuedRow({
  */
 export function QueuedMessages({ session, running }: { session: Session; running: boolean }) {
   const { data: messages = [] } = useQueuedMessages(session.id);
+  const review = useReviewHold(session);
+  const cancel = useCancelReview(session);
   const providerCanSteer = useSnapshotData(
     (s) => s.runner.providers.find((p) => p.id === session.provider)?.capabilities.steer ?? false,
     false,
   );
   const canSteer = running && providerCanSteer;
-  if (messages.length === 0) return null;
+  // A review in this session's folder holds it: say so, queued messages or not.
+  const hold = review ? (
+    <ReviewHoldNotice review={review} queued={messages.length} cancel={cancel} />
+  ) : null;
+  // Alone, the notice sits in the tray's column, in line with the composer below it.
+  if (messages.length === 0) {
+    return hold ? <div className="mx-auto w-full max-w-[46rem] px-6 pb-2">{hold}</div> : null;
+  }
   return (
     <section
       aria-label="Queued messages"
       data-testid="queued-messages"
       className="mx-auto w-full max-w-[46rem] px-6 pb-2"
     >
+      {hold}
       <div className="overflow-hidden rounded-xl border border-border bg-card/70 shadow-xs animate-rise">
         <div className="flex items-center gap-1.5 border-b border-border/70 px-3 py-1.5 text-3xs text-muted-foreground">
           <ListOrdered className="size-3" />
           <span className="font-medium text-foreground/80">{messages.length} queued</span>
-          <span>· sent one at a time when the current turn ends</span>
+          <span>
+            {review
+              ? "· sent when the review ends"
+              : "· sent one at a time when the current turn ends"}
+          </span>
         </div>
         <ul className="max-h-64 divide-y divide-border/60 overflow-y-auto scroll-thin">
           {messages.map((m, i) => (

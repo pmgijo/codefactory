@@ -47,7 +47,15 @@ export const createPullRequestTool = defineTool({
   handler: async (input, { services, sessionId }) => {
     // A factory builder whose spec waits for a person's approval builds nothing yet.
     services.factory.assertMayOpenPr(sessionId);
-    const result = await services.github.createPullRequest(sessionId, input);
+    // A factory builder's pull request carries what the server adds: its assumptions, its mark.
+    const sections = services.factory.pullRequestSections(sessionId);
+    // A planned feature's pull request stays a draft until Accept (§10.1 Parts).
+    const draft = input.draft || services.factory.pullRequestDraft(sessionId);
+    const result = await services.github.createPullRequest(sessionId, {
+      ...input,
+      ...(draft ? { draft } : {}),
+      ...(sections.length > 0 ? { sections } : {}),
+    });
     const verb = result.created ? "Opened" : "Updated";
     const commit = result.commit ? ` Committed ${result.commit.slice(0, 7)} first.` : "";
     return `${verb} pull request #${result.number} (${result.state}) from ${result.branch} into ${result.base}: ${result.url}.${commit} Attach evidence with attach_evidence.`;

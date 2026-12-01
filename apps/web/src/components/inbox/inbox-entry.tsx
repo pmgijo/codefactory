@@ -133,9 +133,12 @@ export function InboxEntry({ item, focused = false }: { item: InboxItem; focused
         <div className="rounded-xl border border-border bg-card px-4 py-3">
           <h3 className="text-[14px] font-medium">{item.title}</h3>
           {item.body &&
-            // Changed setup commands come as a code block to read before allowing them; other
-            // bodies keep their line breaks (a changed automation's diff, a PM's change list).
-            (item.kind === "setup_change" ? (
+            // Changed setup commands come as a code block to read before allowing them, and the
+            // gates on the default branch name gates and commands as code; other bodies keep
+            // their line breaks (a changed automation's diff, a PM's change list).
+            (item.kind === "setup_change" ||
+            item.kind === "gate_guard" ||
+            item.kind === "checks_stopped" ? (
               <div className="mt-2 text-[13px]">
                 <Markdown>{item.body}</Markdown>
               </div>

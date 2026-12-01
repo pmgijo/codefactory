@@ -23,6 +23,21 @@ export const InboxItemKind = z.enum([
    */
   "spec_approval",
   /**
+   * A software factory feature's interview questions waiting for answers at Clarify (§10.1);
+   * resolved once no blocking question is open, or the wait runs out.
+   */
+  "interview",
+  /**
+   * A planned feature's Accept found criteria it couldn't verify (§10.1 Accept, software
+   * factory): a person confirms them or asks for a fix. Resolved once nothing waits on them.
+   */
+  "acceptance",
+  /**
+   * A planned feature's part can't be built as planned (§10.1 Plan revisions): a person asks for
+   * a revised plan. Resolved once one is asked for, or nothing waits on it.
+   */
+  "plan_revision",
+  /**
    * Factory merges set aside for a person's quick look (§10.1, `factory-spot-checks.ts`): one item
    * per project ("3 merges to spot-check"), refreshed as merges are sampled and resolved once none
    * is outstanding. Nothing waits on it.
@@ -35,6 +50,22 @@ export const InboxItemKind = z.enum([
    * Dismissed: still held, and not asked again.
    */
   "setup_change",
+  /**
+   * The default-branch guard of a project's gates (§10.1): a gate that fails on the default
+   * branch itself, or a guard that can't run (setup failed, the runner away, setup not yet
+   * reviewed). One item per project and case. Resolved by the factory once it no longer holds;
+   * dismissing the "can't run" item lets the project's builds start again.
+   */
+  "gate_guard",
+  /**
+   * A session that keeps going until checks pass stopped with checks still failing (§9 Gates):
+   * its rounds ran out, or a round changed nothing. One item per session, with the failing
+   * checks and the end of their output. Closed by CodeFactory once the session's checks run
+   * again. Never raised for a factory session, whose stop the factory handles itself. Also the
+   * item for a session's pull request whose `pr` gates or diff rules kept failing after being
+   * sent back (`inbox:pr-gates:<project>:<number>`), closed once nothing fails on its head.
+   */
+  "checks_stopped",
 ]);
 export type InboxItemKind = z.infer<typeof InboxItemKind>;
 
@@ -82,6 +113,16 @@ export const InboxItem = z.object({
    * updates it in place, counting here, with the latest error as its `body`.
    */
   attempts: z.int().positive().optional(),
+  /**
+   * What a "gate fails on the default branch" item names (`gateRedInboxId`): the gates that were
+   * red there and the head they were red at. It closes only when a reading covers every one of
+   * them and they all pass; a reading of other gates neither closes nor changes it. Absent on
+   * every other item, and on one raised before it existed (which closes on any green reading,
+   * as it did).
+   */
+  redGates: z
+    .object({ commands: z.array(z.string().min(1)).min(1), head: z.string().nullable() })
+    .optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
   resolvedAt: Timestamp.nullable(),
@@ -107,6 +148,9 @@ export const INBOX_ANSWER_KINDS: readonly InboxItemKind[] = [
   "question",
   "approval",
   "spec_approval",
+  "interview",
+  "acceptance",
+  "plan_revision",
   "setup_change",
   "conflict",
   "triage",

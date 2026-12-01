@@ -1,4 +1,10 @@
-import type { Project, ProjectExecutionBackend, Snapshot } from "@codefactory/contracts";
+import {
+  applyProjectTiersPatch,
+  type Project,
+  type ProjectExecutionBackend,
+  type ProjectTiersPatch,
+  type Snapshot,
+} from "@codefactory/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "sonner";
@@ -78,6 +84,45 @@ export function useProjectActions() {
           const { defaultProvider, defaultModel, defaultEffort, autonomy } = project;
           set({ defaultProvider, defaultModel, defaultEffort, autonomy });
           toast.error(`Couldn't change ${project.name}'s session defaults`, {
+            description: message(error),
+          });
+          return false;
+        }
+      },
+      /** Whether CodeFactory reviews sessions' pull requests by itself in this project (§9). */
+      setSessionReview: async (project: Project, sessionReview: boolean) => {
+        const set = (value: boolean | undefined) =>
+          setProjects((list) =>
+            list.map((p) => (p.id === project.id ? { ...p, sessionReview: value } : p)),
+          );
+        set(sessionReview);
+        try {
+          await client.updateProject(project.id, { sessionReview });
+          return true;
+        } catch (error) {
+          set(project.sessionReview);
+          toast.error(`Couldn't change ${project.name}'s pull request reviews`, {
+            description: message(error),
+          });
+          return false;
+        }
+      },
+      /**
+       * The project's tiers for Assisted and Manual (§15.4, `Project.tiers`): the patch names
+       * only what changes (a tier's model, null to unset it, or the switch), so the rest stay.
+       */
+      setTiers: async (project: Project, patch: ProjectTiersPatch) => {
+        const set = (value: Project["tiers"]) =>
+          setProjects((list) =>
+            list.map((p) => (p.id === project.id ? { ...p, tiers: value } : p)),
+          );
+        set(applyProjectTiersPatch(project.tiers, patch));
+        try {
+          await client.updateProject(project.id, { tiers: patch });
+          return true;
+        } catch (error) {
+          set(project.tiers);
+          toast.error(`Couldn't change ${project.name}'s models per step`, {
             description: message(error),
           });
           return false;
