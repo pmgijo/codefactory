@@ -468,7 +468,7 @@ Built 2026-12-01. §7.1 to §7.7 hold, with these details settled while building
 - **Spot-checks.** `assumption` is always included while spot-checks are on; a share of 0 turns it off with the other always-included reasons.
 - **The mark.** Set on the item while it is a candidate or queued; the label is read when its build starts. `needs_clarify` clears it and keeps the record. The mark skips Clarify only: Plan comes with phase 5.
 - **Assisted and Manual.** A rule in the agent's system prompt for a session that starts from an issue: clarify a feature with one `ask_user` question before building, unless the issue carries the mechanical label. No server-side checklist there, and the mark in the new-session form is not built.
-- **Not built.** The scorecard's separate count of mechanical items, and the session flow's Clarify state on the session rail (2c-v).
+- **Not built.** The scorecard's separate count of mechanical items. The session flow's Clarify state on the session rail was built on 2026-12-01 (§16.5).
 
 ## 8. Planned features
 
@@ -891,6 +891,19 @@ Bugs and docs changes in Assisted skip Clarify and Plan, as in the factory.
 - **Ungated work is visible, never blank.** In a Manual project without gates, or a session whose checks loop was turned off, the rail still shows, with those gates marked Off (§4.3). The rail never suggests that work was checked when it wasn't.
 
 **As built in phase 2c-v** (2026-11-30). The session flow is `SESSION_FLOW` (Implement, Gates, Review, Merge; no Intake, since nothing identifies a type), its worker is a new `agent` role (the session itself), and `GatesStanding` gains `off`. The trail input gained `gatesEarly` (the Gates step shows a standing before the work reaches it: a session's turn gates have a result before there is a pull request, and Off is Off from the start), `gatesDetail` (the gates' own words, such as "its commits have to be pushed") and `reviewSkipped` (the Review step reads Skipped where the default review is off and none was asked for). `lib/session-rail.ts` builds the input from the session, its pull request's gates (`GET /api/prs/:id/gates`, refreshed on `pr_gates.updated`), the review that holds it and its project; a server from before the gates answers 404 and the rail reads the session alone. It is drawn under the thread header and at the top of the GitHub panel, for an agent session that can change code; the Assistant, Chief and Read-only sessions have none.
+
+**Clarify on the session rail** (built 2026-12-01). `SESSION_FLOW` starts with Clarify (worker `agent`, gate "No question to you is open"), shown only for a session Clarify applies to: one that starts from an issue in an Assisted or Manual GitHub project (`clarifyApplies`, which the system prompt's Clarify rule reads too). `gateTrail` leaves the step out of a session trail whose input has no `clarify`, so every other session's rail reads as before; showing a permanent Skipped there would add a step that never applied (§16.6: a request typed in chat is already a conversation). Whether the issue is a feature, a bug or mechanical is the agent's call and nothing records it, so the step reads only recorded state, never the model's prose: the session's detail (`GET /api/sessions/:id`) carries `clarify` (`SessionClarify`), read from the session's items: its first question card that isn't an MCP form, who answered it, and whether a completed file edit came before or after it. `sessionClarifyStanding` turns that and the pull request into the step's standing:
+
+| Recorded | Clarify reads | The session is at |
+|---|---|---|
+| No question and no file edit yet | Working, "No question asked yet" | Clarify |
+| The first question came before any edit and is open | Waiting on you | Clarify |
+| It was answered | Passed ("You answered", "The project manager answered") | Implement onwards |
+| It is still open but an edit came after it, or there is a pull request | Passed on an assumption | Implement onwards |
+| It was declined, cancelled or failed | Skipped, "The question was withdrawn" | Implement onwards |
+| An edit came first, or there is a pull request and no question | Skipped, "Built without a question" | Implement onwards |
+
+`ClarifyStanding` gained `working` for the first row. A change made only by a shell command isn't a file edit; the pull request still closes Clarify then. The web app reads the record only where Clarify applies, again on the session's updates and checkpoints, and the Clarify mark opens what was recorded.
 
 The session view gains the rail in phase 2, together with the session flow, so it shows real gates from its first day. Phase 1 builds the input and the component so that nothing in them assumes a factory item, and renders the rail for factory items only.
 
