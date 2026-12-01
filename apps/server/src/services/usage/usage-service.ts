@@ -44,6 +44,7 @@ import { backfillUsageLedger } from "./backfill";
 import { BUNDLED_PRICES } from "./prices";
 import { providerBudgetAlerts, providerBudgetStatus, providerPeriod } from "./provider-budgets";
 import { buildReport, type ReportNames, toCsv } from "./report";
+import { requestRows } from "./requests";
 import { subagentCosts } from "./subagents";
 
 export interface UsageServiceOptions {
@@ -81,6 +82,12 @@ export class UsageService {
       if (batch.some((e) => e.type === "agent.usage.updated")) {
         this.providerCache = undefined;
         this.scheduleAlerts();
+      } else if (batch.some((e) => e.type === "agent.turn.started")) {
+        // Requests and credits count turns as they start, usage or not.
+        this.providerCache = undefined;
+        if (this.settings().providerBudgets.some((b) => b.unit !== "usd" && b.unit !== "tokens")) {
+          this.scheduleAlerts();
+        }
       }
     });
   }
@@ -319,9 +326,18 @@ export class UsageService {
     if (fresh) return hit.statuses;
     const budgets = this.settings().providerBudgets;
     const starts = budgets.map((b) => providerPeriod(b.period, today).start).sort();
-    const rows = starts[0] ? this.rows(starts[0], today) : [];
+    const from = starts[0];
+    const units = new Set(budgets.map((b) => b.unit));
+    const inputs = {
+      rows: from && (units.has("usd") || units.has("tokens")) ? this.rows(from, today) : [],
+      requests:
+        from && (units.has("requests") || units.has("credits"))
+          ? requestRows(this.opts.db, from, today, this.timezone())
+          : [],
+      multipliers: this.settings().multipliers,
+    };
     const name = this.opts.providerName ?? ((id: string) => id);
-    const statuses = budgets.map((b) => providerBudgetStatus(b, rows, today, name(b.provider)));
+    const statuses = budgets.map((b) => providerBudgetStatus(b, inputs, today, name(b.provider)));
     this.providerCache = { at: now, today, statuses };
     return statuses;
   }

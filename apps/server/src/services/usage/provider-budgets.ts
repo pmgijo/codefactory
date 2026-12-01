@@ -1,11 +1,13 @@
 import type {
   BudgetUnit,
+  ModelMultiplier,
   ProviderBudget,
   ProviderBudgetPeriod,
   ProviderBudgetStatus,
 } from "@codefactory/contracts";
 import { addDays, type PricedRow } from "./aggregate";
 import type { AlertSpec } from "./alerts";
+import { findMultiplier, type RequestRow } from "./requests";
 
 /**
  * Per-provider budgets (§12.6): the current period of each, what was used in it in the
@@ -33,30 +35,65 @@ export function providerPeriod(
   return { start, end: addDays(nextMonth.toISOString().slice(0, 10), -1) };
 }
 
-/** How much one ledger row counts in a unit (see `BudgetUnit` for what each counts). */
-export function measure(row: PricedRow, unit: BudgetUnit): number {
-  switch (unit) {
-    case "usd":
-      return row.costUsd;
-    case "tokens":
-      return row.inputTokens + row.outputTokens;
-    case "requests":
-      return 1;
-  }
+/** What a provider budget is measured from. */
+export interface BudgetInputs {
+  /** Priced ledger rows (for `usd` and `tokens`). */
+  rows: PricedRow[];
+  /** Turns started (for `requests` and `credits`). */
+  requests: RequestRow[];
+  multipliers: ModelMultiplier[];
 }
 
-/** Where a provider budget stands, from all priced rows that may fall in its period. */
+/**
+ * Use of one provider between two local days in a unit (see `BudgetUnit`): `usd` and `tokens`
+ * from the ledger, `requests` and `credits` from the turns started, credits weighted by the
+ * model's multiplier (1 when it has none, listed in `unmultiplied`).
+ */
+export function measure(
+  provider: string,
+  unit: BudgetUnit,
+  start: string,
+  end: string,
+  inputs: BudgetInputs,
+): { used: number; estimated: boolean; unmultiplied: string[] } {
+  const within = (r: { provider: string; day: string }) =>
+    r.provider === provider && r.day >= start && r.day <= end;
+  if (unit === "usd" || unit === "tokens") {
+    const rows = inputs.rows.filter(within);
+    const used = rows.reduce(
+      (sum, r) => sum + (unit === "usd" ? r.costUsd : r.inputTokens + r.outputTokens),
+      0,
+    );
+    const estimated = unit === "usd" && rows.some((r) => r.costSource !== "reported");
+    return { used, estimated, unmultiplied: [] };
+  }
+  const requests = inputs.requests.filter(within);
+  if (unit === "requests") return { used: requests.length, estimated: false, unmultiplied: [] };
+  const missing = new Set<string>();
+  let used = 0;
+  for (const r of requests) {
+    const m = findMultiplier(provider, r.model, inputs.multipliers);
+    if (!m) missing.add(r.model);
+    used += m ? m.multiplier : 1;
+  }
+  return { used, estimated: false, unmultiplied: [...missing].sort() };
+}
+
+/** Where a provider budget stands in the period `today` falls in. */
 export function providerBudgetStatus(
   budget: ProviderBudget,
-  rows: PricedRow[],
+  inputs: BudgetInputs,
   today: string,
   providerName: string,
 ): ProviderBudgetStatus {
   const { start, end } = providerPeriod(budget.period, today);
-  const inPeriod = rows.filter(
-    (r) => r.provider === budget.provider && r.day >= start && r.day <= end,
+  const { used, estimated, unmultiplied } = measure(
+    budget.provider,
+    budget.unit,
+    start,
+    end,
+    inputs,
   );
-  const used = inPeriod.reduce((sum, r) => sum + measure(r, budget.unit), 0);
   const percent = (used / budget.limit) * 100;
   const state = percent >= 100 ? "exceeded" : percent >= budget.warnAtPercent ? "warning" : "ok";
   return {
@@ -67,14 +104,15 @@ export function providerBudgetStatus(
     used: Math.round(used * 1e6) / 1e6,
     percent: Math.round(percent * 10) / 10,
     state,
-    estimated: budget.unit === "usd" && inPeriod.some((r) => r.costSource !== "reported"),
+    estimated,
+    unmultipliedModels: unmultiplied,
   };
 }
 
 /** "$212.40", "48,200 tokens", "310 requests". */
 export function formatAmount(n: number, unit: BudgetUnit): string {
   if (unit === "usd") return `$${n.toFixed(2)}`;
-  const count = Math.round(n).toLocaleString("en-US");
+  const count = n.toLocaleString("en-US", { maximumFractionDigits: unit === "credits" ? 2 : 0 });
   return `${count} ${unit}`;
 }
 

@@ -64,20 +64,30 @@ beforeEach(() => {
     providerName: (id) => ({ claude: "Claude", copilot: "GitHub Copilot" })[id] ?? id,
     now: () => now,
   });
-  for (const [id, provider] of [
-    ["c1", "claude"],
-    ["g1", "copilot"],
-  ] as const) {
-    store.append([
-      {
-        type: "session.created",
-        sessionId: id,
-        payload: { session: { ...sampleSession, id, provider, model: "m" } },
-      },
-    ]);
-    emit(id, { type: "thread.started", thread: { id: "t" } });
-  }
+  startSession("c1", "claude", "m");
+  startSession("g1", "copilot", "m");
 });
+
+function startSession(id: string, provider: string, model: string) {
+  store.append([
+    {
+      type: "session.created",
+      sessionId: id,
+      payload: { session: { ...sampleSession, id, provider, model } },
+    },
+  ]);
+  emit(id, { type: "thread.started", thread: { id: "t" } });
+}
+
+/** A turn that reports no usage at all: it still counts as one request. */
+function bareTurn(sessionId: string) {
+  const turnId = `u${++turnSeq}`;
+  emit(
+    sessionId,
+    { type: "turn.started", threadId: "t", turnId },
+    { type: "turn.completed", threadId: "t", turnId },
+  );
+}
 
 afterEach(async () => {
   usage.stop();
@@ -234,5 +244,70 @@ describe("provider budget alerts", () => {
     at("2026-12-01T10:01:00.000Z");
     expect(used("c")?.state).toBe("exceeded");
     expect(await usage.checkAlerts()).toEqual([]);
+  });
+});
+
+describe("credits", () => {
+  const multiplier = (model: string, value: number) => ({
+    provider: "copilot",
+    model,
+    multiplier: value,
+    asOf: "2026-12-01",
+  });
+
+  it("weights each request by its model's multiplier, 1 without one", () => {
+    usage.saveSettings({
+      timezone: "UTC",
+      providerBudgets: [
+        budget({ id: "cr", provider: "copilot", unit: "credits", limit: 100, period: "monthly" }),
+        budget({ id: "rq", provider: "copilot", unit: "requests", limit: 100, period: "monthly" }),
+      ],
+      multipliers: [
+        multiplier("gpt-5-mini", 0),
+        multiplier("claude-sonnet", 1),
+        multiplier("claude-opus", 10),
+        multiplier("gemini-flash", 0.33),
+      ],
+    });
+    at("2026-12-01T10:00:00.000Z");
+    startSession("g-mini", "copilot", "gpt-5-mini");
+    startSession("g-opus", "copilot", "claude-opus-4-5"); // prefix match on `claude-opus`
+    startSession("g-flash", "copilot", "gemini-flash");
+    startSession("g-new", "copilot", "o9-preview"); // no multiplier yet
+    turn("g-mini", { inputTokens: 5000 });
+    turn("g-mini", { inputTokens: 5000 });
+    turn("g-opus", { inputTokens: 1 });
+    bareTurn("g-flash");
+    bareTurn("g-flash");
+    bareTurn("g-flash");
+    turn("g-new", { inputTokens: 1 });
+    turn("g1", { inputTokens: 1 }); // model "m", also missing
+    turn("c1", { inputTokens: 1 }); // another provider: not counted
+    at("2026-12-01T10:01:00.000Z");
+    expect(used("cr")).toMatchObject({
+      used: 0 + 0 + 10 + 0.99 + 1 + 1,
+      unmultipliedModels: ["m", "o9-preview"],
+    });
+    expect(used("rq")).toMatchObject({ used: 8, unmultipliedModels: [] });
+  });
+
+  it("counts one request per turn, however many usage reports it sends", () => {
+    usage.saveSettings({
+      timezone: "UTC",
+      providerBudgets: [budget({ id: "cr", provider: "copilot", unit: "credits", limit: 10 })],
+      multipliers: [multiplier("m", 2)],
+    });
+    at("2026-12-01T10:00:00.000Z");
+    emit(
+      "g1",
+      { type: "turn.started", threadId: "t", turnId: "big" },
+      { type: "usage.updated", threadId: "t", turnId: "big", usage: { inputTokens: 10 } },
+      { type: "usage.updated", threadId: "t", turnId: "big", usage: { inputTokens: 90 } },
+      { type: "usage.updated", threadId: "t", turnId: "big", usage: { inputTokens: 400 } },
+      { type: "turn.completed", threadId: "t", turnId: "big" },
+    );
+    bareTurn("g1");
+    at("2026-12-01T10:01:00.000Z");
+    expect(used("cr")).toMatchObject({ used: 4, unmultipliedModels: [] });
   });
 });
