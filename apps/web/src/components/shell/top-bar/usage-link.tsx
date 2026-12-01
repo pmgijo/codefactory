@@ -34,7 +34,7 @@ export function UsageLink() {
       <TooltipTrigger asChild>
         <BarLink to="/reports" exact={false} label={meterLabel(statuses)} className="shrink-0">
           {icon}
-          <span className="hidden xl:inline">Usage</span>
+          <span className="hidden 2xl:inline">Usage</span>
           <TopBarBudgetMeters statuses={statuses} />
         </BarLink>
       </TooltipTrigger>
