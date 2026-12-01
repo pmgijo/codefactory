@@ -1,6 +1,8 @@
 import { Bot } from "lucide-react";
 import { useState } from "react";
 import { ChiefDock, SECTION_TITLE } from "@/components/home/chief-dock";
+import { FinishSetup } from "@/components/home/finish-setup";
+import { GetStarted } from "@/components/home/get-started";
 import { HomeProjects } from "@/components/home/home-projects";
 import { NeedsYou } from "@/components/home/needs-you";
 import { ServerConnecting, ServerOffline } from "@/components/home/server-offline";
@@ -8,7 +10,8 @@ import { useWorkingSessions, WorkingNow } from "@/components/home/working-now";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { useSnapshot, useSnapshotData } from "@/lib/queries";
+import { useSetupProgress } from "@/lib/first-run";
+import { useSnapshotData } from "@/lib/queries";
 import { useServerReach } from "@/lib/server-reach";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -59,15 +62,16 @@ function Summary({ working, waiting }: { working: number; waiting: number }) {
 /**
  * Home (§13): what needs you, what is working and your projects, with Chief docked beside it.
  * Spend is on Usage, in the sidebar. On touch screens and narrow tablets Chief is a page of its
- * own rather than a dock. Without the server it says so and how to start it, never zeros.
+ * own rather than a dock. Without the server it says so and how to start it, never zeros; with
+ * no projects, a Get started checklist stands in for the project list.
  */
 export function HomePage() {
   const working = useWorkingSessions();
   const waiting = useSnapshotData((s) => s.inbox.filter((i) => i.status === "open").length, 0);
   const reach = useServerReach();
-  const loaded = useSnapshot().data !== undefined;
+  const progress = useSetupProgress(reach === "online");
   // Known data stays on screen through a short reconnect; zeros are never shown as if known.
-  const known = loaded && reach !== "offline";
+  const known = progress.loaded && reach !== "offline";
   const viewport = useViewport();
   const dockOpen = useLayoutStore((s) => s.chiefOpen);
   const toggleDock = useLayoutStore((s) => s.toggleChief);
@@ -101,7 +105,10 @@ export function HomePage() {
             <div>
               <h2 className={SECTION_TITLE}>What's going on</h2>
               {known ? (
-                <Summary working={working.length} waiting={waiting} />
+                <>
+                  <Summary working={working.length} waiting={waiting} />
+                  {progress.projects > 0 && <FinishSetup progress={progress} />}
+                </>
               ) : (
                 reach !== "offline" && <ServerConnecting className="mt-1" />
               )}
@@ -111,7 +118,7 @@ export function HomePage() {
               <>
                 <NeedsYou />
                 <WorkingNow sessions={working} />
-                <HomeProjects />
+                {progress.projects > 0 ? <HomeProjects /> : <GetStarted progress={progress} />}
               </>
             )}
           </div>

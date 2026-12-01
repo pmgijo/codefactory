@@ -36,12 +36,13 @@ export const setupKey = ["setup"] as const;
  * caches detection, so reading it is cheap; `staleTime` limits refetching from places that only
  * need a recent answer, such as the model picker.
  */
-export function useSetupStatus(opts: { staleTime?: number } = {}) {
+export function useSetupStatus(opts: { staleTime?: number; enabled?: boolean } = {}) {
   const client = useClient();
   return useQuery({
     queryKey: setupKey,
     queryFn: () => client.getSetupStatus(),
     ...(opts.staleTime !== undefined ? { staleTime: opts.staleTime } : {}),
+    ...(opts.enabled !== undefined ? { enabled: opts.enabled } : {}),
   });
 }
 

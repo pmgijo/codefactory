@@ -20,12 +20,13 @@ const delay = <T>(value: T, ms = 120): Promise<T> =>
 
 const now = () => new Date().toISOString();
 
-const connection: GithubConnection = {
-  connected: true,
-  source: "gh",
-  login: "leon",
-  message: null,
-};
+/** `?mock-github=off` (dev only): GitHub as on a machine where `gh` isn't signed in. */
+const githubOff =
+  typeof window !== "undefined" && /[?&]mock-github=off\b/.test(window.location.search);
+
+const connection: GithubConnection = githubOff
+  ? { connected: false, source: null, login: null, message: "Run `gh auth login`, then refresh." }
+  : { connected: true, source: "gh", login: "leon", message: null };
 
 type OrchestrationParts = Pick<
   CodeFactoryClient,
