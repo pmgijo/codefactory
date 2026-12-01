@@ -6,6 +6,7 @@ import { GetStarted } from "@/components/home/get-started";
 import { HomeProjects } from "@/components/home/home-projects";
 import { NeedsYou } from "@/components/home/needs-you";
 import { ServerConnecting, ServerOffline } from "@/components/home/server-offline";
+import { UpNextJira } from "@/components/home/up-next-jira";
 import { useWorkingSessions, WorkingNow } from "@/components/home/working-now";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
 import { Button } from "@/components/ui/button";
@@ -87,6 +88,7 @@ export function HomePage() {
               <>
                 <NeedsYou />
                 <WorkingNow sessions={working} />
+                <UpNextJira />
                 {progress.projects > 0 ? <HomeProjects /> : <GetStarted progress={progress} />}
               </>
             )}
