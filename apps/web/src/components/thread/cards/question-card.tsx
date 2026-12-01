@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useClient } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Markdown } from "../markdown";
 
 type Answers = Record<string, string[]>;
 
@@ -106,15 +107,16 @@ export function QuestionCard({
       <div className="divide-y divide-border">
         {item.questions.map((q, qi) => (
           <section key={q.id} className="min-w-0 space-y-2 px-3.5 py-3" aria-label={q.question}>
-            {/* The header chip sits inline, so a long question wraps around it instead of squeezing it. */}
-            <p className="mb-2 text-[14px] font-medium wrap-break-word">
-              {q.header && (
-                <span className="mr-2 inline-block max-w-full rounded bg-muted px-1.5 py-px text-3xs font-medium text-muted-foreground uppercase">
-                  {q.header}
-                </span>
-              )}
-              {q.question}
-            </p>
+            {q.header && (
+              <span className="inline-block max-w-full rounded bg-muted px-1.5 py-px text-3xs font-medium text-muted-foreground uppercase">
+                {q.header}
+              </span>
+            )}
+            {/* The question as written: paragraphs, lists, bold and code, at the compact chat
+                size, so a long question reads as structure rather than one block. */}
+            <div className="chat-compact mb-2 min-w-0 wrap-break-word">
+              <Markdown>{q.question}</Markdown>
+            </div>
             <div className="grid grid-cols-1 gap-1">
               {q.options.map((o, oi) => {
                 const selected = answers[q.id]?.includes(o.label) ?? false;
