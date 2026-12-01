@@ -18,6 +18,8 @@ import {
   type RawEventEnvelope,
   type Session,
   type SessionGithubResponse,
+  type SubmitPrReviewRequest,
+  type SubmitPrReviewResponse,
   type TriageIssueRequest,
   type TriageIssueResult,
 } from "@codefactory/contracts";
@@ -39,6 +41,7 @@ import { GithubClient } from "./client";
 import { PrFollowUp } from "./follow-up";
 import * as issues from "./issues";
 import { PrFilesCache, readPrInfo, withoutPatch } from "./pr-files";
+import { submitReview, ViewerAccessReader } from "./pr-review";
 import {
   type CreatePullRequestInput,
   type CreatePullRequestResult,
@@ -83,6 +86,8 @@ export class GithubService {
   readonly data: GithubStore;
   readonly sync: GithubSync;
   private readonly followUp: PrFollowUp;
+  /** What the person may do with a pull request (merge, which methods, review). */
+  private readonly viewer: ViewerAccessReader;
   private readonly reviewInbox: PrReviewInbox;
   private readonly prFiles: PrFilesCache;
   private unsubscribe: (() => void) | undefined;
@@ -92,6 +97,7 @@ export class GithubService {
   constructor(private readonly deps: GithubServiceDeps) {
     this.auth = new GithubAuth({ exec: deps.exec, secrets: deps.secrets });
     this.client = new GithubClient({ auth: this.auth, fetch: deps.fetch, baseUrl: deps.baseUrl });
+    this.viewer = new ViewerAccessReader(this.client, async () => (await this.connection()).login);
     this.data = new GithubStore(deps.db);
     this.sync = new GithubSync({
       client: this.client,
@@ -257,9 +263,10 @@ export class GithubService {
     const { projectId, number } = this.parsePrId(prId);
     const repo = this.githubRepo(projectId);
     const pr = await refreshPr(this.prDeps(), projectId, repo, number);
-    const [info, files] = await Promise.all([
+    const [info, files, viewer] = await Promise.all([
       readPrInfo(this.client, repo, number),
       this.prFiles.get(repo, number, pr),
+      this.viewer.forPr(repo, pr.author),
     ]);
     return {
       ...pr,
@@ -269,7 +276,19 @@ export class GithubService {
       changedFiles: info.changedFiles,
       mergeState: PrMergeState.parse(info.mergeableState),
       files: files.map(withoutPatch),
+      viewer,
     };
+  }
+
+  /** A person's review of the pull request, sent to GitHub as theirs (approve, changes, comment). */
+  async submitPrReview(prId: string, req: SubmitPrReviewRequest): Promise<SubmitPrReviewResponse> {
+    const { projectId, number } = this.parsePrId(prId);
+    const repo = this.githubRepo(projectId);
+    const review = await submitReview(this.client, repo, number, req);
+    await refreshPr(this.prDeps(), projectId, repo, number).catch((error: unknown) =>
+      this.deps.log?.(`github: refresh after a review: ${errorMessage(error)}`),
+    );
+    return { review };
   }
 
   /** `/api/prs/:id/diff`: every changed file with its patch, at the PR's current head. */

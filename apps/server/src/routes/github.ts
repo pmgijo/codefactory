@@ -6,6 +6,7 @@ import {
   MergePrRequest,
   PrAllowFindingRequest,
   type PrGatesResponse,
+  SubmitPrReviewRequest,
   TriageIssueRequest,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
@@ -77,16 +78,22 @@ export function projectGithubRoutes(s: AppServices) {
  * only way to an allowance, and no agent tool reaches it.
  */
 export function prRoutes(s: AppServices) {
-  return new Hono()
-    .get("/:id", async (c) => c.json(await s.github.getPrDetails(c.req.param("id"))))
-    .get("/:id/diff", async (c) => c.json(await s.github.getPrDiff(c.req.param("id"))))
-    .get("/:id/gates", (c) => c.json<PrGatesResponse>(s.prGates.view(c.req.param("id"))))
-    .post("/:id/gates/allowances", jsonBody(PrAllowFindingRequest), (c) =>
-      c.json<PrGatesResponse>(s.prGates.allow(c.req.param("id"), c.req.valid("json"))),
-    )
-    .post("/:id/merge", jsonBody(MergePrRequest), async (c) =>
-      c.json(await s.github.mergePr(c.req.param("id"), c.req.valid("json"))),
-    );
+  return (
+    new Hono()
+      .get("/:id", async (c) => c.json(await s.github.getPrDetails(c.req.param("id"))))
+      .get("/:id/diff", async (c) => c.json(await s.github.getPrDiff(c.req.param("id"))))
+      .get("/:id/gates", (c) => c.json<PrGatesResponse>(s.prGates.view(c.req.param("id"))))
+      .post("/:id/gates/allowances", jsonBody(PrAllowFindingRequest), (c) =>
+        c.json<PrGatesResponse>(s.prGates.allow(c.req.param("id"), c.req.valid("json"))),
+      )
+      .post("/:id/merge", jsonBody(MergePrRequest), async (c) =>
+        c.json(await s.github.mergePr(c.req.param("id"), c.req.valid("json"))),
+      )
+      // A person's review (approve, request changes, comment), sent to GitHub as theirs.
+      .post("/:id/reviews", jsonBody(SubmitPrReviewRequest), async (c) =>
+        c.json(await s.github.submitPrReview(c.req.param("id"), c.req.valid("json")), 201),
+      )
+  );
 }
 
 /** `/api/sessions/:id/github`: the session's issue and PR status. */
