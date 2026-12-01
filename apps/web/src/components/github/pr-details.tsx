@@ -1,14 +1,13 @@
 import type { GithubPrDetails } from "@codefactory/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ExternalLink, GitMerge, MessageSquare } from "lucide-react";
+import { ArrowUpRight, ExternalLink, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { Markdown } from "@/components/thread/markdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { ago } from "@/lib/format";
-import { useGatedMerge } from "@/lib/merge-gates";
 import { platform } from "@/lib/platform";
 import { useSession } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -19,6 +18,7 @@ import {
   PrStateBadge,
   ReviewDecisionBadge,
 } from "./github-bits";
+import { AgentReviewButton, MergeControls, ReviewBox } from "./pr-actions";
 import { PrFiles, PrFilesToggle, useOpenFiles } from "./pr-files";
 
 function Section({
@@ -40,42 +40,6 @@ function Section({
       </div>
       {children}
     </section>
-  );
-}
-
-/** Merge (squash) when the PR is open, not conflicting and checks did not fail. */
-function MergeButton({ pr }: { pr: GithubPrDetails }) {
-  // A refusal for the pull request's gates opens the "Merge anyway" dialog instead of a toast.
-  const { merge, dialog } = useGatedMerge({
-    prId: pr.id,
-    number: pr.number,
-    sha: pr.headSha ?? undefined,
-  });
-  if (pr.state !== "open") return null;
-  const blocked =
-    pr.mergeable === "conflicting" ||
-    pr.checks.state === "failure" ||
-    pr.checks.state === "pending";
-  const why =
-    pr.mergeable === "conflicting"
-      ? "Has merge conflicts"
-      : pr.checks.state === "failure"
-        ? "Checks failed"
-        : pr.checks.state === "pending"
-          ? "Checks are still running"
-          : "Squash and merge";
-  return (
-    <>
-      <Button
-        size="sm"
-        onClick={() => merge.mutate(undefined)}
-        disabled={blocked || merge.isPending}
-        title={why}
-      >
-        <GitMerge /> {merge.isPending ? "Merging…" : "Squash and merge"}
-      </Button>
-      {dialog}
-    </>
   );
 }
 
@@ -149,7 +113,8 @@ export function PrDetailsView({
           </code>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <MergeButton pr={pr} />
+          <MergeControls pr={pr} />
+          {showSession && <AgentReviewButton pr={pr} />}
           {pr.mergeable === "conflicting" && (
             <span className="text-2xs text-status-failed">Merge conflicts</span>
           )}
@@ -160,6 +125,11 @@ export function PrDetailsView({
             </span>
           )}
         </div>
+        {pr.viewer?.note && pr.state === "open" && (
+          <p className="text-2xs text-muted-foreground" data-testid="pr-viewer-note">
+            {pr.viewer.note}
+          </p>
+        )}
       </div>
 
       <Section title={`Checks · ${pr.checks.total}`}>
@@ -213,6 +183,12 @@ export function PrDetailsView({
           </div>
         )}
       </Section>
+
+      {pr.state === "open" && (
+        <Section title="Your review">
+          <ReviewBox pr={pr} />
+        </Section>
+      )}
 
       <Section
         title={`Files changed · ${pr.changedFiles}`}

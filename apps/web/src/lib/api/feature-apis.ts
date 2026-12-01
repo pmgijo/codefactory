@@ -60,6 +60,8 @@ import type {
   StartFreshRoleResponse,
   SttQuery,
   SttResponse,
+  SubmitPrReviewRequestInit,
+  SubmitPrReviewResponse,
   TriageIssueRequest,
   TriageIssueResult,
   TtsRequest,
@@ -242,6 +244,8 @@ export interface GithubApi {
   /** Every changed file of a PR with its patch, at the PR's current head. */
   prDiff(prId: string): Promise<GithubPrDiff>;
   merge(prId: string, req?: Partial<MergePrRequest>): Promise<MergePrResponse>;
+  /** A person's review (approve, request changes, comment), sent to GitHub as theirs. */
+  review(prId: string, req: SubmitPrReviewRequestInit): Promise<SubmitPrReviewResponse>;
   /**
    * The gates of a session's pull request and where they stand on its head (§9): the record and
    * its standing. Rejects with 404 from a server from before them.

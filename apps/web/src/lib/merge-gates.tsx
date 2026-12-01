@@ -1,4 +1,4 @@
-import type { MergePrResponse } from "@codefactory/contracts";
+import type { MergePrResponse, PrMergeMethod } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -44,6 +44,8 @@ export function useGatedMerge(opts: {
   prId: string | null;
   number: number | undefined;
   sha?: string;
+  /** How to merge; squash when not given (the repository may allow only some). */
+  method?: PrMergeMethod;
   onMerged?: () => void;
 }) {
   const client = useClient();
@@ -53,7 +55,7 @@ export function useGatedMerge(opts: {
     mutationFn: async (allow?: { reason: string }): Promise<MergePrResponse> => {
       if (!opts.prId) throw new Error("This item has no pull request");
       const res = await client.github.merge(opts.prId, {
-        method: "squash",
+        method: opts.method ?? "squash",
         ...(opts.sha ? { sha: opts.sha } : {}),
         ...(allow ? { allowRedGates: allow } : {}),
       });
