@@ -137,6 +137,7 @@ Every piece of agent work gets a gate rail, in every mode: its flow left to righ
 - **Workers.** Each step shows who did or does it: the role, the provider's mark, the model on hover, and how long the current turn has run. Clicking a worker opens its session, as clicking a chip does today.
 - **Gates.** Clicking a gate opens what it checked: each command with its exit code, duration and the end of its output (the `CheckResult` the checks card already shows), each diff rule's findings, or the interview's answers.
 - **Assumptions.** A gate passed on an assumption lists the assumptions, with **Answer now** beside each.
+- **As drawn** (2026-12-01). The rail is a stepper: a gate's state is drawn on the node of the step it lets work leave, one round icon per step, and the line between nodes is solid up to the step the work has reached and dashed after. In a row the steps share one width and the note under a step is clamped to two lines; in a column (the GitHub panel, the item's side sheet) the nodes run down a vertical line with the text beside them. Clicking a node opens what its gate checked.
 
 ### 4.5 The Board
 
