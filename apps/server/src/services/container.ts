@@ -449,6 +449,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     store: opts.store,
     settingsFile: join(opts.paths.home, "usage-settings.json"),
     billing: async () => (setup.lastStatus ? billingFromSetup(setup.lastStatus) : {}),
+    providerName: (id) => opts.runner.providers().find((p) => p.id === id)?.displayName ?? id,
     log: opts.log,
   });
   const orchestration = new OrchestrationService({
