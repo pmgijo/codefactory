@@ -26,6 +26,7 @@ import { mockProjectApi } from "./projects";
 import { MockQueue } from "./queue";
 import { respond } from "./responses";
 import { mockSearch } from "./search";
+import { mockSessionClarify } from "./session-clarify";
 import { workbenchApi } from "./workbench-api";
 import { MockWorld } from "./world";
 
@@ -118,6 +119,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
           followups: null,
           startMeta: null,
           queuedMessages: queue.count(id),
+          clarify: mockSessionClarify(world, id),
         },
         60,
       ),

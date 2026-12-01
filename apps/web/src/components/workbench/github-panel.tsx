@@ -92,7 +92,8 @@ function ReviewPrButton({ session }: { session: Session }) {
 
 /**
  * The gate rail of the session's work above its pull request (§16.4): where the work stands
- * between Implement, Gates, Review and Merge. Nothing for a session that carries no work.
+ * between Clarify (for a session from an issue), Implement, Gates, Review and Merge. Nothing for a
+ * session that carries no work.
  */
 function RailSection({ session }: { session: Session }) {
   if (!carriesWork(session)) return null;
