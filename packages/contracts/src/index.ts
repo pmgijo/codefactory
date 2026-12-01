@@ -64,6 +64,8 @@ export * from "./model-tiers";
 export * from "./orchestration";
 export * from "./orchestration-api";
 export * from "./pr-gates";
+export * from "./pr-review";
+export * from "./pr-viewer";
 export * from "./project-config";
 export * from "./projects-api";
 export * from "./provider";
