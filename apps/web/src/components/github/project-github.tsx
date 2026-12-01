@@ -1,7 +1,7 @@
 import type { GithubIssue, GithubPr, Project } from "@codefactory/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CircleDot, MessageSquare, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CircleDot, MessageSquare, Play, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PrBadge, SectionLabel } from "@/components/common/bits";
@@ -14,6 +14,7 @@ import { ago } from "@/lib/format";
 import { platform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { ChecksBadge, GithubUnavailable, LabelChip, ReviewDecisionBadge } from "./github-bits";
+import { useStartFromIssue } from "./issue-start";
 import { PrDetailsView } from "./pr-details";
 import { CheckRemoteButton, RemoteWarningBanner } from "./remote-check";
 
@@ -45,7 +46,7 @@ function PrRow({ pr, onOpen }: { pr: GithubPr; onOpen: () => void }) {
   );
 }
 
-function IssueRow({ issue }: { issue: GithubIssue }) {
+function IssueRow({ issue, onStart }: { issue: GithubIssue; onStart: () => void }) {
   return (
     <div className="flex items-center gap-3 px-3 py-2" data-testid="github-issue-row">
       <CircleDot
@@ -85,6 +86,17 @@ function IssueRow({ issue }: { issue: GithubIssue }) {
           Session <ArrowUpRight className="size-3" />
         </Link>
       )}
+      {/* An issue with a session still offers another: the link above opens the one there is. */}
+      {issue.state === "open" && (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={onStart}
+          aria-label={`Start a session for #${issue.number}`}
+        >
+          <Play /> Start session
+        </Button>
+      )}
     </div>
   );
 }
@@ -105,6 +117,7 @@ function ListBox({ children, empty }: { children: React.ReactNode[]; empty: stri
 export function ProjectGithub({ project }: { project: Project }) {
   const client = useClient();
   const queryClient = useQueryClient();
+  const startFromIssue = useStartFromIssue(project.id);
   const [state, setState] = useState<GithubState>("open");
   const [openPr, setOpenPr] = useState<GithubPr | null>(null);
   const github = project.kind === "github";
@@ -180,7 +193,7 @@ export function ProjectGithub({ project }: { project: Project }) {
         ) : (
           <ListBox empty="No issues.">
             {(issues.data?.issues ?? []).map((issue) => (
-              <IssueRow key={issue.number} issue={issue} />
+              <IssueRow key={issue.number} issue={issue} onStart={() => startFromIssue(issue)} />
             ))}
           </ListBox>
         )}
