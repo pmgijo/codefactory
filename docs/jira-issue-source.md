@@ -1,0 +1,105 @@
+# Jira as a project's issue source
+
+> Status: **proposal**, 2026-12-01. Nothing here is built. It touches Principle 3 and the GitHub-only issue flow that `docs/DESIGN.md` describes, so it needs the owner's decisions (the open questions at the end) before any code.
+
+## 1. Why
+
+In a corporate setting the work lives in Jira, not in GitHub issues. Today everything in CodeFactory that starts from an issue reads GitHub issues only:
+
+- the **software factory's intake** (`apps/server/src/services/factory/intake.ts`): issues opened after the factory was switched on, or labelled `codefactory-factory`, by trusted authors, become work items;
+- the **issue triage automation** (`apps/server/src/services/automations/triage.ts`): reads open issues and decides, per its policy, whether to start a session;
+- a **session's linked issue** (`Session.issue`), the GitHub panel's Issue section, and **Clarify** on the session rail (`clarifyApplies` requires a `github` project and a GitHub issue);
+- the Assistants' and Chief's tools that start work "for issue #N" (`workKey: issue:<n>`).
+
+The goal: a project can take its work from **Jira** instead, so the software factory and the automations run from Jira tasks the way they run from GitHub issues today, and a person can pick a task to start a session from. The code itself stays where it is (GitHub, §8).
+
+Agents can already read and update Jira today through an Atlassian MCP server added on the Agents page (§12.4 of `DESIGN.md`). That covers "an agent looks a ticket up". It does not make a ticket a first-class piece of work: nothing in the product lists, syncs, links or takes in Jira tasks. That is what this proposal adds.
+
+## 2. What it looks like
+
+- **Settings → Issue tracker** (per project): **GitHub issues** (default for a `github` project) or **Jira**. For Jira: the site (`acme.atlassian.net`, or a Data Center URL), the project key (`PAY`), and a JQL filter for "work CodeFactory may see" (default `project = PAY AND statusCategory != Done`). A **Test connection** button reads one page and shows how many tasks match.
+- **Project → Issues tab** (the tab bar of `ProjectFrame`): the synced tasks, filterable (assigned to me, sprint, status), each with **Start session** (New session prefilled with the task: key, summary, description, acceptance criteria) and **Ask the Assistant**. A task with work in progress shows its session and pull request. For a GitHub project this tab is the same list read from GitHub issues, so the two sources look alike.
+- **Software factory**: intake reads the project's issue source. With Jira, it takes in only tasks matching the **intake filter** (see §5), never every task.
+- **Automations**: issue triage, and any automation that reads issues, reads the same source.
+- **Chief and the Assistants**: their tools list and read tasks from the source ("what's in the sprint for me?"), and start work for a task by key. The list itself lives in the project, not in Chief's dock: a Jira space belongs to one project, and Chief works across projects. Home can carry a small cross-project "Assigned to you" card later.
+- **On the session and the item**: the linked task shows as `PAY-142` with its summary and a link, where `#142` shows today; Clarify applies to a session started from a Jira task the same way as one from a GitHub issue.
+
+## 3. Configuration and where it is stored
+
+| Setting | Where | Why |
+|---|---|---|
+| Source (`github` / `jira`), Jira site, project key | `Project.issueSource` (server DB, contracts) | Per install; the site can differ per person (Cloud vs a proxy) |
+| JQL filter, intake filter, status mapping | `.codefactory/project.json` (`issues` block) | Checked in, so a team shares one definition of "ready for an agent" |
+| Credential | OS keychain via `SecretStore` (`jira.token:<site>`) | Never in files, logs or transcripts (§4) |
+
+The **status mapping** names which Jira statuses mean *ready*, *in progress*, *in review* and *done*, for write-back (§6). Without it, CodeFactory writes nothing to the task's status.
+
+## 4. Credentials (needs a decision)
+
+Principle 3: *CodeFactory never asks for a credential it can already use.* For GitHub it reads `gh auth token` at runtime and falls back to a token the user stores in the OS keychain (`services/github/auth.ts`, `SecretStore`). Jira has no equivalent that is present everywhere, so the options are:
+
+| Option | Works with | Cost | Fit |
+|---|---|---|---|
+| **A. Atlassian CLI login reused** (read its token at runtime, as with `gh`) | Cloud only, where the CLI is installed and signed in | A second CLI to detect; its token store must be readable | Best fit with Principle 3, but not available on many corporate machines |
+| **B. API token / personal access token in the OS keychain** (entered once in Settings, like the `github.token` fallback) | Cloud (email + API token), Data Center (PAT) | One-time entry; rotation by the user | Same pattern as the existing GitHub fallback; works behind SSO for Data Center PATs |
+| **C. The server as an MCP client of Atlassian's remote MCP server** (OAuth) | Cloud only | An OAuth flow in CodeFactory, tokens to store and refresh, and reading lists through tool calls rather than a typed API | Reuses the MCP server agents may already use, but adds an OAuth client CodeFactory doesn't have today |
+
+**Recommendation: A where available, else B** — exactly the GitHub pattern (`gh`, else keychain). It keeps one credential flow in the codebase, works for both Cloud and Data Center, and never puts a token in a file. C is left out: it adds an OAuth client and a dependency on a remote MCP server for something a plain REST read does.
+
+## 5. Sync, trust and the factory
+
+**Sync.** The server listens on 127.0.0.1 only (Locked decisions, Network exposure), so Jira can't send webhooks to it. Sync polls, as the GitHub sync already does (`services/github/sync.ts`: 60 s idle, 15 s while a session's PR is open, backing off on errors): every 2-5 minutes, plus a **Refresh** button and a read when the Issues tab opens. Each read is one JQL search (`updated >= <last sync>`), so a poll is cheap. Tasks are projected into an `issues` table (source, key, summary, status, assignee, reporter, labels, updated) with an append-only `issues.synced` event, the same way the GitHub projection works, so it can be rebuilt from the log.
+
+**Intake filter.** The factory never takes in "every task". It takes in tasks that match the project's **intake filter**: by default a dedicated label (`codefactory`) or a status such as **Ready for agent**, plus any JQL the team adds. That replaces today's rule (opened after the factory was switched on, or labelled `codefactory-factory`). A person moves a task into it; the factory takes it from there.
+
+**Trust.** Today an issue's author must be trusted (`trust.ts`: listed in `trustedAuthors`, or with write access to the repository). For Jira the reporter is checked against the project's **trusted reporters** (Jira account ids or emails) or a Jira group or project role, read through the API. Until it's checked, a task isn't taken in, as now. Task descriptions and comments are untrusted input to the agents either way: they go in the brief as quoted content, as GitHub issue bodies do today.
+
+**Type.** "Identify type" (`classify.ts`) reads the Jira issue type first (Bug → bug, Story/Task → feature, a mapped type → docs) and falls back to the classifier only when the type doesn't say. Clarify, the spec and plan approvals and the budget caps are unchanged.
+
+**Automations.** Issue triage reads open tasks from the source and decides as it does now. The prompt templates that name "the GitHub issue" (`automations/prompt.ts`, `triage-prompts.ts`) name the source's own words ("the Jira task PAY-142"). The decision it records (`TriagePolicy`) is unchanged.
+
+## 6. Write-back (opt-in, each one an event)
+
+Off until the project's status mapping is set, and each switchable:
+
+- **Status**: to *in progress* when a session or factory item starts on the task, *in review* when its pull request opens, *done* when it merges (or leave *done* to the team's own Jira automation on merge).
+- **Comment**: one comment with the pull request's link when it opens, and the evidence link when the factory attaches it.
+- **Links for free**: the task key goes in the branch name (`codefactory/PAY-142-retry-webhooks`) and the pull request title (`PAY-142: …`), so Jira's own code integration links the branch, commits and pull request without any call from CodeFactory.
+
+Every write is an event in the session or item (Principle 1, *visible, not magic*), and a failed write is an inbox item, never silent.
+
+## 7. Contracts and code
+
+**Contracts first** (`packages/contracts`):
+
+- `IssueRef = { source: "github" | "jira", key: string, url: string, title?: string }`, replacing `GitHubIssueRef` (`{ number, url, title }`) on `Session.issue`, `FactoryItem.issue`, inbox items, follow-ups, holds and spot checks. A GitHub ref keeps `key: "142"`; reading old rows maps `number` to `key`.
+- `workKey`: `issue:<n>` stays for GitHub; Jira work is `jira:<KEY>` (`jira:PAY-142`). Conflict detection (`sessions/conflicts.ts`) compares work keys and needs no other change.
+- `Project.issueSource`, the `issues` block of `ProjectConfigFile` (`.codefactory/project.json`), the `issues.synced` event, and `IssueSourceSettings` for the Settings form, each with JSDoc and a round-trip test.
+
+**Server**: an `IssueSource` port with the issue half of today's `FactoryGithub` port (`factory/github-port.ts`: `openIssues`, `issue`, `issueAuthor`, `comment`, `labelIssue`, `createIssue`, `issueComments`), implemented by the existing GitHub code and a new `services/jira/` (client, auth, sync, projection). Pull requests, checks and merges stay on the GitHub port. Factory intake, triage and the Assistants' tools take the `IssueSource` instead of reaching GitHub directly.
+
+**Size**: `GitHubIssueRef` is used in 23 files, and integer issue numbers (`issue.number`, `issueNumber`) appear about 170 times in 74 files across contracts, server and web. Moving them to a string key is the bulk of the work. A migration rewrites stored refs; nothing about GitHub behaviour changes.
+
+**Web**: the Issues tab, the Settings section, and the issue chip (`components/common/bits.tsx`) rendering either `#142` or `PAY-142`.
+
+## 8. What stays GitHub-only
+
+Pull requests, CI, the merge, evidence and review comments stay on GitHub. A team whose code is in **Bitbucket or GitLab** would still lack all of those: CodeFactory would see its Jira tasks but couldn't open or merge the pull requests. That is a separate, larger piece of work (a code-host port), out of scope here.
+
+## 9. Phases
+
+1. **Jira as a source** (read-only): settings and credential, sync and projection, `IssueRef`, factory intake and issue triage reading it, the task shown on sessions and items. The factory and automations can run from Jira.
+2. **Write-back**: status mapping, transitions, the pull request comment, key in branch and title.
+3. **The Issues tab** for picking work by hand, the Assistants' tools over the list, and the Home card.
+
+Phase 1 is the one that changes contracts; 2 and 3 build on it without touching them again.
+
+## 10. Open questions for the owner
+
+1. **Credential**: the recommendation is the Atlassian CLI where it's signed in, else a token in the OS keychain (§4). Is a token entered once in Settings acceptable under Principle 3, as it is for GitHub's fallback?
+2. **Cloud, Data Center or both** for the first version? Data Center means PATs and often an internal CA.
+3. **Intake filter default**: a `codefactory` label, a "Ready for agent" status, or a JQL the team writes?
+4. **Trust**: trusted reporters by account, a Jira group, or a project role?
+5. **One source per project, or both** (GitHub issues and Jira tasks together)? This proposal says one, which keeps intake and triage simple.
+6. **Write-back to *done***: CodeFactory on merge, or left to the team's own Jira automation?
+7. **Code host**: is the target team on GitHub? If not, the code-host gap (§8) comes first.
