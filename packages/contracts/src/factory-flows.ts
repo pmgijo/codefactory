@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { PipelineStep, type WorkType } from "./factory-pipeline";
+import {
+  type ClarifyStanding,
+  clarifyState,
+  type PlanStanding,
+  standingState,
+} from "./flow-standings";
+
+export type { ClarifyStanding, PlanStanding, StepStanding } from "./flow-standings";
 
 /**
  * The flows of agent work (§10.1), defined once: each kind of work is an ordered list of steps,
@@ -42,7 +50,7 @@ export type FlowStep = z.infer<typeof FlowStep>;
  * `checking` and `off` are returned for the Gates step only, from the standing of the pull
  * request gates (`GateTrailInput.gates`); `skipped` for the Gates step the same way, for the
  * Review step of work nobody reviews (`GateTrailInput.reviewSkipped`), for Clarify (a mechanical
- * feature, or work analyzed before Clarify existed), and for Plan and Accept (a feature built in
+ * feature, work analyzed before Clarify existed, or a session that built without asking), and for Plan and Accept (a feature built in
  * one go); `passed_assumed` for Clarify, from its interview (`GateTrailInput.clarify`), and for
  * Accept when a criterion was flagged unverifiable (`GateTrailInput.plan`).
  */
@@ -106,12 +114,15 @@ export const FLOWS: Record<WorkType, readonly FlowStep[]> = {
 };
 
 /**
- * The flow of a session's own work outside the factory (§16.4): the session implements, CodeFactory
- * runs the project's gates on its pull request, another agent reviews it, and a person merges.
- * It has no Intake, since nothing identifies a type, and its worker is the `agent` the person is
- * talking to.
+ * The flow of a session's own work outside the factory (§16.4): the session clarifies what its issue
+ * left unsaid, implements, CodeFactory runs the project's gates on its pull request, another agent
+ * reviews it, and a person merges. It has no Intake, since nothing identifies a type, and its
+ * worker is the `agent` the person is talking to. Clarify is on the rail only where it applies (a
+ * session that starts from an issue, `clarifyApplies`): `gateTrail` leaves it out of a session's
+ * trail whose input has no `clarify`.
  */
 export const SESSION_FLOW: readonly FlowStep[] = [
+  { id: "clarify", worker: "agent", gate: "No question to you is open" },
   { id: "implement", worker: "agent", gate: "The work is pushed as a pull request" },
   GATES,
   { id: "review", worker: "reviewer", gate: "A review of the head" },
@@ -143,29 +154,6 @@ export type GatesStanding = z.infer<typeof GatesStanding>;
 /** The Gates step's line when it passed in a project that sets no pull request gates. */
 export const DIFF_RULES_ONLY = "Diff rules only, no gates set";
 
-/** Where a feature's interview stands, for its Clarify step (`GateTrailInput.clarify`). */
-export interface ClarifyStanding {
-  state: "waiting" | "passed" | "assumed" | "skipped";
-  detail: string | null;
-}
-
-/** Where a step that work may skip stands: Plan or Accept (`GateTrailInput.plan`). */
-export interface StepStanding {
-  state: "working" | "waiting" | "passed" | "assumed" | "skipped";
-  detail: string | null;
-}
-
-/**
- * A feature's Plan and Accept (§10.1 Plan, Parts and Accept): each step's standing, null when
- * nothing is known yet, and `part`, the part being built ("P2 of 4"), shown on Implement, Gates
- * and Review while it is built.
- */
-export interface PlanStanding {
-  plan: StepStanding | null;
-  accept: StepStanding | null;
-  part: string | null;
-}
-
 /** What `gateTrail` needs to know about a piece of work. */
 export interface GateTrailInput {
   /** Its flow; null runs as a feature. */
@@ -186,10 +174,10 @@ export interface GateTrailInput {
   /** Its flow's first working step (reproduce, analyze) cleared, so it may be built. */
   prepared?: boolean;
   /**
-   * Where its interview stands (§10.1 Clarify, `clarifyStanding`): `waiting` (questions wait for
-   * answers), `passed`, `assumed` (passed on at least one assumption) or `skipped` (a mechanical
-   * feature), with its line. Absent or null: none is known, and the Clarify step reads like any
-   * other step.
+   * Where its Clarify stands, with its line: a feature's interview (§10.1 Clarify,
+   * `clarifyStanding`) or a session's question to the person (`sessionClarifyStanding`). Absent or
+   * null: none is known, and the Clarify step reads like any other step; a session's trail then has
+   * no Clarify step at all, as before sessions had one.
    */
   clarify?: ClarifyStanding | null;
   /**
@@ -270,8 +258,9 @@ function sessionOf(
   input: GateTrailInput,
 ): string | null {
   if (at === "after" || step.id === "intake" || step.id === "merge") return null;
-  // CodeFactory runs the gates itself, and Clarify waits on answers: no session works on them.
-  if (step.id === "gates" || step.id === "clarify") return null;
+  // CodeFactory runs the gates itself, and a feature's Clarify waits on answers: no session works
+  // on them. A session asks its questions itself, so its Clarify is the session's.
+  if (step.id === "gates" || (step.id === "clarify" && step.worker !== "agent")) return null;
   if (step.id === "review" || step.id === "accept") {
     // While it is reviewed, the session at work is the reviewer's, also before its id is known.
     const active = at === "current" && step.worker === "reviewer" ? input.activeSessionId : null;
@@ -284,7 +273,10 @@ function sessionOf(
 
 /** Each step of the work's flow with its gate state, its worker's session and a line of detail. */
 export function gateTrail(input: GateTrailInput): GateTrailStep[] {
-  const steps = flowSteps(input.type);
+  // A session's Clarify shows only where it applies, which its input says by having one.
+  const steps = flowSteps(input.type).filter(
+    (s) => !(input.type === "session" && s.id === "clarify" && !input.clarify),
+  );
   const queued = input.step === "queued";
   const stopped = input.step === "stopped";
   let at: number;
@@ -358,46 +350,4 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
     if (step.id === "review" && sessionId && worker === "nobody") worker = "reviewer";
     return { step: step.id, worker, gate: step.gate, state, current, sessionId, detail };
   });
-}
-
-/**
- * The Clarify step's state from its interview's standing: Skipped all along when the work has no
- * Clarify (a mechanical feature), Waiting on a person while questions wait, and once passed, Passed
- * on an assumption when one was made.
- */
-function clarifyState(
-  clarify: ClarifyStanding,
-  state: GateState,
-  here: boolean,
-): { state: GateState; detail: string | null } {
-  if (clarify.state === "skipped") return { state: "skipped", detail: clarify.detail };
-  if (state === "locked") return { state, detail: null };
-  if (here && clarify.state === "waiting") {
-    return { state: "waiting_person", detail: clarify.detail };
-  }
-  if (state === "passed" && clarify.state === "assumed") {
-    return { state: "passed_assumed", detail: clarify.detail };
-  }
-  return { state, detail: clarify.detail };
-}
-
-/**
- * Plan's or Accept's state from its standing: Skipped all along when the work doesn't have it (a
- * feature built in one go, a mechanical one), Waiting on a person when it waits here, Passed on an
- * assumption when Accept flagged a criterion it couldn't verify.
- */
-function standingState(
-  standing: StepStanding,
-  state: GateState,
-  here: boolean,
-): { state: GateState; detail: string | null } {
-  if (standing.state === "skipped") return { state: "skipped", detail: standing.detail };
-  if (state === "locked") return { state, detail: null };
-  if (here && standing.state === "waiting") {
-    return { state: "waiting_person", detail: standing.detail };
-  }
-  if (state === "passed" && standing.state === "assumed") {
-    return { state: "passed_assumed", detail: standing.detail };
-  }
-  return { state, detail: standing.detail };
 }

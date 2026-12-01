@@ -21,6 +21,7 @@ import { UserInput } from "./input";
 import { FollowupsItem } from "./items";
 import { ProjectTiersPatch } from "./model-tiers";
 import { BrokenExecutable, ProjectModels, ProviderInfo, RuntimeResponse } from "./provider";
+import { SessionClarify } from "./session-clarify";
 import { SessionReviewHold } from "./session-review";
 import { ConflictDecision, StartedBy, StartWorkResult, WorkKey } from "./work";
 import { SetupStep } from "./workbench";
@@ -440,6 +441,12 @@ export const SessionDetail = z.object({
    * or absent: none.
    */
   review: SessionReviewHold.nullable().optional(),
+  /**
+   * What the session's record says about its Clarify (gated flows §16.5), for a session Clarify
+   * applies to (`clarifyApplies`): its first question to you and whether code changed first. Null
+   * or absent: Clarify doesn't apply, or a server from before it.
+   */
+  clarify: SessionClarify.nullable().optional(),
 });
 export type SessionDetail = z.infer<typeof SessionDetail>;
 
