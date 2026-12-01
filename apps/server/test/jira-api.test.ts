@@ -49,6 +49,7 @@ const mcp = (oauth: JiraOAuth): JiraMcp => ({
   async call(tool, args) {
     if (!(await oauth.tokens())) throw new Error("not signed in");
     calls.push({ tool, args });
+    if (tool === "atlassianUserInfo") return { account_id: "acc-me", name: "Ada Lovelace" };
     if (tool === "getAccessibleAtlassianResources") {
       return [{ id: "cloud-1", url: "https://acme.atlassian.net", name: "Acme" }];
     }
@@ -131,6 +132,7 @@ describe("Jira", () => {
       state: "connected",
       sites: [{ cloudId: "cloud-1", url: "https://acme.atlassian.net", name: "Acme" }],
       error: null,
+      account: { accountId: "acc-me", name: "Ada Lovelace" },
     });
     // Signed in: nothing to open.
     expect((await api<JiraConnectResponse>("/api/jira/connect", { method: "POST" })).body).toEqual({
@@ -175,6 +177,7 @@ describe("Jira", () => {
       method: "POST",
     });
     expect(read.body.error).toBeNull();
+    expect(read.body.me).toBe("acc-me");
     expect(read.body.syncedAt).not.toBeNull();
     expect(read.body.tasks.map((t) => [t.key, t.summary, t.statusCategory])).toEqual([
       ["PAY-142", "Retry failed webhooks", "todo"],

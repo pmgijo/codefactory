@@ -486,8 +486,29 @@ export function createServices(opts: ServicesOptions): AppServices {
     ...opts.worktreeCleanup,
     log: opts.log,
   });
+  // Jira (`docs/jira-issue-source.md`): before the factory, which takes in the person's tasks.
+  const jira = new JiraService({
+    db: opts.db,
+    store: opts.store,
+    secrets: opts.secrets,
+    projects,
+    callbackUrl: () => `${opts.jira?.serverUrl?.() ?? "http://127.0.0.1"}/api/jira/callback`,
+    url: opts.jira?.url,
+    mcp: opts.jira?.mcp,
+    auth: opts.jira?.auth,
+    intervalMs: opts.jira?.intervalMs,
+    // Triage from Jira, for projects outside the factory modes (`triage-jira.ts`).
+    onSynced: (projectId, tasks, me) =>
+      automations.triage.jiraTasks(projects.get(projectId), tasks, me),
+    log: opts.log,
+  });
   const factory = new FactoryService({
     db: opts.db,
+    jira: {
+      tasks: (projectId) => jira.tasks(projectId),
+      me: () => jira.me(),
+      healthy: (projectId) => jira.healthy(projectId),
+    },
     store: opts.store,
     projects,
     repo: sessionRepo,
@@ -670,18 +691,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       trustedAuthors,
       log: opts.log,
     }),
-    jira: new JiraService({
-      db: opts.db,
-      store: opts.store,
-      secrets: opts.secrets,
-      projects,
-      callbackUrl: () => `${opts.jira?.serverUrl?.() ?? "http://127.0.0.1"}/api/jira/callback`,
-      url: opts.jira?.url,
-      mcp: opts.jira?.mcp,
-      auth: opts.jira?.auth,
-      intervalMs: opts.jira?.intervalMs,
-      log: opts.log,
-    }),
+    jira,
     prGates: new PrGatesService({
       store: opts.store,
       records: new PrGateStore(opts.db, opts.store),
