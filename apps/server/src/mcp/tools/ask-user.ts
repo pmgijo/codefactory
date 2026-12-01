@@ -17,7 +17,13 @@ export const askUser = defineTool({
   scope: "session",
   alwaysLoad: true,
   input: z.object({
-    question: z.string().min(1).max(2_000),
+    question: z
+      .string()
+      .min(1)
+      .max(2_000)
+      .describe(
+        "Markdown, read in a small card: the question itself in one short first line, then only the context needed to answer, as short bullets (**bold** the key terms). No long paragraphs, and don't repeat the options here.",
+      ),
     header: z.string().max(40).optional().describe("A few words summarising the question"),
     options: z
       .array(
