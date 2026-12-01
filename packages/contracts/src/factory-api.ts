@@ -59,7 +59,8 @@ export function isFactoryMode(mode: AutonomyMode): boolean {
 }
 
 /** Where a work item came from: an issue, the scout, a failed check on main, a revert. */
-export const FactoryItemSource = z.enum(["discovery", "issue", "failed_check", "revert"]);
+/** Where a factory item came from; `jira`: a Jira task labelled for the factory (`JIRA_INTAKE_LABEL`). */
+export const FactoryItemSource = z.enum(["discovery", "issue", "failed_check", "revert", "jira"]);
 export type FactoryItemSource = z.infer<typeof FactoryItemSource>;
 
 /**

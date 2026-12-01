@@ -1,6 +1,13 @@
 import type { JiraTask } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { argsFor, parseSearch, parseSites, siteFor, toolPayload } from "../src/services/jira/parse";
+import {
+  argsFor,
+  descriptionText,
+  parseSearch,
+  parseSites,
+  siteFor,
+  toolPayload,
+} from "../src/services/jira/parse";
 import { diffTasks } from "../src/services/jira/store";
 
 /**
@@ -75,6 +82,7 @@ describe("Atlassian's answers", () => {
         assignee: "Ada Lovelace",
         reporter: "Grace Hopper",
         labels: ["codefactory"],
+        description: null,
         url: "https://acme.atlassian.net/browse/PAY-142",
         updatedAt: "2026-12-01T08:30:00.000Z",
       },
@@ -98,6 +106,45 @@ describe("Atlassian's answers", () => {
   });
 });
 
+describe("a task's description", () => {
+  it("reads Jira's rich text as plain text, and a string as it is", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Webhooks are " },
+            { type: "text", text: "never retried." },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "back off" }] }],
+            },
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "give up after 5" }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(descriptionText(doc)).toBe(
+      "Webhooks are never retried.\n- back off\n\n- give up after 5",
+    );
+    expect(descriptionText("  plain  ")).toBe("plain");
+    expect(descriptionText({ type: "doc", content: [] })).toBeNull();
+    expect(descriptionText(null)).toBeNull();
+    expect(descriptionText("x".repeat(9_000))?.length).toBe(4_000);
+  });
+});
+
 describe("a read against the stored list", () => {
   const task = (key: string, summary = key): JiraTask => ({
     projectId: "p1",
@@ -110,6 +157,7 @@ describe("a read against the stored list", () => {
     assignee: null,
     reporter: null,
     labels: [],
+    description: null,
     url: `https://a.atlassian.net/browse/${key}`,
     updatedAt: null,
   });

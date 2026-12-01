@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { EventEnvelope, JiraLink, JiraTask, jiraLinkJql, UpdateProjectRequest } from "../src";
+import {
+  EventEnvelope,
+  JiraLink,
+  JiraTask,
+  jiraKeyOf,
+  jiraLinkJql,
+  jiraTaskUrl,
+  jiraWorkKey,
+  UpdateProjectRequest,
+} from "../src";
 
 /** Jira as a project's issue source (`docs/jira-issue-source.md`): the link, a task, the event. */
 
@@ -51,5 +60,36 @@ describe("a project's Jira link", () => {
       payload: { projectId: "p1", tasks: [task], removed: ["PAY-7"] },
     };
     expect(EventEnvelope.parse(JSON.parse(JSON.stringify(event)))).toEqual(event);
+  });
+});
+
+describe("work on a Jira task", () => {
+  it("is keyed jira:<KEY>, and the key is read back only from such a work key", () => {
+    expect(jiraWorkKey("PAY-142")).toBe("jira:PAY-142");
+    expect(jiraKeyOf("jira:PAY-142")).toBe("PAY-142");
+    expect(jiraKeyOf("issue:142")).toBeNull();
+    expect(jiraKeyOf("jira:not a key")).toBeNull();
+    expect(jiraKeyOf(null)).toBeNull();
+    expect(jiraTaskUrl("acme.atlassian.net", "PAY-142")).toBe(
+      "https://acme.atlassian.net/browse/PAY-142",
+    );
+  });
+
+  it("reads a task synced before descriptions were kept", () => {
+    const old = {
+      projectId: "p1",
+      key: "PAY-1",
+      summary: "s",
+      status: "To Do",
+      statusCategory: "todo",
+      type: null,
+      priority: null,
+      assignee: null,
+      reporter: null,
+      labels: [],
+      url: "https://acme.atlassian.net/browse/PAY-1",
+      updatedAt: null,
+    };
+    expect(JiraTask.parse(old).description).toBeNull();
   });
 });

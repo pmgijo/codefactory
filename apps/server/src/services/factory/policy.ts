@@ -47,6 +47,8 @@ const QUEUE_TIER: Record<FactoryItemSource, number> = {
   failed_check: 0,
   revert: 0,
   issue: 1,
+  // A Jira task a person labelled for the factory is a person's request, like an issue.
+  jira: 1,
   discovery: 2,
 };
 
