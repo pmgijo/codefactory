@@ -10,7 +10,7 @@ import type { MockWorld } from "./world";
 
 const SITE = { cloudId: "mock-cloud", url: "https://acme.atlassian.net", name: "Acme" };
 
-const DEMO: Array<Omit<JiraTask, "projectId" | "key" | "url"> & { n: number }> = [
+const DEMO: Array<Omit<JiraTask, "projectId" | "key" | "url" | "description"> & { n: number }> = [
   {
     n: 142,
     summary: "Retry failed payment webhooks with backoff",
@@ -88,6 +88,7 @@ export function mockJiraApi(world: MockWorld): JiraApi {
       link,
       tasks: DEMO.map(({ n, ...t }) => ({
         ...t,
+        description: null,
         projectId,
         key: `${link.projectKey}-${n}`,
         url: `https://${link.site}/browse/${link.projectKey}-${n}`,

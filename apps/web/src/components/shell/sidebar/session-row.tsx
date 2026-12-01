@@ -1,6 +1,6 @@
-import type { Session } from "@codefactory/contracts";
+import { jiraKeyOf, type Session } from "@codefactory/contracts";
 import { useEffect, useRef, useState } from "react";
-import { IssueBadge, PrBadge } from "@/components/common/bits";
+import { IssueBadge, JiraBadge, PrBadge } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
 import { ageShort, statusTone } from "@/lib/format";
 import { useSessionActions } from "@/lib/session-actions";
@@ -60,6 +60,7 @@ export function SessionRow({ session }: { session: Session }) {
   const tone = statusTone[session.status];
   const settled = tone === "done" || tone === "idle";
   const title = session.title ?? session.purpose;
+  const jiraKey = jiraKeyOf(session.workKey);
   const entries = sessionMenuEntries(actions, () => setRenaming(true));
   const rowClass = childRow;
 
@@ -96,6 +97,8 @@ export function SessionRow({ session }: { session: Session }) {
               <PrBadge pr={session.pr} />
             ) : session.issue ? (
               <IssueBadge issue={session.issue} />
+            ) : jiraKey ? (
+              <JiraBadge taskKey={jiraKey} />
             ) : null}
             <span
               className={cn(

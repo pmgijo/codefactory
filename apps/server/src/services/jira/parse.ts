@@ -1,4 +1,5 @@
 import {
+  JIRA_DESCRIPTION_MAX,
   JIRA_TASKS_MAX,
   type JiraSiteAccess,
   type JiraStatusCategory,
@@ -22,6 +23,7 @@ export const SEARCH_FIELDS = [
   "reporter",
   "labels",
   "updated",
+  "description",
 ] as const;
 
 type Json = unknown;
@@ -117,6 +119,32 @@ function timestamp(v: Json): string | null {
   return Number.isNaN(at) ? null : new Date(at).toISOString();
 }
 
+/** Block nodes of Jira's rich text that end a line. */
+const BLOCKS = new Set(["paragraph", "heading", "listItem", "codeBlock", "blockquote", "rule"]);
+
+/**
+ * A description as plain text: Jira Cloud sends rich text (a document of nodes with `text`
+ * leaves), older answers a string. Cut to `JIRA_DESCRIPTION_MAX`; null when it says nothing.
+ */
+export function descriptionText(v: Json): string | null {
+  if (typeof v === "string") return v.trim().slice(0, JIRA_DESCRIPTION_MAX) || null;
+  const out: string[] = [];
+  const walk = (node: Json) => {
+    if (!isObject(node)) return;
+    if (node.type === "text" && typeof node.text === "string") out.push(node.text);
+    if (node.type === "hardBreak") out.push("\n");
+    if (node.type === "listItem") out.push("- ");
+    if (Array.isArray(node.content)) for (const child of node.content) walk(child);
+    if (typeof node.type === "string" && BLOCKS.has(node.type)) out.push("\n");
+  };
+  walk(v);
+  const text = out
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return text ? text.slice(0, JIRA_DESCRIPTION_MAX) : null;
+}
+
 /** One issue of a search answer as a task, or null when it has no key. */
 export function parseTask(projectId: string, site: string, issue: Json): JiraTask | null {
   if (!isObject(issue)) return null;
@@ -137,6 +165,7 @@ export function parseTask(projectId: string, site: string, issue: Json): JiraTas
     assignee: person(f.assignee),
     reporter: person(f.reporter),
     labels: labels.slice(0, 100),
+    description: descriptionText(f.description),
     url: `https://${site}/browse/${encodeURIComponent(key)}`,
     updatedAt: timestamp(f.updated),
   };

@@ -1,5 +1,11 @@
 import type { GitHubIssueRef, GitHubPrRef } from "@codefactory/contracts";
-import { CircleDot, GitMerge, GitPullRequest, GitPullRequestDraft } from "lucide-react";
+import {
+  CircleDot,
+  GitMerge,
+  GitPullRequest,
+  GitPullRequestDraft,
+  SquareKanban,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { providerHue, providerLogo } from "./provider-logos";
@@ -97,6 +103,23 @@ export function IssueBadge({ issue, className }: { issue: GitHubIssueRef; classN
     >
       <CircleDot className="size-2.5 text-status-done" />
       {issue.number}
+    </span>
+  );
+}
+
+/** Jira task badge: `PAY-142`, for work whose work key is `jira:PAY-142`. */
+export function JiraBadge({ taskKey, className }: { taskKey: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[18px] items-center gap-1 rounded-full border border-border px-1.5 font-mono text-3xs text-muted-foreground tabular-nums",
+        className,
+      )}
+      title={`Jira task ${taskKey}`}
+      data-testid="jira-badge"
+    >
+      <SquareKanban className="size-2.5 text-status-running" />
+      {taskKey}
     </span>
   );
 }

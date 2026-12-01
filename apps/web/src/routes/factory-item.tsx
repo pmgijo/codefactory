@@ -8,6 +8,7 @@ import {
   GitPullRequest,
   Lightbulb,
   ShieldAlert,
+  SquareKanban,
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -38,6 +39,7 @@ import { SpotCheckSection } from "@/components/factory/spot-check-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFactoryItem } from "@/lib/factory";
 import { ago } from "@/lib/format";
+import { jiraTaskOf } from "@/lib/jira";
 import { platform } from "@/lib/platform";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -131,6 +133,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
   if (error) return <div className="p-8 text-sm text-muted-foreground">{error.message}</div>;
   if (!data || !project) return <Skeleton className="m-6 h-64 rounded-xl" />;
   const { item, cost } = data;
+  const jira = jiraTaskOf(project, item.workKey);
   const cap = capText(cost);
   const stage = STAGE_LABEL[item.stage];
   const step = pipelineStep(item);
@@ -288,7 +291,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
             <Fact label="Work key">
               <code className="font-mono text-2xs">{item.workKey}</code>
             </Fact>
-            <Fact label="Issue">
+            <Fact label={jira ? "Jira task" : "Issue"}>
               {item.issue ? (
                 <button
                   type="button"
@@ -297,8 +300,17 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
                 >
                   <CircleDot className="size-3" />#{item.issue.number}
                 </button>
+              ) : jira?.url ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                  onClick={() => jira.url && platform.openExternal(jira.url)}
+                >
+                  <SquareKanban className="size-3" />
+                  {jira.key}
+                </button>
               ) : (
-                "—"
+                (jira?.key ?? "—")
               )}
             </Fact>
             <Fact label="Pull request">
