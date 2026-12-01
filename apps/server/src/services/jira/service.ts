@@ -1,6 +1,7 @@
 import {
   ATLASSIAN_MCP_URL,
   JIRA_TASKS_MAX,
+  type JiraAccount,
   type JiraConnection,
   type JiraConnectResponse,
   type JiraLink,
@@ -17,7 +18,7 @@ import { badRequest } from "../errors";
 import type { SecretStore } from "../secrets";
 import { AtlassianMcp, type JiraMcp, JiraSignInNeeded } from "./mcp";
 import { JiraOAuth } from "./oauth";
-import { parseSearch, parseSites, SEARCH_FIELDS, siteFor } from "./parse";
+import { parseAccount, parseSearch, parseSites, SEARCH_FIELDS, siteFor } from "./parse";
 import { JiraStore } from "./store";
 
 /**
@@ -43,6 +44,11 @@ export interface JiraServiceDeps {
   auth?: typeof auth;
   /** How often linked projects are read (default 3 minutes; 0: never by itself). */
   intervalMs?: number;
+  /**
+   * A read of a project's tasks succeeded: the tasks now listed and the signed-in account's id,
+   * for triage from Jira (`triage-jira.ts`).
+   */
+  onSynced?: (projectId: string, tasks: JiraTask[], me: string | null) => void | Promise<void>;
   now?: () => Date;
   log?: (message: string) => void;
 }
@@ -55,6 +61,7 @@ export class JiraService {
   private readonly mcp: JiraMcp;
   private readonly url: string;
   private sites: JiraSiteAccess[] | null = null;
+  private account: JiraAccount | null = null;
   private error: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = new Map<string, Promise<void>>();
@@ -83,11 +90,14 @@ export class JiraService {
   }
 
   async status(): Promise<JiraConnection> {
-    if (this.oauth.waiting) return { state: "pending", sites: [], error: null };
-    if (!(await this.oauth.signedIn())) return { state: "disconnected", sites: [], error: null };
+    const none = { sites: [], error: null, account: null };
+    if (this.oauth.waiting) return { state: "pending", ...none };
+    if (!(await this.oauth.signedIn())) return { state: "disconnected", ...none };
     if (this.sites === null && this.error === null) await this.loadSites().catch(() => undefined);
-    if (this.error) return { state: "error", sites: this.sites ?? [], error: this.error };
-    return { state: "connected", sites: this.sites ?? [], error: null };
+    if (this.account === null && this.error === null) await this.loadAccount();
+    const sites = this.sites ?? [];
+    if (this.error) return { state: "error", sites, error: this.error, account: this.account };
+    return { state: "connected", sites, error: null, account: this.account };
   }
 
   /** Start the sign-in: the page to open, or null when already signed in. */
@@ -129,7 +139,9 @@ export class JiraService {
     this.error = null;
     this.sites = null;
     await this.mcp.close();
+    this.account = null;
     await this.loadSites().catch(() => undefined);
+    await this.loadAccount();
     void this.syncAll();
   }
 
@@ -137,7 +149,34 @@ export class JiraService {
     await this.mcp.close();
     await this.oauth.clear();
     this.sites = null;
+    this.account = null;
     this.error = null;
+  }
+
+  /** A project's synced tasks, newest updated first. */
+  tasks(projectId: string): JiraTask[] {
+    return this.store.tasks(projectId);
+  }
+
+  /** The signed-in account's id, once read: the tasks assigned to it are this person's. */
+  me(): string | null {
+    return this.account?.accountId ?? null;
+  }
+
+  /** Whether the project's tasks were read and the last read succeeded. */
+  healthy(projectId: string): boolean {
+    const { syncedAt, error } = this.store.syncState(projectId);
+    return syncedAt !== null && error === null;
+  }
+
+  /** Read who is signed in; a failure leaves it unknown (nothing is taken in until it's known). */
+  private async loadAccount(): Promise<void> {
+    try {
+      this.account = parseAccount(await this.mcp.call("atlassianUserInfo", {}));
+    } catch (error) {
+      if (error instanceof JiraSignInNeeded) this.error = error.message;
+      this.deps.log?.(`jira: reading the signed-in account failed: ${message(error)}`);
+    }
   }
 
   private async loadSites(): Promise<JiraSiteAccess[]> {
@@ -153,7 +192,13 @@ export class JiraService {
   tasksResponse(projectId: string): JiraTasksResponse {
     const link = this.deps.projects.get(projectId).jira ?? null;
     const { syncedAt, error } = this.store.syncState(projectId);
-    return { link, tasks: link ? this.store.tasks(projectId) : [], syncedAt, error };
+    return {
+      link,
+      tasks: link ? this.store.tasks(projectId) : [],
+      syncedAt,
+      error,
+      me: this.me(),
+    };
   }
 
   /** Read the project's tasks now (one read at a time per project). */
@@ -201,6 +246,8 @@ export class JiraService {
         next = page.next;
       } while (next && tasks.length < JIRA_TASKS_MAX);
       this.store.record(projectId, tasks.slice(0, JIRA_TASKS_MAX));
+      if (this.account === null) await this.loadAccount();
+      await this.deps.onSynced?.(projectId, this.store.tasks(projectId), this.me());
     } catch (error) {
       if (error instanceof JiraSignInNeeded) this.error = error.message;
       this.store.mark(projectId, message(error));
