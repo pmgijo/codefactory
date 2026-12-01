@@ -12,6 +12,7 @@ import { InboxEntry } from "@/components/inbox/inbox-entry";
 import { Button } from "@/components/ui/button";
 import { ago } from "@/lib/format";
 import { useProject } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 
 const ICONS: Partial<Record<InboxItemKind, LucideIcon>> = {
   approval: ShieldQuestion,
@@ -58,9 +59,15 @@ export function NeedsYouRow({ item }: { item: InboxItem }) {
             {project?.name ?? "Global"} · {ago(item.createdAt)}
           </span>
         </span>
+        {/* One width for every row's action, so the column lines up; the quiet ones sit on the
+            card with its light edge, and only Approve is filled. */}
         <Button
           size="sm"
           variant={item.kind === "approval" ? "default" : "outline"}
+          className={cn(
+            "w-20 shrink-0 justify-center",
+            item.kind !== "approval" && "border-border bg-card shadow-none dark:bg-card",
+          )}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
