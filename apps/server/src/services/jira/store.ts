@@ -41,6 +41,17 @@ export function diffTasks(
   };
 }
 
+/** A project's synced tasks, newest updated first. */
+export function jiraTasksOf(db: Db, projectId: string): JiraTask[] {
+  return db
+    .select()
+    .from(jiraTasks)
+    .where(eq(jiraTasks.projectId, projectId))
+    .orderBy(desc(jiraTasks.updatedAt))
+    .all()
+    .map((r) => JiraTask.parse(r.task));
+}
+
 export class JiraStore {
   constructor(
     private readonly db: Db,
@@ -50,13 +61,7 @@ export class JiraStore {
 
   /** The project's tasks, newest updated first. */
   tasks(projectId: string): JiraTask[] {
-    return this.db
-      .select()
-      .from(jiraTasks)
-      .where(eq(jiraTasks.projectId, projectId))
-      .orderBy(desc(jiraTasks.updatedAt))
-      .all()
-      .map((r) => JiraTask.parse(r.task));
+    return jiraTasksOf(this.db, projectId);
   }
 
   /** Replace the project's list with what a read found; appends only when something changed. */

@@ -1,15 +1,17 @@
-import type {
-  Classification,
-  FactoryItem,
-  FactoryLoop,
-  GithubIssue,
-  Project,
-  WorkType,
+import {
+  type Classification,
+  type FactoryItem,
+  type FactoryLoop,
+  type GithubIssue,
+  jiraKeyOf,
+  type Project,
+  type WorkType,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { classifyIssue, TYPE_LABEL } from "./classify";
 import type { FactoryContext } from "./context";
 import { issueHeld, itemHeld } from "./hold";
+import { jiraTypeLabels } from "./intake-jira";
 import { slugify } from "./policy";
 import { isTrustedAuthor, trustedLogins } from "./trust";
 
@@ -139,15 +141,25 @@ export async function classifyPending(ctx: FactoryContext, project: Project): Pr
   }
 }
 
+/** The labels "Identify type" reads: the GitHub issue's, or the Jira task's with its type. */
+function labelsOf(ctx: FactoryContext, project: Project, item: FactoryItem): string[] {
+  if (item.issue) return ctx.github.issue(project.id, item.issue.number)?.labels ?? [];
+  const key = jiraKeyOf(item.workKey);
+  const task = key ? ctx.jira?.tasks(project.id).find((t) => t.key === key) : undefined;
+  return task ? jiraTypeLabels(task) : [];
+}
+
 async function classifyOne(ctx: FactoryContext, project: Project, item: FactoryItem) {
-  const labels = item.issue ? (ctx.github.issue(project.id, item.issue.number)?.labels ?? []) : [];
+  const labels = labelsOf(ctx, project, item);
   const classification = await classifyIssue(
     { title: item.title, body: item.summary, labels },
     (system, prompt) => ctx.complete("factory classification", system, prompt),
     ctx.now(),
   );
   const { type } = classification;
-  const issue = item.issue ?? (await createIssueFor(ctx, project, item, type));
+  // Work from a Jira task is tracked on the task: no GitHub issue is made for it.
+  const jira = item.source === "jira";
+  const issue = item.issue ?? (jira ? null : await createIssueFor(ctx, project, item, type));
   const updated = ctx.store.updateItem(item.id, (i) => ({
     ...i,
     stage: "backlog",
