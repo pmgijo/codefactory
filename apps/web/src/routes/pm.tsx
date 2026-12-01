@@ -1,8 +1,8 @@
 import { Bot, CircleDot, GitPullRequest, ListTodo, Workflow } from "lucide-react";
+import { SuggestionGrid } from "@/components/home/suggestion-grid";
 import { RoleChat } from "@/components/orchestration/role-chat";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { useProject } from "@/lib/queries";
-import { SuggestionGrid } from "./home";
 
 const suggestions = [
   { icon: ListTodo, text: "What's running in this project right now?" },

@@ -4,7 +4,7 @@ import { ArrowUpRight, Bot, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
 import { latestTurns } from "@/components/factory-view/latest-turns";
-import { StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
+import { roleDraftKey, StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
 import { useStartFresh } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
 import { Transcript } from "@/components/thread/transcript";
@@ -13,6 +13,7 @@ import { useTranscript } from "@/lib/queries";
 import { useServerReach } from "@/lib/server-reach";
 import { activeTurn } from "@/lib/transcript/reducer";
 import { useLayoutStore } from "@/stores/layout";
+import { ChiefEmpty } from "./chief-suggestions";
 import { ServerConnecting, ServerOffline } from "./server-offline";
 
 /** The title of each half of Home ("What's going on", "Chief"): one size for both. */
@@ -57,7 +58,7 @@ function ChiefThread({ session }: { session: Session }) {
           <Skeleton className="h-4 w-5/6" />
         </div>
       ) : (
-        <p className="flex-1 p-3 text-2xs text-muted-foreground">No messages yet.</p>
+        <ChiefEmpty draftKey={session.id} />
       )}
       <QueuedMessages session={session} running={running} />
       <SessionComposer session={session} running={running} />
@@ -154,10 +155,7 @@ export function ChiefDock({
           <ChiefThread session={session} />
         ) : (
           <>
-            <p className="flex-1 p-3 text-2xs text-muted-foreground">
-              Chief knows what is running in every project and hands work to the Assistants. Your
-              first message starts it.
-            </p>
+            <ChiefEmpty draftKey={roleDraftKey("orchestrator", null)} />
             <StartComposer kind="orchestrator" projectId={null} />
           </>
         )}

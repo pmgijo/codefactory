@@ -1,11 +1,13 @@
 import type { SetupCheck } from "@codefactory/contracts";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { chiefSuggestions } from "@/components/home/chief-suggestions";
 import { providers } from "@/lib/api/mock/fixtures/world";
 import { agentReadiness } from "@/lib/first-run";
+import { getDraft, useComposerStore } from "@/stores/composer";
 import { client, homeDefaults, renderHome } from "./home-clients";
 
-/** Home's Get started checklist (§13). */
+/** Home's Get started checklist and Chief's first suggestions (§13). */
 
 homeDefaults();
 
@@ -80,5 +82,43 @@ describe("Get started", () => {
     expect(agentReadiness({ ...runner, state: "starting" }, [check("claude", true)]).done).toBe(
       false,
     );
+  });
+});
+
+describe("Chief's first suggestions", () => {
+  it("fit what exists, with GitHub triage only when GitHub is connected", () => {
+    const texts = (projects: number, gh: boolean) =>
+      chiefSuggestions({ projects, github: gh }).map((s) => s.text);
+    expect(texts(0, false)).toContain("Set up my first project");
+    expect(texts(0, false)).not.toContain("Triage my open GitHub issues");
+    expect(texts(0, true)).toContain("Triage my open GitHub issues");
+    expect(texts(2, true)).toContain("What's running across my projects?");
+    expect(texts(2, true)).not.toContain("Set up my first project");
+    for (const n of [0, 2])
+      for (const gh of [false, true]) {
+        expect(texts(n, gh).length).toBeGreaterThanOrEqual(3);
+        expect(texts(n, gh).length).toBeLessThanOrEqual(4);
+      }
+  });
+
+  it("fill Chief's composer and focus it", async () => {
+    useComposerStore.setState({ drafts: {} });
+    renderHome(client({ github: true }));
+    const dock = await screen.findByTestId("home-chief-dock");
+    expect(await within(dock).findByRole("button", { name: "Triage my open GitHub issues" }));
+    const focusBefore = useComposerStore.getState().focusToken;
+    fireEvent.click(within(dock).getByRole("button", { name: "What can you do?" }));
+    expect(getDraft(useComposerStore.getState(), "role:orchestrator").text).toBe(
+      "What can you do?",
+    );
+    expect(useComposerStore.getState().focusToken).toBe(focusBefore + 1);
+  });
+
+  it("hide GitHub triage without GitHub", async () => {
+    renderHome(client({ github: false }));
+    const dock = await screen.findByTestId("home-chief-dock");
+    expect(await within(dock).findByRole("button", { name: "What can you do?" })).toBeTruthy();
+    await screen.findByText(/gh auth login/);
+    expect(within(dock).queryByRole("button", { name: "Triage my open GitHub issues" })).toBeNull();
   });
 });
