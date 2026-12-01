@@ -9,7 +9,9 @@ import { AutomationSpend } from "@/components/usage/automation-spend";
 import { BudgetsPanel } from "@/components/usage/budgets";
 import type { ChartMetric, DrillTarget } from "@/components/usage/daily-chart";
 import { isApiEquivalent, longDay, shortDay } from "@/components/usage/format";
+import { MultipliersPanel } from "@/components/usage/multipliers";
 import { PricesDialog } from "@/components/usage/prices-dialog";
+import { ProviderBudgetsPanel } from "@/components/usage/provider-budgets";
 import { presetRange, RangePicker, type UsageRange } from "@/components/usage/range-picker";
 import { RateLimitMeters } from "@/components/usage/rate-limits";
 import { TopSessionsTable } from "@/components/usage/top-sessions";
@@ -193,6 +195,10 @@ export function ReportsPage({ projectId }: { projectId?: string }) {
                   </div>
                 </section>
               )}
+              <Section title="Budgets">
+                <ProviderBudgetsPanel />
+                <MultipliersPanel />
+              </Section>
               <Section title="Subscription limits">
                 <RateLimitMeters data={limits.data} />
               </Section>

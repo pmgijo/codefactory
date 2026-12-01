@@ -108,9 +108,15 @@ export function useRateLimits() {
   });
 }
 
-export function useBudgets() {
+/** Budget figures; `poll` refreshes them every minute (the top bar's meters). */
+export function useBudgets({ poll = false }: { poll?: boolean } = {}) {
   const api = useUsageApi();
-  return useQuery({ queryKey: usageKeys.budgets, queryFn: () => api.budgets() });
+  return useQuery({
+    queryKey: usageKeys.budgets,
+    queryFn: () => api.budgets(),
+    staleTime: 30_000,
+    refetchInterval: poll ? 60_000 : false,
+  });
 }
 
 export function useUsageSettings() {

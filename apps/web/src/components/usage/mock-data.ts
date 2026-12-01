@@ -7,6 +7,11 @@ import type {
   UsageTotals,
 } from "@codefactory/contracts";
 import type { UsageApi } from "./api";
+import {
+  MOCK_MULTIPLIERS,
+  MOCK_PROVIDER_BUDGETS,
+  mockProviderStatuses,
+} from "./mock-provider-budgets";
 
 /** Sample usage for the mock client (`VITE_CODEFACTORY_MOCK=1`): deterministic, never persisted. */
 
@@ -135,7 +140,14 @@ export function mockReport(q: UsageQuery): UsageReport {
   };
 }
 
-let settings: UsageSettings = { prices: [], budgets: [], rateLimitWarnPercent: 85, timezone: null };
+let settings: UsageSettings = {
+  prices: [],
+  budgets: [],
+  providerBudgets: MOCK_PROVIDER_BUDGETS,
+  multipliers: MOCK_MULTIPLIERS,
+  rateLimitWarnPercent: 85,
+  timezone: null,
+};
 
 export const mockUsageApi: UsageApi = {
   report: async (q) => mockReport(q),
@@ -217,7 +229,10 @@ export const mockUsageApi: UsageApi = {
     warnPercent: settings.rateLimitWarnPercent,
     billing: { claude: "subscription" },
   }),
-  budgets: async () => ({ budgets: [] }),
+  budgets: async () => ({
+    budgets: [],
+    providers: mockProviderStatuses(settings.providerBudgets),
+  }),
   settings: async () => ({ settings, bundledPrices: [] }),
   saveSettings: async (next) => {
     settings = next;

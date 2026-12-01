@@ -86,7 +86,7 @@ export const BUNDLED_PRICES: ModelPrice[] = [
 ];
 
 /** Model ids as providers report them can carry a context suffix, e.g. `claude-opus-5[1m]`. */
-function normalizeModel(model: string): string {
+export function normalizeModel(model: string): string {
   return model
     .trim()
     .toLowerCase()

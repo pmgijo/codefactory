@@ -28,6 +28,8 @@ describe("usage contracts", () => {
     expect(UsageSettings.parse({})).toEqual({
       prices: [],
       budgets: [],
+      providerBudgets: [],
+      multipliers: [],
       rateLimitWarnPercent: 85,
       timezone: null,
     });
