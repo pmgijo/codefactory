@@ -60,6 +60,44 @@ Next scheduled: dependency updates in about 40 minutes.`,
         ]),
       ],
     },
+    {
+      id: "or-turn-2",
+      threadId: "t-orchestrator",
+      start: 9,
+      end: 8,
+      items: [
+        user("or-u2", "How should we roll out the search filters?"),
+        assistant(
+          "or-a2",
+          `## Search filters rollout
+
+Ship behind a flag this week; it's ready apart from one test.
+
+- **Storefront** · PR #57 adds the filter panel, the query parser and the URL state that keeps filters across reloads and shared links.
+- **Steps**
+  1. Merge PR #57 behind \`search.filters\`.
+  2. Turn it on for staff, then 10% of visitors.
+- **Open**
+  - The price filter rounds cents differently from checkout, so totals can look off by one cent on long carts.
+  - Facet counts are cached for 5 minutes.
+
+> Flags are read once per page load.
+
+\`\`\`ts
+export const filters = flag("search.filters", { default: false });
+\`\`\`
+
+| Stage | Who | When |
+| --- | --- | --- |
+| Staff | Team | Today |
+| 10% | Visitors | Thursday |
+
+---
+
+I'll keep the flag off until you say go.`,
+        ),
+      ],
+    },
   ],
 );
 
