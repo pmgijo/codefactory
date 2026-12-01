@@ -3,6 +3,8 @@ import {
   type GitHubRepo,
   GithubPr,
   githubPrId,
+  jiraKeyOf,
+  jiraPrTitle,
   type Session,
 } from "@codefactory/contracts";
 import type { EventStore } from "../../events/store";
@@ -158,6 +160,8 @@ export async function createPullRequest(
   }
 
   const issue = input.issue ?? session.issue?.number ?? null;
+  // Work on a Jira task opens as `PAY-142: …`: the team's CI reads the key and updates the task.
+  const title = jiraPrTitle(input.title, jiraKeyOf(session.workKey));
   const existing = await deps.client.run(async (octokit) => {
     const res = await octokit.rest.pulls.list({
       owner: repo.owner,
@@ -176,7 +180,7 @@ export async function createPullRequest(
         owner: repo.owner,
         repo: repo.repo,
         pull_number: existing.number,
-        title: input.title,
+        title,
         ...(input.body !== undefined
           ? { body: pullRequestBody(input.body, issue, session, input.sections) }
           : {}),
@@ -187,7 +191,7 @@ export async function createPullRequest(
       octokit.rest.pulls.create({
         owner: repo.owner,
         repo: repo.repo,
-        title: input.title,
+        title,
         body: pullRequestBody(input.body ?? "", issue, session, input.sections),
         head: branch,
         base,

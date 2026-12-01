@@ -34,6 +34,22 @@ export function jiraKeyOf(workKey: string | null | undefined): string | null {
   return m?.[1] ?? null;
 }
 
+/**
+ * A pull request title for work on a Jira task: `PAY-142: what changed`. The team's CI reads the
+ * key at the start of the title and updates the task itself, so CodeFactory writes nothing to
+ * Jira. A key the title already starts with (`PAY-142 …`, `[PAY-142] …`, `pay-142: …`) is
+ * replaced by the canonical prefix; a title for other work is left as it is.
+ */
+export function jiraPrTitle(title: string, key: string | null, max = 256): string {
+  const trimmed = title.trim();
+  if (!key) return trimmed;
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // The key must end there: `PAY-1420` is another task, not `PAY-142` followed by "0".
+  const lead = new RegExp(`^\\[?${escaped}(?![0-9A-Z])\\]?\\s*[:\\-–—]?\\s*`, "i");
+  const rest = trimmed.replace(lead, "").trim();
+  return `${key}: ${rest || key}`.slice(0, max);
+}
+
 /** A task's page on its site. */
 export function jiraTaskUrl(site: string, key: string): string {
   return `https://${site}/browse/${encodeURIComponent(key)}`;
