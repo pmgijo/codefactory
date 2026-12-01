@@ -11,21 +11,24 @@ import { useEffect, useMemo } from "react";
 import { useClient } from "@/lib/api";
 import { useProject } from "@/lib/queries";
 import { onLiveEvent } from "@/lib/realtime";
+import { useSessionClarify } from "@/lib/session-clarify";
 import { carriesWork, sessionTrailInput } from "@/lib/session-rail";
 import { useReviewHold } from "@/lib/session-review";
 import { GateRail } from "./gate-rail";
+import { SessionClarifyDetail } from "./session-clarify-detail";
 import { SessionGatesDetail } from "./session-gates-detail";
 import { useRailWorkers } from "./workers";
 
 /**
- * The gate rail of a session's own work (§16.4), the same picture as a factory item's: Implement,
- * Gates, Review and Merge, with the gates marked Off when the session's Checks are off. Read from
- * the session, its pull request's gates and the review that holds it; the Gates mark opens what
- * was checked. Nothing for a session that carries no work (the Assistant, Chief, a Read-only
+ * The gate rail of a session's own work (§16.4), the same picture as a factory item's: Clarify
+ * (for a session from an issue), Implement, Gates, Review and Merge, with the gates marked Off when
+ * the session's Checks are off. Read from the session, its pull request's gates, the review that
+ * holds it and its Clarify record; the Gates and Clarify marks open what was checked. Nothing for a session that carries no work (the Assistant, Chief, a Read-only
  * session).
  */
 
 const LABEL: Partial<Record<PipelineStep, string>> = {
+  clarify: "Clarify",
   implement: "Implement",
   gates: "Gates",
   review: "Review",
@@ -71,6 +74,7 @@ export function SessionGateRail({
   const project = useProject(session.projectId);
   const gates = usePrGates(session);
   const hold = useReviewHold(session);
+  const clarify = useSessionClarify(session, project);
   const trail = useMemo(
     () =>
       gateTrail(
@@ -80,9 +84,10 @@ export function SessionGateRail({
           gates,
           reviewing: hold !== null,
           reviewSessionId: hold?.sessionId ?? null,
+          clarify,
         }),
       ),
-    [session, project, gates, hold],
+    [session, project, gates, hold, clarify],
   );
   const workers = useRailWorkers(trail);
   if (!carriesWork(session)) return null;
@@ -93,9 +98,13 @@ export function SessionGateRail({
       workers={workers}
       layout={layout}
       className={className}
-      gateDetail={(step: GateTrailStep) =>
-        step.step === "gates" ? <SessionGatesDetail session={session} gates={gates} /> : null
-      }
+      gateDetail={(step: GateTrailStep) => {
+        if (step.step === "gates") return <SessionGatesDetail session={session} gates={gates} />;
+        if (step.step === "clarify" && clarify) {
+          return <SessionClarifyDetail session={session} clarify={clarify} />;
+        }
+        return null;
+      }}
     />
   );
 }

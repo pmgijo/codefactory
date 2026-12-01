@@ -5,14 +5,16 @@ import {
   type Project,
   prGates,
   type Session,
+  type SessionClarify,
+  sessionClarifyStanding,
   sessionReviewOn,
 } from "@codefactory/contracts";
 
 /**
  * A session's own work as the gate trail reads it (§16.4): the one place that knows what a
  * session carries. Built from the session, its pull request's gates (when it has a pull request
- * and the server knows them), the review that holds it and its project. Pure, so what the rail
- * says is tested without a screen.
+ * and the server knows them), the review that holds it, its Clarify record (for a session from an
+ * issue) and its project. Pure, so what the rail says is tested without a screen.
  */
 
 export interface SessionRailFacts {
@@ -25,6 +27,11 @@ export interface SessionRailFacts {
   reviewing: boolean;
   /** The review CodeFactory or a person started for the pull request, when there is one. */
   reviewSessionId: string | null;
+  /**
+   * The session's Clarify record (`SessionDetail.clarify`), where Clarify applies to it. Absent or
+   * null: it doesn't (or isn't known yet), and the rail has no Clarify step.
+   */
+  clarify?: SessionClarify | null;
 }
 
 /** Whether the session carries work the rail is about: an agent that can change code. */
@@ -71,7 +78,10 @@ export function sessionTrailInput(facts: SessionRailFacts): GateTrailInput {
   const standing = pr && gates ? prStanding(gates) : turnStanding(session);
   // Gates that run, wait or failed hold the work at Gates; `gateTrail` puts it there from Review.
   const heldAtGates = pr && (standing === "checking" || standing === "failed");
-  let step: GateTrailInput["step"] = "implement";
+  const clarify = facts.clarify ? sessionClarifyStanding(facts.clarify, Boolean(pr)) : null;
+  // Before it asked or changed anything, or while its question waits, the session is at Clarify.
+  const clarifying = clarify?.state === "working" || clarify?.state === "waiting";
+  let step: GateTrailInput["step"] = clarifying ? "clarify" : "implement";
   if (pr?.state === "merged") step = "done";
   else if (pr?.state === "closed") step = "stopped";
   else if (open) {
@@ -90,6 +100,7 @@ export function sessionTrailInput(facts: SessionRailFacts): GateTrailInput {
     gatesDetail: gates?.standing.detail ?? null,
     gatesDiffRulesOnly: standing === "passed" && Boolean(pr) && !prGatesDefined,
     reviewSkipped: !reviewWanted,
+    clarify,
     // Its merge is the person's, once the gates and the review are through.
     mergeWaitsOnPerson: step === "merge" && !pending,
     builderSessionId: session.id,
