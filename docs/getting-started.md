@@ -110,6 +110,8 @@ What happens next:
 
 ## 6. Talk to the orchestrator and your PM
 
+Until you add a project, Home shows **Get started**: add a project, check your agents, connect GitHub (optional) and choose how much CodeFactory does. Each step ticks off by itself once it's done, and Chief's dock offers a few questions to start with. If Home says it **can't reach the CodeFactory server**, start it again (`codefactory`) and the page picks it up without a reload.
+
 - **Orchestrator** (**Home**, in the top bar): ask "What's going on across my projects?", "Create a project for ~/code/api", or "Ask the storefront PM to fix issue 12".
 - **Project manager** (under each project): it can triage issues, start sessions for you, follow them and report back.
 
