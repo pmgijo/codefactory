@@ -1,0 +1,175 @@
+/*
+ * Markdown in transcripts and docs (`Markdown` gives its root the `markdown` class).
+ * Unlayered, so these rules win over Streamdown's utility classes.
+ */
+
+/* Dense, readable markdown for transcripts. */
+.markdown {
+  @apply text-[14px] leading-[1.65] text-foreground/90;
+  /* Long URLs and tokens wrap; code blocks and tables scroll inside their own boxes. */
+  overflow-wrap: break-word;
+}
+.markdown > * + * {
+  margin-top: 0.7em;
+}
+
+/* Headings sized for a conversation, not a document. */
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  @apply mt-[1.1em] mb-0 font-semibold tracking-tight text-foreground;
+}
+.markdown > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 0.4em;
+}
+.markdown h1 {
+  @apply text-[17px];
+}
+.markdown h2 {
+  @apply text-base;
+}
+.markdown h3 {
+  @apply text-[14.5px];
+}
+.markdown :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+/* Lists: markers hang outside, so a wrapped line starts under the text, not under the bullet. */
+.markdown :is(ul, ol) {
+  list-style-position: outside;
+  padding-left: 1.35em;
+}
+.markdown ul {
+  list-style-type: disc;
+}
+.markdown ol {
+  list-style-type: decimal;
+}
+.markdown li {
+  padding-block: 0;
+  padding-left: 0.15em;
+}
+.markdown li + li {
+  margin-top: 0.3em;
+}
+.markdown li::marker {
+  @apply text-muted-foreground;
+}
+.markdown li :is(ul, ol) {
+  margin-top: 0.3em;
+  padding-left: 1.2em;
+}
+.markdown li ul {
+  list-style-type: circle;
+}
+.markdown li li ul {
+  list-style-type: square;
+}
+/* A loose list's paragraphs are blocks (the marker hangs outside), a little apart. */
+.markdown li > p {
+  display: block;
+}
+.markdown li > p + * {
+  margin-top: 0.4em;
+}
+
+.markdown blockquote {
+  @apply mb-0 border-l-[3px] border-muted-foreground/30 pl-[0.9em] text-muted-foreground not-italic;
+}
+.markdown hr {
+  @apply my-[1.2em] border-border;
+}
+
+.markdown [data-streamdown="inline-code"] {
+  @apply rounded-[5px] border border-border bg-muted px-[0.35em] py-[0.05em] font-mono text-[0.86em] text-foreground;
+}
+.markdown [data-streamdown="code-block"] {
+  @apply my-3 overflow-hidden rounded-lg border border-border bg-surface;
+}
+.markdown [data-streamdown="code-block"] pre {
+  @apply font-mono text-[12.5px] leading-relaxed;
+}
+.markdown [data-streamdown="table-wrapper"] {
+  @apply my-3 overflow-hidden rounded-lg border border-border;
+}
+.markdown [data-streamdown="table"] {
+  @apply w-full border-collapse text-[13px];
+}
+.markdown [data-streamdown="table-header-cell"] {
+  @apply bg-muted/60 px-3 py-1.5 text-left font-medium text-muted-foreground;
+}
+.markdown [data-streamdown="table-cell"] {
+  @apply border-t border-border px-3 py-1.5;
+}
+.markdown [data-streamdown="link"] {
+  @apply text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary;
+}
+.markdown [data-streamdown="strong"] {
+  @apply font-semibold text-foreground;
+}
+
+/* The factory guide (docs/factory-loop.md): cells read from the top, and narrower padding on
+   phones keeps its three-column tables within a 360 px screen. */
+.factory-guide [data-streamdown="table-cell"] {
+  @apply align-top max-sm:px-2;
+}
+.factory-guide [data-streamdown="table-header-cell"] {
+  @apply max-sm:px-2;
+}
+.factory-guide [data-streamdown="table"] {
+  @apply max-sm:text-[12.5px];
+}
+.factory-guide [data-streamdown="table-wrapper"] {
+  @apply max-sm:p-0;
+}
+
+/*
+ * Docked chats (Chief beside Home, the Factory view's quick chat): `Transcript compact` puts
+ * `chat-compact` on its content. One step smaller throughout; the full session page keeps 14px.
+ */
+.chat-compact .markdown {
+  @apply text-[13px] leading-[1.55];
+}
+.chat-compact .markdown > * + * {
+  margin-top: 0.6em;
+}
+.chat-compact .markdown > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: 1em;
+}
+.chat-compact .markdown :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 0.35em;
+}
+.chat-compact .markdown h1 {
+  @apply text-[15px];
+}
+.chat-compact .markdown h2 {
+  @apply text-[14px];
+}
+.chat-compact .markdown h3 {
+  @apply text-[13.5px];
+}
+.chat-compact .markdown li + li,
+.chat-compact .markdown li :is(ul, ol) {
+  margin-top: 0.2em;
+}
+.chat-compact .markdown [data-streamdown="code-block"] {
+  @apply my-2;
+}
+.chat-compact .markdown [data-streamdown="code-block"] pre {
+  @apply text-[12px];
+}
+.chat-compact .markdown [data-streamdown="table-wrapper"] {
+  @apply my-2;
+}
+.chat-compact .markdown [data-streamdown="table"] {
+  @apply text-[12px];
+}
+.chat-compact .markdown :is([data-streamdown="table-header-cell"], [data-streamdown="table-cell"]) {
+  @apply px-2.5 py-1;
+}
+/* The user's own message (`messages.tsx`) shrinks with the replies. */
+.chat-compact .chat-bubble {
+  @apply px-3 py-1.5 text-[13px] leading-normal;
+}
