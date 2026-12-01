@@ -66,13 +66,27 @@ Add budgets on the Usage page:
 
 Budgets are alerts; they don't stop work. To hard-stop autonomous work on spend, use the [factory's daily budget](software-factory.md#settings-and-limits).
 
+### Provider budgets
+
+When your company gives you an allowance per provider (say US$360 a week of Claude, or 150,000 credits a month of GitHub Copilot), add it under **Budgets** on the Usage page: the provider, the amount, a unit and a period.
+
+- **Units.** Everything is counted from the ledger, one row per turn:
+  - **US dollars**: the recorded cost (the provider's own figure, else the tokens priced from the price table). This is API-equivalent, what the work would cost on API credits, not your company's bill.
+  - **Tokens**: uncached input plus output tokens as recorded. Cache reads and cache writes are not counted; reasoning tokens are already part of output.
+  - **Requests**: one per turn CodeFactory records. Calls the agent makes inside a turn are not visible, so a turn counts once.
+
+  If you don't know what your company's "credit" counts (tokens, premium requests or dollars), ask your admin; you can change the unit later.
+- **Periods.** **Weekly** runs from Monday 00:00 to the end of Sunday, **monthly** is the calendar month, both in the usage timezone (the machine's unless you set one).
+- **Top bar.** With at least one provider budget, the top bar's Usage link shows a meter per provider, such as `Claude $212 / $360 wk` and `GitHub Copilot 135k / 150k mo`, with a slim bar that turns amber at the warning share and red when over. Hover or focus it for the period's dates, the exact figures and the unit; click it to open Usage. On narrower windows only the bars show. Without provider budgets it shows today's spend as before.
+- **Alerts.** Reaching the warning share (default 80%) and passing the limit each raise an inbox item, once per budget and period.
+
 ## Where it's stored
 
 | | |
 |---|---|
 | Ledger | `~/.codefactory/codefactory.db` |
-| Prices, budgets, warning level, timezone | `~/.codefactory/usage-settings.json` |
+| Prices, budgets, provider budgets, warning level, timezone | `~/.codefactory/usage-settings.json` |
 
 ## API
 
-The local API (install token as a bearer token) exposes the same data: `GET /api/usage/report?from=YYYY-MM-DD&to=YYYY-MM-DD` (optional `projectId`, `provider`, `model`, `role`), `GET /api/usage/export.csv`, `GET /api/usage/limits`, `GET /api/usage/budgets`, and `GET` / `PUT /api/usage/settings`.
+The local API (install token as a bearer token) exposes the same data: `GET /api/usage/report?from=YYYY-MM-DD&to=YYYY-MM-DD` (optional `projectId`, `provider`, `model`, `role`), `GET /api/usage/export.csv`, `GET /api/usage/limits`, `GET /api/usage/budgets` (project budgets in `budgets`, provider budgets in `providers`), and `GET` / `PUT /api/usage/settings`.
