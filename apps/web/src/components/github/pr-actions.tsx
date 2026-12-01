@@ -191,6 +191,7 @@ export function prReviewPrompt(
     `Your worktree is at its head (${pr.headBranch}); it merges into ${pr.baseBranch}.`,
     "",
     `Read the change (\`git diff origin/${pr.baseBranch}...HEAD\`), the code around it and the tests that cover it, and run them where you can. Change nothing, and don't post on GitHub: a person reads your review and decides.`,
+    "Run plain read-only commands one at a time; don't use shell variables, command substitution, file redirection, or commands that edit, install, commit or push. If a command is denied, continue with simpler read-only searches and file reads; don't treat a policy denial as a user cancellation. If you cannot complete the review, say what was blocked rather than giving an unsupported verdict.",
     "End with your review: the verdict on the first line (**Approve** or **Request changes**), then the findings most severe first (`path:line`, what is wrong, a concrete case where it fails, and whether it blocks the merge), then what you checked.",
     ...(pr.body.trim()
       ? [
