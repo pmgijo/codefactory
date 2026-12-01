@@ -4,14 +4,17 @@ import { ArrowUpRight, Bot, RotateCcw } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
 import { latestTurns } from "@/components/factory-view/latest-turns";
-import { StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
+import { roleDraftKey, StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
 import { useStartFresh } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
 import { Transcript } from "@/components/thread/transcript";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranscript } from "@/lib/queries";
+import { useServerReach } from "@/lib/server-reach";
 import { activeTurn } from "@/lib/transcript/reducer";
 import { useLayoutStore } from "@/stores/layout";
+import { ChiefEmpty } from "./chief-suggestions";
+import { ServerConnecting, ServerOffline } from "./server-offline";
 
 /** The title of each half of Home ("What's going on", "Chief"): one size for both. */
 export const SECTION_TITLE = "text-xl font-semibold tracking-tight";
@@ -55,7 +58,7 @@ function ChiefThread({ session }: { session: Session }) {
           <Skeleton className="h-4 w-5/6" />
         </div>
       ) : (
-        <p className="flex-1 p-3 text-2xs text-muted-foreground">No messages yet.</p>
+        <ChiefEmpty draftKey={session.id} />
       )}
       <QueuedMessages session={session} running={running} />
       <SessionComposer session={session} running={running} />
@@ -103,6 +106,7 @@ export function ChiefDock({
   half?: boolean;
 }) {
   const session = useRoleSession("orchestrator", null);
+  const reach = useServerReach();
   const width = useLayoutStore((s) => s.chiefWidth);
   const sized = wide
     ? "h-full w-full"
@@ -142,14 +146,16 @@ export function ChiefDock({
         </button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col">
-        {session ? (
+        {/* Without the server Chief can't answer: say so instead of a composer that can't send. */}
+        {reach === "offline" ? (
+          <ServerOffline compact />
+        ) : reach === "connecting" && !session ? (
+          <ServerConnecting className="p-4" testId="chief-connecting" />
+        ) : session ? (
           <ChiefThread session={session} />
         ) : (
           <>
-            <p className="flex-1 p-3 text-2xs text-muted-foreground">
-              Chief knows what is running in every project and hands work to the Assistants. Your
-              first message starts it.
-            </p>
+            <ChiefEmpty draftKey={roleDraftKey("orchestrator", null)} />
             <StartComposer kind="orchestrator" projectId={null} />
           </>
         )}

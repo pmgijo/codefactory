@@ -61,7 +61,9 @@ export class MockWorld {
     const { projects, sessions } =
       count === null
         ? { projects: fixtureProjects, sessions: fixtureSessions }
-        : withProjectCount(count, fixtureProjects, fixtureSessions);
+        : count === 0
+          ? { projects: [], sessions: [] }
+          : withProjectCount(count, fixtureProjects, fixtureSessions);
     this.snapshot = {
       seq: this.seq,
       serverVersion: "0.1.0",
@@ -70,7 +72,8 @@ export class MockWorld {
       projects: structuredClone(projects),
       sessions: structuredClone(sessions),
       archivedSessionCounts: mockArchivedCounts(sessions),
-      inbox: structuredClone(inboxItems),
+      // A fresh install (`?mock-projects=0`) has no Chief conversation and nothing waiting.
+      inbox: structuredClone(count === 0 ? [] : inboxItems),
       automations: structuredClone(automations),
       scheduled: structuredClone(scheduled),
       runner,

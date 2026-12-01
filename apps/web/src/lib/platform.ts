@@ -19,6 +19,11 @@ export interface PlatformBridge {
     osIntegration: boolean;
     /** Session browsers can show as native views over the panel (`nativeBrowser`). */
     nativeBrowser: boolean;
+    /**
+     * The shell starts the CodeFactory server itself and offers to restart it when it stops
+     * (the desktop app); elsewhere the user starts it (`codefactory`, `pnpm dev`).
+     */
+    restartsServer: boolean;
   };
   /** Places the desktop app's native browser views (§17 Phase 2); null elsewhere. */
   readonly nativeBrowser: CodeFactoryDesktopBrowserApi | null;
@@ -61,6 +66,7 @@ export function createWebPlatform(): PlatformBridge {
       folderPicker: false,
       osIntegration: false,
       nativeBrowser: false,
+      restartsServer: false,
     },
     nativeBrowser: null,
     notificationPermission: () => (hasNotifications ? Notification.permission : "unsupported"),
