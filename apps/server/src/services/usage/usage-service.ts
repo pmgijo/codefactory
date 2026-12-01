@@ -4,6 +4,7 @@ import {
   type BudgetsResponse,
   type InboxItem,
   type ProjectSpend,
+  type ProviderBudgetStatus,
   type RateLimitsResponse,
   type RateLimitWindow,
   type SessionUsage,
@@ -41,7 +42,9 @@ import {
 } from "./alerts";
 import { backfillUsageLedger } from "./backfill";
 import { BUNDLED_PRICES } from "./prices";
+import { providerBudgetAlerts, providerBudgetStatus, providerPeriod } from "./provider-budgets";
 import { buildReport, type ReportNames, toCsv } from "./report";
+import { requestRows } from "./requests";
 import { subagentCosts } from "./subagents";
 
 export interface UsageServiceOptions {
@@ -51,6 +54,8 @@ export interface UsageServiceOptions {
   settingsFile: string;
   /** How each provider is paid for (from login detection). */
   billing?: () => Promise<Record<string, BillingMode>>;
+  /** A provider's display name for budget labels (the runner's, else the id). */
+  providerName?: (id: string) => string;
   /** Delay before checking budgets and limits after usage arrives (default 1.5 s). */
   alertDelayMs?: number;
   now?: () => number;
@@ -62,6 +67,10 @@ export class UsageService {
   private alertTimer: ReturnType<typeof setTimeout> | undefined;
   private unsubscribe: (() => void) | undefined;
   private cachedSettings: UsageSettings | undefined;
+  /** Provider budget figures, kept briefly so the top bar's polling stays cheap. */
+  private providerCache:
+    | { at: number; today: string; statuses: ProviderBudgetStatus[] }
+    | undefined;
 
   constructor(private readonly opts: UsageServiceOptions) {}
 
@@ -70,7 +79,16 @@ export class UsageService {
     const added = backfillUsageLedger(this.opts.db);
     if (added > 0) this.opts.log?.(`usage: backfilled ${added} turns into the ledger`);
     this.unsubscribe = this.opts.store.subscribe((batch) => {
-      if (batch.some((e) => e.type === "agent.usage.updated")) this.scheduleAlerts();
+      if (batch.some((e) => e.type === "agent.usage.updated")) {
+        this.providerCache = undefined;
+        this.scheduleAlerts();
+      } else if (batch.some((e) => e.type === "agent.turn.started")) {
+        // Requests and credits count turns as they start, usage or not.
+        this.providerCache = undefined;
+        if (this.settings().providerBudgets.some((b) => b.unit !== "usd" && b.unit !== "tokens")) {
+          this.scheduleAlerts();
+        }
+      }
     });
   }
 
@@ -104,6 +122,7 @@ export class UsageService {
     this.settings(); // Load first: a broken file on disk is kept as a copy before this write.
     writeJsonFile(this.opts.settingsFile, parsed.data);
     this.cachedSettings = parsed.data;
+    this.providerCache = undefined;
     this.scheduleAlerts();
     return this.settingsResponse();
   }
@@ -294,7 +313,33 @@ export class UsageService {
   }
 
   budgets(): BudgetsResponse {
-    return { budgets: this.budgetStatuses() };
+    return { budgets: this.budgetStatuses(), providers: this.providerBudgetStatuses() };
+  }
+
+  /** Each provider budget's use in its current period, cached for `PROVIDER_CACHE_MS`. */
+  providerBudgetStatuses(): ProviderBudgetStatus[] {
+    const now = this.now();
+    const today = this.today();
+    // Reused only within the same local day, so a new week or month never shows the old one.
+    const hit = this.providerCache;
+    const fresh = hit && hit.today === today && now >= hit.at && now - hit.at < PROVIDER_CACHE_MS;
+    if (fresh) return hit.statuses;
+    const budgets = this.settings().providerBudgets;
+    const starts = budgets.map((b) => providerPeriod(b.period, today).start).sort();
+    const from = starts[0];
+    const units = new Set(budgets.map((b) => b.unit));
+    const inputs = {
+      rows: from && (units.has("usd") || units.has("tokens")) ? this.rows(from, today) : [],
+      requests:
+        from && (units.has("requests") || units.has("credits"))
+          ? requestRows(this.opts.db, from, today, this.timezone())
+          : [],
+      multipliers: this.settings().multipliers,
+    };
+    const name = this.opts.providerName ?? ((id: string) => id);
+    const statuses = budgets.map((b) => providerBudgetStatus(b, inputs, today, name(b.provider)));
+    this.providerCache = { at: now, today, statuses };
+    return statuses;
   }
 
   /** Raise inbox items for budgets and rate-limit windows that crossed their thresholds. */
@@ -308,6 +353,7 @@ export class UsageService {
     );
     const specs = [
       ...budgetAlerts(this.budgetStatuses(), (id) => names.get(id) ?? "Project"),
+      ...providerBudgetAlerts(this.providerBudgetStatuses()),
       ...rateLimitAlerts((await this.limits()).windows, this.settings().rateLimitWarnPercent),
     ];
     return this.raise(specs);
@@ -485,6 +531,9 @@ function toLedgerRow(r: typeof usageLedger.$inferSelect): LedgerRow {
     ts: r.ts,
   };
 }
+
+/** How long provider budget figures are reused before reading the ledger again. */
+const PROVIDER_CACHE_MS = 10_000;
 
 /** Sessions per ledger query of `turnsOf`. */
 const SESSION_CHUNK = 500;
