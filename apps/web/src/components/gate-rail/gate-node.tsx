@@ -1,6 +1,6 @@
 import type { GateState } from "@codefactory/contracts";
 import { Check, Loader2, Minus, Slash, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +74,20 @@ function NodeIcon({ state }: { state: GateState }) {
   );
 }
 
+/** True for a moment after `value` changes (never on the first render), to draw the eye to it. */
+function useJustChanged(value: string, forMs = 1600): boolean {
+  const first = useRef(value);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (value === first.current) return;
+    first.current = value;
+    setChanged(true);
+    const t = setTimeout(() => setChanged(false), forMs);
+    return () => clearTimeout(t);
+  }, [value, forMs]);
+  return changed;
+}
+
 export function GateNode({
   state,
   gate,
@@ -88,12 +102,19 @@ export function GateNode({
   detail: ReactNode;
 }) {
   const label = GATE_LABEL[state];
+  const changed = useJustChanged(state);
   return (
     <span
       title={`${gate}: ${label}`}
       data-testid="gate-rail-gate"
       data-state={state}
-      className="flex size-6 shrink-0 items-center justify-center"
+      data-changed={changed || undefined}
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-full",
+        // A state that just changed rings the node for a moment.
+        "motion-safe:transition-shadow motion-safe:duration-700",
+        changed && "motion-safe:ring-4 motion-safe:ring-primary/30",
+      )}
     >
       {detail ? (
         <Popover>
