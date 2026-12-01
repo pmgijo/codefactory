@@ -1,16 +1,18 @@
-import type {
-  JiraConnection,
-  JiraLink,
-  JiraTasksResponse,
-  Project,
-  Snapshot,
+import {
+  type JiraConnection,
+  type JiraLink,
+  type JiraTasksResponse,
+  jiraKeyOf,
+  jiraTaskUrl,
+  type Project,
+  type Snapshot,
 } from "@codefactory/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { useClient } from "./api";
 import { platform } from "./platform";
-import { snapshotKey } from "./queries";
+import { snapshotKey, useProject } from "./queries";
 import { onLiveEvent } from "./realtime";
 
 /**
@@ -110,4 +112,25 @@ export function useJiraLink(project: Project) {
     onError: (error) =>
       toast.error("Couldn't change the Jira link", { description: message(error) }),
   });
+}
+
+/**
+ * The Jira task a piece of work is on, from its work key (`jira:PAY-142`), with its page when the
+ * project is still linked to the task's site. Null for other work.
+ */
+export function useJiraTaskOf(
+  projectId: string | null | undefined,
+  workKey: string | null | undefined,
+): { key: string; url: string | null } | null {
+  return jiraTaskOf(useProject(projectId), workKey);
+}
+
+/** `useJiraTaskOf` for a project already in hand. */
+export function jiraTaskOf(
+  project: Pick<Project, "jira"> | undefined,
+  workKey: string | null | undefined,
+): { key: string; url: string | null } | null {
+  const key = jiraKeyOf(workKey);
+  if (!key) return null;
+  return { key, url: project?.jira ? jiraTaskUrl(project.jira.site, key) : null };
 }

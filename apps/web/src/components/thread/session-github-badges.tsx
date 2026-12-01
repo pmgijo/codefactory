@@ -1,8 +1,10 @@
 import type { Session } from "@codefactory/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { IssueBadge, PrBadge } from "@/components/common/bits";
+import { IssueBadge, JiraBadge, PrBadge } from "@/components/common/bits";
 import { ChecksBadge } from "@/components/github/github-bits";
 import { useClient } from "@/lib/api";
+import { useJiraTaskOf } from "@/lib/jira";
+import { platform } from "@/lib/platform";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useLayoutStore } from "@/stores/layout";
@@ -29,17 +31,29 @@ export function SessionGithubBadges({
     refetchInterval: 30_000,
   });
   const issue = data?.issue ?? session.issue;
+  // Work on a Jira task (`jira:PAY-142`) shows the task, which opens on its site.
+  const jira = useJiraTaskOf(session.projectId, session.workKey);
   const pr = data?.pr ?? null;
   const prRef = pr
     ? { number: pr.number, url: pr.url, state: pr.state, title: pr.title }
     : session.pr;
-  if (!issue && !prRef) return null;
+  if (!issue && !prRef && !jira) return null;
   const open = () => (session.worktreePath ? openTab("github") : undefined);
   return (
     <span className={cn("items-center gap-1.5", className)} data-testid="session-github-badges">
       {issue && (
         <button type="button" onClick={open} title={issue.title ?? `Issue #${issue.number}`}>
           <IssueBadge issue={issue} className="h-6" />
+        </button>
+      )}
+      {jira && !issue && (
+        <button
+          type="button"
+          onClick={() => jira.url && platform.openExternal(jira.url)}
+          disabled={!jira.url}
+          title={jira.url ? `Open ${jira.key} in Jira` : `Jira task ${jira.key}`}
+        >
+          <JiraBadge taskKey={jira.key} className="h-6" />
         </button>
       )}
       {prRef && (
