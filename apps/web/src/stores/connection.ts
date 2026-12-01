@@ -7,6 +7,11 @@ export type AuthState = "unknown" | "ok" | "unauthorized";
 interface ConnectionState {
   socket: SocketState;
   /**
+   * When the socket last stopped being open (or the app started), null while it is open. Home
+   * reads it to wait a moment before saying the server can't be reached.
+   */
+  lostAt: number | null;
+  /**
    * `unauthorized` after a 401: the browser has no valid CodeFactory cookie.
    */
   auth: AuthState;
@@ -26,11 +31,16 @@ interface ConnectionState {
 /** Live connection state fed by the realtime WebSocket. */
 export const useConnectionStore = create<ConnectionState>()((set) => ({
   socket: "connecting",
+  lostAt: Date.now(),
   auth: "unknown",
   seq: 0,
   runner: null,
   runners: [],
-  setSocket: (socket) => set({ socket }),
+  setSocket: (socket) =>
+    set((s) => ({
+      socket,
+      lostAt: socket === "open" ? null : (s.lostAt ?? Date.now()),
+    })),
   setAuth: (auth) => set({ auth }),
   setSeq: (seq) => set({ seq }),
   setRunner: (runner, runners) => set(runners ? { runner, runners } : { runner }),
