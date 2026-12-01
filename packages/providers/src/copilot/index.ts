@@ -23,11 +23,18 @@ export function readCopilotLogin(env: NodeJS.ProcessEnv = process.env, home = ho
   if (!existsSync(file)) return { loggedIn: false, authMethod: null, account: null };
   try {
     const config = parseJsonc(readFileSync(file, "utf8")) as {
+      loggedInUsers?: Array<{ login?: unknown }>;
+      lastLoggedInUser?: { login?: unknown };
       logged_in_users?: Array<{ login?: unknown }>;
       last_logged_in_user?: { login?: unknown };
     };
-    const user = config.last_logged_in_user?.login ?? config.logged_in_users?.[0]?.login;
-    if (typeof user === "string" && user) {
+    const user = [
+      config.lastLoggedInUser?.login,
+      ...(config.loggedInUsers ?? []).map((entry) => entry?.login),
+      config.last_logged_in_user?.login,
+      ...(config.logged_in_users ?? []).map((entry) => entry?.login),
+    ].find((login): login is string => typeof login === "string" && login.length > 0);
+    if (user) {
       return { loggedIn: true, authMethod: "github", account: user };
     }
     return { loggedIn: false, authMethod: null, account: null };
