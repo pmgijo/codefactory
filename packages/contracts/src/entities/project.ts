@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort, Timestamp } from "../common";
 import { ProjectExecution } from "../execution";
 import { AutonomyMode, DEFAULT_VISION_PATH, FactoryLimits } from "../factory";
+import { JiraLink } from "../jira";
 import { ProjectTiers } from "../model-tiers";
 
 /**
@@ -80,6 +81,12 @@ const projectBase = {
    * tier is set, and nothing changes. Optional, so events written before it existed still parse.
    */
   tiers: ProjectTiers.optional(),
+  /**
+   * The Jira space the project takes its tasks from (`docs/jira-issue-source.md`): its site, project
+   * key and optional JQL. Absent: none, and the project's issues are GitHub's. Optional, so events
+   * written before it existed still parse.
+   */
+  jira: JiraLink.optional(),
   /**
    * Where the project's new agent sessions run (`docs/remote-runners.md` §5): `local` worktrees
    * (the default) or, experimentally, a Docker container per session. Only GitHub projects can
