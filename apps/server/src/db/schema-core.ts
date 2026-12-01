@@ -11,6 +11,7 @@ import type {
   JsonValue,
   McpServerState,
   ProjectRemoteWarning,
+  ProjectTiers,
   QueueSender,
   SessionChecks,
   SessionResult,
@@ -78,6 +79,13 @@ export const projects = sqliteTable(
     executionBackend: text("execution_backend", { enum: ["local", "docker"] })
       .notNull()
       .default("local"),
+    /**
+     * Whether CodeFactory reviews sessions' pull requests by itself (`Project.sessionReview`);
+     * null: the mode's default.
+     */
+    sessionReview: integer("session_review", { mode: "boolean" }),
+    /** A model per step for Assisted and Manual (`Project.tiers`); null: no tier is set. */
+    tiers: json<ProjectTiers>("tiers"),
     pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
     /** Manual list position (§13); the migration backfills it from the alphabetical order. */
     sortOrder: integer("sort_order").notNull().default(0),
@@ -222,6 +230,8 @@ export const inboxItems = sqliteTable(
     automationRunId: text("automation_run_id"),
     /** How many times it happened (`InboxItem.attempts`): a failed run counts each retry. */
     attempts: integer("attempts").notNull().default(1),
+    /** The gates a "fails on the default branch" item names, and the head (`InboxItem.redGates`). */
+    redGates: json<{ commands: string[]; head: string | null }>("red_gates"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
     resolvedAt: text("resolved_at"),

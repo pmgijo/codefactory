@@ -38,6 +38,10 @@ const FactoryItemPage = lazyRouteComponent(
   () => import("@/routes/factory-item"),
   "FactoryItemPage",
 );
+const FactoryInterviewPage = lazyRouteComponent(
+  () => import("@/routes/factory-interview"),
+  "FactoryInterviewPage",
+);
 const FactoryViewPage = lazyRouteComponent(
   () => import("@/routes/factory-view"),
   "FactoryViewPage",
@@ -48,6 +52,10 @@ const ContextImportPage = lazyRouteComponent(
   "ContextImportPage",
 );
 const ContextAddPage = lazyRouteComponent(() => import("@/routes/context-add"), "ContextAddPage");
+const GroundTruthPage = lazyRouteComponent(
+  () => import("@/routes/ground-truth"),
+  "GroundTruthPage",
+);
 const ContextImportNewPage = lazyRouteComponent(
   () => import("@/routes/context-import-new"),
   "ContextImportNewPage",
@@ -261,6 +269,16 @@ const factoryItemRoute = createRoute({
   }),
 });
 
+/** A feature's interview: its questions, answered here or on the issue (§10.1 Clarify). */
+const factoryInterviewRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/factory/$itemId/interview",
+  component: withPage(FactoryInterviewPage, function FactoryInterview() {
+    const { projectId, itemId } = factoryInterviewRoute.useParams();
+    return <FactoryInterviewPage key={itemId} projectId={projectId} itemId={itemId} />;
+  }),
+});
+
 /**
  * The Factory view: full screen, outside the app shell (no sidebar or side panels), so it can be
  * kept open on a second screen. Its static `view` segment ranks above `factory/$itemId`.
@@ -303,6 +321,16 @@ const contextRoute = createRoute({
         draftSlug={draft ?? null}
       />
     );
+  }),
+});
+
+/** A project's ground truth: the scan's facts, proposed gates and the survey's drafts (§12.8). */
+const groundTruthRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/ground-truth",
+  component: withPage(GroundTruthPage, function GroundTruth() {
+    const { projectId } = groundTruthRoute.useParams();
+    return <GroundTruthPage key={projectId} projectId={projectId} />;
   }),
 });
 
@@ -395,9 +423,11 @@ const routeTree = rootRoute.addChildren([
     newAutomationRoute,
     automationRoute,
     factoryItemRoute,
+    factoryInterviewRoute,
     visionRoute,
     contextRoute,
     contextAddRoute,
+    groundTruthRoute,
     contextImportNewRoute,
     contextImportRoute,
     createRoute({

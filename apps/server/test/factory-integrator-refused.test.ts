@@ -112,6 +112,12 @@ describe("an integrator refused while its PR is in verification (#551)", () => {
     // The refused start's request didn't count: the fresh one's is still the first.
     expect(item(id).nudges.rebase_1).toBeDefined();
     expect(item(id).nudges.rebase_2).toBeUndefined();
+    // The fresh integrator resolves the conflicts and its turn ends: the review held for it
+    // starts on the head it leaves, so the item no longer waits for a reviewer.
+    env.gh.rebase(pr, "integrated1", "success");
+    await env.setStatus(fresh, "idle");
+    await tick();
+    await tick();
     // The refused one was let go as an earlier session: cleanup archived it.
     await env.factory.archiver.idle();
     expect(env.archived).toContain(first);

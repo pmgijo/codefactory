@@ -252,6 +252,22 @@ export const SessionUsage = z.object({
   turns: z.array(TurnUsage),
   /** The cost of each finished subagent that reported tokens per model, for its card. */
   subagents: z.array(SubagentCost).default([]),
+  /**
+   * What the reviews of this session cost (§9 Reviewing a session): sessions of their own, so
+   * never part of `totals`. Absent when it was never reviewed.
+   */
+  reviews: z
+    .object({
+      sessions: z.int().positive(),
+      totals: UsageTotals,
+      /**
+       * How many of those reviews were stopped (cancelled, or ended by a stop) rather than
+       * finished, so a figure of nothing spent can say it was cancelled. Absent from older
+       * servers: read as 0.
+       */
+      stopped: z.int().nonnegative().optional(),
+    })
+    .optional(),
 });
 export type SessionUsage = z.infer<typeof SessionUsage>;
 

@@ -100,11 +100,31 @@ export interface FactoryEnv {
   rateLimits: RateLimitReading[];
   /** The utility model's answer to the "Identify type" call (null: no model). */
   model: (system: string, prompt: string) => Promise<string | null>;
+  /** The slugs of the project's context library, for an interview's sources (none by default). */
+  contextSlugs: string[];
   /**
    * Shift of the factory clock (`now`) against the process clock (day rollover, CI grace).
    * Sessions, items and events are stamped by the process clock, which isn't shifted.
    */
   clock: { offsetMs: number };
+  /** Sessions whose checks are running now, as the checks loop would report (none by default). */
+  checking: Set<string>;
+  /**
+   * What the runner answers to a command a test scripts by name (the default-branch guard's
+   * `workspace.guard` and `check.run`). Unscripted commands other than provider detection throw.
+   */
+  runnerAnswers: Record<string, (command: { name: string }) => unknown>;
+  /**
+   * The runner is one from before `workspace.reset` could be asked to lose no commit: its
+   * welcome doesn't say it can (`RunnerCapabilities.resetKeepsCommits` is absent), and its
+   * answers say nothing of how the worktree stood (no `relation`). Off by default.
+   */
+  oldRunner?: boolean;
+  /**
+   * A current runner (its welcome says its reset drops no commit) whose `workspace.reset`
+   * answers are passed on as the test wrote them, with no `relation` filled in. Off by default.
+   */
+  bareResetAnswers?: boolean;
   now: () => Date;
   /** Set a session's status a few ms later (so `updatedAt` moves past earlier nudges). */
   setStatus: (sessionId: string, status: Session["status"]) => Promise<void>;
@@ -211,7 +231,10 @@ export function createFactoryEnv(
     detections: 0,
     rateLimits: [],
     model: async () => null,
+    contextSlugs: [],
     clock: { offsetMs: 0 },
+    checking: new Set<string>(),
+    runnerAnswers: {},
   } as unknown as FactoryEnv;
 
   const sessions = {
@@ -302,8 +325,43 @@ export function createFactoryEnv(
         (id) => ({ id, displayName: id, models: env.models[id] ?? [] }) as ProviderInfo,
       ),
     isConnected: () => true,
+    // What its welcome said: a current runner's reset drops no commit; an old one's doesn't say.
+    capabilities: () => ({
+      pty: true,
+      browser: true,
+      git: true,
+      mcpProxy: true,
+      ...(env.oldRunner ? {} : { resetKeepsCommits: true }),
+    }),
     // Provider detection: installed and signed in unless a test says otherwise.
     request: async (command: { name: string }) => {
+      const scripted = env.runnerAnswers[command.name];
+      if (scripted) {
+        const answer = await scripted(command);
+        // The scripted runner is a current one: asked to lose no commit, it says how the
+        // worktree stood. A test's answer that doesn't say reads as a worktree with no commits
+        // of its own (behind the commit, or at it). `env.oldRunner` and `env.bareResetAnswers`
+        // leave the answer as it is.
+        const asked = "keepCommitsAs" in command && command.name === "workspace.reset";
+        const bare = env.oldRunner || env.bareResetAnswers;
+        if (!asked || bare || !answer || typeof answer !== "object") return answer;
+        const said = answer as { relation?: string; changed?: boolean };
+        return said.relation ? answer : { ...said, relation: said.changed ? "behind" : "same" };
+      }
+      // Resetting a work's worktree succeeds unless a test scripts a refusal or a failure.
+      if (command.name === "workspace.reset") {
+        const reset = command as unknown as { ref: string; sessionId: string };
+        return {
+          head: reset.ref,
+          changed: true,
+          ...(env.oldRunner ? {} : { relation: "behind" }),
+          checkpoint: {
+            index: 0,
+            ref: `refs/codefactory/checkpoints/${reset.sessionId}/0`,
+            commit: "cp0",
+          },
+        };
+      }
       if (command.name !== "provider.detect") throw new Error(`unexpected ${command.name}`);
       env.detections += 1;
       return {
@@ -345,6 +403,7 @@ export function createFactoryEnv(
       exec,
       github: gh,
       complete: (_job, system, prompt) => env.model(system, prompt),
+      contextSlugs: () => env.contextSlugs,
       archiveSession: async (sessionId) => {
         env.archived.push(sessionId);
         const at = new Date().toISOString();
@@ -357,7 +416,17 @@ export function createFactoryEnv(
           worktreeRemovedAt: s.worktreePath ? at : null,
         }));
       },
-      options: { autoTick: false, now: () => env.now(), ciGraceMs: 60_000, settleMs: 0 },
+      checkRuns: { isRunning: (sessionId) => env.checking.has(sessionId) },
+      options: {
+        autoTick: false,
+        now: () => env.now(),
+        ciGraceMs: 60_000,
+        settleMs: 0,
+        // The guard's wait for a CI check moves the factory clock instead of waiting.
+        guardSleep: async (ms) => {
+          env.clock.offsetMs += ms;
+        },
+      },
     });
   env.factory = build();
   env.restart = () => {

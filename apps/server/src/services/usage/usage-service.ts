@@ -162,6 +162,38 @@ export class UsageService {
       })),
       // Display only: what each subagent cost, for its card (§7.3); never part of the totals.
       subagents: session ? subagentCosts(this.opts.db, sessionId, session, prices) : [],
+      ...this.reviewsOf(sessionId),
+    };
+  }
+
+  /**
+   * What the reviews of a session cost (§9 Reviewing a session): the ledger rows of the
+   * sessions that review it, as a figure of their own. Nothing when it was never reviewed.
+   */
+  private reviewsOf(sessionId: string): Pick<SessionUsage, "reviews"> {
+    const reviewers = this.opts.db
+      .select({ id: sessions.id, forkedFrom: sessions.forkedFrom, status: sessions.status })
+      .from(sessions)
+      .where(eq(sessions.workKey, `review:${sessionId}`))
+      .all()
+      .filter((s) => s.forkedFrom?.kind === "review" && s.forkedFrom.sessionId === sessionId);
+    const stopped = reviewers.filter((s) => s.status === "stopped").length;
+    const ids = reviewers.map((s) => s.id);
+    if (reviewers.length === 0) return {};
+    const raw = this.opts.db
+      .select()
+      .from(usageLedger)
+      .where(inArray(usageLedger.sessionId, ids))
+      .all();
+    const rows = priceRows(raw.map(toLedgerRow), this.settings().prices, this.timezone());
+    // `totals.sessions` counts the sessions that have rows: a review that hasn't used anything
+    // (cancelled before its first turn) has none, but it is still one of the reviews.
+    return {
+      reviews: {
+        sessions: reviewers.length,
+        totals: { ...totalsOf(rows), sessions: reviewers.length },
+        ...(stopped > 0 ? { stopped } : {}),
+      },
     };
   }
 

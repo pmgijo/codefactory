@@ -6,15 +6,18 @@ import type {
   GithubIssue,
 } from "@codefactory/contracts";
 import { ServiceError } from "../../src/services/errors";
+import type { PatchedFile } from "../../src/services/factory/diff-key";
 import type {
   Commenter,
   CommitChecks,
   FactoryGithub,
   FactoryPr,
   IssueAuthor,
+  IssueComment,
   MainSince,
   PrEvidence,
 } from "../../src/services/factory/github-port";
+import type { PatchSet } from "../../src/services/factory/github-port-prs";
 
 /** Main's head before anything merged. */
 const MAIN_START = "main0000000";
@@ -48,6 +51,8 @@ export class FakeFactoryGithub implements FactoryGithub {
     body: string;
     author?: string;
     association?: GithubAuthorAssociation;
+    /** When it was last edited, as GitHub reports it; absent when a test doesn't say. */
+    updatedAt?: string;
   }> = [];
   merges: Array<{ number: number; sha: string | null; title: string }> = [];
   reverts: Array<{ sha: string; prNumber: number }> = [];
@@ -60,7 +65,11 @@ export class FakeFactoryGithub implements FactoryGithub {
    * merge sha. `revertMerge` adds its own (see `revertsExact`); an agent's revert isn't one.
    */
   exactReverts = new Map<string, string>();
-  main = { sha: MAIN_START, checks: "success" as ChecksState, failed: [] as string[] };
+  main: { sha: string; checks: ChecksState; failed: string[]; passed?: string[] } = {
+    sha: MAIN_START,
+    checks: "success",
+    failed: [],
+  };
   /**
    * Commits on main after `MAIN_START`, oldest first, with the files each changed: merges and
    * `pushMain`. Setting `main.sha` by hand leaves the history unknown (`mainSince` can't list
@@ -97,6 +106,14 @@ export class FakeFactoryGithub implements FactoryGithub {
   viewer: string | null = "codefactory";
   /** `update-branch` calls, in order. */
   updates: Array<{ number: number; expectedHeadSha: string }> = [];
+  /**
+   * What `compareLines` answers for a part, by `<base>...<head>`; absent: one 10-line file. The
+   * calls, in order, in `partCompares`.
+   */
+  partLines = new Map<string, Array<{ path: string; lines: number }>>();
+  partCompares: string[] = [];
+  /** PRs marked ready for review through `markReady`. */
+  readied: number[] = [];
   /** PRs closed through `closePr`, with their comment. */
   closed: Array<{ number: number; comment: string }> = [];
   /** `closePr` calls, refused ones included. */
@@ -225,6 +242,29 @@ export class FakeFactoryGithub implements FactoryGithub {
     if (issue) issue.labels = issue.labels.filter((l) => !labels.includes(l));
   }
 
+  /** `issueComments` calls, in order, with what they asked for. */
+  issueCommentReads: Array<{ number: number; afterId: number | null; since: string | null }> = [];
+
+  async issueComments(
+    _projectId: string,
+    number: number,
+    { afterId, since }: { afterId: number | null; since: string | null },
+  ): Promise<IssueComment[]> {
+    this.issueCommentReads.push({ number, afterId, since });
+    if (!this.commentsReadable) throw new Error("GitHub is having a moment (502)");
+    // A comment's id is its place in the list, from 1.
+    return this.comments
+      .map((c, i) => ({ c, id: i + 1 }))
+      .filter(({ c, id }) => c.number === number && (afterId === null || id > afterId))
+      .map(({ c, id }) => ({
+        id,
+        body: c.body,
+        login: c.author ?? this.viewer,
+        association: c.association ?? "none",
+        updatedAt: c.updatedAt ?? null,
+      }));
+  }
+
   async comment(_projectId: string, number: number, body: string): Promise<void> {
     this.comments.push({ number, body });
   }
@@ -251,12 +291,14 @@ export class FakeFactoryGithub implements FactoryGithub {
     testOutput?: boolean;
     /** Default: a description with a `## Test results` section. */
     body?: string;
+    /** Opened as a draft. */
+    draft?: boolean;
   }): FakePr {
     const number = this.next++;
     const ref: GitHubPrRef = {
       number,
       url: `https://github.com/acme/app/pull/${number}`,
-      state: "open",
+      state: opts.draft ? "draft" : "open",
       title: opts.title,
     };
     const pr: FakePr = {
@@ -365,6 +407,22 @@ export class FakeFactoryGithub implements FactoryGithub {
     pr.ref = { ...pr.ref, state: "closed" };
   }
 
+  async compareLines(_projectId: string, base: string, head: string) {
+    const key = `${base}...${head}`;
+    this.partCompares.push(key);
+    return {
+      files: this.partLines.get(key) ?? [{ path: "src/part.ts", lines: 10 }],
+      fromDefault: [],
+    };
+  }
+
+  async markReady(_projectId: string, number: number): Promise<void> {
+    const pr = this.prs.get(number);
+    if (!pr) throw new Error(`no PR ${number}`);
+    this.readied.push(number);
+    if (pr.ref.state === "draft") pr.ref = { ...pr.ref, state: "open" };
+  }
+
   async actionsAvailable(): Promise<boolean | null> {
     return this.actions;
   }
@@ -397,6 +455,30 @@ export class FakeFactoryGithub implements FactoryGithub {
       mergeState: waits > 0 ? "unknown" : mergeState,
       mergeable: waits > 0 ? "unknown" : pr.mergeable,
     };
+  }
+
+  /**
+   * The patches of a PR's files, by PR number, as a test scripts them. A PR without any reports
+   * each of its files as modified with nothing added, so the diff rules find nothing.
+   */
+  patches = new Map<number, PatchedFile[]>();
+  /** What a merge commit changed, by its sha (for reverts); none scripted: unknown. */
+  mergeChanges = new Map<string, PatchedFile[]>();
+  /** `prPatches` reads, by head sha, in order. */
+  patchReads: string[] = [];
+
+  async prPatches(_projectId: string, number: number, headSha: string): Promise<PatchSet | null> {
+    const pr = this.prs.get(number);
+    if (!pr) return null;
+    this.patchReads.push(headSha);
+    const files =
+      this.patches.get(number) ?? pr.files.map((path) => ({ path, status: "modified", patch: "" }));
+    return { files: files.map((f) => ({ ...f })), complete: true };
+  }
+
+  async mergePatches(_projectId: string, mergeSha: string): Promise<PatchSet | null> {
+    const files = this.mergeChanges.get(mergeSha);
+    return files ? { files: files.map((f) => ({ ...f })), complete: true } : null;
   }
 
   async evidence(_projectId: string, prNumber: number): Promise<PrEvidence> {

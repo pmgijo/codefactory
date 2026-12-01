@@ -6,7 +6,10 @@ import {
   type FactoryStatus,
   type FactoryWorkItem,
   type GitHubPrRef,
+  interviewCounts,
+  interviewHeld,
   isFactoryMode,
+  isMechanical,
   LESSONS_IN_BRIEF,
   type Project,
   pipelineStep,
@@ -49,7 +52,9 @@ export function workItem(
     sessionId: i.builderSessionId,
     reviewerSessionId: i.reviewerSessionId,
     activeSessionId:
-      step === "review" && i.reviewerSessionId ? i.reviewerSessionId : i.builderSessionId,
+      (step === "review" || step === "accept") && i.reviewerSessionId
+        ? i.reviewerSessionId
+        : i.builderSessionId,
     stage: i.stage,
     step,
     type: i.type,
@@ -57,6 +62,9 @@ export function workItem(
     author: i.author,
     source: i.source,
     specApproval: i.specApproval?.state ?? null,
+    interview: i.interview ? { ...interviewCounts(i.interview), held: interviewHeld(i) } : null,
+    mechanical: isMechanical(i),
+    plan: i.plan,
     attempts: i.attempts,
     reason: i.reason,
     note: i.note,

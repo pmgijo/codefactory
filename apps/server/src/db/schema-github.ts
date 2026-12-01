@@ -1,4 +1,4 @@
-import type { GithubChecksSummary, GithubReview } from "@codefactory/contracts";
+import type { GithubChecksSummary, GithubReview, PrGateRecord } from "@codefactory/contracts";
 import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
@@ -70,6 +70,23 @@ export const githubPrs = sqliteTable(
     index("github_prs_session").on(t.sessionId),
     index("github_prs_head").on(t.projectId, t.headBranch),
   ],
+);
+
+/**
+ * The gates of a session's pull request (§9): one row per pull request, written in the same
+ * transaction as its `pr_gates.updated` event, so it can be rebuilt from the log. Keyed like
+ * `github_prs`, by project (which stands for its repository) and number.
+ */
+export const prGates = sqliteTable(
+  "pr_gates",
+  {
+    projectId: text("project_id").notNull(),
+    number: integer("number").notNull(),
+    record: json<PrGateRecord>("record").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.number] })],
 );
 
 /** Per-project sync cursors and conditional-request ETags (not event-sourced). */

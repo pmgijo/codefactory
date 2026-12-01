@@ -30,6 +30,11 @@ export interface CreatePullRequestInput {
   issue?: number;
   /** Commit uncommitted changes with this message before pushing. */
   commitMessage?: string;
+  /**
+   * Sections CodeFactory adds to the description after the agent's text (a factory item's
+   * Assumptions, its mechanical mark), written by the server so they don't depend on the agent.
+   */
+  sections?: string[];
 }
 
 export interface CreatePullRequestResult {
@@ -53,9 +58,17 @@ export interface PullRequestDeps extends RunnerDeps {
 
 const SESSION_MARKER = "<!-- codefactory:session=";
 
-/** The PR body: the agent's text, `Fixes #N`, and a footer naming the CodeFactory session. */
-export function pullRequestBody(text: string, issue: number | null, session: Session): string {
-  const parts = [text.trim()];
+/**
+ * The PR body: the agent's text, the server's own `sections` (a factory item's Assumptions),
+ * `Fixes #N`, and a footer naming the CodeFactory session.
+ */
+export function pullRequestBody(
+  text: string,
+  issue: number | null,
+  session: Session,
+  sections: readonly string[] = [],
+): string {
+  const parts = [text.trim(), ...sections.map((x) => x.trim())];
   if (
     issue &&
     !new RegExp(`\\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\\s+#${issue}\\b`, "i").test(text)
@@ -164,7 +177,9 @@ export async function createPullRequest(
         repo: repo.repo,
         pull_number: existing.number,
         title: input.title,
-        ...(input.body !== undefined ? { body: pullRequestBody(input.body, issue, session) } : {}),
+        ...(input.body !== undefined
+          ? { body: pullRequestBody(input.body, issue, session, input.sections) }
+          : {}),
       }),
     );
   } else {
@@ -173,7 +188,7 @@ export async function createPullRequest(
         owner: repo.owner,
         repo: repo.repo,
         title: input.title,
-        body: pullRequestBody(input.body ?? "", issue, session),
+        body: pullRequestBody(input.body ?? "", issue, session, input.sections),
         head: branch,
         base,
         draft: input.draft ?? false,

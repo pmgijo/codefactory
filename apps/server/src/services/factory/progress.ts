@@ -1,16 +1,21 @@
 import {
   type FactoryItem,
   type FactoryLoop,
+  interviewHeld,
   isActiveSession,
   type Project,
+  planHeld,
   specHeld,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { type FactoryContext, factoryNotice, pauseLoop, raiseInbox } from "./context";
+import { stopAtCap } from "./guard-state";
 import { stoppedSinceNudge } from "./idle";
+import { advanceInterview } from "./interview-flow";
 import { awaitingStart, awaitingStartNote } from "./late-start";
 import { MERGED_AFTER } from "./merge";
 import { failItem } from "./outcomes";
+import { advancePlan } from "./parts";
 import { ANALYZE_NUDGE, BUILDER_NUDGE, REPRODUCE_NUDGE } from "./prompts";
 import { providerFailure, providerWide } from "./provider-failure";
 import { baseBranchOf } from "./rebase";
@@ -28,6 +33,8 @@ import { advanceSpec } from "./spec-approval";
 import { builderOpenPr, holdEarlyPr } from "./spec-early-pr";
 import { REVERTED_AT, revertedAt } from "./stats";
 import { endStopped, stoppedOnPurpose } from "./stops";
+import { advanceImplement } from "./tier-apply";
+import { cappedReason, gateHold } from "./turn-gates";
 import { awaitTurnRaceResume, BUILDER_FAILED_REASON } from "./turn-race";
 
 /**
@@ -58,9 +65,21 @@ export async function advanceBuilding(
   };
   // Its builder stopped on purpose, with a reason: that call, never a failure (`stops.ts`).
   if (stoppedOnPurpose(ctx, item)) return endStopped(ctx, loop, item);
+  // Questions waiting for answers, or the step after them on its way to the builder
+  // (`interview-flow.ts`).
+  const asked = await advanceInterview(ctx, project, loop, item, s);
+  if (asked) return asked;
+  item = ctx.store.item(item.id) ?? item;
+  // A planned feature's plan, or a part on its way to the builder (`parts.ts`).
+  const planned = await advancePlan(ctx, project, loop, item, s);
+  if (planned) return planned;
+  item = ctx.store.item(item.id) ?? item;
   // A spec waiting for a person, or their decision on its way to the builder (`spec-approval.ts`).
   const held = await advanceSpec(ctx, project, loop, item, s);
   if (held) return held;
+  // A feature's implementation that starts on a turn of its own, on its tier (`tier-apply.ts`).
+  const implementing = s ? await advanceImplement(ctx, project, loop, item, s) : null;
+  if (implementing) return implementing;
   // The agent writing a revert couldn't start or carry on: it starts again (`revert-start.ts`).
   if (!s && revert) return revertStartFailed(ctx, project, loop, item, "its session is gone");
   if (!s) return failItem(ctx, loop, item, "The builder session is gone", infra);
@@ -78,7 +97,8 @@ export async function advanceBuilding(
   if (fixAt && Date.parse(s.updatedAt) <= Date.parse(fixAt) && s.status === "idle") return loop;
   const pr = builderOpenPr(ctx, project.id, s);
   // Opened while the spec is being revised: it waits for the approval (`spec-early-pr.ts`).
-  if (pr && specHeld(item)) item = await holdEarlyPr(ctx, item, pr);
+  if (pr && (specHeld(item) || interviewHeld(item) || planHeld(item)))
+    item = await holdEarlyPr(ctx, item, pr);
   else if (pr) {
     const at = ctx.now().toISOString();
     ctx.store.updateItem(item.id, (i) => ({
@@ -103,6 +123,27 @@ export async function advanceBuilding(
       return failItem(ctx, loop, item, BUILDER_FAILED_REASON, infra);
     }
     return fail("The builder session stopped without a pull request");
+  }
+  // Its turn gates (`turn-gates.ts`): while they run, or their failures are on the way to the
+  // builder, the step waits and sends nothing (a message of the factory's would start the round
+  // count again, and the cap would never hold). At the cap the item stops for Retry.
+  const hold = gateHold(ctx, s);
+  if (hold === "capped") {
+    // A rebuild or a revert that stops here is reported its own way.
+    if (original || revert) return fail(cappedReason(s));
+    return stopAtCap(ctx, project, loop, item, s);
+  }
+  // The default branch is being read for it (`gate-guard.ts`): as a check run in flight.
+  if (hold === null && s.checks?.untilPass && ctx.guard?.isReading(project.id)) return loop;
+  // A round that never came (a run the runner couldn't finish) doesn't hold the item for good:
+  // past the grace period the step carries on as usual.
+  const idleMs = ctx.now().getTime() - Date.parse(s.updatedAt);
+  if (hold === "checking" || (hold === "fixing" && idleMs < loop.tuning.idleGraceMin * 60_000)) {
+    const note = hold === "fixing" ? "Gates failed: the builder is fixing them" : "Gates running";
+    if (item.note !== note) {
+      ctx.store.updateItem(item.id, (i) => ({ ...i, note }), { touch: false });
+    }
+    return loop;
   }
   // Its first step isn't reported yet, or a person asked for changes to the spec. A revert has
   // none: the agent writing it only reverts the merge.

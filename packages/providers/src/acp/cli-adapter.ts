@@ -100,6 +100,9 @@ const BASE_CAPABILITIES: ProviderCapabilities = {
   skills: false,
   liveAutonomy: true,
   readOnly: true,
+  // `session/set_config_option` (or `session/set_model`) changes the model of the open session
+  // before its next turn, keeping the conversation.
+  liveModel: true,
 };
 
 function defaultModel(config: AcpCliConfig): ModelInfo {

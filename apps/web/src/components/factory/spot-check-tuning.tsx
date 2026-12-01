@@ -5,7 +5,7 @@ import { NumberField } from "@/components/common/number-field";
 
 /** What the share does, for the field's help. */
 const SPOT_CHECK_HELP =
-  "A share of the pull requests the factory merges by itself is set aside for a quick look by a person, picked the same way every time for the same work. Merges of work let in from an untrusted author or allowed past the size limit are always included. One Inbox item says how many wait; record Looks good or Found a problem on the factory panel's Spot-checks list. Nothing waits on a spot-check.";
+  "A share of the pull requests the factory merges by itself is set aside for a quick look by a person, picked the same way every time for the same work. Merges of work let in from an untrusted author or allowed past the size limit are always included. Merges with an allowed finding are always set aside. One Inbox item says how many wait; record Looks good or Found a problem on the factory panel's Spot-checks list. Nothing waits on a spot-check.";
 
 /**
  * "Spot-check share of automatic merges" (`FactoryTuning.spotCheckPercent`): a percentage, or
@@ -27,7 +27,7 @@ export function SpotCheckField({
       label="Spot-check share of automatic merges (%)"
       htmlFor={id}
       hint={SPOT_CHECK_HELP}
-      help={`Empty: the default, ${SPOT_CHECK_DARK_FACTORY_DEFAULT}% in a dark factory and off otherwise. 0 turns spot-checks off.`}
+      help={`Empty: the default, ${SPOT_CHECK_DARK_FACTORY_DEFAULT}% in a dark factory and off otherwise. 0 turns spot-checks off, except for merges with an allowed finding.`}
     >
       <NumberField
         id={id}

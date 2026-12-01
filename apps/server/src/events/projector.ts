@@ -16,7 +16,9 @@ import {
   githubRepoChanged,
   resetGithubProjection,
 } from "../services/github/projection";
+import { applyGroundTruthProjection } from "../services/ground-truth/store";
 import { applyOrchestrationProjection } from "../services/orchestration/projection";
+import { applyPrGatesProjection } from "../services/pr-gates/store";
 import { indexUnfinishedItems } from "../services/search/index-writer";
 import { applyUsageReport } from "../services/usage/ledger";
 import { applyMutations, DbProjectionReader, derivedEvents, type Tx } from "./projection-db";
@@ -135,6 +137,12 @@ export function applyProjection(tx: Tx, e: EventEnvelope): NewEvent[] {
       return [];
     case "context.import.updated":
       applyContextImportProjection(tx, e);
+      return [];
+    case "pr_gates.updated":
+      applyPrGatesProjection(tx, e);
+      return [];
+    case "ground_truth.updated":
+      applyGroundTruthProjection(tx, e);
       return [];
     case "runner.registered":
     case "runner.deleted":

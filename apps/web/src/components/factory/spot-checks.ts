@@ -31,6 +31,14 @@ export const SPOT_CHECK_REASON: Record<SpotCheckReason, { label: string; title: 
     label: "Large change",
     title: "It was allowed past the size limit: always checked",
   },
+  allowance: {
+    label: "Allowed finding",
+    title: "A person allowed a diff-rule finding on it and it merged automatically: always checked",
+  },
+  assumption: {
+    label: "Built on an assumption",
+    title: "An interview question nobody answered was assumed for it: always checked",
+  },
 };
 
 /** What a person found. */
@@ -42,7 +50,7 @@ export const SPOT_CHECK_STATE: Record<SpotCheckState, string> = {
 
 /** "10% of automatic merges, plus untrusted-author work and large changes", or that it is off. */
 export function spotCheckShareText(percent: number): string {
-  if (percent === 0) return "Off: no merge is set aside";
+  if (percent === 0) return "Off: only merges with an allowed finding are set aside";
   return `${percent}% of automatic merges, plus untrusted-author work and large changes`;
 }
 

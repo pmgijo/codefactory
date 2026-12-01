@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import { SectionLabel } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
 import { FollowUps } from "@/components/factory/follow-ups";
+import { ClarifyCard, MechanicalMark } from "@/components/factory/interview-summary";
 import { capText } from "@/components/factory/item-cost";
 import {
   CheckRow,
@@ -23,6 +24,7 @@ import {
   ItemActions,
   SessionLink,
 } from "@/components/factory/item-parts";
+import { ItemGateRail } from "@/components/factory/item-trail";
 import {
   CHECK_LABEL,
   SOURCE_LABEL,
@@ -30,6 +32,7 @@ import {
   stepLabel,
   TYPE_LABEL,
 } from "@/components/factory/meta";
+import { PartStrip } from "@/components/factory/part-strip";
 import { SpecApprovalCard } from "@/components/factory/spec-approval";
 import { SpotCheckSection } from "@/components/factory/spot-check-section";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -161,6 +164,16 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
+        {item.stage !== "ignored" && (
+          <div className="mx-auto w-full max-w-6xl px-6 pt-5">
+            <ItemGateRail
+              item={item}
+              rail={data.rail}
+              projectId={projectId}
+              className="rounded-xl border border-border bg-card px-2 py-2"
+            />
+          </div>
+        )}
         <div className="mx-auto grid w-full max-w-6xl gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-5">
             {(item.reason || item.note) && item.trust !== "untrusted" && (
@@ -185,6 +198,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
               </p>
             </section>
             <InvestigationCard item={item} />
+            <ClarifyCard item={item} projectId={projectId} />
             {item.acceptanceCriteria.length > 0 && (
               <section>
                 <SectionLabel className="mb-2">Acceptance criteria</SectionLabel>
@@ -216,6 +230,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
             )}
             {/* After the spec and its criteria, so you read what you approve before deciding. */}
             <SpecApprovalCard item={item} projectId={projectId} />
+            <PartStrip item={item} projectId={projectId} />
             {item.stage !== "ignored" && (
               <section>
                 <SectionLabel className="mb-2">
@@ -253,6 +268,7 @@ export function FactoryItemPage({ projectId, itemId }: { projectId: string; item
           </div>
           <aside className="space-y-3 rounded-xl border border-border bg-card p-4 self-start">
             <ItemActions item={item} projectId={projectId} />
+            <MechanicalMark item={item} projectId={projectId} />
             <Fact label="Source">
               {SOURCE_LABEL[item.source]}
               {item.area && ` · ${item.area.replace("_", " ")}`}

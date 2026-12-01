@@ -4,6 +4,7 @@ import {
   FactoryScorecardQuery,
   type FactoryScorecardRow,
   SCORECARD_WINDOWS,
+  TierScorecardRow,
 } from "../src";
 import { ts } from "./fixtures";
 
@@ -79,5 +80,62 @@ describe("factory scorecard (#361)", () => {
         reviewers: [{ ...row, builder: { provider: "codex", model: "" } }],
       }).success,
     ).toBe(false);
+  });
+
+  it("round-trips the tier rows' outcomes and the switched turns, absent from older servers (2d-iv)", () => {
+    const tierRow: TierScorecardRow = {
+      tier: null,
+      step: null,
+      turns: 9,
+      escalated: 0,
+      kept: 2,
+      unset: 7,
+      inputTokens: 90_000,
+      cacheReadTokens: 400_000,
+      costUsd: 3.2,
+      estimatedUsd: 3.2,
+      unpricedTurns: 0,
+      finished: 3,
+      merged: 2,
+      firstPass: 1,
+      reviseRounds: 2,
+      costPerMergeUsd: 1.6,
+      failed: 1,
+      reverted: 1,
+      medianMergeMs: 3_600_000,
+    };
+    const switched = {
+      sessionId: "s1",
+      turnId: "u2",
+      step: "gate_fix" as const,
+      ranOn: "small" as const,
+      outcome: "chosen" as const,
+      model: "haiku",
+      contextBefore: 52_000,
+      cacheReadTokens: 0,
+      fullPriceTokens: 53_100,
+      inputCostUsd: 0.0053,
+    };
+    const card: FactoryScorecard = {
+      projectId: "p1",
+      days: 30,
+      since: ts,
+      finished: 3,
+      builders: [],
+      reviewers: [],
+      pairs: [],
+      tiers: [tierRow],
+      steps: [],
+      switched: [switched],
+    };
+    expect(FactoryScorecard.parse(JSON.parse(JSON.stringify(card)))).toEqual(card);
+    // A row from before them parses with the outcomes left out, not made up.
+    const { failed: _f, reverted: _r, medianMergeMs: _m, ...old } = tierRow;
+    expect(TierScorecardRow.parse(old)).toEqual(old);
+    expect(TierScorecardRow.safeParse({ ...tierRow, reverted: -1 }).success).toBe(false);
+    expect(
+      FactoryScorecard.parse({ ...card, tiers: undefined, steps: undefined, switched: undefined })
+        .switched,
+    ).toBeUndefined();
   });
 });

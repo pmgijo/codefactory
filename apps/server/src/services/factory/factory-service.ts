@@ -1,7 +1,10 @@
 import {
   DRAIN_PER_PROJECT,
   DRAIN_UNAVAILABLE,
+  type FactoryAcceptanceDecisionRequest,
+  type FactoryAcceptanceSubmission,
   type FactoryAdmitRequest,
+  type FactoryAllowFindingRequest,
   type FactoryAllowLargeChangeRequest,
   type FactoryAnalysisReport,
   type FactoryDecisionRequest,
@@ -12,12 +15,16 @@ import {
   type FactoryHoldBy,
   type FactoryHoldRequest,
   type FactoryHoldResult,
+  type FactoryInterviewAnswerRequest,
   type FactoryItem,
   type FactoryItemResponse,
   type FactoryLesson,
   type FactoryLoop,
   type FactoryLoopState,
+  type FactoryMechanicalRequest,
+  type FactoryPlanRevisionRequest,
   type FactoryPlanRoundRequest,
+  type FactoryPlanSubmission,
   type FactoryReleaseRequest,
   type FactoryReproductionReport,
   type FactoryRetryMode,
@@ -31,12 +38,15 @@ import {
   type KillSwitchMode,
   type KillSwitchResponse,
   type Project,
+  type ProjectCheck,
+  planInProgress,
   type RawEventEnvelope,
   type ReviewVerdict,
   type ScorecardDays,
   type Session,
   type SetAutonomyModeRequest,
   type SetAutonomyModeResponse,
+  type TurnTier,
   type VisionResponse,
 } from "@codefactory/contracts";
 import type { Db } from "../../db/client";
@@ -47,10 +57,15 @@ import type { Exec } from "../exec";
 import type { InboxService } from "../inbox-service";
 import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
-import type { RunnerPort } from "../runner-port";
+import { type RunnerPort, type RunnerRouter, runnerForSession } from "../runner-port";
+import type { GateBaseline } from "../sessions/gate-runs";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
+import { seenSetups } from "../sessions/setup-gate";
+import { submitAcceptance } from "./accept";
+import { decideAcceptance } from "./accept-decision";
 import { flagAllowList, isAllowListNotice } from "./allow-lists";
+import { allowFinding } from "./allowances";
 import { ProviderAvailability, type ProviderRunnable } from "./availability";
 import { SessionArchiver } from "./cleanup";
 import type { FactoryContext } from "./context";
@@ -60,17 +75,26 @@ import { writeDigest } from "./digest";
 import { advanceDrain, drainInboxId, drainStatus, startDrain } from "./drain";
 import { fileFollowUp } from "./follow-ups";
 import { dismissFollowUp } from "./follow-ups-held";
+import { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
+import { builderBaseline, recheckGateRed } from "./guard-state";
 import { holdIssue, releaseIssue } from "./hold";
+import { assertInterviewAllowsPr } from "./interview";
+import { answerInterview } from "./interview-flow";
 import { itemCosts } from "./item-cost";
 import { allowLargeChange } from "./large-change";
 import { forgetLesson, keepLessons } from "./lessons";
 import { runTick } from "./loop";
 import { MainCiReads } from "./main-ci";
+import { prSectionsFor, setMechanical } from "./mechanical";
 import { PrFiles } from "./overlap";
 import { reportReproduction, submitAnalysis } from "./pipeline";
+import { submitPlan } from "./plan";
+import { requestPlanRevision } from "./plan-revision";
 import { localDay } from "./policy";
+import { PrGateRuns } from "./pr-gate-runs";
 import { assertNoMergedPr } from "./pr-gone";
+import { itemRail } from "./pr-status";
 import { ProviderBackoffStore } from "./provider-backoffs";
 import { revertsOnResume } from "./revert";
 import { buildScorecard } from "./scorecard";
@@ -89,6 +113,8 @@ import { decideSpotCheck, fileSpotCheckIssue } from "./spot-checks";
 import { buildStatus } from "./status";
 import { recordStop } from "./stops";
 import { FactoryStore } from "./store";
+import { escalateAtCap } from "./tier-apply";
+import { assertGatesAllowPr, gatesRunAfterTurn } from "./turn-gates";
 import { answerProviderQuestion, recordDecision, unattendedSession } from "./unattended";
 import { readVision, writeVision } from "./vision";
 
@@ -104,6 +130,8 @@ export interface FactoryOptions {
    * the default branch, before it reads it again (default 2 s; 0 in tests: no waiting).
    */
   settleMs?: number;
+  /** How the default-branch guard waits between reads of a CI check (tests: no waiting). */
+  guardSleep?: (ms: number) => Promise<void>;
   now?: () => Date;
 }
 
@@ -114,6 +142,8 @@ export interface FactoryServiceDeps {
   repo: SessionRepo;
   sessions: SessionService;
   runner: RunnerPort;
+  /** Routes a session to the runner that hosts it; without it every session uses `runner`. */
+  runners?: RunnerRouter;
   usage: FactoryContext["usage"];
   inbox: InboxService;
   notify: (draft: NoticeDraft, wake?: boolean) => void;
@@ -126,6 +156,10 @@ export interface FactoryServiceDeps {
   archiveSession: (sessionId: string) => Promise<unknown>;
   /** The `<context>` block of a brief, from the project's context library (§12.7). */
   contextBlock?: (item: FactoryItem) => string;
+  /** The slugs of a project's context library (`FactoryContext.contextSlugs`). */
+  contextSlugs?: (projectId: string) => string[];
+  /** Whether a session's checks are running now (the checks loop, §9 Gates). */
+  checkRuns?: { isRunning(sessionId: string): boolean };
   options?: FactoryOptions;
   log?: (message: string) => void;
 }
@@ -166,6 +200,7 @@ export class FactoryService {
       archive: deps.archiveSession,
       log: deps.log,
     });
+    const mainCi = new MainCiReads();
     this.ctx = {
       store: this.data,
       github: deps.github,
@@ -191,12 +226,26 @@ export class FactoryService {
       exec: deps.exec,
       complete: deps.complete ?? (async () => null),
       archiveSessions: (ids) => this.archiver.push(ids),
+      checkRuns: deps.checkRuns,
       slots: new SlotBoard(),
       prFiles: new PrFiles(),
       upToDateRequired: new Set(),
-      mainCi: new MainCiReads(),
+      mainCi,
+      runnerOf: (sessionId) => runnerForSession(deps, sessionId),
+      gateRuns: new PrGateRuns(),
+      guard: new GateGuard({
+        runner: deps.runner,
+        // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.
+        mainHead: (projectId) => deps.github.mainHead(projectId).catch(() => null),
+        seenSetups,
+        ciGraceMs: deps.options?.ciGraceMs ?? 10 * 60_000,
+        now: deps.options?.now ?? (() => new Date()),
+        sleep: deps.options?.guardSleep ?? wait,
+        log: deps.log,
+      }),
       settle: () => wait(deps.options?.settleMs ?? 2_000),
       contextBlock: deps.contextBlock,
+      contextSlugs: deps.contextSlugs,
       setKillSwitch: (projectId, on) => this.writeKillSwitch(projectId, on),
       now: deps.options?.now ?? (() => new Date()),
       ciGraceMs: deps.options?.ciGraceMs ?? 10 * 60_000,
@@ -502,11 +551,15 @@ export class FactoryService {
     return item;
   }
 
-  /** An item with what it cost so far (`FactoryItemResponse`; `item-cost.ts`). */
+  /**
+   * An item with what it cost so far (`item-cost.ts`) and what its gate rail needs beyond the
+   * item: the step and the session at work as the status reports them, and whether its pull
+   * request waits for a person to merge it (`FactoryItemResponse`).
+   */
   async itemResponse(projectId: string, item: FactoryItem): Promise<FactoryItemResponse> {
-    const limits = this.deps.projects.get(projectId).factoryLimits;
-    const costs = await itemCosts(this.ctx, projectId, limits, [item]);
-    return { item, cost: costs.get(item.id) ?? null };
+    const project = this.deps.projects.get(projectId);
+    const costs = await itemCosts(this.ctx, projectId, project.factoryLimits, [item]);
+    return { item, cost: costs.get(item.id) ?? null, rail: itemRail(this.ctx, project, item) };
   }
 
   /**
@@ -645,6 +698,22 @@ export class FactoryService {
     );
   }
 
+  /**
+   * A person allows one diff-rule finding of an item's pull request (`allowances.ts`). Reached
+   * only through the UI's route: no agent tool calls it.
+   */
+  allowFinding(
+    projectId: string,
+    itemId: string,
+    req: FactoryAllowFindingRequest,
+  ): Promise<FactoryItem> {
+    return this.serialize(projectId, "allow finding", () => {
+      const item = allowFinding(this.ctx, projectId, itemId, req);
+      this.soon(projectId);
+      return item;
+    });
+  }
+
   /** "File issue": the follow-up issue of a spot-check problem recorded without one. */
   fileSpotCheckIssue(projectId: string, itemId: string): Promise<FactorySpotCheckResponse> {
     return this.serialize(projectId, "spot-check issue", () =>
@@ -678,6 +747,40 @@ export class FactoryService {
     return item;
   }
 
+  /**
+   * A person's answers to a feature's interview, on the form (`interview-flow.ts`); the loop sends
+   * the builder its next step once no blocking question is open.
+   */
+  async answerInterview(
+    projectId: string,
+    itemId: string,
+    req: FactoryInterviewAnswerRequest,
+  ): Promise<FactoryItem> {
+    const item = await answerInterview(this.ctx, projectId, itemId, req);
+    this.soon(projectId);
+    return item;
+  }
+
+  /** Mark a feature mechanical, or take the mark off, before its work starts (`mechanical.ts`). */
+  async setMechanical(
+    projectId: string,
+    itemId: string,
+    req: FactoryMechanicalRequest,
+  ): Promise<FactoryItem> {
+    const login = await this.ctx.github.viewerLogin().catch(() => null);
+    return setMechanical(this.ctx, projectId, itemId, req, login);
+  }
+
+  /**
+   * The sections CodeFactory adds to a factory builder's pull request description (its
+   * assumptions, its mechanical mark); empty for any other session.
+   */
+  pullRequestSections(sessionId: string): string[] {
+    const s = this.deps.repo.find(sessionId)?.session;
+    if (!s || !isFactorySession(s)) return [];
+    return prSectionsFor(this.ctx, s);
+  }
+
   /** Forget one of the project's lessons: it leaves the briefs and is never learned again. */
   forgetLesson(projectId: string, lessonId: string): FactoryLesson {
     this.deps.projects.get(projectId);
@@ -698,6 +801,51 @@ export class FactoryService {
     const res = await submitAnalysis(this.ctx, session, report);
     if (session.projectId) this.soon(session.projectId);
     return res;
+  }
+
+  /** `factory_submit_plan`; the answer is Part 1, or that the plan waits (§10.1 Plan). */
+  async submitPlan(session: Session, plan: FactoryPlanSubmission) {
+    const res = await submitPlan(this.ctx, session, plan);
+    if (session.projectId) this.soon(session.projectId);
+    return res;
+  }
+
+  /** `factory_submit_acceptance`: Accept's verdicts; the next tick acts on them (§10.1 Accept). */
+  submitAcceptance(session: Session, sub: FactoryAcceptanceSubmission) {
+    const res = submitAcceptance(this.ctx, session, sub);
+    if (session.projectId) this.soon(session.projectId);
+    return res;
+  }
+
+  /** A person confirms Accept's unverifiable criteria, or asks for a fix part. */
+  async decideAcceptance(projectId: string, itemId: string, req: FactoryAcceptanceDecisionRequest) {
+    this.deps.projects.get(projectId);
+    const item = decideAcceptance(this.ctx, projectId, itemId, req);
+    this.soon(projectId);
+    return item;
+  }
+
+  /** A person or the Assistant asks for a revised plan of the parts not yet built. */
+  requestPlanRevision(
+    projectId: string,
+    itemId: string,
+    req: FactoryPlanRevisionRequest,
+    by: "user" | "assistant" = "user",
+  ) {
+    this.deps.projects.get(projectId);
+    const item = requestPlanRevision(this.ctx, projectId, itemId, req.note, by);
+    this.soon(projectId);
+    return item;
+  }
+
+  /** Whether a factory builder's pull request opens as a draft: a planned feature's, until Accept. */
+  pullRequestDraft(sessionId: string): boolean {
+    const s = this.deps.repo.find(sessionId)?.session;
+    if (!s?.projectId || !isFactorySession(s)) return false;
+    const item = this.ctx.store
+      .items(s.projectId, ["building", "verifying"])
+      .find((i) => i.builderSessionId === s.id);
+    return item ? planInProgress(item) : false;
   }
 
   /** `factory_plan_round`: the scout's review areas for this round; the next tick starts them. */
@@ -766,13 +914,47 @@ export class FactoryService {
   /**
    * Before `create_pull_request`: throws `409 spec_not_approved` for a factory builder whose spec
    * waits for a person's approval or is being revised at their request (`spec-approval.ts`), and
-   * `409 pr_merged` for the agent of an item whose PR already merged (`pr-gone.ts`).
+   * `409 pr_merged` for the agent of an item whose PR already merged (`pr-gone.ts`), and
+   * `409 gates_failing` for one whose own turn gates failed in its last run (`turn-gates.ts`).
    */
   assertMayOpenPr(sessionId: string): void {
     const s = this.deps.repo.find(sessionId)?.session;
     if (!s || !isFactorySession(s)) return;
     assertSpecAllowsPr(this.ctx, s);
+    assertInterviewAllowsPr(this.ctx, s);
     assertNoMergedPr(this.ctx, s);
+    assertGatesAllowPr(s);
+  }
+
+  /** Whether gates run after a turn of this session (the checks loop asks, `turn-gates.ts`). */
+  gatesRunAfterTurn(session: Session): boolean {
+    return gatesRunAfterTurn(this.ctx, session);
+  }
+
+  /**
+   * The checks loop reached its round cap with the gates still failing: a factory builder gets
+   * one more round on the next tier up when the factory set one (`tier-apply.ts`). Null for
+   * every other session, so it stops at the cap as it always did.
+   */
+  escalateAtCap(session: Session): Promise<TurnTier | null> {
+    return escalateAtCap(this.ctx, session);
+  }
+
+  /**
+   * Where a session's failing gates stand on the default branch (the checks loop asks,
+   * `guard-state.ts`): a builder's, or those of a session a person started. Null where the
+   * guard doesn't reach.
+   */
+  gateBaseline(session: Session, failing: ProjectCheck[]): Promise<GateBaseline | null> {
+    return builderBaseline(this.ctx, session, failing);
+  }
+
+  /**
+   * A session's gate run passed: an open "gate fails on the default branch" item looks at the
+   * branch again, outside the factory modes where nothing else does (`recheckGateRed`).
+   */
+  recheckGateRed(session: Session): Promise<void> {
+    return recheckGateRed(this.ctx, session);
   }
 
   /** Whether a session is the dark factory's scout. */

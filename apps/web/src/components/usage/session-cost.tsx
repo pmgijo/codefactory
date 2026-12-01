@@ -65,6 +65,25 @@ export function SessionCostText({ sessionId }: { sessionId: string }) {
   );
 }
 
+/**
+ * What the session's reviews cost, as a line of Session details under its own cost: the header
+ * drops all its chips when the side panel is open, and this panel is what is left. Nothing when
+ * it was never reviewed.
+ */
+export function ReviewCostText({ sessionId }: { sessionId: string }) {
+  const { data } = useLiveSessionUsage(sessionId);
+  const label = data ? reviewCostLabel(data) : null;
+  if (!label) return null;
+  return (
+    <span
+      data-testid="details-review-cost"
+      title="A review is a session of its own: not part of the cost beside it"
+    >
+      {label}
+    </span>
+  );
+}
+
 /** Cost and tokens chip for the session header, with a breakdown on hover. */
 export function SessionCostChip({
   sessionId,
@@ -76,6 +95,9 @@ export function SessionCostChip({
   const { data } = useLiveSessionUsage(sessionId);
   if (!data || data.totals.turns === 0) return null;
   const t = data.totals;
+  // The header clips its chips from the right when the side panel narrows it, and the review's
+  // own chip goes first: its cost is also here, in the tooltip of the chip that stays.
+  const review = reviewCostLabel(data);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -102,6 +124,73 @@ export function SessionCostChip({
         </div>
         <div className="tabular-nums">
           {t.turns} turns · cache hit rate {percent(t.cacheHitRate)}
+        </div>
+        {review && (
+          <div data-testid="review-cost-tip" className="border-t border-border/60 pt-1">
+            {review}
+            <span className="text-muted-foreground"> · not part of this figure</span>
+          </div>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * "+ review ≈ $0.40" (two reviews: "+ 2 reviews ≈ $0.50"); null when it was never reviewed.
+ * Without a priced turn it says why instead of a bare "+ review": "+ review, cancelled, nothing
+ * spent" (every review was stopped before its first turn), "+ review, nothing spent yet", or
+ * "+ review, not priced" (the provider's usage has no price).
+ */
+export function reviewCostLabel(u: SessionUsage): string | null {
+  const r = u.reviews;
+  if (!r) return null;
+  const what = r.sessions === 1 ? "review" : `${r.sessions} reviews`;
+  const unpriced = r.totals.turns > 0 && r.totals.unpricedTurns === r.totals.turns;
+  if (r.totals.turns === 0) {
+    const cancelled = (r.stopped ?? 0) >= r.sessions;
+    return `+ ${what}, ${cancelled ? "cancelled, nothing spent" : "nothing spent yet"}`;
+  }
+  if (unpriced) return `+ ${what}, ${NOT_PRICED.toLowerCase()}`;
+  // `money` puts its own "≈" before an estimate; an exact figure gets one here, as a rounding.
+  const estimated = r.totals.estimatedCostUsd > 0;
+  return `+ ${what} ${estimated ? "" : "≈ "}${money(r.totals.costUsd, estimated)}`;
+}
+
+/**
+ * The cost of the session's reviews, a line of its own beside its cost chip (§9): a review is a
+ * session of its own, so it is never added into the session's figure. Nothing when it was never
+ * reviewed. The reviews switch themselves off in the project's settings.
+ */
+export function ReviewCostChip({
+  sessionId,
+  className,
+}: {
+  sessionId: string;
+  className?: string;
+}) {
+  const { data } = useLiveSessionUsage(sessionId);
+  const label = data ? reviewCostLabel(data) : null;
+  if (!data?.reviews || !label) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          data-testid="review-cost"
+          className={cn(
+            "inline-flex h-6 items-center gap-1.5 rounded-md border border-dashed border-border/80 px-2 text-2xs whitespace-nowrap text-muted-foreground tabular-nums",
+            className,
+          )}
+        >
+          {label}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="space-y-1 text-2xs">
+        <div className="font-medium">What its reviews cost</div>
+        <div>Reviews are sessions of their own: this isn't part of the cost beside it.</div>
+        <div className="tabular-nums">
+          {tokens(totalTokens(data.reviews.totals))} tokens in {data.reviews.sessions}{" "}
+          {data.reviews.sessions === 1 ? "review" : "reviews"}
         </div>
       </TooltipContent>
     </Tooltip>

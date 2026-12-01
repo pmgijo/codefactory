@@ -1,0 +1,9 @@
+{
+  "name": "web",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

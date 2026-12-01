@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import type {
   AgentEvent,
   RunnerCommandOf,
@@ -77,6 +78,14 @@ export class SessionHost {
   /** Working directories of the hosted sessions, by session id. */
   cwds(): Map<string, string> {
     return new Map([...this.sessions.entries()].map(([id, h]) => [id, h.cwd]));
+  }
+
+  /** The hosted sessions with a turn running in `cwd` now. */
+  runningIn(cwd: string): string[] {
+    const target = resolve(cwd);
+    return [...this.sessions.entries()]
+      .filter(([, h]) => h.state === "running" && resolve(h.cwd) === target)
+      .map(([id]) => id);
   }
 
   /** Number of sessions with a running turn. */

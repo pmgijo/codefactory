@@ -8,7 +8,7 @@ import {
   StartSessionRequest,
   type StartSessionRequestInit,
   type StartSessionResponse,
-  type UserInput,
+  type TurnTier,
 } from "@codefactory/contracts";
 import { errorMessage, ServiceError } from "../errors";
 import type { RunnerPort } from "../runner-port";
@@ -21,11 +21,32 @@ import type {
   ProviderRunnable,
   Unavailable,
 } from "./availability";
-import { type BriefLessons, builderPrompt, NO_LESSONS, reviewerPrompt } from "./prompts";
-import { revertPrompt } from "./prompts-revert";
+import { type BriefLessons, NO_LESSONS } from "./prompts";
+import {
+  brief,
+  builderStart,
+  INTEGRATE_WORK_KEY_PREFIX,
+  integratorStart,
+  LENS_WORK_KEY_PREFIX,
+  lensStart,
+  REVIEW_WORK_KEY_PREFIX,
+  revertStart,
+  reviewerStart,
+  SCOUT_WORK_KEY,
+  scoutStart,
+  type WorkPlace,
+} from "./session-starts";
 import { FACTORY_STARTER, isFactorySession } from "./starter";
 
-export { FACTORY_STARTER, isFactorySession };
+export {
+  FACTORY_STARTER,
+  INTEGRATE_WORK_KEY_PREFIX,
+  isFactorySession,
+  LENS_WORK_KEY_PREFIX,
+  REVIEW_WORK_KEY_PREFIX,
+  SCOUT_WORK_KEY,
+  type WorkPlace,
+};
 
 /** A provider the runner offers, as a choice for new work (`FactorySessions.choices`). */
 export interface ProviderChoice extends ProviderRunnable {
@@ -36,28 +57,8 @@ export interface ProviderChoice extends ProviderRunnable {
   checked: boolean;
 }
 
-/**
- * A brief or follow-up from the factory loop, recorded as the factory's so the transcript shows
- * it as a Markdown card headed "Factory" instead of the user's plain text.
- */
-function brief(text: string): UserInput {
-  return { text, attachments: [], from: "factory" };
-}
-
-/** A start request's provider and model: a model only when one is chosen. */
-function on(agent: AgentChoice): Pick<StartSessionRequestInit, "provider" | "model"> {
-  return { provider: agent.provider, ...(agent.model ? { model: agent.model } : {}) };
-}
-
 /** Statuses of sessions the kill switch stops: working ones, and those between turns. */
 const LIVE_STATUSES = new Set([...ACTIVE_SESSION_STATUSES, "idle", "interrupted"]);
-
-/** Work key of the dark factory's scout (one long-lived session per project). */
-export const SCOUT_WORK_KEY = "factory:scout";
-/** Work key prefix of the scout's area reviewers ("lenses": one long-lived session per area). */
-export const LENS_WORK_KEY_PREFIX = "factory:lens:";
-/** Work key prefix of the independent reviewers of factory pull requests. */
-export const REVIEW_WORK_KEY_PREFIX = "factory:review:";
 
 /** Whether a session is busy with a turn (or about to start one). */
 export function isBusy(s: Session): boolean {
@@ -244,15 +245,7 @@ export class FactorySessions {
    * (`scoutProvider`/`scoutModel`, `agent-choice.ts`; `auto`: the project's or role's default).
    */
   startScout(projectId: string, text: string, agent: AgentChoice): Promise<StartSessionResponse> {
-    return this.start({
-      projectId,
-      ...on(agent),
-      purpose: "Factory scout: review the app against the vision and file the work",
-      workKey: SCOUT_WORK_KEY,
-      scope: { area: "factory-scout" },
-      title: "Factory scout",
-      input: brief(text),
-    });
+    return this.start(scoutStart(projectId, text, agent));
   }
 
   /** Start one of the scout's area reviewers (long-lived, one per review area), as the scout. */
@@ -262,16 +255,7 @@ export class FactorySessions {
     text: string,
     agent: AgentChoice,
   ): Promise<StartSessionResponse> {
-    const name = area.replace("_", " ");
-    return this.start({
-      projectId,
-      ...on(agent),
-      purpose: `Factory area reviewer: review ${name}`,
-      workKey: `${LENS_WORK_KEY_PREFIX}${area}`,
-      scope: { area: `factory-lens-${area}` },
-      title: `Factory area reviewer: ${name}`,
-      input: brief(text),
-    });
+    return this.start(lensStart(projectId, area, text, agent));
   }
 
   startBuilder(
@@ -281,75 +265,35 @@ export class FactorySessions {
     model: string | null = null,
     /** The project's lessons for its brief (`lessons.ts`). */
     lessons: BriefLessons = NO_LESSONS,
+    /** The step's tier and where it started (`UserInput.tier`). */
+    tier?: TurnTier,
   ): Promise<StartSessionResponse> {
-    const step = item.type ? ` (${item.type})` : "";
-    return this.start({
-      projectId: item.projectId,
-      provider,
-      ...(model ? { model } : {}),
-      purpose: `Factory${step}: ${item.title}`.slice(0, 300),
-      workKey: item.workKey,
-      title: item.title.slice(0, 200),
-      issue: item.issue ?? undefined,
-      input: brief(builderPrompt(item, vision, lessons)),
-    });
+    return this.start(builderStart(item, vision, provider, model, lessons, tier));
   }
 
-  /**
-   * Start the reviewer: in a new worktree on the PR's head, fetched from origin by CodeFactory
-   * before the session starts, when `pr` is given (a revert PR opened through the API, or an
-   * earlier reviewer's environment in the builder's worktree couldn't verify the change);
-   * otherwise offline in the builder's worktree when there is one.
-   */
+  /** Start the item's reviewer in the work's one worktree (`reviewerStart`). */
   startReviewer(
     item: FactoryItem,
     vision: string,
     reviewer: { provider: string; model: string | null },
     note: string | null,
-    /** The PR's head to review in a fresh worktree; null to use the builder's worktree. */
-    pr: { headBranch: string; baseBranch: string } | null,
+    /** Where it works; null for a review with no pull request to place it by (a new worktree). */
+    place: WorkPlace | null,
     autoMerge: boolean,
     /** A brief of its own instead of the whole review (a conflict resolution's re-check). */
     text?: string,
     /** The project's lessons for the whole review's brief (`lessons.ts`). */
     lessons: BriefLessons = NO_LESSONS,
+    /** The review step's tier and where it ran (`UserInput.tier`). */
+    tier?: TurnTier,
   ): Promise<StartSessionResponse> {
-    const builder = item.builderSessionId
-      ? this.deps.repo.find(item.builderSessionId)?.session
-      : undefined;
-    // A worktree cleanup removed is no place to review: the PR's head is fetched instead.
-    const worktree = builder && !builder.worktreeRemovedAt ? builder.worktreePath : null;
-    let workspace: StartSessionRequest["workspace"] = { mode: "worktree" };
-    let localBase: string | null = null;
-    if (pr) {
-      workspace = {
-        mode: "worktree",
-        branch: `codefactory/review-${item.pr?.number ?? item.id.slice(0, 8)}-${item.id.slice(0, 4)}`,
-        baseRef: `origin/${pr.headBranch}`,
-        fetch: true,
-      };
-      localBase = `origin/${pr.baseBranch}`;
-    } else if (worktree) {
-      workspace = { mode: "existing", path: worktree };
-      localBase = builder?.baseBranch ?? "main";
-    }
-    return this.start({
-      projectId: item.projectId,
-      provider: reviewer.provider,
-      ...(reviewer.model ? { model: reviewer.model } : {}),
-      purpose: `Factory review: ${item.title}`.slice(0, 300),
-      workKey: `${REVIEW_WORK_KEY_PREFIX}${item.pr?.number ?? item.id}`,
-      title: `Review: ${item.title}`.slice(0, 200),
-      issue: item.issue ?? undefined,
-      workspace,
-      input: brief(text ?? reviewerPrompt(item, vision, note, localBase, autoMerge, lessons)),
-    });
+    return this.start(
+      reviewerStart(item, place, { vision, reviewer, note, autoMerge, text, lessons, tier }),
+    );
   }
 
   /**
-   * Start an integrator: a fresh session on a factory PR's head branch (fetched by CodeFactory) that
-   * resolves its merge conflicts because the session that wrote it is gone. Its worktree's
-   * branch is the PR's, so `create_pull_request` updates the same pull request. It runs on
+   * Start an integrator that takes the item's pull request over (`integratorStart`), on
    * `agent`'s provider and model (chosen as the item's builder is, with fallback, `rebase.ts`).
    */
   startIntegrator(
@@ -357,22 +301,9 @@ export class FactorySessions {
     pr: { number: number; headBranch: string },
     text: string,
     agent: AgentChoice,
+    place: WorkPlace,
   ): Promise<StartSessionResponse> {
-    return this.start({
-      projectId: item.projectId,
-      ...on(agent),
-      purpose: `Factory integration: resolve the conflicts of #${pr.number}`,
-      workKey: `factory:integrate:${pr.number}`,
-      title: `Integrate #${pr.number}: ${item.title}`.slice(0, 200),
-      issue: item.issue ?? undefined,
-      workspace: {
-        mode: "worktree",
-        branch: pr.headBranch,
-        baseRef: `origin/${pr.headBranch}`,
-        fetch: true,
-      },
-      input: brief(text),
-    });
+    return this.start(integratorStart(item, pr, text, agent, place));
   }
 
   /**
@@ -384,19 +315,16 @@ export class FactorySessions {
     merge: { sha: string; prNumber: number; title: string },
     agent: AgentChoice,
   ): Promise<StartSessionResponse> {
-    return this.start({
-      projectId,
-      ...on(agent),
-      purpose: `Factory: revert #${merge.prNumber} after a CI regression`,
-      workKey: `factory:revert:${merge.sha.slice(0, 7)}`,
-      title: `Revert #${merge.prNumber}`,
-      input: brief(revertPrompt(merge)),
-    });
+    return this.start(revertStart(projectId, merge, agent));
   }
 
   /** Send a follow-up to a session (queued behind a running turn). */
-  async message(sessionId: string, text: string): Promise<void> {
-    await this.deps.sessions.send(sessionId, { input: brief(text), whenBusy: "queue" }, "factory");
+  async message(sessionId: string, text: string, tier?: TurnTier): Promise<void> {
+    await this.deps.sessions.send(
+      sessionId,
+      { input: brief(text, tier), whenBusy: "queue" },
+      "factory",
+    );
   }
 
   /**
@@ -445,13 +373,30 @@ export class FactorySessions {
    * turn is running or the runner can't take it (away, timed out). For a session that is not
    * busy (the queue is only used for one that hasn't started yet).
    */
-  async startTurn(sessionId: string, text: string): Promise<void> {
+  async startTurn(sessionId: string, text: string, tier?: TurnTier): Promise<void> {
     const res = await this.deps.sessions.send(
       sessionId,
-      { input: brief(text), whenBusy: "reject" },
+      { input: brief(text, tier), whenBusy: "reject" },
       "factory",
     );
     if (res.status !== "sent") throw new Error(`The message was ${res.status}, not sent`);
+  }
+
+  /**
+   * Whether `provider` can change a running session's model and keep the conversation
+   * (`ProviderCapabilities.liveModel`, set by the Claude and ACP adapters).
+   */
+  canSwitchModel(provider: string): boolean {
+    const info = this.deps.runner.providers().find((p) => p.id === provider);
+    return info?.capabilities?.liveModel === true;
+  }
+
+  /**
+   * Set the model the session's next turn runs on (`PATCH /api/sessions/:id`): saved on the
+   * session and applied on the runner right before that turn, so a running turn keeps its own.
+   */
+  async setModel(sessionId: string, model: string | null): Promise<void> {
+    await this.deps.sessions.update(sessionId, { model });
   }
 
   /** Stop every live factory session of a project (kill switch). Returns the stopped ids. */

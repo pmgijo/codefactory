@@ -16,7 +16,15 @@ import type { FactoryFailureKind } from "./factory-prs";
  * - `retry_or_dismiss`: it stopped without a pull request;
  * - `answer`: its agent asked a question or for an approval;
  * - `approve_spec`: its feature spec waits for a person to approve it or ask for changes
- *   (`FactoryTuning.specApproval`).
+ *   (`FactoryTuning.specApproval`);
+ * - `answer_interview`: its feature's questions wait for answers at Clarify (§10.1);
+ * - `confirm_acceptance`: a planned feature's Accept found criteria it couldn't verify, and a
+ *   person confirms them or asks for a fix (§10.1 Accept, software factory);
+ * - `revise_plan`: a planned feature's builder can't build its part as planned, and a person
+ *   asks for a revised plan (§10.1 Plan revisions).
+ *
+ * A planned feature's plan waits for approval as its spec does (`approve_spec`, labelled with its
+ * part count).
  */
 export const FactoryNeedKind = z.enum([
   "merge",
@@ -24,6 +32,9 @@ export const FactoryNeedKind = z.enum([
   "retry_or_dismiss",
   "answer",
   "approve_spec",
+  "answer_interview",
+  "confirm_acceptance",
+  "revise_plan",
 ]);
 export type FactoryNeedKind = z.infer<typeof FactoryNeedKind>;
 
@@ -54,6 +65,12 @@ export interface FactoryNeedContext {
   agentWaiting?: boolean;
   /** Its spec waits for a person's approval (`SpecApproval` pending). */
   specPending?: boolean;
+  /** Its feature's questions waiting at Clarify (`FactoryItem.interview` open); 0 or absent: none. */
+  interviewOpen?: number;
+  /** Accept's criteria waiting for a person to confirm them; 0 or absent: none. */
+  acceptWaiting?: number;
+  /** The part a planned feature's builder can't build as planned, waiting for a revision. */
+  planBlocked?: string | null;
 }
 
 const LIVE: ReadonlySet<FactoryItemStage> = new Set([
@@ -78,6 +95,9 @@ export function factoryNeed(
   }
   if (!LIVE.has(item.stage)) return null;
   if (ctx.agentWaiting) return "answer";
+  if (ctx.interviewOpen) return "answer_interview";
+  if (ctx.acceptWaiting) return "confirm_acceptance";
+  if (ctx.planBlocked) return "revise_plan";
   if (ctx.specPending) return "approve_spec";
   if (ctx.prWaitsForYou) return "merge";
   return null;
@@ -86,7 +106,17 @@ export function factoryNeed(
 /** The need in a few words, e.g. "Review and merge PR #12" or "Retry: stopped after 3 review rounds". */
 export function factoryNeedLabel(
   kind: FactoryNeedKind,
-  item: Pick<FactoryNeedItem, "attempts"> & { prNumber: number | null },
+  item: Pick<FactoryNeedItem, "attempts"> & {
+    prNumber: number | null;
+    /** Its open interview questions, for `answer_interview`. */
+    questions?: number;
+    /** Its plan's parts, for `approve_spec` (a plan is approved with its spec). */
+    parts?: number;
+    /** Accept's criteria waiting for a person, for `confirm_acceptance`. */
+    criteria?: number;
+    /** The blocked part, for `revise_plan`. */
+    part?: string | null;
+  },
 ): string {
   const pr = item.prNumber ? `PR #${item.prNumber}` : "its pull request";
   switch (kind) {
@@ -101,6 +131,16 @@ export function factoryNeedLabel(
     case "answer":
       return "Answer the agent's question";
     case "approve_spec":
-      return "Approve the spec";
+      return item.parts ? `Approve the plan (${item.parts} parts)` : "Approve the spec";
+    case "answer_interview": {
+      const n = item.questions ?? 0;
+      return n > 0 ? `Answer ${n} question${n === 1 ? "" : "s"}` : "Answer the questions";
+    }
+    case "revise_plan":
+      return `Revise the plan: ${item.part ?? "a part"} can't be built as planned`;
+    case "confirm_acceptance": {
+      const n = item.criteria ?? 0;
+      return n > 0 ? `Confirm ${n} criteri${n === 1 ? "on" : "a"}` : "Confirm the criteria";
+    }
   }
 }

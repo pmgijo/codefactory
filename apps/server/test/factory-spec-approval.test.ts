@@ -2,6 +2,7 @@ import type { FactoryAnalysisReport, FactoryItem } from "@codefactory/contracts"
 import { pipelineStep } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+import { NO_QUESTIONS } from "./support/interview";
 
 /** Issue #363: with spec approval on, a person approves a feature's spec before it is built. */
 
@@ -25,6 +26,7 @@ const toBuilder = (id: string) =>
 
 const SPEC: FactoryAnalysisReport = {
   decision: "implement",
+  interview: NO_QUESTIONS,
   summary: "No export yet",
   spec: "An Export button that downloads the tasks as CSV",
   acceptanceCriteria: ["Export downloads a CSV of all tasks"],

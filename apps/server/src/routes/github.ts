@@ -4,6 +4,8 @@ import {
   GithubLabelRequest,
   GithubListQuery,
   MergePrRequest,
+  PrAllowFindingRequest,
+  type PrGatesResponse,
   TriageIssueRequest,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
@@ -68,11 +70,20 @@ export function projectGithubRoutes(s: AppServices) {
     );
 }
 
-/** `/api/prs/:id` (`<projectId>:<number>`): details, the diff of every changed file, merge. */
+/**
+ * `/api/prs/:id` (`<projectId>:<number>`): details, the diff of every changed file, merge, and
+ * the gates of a session's pull request. `gates/allowances` is a person allowing one diff-rule
+ * finding with a reason (409 `finding_not_found`, `finding_allowed` or `no_open_pr`); it is the
+ * only way to an allowance, and no agent tool reaches it.
+ */
 export function prRoutes(s: AppServices) {
   return new Hono()
     .get("/:id", async (c) => c.json(await s.github.getPrDetails(c.req.param("id"))))
     .get("/:id/diff", async (c) => c.json(await s.github.getPrDiff(c.req.param("id"))))
+    .get("/:id/gates", (c) => c.json<PrGatesResponse>(s.prGates.view(c.req.param("id"))))
+    .post("/:id/gates/allowances", jsonBody(PrAllowFindingRequest), (c) =>
+      c.json<PrGatesResponse>(s.prGates.allow(c.req.param("id"), c.req.valid("json"))),
+    )
     .post("/:id/merge", jsonBody(MergePrRequest), async (c) =>
       c.json(await s.github.mergePr(c.req.param("id"), c.req.valid("json"))),
     );

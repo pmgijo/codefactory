@@ -1,14 +1,18 @@
-import type { Project, Session } from "@codefactory/contracts";
+import { MECHANICAL_LABEL, type Project, type Session } from "@codefactory/contracts";
 import { CODEFACTORY_HOME_RULE, rolePrompt } from "../services/orchestration/prompts";
 
 /** Name of CodeFactory's MCP server inside agent sessions (tools appear as `codefactory` tools). */
 export const MCP_SERVER_NAME = "codefactory";
 
 /** What the CodeFactory system prompt depends on: who started the session and where it works. */
-export type PromptSession = Pick<Session, "role" | "startedBy" | "worktreePath" | "autonomy">;
+export type PromptSession = Pick<Session, "role" | "startedBy" | "worktreePath" | "autonomy"> &
+  Partial<Pick<Session, "issue">>;
 
-/** The session's project, when it has one: GitHub projects get the pull request flow. */
-export type PromptProject = Pick<Project, "kind"> | null;
+/**
+ * The session's project, when it has one: GitHub projects get the pull request flow, and its
+ * mode decides whether a session that starts from an issue clarifies it first.
+ */
+export type PromptProject = (Pick<Project, "kind"> & Partial<Pick<Project, "autonomyMode">>) | null;
 
 /**
  * The decisions that are the user's to make. Everything else an agent decides itself, states
@@ -90,6 +94,29 @@ function starterLine(session: PromptSession): string | null {
   }
 }
 
+/**
+ * Clarify in Assisted and Manual projects (§9, gated flows): a session that starts from an issue
+ * asks you what the issue left unsaid before it builds a feature, in the session, with one
+ * `ask_user` question (its card and inbox item). No wait-then-assume: you are there to answer. In
+ * the factory modes the factory runs its own interview instead.
+ */
+function clarifyLine(session: PromptSession, project: PromptProject): string | null {
+  const mode = project?.autonomyMode;
+  if (!session.issue || project?.kind !== "github") return null;
+  if (mode !== "assisted" && mode !== "manual") return null;
+  return `- This session starts from issue #${session.issue.number}. If it asks for a new or changed feature (not a bug fix or a docs change) and the issue isn't labelled \`${MECHANICAL_LABEL}\`, clarify before you build: what it must not do or change, edge cases (empty input, limits, repeated use), what a person sees when it fails, what they open or type to use it, what existing behaviour must keep working, and how each criterion will be shown to hold. Settle what the issue, the code, the vision or the context library answers; ask the user the rest in one \`ask_user\` question, each point with your suggested answer and where it comes from. Then build on their answers, and list anything you still assumed in the pull request under \`## Assumptions\`.`;
+}
+
+/**
+ * Planned work in Assisted and Manual projects (§9, gated flows): a feature from an issue that is
+ * too large for one go is built in parts, and its plan always waits for the user's approval in the
+ * session. Only where Clarify applies, so the rule reaches only the sessions that may need it.
+ */
+function planLine(session: PromptSession, project: PromptProject): string | null {
+  if (!clarifyLine(session, project)) return null;
+  return `- If that feature is too large to build and review in one go (and isn't labelled \`${MECHANICAL_LABEL}\`), plan it before you build: 2 to 8 ordered parts, least certain first, each owning some of its acceptance criteria with the test that proves them, and every criterion owned by a part. Ask the user to approve the plan in one \`ask_user\` question and build nothing until they do. Then build the parts in order on one branch and one pull request, each passing the project's checks before the next; after the last, check every criterion against the whole change and say in the pull request how each holds.`;
+}
+
 /** The agent's section of the system prompt (§8.3): how to work, then CodeFactory's tools. */
 export function agentPrompt(session: PromptSession, project: PromptProject): string {
   const lines = [
@@ -98,6 +125,8 @@ export function agentPrompt(session: PromptSession, project: PromptProject): str
     ...gitLines(session, project),
     `- Ask with \`ask_user\` only for a decision that is the user's to make: ${USER_DECISIONS}. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.`,
     starterLine(session),
+    clarifyLine(session, project),
+    planLine(session, project),
     `- ${CODEFACTORY_HOME_RULE}`,
     '- End each turn with what you did and what you assumed, not with a question. Put optional next steps in `suggest_followups` instead of asking "Want me to ...?".',
   ].filter((l): l is string => l !== null);

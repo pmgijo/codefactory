@@ -12,6 +12,8 @@ import {
   type ContextDraftList,
   type ContextDraftSubmission,
   redactAndCount,
+  SURVEY_REVIEW_EVERY_DAYS,
+  type SurveyDraftSubmission,
 } from "@codefactory/contracts";
 import { badRequest, conflict, errorMessage, notFound, ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
@@ -127,15 +129,6 @@ export class ContextDrafts {
    * slug). Secret-looking values in it are masked: the text comes from a website.
    */
   submit(projectId: string, submission: ContextDraftSubmission): ContextDraft {
-    const path = this.path(projectId);
-    const file = this.file(path, submission.slug);
-    const existing = this.list(projectId).drafts;
-    if (existing.length >= CONTEXT_MAX_DRAFTS && !existsSync(file)) {
-      throw conflict(
-        `${CONTEXT_MAX_DRAFTS} drafts already wait for review: approve or reject some first`,
-        "context_drafts_full",
-      );
-    }
     const clean = (text: string) => redactAndCount(text).text;
     const meta = ContextDocMeta.parse({
       title: clean(submission.title),
@@ -144,7 +137,39 @@ export class ContextDrafts {
       sourceUrl: clean(submission.sourceUrl),
       ...(submission.reviewEveryDays ? { reviewEveryDays: submission.reviewEveryDays } : {}),
     });
-    const text = serializeContextMarkdown(meta, clean(submission.body));
+    return this.write(projectId, submission.slug, meta, clean(submission.body));
+  }
+
+  /**
+   * A ground-truth survey's document (§12.8) becomes a draft under its kind's slug, replacing an
+   * earlier draft of it. It is due for review every `SURVEY_REVIEW_EVERY_DAYS`, ends with the
+   * files it was written from, and its secret-looking values are masked like an import's.
+   */
+  submitSurvey(projectId: string, slug: string, submission: SurveyDraftSubmission): ContextDraft {
+    const clean = (text: string) => redactAndCount(text).text;
+    const meta = ContextDocMeta.parse({
+      title: clean(submission.title),
+      summary: clean(submission.summary),
+      keywords: submission.keywords,
+      tags: ["ground-truth"],
+      reviewEveryDays: SURVEY_REVIEW_EVERY_DAYS,
+    });
+    const sources = submission.sources.map((p) => `- \`${p.replaceAll("`", "")}\``).join("\n");
+    const body = `${clean(submission.body).trimEnd()}\n\n## Sources\n\n${sources}\n`;
+    return this.write(projectId, slug, meta, body);
+  }
+
+  private write(projectId: string, slug: string, meta: ContextDocMeta, body: string): ContextDraft {
+    const path = this.path(projectId);
+    const file = this.file(path, slug);
+    const existing = this.list(projectId).drafts;
+    if (existing.length >= CONTEXT_MAX_DRAFTS && !existsSync(file)) {
+      throw conflict(
+        `${CONTEXT_MAX_DRAFTS} drafts already wait for review: approve or reject some first`,
+        "context_drafts_full",
+      );
+    }
+    const text = serializeContextMarkdown(meta, body);
     if (Buffer.byteLength(text, "utf8") > CONTEXT_FILE_MAX_BYTES) {
       throw new ServiceError(
         413,
@@ -156,7 +181,7 @@ export class ContextDrafts {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, text, "utf8");
     renameSync(tmp, file);
-    return this.get(projectId, submission.slug).draft;
+    return this.get(projectId, slug).draft;
   }
 
   /**

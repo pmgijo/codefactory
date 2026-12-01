@@ -1,7 +1,9 @@
 import {
   type FactoryItem,
   type FactoryLoop,
+  interviewHeld,
   type Project,
+  planHeld,
   type Session,
   specHeld,
 } from "@codefactory/contracts";
@@ -10,14 +12,16 @@ import { isTransientRunnerError, isTurnRunningError } from "../sessions/outbox-h
 import { CI_KICK_NUDGE } from "./ci-kick";
 import { letGoReviewer } from "./cleanup";
 import type { FactoryContext } from "./context";
+import { waitsForGuard } from "./guard-state";
 import { markStuck } from "./outcomes";
 import { continuePrompt } from "./prompts-integration";
 import { awaitedProvider, noteProviderWaits, type ProviderWait } from "./provider-wait";
 import { backOffRefused, letGoPrAgent, prAgent } from "./rebase";
 import { isRecheckObligation } from "./recheck";
 import { isReReviewRecord } from "./rereview";
-import { CLEAN_REVIEW } from "./review-environment";
+import { CLEAN_REVIEW, RESET_DUE, REVIEW_RESET } from "./review-environment";
 import { isBusy, neverRanTurn } from "./sessions";
+import { toldSetAside, withSetAside } from "./set-aside";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
 import { ownsTurnRaceFailure } from "./turn-race";
@@ -76,7 +80,7 @@ function openPr(ctx: FactoryContext, project: Project, item: FactoryItem, builde
     const ref = ctx.github.prRef(project.id, item.pr.number) ?? item.pr;
     return ref.state === "open" || ref.state === "draft" ? ref : null;
   }
-  if (!builder || specHeld(item)) return null;
+  if (!builder || specHeld(item) || interviewHeld(item) || planHeld(item)) return null;
   return builderOpenPr(ctx, project.id, builder);
 }
 
@@ -98,7 +102,10 @@ function freshNudges(nudges: FactoryItem["nudges"], at: string): FactoryItem["nu
       k.startsWith("supersede_") ||
       isEarlyPrRecord(k) ||
       isReReviewRecord(k) ||
-      k === CLEAN_REVIEW,
+      k === CLEAN_REVIEW ||
+      // A reset still due, and one done: the next environment failure stops for a person.
+      k === RESET_DUE ||
+      k === REVIEW_RESET,
   );
   return {
     ...Object.fromEntries(keep),
@@ -131,6 +138,9 @@ export async function recoverInfraFailures(
     if (!recoverable(item) || (opts.only && !opts.only.has(item.id))) continue;
     // A builder that lost a message race to its own turn is told to carry on by `turn-race.ts`.
     if (ownsTurnRaceFailure(ctx, item)) continue;
+    // Stopped on gates the default branch couldn't be checked for: it waits for the guard, so
+    // its builder doesn't spend more rounds blind (`guard-state.ts`).
+    if (waitsForGuard(ctx, item)) continue;
     // A person merged or closed its PR meanwhile: ownership finishes the item instead.
     const state = item.pr ? (ctx.github.prRef(project.id, item.pr.number) ?? item.pr).state : null;
     if (state === "merged" || state === "closed") continue;
@@ -205,11 +215,12 @@ async function recoverOne(
       // request to rebase doesn't count (`letGoPrAgent`).
       const agent =
         builder && lost
-          ? letGoPrAgent({ ...i, ...reviewers }, builder.id, refused)
+          ? letGoPrAgent({ ...i, ...reviewers }, builder, refused, at)
           : {
               builderSessionId: builder ? i.builderSessionId : null,
               earlierSessionIds: reviewers.earlierSessionIds,
               nudges: i.nudges,
+              worktree: i.worktree,
             };
       return {
         ...i,
@@ -219,6 +230,8 @@ async function recoverOne(
         builderSessionId: agent.builderSessionId,
         reviewerSessionId: reviewers.reviewerSessionId,
         earlierSessionIds: agent.earlierSessionIds,
+        // A PR agent let go keeps its worktree for the work (`worktree-owner.ts`).
+        worktree: agent.worktree,
         note: "Back in verification after a failure outside its code",
         // A fresh CI clock: the head is timed again from now. CI that never started is started
         // again by the verify step (`ci-kick.ts`).
@@ -252,6 +265,9 @@ async function recoverOne(
       review: null,
       checks: [],
       note: "Back in the queue after a failure outside its code: its builder is gone",
+      // The fresh builder makes its own worktree: the earlier one is no longer the work's.
+      worktree: null,
+      setAside: null,
       nudges: freshNudges(i.nudges, at),
       earlierSessionIds: [...new Set([...earlierSessionIds, ...(builder ? [builder.id] : [])])],
     };
@@ -290,7 +306,10 @@ async function resumeBuilder(
     nudges: freshNudges(i.nudges, at),
   }));
   try {
-    await ctx.sessions.startTurn(builder.id, continuePrompt(item));
+    // A reset of its worktree since its last turn: the brief names the checkpoint its files
+    // went to (`set-aside.ts`).
+    await ctx.sessions.startTurn(builder.id, withSetAside(item, continuePrompt(item)));
+    toldSetAside(ctx, item);
   } catch (error) {
     const passing = isTransientRunnerError(error) || isTurnRunningError(error);
     ctx.store.updateItem(item.id, (i) =>

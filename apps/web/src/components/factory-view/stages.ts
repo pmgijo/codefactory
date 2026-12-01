@@ -5,7 +5,9 @@ import {
   type FactoryWorkItem,
   factoryNeed,
   factoryNeedLabel,
+  partLabel,
   type SessionStatus,
+  unconfirmedCriteria,
 } from "@codefactory/contracts";
 import { stepLabel } from "@/components/factory/meta";
 
@@ -190,10 +192,28 @@ export function needOf(
     prWaitsForYou: pr?.state === "waiting_for_you",
     agentWaiting: session?.status === "waiting",
     specPending: w.specApproval === "pending",
+    interviewOpen: w.interview?.held ? w.interview.open : 0,
+    planBlocked: w.plan?.revising ? null : (w.plan?.blocked?.part ?? null),
+    acceptWaiting:
+      w.plan?.accept?.state === "waiting" ? unconfirmedCriteria(w.plan.accept).length : 0,
   });
   if (!kind) return null;
   const prNumber = openPrNumber(w, pr);
-  return { kind, label: factoryNeedLabel(kind, { attempts: w.attempts, prNumber }) };
+  const questions = w.interview?.open ?? 0;
+  const parts = w.plan?.parts.length;
+  const criteria = unconfirmedCriteria(w.plan?.accept).length;
+  const part = w.plan?.blocked?.part ?? null;
+  return {
+    kind,
+    label: factoryNeedLabel(kind, {
+      attempts: w.attempts,
+      prNumber,
+      questions,
+      parts,
+      criteria,
+      part,
+    }),
+  };
 }
 
 /**
@@ -259,8 +279,11 @@ function activityOf(
   session: SessionInfo | undefined,
 ): string {
   const outcome = w.stage === "failed" || w.stage === "escalated" ? (w.reason ?? w.note) : null;
+  // A planned feature says where its build is: "Part 3 of 5 · review" (§10.1 Parts).
+  const part = w.stage === "building" || w.stage === "verifying" ? partLabel(w.plan) : null;
   return (
     outcome ??
+    part ??
     session?.progress ??
     pr?.note ??
     w.note ??

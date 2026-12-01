@@ -240,6 +240,10 @@ describe("the per-item spend cap (#325)", () => {
     env.factory.retry(env.project.id, id, "rereview");
     expect(item(id).stage).toBe("verifying");
     await tick();
+    // Cleanup removed the work's worktree while the item was stuck: its builder brings it back
+    // first, and the reviewer starts there once that turn is over.
+    await env.setStatus(builder, "idle");
+    await tick();
     expect(item(id).stage).toBe("verifying");
     expect(item(id).reviewerSessionId).toBeTruthy();
   });

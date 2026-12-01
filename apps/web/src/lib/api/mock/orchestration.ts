@@ -9,10 +9,12 @@ import {
   type WorkSummary,
 } from "@codefactory/contracts";
 import type { CodeFactoryClient } from "../client";
+import { ApiRequestError } from "../http";
 import { checks, mockIssues, mockPrs, searchPrChecksLater } from "./fixtures/github";
 import { mockPrDiff } from "./fixtures/github-pr-diffs";
 import { makeSession } from "./fixtures/helpers";
 import { uid } from "./live";
+import { mockPrGates } from "./pr-gates";
 import type { MockWorld } from "./world";
 
 const delay = <T>(value: T, ms = 120): Promise<T> =>
@@ -223,7 +225,21 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
         }),
       pr: (id) => delay(prById(id)),
       prDiff: (id) => delay(mockPrDiff(prById(id)), 300),
-      merge: () => delay({ merged: true, sha: "9f8e7d6" }),
+      // PR 58's gates are red in the mock: a merge is refused until a person gives a reason.
+      merge: async (id, req) => {
+        if (id === "p-storefront:58" && !req?.allowRedGates) {
+          throw new ApiRequestError(
+            409,
+            "gates_red",
+            "The pull request's gates are red. Tests failed (exit 1): 2 tests failed in src/pages/product.test.tsx. Merge anyway only with a reason, which is recorded.",
+          );
+        }
+        return delay({ merged: true, sha: "9f8e7d6" });
+      },
+      // The mock's pull requests have no gate runs of their own: PR 58 is the red one the merge
+      // refuses, PR 57 is still running its gates, and any other has passed.
+      gates: async (id) => delay(mockPrGates(id), 80),
+      allowFinding: async (id) => delay(mockPrGates(id), 80),
       async session(sessionId) {
         const session = world.snapshot.sessions.find((s) => s.id === sessionId);
         const pr = mockPrs.find((p) => p.sessionId === sessionId);

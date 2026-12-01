@@ -274,6 +274,7 @@ export const providers: ProviderInfo[] = [
     displayName: "Claude Code",
     capabilities: {
       ...caps,
+      liveModel: true,
       liveAutonomy: true,
       mcpStatus: true,
       hookRuns: true,
@@ -453,6 +454,7 @@ export const providers: ProviderInfo[] = [
     displayName: "Cursor",
     capabilities: {
       ...caps,
+      liveModel: true,
       // ACP has no compaction request: only the agent's own compaction runs.
       compact: false,
       steer: false,
@@ -481,6 +483,7 @@ export const providers: ProviderInfo[] = [
     displayName: "Gemini CLI",
     capabilities: {
       ...caps,
+      liveModel: true,
       compact: false,
       steer: false,
       userQuestions: false,

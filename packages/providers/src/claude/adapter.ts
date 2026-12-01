@@ -44,6 +44,8 @@ const capabilities: ProviderCapabilities = {
   // CodeFactory's policy gates every tool call, so a change applies from the next one.
   liveAutonomy: true,
   readOnly: true,
+  // `q.setModel` changes the model of the running streaming query, keeping the conversation.
+  liveModel: true,
   compact: true,
   // `system/init` and `mcpServerStatus()` report each server's state.
   mcpStatus: true,

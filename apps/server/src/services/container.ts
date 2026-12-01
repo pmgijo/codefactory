@@ -28,12 +28,16 @@ import { ContextStatsStore } from "./context/stats";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
+import { type PatchSet, patchesAt } from "./factory/github-port-prs";
 import { FILE_RESET_NOTICES, reportFileReset } from "./file-reset-notice";
 import { ConfigFiles } from "./files/config-files";
 import { resolveGateway } from "./gateway";
 import { createGitBroker, type GitBroker } from "./git-broker";
 import { GithubService, type GithubServiceDeps } from "./github/github-service";
 import { projectTrustedAuthors } from "./github/review-trust";
+import { GroundTruthService } from "./ground-truth/ground-truth-service";
+import { GroundTruthStore } from "./ground-truth/store";
+import { GroundTruthSurveys } from "./ground-truth/survey";
 import { ImageService } from "./images/image-service";
 import { InboxService } from "./inbox-service";
 import { RunFailedSettler } from "./inbox-settle";
@@ -43,6 +47,8 @@ import {
   OrchestrationService,
 } from "./orchestration/orchestration-service";
 import type { AutomationPort, GithubPort } from "./orchestration/ports";
+import { PrGatesService } from "./pr-gates/service";
+import { PrGateStore } from "./pr-gates/store";
 import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
@@ -66,6 +72,7 @@ import { QuestionBroker } from "./sessions/questions";
 import { QueueService } from "./sessions/queue";
 import { SessionRecovery } from "./sessions/recovery";
 import { SessionRepo } from "./sessions/repo";
+import { reviewsHolding } from "./sessions/review";
 import { SessionService } from "./sessions/session-service";
 import { UnwatchedApprovals, type UnwatchedApprovalsDeps } from "./sessions/unwatched-approvals";
 import { WorktreeCleanup, type WorktreeCleanupDeps } from "./sessions/worktree-cleanup";
@@ -211,6 +218,8 @@ export interface AppServices {
   contextDrafts: ContextDrafts;
   /** Site imports: the staged pipeline that writes and checks those drafts (§12.7). */
   contextImports: ContextImportService;
+  groundTruth: GroundTruthService;
+  groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
   worktreeCleanup: WorktreeCleanup;
   /** Denies approvals nobody is there to answer, so unattended work never waits forever. */
@@ -219,6 +228,8 @@ export interface AppServices {
   generatedImages: GeneratedImages;
   /** CI failures, requested changes and conflicts sent to user-started sessions' agents (§9). */
   prFeedback: PrFeedbackService;
+  /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
+  prGates: PrGatesService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
@@ -345,6 +356,17 @@ export function createServices(opts: ServicesOptions): AppServices {
     runnerOf: (id) => runners.forSession(id),
     send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
     hasPendingMessage: (id) => sessions.hasOutbox(id) || sessions.isDelivering(id),
+    // The factory owns its builders' work: no gates run while one isn't changing code yet.
+    runsAfterTurn: (session) => factory.gatesRunAfterTurn(session),
+    // And reads which failing gates fail on the default branch too: for its builders, and for
+    // sessions a person started where its guard reaches (`guard-state.ts`).
+    baseline: (session, failing) => factory.gateBaseline(session, failing),
+    // A passing run lets an open "fails on the default branch" item look at the branch again.
+    afterPass: (session) => factory.recheckGateRed(session),
+    // At the round cap a factory builder gets one more round on the next tier up (§15.4).
+    escalate: (session) => factory.escalateAtCap(session),
+    // A session that stops with checks still failing is reported there (never a factory one).
+    inbox,
     log: opts.log,
   });
   sessions.setCheckRuns(checksLoop);
@@ -383,6 +405,8 @@ export function createServices(opts: ServicesOptions): AppServices {
   });
   // The factory and issue triage share it, so both trust the same issue authors.
   const factoryGithub = opts.factory?.github ?? new GithubFactoryPort(github);
+  // The patches of sessions' pull requests, per head (the diff rules read them once).
+  const prPatchSets = new Map<string, PatchSet>();
   const trustedAuthors = projectTrustedAuthors(projects);
   const setup = new SetupService({
     exec,
@@ -459,6 +483,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     repo: sessionRepo,
     sessions,
     runner: opts.runner,
+    runners,
     usage,
     inbox,
     notify: (draft, wake) => orchestration.notify(draft, wake),
@@ -467,6 +492,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     github: factoryGithub,
     complete: (job, system, prompt) => utility.complete(job, system, prompt),
     archiveSession: (id) => worktreeCleanup.archive(id),
+    checkRuns: checksLoop,
     contextBlock: (item) => {
       const { plan, total } = context.planForBrief(item.projectId, {
         text: itemContextText(item),
@@ -474,6 +500,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       });
       return contextBlock(plan, total);
     },
+    contextSlugs: (projectId) => context.docs(projectId).map((d) => d.slug),
     options: opts.factory,
     log: opts.log,
   });
@@ -498,8 +525,10 @@ export function createServices(opts: ServicesOptions): AppServices {
     projects,
     library: context,
     checks: (projectId) => contextImports.draftChecks(projectId),
-    onDecided: (projectId, slug, decision) =>
-      contextImports.draftDecided(projectId, slug, decision),
+    onDecided: (projectId, slug, decision) => {
+      contextImports.draftDecided(projectId, slug, decision);
+      groundTruthSurveys.refreshInbox(projectId);
+    },
     log: opts.log,
   });
   const contextImports: ContextImportService = new ContextImportService({
@@ -521,6 +550,31 @@ export function createServices(opts: ServicesOptions): AppServices {
     assertProject: (projectId) => void projects.get(projectId),
     now: opts.factory?.now ?? (() => new Date()),
     options: opts.contextImports,
+    log: opts.log,
+  });
+  const groundTruthStore = new GroundTruthStore(opts.db, opts.store);
+  const groundTruth: GroundTruthService = new GroundTruthService({
+    store: groundTruthStore,
+    projects,
+    events: opts.store,
+    exec,
+    draftSlugs: (projectId) => contextDrafts.list(projectId).drafts.map((d) => d.slug),
+    onEnteredFactory: (projectId) => void groundTruthSurveys.firstTime(projectId),
+    log: opts.log,
+  });
+  const groundTruthSurveys: GroundTruthSurveys = new GroundTruthSurveys({
+    store: groundTruthStore,
+    groundTruth,
+    projects,
+    repo: sessionRepo,
+    sessions,
+    drafts: contextDrafts,
+    inbox,
+    subscribe: (listener) => opts.store.subscribe(listener),
+    providers: () => opts.runner.providers(),
+    configuredProvider: (projectId) =>
+      sessions.configuredProvider("agent", projectDefaultProvider(projects.get(projectId))),
+    providerReady: (providerId) => factory.providerRunnableNow(providerId),
     log: opts.log,
   });
   const services: AppServices = {
@@ -585,6 +639,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     context,
     contextDrafts,
     contextImports,
+    groundTruth,
+    groundTruthSurveys,
     worktreeCleanup,
     unwatchedApprovals,
     generatedImages: new GeneratedImages({
@@ -602,6 +658,41 @@ export function createServices(opts: ServicesOptions): AppServices {
       settings: () => opts.settings.get(),
       send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
       trustedAuthors,
+      log: opts.log,
+    }),
+    prGates: new PrGatesService({
+      store: opts.store,
+      records: new PrGateStore(opts.db, opts.store),
+      repo: sessionRepo,
+      inbox,
+      project: (id) => {
+        try {
+          return projects.get(id);
+        } catch {
+          return undefined;
+        }
+      },
+      pr: (projectId, number) => github.data.pr(projectId, number),
+      // Against the pull request's own base, pinned to the head: provably that head's lines.
+      patches: (pr, head) => patchesAt(github, pr.projectId, pr.baseBranch, head, prPatchSets),
+      runnerOf: (id) => runners.forSession(id),
+      // The same guard the checks loop asks: red on the default branch too isn't the session's.
+      onBase: async (_project, session, failing) =>
+        (await factory.gateBaseline(session, failing))?.onBase ?? [],
+      // Also while a review is at work in its folder: its gates wait, like its turns.
+      busy: (id) =>
+        checksLoop.isRunning(id) ||
+        sessions.hasOutbox(id) ||
+        sessions.isDelivering(id) ||
+        reviewsHolding(sessionRepo, sessionRepo.get(id)).length > 0,
+      send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
+      // The default review of a session's pull request, once its gates passed (§9).
+      review: {
+        providers: (id) => runners.forSession(id).providers(),
+        runnable: (provider) => factory.providerRunnable(provider).runnable,
+        review: (id, req, origin) => sessions.review(id, req, origin),
+        stop: (id) => sessions.stop(id),
+      },
       log: opts.log,
     }),
     providerHistory,
@@ -652,6 +743,8 @@ export function createServices(opts: ServicesOptions): AppServices {
       workspaceFsFor({ runner: opts.runner, runners, home: opts.paths.home }, session),
   };
   services.tools = new ToolRegistry(allTools, services, opts.log, importToolLimit);
+  // A person's merge asks the session gates first (the factory's own merge opts out).
+  github.setMergeGate((prId, req) => services.prGates.checkMerge(prId, req));
   return services;
 }
 

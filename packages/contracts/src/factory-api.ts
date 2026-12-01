@@ -3,7 +3,15 @@ import { GitHubIssueRef, GitHubPrRef, Id, ProviderId, Timestamp } from "./common
 import { AutonomyMode, FactoryLimits, FactoryLoopState, MergePath } from "./factory";
 import { FactoryItemCost } from "./factory-cost";
 import { DigestFollowUps, FactoryFollowUp, ReviewFollowUps } from "./factory-follow-ups";
+import {
+  DiffRulesResult,
+  FactoryItemRail,
+  GATE_RESULTS_MAX,
+  GateAllowance,
+  GateResult,
+} from "./factory-gates";
 import { FactoryHeldIssue, FactoryHold, FactoryStop } from "./factory-hold";
+import { INTERVIEW_WAIT_HOURS_MAX, Interview, InterviewCounts } from "./factory-interview";
 import {
   DigestLesson,
   FactoryLesson,
@@ -11,6 +19,7 @@ import {
   LESSONS_DESCRIPTION,
   LESSONS_PER_VERDICT,
 } from "./factory-lessons";
+import { FactoryMechanical } from "./factory-mechanical";
 import {
   Classification,
   DiscoveryArea,
@@ -23,6 +32,7 @@ import {
   WorkTrust,
   WorkType,
 } from "./factory-pipeline";
+import { FactoryPlan } from "./factory-plan";
 import { FactoryFailureKind, FactoryPrEntry } from "./factory-prs";
 import {
   DigestSpotChecks,
@@ -30,6 +40,8 @@ import {
   SpotCheck,
   SpotCheckPercent,
 } from "./factory-spot-checks";
+import { FactoryItemWorktree, FactorySetAside } from "./factory-worktree";
+import { ModelTiers } from "./model-tiers";
 
 /**
  * The factory loop of software-factory and dark-factory projects (§10.1): work items, merge
@@ -85,6 +97,10 @@ export const MergeCheckName = z.enum([
   "ui_evidence",
   "size",
   "protected_paths",
+  /** The project's `pr` gates passed on the head (§10.1, Gates on the pull request). */
+  "gates",
+  /** The diff rules found nothing a person hasn't allowed. */
+  "diff_rules",
 ]);
 export type MergeCheckName = z.infer<typeof MergeCheckName>;
 
@@ -228,6 +244,18 @@ export const FactoryItem = z.object({
    * null when the spec needed none (approval off, a dark factory, or not a feature).
    */
   specApproval: SpecApproval.nullable().default(null),
+  /**
+   * The feature's interview (§10.1 Clarify): its checklist, questions and answers. Null before the
+   * analyst hands one in, and for work that has none (bugs, docs, a mechanical feature).
+   */
+  interview: Interview.nullable().default(null),
+  /** Who marked the feature mechanical (it skips Clarify and Plan); null when nobody did. */
+  mechanical: FactoryMechanical.nullable().default(null),
+  /**
+   * A planned feature's plan (§10.1 Plan, Parts and Accept): its parts, where each stands, and
+   * Accept. Null for work built in one go.
+   */
+  plan: FactoryPlan.nullable().default(null),
   issue: GitHubIssueRef.nullable(),
   pr: GitHubPrRef.nullable(),
   builderSessionId: Id.nullable(),
@@ -291,6 +319,26 @@ export const FactoryItem = z.object({
    * work that can't be split). The size check then passes; every other check still applies.
    */
   largeChange: z.string().nullable().default(null),
+  /**
+   * The results of the project's `pr` gates and of the audit command, per head of the pull
+   * request (`factory-gates.ts`). A head with no results hasn't been checked.
+   */
+  gates: z.array(GateResult).max(GATE_RESULTS_MAX).default([]),
+  /** What the diff rules found on the head they last read; null until they read one. */
+  diffRules: DiffRulesResult.nullable().default(null),
+  /** The diff-rule findings a person allowed, each for that exact finding. */
+  allowances: z.array(GateAllowance).default([]),
+  /**
+   * The session that holds the work's one worktree, when that is not its current builder
+   * (`factory-worktree.ts`); null otherwise. Cleared when the work starts over from the queue (a
+   * retry, a rebuild, a recovery with no pull request), where a fresh builder makes its own.
+   */
+  worktree: FactoryItemWorktree.nullable().default(null),
+  /**
+   * The checkpoint a reset of the work's worktree moved its files to, while the work's agent
+   * hasn't been told yet (`factory-worktree.ts`); null otherwise.
+   */
+  setAside: FactorySetAside.nullable().default(null),
   /**
    * When the factory archived the item's builder and reviewer sessions after it finished, which
    * removes their worktrees (the branch and transcript stay); null until then. Set once, so a
@@ -420,6 +468,17 @@ export const FactoryTuning = z.object({
   reviewerModel: z.string().min(1).nullable().default(null),
   /** What a review does when its chosen provider isn't available (see `ReviewerFallback`). */
   reviewerFallback: ReviewerFallback.default("builder"),
+  /**
+   * A model per step (§15.4): three tiers, each unset until chosen. A step that has a tier set
+   * runs on it; an unset tier means the step runs on the role's model above, as it always did.
+   * The factory's builders and reviewers use these; Assisted and Manual have their own on the
+   * project (`Project.tiers`). A factory builder's gate-fix round runs on the small tier, and a
+   * step on the small or mid tier that still fails at the round cap runs once more on the next
+   * tier up. Defaults to every tier unset, so a loop saved before it existed parses unchanged.
+   */
+  tiers: ModelTiers.prefault({}),
+  /** Off: no tier is used, whatever is set. On by default; an unset tier is the usual off. */
+  tiersEnabled: z.boolean().default(true),
   /** Minutes to wait for main CI after a merge before calling it done. */
   watchTimeoutMin: z.int().positive().default(120),
   /**
@@ -443,6 +502,12 @@ export const FactoryTuning = z.object({
    * still waiting.
    */
   specApproval: z.boolean().default(false),
+  /**
+   * "Wait before assuming" (software factory): hours a feature's open interview questions wait
+   * for an answer on the issue or the form before they become flagged assumptions and the work
+   * goes on (§10.1 Clarify). A dark factory never waits.
+   */
+  interviewWaitHours: z.int().min(1).max(INTERVIEW_WAIT_HOURS_MAX).default(24),
   /**
    * "Spot-check share of automatic merges" (`factory-spot-checks.ts`): the percentage of automatic
    * merges set aside for a person's quick look, picked deterministically by work item. Merges of
@@ -494,12 +559,21 @@ export const FactoryDrain = z.object({
 });
 export type FactoryDrain = z.infer<typeof FactoryDrain>;
 
+/** Unguarded stops in a row at which a project starts no new builds (`FactoryLoop.guardStops`). */
+export const GUARD_BREAKER_STOPS = 2;
+
 /** The persisted loop of one project; resumable after a restart. */
 export const FactoryLoop = z.object({
   projectId: Id,
   state: FactoryLoopState,
   pausedReason: z.string().nullable(),
   consecutiveFailures: z.int().nonnegative(),
+  /**
+   * Items in a row that stopped at the gates' round cap while the default-branch guard couldn't
+   * run (§10.1). At `GUARD_BREAKER_STOPS` the project starts no new builds until the guard works
+   * again or a person clears its inbox item.
+   */
+  guardStops: z.int().nonnegative().default(0),
   /** Local day (`YYYY-MM-DD`) the counters below belong to. */
   day: z.string(),
   mergesToday: z.int().nonnegative(),
@@ -781,6 +855,12 @@ export const FactoryWorkItem = z.object({
   source: FactoryItemSource,
   /** Where its spec is in a person's approval (`FactoryItem.specApproval`); null when none. */
   specApproval: SpecApprovalState.nullable().default(null),
+  /** Its interview in counts (`FactoryItem.interview`), and whether it waits; null when none. */
+  interview: InterviewCounts.extend({ held: z.boolean() }).nullable().default(null),
+  /** It is marked mechanical: it skips Clarify and Plan (`FactoryItem.mechanical`). */
+  mechanical: z.boolean().default(false),
+  /** A planned feature's plan (`FactoryItem.plan`); null for work built in one go. */
+  plan: FactoryPlan.nullable().default(null),
   /** Revise rounds so far. */
   attempts: z.int().nonnegative().default(0),
   reason: z.string().nullable(),
@@ -963,6 +1043,8 @@ export const FactoryItemResponse = z.object({
   item: FactoryItem,
   /** What the item cost so far (all its sessions, all time); null when not computed. */
   cost: FactoryItemCost.nullable().default(null),
+  /** What the gate rail needs beyond the item; null from a server that doesn't send it. */
+  rail: FactoryItemRail.nullable().default(null),
 });
 export type FactoryItemResponse = z.infer<typeof FactoryItemResponse>;
 

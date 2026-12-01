@@ -6,9 +6,11 @@ import type {
   ScorecardAgent,
   ScorecardDays,
 } from "@codefactory/contracts";
+import type { RecordedTurnTier } from "../sessions/turn-tiers";
 import type { FactoryContext } from "./context";
-import { itemCosts } from "./item-cost";
+import { costOf, itemTurns, sessionsOfItems } from "./item-cost";
 import { isInfraFailure } from "./recover";
+import { type CountedItem, tierScorecard } from "./scorecard-tiers";
 import { median, revertedAt } from "./stats";
 
 /**
@@ -204,7 +206,8 @@ export function scorecard(
 /**
  * `GET /api/projects/:id/factory/scorecard`: the project's items, the models of the counted
  * items' builder and reviewer sessions (looked up by id, archived or not, however many sessions
- * the project has had since) and what the counted items cost, from one ledger read.
+ * the project has had since), what the counted items cost and the tier each of their turns
+ * recorded (`scorecard-tiers.ts`), from one ledger read.
  */
 export async function buildScorecard(
   ctx: Pick<FactoryContext, "projects" | "now" | "store" | "repo" | "usage" | "sessions">,
@@ -215,12 +218,47 @@ export async function buildScorecard(
   const now = ctx.now();
   const end = now.getTime();
   const since = end - days * DAY_MS;
-  const counted = ctx.store
-    .items(projectId)
-    .filter((i) => scorecardOutcome(i, since, end) !== null);
+  const counted: CountedItem[] = ctx.store.items(projectId).flatMap((item) => {
+    const outcome = scorecardOutcome(item, since, end);
+    return outcome ? [{ item, outcome }] : [];
+  });
+  const items = counted.map((c) => c.item);
   const models = ctx.repo.modelsOf(
-    counted.flatMap((i) => [i.builderSessionId, i.reviewerSessionId].filter((id) => id !== null)),
+    items.flatMap((i) => [i.builderSessionId, i.reviewerSessionId].filter((id) => id !== null)),
   );
-  const costs = await itemCosts(ctx, projectId, project.factoryLimits, counted);
-  return scorecard(projectId, counted, { models, costs }, now, days);
+  const sessionsOf = sessionsOfItems(ctx, projectId, items);
+  const turns = itemTurns(ctx, projectId, items, sessionsOf);
+  const billing =
+    items.length > 0 && ctx.usage.turnsOf
+      ? ((await ctx.usage.providerBilling?.().catch(() => ({}))) ?? {})
+      : {};
+  const costs = new Map(
+    ctx.usage.turnsOf
+      ? items.map((i) => [i.id, costOf(turns.get(i.id) ?? [], i, project.factoryLimits, billing)])
+      : [],
+  );
+  const recorded = recordedByItem(ctx, sessionsOf);
+  const prices = ctx.usage.settings?.().prices ?? [];
+  return {
+    ...scorecard(projectId, items, { models, costs }, now, days),
+    ...tierScorecard(counted, { turns, recorded, costs, prices }),
+  };
+}
+
+/** The tiers recorded on each item's turns, by item id, from one read of the transcripts. */
+function recordedByItem(
+  ctx: Pick<FactoryContext, "repo">,
+  sessionsOf: Map<string, Set<string>>,
+): Map<string, RecordedTurnTier[]> {
+  const all = new Set([...sessionsOf.values()].flatMap((ids) => [...ids]));
+  const bySession = new Map<string, RecordedTurnTier[]>();
+  for (const r of all.size > 0 ? ctx.repo.turnTiersOf(all) : []) {
+    bySession.set(r.sessionId, [...(bySession.get(r.sessionId) ?? []), r]);
+  }
+  return new Map(
+    [...sessionsOf].map(([itemId, ids]) => [
+      itemId,
+      [...ids].flatMap((id) => bySession.get(id) ?? []),
+    ]),
+  );
 }

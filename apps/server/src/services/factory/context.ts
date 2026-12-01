@@ -6,6 +6,7 @@ import type {
   GitHubIssueRef,
   GitHubPrRef,
   InboxItem,
+  ModelPrice,
   ParsedVision,
   Project,
 } from "@codefactory/contracts";
@@ -14,12 +15,15 @@ import type { Exec } from "../exec";
 import type { InboxService } from "../inbox-service";
 import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
+import type { RunnerPort } from "../runner-port";
 import type { SessionRepo } from "../sessions/repo";
 import type { RateLimitReading } from "./availability";
+import type { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
 import type { LedgerTurn } from "./item-cost";
 import type { MainCiReads } from "./main-ci";
 import type { PrFiles } from "./overlap";
+import type { PrGateRuns } from "./pr-gate-runs";
 import type { FactorySessions } from "./sessions";
 import type { SlotBoard } from "./slots";
 import type { FactoryStore } from "./store";
@@ -44,6 +48,8 @@ export interface FactoryContext {
     turnsOf?(sessionIds: ReadonlySet<string>): LedgerTurn[];
     /** How each provider is paid for, for "API-equivalent" costs (§12.6). */
     providerBilling?(): Promise<Record<string, BillingMode>>;
+    /** The usage settings, for the user's price overrides (a switched turn's input cost). */
+    settings?(): { prices: ModelPrice[] };
   };
   inbox: InboxService;
   /** Record an orchestration notice (wakes its target unless `wake` is false). */
@@ -57,6 +63,14 @@ export interface FactoryContext {
    * worktrees (see `cleanup.ts`). Sessions gone, archived or busy by then are left alone.
    */
   archiveSessions: (sessionIds: string[]) => void;
+  /** Whether a session's checks are running now (the checks loop, §9 Gates). Absent: never. */
+  checkRuns?: { isRunning(sessionId: string): boolean };
+  /** The default-branch guard of the project's gates (`gate-guard.ts`). Absent: no guard. */
+  guard?: GateGuard;
+  /** The runner that hosts a session, and so its worktree: where its work's `pr` gates run. */
+  runnerOf: (sessionId: string) => RunnerPort;
+  /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
+  gateRuns: PrGateRuns;
   /** Who gets the next free agent slot (`slots.ts`), in memory. */
   slots: SlotBoard;
   /** Files changed by the factory's open PRs as last read, for overlap-aware scheduling. */
@@ -78,6 +92,11 @@ export interface FactoryContext {
    * library (§12.7); empty when the project has none. Absent: briefs carry no context.
    */
   contextBlock?: (item: FactoryItem) => string;
+  /**
+   * The slugs of the project's context library, for the sources an interview cites (§10.1
+   * Clarify). Absent: no library, so no context source checks out.
+   */
+  contextSlugs?: (projectId: string) => string[];
   /** Turn a project's kill switch on or off (a `project.updated` event); no-op when it is already. */
   setKillSwitch: (projectId: string, on: boolean) => void;
   now: () => Date;
@@ -138,6 +157,8 @@ export function raiseInbox(
     sessionId?: string | null;
     issue?: GitHubIssueRef | null;
     pr?: GitHubPrRef | null;
+    /** The gates a "fails on the default branch" item names (`InboxItem.redGates`). */
+    redGates?: InboxItem["redGates"];
     /** When what it asks about changed (its `updatedAt`); now by default. */
     at?: string;
   },
@@ -146,6 +167,7 @@ export function raiseInbox(
   const same =
     existing?.title === item.title &&
     existing.body === item.body &&
+    JSON.stringify(existing.redGates ?? null) === JSON.stringify(item.redGates ?? null) &&
     (!item.at || existing.updatedAt === item.at);
   if (existing?.status === "open" && same) return;
   const now = item.at ?? ctx.now().toISOString();
@@ -164,6 +186,7 @@ export function raiseInbox(
     requestId: null,
     issue: item.issue ?? null,
     pr: item.pr ?? null,
+    ...(item.redGates ? { redGates: item.redGates } : {}),
     automationRunId: null,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
