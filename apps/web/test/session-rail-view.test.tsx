@@ -73,6 +73,19 @@ describe("a session's rail", () => {
         .getAllByTestId("gate-rail-worker")
         .map((w) => w.textContent),
     ).toEqual(["this session", "nobody", "reviewer", "you"]);
+    // Every step's node carries its own state, the last one too, and the line is solid up to
+    // the step the work has reached.
+    expect(
+      within(rail)
+        .getAllByTestId("gate-rail-gate")
+        .map((n) => n.dataset.state),
+    ).toEqual(["passed", "passed", "working", "locked"]);
+    expect(
+      within(rail)
+        .getAllByTestId("gate-rail-line")
+        .map((l) => l.dataset.reached),
+    ).toEqual(["true", "true", "false"]);
+    expect(rail.querySelector('[aria-current="step"]')?.textContent).toContain("Review: Working");
   });
 
   it("says what the gates wait for, in their own words", async () => {
