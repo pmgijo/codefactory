@@ -20,6 +20,7 @@ import { makeSession } from "./fixtures/helpers";
 import { setupChecks } from "./fixtures/ops";
 import { mockGroundTruthApi, mockSurveyDrafts } from "./ground-truth";
 import { mockInboxBulkApi } from "./inbox-bulk";
+import { mockJiraApi } from "./jira";
 import { type Script, scriptedTurn, uid } from "./live";
 import { mockOrchestration } from "./orchestration";
 import { mockProjectApi } from "./projects";
@@ -454,6 +455,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     factory: mockFactoryApi(world),
     context,
     groundTruth: mockGroundTruthApi(context),
+    jira: mockJiraApi(world),
 
     async updateSettings(patch: SettingsPatch) {
       const settings = Settings.parse(deepMerge(world.snapshot.settings, patch));

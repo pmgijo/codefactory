@@ -168,7 +168,7 @@ const projectRoute = createRoute({
   ): { newSession?: boolean; tab?: ProjectTab; archived?: boolean } => ({
     ...(s.newSession ? { newSession: true } : {}),
     // The autonomy mode moved from its own Mode tab into Settings.
-    ...(s.tab === "sessions" || s.tab === "github" || s.tab === "settings"
+    ...(s.tab === "sessions" || s.tab === "github" || s.tab === "jira" || s.tab === "settings"
       ? { tab: s.tab }
       : s.tab === "mode"
         ? { tab: "settings" as const }

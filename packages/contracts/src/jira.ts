@@ -1,0 +1,129 @@
+import { z } from "zod";
+import { Id, Timestamp } from "./common";
+
+/**
+ * Jira as a project's issue source (`docs/jira-issue-source.md`). CodeFactory reaches Jira Cloud
+ * through Atlassian's remote MCP server, signed in once with OAuth in the browser; the tokens stay
+ * in the OS keychain. A project links one Jira space, and its open tasks are synced into a
+ * projection the UI lists. This first slice reads only: nothing is written to Jira.
+ */
+
+/** Atlassian's remote MCP server, the one endpoint CodeFactory talks to Jira through. */
+export const ATLASSIAN_MCP_URL = "https://mcp.atlassian.com/v2/mcp";
+
+/** How many tasks a project keeps synced at most (newest updated first). */
+export const JIRA_TASKS_MAX = 200;
+
+/** A Jira Cloud site's host, such as `acme.atlassian.net`: no scheme, path or port. */
+export const JiraSite = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, "A site's host, such as acme.atlassian.net")
+  .max(200);
+
+/** A Jira project key, such as `PAY`. */
+export const JiraProjectKey = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z][A-Z0-9_]{1,19}$/, "A project key, such as PAY");
+
+/** The Jira space a project takes its tasks from (`Project.jira`). */
+export const JiraLink = z.object({
+  site: JiraSite,
+  projectKey: JiraProjectKey,
+  /**
+   * More JQL to narrow the tasks, joined to the project and "not done" with AND (for example
+   * `assignee = currentUser()` or `sprint in openSprints()`). Null: every open task of the project.
+   */
+  jql: z.string().trim().min(1).max(1_000).nullable().default(null),
+});
+export type JiraLink = z.infer<typeof JiraLink>;
+export type JiraLinkInit = z.input<typeof JiraLink>;
+
+/** The JQL a link reads: its project's tasks that aren't done, newest updated first. */
+export function jiraLinkJql(link: Pick<JiraLink, "projectKey" | "jql">): string {
+  const base = `project = "${link.projectKey}" AND statusCategory != Done`;
+  return `${base}${link.jql ? ` AND (${link.jql})` : ""} ORDER BY updated DESC`;
+}
+
+/** Jira's three status categories, and `unknown` for one this build can't read. */
+export const JiraStatusCategory = z.enum(["todo", "in_progress", "done", "unknown"]);
+export type JiraStatusCategory = z.infer<typeof JiraStatusCategory>;
+
+/** One Jira task as a project's list shows it. */
+export const JiraTask = z.object({
+  projectId: Id,
+  /** `PAY-142`. */
+  key: z.string().min(1).max(64),
+  summary: z.string().max(1_000),
+  status: z.string().max(200),
+  statusCategory: JiraStatusCategory,
+  /** Bug, Story, Task and so on; null when not read. */
+  type: z.string().max(200).nullable(),
+  priority: z.string().max(200).nullable(),
+  /** Display names; null when unassigned or not read. */
+  assignee: z.string().max(200).nullable(),
+  reporter: z.string().max(200).nullable(),
+  labels: z.array(z.string().max(255)).max(100),
+  /** The task's page on the site. */
+  url: z.url(),
+  /** When Jira last changed it; null when not read. */
+  updatedAt: Timestamp.nullable(),
+});
+export type JiraTask = z.infer<typeof JiraTask>;
+
+/** An Atlassian site the signed-in account can reach, with the id every tool call needs. */
+export const JiraSiteAccess = z.object({
+  cloudId: z.string().min(1),
+  /** `https://acme.atlassian.net`. */
+  url: z.string().min(1),
+  name: z.string(),
+});
+export type JiraSiteAccess = z.infer<typeof JiraSiteAccess>;
+
+/**
+ * `GET /api/jira`: whether CodeFactory is signed in to Atlassian.
+ * - `disconnected`: never signed in, or signed out;
+ * - `pending`: a sign-in was started and waits for the browser to come back;
+ * - `connected`: signed in, with the sites it can reach;
+ * - `error`: signed in once, but the server refused (`error` says why; sign in again).
+ */
+export const JiraConnection = z.object({
+  state: z.enum(["disconnected", "pending", "connected", "error"]),
+  sites: z.array(JiraSiteAccess),
+  error: z.string().nullable(),
+});
+export type JiraConnection = z.infer<typeof JiraConnection>;
+
+/**
+ * `POST /api/jira/connect`: the page to open in the browser to sign in, or null when already
+ * signed in. Atlassian sends the browser back to CodeFactory, which finishes the sign-in.
+ */
+export const JiraConnectResponse = z.object({ authorizeUrl: z.url().nullable() });
+export type JiraConnectResponse = z.infer<typeof JiraConnectResponse>;
+
+/** `GET /api/projects/:id/jira/tasks` (and the answer to a refresh). */
+export const JiraTasksResponse = z.object({
+  /** The project's link; null when it has none. */
+  link: JiraLink.nullable(),
+  tasks: z.array(JiraTask),
+  /** When the tasks were last read from Jira; null before the first read. */
+  syncedAt: Timestamp.nullable(),
+  /** Why the last read failed; null when it didn't. */
+  error: z.string().nullable(),
+});
+export type JiraTasksResponse = z.infer<typeof JiraTasksResponse>;
+
+/**
+ * Payload of `jira.tasks.synced`: a read of a project's tasks that changed something. `tasks`
+ * are the new or changed ones, `removed` the keys that no longer match (done, moved or deleted).
+ */
+export const JIRA_EVENT_PAYLOADS = {
+  "jira.tasks.synced": z.object({
+    projectId: Id,
+    tasks: z.array(JiraTask).max(JIRA_TASKS_MAX),
+    removed: z.array(z.string().min(1)).max(JIRA_TASKS_MAX * 2),
+  }),
+} as const;

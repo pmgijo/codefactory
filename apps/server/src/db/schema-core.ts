@@ -8,6 +8,7 @@ import type {
   GitHubPrRef,
   GitHubRepo,
   Item,
+  JiraLink,
   JsonValue,
   McpServerState,
   ProjectRemoteWarning,
@@ -86,6 +87,8 @@ export const projects = sqliteTable(
     sessionReview: integer("session_review", { mode: "boolean" }),
     /** A model per step for Assisted and Manual (`Project.tiers`); null: no tier is set. */
     tiers: json<ProjectTiers>("tiers"),
+    /** The Jira space the project takes its tasks from (`Project.jira`); null: none. */
+    jira: json<JiraLink>("jira"),
     pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
     /** Manual list position (§13); the migration backfills it from the alphabetical order. */
     sortOrder: integer("sort_order").notNull().default(0),

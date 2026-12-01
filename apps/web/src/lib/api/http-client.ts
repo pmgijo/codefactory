@@ -61,6 +61,7 @@ import {
   httpVoiceApi,
 } from "./http-features";
 import { httpGithubApi, httpOrchestrationApi, httpSessionConflictApi } from "./http-orchestration";
+import { httpJiraApi } from "./jira-api";
 import { httpQueueApi } from "./queue-api";
 import { RealtimeSocket } from "./realtime-socket";
 import { openTerminalSocket } from "./terminal-channel";
@@ -203,6 +204,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     factory: httpFactoryApi(http),
     context: httpContextApi(http),
     groundTruth: httpGroundTruthApi(http),
+    jira: httpJiraApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
     secrets: httpSecretsApi(http),

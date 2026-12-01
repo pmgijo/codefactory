@@ -9,6 +9,7 @@ export type ProjectSection =
   | "overview"
   | "sessions"
   | "github"
+  | "jira"
   | "automations"
   | "context"
   | "vision"
@@ -35,6 +36,7 @@ export function ProjectTabs({
   section,
   counts,
   factory,
+  jira = false,
   actions,
 }: {
   projectId: string;
@@ -42,6 +44,8 @@ export function ProjectTabs({
   counts: { sessions: number; automations: number; context: number };
   /** Factory modes show their pipeline on Overview; the tab says nothing different. */
   factory: boolean;
+  /** The project is linked to a Jira space: its tasks get a tab. */
+  jira?: boolean;
   actions?: ReactNode;
 }) {
   // The open tab is marked for assistive technology too, not just by its underline.
@@ -79,6 +83,16 @@ export function ProjectTabs({
         >
           GitHub
         </Link>
+        {jira && (
+          <Link
+            to="/projects/$projectId"
+            params={params}
+            search={{ tab: "jira" }}
+            {...mark("jira")}
+          >
+            Jira
+          </Link>
+        )}
         <Link to="/projects/$projectId/automations" params={params} {...mark("automations")}>
           Automations {counts.automations > 0 && <Count>{counts.automations} on</Count>}
         </Link>
