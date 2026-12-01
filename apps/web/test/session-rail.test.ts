@@ -3,6 +3,7 @@ import {
   gateTrail,
   type PrGatesResponse,
   type Session,
+  type SessionClarify,
 } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { carriesWork, type SessionRailFacts, sessionTrailInput } from "@/lib/session-rail";
@@ -175,5 +176,37 @@ describe("with a pull request", () => {
     // 404 from an older server: no gates, so the last turn's run stands in.
     const run = checks({ lastRun: { failing: [], checkpoint: 1 } });
     expect(marks({ session: { pr: PR, checks: run }, gates: null })[1]).toBe("gates:passed");
+  });
+});
+
+describe("Clarify, for a session from an issue (§16.5)", () => {
+  const asked = (patch: Partial<NonNullable<SessionClarify["question"]>> = {}): SessionClarify => ({
+    question: { status: "in_progress", decidedBy: null, changedAfter: false, ...patch },
+    changedFirst: false,
+  });
+
+  it("has no Clarify step where the session has no Clarify record", () => {
+    expect(marks({ clarify: null })[0]).toBe("implement:working");
+  });
+
+  it("is at Clarify before anything was asked or changed, and waits on you while asked", () => {
+    const fresh = { question: null, changedFirst: false };
+    expect(marks({ clarify: fresh }).slice(0, 2)).toEqual(["clarify:working", "implement:locked"]);
+    expect(marks({ clarify: asked() }).slice(0, 2)).toEqual([
+      "clarify:waiting_person",
+      "implement:locked",
+    ]);
+  });
+
+  it("moves to Implement once answered, built while open, or built without asking", () => {
+    expect(marks({ clarify: asked({ status: "completed" }) }).slice(0, 2)).toEqual([
+      "clarify:passed",
+      "implement:working",
+    ]);
+    expect(marks({ clarify: asked({ changedAfter: true }) })[0]).toBe("clarify:passed_assumed");
+    expect(marks({ clarify: { question: null, changedFirst: true } })[0]).toBe("clarify:skipped");
+    // A pull request means code changed, even with no file edit recorded.
+    const pr = { session: { pr: PR }, clarify: { question: null, changedFirst: false } };
+    expect(marks(pr)[0]).toBe("clarify:skipped");
   });
 });
