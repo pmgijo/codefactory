@@ -1,7 +1,7 @@
-import type { ProviderBudget, ProviderBudgetStatus } from "@codefactory/contracts";
+import type { ModelMultiplier, ProviderBudget, ProviderBudgetStatus } from "@codefactory/contracts";
 import { localToday, shiftDay } from "./format";
 
-/** Sample provider budgets for the mock client: Claude weekly in dollars, Copilot monthly. */
+/** Sample provider budgets for the mock client: Claude weekly in dollars, Copilot in credits. */
 export const MOCK_PROVIDER_BUDGETS: ProviderBudget[] = [
   {
     id: "pb-claude",
@@ -15,12 +15,17 @@ export const MOCK_PROVIDER_BUDGETS: ProviderBudget[] = [
   {
     id: "pb-copilot",
     provider: "copilot",
-    unit: "tokens",
+    unit: "credits",
     limit: 150_000,
     period: "monthly",
     warnAtPercent: 80,
     enabled: true,
   },
+];
+
+/** A sample multiplier for the mock (not a published figure). */
+export const MOCK_MULTIPLIERS: ModelMultiplier[] = [
+  { provider: "copilot", model: "claude-sonnet-5-5", multiplier: 1, asOf: "2026-12-01" },
 ];
 
 const NAMES: Record<string, string> = { claude: "Claude", copilot: "GitHub Copilot" };
@@ -55,6 +60,8 @@ export function mockProviderStatuses(budgets: ProviderBudget[]): ProviderBudgetS
       percent,
       state: percent >= 100 ? "exceeded" : percent >= b.warnAtPercent ? "warning" : "ok",
       estimated: b.unit === "usd",
+      // A sample model the mock's multiplier table doesn't cover yet.
+      unmultipliedModels: b.unit === "credits" ? ["gpt-5.3-codex"] : [],
     };
   });
 }

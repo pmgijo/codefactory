@@ -11,14 +11,20 @@ export const UNIT_LABEL: Record<BudgetUnit, string> = {
   usd: "US dollars (API-equivalent)",
   tokens: "Tokens (input + output)",
   requests: "Requests (one per turn)",
+  credits: "Credits (requests × model multiplier)",
 };
+
+/** How credits are counted, for help text and the top bar's tooltip. */
+export const CREDITS_RULE =
+  "One request per turn CodeFactory starts (a user or agent prompt, not each tool call), times the model's multiplier. A model without a multiplier counts 1. Compare it with your company's usage page.";
 
 /** What each unit counts, for help text. */
 export const UNIT_HELP: Record<BudgetUnit, string> = {
   usd: "The recorded cost: reported by the provider, else priced from list prices. API-equivalent, not your bill.",
   tokens: "Uncached input plus output tokens as recorded. Cache reads and writes are not counted.",
   requests:
-    "One per turn CodeFactory records; calls the agent makes inside a turn are not visible.",
+    "One per turn CodeFactory starts (a user or agent prompt), whether or not it reported usage. Tool calls inside a turn don't count.",
+  credits: CREDITS_RULE,
 };
 
 export const PERIOD_SHORT: Record<ProviderBudgetPeriod, string> = { weekly: "wk", monthly: "mo" };
@@ -40,7 +46,8 @@ export function exactAmount(n: number, unit: BudgetUnit): string {
   if (unit === "usd") {
     return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
   }
-  return `${Math.round(n).toLocaleString("en-US")} ${unit}`;
+  const count = n.toLocaleString("en-US", { maximumFractionDigits: unit === "credits" ? 2 : 0 });
+  return `${count} ${unit}`;
 }
 
 /** "Mon 30 Nov – Sun 6 Dec" for a period's first and last local day. */
