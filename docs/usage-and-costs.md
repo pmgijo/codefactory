@@ -68,16 +68,18 @@ Budgets are alerts; they don't stop work. To hard-stop autonomous work on spend,
 
 ### Provider budgets
 
-When your company gives you an allowance per provider (say US$360 a week of Claude, or 150,000 credits a month of GitHub Copilot), add it under **Budgets** on the Usage page: the provider, the amount, a unit and a period.
+When your company gives you an allowance per provider (say US$360 a week of Claude, or 150,000 credit points a month of GitHub Copilot), add it under **Budgets** on the Usage page: the provider, the amount, a unit and a period.
 
-- **Units.** Everything is counted from the ledger, one row per turn:
-  - **US dollars**: the recorded cost (the provider's own figure, else the tokens priced from the price table). This is API-equivalent, what the work would cost on API credits, not your company's bill.
-  - **Tokens**: uncached input plus output tokens as recorded. Cache reads and cache writes are not counted; reasoning tokens are already part of output.
-  - **Requests**: one per turn CodeFactory records. Calls the agent makes inside a turn are not visible, so a turn counts once.
+- **Units.**
+  - **US dollars**: the recorded cost from the ledger (the provider's own figure, else the tokens priced from the price table). This is API-equivalent, what the work would cost on API credits, not your company's bill.
+  - **Tokens**: uncached input plus output tokens from the ledger. Cache reads and cache writes are not counted; reasoning tokens are already part of output.
+  - **Requests**: one per turn CodeFactory starts on that provider (a user or agent prompt, compactions included), whether or not the provider reported usage for it. Tool calls inside a turn don't count.
+  - **Credits**: requests times the model's multiplier, the way metered plans such as GitHub Copilot's count premium requests: a cheaper model can count 0 or less than 1 per request, a premium one several. The model is the one the turn's usage was recorded under, else the session's model. **Verify it** against your company's Copilot usage page, since one turn is counted as one request.
 
   If you don't know what your company's "credit" counts (tokens, premium requests or dollars), ask your admin; you can change the unit later.
+- **Credit multipliers.** Under the budgets, **Credit multipliers** holds credits per request by model: a provider, a model id or prefix (matched exactly, else by the longest prefix), the multiplier, the date it was checked and an optional source link. None are built in. Copy them from your company's GitHub Copilot plan or GitHub's published model multipliers. **A model without a multiplier counts 1 per request**; the panel lists the models used this period that have none, each with a button to add it, and the top bar's tooltip names them too.
 - **Periods.** **Weekly** runs from Monday 00:00 to the end of Sunday, **monthly** is the calendar month, both in the usage timezone (the machine's unless you set one).
-- **Top bar.** With at least one provider budget, the top bar's Usage link shows a meter per provider, such as `Claude $212 / $360 wk` and `GitHub Copilot 135k / 150k mo`, with a slim bar that turns amber at the warning share and red when over. Hover or focus it for the period's dates, the exact figures and the unit; click it to open Usage. On narrower windows only the bars show. Without provider budgets it shows today's spend as before.
+- **Top bar.** With at least one provider budget, the top bar's Usage link shows a meter per provider, such as `Claude $212 / $360 wk` and `GitHub Copilot 48k / 150k credits mo`, with a slim bar that turns amber at the warning share and red when over. Hover or focus it for the period's dates, the exact figures and the unit (for credits, the counting rule and any models still missing a multiplier); click it to open Usage. On narrower windows only the bars show. Without provider budgets it shows today's spend as before.
 - **Alerts.** Reaching the warning share (default 80%) and passing the limit each raise an inbox item, once per budget and period.
 
 ## Where it's stored
@@ -85,7 +87,7 @@ When your company gives you an allowance per provider (say US$360 a week of Clau
 | | |
 |---|---|
 | Ledger | `~/.codefactory/codefactory.db` |
-| Prices, budgets, provider budgets, warning level, timezone | `~/.codefactory/usage-settings.json` |
+| Prices, budgets, provider budgets, credit multipliers, warning level, timezone | `~/.codefactory/usage-settings.json` |
 
 ## API
 
