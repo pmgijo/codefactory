@@ -19,6 +19,7 @@ import {
   Session,
   SessionGithubResponse,
   StartFreshRoleResponse,
+  SubmitPrReviewResponse,
   TriageIssueResult,
 } from "@codefactory/contracts";
 import type { CodeFactoryClient } from "./client";
@@ -71,6 +72,8 @@ export function httpGithubApi(http: Fetcher): GithubApi {
     prDiff: (prId) => get(`/prs/${enc(prId)}/diff`, (v) => GithubPrDiff.parse(v)),
     merge: (prId, req = {}) =>
       post(`/prs/${enc(prId)}/merge`, req, (v) => MergePrResponse.parse(v)),
+    review: (prId, req) =>
+      post(`/prs/${enc(prId)}/reviews`, req, (v) => SubmitPrReviewResponse.parse(v)),
     gates: (prId) => get(`/prs/${enc(prId)}/gates`, (v) => PrGatesResponse.parse(v)),
     allowFinding: (prId, req) =>
       post(`/prs/${enc(prId)}/gates/allowances`, req, (v) => PrGatesResponse.parse(v)),
