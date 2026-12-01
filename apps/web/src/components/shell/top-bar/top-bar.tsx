@@ -1,46 +1,21 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { ChartColumnBig, House, Inbox, Search } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { House, Inbox, Search } from "lucide-react";
 import { Hotkey } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
-import { TodaySpend } from "@/components/usage/today-spend";
 import { useSnapshot } from "@/lib/queries";
 import { formatCombo, shortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui";
 import { Logo } from "../logo";
 import { BarActions } from "./bar-actions";
-import { barItem, barItemActive } from "./bar-item";
+import { BarLink } from "./bar-link";
 import { ProjectSwitcher } from "./project-switcher";
-
-/** A top-bar link that shows as the open page when the path is (or, if not exact, starts with) `to`. */
-function BarLink({
-  to,
-  exact = true,
-  label,
-  children,
-}: {
-  to: "/" | "/inbox" | "/reports";
-  exact?: boolean;
-  label?: string;
-  children: React.ReactNode;
-}) {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const active = exact ? pathname === to : pathname.startsWith(to);
-  return (
-    <Link
-      to={to}
-      aria-label={label}
-      aria-current={active ? "page" : undefined}
-      className={cn(barItem, active && barItemActive)}
-    >
-      {children}
-    </Link>
-  );
-}
+import { UsageLink } from "./usage-link";
 
 /**
  * The bar across the top of the app (§13), in place of a left sidebar: Home, the project
- * switcher, search (Ctrl K), the Inbox with its count, today's spend, and the app's actions.
+ * switcher, search (Ctrl K), the Inbox with its count, today's spend or
+ * the provider budget meters, and the app's actions.
  * Everything else is reached from the project switcher, the session strip below the bar, or
  * the command palette. Phones and portrait tablets use a menu drawer instead (`MobileNavDrawer`).
  */
@@ -99,13 +74,7 @@ export function TopBar() {
           </span>
         )}
       </BarLink>
-      <BarLink to="/reports" exact={false} label="Usage">
-        <ChartColumnBig className="size-4 text-muted-foreground" />
-        <span className="hidden sm:inline">Usage</span>
-        <span className="hidden lg:inline">
-          <TodaySpend />
-        </span>
-      </BarLink>
+      <UsageLink />
       <BarActions />
     </header>
   );
