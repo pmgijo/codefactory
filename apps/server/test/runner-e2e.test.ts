@@ -48,9 +48,11 @@ describe("server <-> runner", () => {
     const lock = readLiveRunnerLock(server.paths.runnerLock);
     expect(lock && lock.pid !== process.pid).toBe(true);
 
-    server.store.append([
-      { type: "session.created", sessionId: "s1", payload: { session: sampleSession } },
-    ]);
+    // Recorded as starting, as the session service does: `waitForRunner` returns on connect, and
+    // the recovery that runs once the runner is configured would take a `running` session with
+    // no resume token for one a restart cut off, and file a failed run for it.
+    const session = { ...sampleSession, status: "starting" as const };
+    server.store.append([{ type: "session.created", sessionId: "s1", payload: { session } }]);
     const result = await runner?.request({
       name: "session.start",
       sessionId: "s1",
