@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CircleDot, ExternalLink, GitPullRequest } from "lucide-react";
+import { CircleDot, ExternalLink, GitPullRequest, SquareKanban } from "lucide-react";
 import type { ReactNode } from "react";
 import { SectionLabel } from "@/components/common/bits";
 import { capText } from "@/components/factory/item-cost";
@@ -17,7 +17,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFactoryItem } from "@/lib/factory";
 import { ago } from "@/lib/format";
+import { jiraTaskOf } from "@/lib/jira";
 import { platform } from "@/lib/platform";
+import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { NeedActions } from "./need-actions";
 import { cardNumber, cardStateLabel, type ViewCard } from "./stages";
@@ -46,9 +48,11 @@ function ExternalButton({ url, children }: { url: string; children: ReactNode })
 
 function Body({ projectId, card }: { projectId: string; card: ViewCard }) {
   const { data, error } = useFactoryItem(projectId, card.item.id);
+  const project = useProject(projectId);
   if (error) return <p className="px-4 text-2xs text-muted-foreground">{error.message}</p>;
   if (!data) return <Skeleton className="mx-4 h-48 rounded-xl" />;
   const { item } = data;
+  const jira = jiraTaskOf(project, item.workKey);
   // The item's own figure; the card's (from the status) if the item came without one.
   const cost = data.cost ?? card.item.cost;
   const cap = capText(cost);
@@ -84,13 +88,18 @@ function Body({ projectId, card }: { projectId: string; card: ViewCard }) {
       </section>
       <PartStrip item={item} projectId={projectId} />
       <section className="space-y-2 rounded-xl border border-border bg-card p-3">
-        <Fact label="Issue">
+        <Fact label={jira ? "Jira task" : "Issue"}>
           {item.issue ? (
             <ExternalButton url={item.issue.url}>
               <CircleDot className="size-3" />#{item.issue.number}
             </ExternalButton>
+          ) : jira?.url ? (
+            <ExternalButton url={jira.url}>
+              <SquareKanban className="size-3" />
+              {jira.key}
+            </ExternalButton>
           ) : (
-            "—"
+            (jira?.key ?? "—")
           )}
         </Fact>
         <Fact label={!item.pr && pr ? "Pull request (rebuilt)" : "Pull request"}>
