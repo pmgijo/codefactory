@@ -150,6 +150,10 @@ export class ProjectService {
     else if (patch.tiers !== undefined) {
       next.tiers = applyProjectTiersPatch(current.tiers, patch.tiers);
     }
+    // The Jira space it takes its tasks from; null unlinks it (its synced tasks stay listed until
+    // the next read finds no link).
+    if (patch.jira === null) delete next.jira;
+    else if (patch.jira !== undefined) next.jira = patch.jira;
     // Applies to sessions started from now on; running ones stay where they run.
     if (patch.execution !== undefined) {
       if (patch.execution.backend === "docker" && current.kind !== "github") {

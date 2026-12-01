@@ -27,6 +27,7 @@ import { githubRoutes, projectGithubRoutes, prRoutes, sessionGithubRoutes } from
 import { projectGroundTruthRoutes } from "./ground-truth";
 import { imageRoutes } from "./images";
 import { inboxRoutes } from "./inbox";
+import { jiraRoutes, projectJiraRoutes } from "./jira";
 import { conflictRoutes, orchestrationRoutes } from "./orchestration";
 import { projectRoutes } from "./projects";
 import { remoteImageRoutes } from "./remote-image";
@@ -86,6 +87,8 @@ export function createApi(ctx: ApiContext) {
       .route("/factory", factoryRoutes(s))
       .route("/prs", prRoutes(s))
       .route("/github", githubRoutes(s))
+      .route("/jira", jiraRoutes(s))
+      .route("/projects", projectJiraRoutes(s))
       .route("/sessions", sessionGithubRoutes(s))
       .route("/sessions", sessionRoutes(s, ctx.token))
       .route("/sessions", workbenchRoutes(s))

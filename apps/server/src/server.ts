@@ -128,6 +128,8 @@ export interface StartServerOptions {
    * background polling (default on unless `CODEFACTORY_GITHUB_SYNC=0`).
    */
   github?: ServicesOptions["github"] & { sync?: boolean };
+  /** Jira's connection, sign-in and timing seams (tests). */
+  jira?: Omit<NonNullable<ServicesOptions["jira"]>, "serverUrl">;
   /** Automations (§10): clock, scheduler timings and file rescans for tests. */
   automations?: ServicesOptions["automations"];
   /** Factory loop (§10.1): tick interval, background ticking, a scripted GitHub for tests. */
@@ -255,6 +257,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     selfvoice: opts.selfvoice,
     orchestration: opts.orchestration,
     github: opts.github,
+    jira: { ...opts.jira, serverUrl: () => `http://127.0.0.1:${port}` },
     automations: opts.automations,
     factory: opts.factory,
     selfUpdate: opts.selfUpdate,
@@ -273,6 +276,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   services.redetector.start();
   services.usage.start();
   services.automations.start();
+  services.jira.start();
   services.factory.start();
   // Carries on the site imports that were under way before a restart (§12.7).
   services.contextImports.start();
@@ -307,7 +311,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       cookieName: tokenCookie,
       allowedOrigins,
       // `/mcp` authenticates agents with per-session tokens instead of the install token.
-      publicPaths: new Set(["/api/health", "/mcp"]),
+      // Atlassian sends the browser back here after the Jira sign-in: the cookie is SameSite=Strict, so
+      // that cross-site return carries none; the sign-in's own one-time `state` guards it instead.
+      publicPaths: new Set(["/api/health", "/mcp", "/api/jira/callback"]),
     }),
   );
   const api = createApi({
@@ -409,6 +415,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.lifecycle.stop();
       services.orchestration.stop();
       services.github.stop();
+      services.jira.stop();
       // Its git checks run in project folders: waited for below, before the database closes.
       const redetectorStopped = services.redetector.stop();
       services.usage.stop();

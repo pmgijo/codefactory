@@ -61,6 +61,7 @@ const project: Project = {
     enabled: false,
   },
   execution: { backend: "docker" },
+  jira: { site: "acme.atlassian.net", projectKey: "PAY", jql: "labels = codefactory" },
   pinned: true,
   sortOrder: 3,
   remoteWarning: {
@@ -147,6 +148,7 @@ describe("a project", () => {
       remoteWarning: _warning,
       sessionReview: _review,
       tiers: _tiers,
+      jira: _jira,
       ...rest
     } = project;
     const local = Project.parse({ ...rest, kind: "local" });
