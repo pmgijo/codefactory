@@ -5,6 +5,7 @@ import {
   JiraTask,
   jiraKeyOf,
   jiraLinkJql,
+  jiraPrTitle,
   jiraTaskUrl,
   jiraWorkKey,
   UpdateProjectRequest,
@@ -91,5 +92,28 @@ describe("work on a Jira task", () => {
       updatedAt: null,
     };
     expect(JiraTask.parse(old).description).toBeNull();
+  });
+});
+
+describe("a pull request title for Jira work", () => {
+  it("starts with the task's key, once, whatever the agent wrote", () => {
+    expect(jiraPrTitle("Retry failed webhooks", "PAY-142")).toBe("PAY-142: Retry failed webhooks");
+    for (const written of [
+      "PAY-142: Retry failed webhooks",
+      "pay-142 Retry failed webhooks",
+      "[PAY-142] Retry failed webhooks",
+      "PAY-142 - Retry failed webhooks",
+      "  PAY-142:Retry failed webhooks ",
+    ]) {
+      expect(jiraPrTitle(written, "PAY-142")).toBe("PAY-142: Retry failed webhooks");
+    }
+    // Another task's key isn't this one's: it stays in the title.
+    expect(jiraPrTitle("PAY-1420 fix", "PAY-142")).toBe("PAY-142: PAY-1420 fix");
+    expect(jiraPrTitle("PAY-142", "PAY-142")).toBe("PAY-142: PAY-142");
+    expect(jiraPrTitle("x".repeat(300), "PAY-142")).toHaveLength(256);
+  });
+
+  it("leaves the title of other work as it is", () => {
+    expect(jiraPrTitle(" fix(web): a thing ", null)).toBe("fix(web): a thing");
   });
 });
