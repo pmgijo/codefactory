@@ -46,7 +46,7 @@ export function JiraSignIn() {
         <div className="truncate text-muted-foreground">
           {state === "connected"
             ? sites
-              ? `Can reach ${sites}`
+              ? `${status?.account ? `As ${status.account.name} · ` : ""}Can reach ${sites}`
               : "No Jira site found for this account"
             : state === "error"
               ? status?.error
