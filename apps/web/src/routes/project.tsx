@@ -2,6 +2,8 @@ import { isFactoryMode } from "@codefactory/contracts";
 import { AutonomyPanel } from "@/components/factory/autonomy-dialog";
 import { OpenFactoryViewButton } from "@/components/factory/factory-actions";
 import { ProjectGithub } from "@/components/github/project-github";
+import { ProjectJiraSettings } from "@/components/jira/jira-settings";
+import { ProjectJira } from "@/components/jira/jira-tasks";
 import { ProjectOverview } from "@/components/project/overview";
 import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
@@ -13,7 +15,7 @@ import { useSnapshot } from "@/lib/queries";
 import { activeSessions, type SessionView, sessionCounts } from "@/lib/session-filter";
 
 /** The pages of a project that share one address; Automations, Context and Vision are routes. */
-export type ProjectTab = "overview" | "sessions" | "github" | "settings";
+export type ProjectTab = "overview" | "sessions" | "github" | "jira" | "settings";
 
 /**
  * A project (§8.4, §9, §13): one tab bar for the whole project. Overview, Sessions, GitHub and
@@ -50,12 +52,15 @@ export function ProjectPage({
         <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-6">
           {open === "github" ? (
             <ProjectGithub project={project} />
+          ) : open === "jira" ? (
+            <ProjectJira project={project} />
           ) : open === "settings" ? (
             <div className="space-y-10">
               <AutonomyPanel project={project} />
               <ProjectSettings project={project} />
               <ProjectTiersSettings project={project} />
               <ProjectExecution project={project} />
+              <ProjectJiraSettings project={project} />
             </div>
           ) : open === "sessions" ? (
             <SessionsTab
