@@ -15,38 +15,7 @@ import { useSnapshotData } from "@/lib/queries";
 import { useServerReach } from "@/lib/server-reach";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
-import { useComposerStore } from "@/stores/composer";
 import { useLayoutStore } from "@/stores/layout";
-
-/** Suggestions that fill the composer; shared by the Assistant's empty state. */
-export function SuggestionGrid({
-  draftKey,
-  items,
-}: {
-  draftKey: string;
-  items: { icon: typeof Bot; text: string }[];
-}) {
-  const setText = useComposerStore((s) => s.setText);
-  const focus = useComposerStore((s) => s.focus);
-  return (
-    <div className="relative mt-8 grid w-full max-w-2xl grid-cols-2 gap-2">
-      {items.map((s) => (
-        <button
-          key={s.text}
-          type="button"
-          onClick={() => {
-            setText(draftKey, s.text);
-            focus();
-          }}
-          className="flex items-center gap-3 rounded-xl border border-border bg-card/60 px-3.5 py-3 text-left text-[13px] text-muted-foreground transition-colors hover:border-primary/30 hover:bg-card hover:text-foreground"
-        >
-          <s.icon className="size-4 shrink-0 text-primary/80" />
-          {s.text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** The sentence under the title: what is going on, in numbers. */
 function Summary({ working, waiting }: { working: number; waiting: number }) {
