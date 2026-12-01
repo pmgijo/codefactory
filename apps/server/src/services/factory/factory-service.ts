@@ -55,6 +55,7 @@ import type { SettingsStore } from "../../settings-store";
 import { badRequest, conflict, errorMessage, notFound } from "../errors";
 import type { Exec } from "../exec";
 import type { InboxService } from "../inbox-service";
+import { jiraTasksOf } from "../jira/store";
 import type { NoticeDraft } from "../orchestration/notices";
 import type { ProjectService } from "../projects/project-service";
 import { type RunnerPort, type RunnerRouter, runnerForSession } from "../runner-port";
@@ -233,6 +234,7 @@ export class FactoryService {
       mainCi,
       runnerOf: (sessionId) => runnerForSession(deps, sessionId),
       gateRuns: new PrGateRuns(),
+      jira: { tasks: (projectId) => jiraTasksOf(deps.db, projectId) },
       guard: new GateGuard({
         runner: deps.runner,
         // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.

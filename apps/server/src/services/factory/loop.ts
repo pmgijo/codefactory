@@ -16,6 +16,7 @@ import { fileDueFollowUps } from "./follow-ups";
 import { GUARD_BROKEN_NOTE, guardBroken, settleGuard } from "./guard-state";
 import { itemHeld, settleHolds } from "./hold";
 import { classifyPending, intakeFailedChecks, intakeIssues } from "./intake";
+import { intakeJiraTasks } from "./intake-jira";
 import { settleInterviewInbox } from "./interview";
 import { enforceItemBudgets } from "./item-budget";
 import { settleLateStarts } from "./late-start";
@@ -191,6 +192,7 @@ export async function runTick(
   const drained = loop.drain ? new Set(loop.drain.itemIds) : undefined;
   if (!drained) {
     loop = await intakeIssues(ctx, project, loop);
+    loop = await intakeJiraTasks(ctx, project, loop);
     loop = await intakeFailedChecks(ctx, project, loop);
     await classifyPending(ctx, project);
   }
