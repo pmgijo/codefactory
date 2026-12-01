@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { GitHubIssueRef, GitHubPrRef, Id, Timestamp } from "./common";
 import { ALLOWANCE_REASON_MAX } from "./factory-gates";
+import { PrMergeMethod, PrViewerAccess } from "./pr-viewer";
 
 /**
  * GitHub issue and pull request flow (§9): projections synced from GitHub, the events the
@@ -206,6 +207,11 @@ export const GithubPrDetails = GithubPr.extend({
   mergeState: PrMergeState.optional(),
   /** Every changed file GitHub lists (up to 3000), without patches (see `/api/prs/:id/diff`). */
   files: z.array(GithubPrFile),
+  /**
+   * What the person looking may do with it (merge, which methods, review); absent from older
+   * servers, which then offer everything as before.
+   */
+  viewer: PrViewerAccess.optional(),
 });
 export type GithubPrDetails = z.infer<typeof GithubPrDetails>;
 
@@ -347,7 +353,7 @@ export type GithubLabelRequest = z.infer<typeof GithubLabelRequest>;
 
 export const MergePrRequest = z
   .object({
-    method: z.enum(["squash", "merge", "rebase"]).default("squash"),
+    method: PrMergeMethod.default("squash"),
     /** Only merge when the head is still this commit. */
     sha: z.string().optional(),
     commitTitle: z.string().max(256).optional(),
