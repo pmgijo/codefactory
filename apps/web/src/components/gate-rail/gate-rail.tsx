@@ -123,7 +123,7 @@ function GateMark({
           <PopoverTrigger
             aria-label={`${name}: ${gate.label}. Show what was checked`}
             data-testid="gate-rail-gate-open"
-            className="rounded-sm underline decoration-dotted underline-offset-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-full py-0.5 ring-1 ring-border outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
           >
             {glyph}
           </PopoverTrigger>
@@ -191,7 +191,9 @@ export function GateRail({
             <div
               className={cn(
                 "flex min-w-0 flex-col gap-0.5 rounded-md px-2 py-1",
-                !vertical && "shrink-0",
+                // In a row a step keeps its width but never reaches into the next one: its note
+                // wraps to two lines within it, and the full text is in its title.
+                !vertical && "max-w-[13rem] shrink-0",
                 step.current && "bg-primary/10",
                 step.state === "failed" && "bg-status-failed/[0.08]",
               )}
@@ -214,7 +216,11 @@ export function GateRail({
                 now={now}
               />
               {step.detail && (
-                <span className="text-2xs text-muted-foreground" data-testid="gate-rail-detail">
+                <span
+                  className={cn("text-2xs text-muted-foreground", !vertical && "line-clamp-2")}
+                  title={typeof step.detail === "string" ? step.detail : undefined}
+                  data-testid="gate-rail-detail"
+                >
                   {step.detail}
                 </span>
               )}
