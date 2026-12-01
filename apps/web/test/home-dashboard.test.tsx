@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createMockClient } from "@/lib/api/mock";
 import { HomePage } from "@/routes/home";
+import { useConnectionStore } from "@/stores/connection";
 import { useLayoutStore } from "@/stores/layout";
 import { renderWithClient } from "./utils";
 
@@ -9,7 +10,10 @@ import { renderWithClient } from "./utils";
 
 const render = () => renderWithClient(<HomePage />, createMockClient(), { withRouter: true });
 
-beforeEach(() => useLayoutStore.setState({ chiefOpen: true }));
+beforeEach(() => {
+  useLayoutStore.setState({ chiefOpen: true });
+  useConnectionStore.setState({ socket: "open", lostAt: null });
+});
 
 describe("home dashboard", () => {
   it("lists what needs you, what is working and every project", async () => {
