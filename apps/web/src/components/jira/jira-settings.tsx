@@ -132,7 +132,8 @@ export function ProjectJiraSettings({ project }: { project: Project }) {
               onChange={(e) => setJql(e.target.value)}
             />
             <p className="text-3xs text-muted-foreground">
-              Added to “project = {key.trim().toUpperCase() || "KEY"} AND statusCategory != Done” with AND.
+              Added to “project = {key.trim().toUpperCase() || "KEY"} AND statusCategory != Done”
+              with AND.
             </p>
           </div>
           <div className="flex items-center gap-2 sm:col-span-2">
