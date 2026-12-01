@@ -67,15 +67,23 @@ function ActionApprovalCard({
     const denied = item.decision === "deny" || item.status === "declined";
     const Icon = denied ? ShieldX : ShieldCheck;
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-border bg-card/50 px-3 py-2 text-[13px] text-muted-foreground">
-        <Icon
-          className={cn("size-4 shrink-0", denied ? "text-status-failed" : "text-status-done")}
-        />
-        <span className="min-w-0 truncate">{item.title}</span>
-        <span className="ml-auto shrink-0 text-2xs">
-          {item.decision ? decisionLabel[item.decision] : "Cancelled"}
-          {item.decidedBy && item.decidedBy !== "user" ? ` by ${item.decidedBy}` : ""}
-        </span>
+      <div className="rounded-lg border border-border bg-card/50 px-3 py-2 text-[13px] text-muted-foreground">
+        <div className="flex items-center gap-2">
+          <Icon
+            className={cn("size-4 shrink-0", denied ? "text-status-failed" : "text-status-done")}
+          />
+          <span className="min-w-0 truncate">{item.title}</span>
+          <span className="ml-auto shrink-0 text-2xs">
+            {item.decision ? decisionLabel[item.decision] : "Cancelled"}
+            {item.decidedBy && item.decidedBy !== "user" ? ` by ${item.decidedBy}` : ""}
+          </span>
+        </div>
+        {denied && item.decidedBy === "policy" && item.reason && (
+          <div className="mt-1 ml-6 text-2xs">
+            <p>{item.reason}</p>
+            <p>The policy denied this action; you did not cancel it.</p>
+          </div>
+        )}
       </div>
     );
   }
