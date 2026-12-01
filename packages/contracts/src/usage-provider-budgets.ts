@@ -16,8 +16,13 @@ import { Id, ProviderId } from "./common";
  *   not counted (reasoning tokens are already part of output).
  * - `requests`: one per turn CodeFactory records. A turn can make several model calls inside
  *   the agent; those are not visible, so a turn counts once.
+ * - `credits`: requests weighted by the model's multiplier from `UsageSettings.multipliers`
+ *   (a cheaper model can count 0 or less than 1 per request, a premium one several), as
+ *   metered plans such as GitHub Copilot's count them. One request per turn CodeFactory
+ *   starts (a user or agent prompt), never per tool call inside it; a model with no
+ *   multiplier counts 1. Compare it with the provider's own usage page to confirm.
  */
-export const BudgetUnit = z.enum(["usd", "tokens", "requests"]);
+export const BudgetUnit = z.enum(["usd", "tokens", "requests", "credits"]);
 export type BudgetUnit = z.infer<typeof BudgetUnit>;
 
 /**
@@ -27,6 +32,23 @@ export type BudgetUnit = z.infer<typeof BudgetUnit>;
  */
 export const ProviderBudgetPeriod = z.enum(["weekly", "monthly"]);
 export type ProviderBudgetPeriod = z.infer<typeof ProviderBudgetPeriod>;
+
+/**
+ * How many credits one request to a model counts, for `credits` budgets. User-entered (none
+ * are bundled): copy them from the provider plan's published model multipliers.
+ */
+export const ModelMultiplier = z.object({
+  provider: ProviderId,
+  /** Model id or prefix; matched exactly, then as the longest prefix at a `-` boundary. */
+  model: z.string().min(1),
+  /** Credits per request; 0 for models the plan doesn't count. */
+  multiplier: z.number().nonnegative(),
+  /** Date the multiplier was checked (YYYY-MM-DD). */
+  asOf: z.iso.date(),
+  /** Where it came from. */
+  sourceUrl: z.url().optional(),
+});
+export type ModelMultiplier = z.infer<typeof ModelMultiplier>;
 
 /** An allowance for one provider, in its own unit and period. */
 export const ProviderBudget = z.object({
@@ -60,5 +82,10 @@ export const ProviderBudgetStatus = z.object({
   state: z.enum(["ok", "warning", "exceeded"]),
   /** Part of a `usd` figure was priced from the price table rather than reported. */
   estimated: z.boolean(),
+  /**
+   * For `credits`: models used this period that have no multiplier, so each of their requests
+   * counted 1. Empty for other units.
+   */
+  unmultipliedModels: z.array(z.string()).default([]),
 });
 export type ProviderBudgetStatus = z.infer<typeof ProviderBudgetStatus>;
