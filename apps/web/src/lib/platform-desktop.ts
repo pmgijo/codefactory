@@ -36,6 +36,7 @@ export function createDesktopPlatform(
       folderPicker: true,
       osIntegration: true,
       nativeBrowser: Boolean(api.browser),
+      restartsServer: true,
     },
     nativeBrowser: api.browser ?? null,
     notificationPermission: () => "granted",

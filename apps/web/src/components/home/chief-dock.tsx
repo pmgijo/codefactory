@@ -10,8 +10,10 @@ import { QueuedMessages } from "@/components/thread/queued-messages";
 import { Transcript } from "@/components/thread/transcript";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranscript } from "@/lib/queries";
+import { useServerReach } from "@/lib/server-reach";
 import { activeTurn } from "@/lib/transcript/reducer";
 import { useLayoutStore } from "@/stores/layout";
+import { ServerConnecting, ServerOffline } from "./server-offline";
 
 /** The title of each half of Home ("What's going on", "Chief"): one size for both. */
 export const SECTION_TITLE = "text-xl font-semibold tracking-tight";
@@ -103,6 +105,7 @@ export function ChiefDock({
   half?: boolean;
 }) {
   const session = useRoleSession("orchestrator", null);
+  const reach = useServerReach();
   const width = useLayoutStore((s) => s.chiefWidth);
   const sized = wide
     ? "h-full w-full"
@@ -142,7 +145,12 @@ export function ChiefDock({
         </button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col">
-        {session ? (
+        {/* Without the server Chief can't answer: say so instead of a composer that can't send. */}
+        {reach === "offline" ? (
+          <ServerOffline compact />
+        ) : reach === "connecting" && !session ? (
+          <ServerConnecting className="p-4" testId="chief-connecting" />
+        ) : session ? (
           <ChiefThread session={session} />
         ) : (
           <>

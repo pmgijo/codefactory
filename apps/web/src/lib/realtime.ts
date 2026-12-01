@@ -17,6 +17,10 @@ import { snapshotKey } from "./queries";
 import { applyDomainEvent } from "./snapshot-reducer";
 import { updatesKey } from "./updates";
 
+/** Backoff for loading the first snapshot while the server can't be reached. */
+const FIRST_RETRY_MS = 1000;
+const MAX_RETRY_MS = 10_000;
+
 type EnvelopeListener = (env: EventEnvelope) => void;
 const GITHUB_EVENTS = new Set<string>(GITHUB_EVENT_TYPES);
 const listeners = new Set<EnvelopeListener>();
@@ -124,18 +128,33 @@ export function startRealtime(client: CodeFactoryClient, queryClient: QueryClien
     });
   };
 
-  load()
-    .then((snap) => {
-      if (stopped) return;
-      conn().setAuth("ok");
-      conn().setSeq(snap.seq);
-      conn().setRunner(snap.runner, snap.runners);
-      connect(snap.seq);
-    })
-    .catch(() => conn().setSocket("closed"));
+  // Until the first snapshot loads there is no socket to reconnect: try again with backoff, so
+  // a server started after the page opened shows up without a reload (§13). A 401 stops it.
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let retryDelay = FIRST_RETRY_MS;
+  const start = () => {
+    retry = undefined;
+    load()
+      .then((snap) => {
+        if (stopped) return;
+        conn().setAuth("ok");
+        conn().setSeq(snap.seq);
+        conn().setRunner(snap.runner, snap.runners);
+        connect(snap.seq);
+      })
+      .catch(() => {
+        if (stopped) return;
+        conn().setSocket("closed");
+        if (conn().auth === "unauthorized") return;
+        retry = setTimeout(start, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS);
+      });
+  };
+  start();
 
   return () => {
     stopped = true;
+    if (retry) clearTimeout(retry);
     offState();
     unsubscribe?.();
   };
