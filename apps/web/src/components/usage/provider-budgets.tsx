@@ -275,7 +275,7 @@ export function ProviderBudgetsPanel() {
               })
             }
           >
-            <Plus /> Add budget
+            <Plus /> Add provider budget
           </Button>
         )}
       </div>

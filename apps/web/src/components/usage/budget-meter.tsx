@@ -47,13 +47,14 @@ export function meterLabel(statuses: ProviderBudgetStatus[]): string {
 }
 
 /**
- * The top bar's budget meters: name, figures and bar per provider on wide screens, the bars
- * alone on narrower ones. Details live in the tooltip (`BudgetMeterDetails`).
+ * The top bar's budget meters, fullest first: name, figures and bar per provider on wide
+ * screens, the fullest one's figures and the other bars on medium ones, the bars alone on
+ * narrower ones. Details live in the tooltip (`BudgetMeterDetails`).
  */
 export function TopBarBudgetMeters({ statuses }: { statuses: ProviderBudgetStatus[] }) {
   return (
     <span className="hidden items-center gap-3 sm:flex" data-testid="top-bar-budgets">
-      {statuses.map((s) => (
+      {statuses.map((s, i) => (
         <span
           key={s.budget.id}
           className="flex flex-col gap-0.5"
@@ -62,13 +63,15 @@ export function TopBarBudgetMeters({ statuses }: { statuses: ProviderBudgetStatu
         >
           <span
             className={cn(
-              "hidden text-3xs whitespace-nowrap tabular-nums lg:inline",
+              "hidden text-3xs whitespace-nowrap tabular-nums",
+              // The fullest budget gets its figures first; the others from wider screens on.
+              i === 0 ? "lg:inline" : "xl:inline",
               s.state === "ok" ? "text-muted-foreground" : "font-medium text-foreground",
             )}
           >
             {meterText(s)}
           </span>
-          <BudgetBar status={s} className="w-10 lg:w-full" />
+          <BudgetBar status={s} className={i === 0 ? "w-10 lg:w-full" : "w-10 xl:w-full"} />
         </span>
       ))}
     </span>
