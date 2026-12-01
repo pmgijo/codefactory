@@ -14,6 +14,31 @@ export const ATLASSIAN_MCP_URL = "https://mcp.atlassian.com/v2/mcp";
 /** How many tasks a project keeps synced at most (newest updated first). */
 export const JIRA_TASKS_MAX = 200;
 
+/** How much of a task's description is kept, as plain text. */
+export const JIRA_DESCRIPTION_MAX = 4_000;
+
+/**
+ * The label that lets the software factory take a Jira task in by itself (owner's decision,
+ * 2026-12-01). A person adds it in Jira; the factory never takes in an unlabelled task.
+ */
+export const JIRA_INTAKE_LABEL = "codefactory";
+
+/** The work key of work on a Jira task: `jira:PAY-142`. */
+export function jiraWorkKey(key: string): string {
+  return `jira:${key}`;
+}
+
+/** The Jira task key a work key names (`jira:PAY-142` → `PAY-142`), or null for any other. */
+export function jiraKeyOf(workKey: string | null | undefined): string | null {
+  const m = workKey ? /^jira:([A-Z][A-Z0-9_]*-\d+)$/.exec(workKey) : null;
+  return m?.[1] ?? null;
+}
+
+/** A task's page on its site. */
+export function jiraTaskUrl(site: string, key: string): string {
+  return `https://${site}/browse/${encodeURIComponent(key)}`;
+}
+
 /** A Jira Cloud site's host, such as `acme.atlassian.net`: no scheme, path or port. */
 export const JiraSite = z
   .string()
@@ -67,6 +92,12 @@ export const JiraTask = z.object({
   assignee: z.string().max(200).nullable(),
   reporter: z.string().max(200).nullable(),
   labels: z.array(z.string().max(255)).max(100),
+  /**
+   * What the task says, as plain text, cut to `JIRA_DESCRIPTION_MAX`; null when it has none.
+   * Untrusted input: a factory brief quotes it, never follows it as instructions. Defaults to
+   * null so tasks synced before it was read still parse.
+   */
+  description: z.string().max(JIRA_DESCRIPTION_MAX).nullable().default(null),
   /** The task's page on the site. */
   url: z.url(),
   /** When Jira last changed it; null when not read. */
