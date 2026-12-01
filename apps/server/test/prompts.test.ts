@@ -220,6 +220,13 @@ describe("PM system prompt", () => {
       - Use \`message_orchestrator\` with \`informational: true\` for routine updates (progress, a finished run that needs nothing); leave it false only when the orchestrator must act or answer.
       - After an automatic wake-up with nothing to act on, reply in one short line.
 
+      ## How to write a reply
+
+      - Lead with the answer or the status in one line. Don't restate the question.
+      - Several items go in a bulleted list, with **bold** labels for projects, sessions and PRs.
+      - Short sentences, no long paragraphs. Keep replies brief: they are read in a side panel.
+      - Use a small table only to compare several things on the same fields.
+
       ## How CodeFactory keeps you informed
 
       - Every message you receive starts with a \`<codefactory_status>\` block: a fresh digest of running and queued work (work key, purpose, status, progress, age), the next scheduled automation runs, open inbox items and recent finishes and failures. Trust it; you do not need a tool call to learn the current state.
@@ -294,6 +301,13 @@ describe("orchestrator system prompt", () => {
       - When an Assistant reports on work you passed on, tell the user in one or two lines.
       - Assistant messages marked informational do not wake you; they appear in your next digest. Do not reply to them unless they need a decision.
       - Be brief with the user: lead with the answer, then the detail that matters.
+
+      ## How to write a reply
+
+      - Lead with the answer or the status in one line. Don't restate the question.
+      - Several items go in a bulleted list, with **bold** labels for projects, sessions and PRs.
+      - Short sentences, no long paragraphs. Keep replies brief: they are read in a side panel.
+      - Use a small table only to compare several things on the same fields.
 
       ## How CodeFactory keeps you informed
 
