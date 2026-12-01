@@ -11,6 +11,7 @@ import { str } from "../util/text";
 import { toProviderCommands } from "./commands";
 import { rejectedResetsAt, resultError, type TurnErrorSignals } from "./errors";
 import { ClaudeHookRuns } from "./hook-runs";
+import { reportedLoaded } from "./loaded-report";
 import { toMcpServerStates } from "./mcp-status";
 import { apiRetryNotice, compactedNotice, compactFailedNotice, compactingNotice } from "./notices";
 import { StreamAssembler } from "./stream";
@@ -64,6 +65,8 @@ export class ClaudeEventMapper {
   private interruptRequested = false;
   private claudeSessionId: string | undefined;
   private model: string | undefined;
+  /** The last loaded report sent (JSON), so a repeat `system/init` sends nothing. */
+  private loadedKey: string | null = null;
   /** Running usage total of this query (process), from the latest `result`. */
   private queryTotal: Usage | undefined;
   /** `queryTotal` when the current root turn began. */
@@ -370,6 +373,13 @@ export class ClaudeEventMapper {
         });
       }
       if (Array.isArray(msg.mcp_servers)) this.reportMcpServers(msg.mcp_servers);
+      // What the session loaded (skills, subagents, plugins), for What's loaded (§12.4).
+      const loaded = reportedLoaded(msg);
+      const key = loaded ? JSON.stringify(loaded) : null;
+      if (loaded && key !== this.loadedKey) {
+        this.loadedKey = key;
+        this.emit({ type: "session.updated", loaded });
+      }
     } else if (msg.subtype === "commands_changed") {
       this.reportCommands(msg.commands);
     } else if (msg.subtype === "task_started") {
