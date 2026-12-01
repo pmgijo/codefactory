@@ -26,6 +26,10 @@ const options = (): StartServerOptions => ({
   dataDir: home,
   token: TOKEN,
   enableFakeProvider: true,
+  // The drain test needs a turn that is still streaming when the runner drains. The server
+  // suites run the Fake without its delay (CODEFACTORY_FAKE_DELAY_MS=0), which ends a 300-word
+  // turn before it is seen running, so this suite keeps the runner's usual 15 ms.
+  fakeDelayMs: 15,
   waitForRunner: true,
   secrets: "memory",
   checkSetupOnStart: false,
