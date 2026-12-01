@@ -194,6 +194,11 @@ function mockAgentConfig(world: MockWorld): AgentConfigApi {
           hooks: hooks.hooks.filter((h) => h.enabled),
           disabledBy: null,
         },
+        // As Claude Code reports it at start: one plugin, with a skill no file here accounts for.
+        basis: "reported_and_files" as const,
+        plugins: [{ name: "docs-tools", path: "~/.claude/plugins/docs-tools" }],
+        reportedOnly: { skills: ["docs-tools:review-docs"], subagents: ["general-purpose"] },
+        providerFiles: [],
       });
     },
   };

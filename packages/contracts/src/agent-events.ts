@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ReportedLoaded } from "./agent-config-loaded";
 import { ErrorInfo, Id } from "./common";
 import { Item, ItemDelta } from "./items";
 import { McpServerState } from "./mcp-status";
@@ -67,6 +68,11 @@ export const SessionUpdatedEvent = z.object({
    * (`capabilities.mcpStatus`). Replaces any earlier list; absent when unchanged or not reported.
    */
   mcpServers: z.array(McpServerState).optional(),
+  /**
+   * What the agent reported loading when the session started (skills, subagents, plugins), for
+   * What's loaded (§12.4). Replaces any earlier report; absent when not reported.
+   */
+  loaded: ReportedLoaded.optional(),
 });
 
 /** A thread came into existence. Emitted for the root thread and every subagent thread. */

@@ -18,6 +18,7 @@ import {
   type McpServerUpsertRequest,
   type McpServerWriteResponse,
   type ProviderCommand,
+  type ReportedLoaded,
   type SlashCommand,
 } from "@codefactory/contracts";
 import { badRequest, ServiceError } from "../errors";
@@ -40,6 +41,8 @@ import { AgentConfigHooks } from "./hooks-service";
 import { applyChange, claudeProjectKey, diffChange, readServers, sourceFor } from "./mcp";
 import { loadedOpenCodeCommands } from "./opencode-commands";
 import { claudeAutoMemoryDir, findGitRoot, mainRepoRoot, readJson } from "./paths";
+import { providerFiles } from "./provider-files";
+import { mergeReported } from "./reported-loaded";
 import { AgentConfigSkills } from "./skills-service";
 import { loadedClaudeCommands, mergeSlashCommands, skillCommand } from "./slash-commands";
 
@@ -58,6 +61,8 @@ export interface AgentConfigServiceDeps {
   runner: Pick<RunnerPort, "request">;
   /** The newest `/` command list a session's provider reported, or null (event log). */
   reportedCommands: (sessionId: string) => ProviderCommand[] | null;
+  /** What a session's agent reported loading when it started, or null (event log). */
+  reportedLoaded?: (sessionId: string) => ReportedLoaded | null;
   /**
    * True when the session's runner isn't the home runner (`docs/remote-runners.md` §10): its
    * working folder is on that runner's disk, so discovery reads the project folder here instead
@@ -199,7 +204,17 @@ export class AgentConfigService {
       provider.success && agentConfigFeatures[provider.data].hooks
         ? this.hooks.forSession(cwd, gitRoot, session.projectId)
         : null;
-    return { sessionId, provider: session.provider, cwd, ...files, mcpServers, hooks };
+    const report = this.deps.reportedLoaded?.(sessionId) ?? null;
+    return {
+      sessionId,
+      provider: session.provider,
+      cwd,
+      ...files,
+      mcpServers,
+      hooks,
+      ...mergeReported(files, report),
+      providerFiles: providerFiles(session.provider, home, cwd, gitRoot),
+    };
   }
 
   /**

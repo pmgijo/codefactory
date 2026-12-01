@@ -8,11 +8,14 @@ import {
   HookListResponse,
   HookWriteResponse,
   LoadedAgentConfig,
+  LoadedProviderFile,
   McpServerSpec,
   McpServerTestRequest,
   McpServerTestResult,
   McpServerUpsertRequest,
   providersWith,
+  ReportedLoaded,
+  SessionUpdatedEvent,
   SkillSwitchDiff,
   SkillSwitchRequest,
   SkillSwitchResponse,
@@ -51,6 +54,10 @@ describe("agent configuration contracts", () => {
       sessionId: "s1",
       provider: "claude",
       cwd: "C:/repo",
+      basis: "files",
+      plugins: [],
+      reportedOnly: { skills: [], subagents: [] },
+      providerFiles: [],
       memory: [file],
       skills: [
         {
@@ -305,6 +312,47 @@ describe("agent configuration contracts", () => {
     );
     expect(McpServerTestResult.safeParse({ ...failed, stage: "other", error: "x" }).success).toBe(
       false,
+    );
+  });
+});
+
+describe("What's loaded, from what the agent reported", () => {
+  it("parses an older response with the new fields' defaults", () => {
+    const older = LoadedAgentConfig.parse({
+      sessionId: "s1",
+      provider: "copilot",
+      cwd: "/repo",
+      memory: [],
+      skills: [],
+      subagents: [],
+      mcpServers: [],
+      hooks: null,
+    });
+    expect(older).toMatchObject({
+      basis: "files",
+      plugins: [],
+      reportedOnly: { skills: [], subagents: [] },
+      providerFiles: [],
+    });
+  });
+
+  it("round-trips a report and another provider's files", () => {
+    const report: ReportedLoaded = {
+      skills: ["deploy", "docs:review"],
+      subagents: ["general-purpose"],
+      plugins: [{ name: "docs", path: "/home/me/.claude/plugins/docs" }],
+    };
+    expect(ReportedLoaded.parse(report)).toEqual(report);
+    const file: LoadedProviderFile = {
+      kind: "memory",
+      scope: "project",
+      name: "copilot-instructions.md",
+      displayPath: ".github/copilot-instructions.md",
+      absolutePath: "/repo/.github/copilot-instructions.md",
+    };
+    expect(LoadedProviderFile.parse(file)).toEqual(file);
+    expect(SessionUpdatedEvent.parse({ type: "session.updated", loaded: report }).loaded).toEqual(
+      report,
     );
   });
 });
