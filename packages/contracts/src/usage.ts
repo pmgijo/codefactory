@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { GitHubPrRef, Id, ProviderId, Role, Timestamp } from "./common";
-import { ProviderBudget, ProviderBudgetStatus } from "./usage-provider-budgets";
+import { ModelMultiplier, ProviderBudget, ProviderBudgetStatus } from "./usage-provider-budgets";
 
 /**
  * Usage and cost reports (§12.6). The server keeps a ledger with one row per turn: the
@@ -94,6 +94,8 @@ export const UsageSettings = z.object({
   budgets: z.array(UsageBudget).default([]),
   /** Per-provider allowances (weekly or monthly, in USD, tokens or requests). */
   providerBudgets: z.array(ProviderBudget).default([]),
+  /** Credits per request by model, for `credits` budgets; none bundled, a missing one counts 1. */
+  multipliers: z.array(ModelMultiplier).default([]),
   /** Raise an inbox item when a rate-limit window reaches this percentage. */
   rateLimitWarnPercent: z.int().min(1).max(100).default(85),
   /** IANA timezone that days and months are counted in; the machine's when null. */

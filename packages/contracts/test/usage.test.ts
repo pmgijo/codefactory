@@ -29,6 +29,7 @@ describe("usage contracts", () => {
       prices: [],
       budgets: [],
       providerBudgets: [],
+      multipliers: [],
       rateLimitWarnPercent: 85,
       timezone: null,
     });
