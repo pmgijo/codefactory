@@ -161,4 +161,38 @@ describe("retrying a removal that failed on a file in use (#99)", () => {
     expect(commands.indexOf(`session.stop ${reviewer.id}`)).toBeLessThan(removeAt);
     expect(commands.indexOf(`session.stop ${builder.id}`)).toBeLessThan(removeAt);
   });
+
+  it("archives the session's own finished review with it, so the worktree goes", async () => {
+    const builder = env.addSession({ worktreePath: "/wt/demo/b2", cwd: "/wt/demo/b2" });
+    // Its review gave the verdict and sits idle in the builder's worktree, not archived.
+    const review = env.addSession({
+      worktreePath: null,
+      cwd: "/wt/demo/b2",
+      status: "idle",
+      forkedFrom: { sessionId: builder.id, checkpoint: null, kind: "review", inPlace: true },
+    });
+    failWith = null;
+    const archived = await cleanup.archive(builder.id);
+    expect(archived.worktree.status).toBe("removed");
+    expect(env.repo.get(review.id).archivedAt).not.toBeNull();
+    expect(report(builder.id)).toBeUndefined();
+  });
+
+  it("keeps the worktree while the session's review is still working", async () => {
+    const builder = env.addSession({ worktreePath: "/wt/demo/b3", cwd: "/wt/demo/b3" });
+    const review = env.addSession({
+      worktreePath: null,
+      cwd: "/wt/demo/b3",
+      status: "running",
+      forkedFrom: { sessionId: builder.id, checkpoint: null, kind: "review", inPlace: true },
+    });
+    failWith = null;
+    const archived = await cleanup.archive(builder.id);
+    expect(archived.worktree).toMatchObject({
+      status: "failed",
+      message: "Another session is working in this worktree, so it was kept",
+    });
+    expect(env.repo.get(review.id).archivedAt).toBeNull();
+    expect(removals()).toBe(0);
+  });
 });
