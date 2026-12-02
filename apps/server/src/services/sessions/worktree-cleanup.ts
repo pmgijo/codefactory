@@ -147,6 +147,7 @@ export class WorktreeCleanup {
     this.deps.repo.update(id, (s) =>
       s.archivedAt ? s : { ...s, archivedAt: this.now().toISOString() },
     );
+    await this.archiveOwnReviews(current);
     const force = opts.force === true;
     if (force) this.forced.add(id);
     // A session in a container has a clone there instead of a worktree: the container goes,
@@ -155,6 +156,27 @@ export class WorktreeCleanup {
     if (sandbox?.status === "removed") this.clearFailure(id);
     const worktree = sandbox ?? (await this.removeWorktree(id, { force }));
     return { session: this.deps.repo.get(id), worktree };
+  }
+
+  /**
+   * The session's own reviews that ran in its folder (`forkedFrom.inPlace`, no worktree of their
+   * own) go with it once they're done, as a factory item's reviewers go before its builder
+   * (§16): left open, a finished review would keep the folder for good. One still working is
+   * left alone, and keeps the worktree.
+   */
+  private async archiveOwnReviews(session: Session): Promise<void> {
+    if (!session.worktreePath) return;
+    for (const other of this.deps.repo.inFolder(session.worktreePath)) {
+      const review =
+        other.forkedFrom?.sessionId === session.id &&
+        other.forkedFrom.inPlace === true &&
+        !other.worktreePath;
+      if (!review || other.archivedAt || IN_USE.has(other.status)) continue;
+      if (other.status === "idle") await this.deps.stopSession(other.id);
+      this.deps.repo.update(other.id, (s) =>
+        s.archivedAt ? s : { ...s, archivedAt: this.now().toISOString() },
+      );
+    }
   }
 
   /**
