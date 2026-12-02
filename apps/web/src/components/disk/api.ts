@@ -40,7 +40,8 @@ function createMockDiskApi(): DiskApi {
     {
       sessionId: "mock-disk-2",
       projectId: "mock-project",
-      title: "Fix flaky login test",
+      title:
+        "Fix flaky login test in apps/web/e2e/auth/login-with-sso-and-remember-me.spec.ts that times out on CI under load",
       reason: "pr_closed",
       prNumber: 38,
       idleDays: 9,
