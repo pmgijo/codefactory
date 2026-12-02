@@ -129,11 +129,13 @@ function RetryReviewAction({ session, label }: ActionProps) {
 
 function MergeAction({ rail, label }: ActionProps) {
   // The gated merge: a refusal for the gates opens "Merge anyway" with its reason.
-  const { merge, dialog } = useGatedMerge({
+  const { merge, dialog, merged } = useGatedMerge({
     prId: rail.prId,
     number: rail.pr?.number,
     sha: rail.pr?.headSha ?? undefined,
   });
+  // Merged here: the action goes at once; the headline follows with the session's pull request.
+  if (merged) return null;
   return (
     <>
       <Button
