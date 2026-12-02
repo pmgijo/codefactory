@@ -19,6 +19,7 @@ import {
   SessionOptions,
 } from "../provider";
 import { ProviderHistoryCommandResults, ProviderHistoryCommands } from "../provider-history";
+import { WorktreeFilePatterns } from "../worktree-files";
 import { BrowserCommandResults, BrowserCommands } from "./browser";
 import { BrowserFormCommandResults, BrowserFormCommands } from "./browser-forms";
 import { GitCredential, WorkspaceFsCommandResults, WorkspaceFsCommands } from "./workspace-fs";
@@ -184,6 +185,12 @@ export const RunnerCommand = z.discriminatedUnion("name", [
        * with `clone` (`unsupported`).
        */
       restoreCheckpoint: z.object({ sessionId: Id, index: CheckpointIndex }).optional(),
+      /**
+       * `worktree`: patterns of git-ignored files to copy from `repoPath` into a worktree this
+       * command creates, before setup (`Project.worktreeFiles`, §9). A file the worktree already
+       * has is never overwritten. Ignored when the worktree already existed.
+       */
+      copyFiles: WorktreeFilePatterns.optional(),
       /** `clone`: the repository to clone (the project's `origin`). */
       remoteUrl: z.string().min(1).max(2048).optional(),
       /** `clone`: a shallow clone of this many commits. */
@@ -519,6 +526,8 @@ export const RunnerCommandResults = {
     created: z.boolean(),
     /** Parsed `.codefactory/project.json`, when present and valid. */
     config: ProjectConfigFile.nullable().optional(),
+    /** The files `copyFiles` copied into the new worktree, relative to its root. */
+    copiedFiles: z.array(z.string()).optional(),
     /** Setup commands that ran, in order (stops at the first failure). */
     setup: z
       .array(

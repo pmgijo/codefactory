@@ -10,6 +10,7 @@ import {
   tokenSaverLevel,
   type UserInput,
   type WorkspaceRequest,
+  worktreeFilePatterns,
 } from "@codefactory/contracts";
 import type { SandboxService } from "../../execution/sandboxes";
 import { codefactorySystemPrompt, MCP_SERVER_NAME } from "../../mcp/prompt";
@@ -272,6 +273,7 @@ export class SessionLauncher {
         baseRef: session.baseBranch ?? project.defaultBranch ?? undefined,
         setupCommands: [],
         seenSetups: seenSetups(project),
+        copyFiles: worktreeFilePatterns(project),
       },
       PREPARE_TIMEOUT_MS,
     );
@@ -578,6 +580,7 @@ export class SessionLauncher {
           seenSetups: seenSetups(project),
           ...(fetch ? { fetch: true } : {}),
           ...(fork?.restoreCheckpoint ? { restoreCheckpoint: fork.restoreCheckpoint } : {}),
+          ...(req.mode === "worktree" ? { copyFiles: worktreeFilePatterns(project) } : {}),
         },
         PREPARE_TIMEOUT_MS,
       );
