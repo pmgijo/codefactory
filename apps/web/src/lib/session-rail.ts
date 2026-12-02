@@ -41,15 +41,27 @@ export function carriesWork(session: Pick<Session, "role" | "autonomy">): boolea
 
 /**
  * Where the turn gates of a session without a pull request stand: its last run (the checks loop
- * keeps how it ended), Off when its Checks switch is off, and nothing before the first run.
+ * keeps how it ended), Skipped when the project defines no gates, Off when its Checks switch is
+ * off, and nothing before the first run.
  */
 function turnStanding(session: SessionRailFacts["session"]): GatesStanding | null {
   const checks = session.checks;
+  if (noGates(session)) return "skipped";
   if (!checks?.untilPass) return "off";
-  if (checks.commands.length === 0) return "skipped";
   if (!checks.lastRun) return null;
   return checks.lastRun.failing.length > 0 ? "failed" : "passed";
 }
+
+/**
+ * The project defines no gates: a session freezes its project's checks when it starts, and has
+ * none (`checks: null`, or no commands) when there were none to freeze. Nothing was switched off.
+ */
+const noGates = (session: SessionRailFacts["session"]) =>
+  !session.checks || session.checks.commands.length === 0;
+
+/** What the rail says when the project defines no gates. */
+export const NO_GATES_DETAIL =
+  "This project has no gates yet: add checks on its Ground truth page or in .codefactory/project.json";
 
 /** The standing of a pull request's gates, in the trail's words. */
 function prStanding(gates: PrGatesResponse): GatesStanding {
@@ -75,7 +87,13 @@ export function sessionTrailInput(facts: SessionRailFacts): GateTrailInput {
   // The default review is on by the project's setting; one a person asked for counts too. While
   // the project is still loading nothing is said about it: the review isn't called skipped yet.
   const reviewWanted = reviewing || reviewed || (project ? sessionReviewOn(project) : true);
-  const standing = pr && gates ? prStanding(gates) : turnStanding(session);
+  // A project without gates reads Skipped with or without a pull request: the server calls a
+  // pull request that nothing gated "off", which would read as switched off.
+  const standing = noGates(session)
+    ? "skipped"
+    : pr && gates
+      ? prStanding(gates)
+      : turnStanding(session);
   // Gates that run, wait or failed hold the work at Gates; `gateTrail` puts it there from Review.
   const heldAtGates = pr && (standing === "checking" || standing === "failed");
   const clarify = facts.clarify ? sessionClarifyStanding(facts.clarify, Boolean(pr)) : null;
@@ -96,8 +114,8 @@ export function sessionTrailInput(facts: SessionRailFacts): GateTrailInput {
     gates: standing,
     // Before a pull request the gates already have a standing (the last turn's run), and Off
     // reads as Off from the start.
-    gatesEarly: !pr || standing === "off",
-    gatesDetail: gates?.standing.detail ?? null,
+    gatesEarly: !pr || standing === "off" || standing === "skipped",
+    gatesDetail: noGates(session) ? NO_GATES_DETAIL : (gates?.standing.detail ?? null),
     gatesDiffRulesOnly: standing === "passed" && Boolean(pr) && !prGatesDefined,
     reviewSkipped: !reviewWanted,
     clarify,

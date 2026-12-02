@@ -6,7 +6,12 @@ import {
   type SessionClarify,
 } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { carriesWork, type SessionRailFacts, sessionTrailInput } from "@/lib/session-rail";
+import {
+  carriesWork,
+  NO_GATES_DETAIL,
+  type SessionRailFacts,
+  sessionTrailInput,
+} from "@/lib/session-rail";
 
 /**
  * A session's work as the gate trail reads it (§16.4): where it stands between Implement, Gates,
@@ -208,5 +213,18 @@ describe("Clarify, for a session from an issue (§16.5)", () => {
     // A pull request means code changed, even with no file edit recorded.
     const pr = { session: { pr: PR }, clarify: { question: null, changedFirst: false } };
     expect(marks(pr)[0]).toBe("clarify:skipped");
+  });
+});
+
+describe("a project that defines no gates", () => {
+  it("reads Skipped with the reason, before and after its pull request, never Off", () => {
+    const none = { session: { checks: null } };
+    expect(marks(none)[1]).toBe("gates:skipped");
+    expect(gateTrail(input(none))[1]?.detail).toBe(NO_GATES_DETAIL);
+
+    // The server calls a pull request nothing gated "off": with no gates, that is still Skipped.
+    const withPr = { session: { checks: null, pr: PR }, gates: standing("off") };
+    expect(marks(withPr)[1]).toBe("gates:skipped");
+    expect(gateTrail(input(withPr))[1]?.detail).toBe(NO_GATES_DETAIL);
   });
 });
