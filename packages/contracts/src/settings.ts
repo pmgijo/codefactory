@@ -259,6 +259,13 @@ export const Settings = z.object({
     .object({
       cleanup: z.boolean().default(true),
       afterDays: z.int().min(1).max(365).default(7),
+      /**
+       * Propose cleaning up finished worktrees when the disk they're on has less than this many
+       * GB free (`DiskStatus.low`); 0 turns the size threshold off.
+       */
+      lowDiskFreeGb: z.number().min(0).max(10_000).default(20),
+      /** The same, as a share of the disk (percent); 0 turns it off. Either threshold proposes. */
+      lowDiskFreePercent: z.number().min(0).max(90).default(10),
     })
     .prefault({}),
   /**
