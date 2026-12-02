@@ -36,13 +36,14 @@ export function MergeControls({ pr }: { pr: GithubPrDetails }) {
   const methods: PrMergeMethod[] = pr.viewer ? pr.viewer.mergeMethods : ["squash"];
   const [method, setMethod] = useState<PrMergeMethod>(methods[0] ?? "squash");
   // A refusal for the pull request's gates opens the "Merge anyway" dialog instead of a toast.
-  const { merge, dialog } = useGatedMerge({
+  const { merge, dialog, merged } = useGatedMerge({
     prId: pr.id,
     number: pr.number,
     sha: pr.headSha ?? undefined,
     method,
   });
-  if (pr.state !== "open") return null;
+  // Merged here: gone at once, before the next read of GitHub says so.
+  if (pr.state !== "open" || merged) return null;
   if (pr.viewer && !pr.viewer.canMerge) return null;
   const blocked =
     pr.mergeable === "conflicting" ||
