@@ -28,9 +28,9 @@ export function SessionTab({
       className={cn(
         // Every tab reads as a tab: its own edge and a soft fill on the strip, in light and dark.
         "group/tab relative flex h-8 min-w-0 max-w-[15rem] shrink-0 items-center rounded-t-lg border border-b-0 border-sidebar-border bg-sidebar-accent/45 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]",
-        // The open one joins the page below it, with an accent along its top edge.
+        // The open one is filled with a soft tint of the accent, with an edge to match.
         active &&
-          "-mb-px h-[33px] border-border bg-background font-semibold text-foreground shadow-[0_-1px_3px_rgb(0_0_0/0.06)] before:absolute before:inset-x-2 before:top-0 before:h-0.5 before:rounded-b-full before:bg-primary hover:bg-background dark:border-white/15 dark:bg-background dark:hover:bg-background",
+          "border-primary/35 bg-primary/12 font-semibold text-foreground hover:bg-primary/15 dark:border-primary/40 dark:bg-primary/18 dark:hover:bg-primary/22",
       )}
     >
       <Link
