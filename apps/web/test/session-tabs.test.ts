@@ -66,6 +66,20 @@ describe("the strip's tabs", () => {
     expect(tabs[0]?.waiting).toBe(true);
   });
 
+  it("counts a spec to approve as needing you, though the agent is idle", () => {
+    const spec = { state: "proposed" } as Session["spec"];
+    const sessions = [
+      session("a", "idle", 5, { spec }),
+      session("b", "waiting", 3),
+      session("c", "idle"),
+    ];
+    const tabs = stripTabs(sessions, ["c"]);
+    expect(ids(tabs)).toEqual(["c", "a", "b"]);
+    expect(tabs.map((t) => t.need)).toEqual([null, "spec", "answer"]);
+    expect(waitingCount(sessions)).toBe(2);
+    expect(nextWaiting(sessions, undefined)?.id).toBe("a");
+  });
+
   it("never hides a waiting session behind the cap", () => {
     const waiting = Array.from({ length: MAX_OPEN_SESSIONS + 3 }, (_, i) =>
       session(`w${i}`, "waiting", i),

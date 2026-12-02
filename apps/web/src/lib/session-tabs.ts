@@ -8,10 +8,24 @@ export const MAX_OPEN_SESSIONS = 8;
 export interface StripTab {
   session: Session;
   waiting: boolean;
+  /** What it waits on you for, said on the tab, when it does. */
+  need: TabNeed | null;
 }
 
+/** Why a session needs you: a spec to approve, or a question or approval the agent is blocked on. */
+export type TabNeed = "spec" | "answer";
+
 const isAgent = (s: Session) => s.role === "agent" && !s.archivedAt;
-const isWaiting = (s: Session) => isAgent(s) && statusTone[s.status] === "waiting";
+
+/** What the session waits on you for, if anything. */
+export function tabNeed(s: Session): TabNeed | null {
+  if (!isAgent(s)) return null;
+  // The agent ended its turn to hand its spec in: it waits for your approval though it is idle.
+  if (s.spec?.state === "proposed") return "spec";
+  return statusTone[s.status] === "waiting" ? "answer" : null;
+}
+
+const isWaiting = (s: Session) => tabNeed(s) !== null;
 const byAge = (a: Session, b: Session) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
 
 /** Whether a session belongs in the strip at all: agent sessions that are not archived. */
@@ -41,10 +55,10 @@ export function stripTabs(sessions: readonly Session[], open: readonly string[])
     const session = byId.get(id);
     if (!session || shown.has(id)) continue;
     shown.add(id);
-    tabs.push({ session, waiting: isWaiting(session) });
+    tabs.push({ session, waiting: isWaiting(session), need: tabNeed(session) });
   }
   const others = sessions.filter((s) => isWaiting(s) && !shown.has(s.id)).sort(byAge);
-  for (const session of others) tabs.push({ session, waiting: true });
+  for (const session of others) tabs.push({ session, waiting: true, need: tabNeed(session) });
   return tabs;
 }
 
