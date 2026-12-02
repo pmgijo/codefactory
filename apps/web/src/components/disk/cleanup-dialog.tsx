@@ -66,7 +66,9 @@ export function CleanupDialog({
     );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      {/* One column that never grows past the dialog, and the list scrolls between the header and
+          the buttons, so the buttons stay in view however long the titles or the list. */}
+      <DialogContent className="max-h-[85vh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Clean up finished worktrees</DialogTitle>
           <DialogDescription>
@@ -74,16 +76,16 @@ export function CleanupDialog({
             kept. Messaging a session again brings its worktree back.
           </DialogDescription>
         </DialogHeader>
-        <fieldset className="max-h-[50vh] overflow-y-auto rounded-lg border border-border">
+        <fieldset className="min-h-0 min-w-0 overflow-y-auto rounded-lg border border-border">
           <legend className="sr-only">Finished worktrees</legend>
           {status.candidates.map((c) => (
             <label
               key={c.sessionId}
-              className="flex cursor-pointer items-center gap-3 border-b border-border px-3 py-2 text-[13px] last:border-b-0 hover:bg-accent/40"
+              className="flex min-w-0 cursor-pointer items-start gap-3 border-b border-border px-3 py-2 text-[13px] last:border-b-0 hover:bg-accent/40"
             >
               <input
                 type="checkbox"
-                className="size-4 accent-primary"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
                 checked={!unticked.has(c.sessionId)}
                 onChange={(e) => toggle(c.sessionId, e.target.checked)}
               />
@@ -91,16 +93,17 @@ export function CleanupDialog({
                 <Link
                   to="/sessions/$sessionId"
                   params={{ sessionId: c.sessionId }}
-                  className="block truncate hover:underline"
+                  className="line-clamp-2 [overflow-wrap:anywhere] hover:underline"
+                  title={c.title}
                   onClick={() => onOpenChange(false)}
                 >
                   {c.title}
                 </Link>
-                <span className="text-2xs text-muted-foreground">
+                <span className="block truncate text-2xs text-muted-foreground">
                   {projectName(c.projectId)} · {why(c)}
                 </span>
               </span>
-              <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+              <span className="mt-0.5 shrink-0 text-2xs text-muted-foreground tabular-nums">
                 {c.sizeBytes === null ? "measuring…" : formatBytes(c.sizeBytes)}
               </span>
             </label>
