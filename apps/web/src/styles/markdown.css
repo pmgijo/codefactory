@@ -173,3 +173,24 @@
 .chat-compact .chat-bubble {
   @apply px-3 py-1.5 text-[13px] leading-normal;
 }
+
+/*
+ * Markdown in a side panel (a pull request's description, an issue's body): the panel's own
+ * size, 13px, with headings no larger than the title above them, so a long description written
+ * in headings reads like the rest of the panel.
+ */
+.markdown.markdown-panel {
+  @apply text-[13px] leading-[1.55];
+}
+.markdown.markdown-panel > * + * {
+  margin-top: 0.6em;
+}
+.markdown.markdown-panel :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: 0.35em;
+}
+.markdown.markdown-panel :is(h1, h2) {
+  @apply text-[14px];
+}
+.markdown.markdown-panel :is(h3, h4, h5, h6) {
+  @apply text-[13px];
+}
