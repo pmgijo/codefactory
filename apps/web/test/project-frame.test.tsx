@@ -5,7 +5,10 @@ import { ProjectPage } from "@/routes/project";
 import { useLayoutStore } from "@/stores/layout";
 import { renderWithClient } from "./utils";
 
-/** A project as one tab bar (§13): Work, Sessions, Pull requests, Automations, Context, Vision, Activity, Settings. */
+/**
+ * A project as one tab bar (§13): Work, Factory (factory modes only), Sessions, Pull requests,
+ * Automations, Context, Vision, Settings.
+ */
 
 const PROJECT = "p-storefront";
 const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "work") =>
@@ -20,7 +23,7 @@ describe("project tab bar", () => {
     render();
     const nav = within(await screen.findByRole("navigation", { name: "Project" }));
     expect(nav.getAllByRole("link").map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual(
-      expect.arrayContaining(["Work", "Pull requests", "Vision", "Activity", "Settings"]),
+      expect.arrayContaining(["Work", "Factory", "Pull requests", "Vision", "Settings"]),
     );
     for (const name of ["Sessions", "Automations", "Context"]) {
       expect(nav.getByRole("link", { name: new RegExp(name) })).toBeTruthy();
@@ -28,14 +31,17 @@ describe("project tab bar", () => {
     expect(nav.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("leads Activity (what Overview was) with four numbers and a Context card", async () => {
+  it("has no Activity tab: an old Overview link opens the Factory tab of a factory project", async () => {
     render("activity");
-    const stats = await screen.findByTestId("overview-stats");
-    expect(stats.textContent).toMatch(/Working/);
-    expect(stats.textContent).toMatch(/Need you/);
-    expect(stats.textContent).toMatch(/Open pull requests/);
-    expect(stats.textContent).toMatch(/Spent this month/);
-    expect(await screen.findByTestId("project-context-card")).toBeTruthy();
+    const nav = within(await screen.findByRole("navigation", { name: "Project" }));
+    expect(nav.queryByRole("link", { name: "Activity" })).toBeNull();
+    expect(nav.getByRole("link", { name: "Factory" }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByTestId("factory-panel")).toBeTruthy();
+  });
+
+  it("shows each session's spend on Sessions, with the project's totals above", async () => {
+    render("sessions");
+    expect(await screen.findByTestId("project-spend-strip")).toBeTruthy();
   });
 
   it("has one main button, New session, and the mode is set in Settings, not in a tab of its own", async () => {

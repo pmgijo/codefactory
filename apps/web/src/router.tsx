@@ -169,6 +169,7 @@ const projectRoute = createRoute({
     ...(s.newSession ? { newSession: true } : {}),
     // The autonomy mode moved from its own Mode tab into Settings.
     ...(s.tab === "activity" ||
+    s.tab === "factory" ||
     s.tab === "sessions" ||
     s.tab === "github" ||
     s.tab === "jira" ||

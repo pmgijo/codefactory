@@ -212,3 +212,19 @@ export function useTurnCostText(sessionId: string, turnId: string): string | nul
       : money(turn.costUsd, turn.costSource === "estimated");
   return `${cost} · ${tokens(total)} tokens`;
 }
+
+/**
+ * A session's cost in a list row (the project's Sessions tab): the figure alone, a dash before
+ * there is usage or a price, and what kind of figure it is in the tooltip.
+ */
+export function SessionCostCell({ sessionId }: { sessionId: string }) {
+  const { data } = useSessionUsage(sessionId);
+  if (!data || data.totals.turns === 0 || notPriced(data)) {
+    return <span className="text-muted-foreground/60">—</span>;
+  }
+  return (
+    <span title={costHeading(data)} data-testid="session-row-cost">
+      {costLabel(data)}
+    </span>
+  );
+}

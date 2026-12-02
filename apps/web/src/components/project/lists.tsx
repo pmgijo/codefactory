@@ -5,6 +5,7 @@ import { IssueBadge, PrBadge, ProviderMark } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SessionCostCell } from "@/components/usage/session-cost";
 import { useArchivedSessions } from "@/lib/archived-sessions";
 import { ageShort, statusLabel } from "@/lib/format";
 import { useSessionActions } from "@/lib/session-actions";
@@ -77,7 +78,7 @@ export function SessionsList({ sessions }: { sessions: Session[] }) {
         <div
           key={s.id}
           data-session-id={s.id}
-          className="relative grid grid-cols-[16px_minmax(0,1fr)_96px_110px_auto] items-center gap-3 border-b border-border px-3.5 py-2 text-[13px] transition-colors last:border-0 hover:bg-accent/40"
+          className="relative grid grid-cols-[16px_minmax(0,1fr)_96px_110px_64px_auto] items-center gap-3 border-b border-border px-3.5 py-2 text-[13px] transition-colors last:border-0 hover:bg-accent/40"
         >
           <StatusDot status={s.status} />
           <span className="min-w-0">
@@ -101,6 +102,9 @@ export function SessionsList({ sessions }: { sessions: Session[] }) {
           <span className="text-2xs text-muted-foreground">{statusLabel[s.status]}</span>
           <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
             <ProviderMark provider={s.provider} /> {startedBy[s.startedBy.kind]}
+          </span>
+          <span className="text-right text-2xs tabular-nums">
+            <SessionCostCell sessionId={s.id} />
           </span>
           {s.archivedAt && s.role !== "agent" ? (
             // An earlier PM conversation stays archived: a newer one holds the role (§8.1).
