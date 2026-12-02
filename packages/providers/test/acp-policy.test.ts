@@ -167,6 +167,16 @@ describe("AcpPolicy", () => {
     expect(policy.decide(run('Join-Path $PWD "x"; New-Item x')).kind).not.toBe("allow");
   });
 
+  it("names the tool it refuses a read-only session, as the agent called it", () => {
+    const chief = new AcpPolicy("auto", ctx, true, ["codefactory"], ["codefactory"]);
+    expect(chief.decide({ toolCallId: "m", kind: "other", title: "Getting the overview" })).toEqual(
+      {
+        kind: "deny",
+        message: "This session is read-only: this tool (Getting the overview) is not allowed.",
+      },
+    );
+  });
+
   it("judges commands and edits titled like CodeFactory's own tools by their kind", () => {
     // The agent writes titles: only `other` calls can be MCP tools, so these stay a command
     // and an edit outside the worktree, at every level.
