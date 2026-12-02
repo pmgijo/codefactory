@@ -86,3 +86,19 @@ export function specBrief(spec: Pick<SessionSpec, "text" | "criteria">): string 
     ...spec.criteria.map((c, i) => `${i + 1}. ${c}`),
   ].join("\n");
 }
+
+/**
+ * Whether the agent may hand in a spec with `submit_spec`: a session started with Spec first,
+ * and any agent session a person started themselves, so a spec the agent wants approved before it
+ * builds reaches the person as the Spec card (Approve, Edit, Request changes) rather than as a
+ * chat message nobody can approve. Not sessions the Assistants, Chief, automations or the factory
+ * started: nobody is there to approve, and the factory has its own spec approval.
+ */
+export function mayHandInSpec(session: {
+  role: string;
+  startedBy: { kind: string };
+  spec?: SessionSpec | null;
+}): boolean {
+  if (session.spec) return true;
+  return session.role === "agent" && session.startedBy.kind === "user";
+}

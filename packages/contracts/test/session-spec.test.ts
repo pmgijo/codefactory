@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mayHandInSpec,
   Session,
   SessionSpec,
   SessionSpecDecision,
@@ -53,5 +54,18 @@ describe("Spec first", () => {
 
   it("keeps a session without a spec parsing as before", () => {
     expect(Session.shape.spec.safeParse(undefined).success).toBe(true);
+  });
+});
+
+describe("mayHandInSpec", () => {
+  it("is for Spec first sessions and agent sessions a person started", () => {
+    const user = { kind: "user" };
+    expect(mayHandInSpec({ role: "agent", startedBy: user })).toBe(true);
+    expect(mayHandInSpec({ role: "agent", startedBy: { kind: "pm" } })).toBe(false);
+    expect(mayHandInSpec({ role: "agent", startedBy: { kind: "automation" } })).toBe(false);
+    expect(mayHandInSpec({ role: "pm", startedBy: user })).toBe(false);
+    expect(mayHandInSpec({ role: "agent", startedBy: { kind: "pm" }, spec: WAITING_SPEC })).toBe(
+      true,
+    );
   });
 });
