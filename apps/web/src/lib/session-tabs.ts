@@ -10,6 +10,25 @@ export interface StripTab {
   waiting: boolean;
   /** What it waits on you for, said on the tab, when it does. */
   need: TabNeed | null;
+  /** News since you last looked at it: its turn ended (`done`) or it failed. */
+  news: TabNews | null;
+}
+
+/** What happened in a tab you weren't looking at: the agent finished its turn, or failed. */
+export type TabNews = "done" | "failed";
+
+/** When you last saw each session (its `updatedAt` then), by id. */
+export type SeenAt = Readonly<Record<string, string>>;
+
+/**
+ * News on a tab: the agent finished its turn (or failed) after you last looked at it. Shown
+ * until you open the tab; never for a session that needs you (that says so instead).
+ */
+export function tabNews(s: Session, seenAt: string | undefined): TabNews | null {
+  if (!isAgent(s) || tabNeed(s) || !seenAt) return null;
+  if (Date.parse(s.updatedAt) <= Date.parse(seenAt)) return null;
+  if (s.status === "failed") return "failed";
+  return s.status === "idle" || s.status === "completed" ? "done" : null;
 }
 
 /** Why a session needs you: a spec to approve, or a question or approval the agent is blocked on. */
@@ -47,7 +66,11 @@ export function rememberSession(
  * longer exist or were archived drop out), then every other session that waits on you, the one
  * waiting longest first. Needs-you work is never hidden by the cap.
  */
-export function stripTabs(sessions: readonly Session[], open: readonly string[]): StripTab[] {
+export function stripTabs(
+  sessions: readonly Session[],
+  open: readonly string[],
+  seen: SeenAt = {},
+): StripTab[] {
   const byId = new Map(sessions.filter(isAgent).map((s) => [s.id, s]));
   const tabs: StripTab[] = [];
   const shown = new Set<string>();
@@ -55,10 +78,17 @@ export function stripTabs(sessions: readonly Session[], open: readonly string[])
     const session = byId.get(id);
     if (!session || shown.has(id)) continue;
     shown.add(id);
-    tabs.push({ session, waiting: isWaiting(session), need: tabNeed(session) });
+    tabs.push({
+      session,
+      waiting: isWaiting(session),
+      need: tabNeed(session),
+      news: tabNews(session, seen[id]),
+    });
   }
   const others = sessions.filter((s) => isWaiting(s) && !shown.has(s.id)).sort(byAge);
-  for (const session of others) tabs.push({ session, waiting: true, need: tabNeed(session) });
+  for (const session of others) {
+    tabs.push({ session, waiting: true, need: tabNeed(session), news: null });
+  }
   return tabs;
 }
 

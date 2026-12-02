@@ -9,6 +9,10 @@ interface OpenSessionsState {
   remember: (id: string) => void;
   /** Take a session's tab off the strip. */
   close: (id: string) => void;
+  /** When you last saw each session: its `updatedAt` while it was on screen. */
+  seen: Record<string, string>;
+  /** You are looking at the session as it was at `updatedAt`. */
+  markSeen: (id: string, updatedAt: string) => void;
 }
 
 /** The tabs of the session strip (§13). Persisted per browser. */
@@ -16,8 +20,22 @@ export const useOpenSessionsStore = create<OpenSessionsState>()(
   persist(
     (set) => ({
       ids: [],
-      remember: (id) => set((s) => (s.ids.includes(id) ? s : { ids: rememberSession(s.ids, id) })),
-      close: (id) => set((s) => ({ ids: s.ids.filter((x) => x !== id) })),
+      remember: (id) =>
+        set((s) => {
+          if (s.ids.includes(id)) return s;
+          const ids = rememberSession(s.ids, id);
+          // A session that dropped off the strip forgets when you saw it.
+          const seen = Object.fromEntries(Object.entries(s.seen).filter(([k]) => ids.includes(k)));
+          return { ids, seen };
+        }),
+      close: (id) =>
+        set((s) => {
+          const { [id]: _gone, ...seen } = s.seen;
+          return { ids: s.ids.filter((x) => x !== id), seen };
+        }),
+      seen: {},
+      markSeen: (id, updatedAt) =>
+        set((s) => (s.seen[id] === updatedAt ? s : { seen: { ...s.seen, [id]: updatedAt } })),
     }),
     { name: "codefactory.open-sessions" },
   ),

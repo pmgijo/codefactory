@@ -16,7 +16,7 @@ export function HomeTab() {
     undefined,
   );
   return (
-    <div className={cn(TAB_CLASS, "max-w-none", active && TAB_ACTIVE_CLASS)} data-testid="home-tab">
+    <div className={cn(TAB_CLASS, "shrink-0", active && TAB_ACTIVE_CLASS)} data-testid="home-tab">
       <Link
         to="/"
         aria-current={active ? "page" : undefined}
