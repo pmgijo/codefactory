@@ -1,5 +1,7 @@
+import { specAllowsBuild } from "@codefactory/contracts";
 import { z } from "zod";
 import type { AppServices } from "../../../services/container";
+import { conflict } from "../../../services/errors";
 import { defineTool, type ToolAvailabilityContext } from "../../define";
 import { inGithubProject } from "./available";
 
@@ -47,6 +49,16 @@ export const createPullRequestTool = defineTool({
   handler: async (input, { services, sessionId }) => {
     // A factory builder whose spec waits for a person's approval builds nothing yet.
     services.factory.assertMayOpenPr(sessionId);
+    // Spec first: a session's pull request waits for the person to approve its spec.
+    // Partial service sets (some tests) have no session store: then there is no spec to wait on.
+    const repo: AppServices["sessionRepo"] | undefined = services.sessionRepo;
+    const spec = repo?.find(sessionId)?.session.spec;
+    if (!specAllowsBuild(spec)) {
+      throw conflict(
+        "Spec first: the user hasn't approved your spec yet. Hand it in with submit_spec, end your turn, and open the pull request only after it is approved.",
+        "spec_not_approved",
+      );
+    }
     // A factory builder's pull request carries what the server adds: its assumptions, its mark.
     const sections = services.factory.pullRequestSections(sessionId);
     // A planned feature's pull request stays a draft until Accept (§10.1 Parts).

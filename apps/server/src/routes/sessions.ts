@@ -13,6 +13,7 @@ import {
   ReviewSessionRequest,
   type ReviewSessionResponse,
   SendMessageRequest,
+  SessionSpecDecision,
   type SessionTranscriptExport,
   StartSessionRequest,
   SteerRequest,
@@ -24,6 +25,7 @@ import { Hono } from "hono";
 import type { AppServices } from "../services/container";
 import { badRequest, notFound } from "../services/errors";
 import { clientItemRecord } from "../services/sessions/client-items";
+import { decideSpec } from "../services/sessions/spec";
 import { exportSessionTranscript } from "../services/sessions/transcript-export";
 import { jsonBody, queryOf } from "./validate";
 
@@ -56,6 +58,15 @@ export function sessionRoutes(s: AppServices, installToken: string) {
       .post("/:id/messages", jsonBody(SendMessageRequest), async (c) =>
         c.json(await s.sessions.send(c.req.param("id"), c.req.valid("json"))),
       )
+      // Spec first: the person's decision on the agent's spec, with their edits.
+      .post("/:id/spec", jsonBody(SessionSpecDecision), async (c) => {
+        const spec = await decideSpec(
+          { repo: s.sessionRepo, send: (id, req) => s.sessions.send(id, req) },
+          c.req.param("id"),
+          c.req.valid("json"),
+        );
+        return c.json({ spec });
+      })
       .post("/:id/steer", jsonBody(SteerRequest), async (c) => {
         await s.sessions.steer(c.req.param("id"), c.req.valid("json").input);
         return c.json({ ok: true as const });
