@@ -48,6 +48,8 @@ import type {
   SessionFileList,
   SessionSnapshot,
   SessionSnapshotQuery,
+  SessionSpec,
+  SessionSpecDecision,
   SessionTranscriptExport,
   Settings,
   SettingsPatch,
@@ -164,6 +166,8 @@ export interface CodeFactoryClient {
    */
   getToolOutput(sessionId: string, itemId: string): Promise<ToolOutputResponse>;
   sendMessage(sessionId: string, input: UserInputInit, mode: SendMode): Promise<void>;
+  /** Spec first: approve the agent's spec as edited, or ask for changes (§16.4). */
+  decideSpec(sessionId: string, decision: SessionSpecDecision): Promise<{ spec: SessionSpec }>;
   interrupt(sessionId: string): Promise<void>;
   /**
    * "Compact now": the provider compacts the conversation as a turn of its own

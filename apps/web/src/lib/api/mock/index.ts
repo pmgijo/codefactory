@@ -166,6 +166,33 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
       }
       runTurn(sessionId, input.text);
     },
+    async decideSpec(sessionId, decision) {
+      const spec = world.snapshot.sessions.find((x) => x.id === sessionId)?.spec;
+      if (!spec || spec.state !== "proposed")
+        throw new Error("There is no spec waiting for a decision");
+      const at = new Date().toISOString();
+      const next =
+        decision.decision === "approve"
+          ? {
+              ...spec,
+              state: "approved" as const,
+              text: decision.text,
+              criteria: decision.criteria,
+              editedByUser:
+                decision.text !== spec.text ||
+                decision.criteria.join("\n") !== spec.criteria.join("\n"),
+              updatedAt: at,
+              approvedAt: at,
+            }
+          : {
+              ...spec,
+              state: "changes_requested" as const,
+              feedback: decision.feedback,
+              updatedAt: at,
+            };
+      world.updateSession(sessionId, { spec: next });
+      return delay({ spec: next });
+    },
     async interrupt(sessionId) {
       queue.clear(sessionId);
       running.get(sessionId)?.cancel();
