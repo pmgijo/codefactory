@@ -40,6 +40,8 @@ export function addFacts(state: AcpToolState, facts: AcpToolFacts | undefined): 
 export interface AcpToolContext {
   cwd: string;
   mcpServers: readonly string[];
+  /** Tool name to server (`mcpToolIndex`), for calls titled with a bare tool name. */
+  mcpTools?: ReadonlyMap<string, string>;
 }
 
 /** Merge a `tool_call_update` into what is known: given fields replace, `null` clears. */
@@ -170,6 +172,8 @@ const BUILTIN_KINDS: ReadonlySet<string> = new Set([
 export function mcpOf(
   state: AcpToolState,
   servers: readonly string[],
+  /** Tool name to server, for servers that said their tools (`McpServerConfig.tools`). */
+  tools?: ReadonlyMap<string, string>,
 ): { server: string; tool: string } | undefined {
   if (typeof state.kind === "string" && BUILTIN_KINDS.has(state.kind)) return undefined;
   if (state.mcp) return state.mcp;
@@ -180,7 +184,42 @@ export function mcpOf(
     const parts = label ? mcpParts(label, servers) : undefined;
     if (parts) return parts;
   }
+  // Some agents title a call with the bare tool name (`get_overview`, "Get overview"): known
+  // when the server listed its tools.
+  if (tools?.size) {
+    for (const label of [state.name, state.title]) {
+      const tool = label ? toolKey(label) : "";
+      const server = tools.get(tool);
+      if (server) return { server, tool };
+    }
+  }
   return undefined;
+}
+
+/** A label as a tool name: `mcp__` and the like dropped, lower case, spaces and dashes as `_`. */
+function toolKey(label: string): string {
+  return label
+    .trim()
+    .replace(/^mcp(__|_|:|\/)/i, "")
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+/** Tool name to server, from the MCP servers that listed their tools; a name two share is left out. */
+export function mcpToolIndex(
+  servers: readonly { name: string; tools?: readonly string[] | undefined }[],
+): Map<string, string> {
+  const index = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const server of servers) {
+    for (const tool of server.tools ?? []) {
+      const key = toolKey(tool);
+      if (index.has(key) && index.get(key) !== server.name) shared.add(key);
+      else index.set(key, server.name);
+    }
+  }
+  for (const key of shared) index.delete(key);
+  return index;
 }
 
 function itemStatus(status: AcpToolState["status"]): ItemStatus {
@@ -272,7 +311,7 @@ export function toolCallItem(
       };
     }
     default: {
-      const mcp = mcpOf(state, ctx.mcpServers);
+      const mcp = mcpOf(state, ctx.mcpServers, ctx.mcpTools);
       if (mcp) return { ...base, toolKind: "mcp", ...mcp, title: `${mcp.server}: ${mcp.tool}` };
       return { ...base, toolKind: "other", title: title ?? base.toolName };
     }

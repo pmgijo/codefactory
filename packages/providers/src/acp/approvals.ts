@@ -14,6 +14,8 @@ export interface AcpApprovalDeps {
   mapper: AcpEventMapper;
   cwd: string;
   mcpServers: readonly string[];
+  /** Tool name to server, for calls titled with a bare tool name. */
+  mcpTools?: ReadonlyMap<string, string>;
   trustedServers: readonly string[];
   /** The agent's own answer to this request (`AcpExtensions.permission`), if it has one. */
   own?: (call: AcpToolState) => Promise<AcpPermissionResult> | undefined;
@@ -91,7 +93,7 @@ export function select(
  * of kind `other` qualify (`mcpOf`), never a command or an edit titled like one.
  */
 function isTrustedCall(call: AcpToolState, deps: AcpApprovalDeps): boolean {
-  const mcp = mcpOf(call, deps.mcpServers);
+  const mcp = mcpOf(call, deps.mcpServers, deps.mcpTools);
   return mcp !== undefined && deps.trustedServers.includes(mcp.server);
 }
 
@@ -103,7 +105,7 @@ function levelName(level: string): string {
 export function approvalItem(
   call: AcpToolState,
   decision: AcpPolicyDecision,
-  deps: Pick<AcpApprovalDeps, "cwd" | "mcpServers">,
+  deps: Pick<AcpApprovalDeps, "cwd" | "mcpServers" | "mcpTools">,
   /** The `tool_call` item the request gates. */
   toolItemId?: string,
 ): ItemOf<"approval_request"> {
@@ -144,7 +146,7 @@ export function approvalItem(
       };
     }
     default: {
-      const mcp = mcpOf(call, deps.mcpServers);
+      const mcp = mcpOf(call, deps.mcpServers, deps.mcpTools);
       return {
         ...base,
         title: mcp ? `Run ${mcp.server}: ${mcp.tool}` : title || `Allow ${base.toolName}`,
