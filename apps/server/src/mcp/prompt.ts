@@ -1,6 +1,7 @@
 import {
   clarifyApplies,
   MECHANICAL_LABEL,
+  mayHandInSpec,
   type Project,
   type Session,
 } from "@codefactory/contracts";
@@ -128,7 +129,10 @@ function planLine(session: PromptSession, project: PromptProject): string | null
  * builds to the version the user approved, their edits included.
  */
 function specLine(session: PromptSession): string | null {
-  if (!session.spec) return null;
+  if (!session.spec) {
+    if (!mayHandInSpec(session)) return null;
+    return "- If you want the user to approve a spec, design or plan before you build it, hand it in with `submit_spec` and end your turn, instead of writing it in chat: they get Approve, Edit and Request changes. Their decision arrives as your next message; build to the approved version.";
+  }
   return "- This session is Spec first. Before you change any file, read what you need, then hand in a short structured spec and testable acceptance criteria with `submit_spec`, and end your turn. Don't edit code until the user approves it: their approval, possibly with their edits, or their requested changes arrive as your next message. Build to the approved version, not your draft, and say in the pull request how each acceptance criterion holds.";
 }
 
