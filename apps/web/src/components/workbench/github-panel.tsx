@@ -99,7 +99,7 @@ function RailSection({ session }: { session: Session }) {
   if (!carriesWork(session)) return null;
   return (
     <Section title="Gates and review">
-      <SessionGateRail session={session} layout="column" />
+      <SessionGateRail session={session} layout="steps" />
     </Section>
   );
 }
