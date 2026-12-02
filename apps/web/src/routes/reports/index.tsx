@@ -2,6 +2,7 @@ import type { UsageDimension, UsageQuery } from "@codefactory/contracts";
 import { ChartColumnBig, Download, Info, X } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/bits";
+import { DiskUsage } from "@/components/disk/disk-usage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRateLimits, useUsageApi, useUsageReport } from "@/components/usage/api";
@@ -202,6 +203,11 @@ export function ReportsPage({ projectId }: { projectId?: string }) {
               <Section title="Subscription limits">
                 <RateLimitMeters data={limits.data} />
               </Section>
+              {!projectId && (
+                <Section title="Disk">
+                  <DiskUsage />
+                </Section>
+              )}
               <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
                 <Section title="Top sessions by cost">
                   <div className="rounded-xl border border-border bg-card px-2">
