@@ -1,17 +1,24 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The CodeFactory mark: a factory (a chimney and a sawtooth roof) with a terminal prompt, `>_`,
- * cut out of its wall. Keep the path in step with public/favicon.svg and the icon scripts.
+ * The CodeFactory mark: "CF" in dark strokes on an amber coin. Keep the letters in step with
+ * public/favicon.svg and the icon scripts (apps/web/scripts/make-pwa-icons.mjs,
+ * apps/desktop/scripts/make-icons.mjs).
  */
-const MARK_PATH =
-  "M4 27V14L5 13.44V4.5H9V11.19L12 9.5V14L20 9.5V14L28 9.5V27ZM10 17.5H12.2L17 21.25L12.2 25H10L14.8 21.25ZM18.5 23H23.5V25H18.5Z";
+export const MARK_LETTERS = "M15 11.2A5.2 5.2 0 1 0 15 20.8M18.6 21V11H23.6M18.6 16H22.6";
 
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={cn("shrink-0", className)} aria-hidden="true">
-      <rect width="32" height="32" rx="8" className="fill-foreground/[0.06]" />
-      <path d={MARK_PATH} fillRule="evenodd" className="fill-primary" />
+      <circle cx="16" cy="16" r="15" className="fill-primary" />
+      <path
+        d={MARK_LETTERS}
+        fill="none"
+        stroke="#0f1115"
+        strokeWidth={2.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
