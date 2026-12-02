@@ -65,7 +65,11 @@ export function InboxActions({ item }: { item: InboxItem }) {
     enabled: Boolean(prId) && item.kind === "pr_review",
   });
   // The same check as the pull request panel's: red or unfinished gates open "Merge anyway".
-  const { merge, dialog: mergeDialog } = useGatedMerge({
+  const {
+    merge,
+    dialog: mergeDialog,
+    merged,
+  } = useGatedMerge({
     prId,
     number: item.pr?.number,
     sha: livePr.data?.headSha ?? undefined,
@@ -115,13 +119,19 @@ export function InboxActions({ item }: { item: InboxItem }) {
       };
       return (
         <>
-          <Button
-            size="sm"
-            onClick={() => merge.mutate(undefined)}
-            disabled={busy || !prIdOf(item)}
-          >
-            <GitMerge /> {merge.isPending ? "Merging…" : "Merge"}
-          </Button>
+          {merged ? (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-status-done">
+              <GitMerge className="size-3.5" /> Merged
+            </span>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => merge.mutate(undefined)}
+              disabled={busy || !prIdOf(item)}
+            >
+              <GitMerge /> {merge.isPending ? "Merging…" : "Merge"}
+            </Button>
+          )}
           {mergeDialog}
           <Button size="sm" variant="outline" onClick={openPr}>
             <GitPullRequest /> Open PR

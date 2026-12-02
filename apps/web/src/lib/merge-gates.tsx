@@ -1,4 +1,10 @@
-import type { MergePrResponse, PrMergeMethod } from "@codefactory/contracts";
+import {
+  type GithubPrDetails,
+  type MergePrResponse,
+  type PrMergeMethod,
+  parseGithubPrId,
+  type Snapshot,
+} from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -15,6 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/http";
+import { snapshotKey } from "@/lib/queries";
 
 /**
  * A person's merge while the pull request's gates are red or haven't finished (§9): the server
@@ -51,6 +58,8 @@ export function useGatedMerge(opts: {
   const client = useClient();
   const queryClient = useQueryClient();
   const [refusal, setRefusal] = useState<MergeRefusal | null>(null);
+  /** GitHub merged it: every Merge button hides now, before the next sync says so. */
+  const [merged, setMerged] = useState(false);
   const merge = useMutation({
     mutationFn: async (allow?: { reason: string }): Promise<MergePrResponse> => {
       if (!opts.prId) throw new Error("This item has no pull request");
@@ -64,6 +73,8 @@ export function useGatedMerge(opts: {
     },
     onSuccess: () => {
       setRefusal(null);
+      setMerged(true);
+      if (opts.prId) markMerged(queryClient, opts.prId);
       toast.success(`Merged #${opts.number}`);
       void queryClient.invalidateQueries({ queryKey: ["github"] });
       opts.onMerged?.();
@@ -88,7 +99,37 @@ export function useGatedMerge(opts: {
       onConfirm={(reason) => merge.mutate({ reason })}
     />
   ) : null;
-  return { merge, dialog, refusal };
+  return { merge, dialog, refusal, merged };
+}
+
+/**
+ * Show a pull request GitHub just merged as merged everywhere at once: its details, and the
+ * session it belongs to (the rail and its Merge headline read that), without waiting for the
+ * next sync. The sync that follows confirms it.
+ */
+export function markMerged(
+  queryClient: ReturnType<typeof useQueryClient>,
+  prId: string,
+  at: Date = new Date(),
+): void {
+  const mergedAt = at.toISOString();
+  queryClient.setQueryData<GithubPrDetails>(["github", "pr", prId], (pr) =>
+    pr ? { ...pr, state: "merged", mergedAt } : pr,
+  );
+  const ref = parseGithubPrId(prId);
+  if (!ref) return;
+  queryClient.setQueryData<Snapshot>(snapshotKey, (snap) =>
+    snap
+      ? {
+          ...snap,
+          sessions: snap.sessions.map((x) =>
+            x.projectId === ref.projectId && x.pr?.number === ref.number
+              ? { ...x, pr: { ...x.pr, state: "merged" as const } }
+              : x,
+          ),
+        }
+      : snap,
+  );
 }
 
 /** "Gates are red" or "Gates haven't finished", what stands in the way, and a reason to give. */
