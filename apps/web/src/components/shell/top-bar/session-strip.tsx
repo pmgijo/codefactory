@@ -11,6 +11,7 @@ import { useOpenSessionsStore } from "@/stores/open-sessions";
 import { useJumpToWaiting } from "../use-jump-waiting";
 import { HomeTab } from "./home-tab";
 import { SessionTab } from "./session-tab";
+import { TAB_LIST_FROM, TabListMenu } from "./tab-list-menu";
 import { useCurrentProject } from "./use-current-project";
 
 /**
@@ -54,18 +55,26 @@ export function SessionStrip() {
     <nav
       aria-label="Open sessions"
       data-testid="session-strip"
-      className="relative flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto bg-sidebar px-3 scroll-thin after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary"
+      className="relative flex h-[38px] shrink-0 items-end gap-0.5 bg-sidebar px-3 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary"
     >
       <HomeTab />
-      {tabs.map((tab) => (
-        <SessionTab
-          key={tab.session.id}
-          tab={tab}
-          active={tab.session.id === sessionId}
-          projectName={projectName(tab.session.projectId)}
-          onClose={() => closeTab(tab.session.id)}
-        />
-      ))}
+      {/* The session tabs share the room between Home and the controls, which never scroll away. */}
+      <div className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden scroll-thin">
+        {tabs.map((tab) => (
+          <SessionTab
+            key={tab.session.id}
+            tab={tab}
+            active={tab.session.id === sessionId}
+            projectName={projectName(tab.session.projectId)}
+            onClose={() => closeTab(tab.session.id)}
+          />
+        ))}
+      </div>
+      {tabs.length >= TAB_LIST_FROM && (
+        <div className="mb-0.5 self-center">
+          <TabListMenu tabs={tabs} activeId={sessionId} projectName={projectName} />
+        </div>
+      )}
       {project && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -92,7 +101,7 @@ export function SessionStrip() {
           type="button"
           onClick={jumpToWaiting}
           data-testid="jump-waiting"
-          className="mb-1.5 ml-auto flex shrink-0 items-center gap-1.5 self-center rounded-md px-2 py-1 text-2xs whitespace-nowrap text-status-waiting outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:py-2"
+          className="mb-1.5 flex shrink-0 items-center gap-1.5 self-center rounded-md px-2 py-1 text-2xs whitespace-nowrap text-status-waiting outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:py-2"
         >
           {waiting} need{waiting === 1 ? "s" : ""} you
           <Hotkey keys={formatCombo(shortcut("nextWaiting").combo)} />
