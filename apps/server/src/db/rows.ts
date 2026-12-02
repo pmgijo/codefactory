@@ -96,6 +96,7 @@ export function sessionToRow(s: Session): Omit<SessionRow, "usage" | "startMeta"
     ...s,
     planMode: s.planMode ?? false,
     checks: s.checks ?? null,
+    spec: s.spec ?? null,
     result: s.result ?? null,
     archivedAt: s.archivedAt ?? null,
     worktreeRemovedAt: s.worktreeRemovedAt ?? null,

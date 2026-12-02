@@ -197,6 +197,12 @@ export const StartSessionRequest = z.object({
    */
   planMode: z.boolean().optional(),
   /**
+   * Spec first (`session-spec.ts`): the agent writes a spec and acceptance criteria before it
+   * changes any code, and builds only once the person approved them (as edited). Agent sessions
+   * a person starts in a project; ignored elsewhere.
+   */
+  specFirst: z.boolean().optional(),
+  /**
    * Keep going until checks pass (§9 Project checks): after each turn CodeFactory runs the project's
    * checks and sends failures back to the agent. Agent sessions in a project with checks only;
    * ignored otherwise. The checks themselves come from the project, never from the request.

@@ -16,6 +16,7 @@ import type {
   QueueSender,
   SessionChecks,
   SessionResult,
+  SessionSpec,
   StartedBy,
   TurnKind,
   Usage,
@@ -122,6 +123,8 @@ export const sessions = sqliteTable(
     planMode: integer("plan_mode", { mode: "boolean" }).notNull().default(false),
     /** The project's checks frozen at creation and the checks loop setting (`Session.checks`). */
     checks: json<SessionChecks>("checks"),
+    /** Spec first: the spec the agent writes and the person approves (`Session.spec`). */
+    spec: json<SessionSpec>("spec"),
     status: text("status").notNull(),
     cwd: text("cwd").notNull(),
     worktreePath: text("worktree_path"),

@@ -107,6 +107,18 @@ In the dialog, pick the provider, model and effort, and optionally say what the 
 
 The new session's header shows **Handed off from …** with a link back, and **Details** shows where it came from. **Compare with** in the Diff panel shows how its code differs from the original's. Hand off works on every provider and needs no fork support. It's available once the session has done some work, and while no turn is running and nothing waits on you: a session that failed or was stopped (after a usage limit, say) can be handed off. CodeFactory won't hand off to a provider that can't keep the session's permissions: read-only needs a provider that enforces it, and a session that's still planning needs one with plan mode. Like a fork, it needs a worktree, so it's disabled in a project whose folder isn't a git repository.
 
+## Spec first
+
+Turn on **Spec** among New session's options (beside **Plan**) and the agent writes a spec before it changes any code: a short, structured description of what it will build, and numbered **acceptance criteria**, each a testable statement of done. It hands them in with `submit_spec` and stops.
+
+The **Spec** card above the composer shows them for your approval: the spec as formatted text and the criteria as a numbered list, marked **Ready for your approval**.
+
+- **Edit** changes the text, and edits, adds or removes criteria. Nothing is sent until you decide.
+- **Approve and build** (or **Approve with edits and build**) sends the agent your version, which it builds to.
+- **Request changes** sends your note; the agent revises the spec and hands it in again.
+
+Until the spec is approved, the session's `create_pull_request` is refused. Once approved, the card folds to one line (**View** opens it), and the review checks the pull request against every acceptance criterion. Spec first is off at Read-only.
+
 ## Review with another agent
 
 Want a second opinion before you merge? Have another agent review a session's changes, read-only and usually on another provider, the way the software factory reviews its own work. Open the session's **⋯** menu and choose **Review with another agent…**, use **Review this session with another agent…** in the command palette (**Ctrl/Cmd+K**), or click **Review with another agent** under the pull request in the **GitHub** panel.

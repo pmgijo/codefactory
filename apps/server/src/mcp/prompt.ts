@@ -11,7 +11,7 @@ export const MCP_SERVER_NAME = "codefactory";
 
 /** What the CodeFactory system prompt depends on: who started the session and where it works. */
 export type PromptSession = Pick<Session, "role" | "startedBy" | "worktreePath" | "autonomy"> &
-  Partial<Pick<Session, "issue">>;
+  Partial<Pick<Session, "issue" | "spec">>;
 
 /**
  * The session's project, when it has one: GitHub projects get the pull request flow, and its
@@ -123,6 +123,15 @@ function planLine(session: PromptSession, project: PromptProject): string | null
   return `- If that feature is too large to build and review in one go (and isn't labelled \`${MECHANICAL_LABEL}\`), plan it before you build: 2 to 8 ordered parts, least certain first, each owning some of its acceptance criteria with the test that proves them, and every criterion owned by a part. Ask the user to approve the plan in one \`ask_user\` question and build nothing until they do. Then build the parts in order on one branch and one pull request, each passing the project's checks before the next; after the last, check every criterion against the whole change and say in the pull request how each holds.`;
 }
 
+/**
+ * Spec first (§16.4): a session started with it writes a spec before it changes any code, and
+ * builds to the version the user approved, their edits included.
+ */
+function specLine(session: PromptSession): string | null {
+  if (!session.spec) return null;
+  return "- This session is Spec first. Before you change any file, read what you need, then hand in a short structured spec and testable acceptance criteria with `submit_spec`, and end your turn. Don't edit code until the user approves it: their approval, possibly with their edits, or their requested changes arrive as your next message. Build to the approved version, not your draft, and say in the pull request how each acceptance criterion holds.";
+}
+
 /** The agent's section of the system prompt (§8.3): how to work, then CodeFactory's tools. */
 export function agentPrompt(session: PromptSession, project: PromptProject): string {
   const lines = [
@@ -131,6 +140,7 @@ export function agentPrompt(session: PromptSession, project: PromptProject): str
     ...gitLines(session, project),
     `- Ask with \`ask_user\` only for a decision that is the user's to make: ${USER_DECISIONS}. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.`,
     starterLine(session),
+    specLine(session),
     clarifyLine(session, project),
     planLine(session, project),
     `- ${CODEFACTORY_HOME_RULE}`,

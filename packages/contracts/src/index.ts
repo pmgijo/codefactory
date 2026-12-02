@@ -85,6 +85,7 @@ export * from "./search-text";
 export * from "./session-clarify";
 export * from "./session-files";
 export * from "./session-review";
+export * from "./session-spec";
 export * from "./settings";
 export * from "./slash-commands";
 export * from "./token-saver";

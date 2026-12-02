@@ -14,6 +14,7 @@ import {
 } from "../common";
 import { Item } from "../items";
 import { McpServerState } from "../mcp-status";
+import { SessionSpec } from "../session-spec";
 import { StartedBy, workFields } from "../work";
 import { SessionResult } from "../workbench";
 
@@ -145,6 +146,11 @@ export const Session = z.object({
    * session predates them), so there is nothing to run.
    */
   checks: SessionChecks.nullable().optional(),
+  /**
+   * Spec first (`session-spec.ts`): the spec the agent writes and the person approves before it
+   * builds. Null or absent: the session wasn't started with Spec first.
+   */
+  spec: SessionSpec.nullable().optional(),
   status: SessionStatus,
   /** Directory the agent runs in. */
   cwd: z.string(),
