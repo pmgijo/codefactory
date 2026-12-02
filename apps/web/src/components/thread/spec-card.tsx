@@ -40,7 +40,13 @@ export function SpecCard({
   return (
     <div className="mx-auto w-full max-w-[46rem] px-3 pb-2 sm:px-6" data-testid="spec-card">
       {spec.state === "proposed" ? (
-        <ProposedSpec sessionId={session.id} spec={spec} fitted={fitted} />
+        // A revised version starts afresh: the card never approves text from an earlier one.
+        <ProposedSpec
+          key={`${session.id}:${spec.version}`}
+          sessionId={session.id}
+          spec={spec}
+          fitted={fitted}
+        />
       ) : (
         <SpecStatus spec={spec} />
       )}
