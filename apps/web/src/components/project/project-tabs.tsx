@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 export type ProjectSection =
   /** The Assistant's own page: no tab is open, and the chat is the page. */
   | "assistant"
-  | "overview"
+  | "work"
+  | "activity"
   | "sessions"
   | "github"
   | "jira"
@@ -36,7 +37,6 @@ export function ProjectTabs({
   section,
   counts,
   factory,
-  jira = false,
   actions,
 }: {
   projectId: string;
@@ -44,7 +44,7 @@ export function ProjectTabs({
   counts: { sessions: number; automations: number; context: number };
   /** Factory modes show their pipeline on Overview; the tab says nothing different. */
   factory: boolean;
-  /** The project is linked to a Jira space: its tasks get a tab. */
+  /** The project is linked to a Jira space. Its tasks are on Work now; kept for callers. */
   jira?: boolean;
   actions?: ReactNode;
 }) {
@@ -64,8 +64,8 @@ export function ProjectTabs({
         className="flex min-w-0 items-end gap-4 overflow-x-auto scroll-thin"
         aria-label="Project"
       >
-        <Link to="/projects/$projectId" params={params} search={{}} {...mark("overview")}>
-          Overview
+        <Link to="/projects/$projectId" params={params} search={{}} {...mark("work")}>
+          Work
         </Link>
         <Link
           to="/projects/$projectId"
@@ -81,18 +81,8 @@ export function ProjectTabs({
           search={{ tab: "github" }}
           {...mark("github")}
         >
-          GitHub
+          Pull requests
         </Link>
-        {jira && (
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            search={{ tab: "jira" }}
-            {...mark("jira")}
-          >
-            Jira
-          </Link>
-        )}
         <Link to="/projects/$projectId/automations" params={params} {...mark("automations")}>
           Automations {counts.automations > 0 && <Count>{counts.automations} on</Count>}
         </Link>
@@ -101,6 +91,14 @@ export function ProjectTabs({
         </Link>
         <Link to="/projects/$projectId/vision" params={params} {...mark("vision")}>
           Vision
+        </Link>
+        <Link
+          to="/projects/$projectId"
+          params={params}
+          search={{ tab: "activity" }}
+          {...mark("activity")}
+        >
+          Activity
         </Link>
         <Link
           to="/projects/$projectId"
