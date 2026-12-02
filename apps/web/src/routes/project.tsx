@@ -1,22 +1,34 @@
 import { isFactoryMode } from "@codefactory/contracts";
 import { AutonomyPanel } from "@/components/factory/autonomy-dialog";
 import { OpenFactoryViewButton } from "@/components/factory/factory-actions";
+import { FactoryPanel } from "@/components/factory/factory-panel";
 import { ProjectGithub } from "@/components/github/project-github";
 import { ProjectJiraSettings } from "@/components/jira/jira-settings";
 import { ProjectJira } from "@/components/jira/jira-tasks";
-import { ProjectOverview } from "@/components/project/overview";
 import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { ProjectSettings } from "@/components/project/project-settings";
 import { ProjectTiersSettings } from "@/components/project/project-tiers";
 import { RemoveProject } from "@/components/project/remove-project";
 import { SessionsTab } from "@/components/project/sessions-tab";
-import { useProjectStatus } from "@/lib/orchestration";
+import { ProjectSpendCard } from "@/components/usage/project-spend-card";
+import { WorkPage } from "@/components/work/work-page";
 import { useSnapshot } from "@/lib/queries";
 import { activeSessions, type SessionView, sessionCounts } from "@/lib/session-filter";
 
 /** The pages of a project that share one address; Automations, Context and Vision are routes. */
-export type ProjectTab = "overview" | "sessions" | "github" | "jira" | "settings";
+/**
+ * `work` is the landing page; `factory` is a factory-mode project's pipeline and controls.
+ * `activity` (what Overview was) is kept for old links: it opens Factory or Sessions.
+ */
+export type ProjectTab =
+  | "work"
+  | "factory"
+  | "activity"
+  | "sessions"
+  | "github"
+  | "jira"
+  | "settings";
 
 /**
  * A project (§8.4, §9, §13): one tab bar for the whole project. Overview, Sessions, GitHub and
@@ -34,14 +46,16 @@ export function ProjectPage({
   sessionView?: SessionView;
 }) {
   const { data } = useSnapshot();
-  const { work } = useProjectStatus(projectId);
   const project = data?.projects.find((p) => p.id === projectId);
   if (!data || !project) return null;
-  // The archived list is part of Sessions, whichever tab the address names.
-  const open: ProjectTab = sessionView === "archived" ? "sessions" : tab;
-  const active = activeSessions(data.sessions, projectId);
   const factory = isFactoryMode(project.autonomyMode);
-  const titleOf = (id: string | null) => data.sessions.find((s) => s.id === id)?.title ?? null;
+  // The archived list is part of Sessions, whichever tab the address names. Activity (and an old
+  // Overview link) opens the Factory tab of a factory project and Sessions otherwise, as does
+  // Factory for a project that isn't one.
+  const asked: ProjectTab = tab === "activity" ? (factory ? "factory" : "sessions") : tab;
+  const open: ProjectTab =
+    sessionView === "archived" || (asked === "factory" && !factory) ? "sessions" : asked;
+  const active = activeSessions(data.sessions, projectId);
 
   return (
     <ProjectFrame
@@ -51,8 +65,10 @@ export function ProjectPage({
     >
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-6">
-          {open === "github" ? (
-            <ProjectGithub project={project} />
+          {open === "work" ? (
+            <WorkPage project={project} />
+          ) : open === "github" ? (
+            <ProjectGithub project={project} showIssues={false} />
           ) : open === "jira" ? (
             <ProjectJira project={project} />
           ) : open === "settings" ? (
@@ -71,14 +87,13 @@ export function ProjectPage({
               active={active}
               counts={sessionCounts(data, projectId)}
             />
+          ) : open === "factory" ? (
+            <div className="space-y-6">
+              <FactoryPanel project={project} />
+              <ProjectSpendCard projectId={projectId} />
+            </div>
           ) : (
-            <ProjectOverview
-              project={project}
-              work={work}
-              sessions={active}
-              factory={factory}
-              titleOf={titleOf}
-            />
+            <WorkPage project={project} />
           )}
         </div>
       </div>

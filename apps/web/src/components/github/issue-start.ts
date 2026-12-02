@@ -38,11 +38,13 @@ export function issueRef(issue: Pick<GithubIssue, "number" | "title" | "url">): 
  */
 export function useStartFromIssue(projectId: string) {
   const navigate = useNavigate();
-  return (issue: GithubIssue) => {
+  return (issue: GithubIssue, opts: { specFirst?: boolean } = {}) => {
     useComposerStore.getState().setText(newSessionDraftKey(projectId), issuePrompt(issue));
     const drafts = useNewSessionStore.getState();
     drafts.setWorkKey(projectId, `issue:${issue.number}`);
     drafts.setIssue(projectId, issueRef(issue));
+    // The Work tab starts with Spec first on; the GitHub tab leaves the draft's choice as it is.
+    if (opts.specFirst !== undefined) drafts.setChoice(projectId, { specFirst: opts.specFirst });
     void navigate({ to: "/projects/$projectId/new", params: { projectId } });
   };
 }
