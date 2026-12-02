@@ -60,7 +60,8 @@ export function fromJira(task: JiraTask, mine: boolean): WorkItem {
 export type WorkStatus =
   | { kind: "not_started" }
   | { kind: "writing_spec"; session: Session }
-  | { kind: "spec_review"; session: Session }
+  /** `waiting`: how many of the item's sessions have a spec for you, this one the oldest. */
+  | { kind: "spec_review"; session: Session; waiting: number }
   | { kind: "in_progress"; session: Session }
   | { kind: "pr_open"; session: Session }
   | { kind: "merged"; session: Session }
@@ -96,15 +97,24 @@ export function workStatus(
     const f = factoryItems.find((w) => w.issue?.number === n);
     if (f) return { kind: "factory", stage: f.stage, item: f };
   }
-  const session = newest(sessionsFor(item, sessions));
+  const taken = sessionsFor(item, sessions);
+  // Agents working on it side by side each hand in their own spec: any one waiting on you shows,
+  // the oldest first, so approving one brings up the next instead of hiding the rest.
+  const proposed = taken
+    .filter((x) => x.spec?.state === "proposed")
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const first = proposed[0];
+  if (first) return { kind: "spec_review", session: first, waiting: proposed.length };
+  const session = newest(taken);
   if (!session) return { kind: "not_started" };
   if (session.pr?.state === "merged") return { kind: "merged", session };
   if (session.pr?.state === "open" || session.pr?.state === "draft") {
     return { kind: "pr_open", session };
   }
   const spec = session.spec;
-  if (spec?.state === "proposed") return { kind: "spec_review", session };
-  if (spec?.state === "waiting" || spec?.state === "changes_requested") {
+  // Only while the agent works: one that stopped without handing its spec in isn't writing it.
+  const writing = ["created", "queued", "starting", "running"].includes(session.status);
+  if (writing && (spec?.state === "waiting" || spec?.state === "changes_requested")) {
     return { kind: "writing_spec", session };
   }
   return { kind: "in_progress", session };

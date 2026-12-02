@@ -16,8 +16,18 @@ export const TAB_ACTIVE_CLASS =
   "z-10 h-[33px] border-primary bg-background font-semibold text-foreground hover:bg-background dark:border-primary dark:bg-background dark:hover:bg-background";
 
 /**
- * One tab of the session strip. A tab that waits on you has no close button: it stays until
- * the session is answered, so nothing that needs you can be hidden.
+ * A tab that waits on you, not open: an amber edge and fill so it stands out on the strip, with
+ * what it needs said on it.
+ */
+export const TAB_NEEDS_YOU_CLASS =
+  "border-status-waiting/60 bg-status-waiting/15 text-foreground hover:bg-status-waiting/25 dark:border-status-waiting/60 dark:bg-status-waiting/15 dark:hover:bg-status-waiting/25";
+
+const NEED_LABEL = { spec: "Approve spec", answer: "Needs you" } as const;
+
+/**
+ * One tab of the session strip. A tab that waits on you (a spec to approve, a question or an
+ * approval) is lit in amber and says so, and has no close button: it stays until you act, so
+ * nothing that needs you can be hidden.
  */
 export function SessionTab({
   tab,
@@ -30,7 +40,7 @@ export function SessionTab({
   projectName: string;
   onClose: () => void;
 }) {
-  const { session, waiting } = tab;
+  const { session, waiting, need } = tab;
   const title = session.title ?? session.purpose;
   return (
     <div
@@ -42,20 +52,31 @@ export function SessionTab({
         // The open one is outlined in the accent on its top and sides and opens into the page: it
         // sits above the strip's accent line (z-10, the page's background), hiding it under itself.
         active && TAB_ACTIVE_CLASS,
+        need && !active && TAB_NEEDS_YOU_CLASS,
       )}
     >
       <Link
         to="/sessions/$sessionId"
         params={{ sessionId: session.id }}
-        title={`${title} · ${projectName}`}
+        title={`${title} · ${projectName}${need ? ` · ${NEED_LABEL[need]}` : ""}`}
         aria-current={active ? "page" : undefined}
         className="flex min-w-0 flex-1 items-center gap-2 rounded-t-lg py-1 pr-1 pl-3 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:py-2"
       >
         <StatusDot status={session.status} />
         <span className="truncate">{title}</span>
-        <span className="hidden shrink-0 text-3xs font-normal text-muted-foreground lg:inline">
-          {projectName}
-        </span>
+        {need ? (
+          <span
+            data-testid="tab-need"
+            className="flex shrink-0 items-center gap-1 rounded-full bg-status-waiting px-1.5 py-px text-3xs font-semibold text-black/80"
+          >
+            <span className="size-1.5 animate-pulse rounded-full bg-black/60 motion-reduce:animate-none" />
+            {NEED_LABEL[need]}
+          </span>
+        ) : (
+          <span className="hidden shrink-0 text-3xs font-normal text-muted-foreground lg:inline">
+            {projectName}
+          </span>
+        )}
       </Link>
       {waiting ? (
         <span className="w-2 shrink-0" />
