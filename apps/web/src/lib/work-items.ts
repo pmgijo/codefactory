@@ -112,7 +112,9 @@ export function workStatus(
     return { kind: "pr_open", session };
   }
   const spec = session.spec;
-  if (spec?.state === "waiting" || spec?.state === "changes_requested") {
+  // Only while the agent works: one that stopped without handing its spec in isn't writing it.
+  const writing = ["created", "queued", "starting", "running"].includes(session.status);
+  if (writing && (spec?.state === "waiting" || spec?.state === "changes_requested")) {
     return { kind: "writing_spec", session };
   }
   return { kind: "in_progress", session };

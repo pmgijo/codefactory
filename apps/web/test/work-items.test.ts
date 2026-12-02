@@ -47,8 +47,14 @@ describe("an issue's or task's place on Work", () => {
 
   it("is not started without a session, and follows its newest session's spec and pull request", () => {
     expect(workStatus(gh, []).kind).toBe("not_started");
-    const waiting = session({ workKey: "issue:42", spec: { state: "waiting" } as Session["spec"] });
+    const waiting = session({
+      workKey: "issue:42",
+      status: "running",
+      spec: { state: "waiting" } as Session["spec"],
+    });
     expect(workStatus(gh, [waiting]).kind).toBe("writing_spec");
+    // An agent that stopped without handing its spec in isn't writing it.
+    expect(workStatus(gh, [{ ...waiting, status: "idle" }]).kind).toBe("in_progress");
     const proposed = session({
       issue: { number: 42, url: issue.url },
       spec: { state: "proposed" } as Session["spec"],
