@@ -56,7 +56,7 @@ export function SessionStrip() {
     <nav
       aria-label="Open sessions"
       data-testid="session-strip"
-      className="flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto border-b border-primary bg-sidebar px-3 scroll-thin"
+      className="relative flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto bg-sidebar px-3 scroll-thin after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary"
     >
       {tabs.map((tab) => (
         <SessionTab

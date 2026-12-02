@@ -28,10 +28,10 @@ export function SessionTab({
       className={cn(
         // Every tab reads as a tab: its own edge and a soft fill on the strip, in light and dark.
         "group/tab relative flex h-8 min-w-0 max-w-[15rem] shrink-0 items-center rounded-t-lg border border-b-0 border-sidebar-border bg-sidebar-accent/45 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]",
-        // The open one is outlined in the accent on its top and sides and opens into the page:
-        // the strip's accent line runs along the page's top edge, broken only under this tab.
+        // The open one is outlined in the accent on its top and sides and opens into the page: it
+        // sits above the strip's accent line (z-10, the page's background), hiding it under itself.
         active &&
-          "-mb-px h-[33px] border-primary bg-background font-semibold text-foreground hover:bg-background dark:border-primary dark:bg-background dark:hover:bg-background",
+          "z-10 h-[33px] border-primary bg-background font-semibold text-foreground hover:bg-background dark:border-primary dark:bg-background dark:hover:bg-background",
       )}
     >
       <Link
