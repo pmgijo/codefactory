@@ -168,11 +168,18 @@ const projectRoute = createRoute({
   ): { newSession?: boolean; tab?: ProjectTab; archived?: boolean } => ({
     ...(s.newSession ? { newSession: true } : {}),
     // The autonomy mode moved from its own Mode tab into Settings.
-    ...(s.tab === "sessions" || s.tab === "github" || s.tab === "jira" || s.tab === "settings"
+    ...(s.tab === "activity" ||
+    s.tab === "sessions" ||
+    s.tab === "github" ||
+    s.tab === "jira" ||
+    s.tab === "settings"
       ? { tab: s.tab }
-      : s.tab === "mode"
-        ? { tab: "settings" as const }
-        : {}),
+      : // Overview became Activity; the autonomy mode moved from its own Mode tab into Settings.
+        s.tab === "overview"
+        ? { tab: "activity" as const }
+        : s.tab === "mode"
+          ? { tab: "settings" as const }
+          : {}),
     // The sessions list shows archived sessions (from the sidebar's "N archived" row).
     ...(s.archived ? { archived: true } : {}),
   }),
@@ -189,7 +196,7 @@ const projectRoute = createRoute({
       <ProjectPage
         key={projectId}
         projectId={projectId}
-        tab={tab ?? "overview"}
+        tab={tab ?? "work"}
         sessionView={archived ? "archived" : "active"}
       />
     );

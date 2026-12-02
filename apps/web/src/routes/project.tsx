@@ -11,12 +11,14 @@ import { ProjectSettings } from "@/components/project/project-settings";
 import { ProjectTiersSettings } from "@/components/project/project-tiers";
 import { RemoveProject } from "@/components/project/remove-project";
 import { SessionsTab } from "@/components/project/sessions-tab";
+import { WorkPage } from "@/components/work/work-page";
 import { useProjectStatus } from "@/lib/orchestration";
 import { useSnapshot } from "@/lib/queries";
 import { activeSessions, type SessionView, sessionCounts } from "@/lib/session-filter";
 
 /** The pages of a project that share one address; Automations, Context and Vision are routes. */
-export type ProjectTab = "overview" | "sessions" | "github" | "jira" | "settings";
+/** `work` is the landing page; `activity` is what Overview was. */
+export type ProjectTab = "work" | "activity" | "sessions" | "github" | "jira" | "settings";
 
 /**
  * A project (§8.4, §9, §13): one tab bar for the whole project. Overview, Sessions, GitHub and
@@ -51,8 +53,10 @@ export function ProjectPage({
     >
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-6">
-          {open === "github" ? (
-            <ProjectGithub project={project} />
+          {open === "work" ? (
+            <WorkPage project={project} />
+          ) : open === "github" ? (
+            <ProjectGithub project={project} showIssues={false} />
           ) : open === "jira" ? (
             <ProjectJira project={project} />
           ) : open === "settings" ? (

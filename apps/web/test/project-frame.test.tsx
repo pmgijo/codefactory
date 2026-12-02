@@ -5,10 +5,10 @@ import { ProjectPage } from "@/routes/project";
 import { useLayoutStore } from "@/stores/layout";
 import { renderWithClient } from "./utils";
 
-/** A project as one tab bar (§13): Overview, Sessions, GitHub, Automations, Context, Vision, Settings. */
+/** A project as one tab bar (§13): Work, Sessions, Pull requests, Automations, Context, Vision, Activity, Settings. */
 
 const PROJECT = "p-storefront";
-const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "overview") =>
+const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "work") =>
   renderWithClient(<ProjectPage projectId={PROJECT} tab={tab} />, createMockClient(), {
     withRouter: true,
   });
@@ -20,16 +20,16 @@ describe("project tab bar", () => {
     render();
     const nav = within(await screen.findByRole("navigation", { name: "Project" }));
     expect(nav.getAllByRole("link").map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual(
-      expect.arrayContaining(["Overview", "GitHub", "Vision", "Settings"]),
+      expect.arrayContaining(["Work", "Pull requests", "Vision", "Activity", "Settings"]),
     );
     for (const name of ["Sessions", "Automations", "Context"]) {
       expect(nav.getByRole("link", { name: new RegExp(name) })).toBeTruthy();
     }
-    expect(nav.getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(nav.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("leads the Overview with four numbers and a Context card", async () => {
-    render();
+  it("leads Activity (what Overview was) with four numbers and a Context card", async () => {
+    render("activity");
     const stats = await screen.findByTestId("overview-stats");
     expect(stats.textContent).toMatch(/Working/);
     expect(stats.textContent).toMatch(/Need you/);
