@@ -138,6 +138,9 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
       const body: SendMessageRequestInit = { input, whenBusy: whenBusy[mode] };
       await post(`/sessions/${enc(id)}/messages`, body);
     },
+    async decideSpec(id, decision) {
+      return post(`/sessions/${enc(id)}/spec`, decision);
+    },
     async interrupt(id) {
       await post(`/sessions/${enc(id)}/interrupt`);
     },
