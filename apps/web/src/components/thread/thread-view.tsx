@@ -21,6 +21,7 @@ import { useComposerStore } from "@/stores/composer";
 import { useNewSessionStore } from "@/stores/new-session";
 import { FirstMessage } from "./first-message";
 import { McpNotice } from "./mcp-notice";
+import { MergedCleanup } from "./merged-cleanup";
 import { QueuedMessages } from "./queued-messages";
 import { SessionRailStrip } from "./session-rail-strip";
 import { SpecCard } from "./spec-card";
@@ -170,6 +171,7 @@ export function ThreadView({
             <FollowupChips sessionId={sessionId} suggestions={followups} />
           )}
           <SpecCard session={session} />
+          <MergedCleanup session={session} />
           <QueuedMessages session={session} running={running} />
           <SessionComposer session={session} running={running} checking={checking} />
         </>
