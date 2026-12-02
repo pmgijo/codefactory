@@ -81,7 +81,10 @@ export function WorkPage({ project }: { project: Project }) {
   const withStatus = (items: WorkItem[]) =>
     items.map((item) => ({ item, status: workStatus(item, sessions, factoryItems) }));
   const all = [...withStatus(githubItems), ...withStatus(jiraItems)];
-  const needsMe = all.filter((x) => x.status.kind === "spec_review").length;
+  const needsMe = all.reduce(
+    (n, x) => n + (x.status.kind === "spec_review" ? x.status.waiting : 0),
+    0,
+  );
   // Each column's own filters and sort first, then the status filter and search across both.
   const githubShown = applyView("github", githubItems, githubView, me);
   const jiraShown = applyView("jira", jiraItems, jiraView, me);
