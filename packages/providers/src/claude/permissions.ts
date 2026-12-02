@@ -1,6 +1,7 @@
 import type { PermissionMode } from "@anthropic-ai/claude-agent-sdk";
 import type { ApprovalAction, AutonomyLevel } from "@codefactory/contracts";
 import { levelAllows, touchesCodeFactory } from "../policy/assessment";
+import { SessionCommands } from "../policy/command-names";
 import { isInNotes } from "../policy/paths";
 import { readOnlyCommandDenial } from "../policy/read-only";
 import type { RiskContext } from "../policy/risk";
@@ -45,6 +46,8 @@ export function permissionModeFor(autonomy: AutonomyLevel, planMode: boolean): P
  */
 export class ClaudePolicy {
   private readonly sessionAllow = new Set<string>();
+  /** Ordinary commands allowed for the session by name, whatever their arguments. */
+  private readonly sessionCommands: SessionCommands;
   /** `allow_session` decisions on calls that touched CodeFactory's own credentials (`credentialKey`). */
   private readonly credentialAllow = new Set<string>();
   /** Plan mode: edits outside Claude's notes and writing commands are refused. */
@@ -55,7 +58,9 @@ export class ClaudePolicy {
     private readonly ctx: RiskContext,
     /** Read-only sessions (orchestrator, PMs): edits and writing commands are denied. */
     private readonly readOnly = false,
-  ) {}
+  ) {
+    this.sessionCommands = new SessionCommands(ctx.shell);
+  }
 
   get level(): AutonomyLevel {
     return this.autonomy;
@@ -150,7 +155,8 @@ export class ClaudePolicy {
     // doesn't approve reading the runner's token after a `cd` into CodeFactory's home.
     const remembered = touchesCodeFactory(risk)
       ? this.credentialAllow.has(this.credentialKey(toolName, input, dir))
-      : this.sessionAllow.has(this.key(toolName, input));
+      : this.sessionAllow.has(this.key(toolName, input)) ||
+        this.coveredCommand(toolName, input, risk, dir);
     if (remembered) return { ask: false };
     if (this.autonomy === "supervised") {
       if (risk.risky) return { ask: true, action: risk.action, reason: risk.reason };
@@ -168,6 +174,18 @@ export class ClaudePolicy {
     return { ask: true, action: risk.action, reason: risk.reason };
   }
 
+  /** An ordinary command whose every command the session allowed by name, in this folder. */
+  private coveredCommand(
+    toolName: string,
+    input: Record<string, unknown>,
+    risk: { risky: boolean },
+    dir?: string,
+  ): boolean {
+    const command = str(input, "command");
+    if (!COMMAND_TOOLS.has(toolName) || !command || risk.risky) return false;
+    return this.sessionCommands.covers(command, dir ?? this.ctx.cwd);
+  }
+
   private assess(toolName: string, input: Record<string, unknown>, dir?: string) {
     return assessClaudeTool(toolName, input, dir ? { ...this.ctx, dir } : this.ctx);
   }
@@ -180,6 +198,7 @@ export class ClaudePolicy {
     const gate = this.gate(toolName, input, dir);
     if (gate.ask || this.autonomy !== "supervised") return gate;
     if (this.sessionAllow.has(this.key(toolName, input))) return gate;
+    if (this.coveredCommand(toolName, input, this.assess(toolName, input, dir), dir)) return gate;
     return {
       ask: true,
       action: defaultApprovalAction(toolName),
@@ -188,11 +207,17 @@ export class ClaudePolicy {
   }
 
   /**
-   * Remember an `allow_session` decision. Commands and edits match exactly; others by name. A
+   * Remember an `allow_session` decision. An ordinary command is also remembered by the commands it
+   * runs, in its folder, so other arguments don't ask again (`SessionCommands`); a risky command
+   * and edits match exactly; other tools by name. A
    * call that touches CodeFactory's own credentials is remembered only as itself, in `dir`.
    */
   allowForSession(toolName: string, input: Record<string, unknown>, dir?: string): void {
     this.sessionAllow.add(this.key(toolName, input));
+    const command = str(input, "command");
+    if (COMMAND_TOOLS.has(toolName) && command && !this.assess(toolName, input, dir).risky) {
+      this.sessionCommands.remember(command, dir ?? this.ctx.cwd);
+    }
     if (touchesCodeFactory(this.assess(toolName, input, dir))) {
       this.credentialAllow.add(this.credentialKey(toolName, input, dir));
     }

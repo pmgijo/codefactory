@@ -30,6 +30,20 @@ describe("ClaudePolicy", () => {
     expect(p.gate("Bash", { command: "pwd" }).ask).toBe(true);
   });
 
+  it("remembers Always allow by command, whatever its arguments, but a risky one exactly", () => {
+    const p = new ClaudePolicy("supervised", ctx);
+    p.allowForSession("Bash", { command: "pnpm test --run" });
+    expect(p.gate("Bash", { command: "pnpm test" }).ask).toBe(false);
+    expect(p.needsUser("Bash", { command: "pnpm test web" }).ask).toBe(false);
+    expect(p.gate("Bash", { command: "pnpm publish" }).ask).toBe(true);
+    // Approved in the worktree, not in another folder.
+    expect(p.gate("Bash", { command: "pnpm test" }, "/work/other").ask).toBe(true);
+    const auto = new ClaudePolicy("auto", ctx);
+    auto.allowForSession("Bash", { command: "git push --force" });
+    expect(auto.gate("Bash", { command: "git push --force" }).ask).toBe(false);
+    expect(auto.gate("Bash", { command: "git push --force origin main" }).ask).toBe(true);
+  });
+
   it("auto asks only for risky actions", () => {
     const p = new ClaudePolicy("auto", ctx);
     expect(p.gate("Bash", { command: "pnpm test" }).ask).toBe(false);

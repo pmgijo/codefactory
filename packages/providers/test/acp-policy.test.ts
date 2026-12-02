@@ -144,6 +144,29 @@ describe("AcpPolicy", () => {
     expect(policy.decide(command).kind).toBe("ask");
   });
 
+  it("remembers Always allow by command, whatever its arguments, but a risky one exactly", () => {
+    const policy = new AcpPolicy("supervised", ctx);
+    policy.allowForSession(run('Join-Path $PWD "src"'));
+    expect(policy.decide(run('Join-Path $PWD "tests"')).kind).toBe("allow");
+    // A line that runs another command still asks, until that one is allowed too.
+    const both = run('$p = Join-Path $PWD "a"; Get-Content $p');
+    expect(policy.decide(both).kind).toBe("ask");
+    policy.allowForSession(run("Get-Content package.json"));
+    expect(policy.decide(both).kind).toBe("allow");
+    // A subcommand is part of the name: `git status` never allows `git push`.
+    policy.allowForSession(run("git status"));
+    expect(policy.decide(run("git status --short")).kind).toBe("allow");
+    expect(policy.decide(run("git push")).kind).toBe("ask");
+    // A risky command is remembered only as approved.
+    const auto = new AcpPolicy("auto", ctx);
+    auto.allowForSession(run("git push --force origin main"));
+    expect(auto.decide(run("git push --force origin main")).kind).toBe("allow");
+    expect(auto.decide(run("git push --force origin release")).kind).toBe("ask");
+    // Plan mode and the read-only level still refuse.
+    policy.planning = true;
+    expect(policy.decide(run('Join-Path $PWD "x"; New-Item x')).kind).not.toBe("allow");
+  });
+
   it("judges commands and edits titled like CodeFactory's own tools by their kind", () => {
     // The agent writes titles: only `other` calls can be MCP tools, so these stay a command
     // and an edit outside the worktree, at every level.
