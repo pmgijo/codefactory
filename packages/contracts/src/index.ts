@@ -99,4 +99,5 @@ export * from "./version";
 export * from "./vision";
 export * from "./voice-api";
 export * from "./work";
+export * from "./worktree-files";
 export * from "./ws";

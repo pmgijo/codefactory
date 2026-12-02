@@ -145,6 +145,31 @@ export function useProjectActions() {
           return false;
         }
       },
+      /**
+       * The files copied into the project's new worktrees (`Project.worktreeFiles`); null puts
+       * back the default. Refused with a toast.
+       */
+      setWorktreeFiles: async (project: Project, patterns: string[] | null) => {
+        const set = (value: string[] | undefined) =>
+          setProjects((list) =>
+            list.map((p) => {
+              if (p.id !== project.id) return p;
+              const { worktreeFiles: _, ...rest } = p;
+              return value === undefined ? rest : { ...rest, worktreeFiles: value };
+            }),
+          );
+        set(patterns ?? undefined);
+        try {
+          await client.updateProject(project.id, { worktreeFiles: patterns });
+          return true;
+        } catch (error) {
+          set(project.worktreeFiles);
+          toast.error(`Couldn't change the files copied into ${project.name}'s worktrees`, {
+            description: message(error),
+          });
+          return false;
+        }
+      },
       /** Where the project's new agent sessions run (`Project.execution`); refused with a toast. */
       setExecutionBackend: async (project: Project, backend: ProjectExecutionBackend) => {
         const set = (value: ProjectExecutionBackend) =>

@@ -4,6 +4,7 @@ import { ProjectExecution } from "../execution";
 import { AutonomyMode, DEFAULT_VISION_PATH, FactoryLimits } from "../factory";
 import { JiraLink } from "../jira";
 import { ProjectTiers } from "../model-tiers";
+import { WorktreeFilePatterns } from "../worktree-files";
 
 /**
  * Something re-detecting a project's folder found that CodeFactory does not apply on its own (§9).
@@ -67,6 +68,13 @@ const projectBase = {
    * before the setting existed still parse.
    */
   agentCiEnv: z.boolean().default(true),
+  /**
+   * Files to copy into new worktrees (§9): patterns of git-ignored files in the project's folder,
+   * such as each app's `.env.local`, copied into a session's worktree when it is created, before
+   * setup. Absent: `DEFAULT_WORKTREE_FILES`; empty: nothing is copied. Kept by CodeFactory, not
+   * in the repository, so a merged change can't choose what is copied.
+   */
+  worktreeFiles: WorktreeFilePatterns.optional(),
   /**
    * Whether CodeFactory reviews the pull request of a session a person started, by itself, once
    * its gates passed (§9 Reviewing a session). Absent: the mode's default (`sessionReviewOn`:

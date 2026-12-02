@@ -14,6 +14,7 @@ import { PROJECT_CONFIG_PATH, readProjectConfig } from "./project-config";
 import { pruneWorktrees, removeWorkspace, worktreeState } from "./removal";
 import { runSetup, type SetupStep } from "./setup";
 import { discardFolder, isManagedWorktreePath } from "./trash";
+import { copyIgnoredFiles } from "./worktree-files";
 
 export interface WorkspaceContext {
   home: string;
@@ -192,6 +193,7 @@ export async function prepareWorkspace(
   ctx: WorkspaceContext,
 ): Promise<RunnerCommandResult<"workspace.prepare">> {
   let target: { cwd: string; branch: string | null; created: boolean };
+  let copiedFiles: string[] | undefined;
   switch (cmd.strategy) {
     case "repo_root": {
       const repoPath = repoPathOf(cmd);
@@ -216,6 +218,14 @@ export async function prepareWorkspace(
       // A fork starts where its source left off: that checkpoint's files, uncommitted, on top
       // of the branch. Only on creation, so a retried start never overwrites the fork's work.
       if (made.created) await restoreForkStart(cmd, { ...made, newBranch }, ctx);
+      // The project's local, git-ignored files it needs to run (`.env.local`), before setup.
+      if (made.created && cmd.copyFiles?.length) {
+        copiedFiles = await copyIgnoredFiles(
+          await topLevel(repoPathOf(cmd)),
+          made.cwd,
+          cmd.copyFiles,
+        );
+      }
       target = made;
       break;
     }
@@ -247,11 +257,13 @@ export async function prepareWorkspace(
       emit: ctx.emit,
     });
   }
-  if (!held) return { ...target, config, setup };
+  const copied = copiedFiles?.length ? { copiedFiles } : {};
+  if (!held) return { ...target, config, setup, ...copied };
   return {
     ...target,
     config,
     setup,
+    ...copied,
     heldSetup: { commands: project, ...(await lastChange(target.cwd)) },
   };
 }

@@ -142,6 +142,9 @@ export class ProjectService {
     if (patch.pinned !== undefined) next.pinned = patch.pinned;
     // Applies to agent sessions opened from now on; running ones keep the environment they have.
     if (patch.agentCiEnv !== undefined) next.agentCiEnv = patch.agentCiEnv;
+    // Files copied into worktrees created from now on (§9); null goes back to the default.
+    if (patch.worktreeFiles === null) delete next.worktreeFiles;
+    else if (patch.worktreeFiles !== undefined) next.worktreeFiles = patch.worktreeFiles;
     // The default review of sessions' pull requests (§9); null goes back to the mode's default.
     if (patch.sessionReview === null) delete next.sessionReview;
     else if (patch.sessionReview !== undefined) next.sessionReview = patch.sessionReview;
