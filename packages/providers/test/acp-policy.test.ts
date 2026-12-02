@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { select } from "../src/acp/approvals";
-import type { AcpToolState } from "../src/acp/items";
+import { type AcpToolState, mcpToolIndex } from "../src/acp/items";
 import { AcpPolicy } from "../src/acp/policy";
 
 const cwd = join(tmpdir(), "codefactory-acp-policy", "worktree");
@@ -75,6 +75,48 @@ describe("AcpPolicy", () => {
     });
     expect(planning.decide(run("rm -rf src")).kind).toBe("deny");
     expect(planning.decide(run("git log")).kind).toBe("allow");
+  });
+
+  it("knows CodeFactory's tools by their bare names, so a read-only role can use them", () => {
+    const tools = mcpToolIndex([
+      { name: "codefactory", tools: ["get_overview", "list_projects"] },
+      { name: "github" },
+    ]);
+    // Chief (a read-only role) on an agent that titles calls with the bare tool name.
+    const chief = new AcpPolicy(
+      "auto",
+      ctx,
+      true,
+      ["codefactory"],
+      ["codefactory", "github"],
+      tools,
+    );
+    for (const title of ["get_overview", "Get overview", "mcp__get_overview", "list-projects"]) {
+      expect(chief.decide({ toolCallId: "m", kind: "other", title }).kind, title).toBe("allow");
+    }
+    expect(chief.decide({ toolCallId: "m", name: "get_overview", kind: "other" }).kind).toBe(
+      "allow",
+    );
+    // Anything else is still refused, and an edit titled like a tool is still an edit.
+    expect(chief.decide({ toolCallId: "m", kind: "other", title: "delete_repo" }).kind).toBe(
+      "deny",
+    );
+    expect(chief.decide({ toolCallId: "m", kind: "edit", title: "get_overview" }).kind).toBe(
+      "deny",
+    );
+    // Without the list, a bare name isn't known.
+    const blind = new AcpPolicy("auto", ctx, true, ["codefactory"], ["codefactory"]);
+    expect(blind.decide({ toolCallId: "m", kind: "other", title: "get_overview" }).kind).toBe(
+      "deny",
+    );
+  });
+
+  it("leaves out a tool name two servers share", () => {
+    const tools = mcpToolIndex([
+      { name: "codefactory", tools: ["search"] },
+      { name: "other", tools: ["search"] },
+    ]);
+    expect(tools.has("search")).toBe(false);
   });
 
   it("trusts CodeFactory's own MCP tools and remembers session approvals until read-only", () => {

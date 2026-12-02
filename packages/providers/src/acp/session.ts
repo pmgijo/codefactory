@@ -15,9 +15,9 @@ import { answerPermission } from "./approvals";
 import { acpMcpServers, agentCan, modelsOf, skippedNotice } from "./config";
 import { exitedOutcome, failedPrompt, stopNotice, stopOutcome } from "./errors";
 import { type AcpExtensionHost, type AcpSessionConfig, extensionHost } from "./extensions";
-import { promptBlocks, withInstructions } from "./items";
+import { mcpToolIndex, promptBlocks, withInstructions } from "./items";
 import { AcpEventMapper } from "./mapper";
-import { type AcpPolicy, policyFor, trustedServers } from "./policy";
+import { type AcpPolicy, policyFor, toolsOf, trustedServers } from "./policy";
 import { startAgent } from "./process";
 import type {
   AcpConfigOption,
@@ -47,6 +47,7 @@ export class AcpSession implements ProviderSession {
   private readonly broker: ApprovalBroker;
   private readonly policy: AcpPolicy;
   private readonly mcpServers: string[];
+  private readonly mcpTools: Map<string, string>;
   private readonly trusted: string[];
   private rpc: AcpRpc | undefined;
   private starting: Promise<AcpRpc> | undefined;
@@ -82,8 +83,9 @@ export class AcpSession implements ProviderSession {
       this.events.push(event);
     };
     this.mcpServers = opts.mcpServers.map((s) => s.name);
+    this.mcpTools = mcpToolIndex(opts.mcpServers.map((s) => ({ name: s.name, tools: toolsOf(s) })));
     this.trusted = trustedServers(opts);
-    const tools = { cwd: opts.cwd, mcpServers: this.mcpServers };
+    const tools = { cwd: opts.cwd, mcpServers: this.mcpServers, mcpTools: this.mcpTools };
     this.subagents = new AcpSubagents({ sessionId: opts.sessionId, emit, tools });
     const ext = config.spec.extensions;
     this.mapper = new AcpEventMapper({
@@ -431,6 +433,7 @@ export class AcpSession implements ProviderSession {
         mapper,
         cwd: this.opts.cwd,
         mcpServers: this.mcpServers,
+        mcpTools: this.mcpTools,
         trustedServers: this.trusted,
         ...(ext?.permission
           ? { own: (call) => ext.permission?.(req, call, this.host(sessionIdOf(req))) }

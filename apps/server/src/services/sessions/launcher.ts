@@ -60,6 +60,8 @@ export interface LauncherDeps extends RunnerDeps {
   orchestratorDir: string;
   /** Issues the per-session MCP token handed to the agent (§8.3). */
   tokens: McpTokenStore;
+  /** The names of CodeFactory's tools a role is listed, sent with its MCP server (`tools`). */
+  toolNames?: (role: Session["role"]) => string[];
   log?: (message: string) => void;
   /** How long to wait for the runner before failing a start. */
   connectTimeoutMs?: number;
@@ -398,6 +400,7 @@ export class SessionLauncher {
         headers: { Authorization: `Bearer ${mcpToken}` },
         toolTimeoutSec: 600,
         trusted: true,
+        ...(this.deps.toolNames ? { tools: this.deps.toolNames(session.role) } : {}),
       });
     }
     return SessionOptions.parse({
