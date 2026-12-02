@@ -24,13 +24,23 @@ import { Markdown } from "./markdown";
  * to read, edit and approve (or ask for changes) before the agent builds. Once approved it folds
  * to one line that opens to the spec the work is built and reviewed against.
  */
-export function SpecCard({ session }: { session: Session }) {
+export function SpecCard({
+  session,
+  fitted = false,
+}: {
+  session: Session;
+  /**
+   * Above the composer: the card keeps to part of the screen, its spec scrolling inside it, so its
+   * Approve and Request changes always stay in view. A side panel has the room to show it whole.
+   */
+  fitted?: boolean;
+}) {
   const spec = session.spec;
   if (!spec) return null;
   return (
     <div className="mx-auto w-full max-w-[46rem] px-3 pb-2 sm:px-6" data-testid="spec-card">
       {spec.state === "proposed" ? (
-        <ProposedSpec sessionId={session.id} spec={spec} />
+        <ProposedSpec sessionId={session.id} spec={spec} fitted={fitted} />
       ) : (
         <SpecStatus spec={spec} />
       )}
@@ -64,10 +74,24 @@ function Header({ spec, children }: { spec: SessionSpec; children?: React.ReactN
 }
 
 /** The spec as the agent wrote it, and the numbered criteria. */
-function SpecBody({ text, criteria }: { text: string; criteria: readonly string[] }) {
+function SpecBody({
+  text,
+  criteria,
+  scroll = true,
+}: {
+  text: string;
+  criteria: readonly string[];
+  /** Scroll the text in a box of its own (off where the whole card already scrolls). */
+  scroll?: boolean;
+}) {
   return (
     <div className="space-y-3">
-      <div className="chat-compact max-h-[40vh] overflow-y-auto scroll-thin rounded-lg border border-border bg-background/60 px-3 py-2">
+      <div
+        className={cn(
+          "chat-compact rounded-lg border border-border bg-background/60 px-3 py-2",
+          scroll && "max-h-[40vh] overflow-y-auto scroll-thin",
+        )}
+      >
         <Markdown>{text}</Markdown>
       </div>
       <div>
@@ -127,7 +151,15 @@ function SpecStatus({ spec }: { spec: SessionSpec }) {
 }
 
 /** The spec waiting for the person: read, edit, approve or ask for changes. */
-function ProposedSpec({ sessionId, spec }: { sessionId: string; spec: SessionSpec }) {
+function ProposedSpec({
+  sessionId,
+  spec,
+  fitted,
+}: {
+  sessionId: string;
+  spec: SessionSpec;
+  fitted: boolean;
+}) {
   const client = useClient();
   const [mode, setMode] = useState<"read" | "edit" | "changes">("read");
   const [text, setText] = useState(spec.text);
@@ -152,7 +184,14 @@ function ProposedSpec({ sessionId, spec }: { sessionId: string; spec: SessionSpe
   const canApprove = text.trim().length > 0 && kept.length > 0 && !decide.isPending;
 
   return (
-    <div className="space-y-3 rounded-xl border border-status-waiting/40 bg-card px-4 py-3 shadow-sm ring-1 ring-status-waiting/10">
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border border-status-waiting/40 bg-card px-4 py-3 shadow-sm ring-1 ring-status-waiting/10",
+        // Above the composer the card keeps to part of the screen: the spec scrolls inside it and
+        // the buttons below stay in view, however long the spec.
+        fitted && "max-h-[55vh]",
+      )}
+    >
       <Header spec={spec}>
         {mode === "read" && (
           <Button variant="ghost" size="xs" onClick={() => setMode("edit")}>
@@ -165,65 +204,72 @@ function ProposedSpec({ sessionId, spec }: { sessionId: string; spec: SessionSpe
         nothing is built before you do.
       </p>
 
-      {mode === "edit" ? (
-        <div className="space-y-3">
+      <div
+        className={cn(
+          "space-y-3",
+          fitted && "-mx-1 min-h-0 flex-1 overflow-y-auto px-1 scroll-thin",
+        )}
+      >
+        {mode === "edit" ? (
+          <div className="space-y-3">
+            <Textarea
+              aria-label="Spec"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className="min-h-40 font-mono text-xs"
+            />
+            <div className="space-y-1.5">
+              <p className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+                Acceptance criteria
+              </p>
+              {criteria.map((c, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place by position
+                <div key={i} className="flex items-center gap-2">
+                  <span className="w-4 text-right text-3xs text-muted-foreground">{i + 1}</span>
+                  <Input
+                    aria-label={`Criterion ${i + 1}`}
+                    value={c}
+                    onChange={(e) =>
+                      setCriteria((all) => all.map((x, j) => (j === i ? e.target.value : x)))
+                    }
+                    className="h-8 text-[13px]"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Remove criterion ${i + 1}`}
+                    onClick={() => setCriteria((all) => all.filter((_, j) => j !== i))}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ))}
+              <Button variant="ghost" size="xs" onClick={() => setCriteria((all) => [...all, ""])}>
+                <Plus /> Add criterion
+              </Button>
+            </div>
+            <div className="flex justify-end">
+              <Button variant="outline" size="sm" onClick={() => setMode("read")}>
+                Done editing
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <SpecBody text={text} criteria={kept} scroll={!fitted} />
+        )}
+
+        {mode === "changes" && (
           <Textarea
-            aria-label="Spec"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className="min-h-40 font-mono text-xs"
+            aria-label="What to change"
+            placeholder="What should the agent change in the spec?"
+            value={feedback}
+            onChange={(e) => setFeedback(e.target.value)}
+            className="min-h-20 text-[13px]"
           />
-          <div className="space-y-1.5">
-            <p className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-              Acceptance criteria
-            </p>
-            {criteria.map((c, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place by position
-              <div key={i} className="flex items-center gap-2">
-                <span className="w-4 text-right text-3xs text-muted-foreground">{i + 1}</span>
-                <Input
-                  aria-label={`Criterion ${i + 1}`}
-                  value={c}
-                  onChange={(e) =>
-                    setCriteria((all) => all.map((x, j) => (j === i ? e.target.value : x)))
-                  }
-                  className="h-8 text-[13px]"
-                />
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`Remove criterion ${i + 1}`}
-                  onClick={() => setCriteria((all) => all.filter((_, j) => j !== i))}
-                >
-                  <X />
-                </Button>
-              </div>
-            ))}
-            <Button variant="ghost" size="xs" onClick={() => setCriteria((all) => [...all, ""])}>
-              <Plus /> Add criterion
-            </Button>
-          </div>
-          <div className="flex justify-end">
-            <Button variant="outline" size="sm" onClick={() => setMode("read")}>
-              Done editing
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <SpecBody text={text} criteria={kept} />
-      )}
+        )}
+      </div>
 
-      {mode === "changes" && (
-        <Textarea
-          aria-label="What to change"
-          placeholder="What should the agent change in the spec?"
-          value={feedback}
-          onChange={(e) => setFeedback(e.target.value)}
-          className="min-h-20 text-[13px]"
-        />
-      )}
-
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
         {edited && <span className="mr-auto text-3xs text-muted-foreground">Edited by you</span>}
         {mode === "changes" ? (
           <>

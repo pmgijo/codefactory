@@ -1,10 +1,12 @@
 import {
+  mayHandInSpec,
   type SendMessageRequest,
   type Session,
   type SessionSpec,
   type SessionSpecDecision,
   type SessionSpecSubmission,
   specBrief,
+  WAITING_SPEC,
 } from "@codefactory/contracts";
 import { conflict } from "../errors";
 import type { SessionRepo } from "./repo";
@@ -35,7 +37,12 @@ export function submitSpec(
   sessionId: string,
   submission: SessionSpecSubmission,
 ): SessionSpec {
-  const current = specOf(deps.repo.get(sessionId));
+  const session = deps.repo.get(sessionId);
+  // A session the person started may hand one in unasked: it then waits for their approval.
+  if (!session.spec && !mayHandInSpec(session)) {
+    throw conflict("Only a session a person started can hand in a spec", "spec_not_asked");
+  }
+  const current = session.spec ?? WAITING_SPEC;
   if (current.state === "approved") {
     throw conflict("The spec is already approved: build to it", "spec_approved");
   }

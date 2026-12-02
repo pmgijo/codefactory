@@ -3,8 +3,8 @@ import { WAITING_SPEC } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { decideSpec, submitSpec } from "../src/services/sessions/spec";
 
-function env(spec: SessionSpec | null) {
-  let session = { id: "s1", spec } as Session;
+function env(spec: SessionSpec | null, startedBy: Session["startedBy"] = { kind: "pm" }) {
+  let session = { id: "s1", role: "agent", startedBy, spec } as Session;
   const sent: string[] = [];
   const deps = {
     repo: {
@@ -28,9 +28,15 @@ const submission = {
 };
 
 describe("a session's spec", () => {
-  it("is refused when the session wasn't started with Spec first", () => {
+  it("is refused unasked where no person started the session", () => {
     const { deps } = env(null);
-    expect(() => submitSpec(deps, "s1", submission)).toThrow(/Spec first isn't on/);
+    expect(() => submitSpec(deps, "s1", submission)).toThrow(/Only a session a person started/);
+  });
+
+  it("is handed in unasked in a session a person started, and waits for their approval", () => {
+    const { deps, spec } = env(null, { kind: "user" });
+    submitSpec(deps, "s1", submission);
+    expect(spec()).toMatchObject({ state: "proposed", version: 1, text: submission.spec });
   });
 
   it("is handed in as proposed, and each hand-in bumps the version", () => {

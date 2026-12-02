@@ -14,6 +14,8 @@ import { useSnapshotData } from "@/lib/queries";
 /**
  * A session's spec in a side panel, from the Work tab: read, edit and approve it (or ask for
  * changes) without leaving the list. The session is read live, so the card follows the decision.
+ * The panel takes half the screen or more, and the card uses its width rather than the
+ * composer's column.
  */
 export function SpecSheet({
   sessionId,
@@ -28,7 +30,10 @@ export function SpecSheet({
   );
   return (
     <Sheet open={sessionId !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 overflow-y-auto sm:max-w-2xl">
+      <SheetContent
+        side="right"
+        className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-none data-[side=right]:md:w-1/2 data-[side=right]:md:min-w-[36rem]"
+      >
         <SheetHeader>
           <SheetTitle>{session?.title ?? session?.purpose ?? "Spec"}</SheetTitle>
           <SheetDescription>
@@ -37,7 +42,7 @@ export function SpecSheet({
           </SheetDescription>
         </SheetHeader>
         {session && (
-          <div className="space-y-3 pb-6 [&_[data-testid=spec-card]]:px-4">
+          <div className="space-y-3 pb-6 [&_[data-testid=spec-card]]:max-w-none [&_[data-testid=spec-card]]:px-4">
             <SpecCard session={session} />
             <div className="px-4">
               <Button size="sm" variant="ghost" asChild>

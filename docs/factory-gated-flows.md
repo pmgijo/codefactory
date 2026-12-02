@@ -883,7 +883,7 @@ Session:   [Clarify] ─► [Plan] ─► Implement ─► Gates ─► Review �
 
 Bugs and docs changes in Assisted skip Clarify and Plan, as in the factory.
 
-**Spec first** (added 2026-12-02). A session a person starts can be Spec first (`StartSessionRequest.specFirst`, `Session.spec`, `session-spec.ts`): the agent hands in a spec and acceptance criteria with `submit_spec` before it changes code, the person edits and approves them in the session (`POST /api/sessions/:id/spec`, a decision on the version shown), and the agent builds to the approved version. `create_pull_request` is refused until then, and the default review reads the approved spec. It is the factory's Analyze-and-approve, for a person's own session.
+**Spec first** (added 2026-12-02). A session a person starts can be Spec first (`StartSessionRequest.specFirst`, `Session.spec`, `session-spec.ts`): the agent hands in a spec and acceptance criteria with `submit_spec` before it changes code, the person edits and approves them in the session (`POST /api/sessions/:id/spec`, a decision on the version shown), and the agent builds to the approved version. `create_pull_request` is refused until then, and the default review reads the approved spec. It is the factory's Analyze-and-approve, for a person's own session. Any agent session a person started may also hand one in unasked (`mayHandInSpec`), so a spec it wants approved reaches the person as the card rather than as a chat message; the session then waits on the approval like a Spec first one.
 
 ### 16.5 The rail in the session view
 
