@@ -1,5 +1,6 @@
 import type { ApprovalAction, AutonomyLevel, SessionOptions } from "@codefactory/contracts";
 import { levelAllows, mostSevere, touchesCodeFactory } from "../policy/assessment";
+import { SessionCommands } from "../policy/command-names";
 import { readOnlyCommandDenial } from "../policy/read-only";
 import {
   classifyCommand,
@@ -66,6 +67,8 @@ export const WRITE_KINDS = new Set(["edit", "delete", "move"]);
  */
 export class AcpPolicy {
   private readonly sessionAllow = new Set<string>();
+  /** Ordinary commands allowed for the session by name, whatever their arguments. */
+  private readonly sessionCommands: SessionCommands;
   /** Plan mode: no edits or writing commands at any level. */
   planning = false;
 
@@ -80,7 +83,9 @@ export class AcpPolicy {
     private readonly mcpServers: readonly string[] = [],
     /** Tool name to server, for calls an agent titles with the bare tool name. */
     private readonly mcpTools: ReadonlyMap<string, string> = new Map(),
-  ) {}
+  ) {
+    this.sessionCommands = new SessionCommands(ctx.shell);
+  }
 
   get level(): AutonomyLevel {
     return this.autonomy;
@@ -92,7 +97,10 @@ export class AcpPolicy {
 
   setAutonomy(level: AutonomyLevel): void {
     this.autonomy = level;
-    if (level === "read_only") this.sessionAllow.clear();
+    if (level === "read_only") {
+      this.sessionAllow.clear();
+      this.sessionCommands.clear();
+    }
   }
 
   decide(call: AcpToolState): AcpPolicyDecision {
@@ -132,19 +140,32 @@ export class AcpPolicy {
     );
   }
 
-  /** Remember an `allow_session` decision: commands (in their folder) and paths match exactly. */
+  /**
+   * Remember an `allow_session` decision. An ordinary command is remembered by the commands it
+   * runs, in its folder, so other arguments don't ask again (`SessionCommands`); a risky one, and
+   * every path, match exactly.
+   */
   allowForSession(call: AcpToolState): void {
     this.sessionAllow.add(this.key(call));
+    if (call.kind !== "execute") return;
+    const command = commandOf(call);
+    const dir = workdirOf(call, this.ctx.cwd);
+    if (!this.commandRisk(command, dir).risky) this.sessionCommands.remember(command, dir);
+  }
+
+  /** What a command risks in its folder: the folder first (#613), then the command itself. */
+  private commandRisk(command: string, dir: string) {
+    return mostSevere([
+      workdirRisk([command], dir, this.ctx),
+      classifyCommand(command, { ...this.ctx, dir }),
+    ]);
   }
 
   private shell(call: AcpToolState): AcpPolicyDecision {
     const command = commandOf(call);
     const dir = workdirOf(call, this.ctx.cwd);
     // The folder first (#613), so an ordinary risk Full allows can't hide a run outside the worktree.
-    const risk = mostSevere([
-      workdirRisk([command], dir, this.ctx),
-      classifyCommand(command, { ...this.ctx, dir }),
-    ]);
+    const risk = this.commandRisk(command, dir);
     if (this.isReadOnly || this.planning) {
       if (touchesCodeFactory(risk) && this.isReadOnly) return this.credentialsDenial();
       // Agent sessions (read-only level, or planning) may run the project's checks; roles may not.
@@ -152,6 +173,8 @@ export class AcpPolicy {
       if (reason) return { kind: "deny", message: `${this.readOnlyPrefix()}: ${reason}.` };
       if (this.isReadOnly) return ALLOW;
     }
+    // Commands allowed for the session by name, with any arguments, when nothing here is risky.
+    if (!this.planning && !risk.risky && this.sessionCommands.covers(command, dir)) return ALLOW;
     return this.gate(risk, "command");
   }
 
