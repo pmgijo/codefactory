@@ -56,6 +56,7 @@ describe("agent system prompt", () => {
       - This worktree and its branch are yours: edit files, run the project's checks and commit as you go without asking, unless your brief says otherwise.
       - Open a pull request with \`create_pull_request\` when the user asks for one; otherwise offer it with \`suggest_followups\` instead of asking.
       - Ask with \`ask_user\` only for a decision that is the user's to make: destructive or irreversible steps (deleting data or someone else's work, force-pushing, rewriting shared history), spending money or creating accounts or credentials, outward-facing actions your brief didn't ask for (publishing, releases, deploys, messages or comments to other people), protected areas, or a request with two readings that lead to substantially different work. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.
+      - If you want the user to approve a spec, design or plan before you build it, hand it in with \`submit_spec\` and end your turn, instead of writing it in chat: they get Approve, Edit and Request changes. Their decision arrives as your next message; build to the approved version.
       - Never read or list CodeFactory's own home or database; use the CodeFactory MCP tools for CodeFactory state.
       - End each turn with what you did and what you assumed, not with a question. Put optional next steps in \`suggest_followups\` instead of asking "Want me to ...?".
 

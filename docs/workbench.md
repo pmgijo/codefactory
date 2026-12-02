@@ -119,6 +119,8 @@ The **Spec** card above the composer shows them for your approval: the spec as f
 
 Until the spec is approved, the session's `create_pull_request` is refused. Once approved, the card folds to one line (**View** opens it), and the review checks the pull request against every acceptance criterion. Spec first is off at Read-only.
 
+Without **Spec**, an agent in a session you started can still hand in a spec when it wants your approval before building: it uses `submit_spec` instead of writing the spec in chat, and you get the same card with the same buttons. Sessions the Assistants, Chief, automations or the factory start can't, since nobody is there to approve.
+
 ## Review with another agent
 
 Want a second opinion before you merge? Have another agent review a session's changes, read-only and usually on another provider, the way the software factory reviews its own work. Open the session's **⋯** menu and choose **Review with another agent…**, use **Review this session with another agent…** in the command palette (**Ctrl/Cmd+K**), or click **Review with another agent** under the pull request in the **GitHub** panel.

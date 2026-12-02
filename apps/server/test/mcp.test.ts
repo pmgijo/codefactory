@@ -74,6 +74,7 @@ describe("CodeFactory MCP endpoint", () => {
     expect(tools.map((t) => t.name)).toEqual([
       "report_progress",
       "ask_user",
+      "submit_spec",
       "share_to_chat",
       "suggest_followups",
       "finish",
