@@ -114,7 +114,14 @@ function ListBox({ children, empty }: { children: React.ReactNode[]; empty: stri
 }
 
 /** Project GitHub tab (§9): pull requests and issues with labels, status and checks. */
-export function ProjectGithub({ project }: { project: Project }) {
+export function ProjectGithub({
+  project,
+  showIssues = true,
+}: {
+  project: Project;
+  /** The issues list; the project's Work tab lists them now, so its Pull requests tab hides them. */
+  showIssues?: boolean;
+}) {
   const client = useClient();
   const queryClient = useQueryClient();
   const startFromIssue = useStartFromIssue(project.id);
@@ -186,18 +193,20 @@ export function ProjectGithub({ project }: { project: Project }) {
           </ListBox>
         )}
       </section>
-      <section>
-        <SectionLabel className="mb-2">Issues · {issues.data?.issues.length ?? 0}</SectionLabel>
-        {issues.isLoading ? (
-          <Skeleton className="h-24 rounded-xl" />
-        ) : (
-          <ListBox empty="No issues.">
-            {(issues.data?.issues ?? []).map((issue) => (
-              <IssueRow key={issue.number} issue={issue} onStart={() => startFromIssue(issue)} />
-            ))}
-          </ListBox>
-        )}
-      </section>
+      {showIssues && (
+        <section>
+          <SectionLabel className="mb-2">Issues · {issues.data?.issues.length ?? 0}</SectionLabel>
+          {issues.isLoading ? (
+            <Skeleton className="h-24 rounded-xl" />
+          ) : (
+            <ListBox empty="No issues.">
+              {(issues.data?.issues ?? []).map((issue) => (
+                <IssueRow key={issue.number} issue={issue} onStart={() => startFromIssue(issue)} />
+              ))}
+            </ListBox>
+          )}
+        </section>
+      )}
       <Dialog open={Boolean(openPr)} onOpenChange={(o) => !o && setOpenPr(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
