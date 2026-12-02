@@ -199,7 +199,7 @@ export function PrDetailsView({
 
       {pr.body.trim() && (
         <Section title="Description">
-          <Markdown className="text-[13px]">{pr.body}</Markdown>
+          <Markdown className="markdown-panel">{pr.body}</Markdown>
         </Section>
       )}
     </div>

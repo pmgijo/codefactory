@@ -61,7 +61,7 @@ function IssueSection({ projectId, number }: { projectId: string; number: number
           <LabelChip key={l} name={l} />
         ))}
       </div>
-      {issue.body && <Markdown className="text-[13px]">{issue.body}</Markdown>}
+      {issue.body && <Markdown className="markdown-panel">{issue.body}</Markdown>}
     </Section>
   );
 }
