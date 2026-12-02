@@ -20,6 +20,7 @@ export * from "./context-drafts";
 export * from "./context-import";
 export * from "./context-select";
 export * from "./desktop";
+export * from "./disk";
 export * from "./entities/artifact";
 export * from "./entities/automation";
 export * from "./entities/inbox";

@@ -354,7 +354,12 @@ describe("session archive and worktree cleanup (§9)", () => {
 
   it("defaults worktree cleanup on, after a week", () => {
     const s = Settings.parse({});
-    expect(s.worktrees).toEqual({ cleanup: true, afterDays: 7 });
+    expect(s.worktrees).toEqual({
+      cleanup: true,
+      afterDays: 7,
+      lowDiskFreeGb: 20,
+      lowDiskFreePercent: 10,
+    });
     expect(() => Settings.parse({ worktrees: { afterDays: 0 } })).toThrow();
   });
 });

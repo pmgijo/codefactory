@@ -26,6 +26,7 @@ import { type ContextImportOptions, ContextImportService } from "./context/impor
 import { browserPageReader } from "./context/import/page-reader";
 import { ContextImportStore } from "./context/import/store";
 import { ContextStatsStore } from "./context/stats";
+import { DiskService } from "./disk/disk-service";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
@@ -231,6 +232,8 @@ export interface AppServices {
   groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
   worktreeCleanup: WorktreeCleanup;
+  /** Free disk space and the finished worktrees a person may clean up (§9). */
+  disk: DiskService;
   /** Denies approvals nobody is there to answer, so unattended work never waits forever. */
   unwatchedApprovals: UnwatchedApprovals;
   /** Images made with a provider's own tools: stored as artifacts and shown inline. */
@@ -675,6 +678,13 @@ export function createServices(opts: ServicesOptions): AppServices {
     groundTruth,
     groundTruthSurveys,
     worktreeCleanup,
+    disk: new DiskService({
+      worktreesDir: opts.paths.worktrees,
+      home: opts.paths.home,
+      sessions: () => sessionRepo.list({}),
+      settings: () => opts.settings.get().worktrees,
+      archive: (id) => worktreeCleanup.archive(id),
+    }),
     unwatchedApprovals,
     generatedImages: new GeneratedImages({
       db: opts.db,

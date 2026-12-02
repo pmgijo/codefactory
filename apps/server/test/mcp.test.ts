@@ -110,6 +110,7 @@ describe("CodeFactory MCP endpoint", () => {
     expect(pmTools.map((t) => t.name)).toEqual([
       "ask_user",
       "share_to_chat",
+      "clean_up_worktrees",
       "get_project_status",
       "list_sessions",
       "get_session",
