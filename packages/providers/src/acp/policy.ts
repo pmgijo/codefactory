@@ -137,6 +137,7 @@ export class AcpPolicy {
     return this.unknown(
       mcp ? "tool" : "other",
       mcp ? `The agent asks to run ${mcp.server}: ${mcp.tool}` : "The agent asks before this tool",
+      call,
     );
   }
 
@@ -195,9 +196,12 @@ export class AcpPolicy {
   }
 
   /** An ask CodeFactory can't judge: refused when read-only, asked under supervised, else allowed. */
-  private unknown(action: ApprovalAction, reason: string): AcpPolicyDecision {
+  private unknown(action: ApprovalAction, reason: string, call?: AcpToolState): AcpPolicyDecision {
     if (this.isReadOnly) {
-      return { kind: "deny", message: `${this.readOnlyPrefix()}: this tool is not allowed.` };
+      // Named as the agent called it, so a tool that should have been recognised can be told.
+      const label = (call?.name ?? call?.title ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+      const tool = label ? `this tool (${label})` : "this tool";
+      return { kind: "deny", message: `${this.readOnlyPrefix()}: ${tool} is not allowed.` };
     }
     if (this.autonomy === "supervised" || action === "file_change") {
       return { kind: "ask", action, reason };
