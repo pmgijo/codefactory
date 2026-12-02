@@ -7,7 +7,7 @@ export type ProjectSection =
   /** The Assistant's own page: no tab is open, and the chat is the page. */
   | "assistant"
   | "work"
-  | "activity"
+  | "factory"
   | "sessions"
   | "github"
   | "jira"
@@ -42,7 +42,7 @@ export function ProjectTabs({
   projectId: string;
   section: ProjectSection;
   counts: { sessions: number; automations: number; context: number };
-  /** Factory modes show their pipeline on Overview; the tab says nothing different. */
+  /** Factory modes get a Factory tab: the pipeline, its controls and the factory's spend. */
   factory: boolean;
   /** The project is linked to a Jira space. Its tasks are on Work now; kept for callers. */
   jira?: boolean;
@@ -67,6 +67,16 @@ export function ProjectTabs({
         <Link to="/projects/$projectId" params={params} search={{}} {...mark("work")}>
           Work
         </Link>
+        {factory && (
+          <Link
+            to="/projects/$projectId"
+            params={params}
+            search={{ tab: "factory" }}
+            {...mark("factory")}
+          >
+            Factory
+          </Link>
+        )}
         <Link
           to="/projects/$projectId"
           params={params}
@@ -91,14 +101,6 @@ export function ProjectTabs({
         </Link>
         <Link to="/projects/$projectId/vision" params={params} {...mark("vision")}>
           Vision
-        </Link>
-        <Link
-          to="/projects/$projectId"
-          params={params}
-          search={{ tab: "activity" }}
-          {...mark("activity")}
-        >
-          Activity
         </Link>
         <Link
           to="/projects/$projectId"

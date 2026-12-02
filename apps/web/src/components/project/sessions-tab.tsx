@@ -1,10 +1,11 @@
 import type { Session } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { SectionLabel } from "@/components/common/bits";
+import { ProjectSpendStrip } from "@/components/usage/project-spend-strip";
 import type { SessionView } from "@/lib/session-filter";
 import { cn } from "@/lib/utils";
+import { EmptySessions } from "./empty-sessions";
 import { ArchivedSessionsList, SessionsList } from "./lists";
-import { EmptySessions } from "./overview";
 
 /**
  * A project's Sessions tab (§13): every active session, or the archived ones (the sidebar's
@@ -31,6 +32,7 @@ export function SessionsTab({
     });
   return (
     <section aria-label="Sessions">
+      {view === "active" && <ProjectSpendStrip projectId={projectId} />}
       <div className="mb-2 flex items-center gap-3">
         <SectionLabel>Sessions</SectionLabel>
         <div className="flex items-center gap-1" role="tablist" aria-label="Show">
