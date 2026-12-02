@@ -23,6 +23,35 @@ const proposed = (over: Partial<NonNullable<Session["spec"]>> = {}) =>
   }) as Session;
 
 describe("the Spec card", () => {
+  const owed = (over: Partial<Session>) =>
+    ({
+      id: "s-owed",
+      status: "running",
+      pr: null,
+      archivedAt: null,
+      spec: { ...proposed().spec, state: "waiting" },
+      ...over,
+    }) as Session;
+
+  it("says the spec is being written only while the agent works", () => {
+    const { unmount } = renderWithClient(<SpecCard session={owed({})} />, createMockClient());
+    expect(screen.getByText("Being written")).toBeTruthy();
+    unmount();
+    renderWithClient(<SpecCard session={owed({ status: "idle" })} />, createMockClient());
+    expect(screen.queryByText("Being written")).toBeNull();
+    expect(screen.getByText("Not handed in")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ask for the spec/ })).toBeTruthy();
+  });
+
+  it("goes once the work is over without a spec", () => {
+    const merged = owed({
+      status: "idle",
+      pr: { number: 3, url: "https://x/3", state: "merged" },
+    });
+    renderWithClient(<SpecCard session={merged} />, createMockClient());
+    expect(screen.queryByTestId("spec-card")).toBeNull();
+  });
+
   it("shows the spec and its numbered criteria for approval", () => {
     renderWithClient(<SpecCard session={proposed()} />, createMockClient());
     expect(screen.getByText("Ready for your approval")).toBeTruthy();
@@ -77,7 +106,8 @@ describe("the Spec card", () => {
       }),
     );
     unmount();
-    renderWithClient(<SpecCard session={proposed({ state: "waiting" })} />, createMockClient());
+    const writing = { ...proposed({ state: "waiting" }), status: "running" } as Session;
+    renderWithClient(<SpecCard session={writing} />, createMockClient());
     expect(screen.getByText("Being written")).toBeTruthy();
   });
 });

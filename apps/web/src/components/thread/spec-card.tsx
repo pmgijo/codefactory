@@ -1,4 +1,4 @@
-import type { Session, SessionSpec } from "@codefactory/contracts";
+import type { Session, SessionSpec, SessionStatus } from "@codefactory/contracts";
 import { useMutation } from "@tanstack/react-query";
 import {
   Check,
@@ -37,6 +37,10 @@ export function SpecCard({
 }) {
   const spec = session.spec;
   if (!spec) return null;
+  const pending = spec.state === "waiting" || spec.state === "changes_requested";
+  // The work is over (merged, closed, finished or archived) before a spec was handed in: there is
+  // nothing left to approve, so the card goes rather than wait forever.
+  if (pending && workOver(session)) return null;
   return (
     <div className="mx-auto w-full max-w-[46rem] px-3 pb-2 sm:px-6" data-testid="spec-card">
       {spec.state === "proposed" ? (
@@ -48,7 +52,7 @@ export function SpecCard({
           fitted={fitted}
         />
       ) : (
-        <SpecStatus spec={spec} />
+        <SpecStatus spec={spec} sessionId={session.id} writing={WRITING.has(session.status)} />
       )}
     </div>
   );
@@ -121,9 +125,19 @@ function SpecBody({
 }
 
 /** Waiting, changes requested or approved: one line, the approved spec opening on demand. */
-function SpecStatus({ spec }: { spec: SessionSpec }) {
+function SpecStatus({
+  spec,
+  sessionId,
+  writing,
+}: {
+  spec: SessionSpec;
+  sessionId: string;
+  /** The agent is in a turn (or about to be), so a spec may still come. */
+  writing: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const approved = spec.state === "approved";
+  if (!approved && !writing) return <SpecNotHandedIn spec={spec} sessionId={sessionId} />;
   const line =
     spec.state === "waiting"
       ? "The agent is writing the spec and acceptance criteria. Nothing is built until you approve them."
@@ -152,6 +166,63 @@ function SpecStatus({ spec }: { spec: SessionSpec }) {
         </p>
       )}
       {approved && open && <SpecBody text={spec.text} criteria={spec.criteria} />}
+    </div>
+  );
+}
+
+/** Statuses in which the agent is working or about to: a spec may still be handed in. */
+const WRITING: ReadonlySet<SessionStatus> = new Set(["created", "queued", "starting", "running"]);
+
+/** The session's work ended: its pull request merged or closed, or the session done or archived. */
+function workOver(session: Session): boolean {
+  const pr = session.pr?.state;
+  return (
+    pr === "merged" ||
+    pr === "closed" ||
+    session.status === "completed" ||
+    Boolean(session.archivedAt)
+  );
+}
+
+const ASK_FOR_SPEC =
+  "Hand in your spec and acceptance criteria with submit_spec before you change any code, then end your turn and wait for my approval.";
+
+/**
+ * The agent ended its turn without handing in the spec it owes (it may have asked something, or
+ * skipped it): said as it is, with no spinner, and a way to ask for it.
+ */
+function SpecNotHandedIn({ spec, sessionId }: { spec: SessionSpec; sessionId: string }) {
+  const client = useClient();
+  const ask = useMutation({
+    mutationFn: () => client.sendMessage(sessionId, { text: ASK_FOR_SPEC }, "queue"),
+    onSuccess: () => toast.success("Asked the agent for its spec"),
+    onError: (e) => toast.error("Couldn't send", { description: e.message }),
+  });
+  const revising = spec.state === "changes_requested";
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-card px-3.5 py-2.5">
+      <div className="flex items-center gap-2">
+        <FileCheck2 className="size-4 shrink-0 text-muted-foreground" />
+        <span className="text-[13px] font-semibold">Spec</span>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-3xs font-medium text-muted-foreground">
+          Not handed in
+        </span>
+        <Button
+          variant="outline"
+          size="xs"
+          className="ml-auto"
+          disabled={ask.isPending}
+          onClick={() => ask.mutate()}
+        >
+          {ask.isPending && <Loader2 className="animate-spin" />}
+          Ask for the spec
+        </Button>
+      </div>
+      <p className="text-2xs text-muted-foreground">
+        {revising
+          ? "The agent stopped without handing in the revised spec. Nothing is built until you approve one."
+          : "The agent stopped without handing in a spec. Nothing is built until you approve one."}
+      </p>
     </div>
   );
 }
