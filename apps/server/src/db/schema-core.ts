@@ -77,6 +77,8 @@ export const projects = sqliteTable(
     timezone: text("timezone"),
     /** Agent sessions run with `CI=true` (§4.2); the migration keeps it on for every project. */
     agentCiEnv: integer("agent_ci_env", { mode: "boolean" }).notNull().default(true),
+    /** Files to copy into new worktrees (`Project.worktreeFiles`); null: the default patterns. */
+    worktreeFiles: json<string[]>("worktree_files"),
     /** Where new agent sessions run (`Project.execution.backend`); `local` for older projects. */
     executionBackend: text("execution_backend", { enum: ["local", "docker"] })
       .notNull()

@@ -22,6 +22,7 @@ import { SessionReviewSettings } from "./session-review-settings";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { TokenSaverSettingsSection } from "./token-saver";
 import { UpdateModeSetting } from "./update-mode";
+import { WorktreeFilesSettings } from "./worktree-files";
 
 export function GeneralSettings() {
   const { settings, update } = useSettings();
@@ -90,6 +91,7 @@ export function GeneralSettings() {
       </SettingsSection>
       <TokenSaverSettingsSection />
       <AgentEnvironmentSettings />
+      <WorktreeFilesSettings />
       <SessionReviewSettings />
       <SettingsSection title="Background work">
         <SettingRow

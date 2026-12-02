@@ -50,6 +50,7 @@ const project: Project = {
   killSwitch: true,
   timezone: "Europe/Madrid",
   agentCiEnv: false,
+  worktreeFiles: ["apps/*/.env.local", ".env.local"],
   // false, not true: an absent switch is the mode's default, and false must survive too.
   sessionReview: false,
   tiers: {
