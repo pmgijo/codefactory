@@ -21,6 +21,7 @@ import { agentConfigRoutes, sessionAgentConfigRoutes } from "./agent-config";
 import { automationRoutes, projectAutomationRoutes } from "./automations";
 import { browserRoutes, sessionBrowserRoutes } from "./browser";
 import { projectContextRoutes } from "./context";
+import { diskRoutes } from "./disk";
 import { executionRoutes } from "./execution";
 import { factoryRoutes, projectFactoryRoutes } from "./factory";
 import { githubRoutes, projectGithubRoutes, prRoutes, sessionGithubRoutes } from "./github";
@@ -107,6 +108,7 @@ export function createApi(ctx: ApiContext) {
       .route("/automations", automationRoutes(s))
       .route("/projects", projectAutomationRoutes(s))
       .route("/usage", usageRoutes(s))
+      .route("/disk", diskRoutes(s))
       .route("/search", searchRoutes(s))
       .route("/setup", setupRoutes(s))
       .route("/providers", providerRoutes(s))

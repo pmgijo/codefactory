@@ -4,6 +4,7 @@ import { ChiefDock, SECTION_TITLE } from "@/components/home/chief-dock";
 import { FinishSetup } from "@/components/home/finish-setup";
 import { GetStarted } from "@/components/home/get-started";
 import { HomeProjects } from "@/components/home/home-projects";
+import { LowDisk } from "@/components/home/low-disk";
 import { NeedsYou } from "@/components/home/needs-you";
 import { ServerConnecting, ServerOffline } from "@/components/home/server-offline";
 import { UpNextJira } from "@/components/home/up-next-jira";
@@ -85,6 +86,7 @@ export function HomePage() {
             {reach === "offline" && <ServerOffline />}
             {known && (
               <>
+                <LowDisk />
                 <NeedsYou />
                 <WorkingNow sessions={working} />
                 <UpNextJira />

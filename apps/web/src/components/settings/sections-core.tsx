@@ -141,6 +141,33 @@ export function GeneralSettings() {
             days
           </div>
         </SettingRow>
+        <SettingRow
+          label="Low disk space"
+          help="Home proposes cleaning up finished worktrees when free space drops under either amount. 0 turns one off."
+        >
+          <div className="flex flex-wrap items-baseline gap-2 text-xs text-muted-foreground">
+            <NumberField
+              min={0}
+              max={10_000}
+              aria-label="Low disk space in GB"
+              value={settings.worktrees.lowDiskFreeGb}
+              onChange={(lowDiskFreeGb) => update({ worktrees: { lowDiskFreeGb } })}
+              wrapperClassName="w-20"
+              className="h-8 text-xs"
+            />
+            GB or
+            <NumberField
+              min={0}
+              max={90}
+              aria-label="Low disk space in percent"
+              value={settings.worktrees.lowDiskFreePercent}
+              onChange={(lowDiskFreePercent) => update({ worktrees: { lowDiskFreePercent } })}
+              wrapperClassName="w-16"
+              className="h-8 text-xs"
+            />
+            % free
+          </div>
+        </SettingRow>
       </SettingsSection>
     </>
   );
