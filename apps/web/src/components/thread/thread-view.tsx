@@ -170,7 +170,7 @@ export function ThreadView({
           {followups && !running && !archived && (
             <FollowupChips sessionId={sessionId} suggestions={followups} />
           )}
-          <SpecCard session={session} />
+          <SpecCard session={session} fitted />
           <MergedCleanup session={session} />
           <QueuedMessages session={session} running={running} />
           <SessionComposer session={session} running={running} checking={checking} />
