@@ -26,6 +26,7 @@ import { SessionClarify } from "./session-clarify";
 import { SessionReviewHold } from "./session-review";
 import { ConflictDecision, StartedBy, StartWorkResult, WorkKey } from "./work";
 import { SetupStep } from "./workbench";
+import { WorktreeFilePatterns } from "./worktree-files";
 import { ClientSubscribe, ClientToServerMessage, ServerToClientMessage } from "./ws";
 
 /**
@@ -111,6 +112,11 @@ export const UpdateProjectRequest = z.object({
   pinned: z.boolean().optional(),
   /** Run this project's agent sessions with `CI=true`, or not (`Project.agentCiEnv`, §4.2). */
   agentCiEnv: z.boolean().optional(),
+  /**
+   * The files to copy into new worktrees (`Project.worktreeFiles`); null puts back the default
+   * (`DEFAULT_WORKTREE_FILES`), an empty list copies nothing.
+   */
+  worktreeFiles: WorktreeFilePatterns.nullable().optional(),
   /**
    * Whether CodeFactory reviews sessions' pull requests by itself (`Project.sessionReview`);
    * null puts it back on the mode's default.

@@ -131,6 +131,7 @@ export function mockProjectApi(world: MockWorld): MockProjectApi {
         updatedAt: new Date().toISOString(),
       } as Project;
       if (patch.jira === null) delete project.jira;
+      if (patch.worktreeFiles === null) delete project.worktreeFiles;
       // Tiers merge as the server does: a patch changes the tiers it names, null clears them all.
       if (tiers === null) delete project.tiers;
       else if (tiers) project.tiers = applyProjectTiersPatch(current.tiers, tiers);

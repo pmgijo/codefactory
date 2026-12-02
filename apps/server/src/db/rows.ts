@@ -51,6 +51,8 @@ export function projectToRow(p: Project): ProjectRow {
     killSwitch: p.killSwitch,
     timezone: p.timezone,
     agentCiEnv: p.agentCiEnv,
+    // Absent: the default patterns, which is a null column.
+    worktreeFiles: p.worktreeFiles ?? null,
     // Events written before the setting existed carry none: those projects run locally.
     executionBackend: p.execution?.backend ?? "local",
     // Absent: the mode's default, which is a null column.
@@ -76,6 +78,7 @@ export function rowToProject(r: ProjectRow): Project {
     sessionReview,
     tiers,
     jira,
+    worktreeFiles,
     ...rest
   } = r;
   return Project.parse({
@@ -84,6 +87,7 @@ export function rowToProject(r: ProjectRow): Project {
     ...(sessionReview === null ? {} : { sessionReview }),
     ...(tiers === null ? {} : { tiers }),
     ...(jira === null ? {} : { jira }),
+    ...(worktreeFiles === null ? {} : { worktreeFiles }),
     factoryLimits: factoryLimits ?? undefined,
     ...(r.kind === "github" ? { github } : {}),
     ...(remoteWarning ? { remoteWarning } : {}),
