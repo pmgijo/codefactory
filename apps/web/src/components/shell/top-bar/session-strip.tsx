@@ -27,6 +27,8 @@ export function SessionStrip() {
   const ids = useOpenSessionsStore((s) => s.ids);
   const remember = useOpenSessionsStore((s) => s.remember);
   const close = useOpenSessionsStore((s) => s.close);
+  const seen = useOpenSessionsStore((s) => s.seen);
+  const markSeen = useOpenSessionsStore((s) => s.markSeen);
   const jumpToWaiting = useJumpToWaiting();
   const sessions = data?.sessions;
 
@@ -35,8 +37,14 @@ export function SessionStrip() {
   useEffect(() => {
     if (current && isStripSession(current)) remember(current.id);
   }, [current, remember]);
+  // What you are looking at is seen as it changes, so only other tabs light up with news.
+  const currentId = current?.id;
+  const currentAt = current?.updatedAt;
+  useEffect(() => {
+    if (currentId && currentAt) markSeen(currentId, currentAt);
+  }, [currentId, currentAt, markSeen]);
 
-  const tabs = stripTabs(sessions ?? [], ids);
+  const tabs = stripTabs(sessions ?? [], ids, seen);
   const waiting = waitingCount(sessions ?? []);
   const projectName = (id: string | null) => data?.projects.find((p) => p.id === id)?.name ?? "";
 

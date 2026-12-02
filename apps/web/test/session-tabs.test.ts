@@ -7,6 +7,7 @@ import {
   rememberSession,
   stripTabs,
   tabAfterClose,
+  tabNews,
   waitingCount,
 } from "@/lib/session-tabs";
 
@@ -64,6 +65,23 @@ describe("the strip's tabs", () => {
     const tabs = stripTabs([session("a", "waiting"), session("b", "idle")], ["a", "b"]);
     expect(ids(tabs)).toEqual(["a", "b"]);
     expect(tabs[0]?.waiting).toBe(true);
+  });
+
+  it("lights a tab whose agent finished or failed after you last looked, until you look", () => {
+    const seen = at(10).toISOString();
+    expect(tabNews(session("a", "idle", 2), seen)).toBe("done");
+    expect(tabNews(session("a", "completed", 2), seen)).toBe("done");
+    expect(tabNews(session("a", "failed", 2), seen)).toBe("failed");
+    // Seen since, still working, never seen, or needing you instead: no news.
+    expect(tabNews(session("a", "idle", 20), seen)).toBeNull();
+    expect(tabNews(session("a", "running", 2), seen)).toBeNull();
+    expect(tabNews(session("a", "idle", 2), undefined)).toBeNull();
+    expect(tabNews(session("a", "waiting", 2), seen)).toBeNull();
+    const tabs = stripTabs([session("a", "idle", 2), session("b", "idle", 2)], ["a", "b"], {
+      a: seen,
+      b: at(0).toISOString(),
+    });
+    expect(tabs.map((t) => t.news)).toEqual(["done", null]);
   });
 
   it("counts a spec to approve as needing you, though the agent is idle", () => {

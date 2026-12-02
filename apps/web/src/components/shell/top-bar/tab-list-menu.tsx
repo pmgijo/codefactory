@@ -50,7 +50,7 @@ export function TabListMenu({
         <DropdownMenuLabel>
           {tabs.length} open sessions{needing.length > 0 ? ` · ${needing.length} need you` : ""}
         </DropdownMenuLabel>
-        {ordered.map(({ session, need }) => (
+        {ordered.map(({ session, need, news }) => (
           <DropdownMenuItem
             key={session.id}
             onSelect={() =>
@@ -68,6 +68,16 @@ export function TabListMenu({
             {need && (
               <span className="shrink-0 rounded-full bg-status-waiting px-1.5 py-px text-3xs font-semibold text-black/80">
                 {need === "spec" ? "Approve spec" : "Needs you"}
+              </span>
+            )}
+            {!need && news && (
+              <span
+                className={cn(
+                  "shrink-0 rounded-full px-1.5 py-px text-3xs font-semibold",
+                  news === "done" ? "bg-status-done text-black/80" : "bg-status-failed text-white",
+                )}
+              >
+                {news === "done" ? "Done" : "Failed"}
               </span>
             )}
           </DropdownMenuItem>

@@ -23,12 +23,42 @@ export const TAB_ACTIVE_CLASS =
 export const TAB_NEEDS_YOU_CLASS =
   "border-status-waiting/60 bg-status-waiting/15 text-foreground hover:bg-status-waiting/25 dark:border-status-waiting/60 dark:bg-status-waiting/15 dark:hover:bg-status-waiting/25";
 
-const NEED_LABEL = { spec: "Approve spec", answer: "Needs you" } as const;
+/**
+ * What a tab says on itself: what it needs from you (amber, pulsing), or what happened while you
+ * looked elsewhere (green when the agent finished, red when it failed), with its tab's colour.
+ */
+const BADGES = {
+  spec: {
+    label: "Approve spec",
+    tab: TAB_NEEDS_YOU_CLASS,
+    chip: "bg-status-waiting text-black/80",
+    pulse: true,
+  },
+  answer: {
+    label: "Needs you",
+    tab: TAB_NEEDS_YOU_CLASS,
+    chip: "bg-status-waiting text-black/80",
+    pulse: true,
+  },
+  done: {
+    label: "Done",
+    tab: "border-status-done/60 bg-status-done/12 text-foreground hover:bg-status-done/20 dark:border-status-done/60 dark:bg-status-done/12 dark:hover:bg-status-done/20",
+    chip: "bg-status-done text-black/80",
+    pulse: false,
+  },
+  failed: {
+    label: "Failed",
+    tab: "border-status-failed/60 bg-status-failed/12 text-foreground hover:bg-status-failed/20 dark:border-status-failed/60 dark:bg-status-failed/12 dark:hover:bg-status-failed/20",
+    chip: "bg-status-failed text-white",
+    pulse: false,
+  },
+} as const;
 
 /**
  * One tab of the session strip. A tab that waits on you (a spec to approve, a question or an
  * approval) is lit in amber and says so, and has no close button: it stays until you act, so
- * nothing that needs you can be hidden.
+ * nothing that needs you can be hidden. One whose agent finished (or failed) while you looked
+ * elsewhere is lit green (or red) until you open it.
  */
 export function SessionTab({
   tab,
@@ -41,7 +71,8 @@ export function SessionTab({
   projectName: string;
   onClose: () => void;
 }) {
-  const { session, waiting, need } = tab;
+  const { session, waiting, need, news } = tab;
+  const badge = need ? BADGES[need] : news ? BADGES[news] : null;
   const title = session.title ?? session.purpose;
   // The open tab is always on screen, however many there are.
   const ref = useRef<HTMLDivElement>(null);
@@ -62,26 +93,34 @@ export function SessionTab({
         // The open one is outlined in the accent on its top and sides and opens into the page: it
         // sits above the strip's accent line (z-10, the page's background), hiding it under itself.
         active && TAB_ACTIVE_CLASS,
-        need && !active && TAB_NEEDS_YOU_CLASS,
+        badge && !active && badge.tab,
       )}
     >
       <Link
         to="/sessions/$sessionId"
         params={{ sessionId: session.id }}
-        title={`${title} · ${projectName}${need ? ` · ${NEED_LABEL[need]}` : ""}`}
+        title={`${title} · ${projectName}${badge ? ` · ${badge.label}` : ""}`}
         aria-current={active ? "page" : undefined}
         className="flex min-w-0 flex-1 items-center gap-1.5 rounded-t-lg py-1 pr-1 pl-2.5 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:py-2"
       >
         <StatusDot status={session.status} />
         <span className="truncate">{title}</span>
-        {need ? (
+        {badge ? (
           <span
             data-testid="tab-need"
-            className="flex shrink-0 items-center gap-1 rounded-full bg-status-waiting p-1 text-3xs font-semibold text-black/80 @[11rem]/tab:px-1.5 @[11rem]/tab:py-px"
+            className={cn(
+              "flex shrink-0 items-center gap-1 rounded-full p-1 text-3xs font-semibold @[11rem]/tab:px-1.5 @[11rem]/tab:py-px",
+              badge.chip,
+            )}
           >
-            <span className="size-1.5 animate-pulse rounded-full bg-black/60 motion-reduce:animate-none" />
-            {/* A narrow tab keeps the amber dot; the words come back when there is room. */}
-            <span className="hidden @[11rem]/tab:inline">{NEED_LABEL[need]}</span>
+            <span
+              className={cn(
+                "size-1.5 rounded-full bg-current opacity-60",
+                badge.pulse && "animate-pulse motion-reduce:animate-none",
+              )}
+            />
+            {/* A narrow tab keeps the coloured dot; the words come back when there is room. */}
+            <span className="hidden @[11rem]/tab:inline">{badge.label}</span>
           </span>
         ) : (
           <span className="hidden shrink-0 text-3xs font-normal text-muted-foreground @[13rem]/tab:inline">
