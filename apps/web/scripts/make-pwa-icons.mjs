@@ -1,5 +1,5 @@
 // Renders the CodeFactory mark (public/favicon.svg) into the web app manifest icons:
-//   public/icons/icon-192.png, icon-512.png          rounded tile ("any")
+//   public/icons/icon-192.png, icon-512.png          the coin on transparent ("any")
 //   public/icons/maskable-192.png, maskable-512.png  full-bleed, mark inside the safe zone
 //   public/apple-touch-icon.png                      180px, full-bleed (iOS rounds it)
 // Needs Playwright's Chromium (`pnpm --filter @codefactory/web exec playwright install chromium`).
@@ -13,14 +13,13 @@ const root = resolve(import.meta.dirname, "..");
 const BG = "#0d0e12";
 const AMBER = "#f59e0b";
 
-/** The mark in a 32-unit box (same path as public/favicon.svg). */
+/** The mark in a 32-unit box (same as public/favicon.svg): "CF" on an amber coin. */
 const mark = `
-  <path d="M4 27V14L5 13.44V4.5H9V11.19L12 9.5V14L20 9.5V14L28 9.5V27ZM10 17.5H12.2L17 21.25L12.2 25H10L14.8 21.25ZM18.5 23H23.5V25H18.5Z" fill="${AMBER}" fill-rule="evenodd"/>`;
+  <circle cx="16" cy="16" r="15" fill="${AMBER}"/>
+  <path d="M15 11.2A5.2 5.2 0 1 0 15 20.8M18.6 21V11H23.6M18.6 16H22.6" fill="none" stroke="${BG}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-/** The mark on its rounded tile with transparent corners. */
-const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7.2" fill="${BG}"/>${mark}
-</svg>`;
+/** The coin alone on transparent corners. */
+const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${mark}</svg>`;
 
 /** Full-bleed background; the mark scaled to `scale` of the side, centred. */
 const fullBleed = (scale) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">

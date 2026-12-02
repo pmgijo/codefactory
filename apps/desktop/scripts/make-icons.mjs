@@ -1,7 +1,7 @@
 // Renders the CodeFactory mark (apps/web/public/favicon.svg) into the desktop app's icons:
 //   build/icon.png              1024px app icon (electron-builder derives .ico/.icns from it)
-//   assets/tray.png, @2x        Windows and Linux tray icon (the full-colour mark)
-//   assets/trayTemplate.png, @2x  macOS menu bar template (black on transparent)
+//   assets/tray.png, @2x        Windows and Linux tray icon (the full-colour coin)
+//   assets/trayTemplate.png, @2x  macOS menu bar template (a black coin, letters cut out)
 //   assets/badge.png            Windows taskbar overlay for "something is waiting"
 //   assets/icon.png             256px window icon (Linux)
 // Needs Playwright's Chromium (`pnpm --filter @codefactory/web exec playwright install chromium`).
@@ -13,23 +13,33 @@ import { chromium } from "playwright-core";
 const root = resolve(import.meta.dirname, "..");
 const BG = "#0f1115";
 const AMBER = "#f59e0b";
-/** The mark in a 32-unit box (same path as apps/web/public/favicon.svg). */
-const MARK =
-  "M4 27V14L5 13.44V4.5H9V11.19L12 9.5V14L20 9.5V14L28 9.5V27ZM10 17.5H12.2L17 21.25L12.2 25H10L14.8 21.25ZM18.5 23H23.5V25H18.5Z";
+/** The mark's letters in a 32-unit box (same as apps/web/public/favicon.svg), on an amber coin. */
+const LETTERS = "M15 11.2A5.2 5.2 0 1 0 15 20.8M18.6 21V11H23.6M18.6 16H22.6";
+const strokes = (color) =>
+  `<path d="${LETTERS}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-/** The mark on its rounded tile, inset so it sits well next to other app icons. */
+/** The coin, inset so it sits well next to other app icons. */
 const appIcon = (inset) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <g transform="translate(${inset} ${inset}) scale(${(32 - inset * 2) / 32})">
-    <rect width="32" height="32" rx="7.2" fill="${BG}"/>
-    <path d="${MARK}" fill="${AMBER}" fill-rule="evenodd"/>
+    <circle cx="16" cy="16" r="15" fill="${AMBER}"/>${strokes(BG)}
   </g>
 </svg>`;
 
-/** The mark alone, cropped to its bounds, for small tray sizes (a tile would read as a blob at 16px). */
-const glyph = (color) => `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 24 24">
-  <path d="${MARK}" fill="${color}" fill-rule="evenodd"/>
+/**
+ * The coin for small tray sizes, edge to edge: in colour, or (`template`) one colour with the
+ * letters cut out, for the macOS menu bar.
+ */
+const glyph = (color, template = false) =>
+  template
+    ? `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <mask id="m"><rect width="32" height="32" fill="white"/>${strokes("black")}</mask>
+  <circle cx="16" cy="16" r="15.5" fill="${color}" mask="url(#m)"/>
+</svg>`
+    : `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <circle cx="16" cy="16" r="15.5" fill="${color}"/>${strokes(BG)}
 </svg>`;
 
 const badge = `
@@ -42,8 +52,8 @@ const outputs = [
   ["assets/icon.png", appIcon(1.2), 256],
   ["assets/tray.png", glyph(AMBER), 16],
   ["assets/tray@2x.png", glyph(AMBER), 32],
-  ["assets/trayTemplate.png", glyph("#000000"), 16],
-  ["assets/trayTemplate@2x.png", glyph("#000000"), 32],
+  ["assets/trayTemplate.png", glyph("#000000", true), 16],
+  ["assets/trayTemplate@2x.png", glyph("#000000", true), 32],
   ["assets/badge.png", badge, 16],
   ["assets/badge@2x.png", badge, 32],
 ];
