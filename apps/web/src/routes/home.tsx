@@ -16,7 +16,6 @@ import { useSnapshotData } from "@/lib/queries";
 import { useServerReach } from "@/lib/server-reach";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
-import { useLayoutStore } from "@/stores/layout";
 
 /** The sentence under the title: what is going on, in numbers. */
 function Summary({ working, waiting }: { working: number; waiting: number }) {
@@ -30,7 +29,8 @@ function Summary({ working, waiting }: { working: number; waiting: number }) {
 }
 
 /**
- * Home (§13): what needs you, what is working and your projects, with Chief docked beside it.
+ * Home (§13): what needs you, what is working and your projects, with Chief always docked beside
+ * it.
  * Spend is on Usage, in the sidebar. On touch screens and narrow tablets Chief is a page of its
  * own rather than a dock. Without the server it says so and how to start it, never zeros; with
  * no projects, a Get started checklist stands in for the project list.
@@ -43,31 +43,30 @@ export function HomePage() {
   // Known data stays on screen through a short reconnect; zeros are never shown as if known.
   const known = progress.loaded && reach !== "offline";
   const viewport = useViewport();
-  const dockOpen = useLayoutStore((s) => s.chiefOpen);
-  const toggleDock = useLayoutStore((s) => s.toggleChief);
-  // Where there is no room beside the page, Chief opens over it, and starts closed.
+  // Where there is no room beside the page, Chief opens over it, and starts closed; beside it,
+  // Chief is always docked.
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = viewport.sheetPanels;
-  const chiefOpen = sheet ? sheetOpen : dockOpen;
-  const toggleChief = (open?: boolean) =>
-    sheet ? setSheetOpen(open ?? !sheetOpen) : toggleDock(open);
-  const docked = chiefOpen && !sheet;
+  const docked = !sheet;
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="home">
       <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 sm:px-5">
         <MobileNavButton />
         <h1 className="text-[14px] font-medium">Home</h1>
-        <div className="ml-auto flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={chiefOpen}
-            className={cn(chiefOpen && "bg-accent")}
-            onClick={() => toggleChief()}
-          >
-            <Bot /> Chief
-          </Button>
-        </div>
+        {/* Only where Chief opens over the page: beside it, Chief is always there. */}
+        {sheet && (
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={sheetOpen}
+              className={cn(sheetOpen && "bg-accent")}
+              onClick={() => setSheetOpen((v) => !v)}
+            >
+              <Bot /> Chief
+            </Button>
+          </div>
+        )}
       </header>
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 basis-0 overflow-y-auto scroll-thin">
@@ -95,7 +94,7 @@ export function HomePage() {
           </div>
         </div>
         {/* Chief and the page share the row equally, so the two titles line up. */}
-        {docked && <ChiefDock half onHide={() => toggleChief(false)} />}
+        {docked && <ChiefDock half />}
       </div>
       {sheet && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
