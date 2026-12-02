@@ -58,13 +58,36 @@ describe("an issue's or task's place on Work", () => {
       workKey: "issue:42",
       pr: { number: 5, url: "https://x/5", state: "open" },
     });
-    expect(workStatus(gh, [proposed, pr]).kind).toBe("pr_open");
+    expect(workStatus(gh, [pr]).kind).toBe("pr_open");
+    // A spec waiting on you shows even when a newer session has opened its pull request.
+    expect(workStatus(gh, [proposed, pr]).kind).toBe("spec_review");
     const merged = session({
       workKey: "jira:BILL-7",
       pr: { number: 6, url: "https://x/6", state: "merged" },
     });
     expect(workStatus(jira, [merged]).kind).toBe("merged");
     expect(workStatus(jira, [session({ workKey: "jira:BILL-7" })]).kind).toBe("in_progress");
+  });
+
+  it("shows every parallel agent's spec in turn, so approving one never hides the others", () => {
+    const spec = (state: "proposed" | "approved") => ({ state }) as Session["spec"];
+    const a = session({ workKey: "issue:42", spec: spec("proposed") });
+    const b = session({ workKey: "issue:42", spec: spec("proposed") });
+    const c = session({ workKey: "issue:42", spec: spec("proposed") });
+    expect(workStatus(gh, [c, a, b])).toMatchObject({
+      kind: "spec_review",
+      session: a,
+      waiting: 3,
+    });
+    // You approve a's: b's comes up next, and c's still waits.
+    const aApproved = { ...a, spec: spec("approved") };
+    expect(workStatus(gh, [aApproved, b, c])).toMatchObject({
+      kind: "spec_review",
+      session: b,
+      waiting: 2,
+    });
+    const all = [aApproved, { ...b, spec: spec("approved") }, { ...c, spec: spec("approved") }];
+    expect(workStatus(gh, all).kind).toBe("in_progress");
   });
 
   it("ignores archived sessions and other work, and shows the factory's stage first", () => {
@@ -79,7 +102,7 @@ describe("an issue's or task's place on Work", () => {
   });
 
   it("filters by what needs you, progress, assignment and search", () => {
-    const review = { kind: "spec_review", session: session({}) } as const;
+    const review = { kind: "spec_review", session: session({}), waiting: 1 } as const;
     expect(workMatches(gh, review, "needs_me", "")).toBe(true);
     expect(workMatches(gh, { kind: "not_started" }, "needs_me", "")).toBe(false);
     expect(workMatches(gh, { kind: "not_started" }, "not_started", "")).toBe(true);

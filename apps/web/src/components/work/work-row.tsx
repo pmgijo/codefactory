@@ -15,7 +15,10 @@ function StatusChip({ status }: { status: WorkStatus }) {
       case "writing_spec":
         return { text: "Writing spec", cls: "bg-muted text-muted-foreground" };
       case "spec_review":
-        return { text: "Spec to review", cls: "bg-status-waiting/15 text-status-waiting" };
+        return {
+          text: status.waiting > 1 ? `${status.waiting} specs to review` : "Spec to review",
+          cls: "bg-status-waiting/15 text-status-waiting",
+        };
       case "in_progress":
         return { text: "In progress", cls: "bg-status-running/15 text-status-running" };
       case "pr_open":
