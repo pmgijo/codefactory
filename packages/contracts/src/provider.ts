@@ -224,6 +224,11 @@ export const McpServerConfig = z.discriminatedUnion("transport", [
     toolTimeoutSec: z.int().positive().max(86_400).optional(),
     /** Tools of this server run without approval prompts (CodeFactory's own tools). */
     trusted: z.boolean().optional(),
+    /**
+     * The names of this server's tools, so an agent that titles a call with the bare tool name
+     * (`get_overview`, not `codefactory: get_overview`) is still known to be calling them.
+     */
+    tools: z.array(z.string().min(1)).max(500).optional(),
   }),
   z.object({
     transport: z.literal("stdio"),

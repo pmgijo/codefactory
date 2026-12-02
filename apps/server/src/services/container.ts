@@ -310,6 +310,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     createGitBroker({ exec, token: async () => (await github.auth.token())?.value ?? null });
   const launcher = new SessionLauncher({
     repo: sessionRepo,
+    // A role's tool names, so its agent's policy knows CodeFactory's tools however it titles them.
+    toolNames: (role) => allTools.filter((t) => t.roles.includes(role)).map((t) => t.name),
     projects,
     runner: opts.runner,
     runners,

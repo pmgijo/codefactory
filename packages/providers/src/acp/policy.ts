@@ -11,7 +11,7 @@ import {
 } from "../policy/risk";
 import { workdirRisk } from "../policy/workdir";
 import { str } from "../util/text";
-import { type AcpToolState, commandOf, mcpOf, pathsOf, workdirOf } from "./items";
+import { type AcpToolState, commandOf, mcpOf, mcpToolIndex, pathsOf, workdirOf } from "./items";
 
 /** What CodeFactory does with one `session/request_permission`. */
 export type AcpPolicyDecision =
@@ -35,7 +35,13 @@ export function policyFor(opts: SessionOptions): AcpPolicy {
     opts.readOnly ?? false,
     trustedServers(opts),
     opts.mcpServers.map((s) => s.name),
+    mcpToolIndex(opts.mcpServers.map((s) => ({ name: s.name, tools: toolsOf(s) }))),
   );
+}
+
+/** The tools a server listed (only CodeFactory's own HTTP server lists them). */
+export function toolsOf(server: SessionOptions["mcpServers"][number]): string[] | undefined {
+  return server.transport === "http" ? server.tools : undefined;
 }
 
 /** CodeFactory's own MCP servers, whose tools run without asking. */
@@ -72,6 +78,8 @@ export class AcpPolicy {
     private readonly trustedServers: readonly string[] = [],
     /** Names of every MCP server the session has, to recognise MCP tool calls. */
     private readonly mcpServers: readonly string[] = [],
+    /** Tool name to server, for calls an agent titles with the bare tool name. */
+    private readonly mcpTools: ReadonlyMap<string, string> = new Map(),
   ) {}
 
   get level(): AutonomyLevel {
@@ -90,7 +98,7 @@ export class AcpPolicy {
   decide(call: AcpToolState): AcpPolicyDecision {
     // Only calls of kind `other` can be MCP calls (`mcpOf`): a command or an edit is judged
     // as one, whatever the agent titled it.
-    const mcp = mcpOf(call, this.mcpServers);
+    const mcp = mcpOf(call, this.mcpServers, this.mcpTools);
     if (mcp && this.trustedServers.includes(mcp.server)) return ALLOW;
     if (!this.isReadOnly && !this.planning && this.sessionAllow.has(this.key(call))) return ALLOW;
     const kind = typeof call.kind === "string" ? call.kind : "other";
