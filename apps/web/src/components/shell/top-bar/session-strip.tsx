@@ -9,12 +9,13 @@ import { isStripSession, stripTabs, tabAfterClose, waitingCount } from "@/lib/se
 import { formatCombo, shortcut } from "@/lib/shortcuts";
 import { useOpenSessionsStore } from "@/stores/open-sessions";
 import { useJumpToWaiting } from "../use-jump-waiting";
+import { HomeTab } from "./home-tab";
 import { SessionTab } from "./session-tab";
 import { useCurrentProject } from "./use-current-project";
 
 /**
- * The sessions you have open, as tabs under the top bar (§13): the ones you visited, plus every
- * session that waits on you, wherever it is. The session on screen joins the strip. Closing a
+ * Home and the sessions you have open, as tabs under the top bar (§13): Home first, pinned, then
+ * the sessions you visited, plus every session that waits on you, wherever it is. The session on screen joins the strip. Closing a
  * tab only takes it off the strip; the session lives on in its project.
  */
 export function SessionStrip() {
@@ -49,15 +50,13 @@ export function SessionStrip() {
     close(id);
   };
 
-  // Nothing to show yet: no empty strip taking up space.
-  if (tabs.length === 0) return null;
-
   return (
     <nav
       aria-label="Open sessions"
       data-testid="session-strip"
-      className="flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto border-b border-primary bg-sidebar px-3 scroll-thin"
+      className="relative flex h-[38px] shrink-0 items-end gap-0.5 overflow-x-auto bg-sidebar px-3 scroll-thin after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary"
     >
+      <HomeTab />
       {tabs.map((tab) => (
         <SessionTab
           key={tab.session.id}

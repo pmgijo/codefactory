@@ -26,14 +26,11 @@ describe("home dashboard", () => {
       expect(card.querySelector("a")?.getAttribute("href")).toContain("/projects/");
   });
 
-  it("opens with Chief docked, and hides and shows it again", async () => {
+  it("keeps Chief docked beside Home, with no Chief button or Hide to close it", async () => {
     render();
     expect(await screen.findByTestId("home-chief-dock")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
-    await waitFor(() => expect(screen.queryByTestId("home-chief-dock")).toBeNull());
-    expect(useLayoutStore.getState().chiefOpen).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: /Chief/ }));
-    expect(await screen.findByTestId("home-chief-dock")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hide" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Chief$/ })).toBeNull();
   });
 
   it("never says all caught up before the snapshot has loaded, and caps the list it answers in place", async () => {

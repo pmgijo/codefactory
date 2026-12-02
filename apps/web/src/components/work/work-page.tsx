@@ -22,6 +22,8 @@ import {
   workMatches,
   workStatus,
 } from "@/lib/work-items";
+import { activeFilters, applyView } from "@/lib/work-view";
+import { ColumnViewMenus, useColumnView } from "./column-view-menus";
 import { SpecSheet } from "./spec-sheet";
 import { WorkRow } from "./work-row";
 
@@ -68,6 +70,8 @@ export function WorkPage({ project }: { project: Project }) {
   const [filter, setFilter] = useState<WorkFilter>("all");
   const [query, setQuery] = useState("");
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const [githubView, setGithubView] = useColumnView(project.id, "github");
+  const [jiraView, setJiraView] = useColumnView(project.id, "jira");
 
   const me = jiraTasks.data?.me ?? null;
   const githubItems = (issues.data?.issues ?? []).map(fromIssue);
@@ -78,6 +82,9 @@ export function WorkPage({ project }: { project: Project }) {
     items.map((item) => ({ item, status: workStatus(item, sessions, factoryItems) }));
   const all = [...withStatus(githubItems), ...withStatus(jiraItems)];
   const needsMe = all.filter((x) => x.status.kind === "spec_review").length;
+  // Each column's own filters and sort first, then the status filter and search across both.
+  const githubShown = applyView("github", githubItems, githubView, me);
+  const jiraShown = applyView("jira", jiraItems, jiraView, me);
   const shown = (items: WorkItem[]) =>
     withStatus(items).filter(({ item, status }) => workMatches(item, status, filter, query));
 
@@ -95,12 +102,12 @@ export function WorkPage({ project }: { project: Project }) {
     );
   }
 
-  const list = (items: WorkItem[], empty: string) => {
+  const list = (items: WorkItem[], empty: string, narrowed: boolean) => {
     const rows = shown(items);
     if (rows.length === 0) {
       return (
         <p className="px-3 py-8 text-center text-xs text-muted-foreground">
-          {query || filter !== "all" ? "Nothing matches." : empty}
+          {query || filter !== "all" || narrowed ? "Nothing matches." : empty}
         </p>
       );
     }
@@ -166,11 +173,21 @@ export function WorkPage({ project }: { project: Project }) {
             icon={<CircleDot className="size-4 text-status-done" />}
             title="GitHub issues"
             count={githubItems.length}
+            shownCount={shown(githubShown).length}
+            action={
+              <ColumnViewMenus
+                source="github"
+                items={githubItems}
+                me={me}
+                view={githubView}
+                onChange={setGithubView}
+              />
+            }
           >
             {issues.isLoading ? (
               <Skeleton className="m-3 h-32" />
             ) : (
-              list(githubItems, "No open issues.")
+              list(githubShown, "No open issues.", activeFilters(githubView) > 0)
             )}
           </Column>
         )}
@@ -179,16 +196,26 @@ export function WorkPage({ project }: { project: Project }) {
             icon={<SquareKanban className="size-4 text-chart-2" />}
             title={`Jira · ${project.jira?.projectKey ?? ""}`}
             count={jiraItems.length}
+            shownCount={shown(jiraShown).length}
             action={
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={refreshJira.isPending}
-                onClick={() => refreshJira.mutate()}
-                aria-label="Refresh Jira tasks"
-              >
-                <RefreshCw className={cn(refreshJira.isPending && "motion-safe:animate-spin")} />
-              </Button>
+              <>
+                <ColumnViewMenus
+                  source="jira"
+                  items={jiraItems}
+                  me={me}
+                  view={jiraView}
+                  onChange={setJiraView}
+                />
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={refreshJira.isPending}
+                  onClick={() => refreshJira.mutate()}
+                  aria-label="Refresh Jira tasks"
+                >
+                  <RefreshCw className={cn(refreshJira.isPending && "motion-safe:animate-spin")} />
+                </Button>
+              </>
             }
           >
             {jiraStatus.data && jiraStatus.data.state !== "connected" ? (
@@ -196,7 +223,11 @@ export function WorkPage({ project }: { project: Project }) {
             ) : jiraTasks.isLoading ? (
               <Skeleton className="m-3 h-32" />
             ) : (
-              list(jiraItems, "No open tasks match this project's link.")
+              list(
+                jiraShown,
+                "No open tasks match this project's link.",
+                activeFilters(jiraView) > 0,
+              )
             )}
           </Column>
         )}
@@ -211,12 +242,15 @@ function Column({
   icon,
   title,
   count,
+  shownCount,
   action,
   children,
 }: {
   icon: ReactNode;
   title: string;
   count: number;
+  /** How many rows the filters and search leave; "8 of 23" when fewer than `count`. */
+  shownCount: number;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -225,7 +259,9 @@ function Column({
       <header className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2">
         {icon}
         <h2 className="text-[13px] font-semibold">{title}</h2>
-        <span className="text-3xs text-muted-foreground tabular-nums">{count}</span>
+        <span className="text-3xs text-muted-foreground tabular-nums" data-testid="column-count">
+          {shownCount < count ? `${shownCount} of ${count}` : count}
+        </span>
         <span className="ml-auto">{action}</span>
       </header>
       {children}

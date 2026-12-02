@@ -100,7 +100,8 @@ export function ChiefDock({
   wide = false,
   half = false,
 }: {
-  onHide: () => void;
+  /** Close it; without one (docked beside Home on a wide screen) it has no Hide. */
+  onHide?: () => void;
   /** Fill the container (the sheet on touch screens). */
   wide?: boolean;
   /** Take half of the row beside Home's page, whatever the window's width. */
@@ -138,13 +139,15 @@ export function ChiefDock({
           </Link>
         )}
         {session && <NewConversation session={session} />}
-        <button
-          type="button"
-          onClick={onHide}
-          className={`text-2xs text-muted-foreground hover:text-foreground ${session ? "" : "ml-auto"}`}
-        >
-          Hide
-        </button>
+        {onHide && (
+          <button
+            type="button"
+            onClick={onHide}
+            className={`text-2xs text-muted-foreground hover:text-foreground ${session ? "" : "ml-auto"}`}
+          >
+            Hide
+          </button>
+        )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Without the server Chief can't answer: say so instead of a composer that can't send. */}
