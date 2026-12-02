@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { House, Inbox, Search } from "lucide-react";
+import { Inbox, Search } from "lucide-react";
 import { Hotkey } from "@/components/common/bits";
-import { StatusDot } from "@/components/common/status-dot";
 import { useSnapshot } from "@/lib/queries";
 import { formatCombo, shortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
@@ -13,7 +12,8 @@ import { ProjectSwitcher } from "./project-switcher";
 import { UsageLink } from "./usage-link";
 
 /**
- * The bar across the top of the app (§13), in place of a left sidebar: Home, the project
+ * The bar across the top of the app (§13), in place of a left sidebar (Home is the first tab of
+ * the strip under it): the project
  * switcher, search (Ctrl K), the Inbox with its count, today's spend or
  * the provider budget meters, and the app's actions.
  * Everything else is reached from the project switcher, the session strip below the bar, or
@@ -24,7 +24,6 @@ export function TopBar() {
   const openPalette = useUiStore((s) => s.setPaletteOpen);
   const inbox = data?.inbox.filter((i) => i.status === "open") ?? [];
   const urgent = inbox.some((i) => i.kind === "approval" || i.kind === "question");
-  const orchestrator = data?.sessions.findLast((s) => s.role === "orchestrator" && !s.archivedAt);
 
   return (
     <header
@@ -41,11 +40,6 @@ export function TopBar() {
           CodeFactory
         </span>
       </Link>
-      <BarLink to="/">
-        <House className="size-4 text-muted-foreground" />
-        <span className="hidden sm:inline">Home</span>
-        {orchestrator && <StatusDot status={orchestrator.status} />}
-      </BarLink>
       <ProjectSwitcher />
       <button
         type="button"

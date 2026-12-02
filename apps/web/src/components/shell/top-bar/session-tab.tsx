@@ -4,6 +4,17 @@ import { StatusDot } from "@/components/common/status-dot";
 import type { StripTab } from "@/lib/session-tabs";
 import { cn } from "@/lib/utils";
 
+/** Every tab on the strip (Home and each session): its own edge and a soft fill, light and dark. */
+export const TAB_CLASS =
+  "group/tab relative flex h-8 min-w-0 max-w-[15rem] shrink-0 items-center rounded-t-lg border border-b-0 border-sidebar-border bg-sidebar-accent/45 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]";
+
+/**
+ * The open tab: outlined in the accent on its top and sides, it sits above the strip's accent
+ * line (z-10, the page's background) and so opens into the page.
+ */
+export const TAB_ACTIVE_CLASS =
+  "z-10 h-[33px] border-primary bg-background font-semibold text-foreground hover:bg-background dark:border-primary dark:bg-background dark:hover:bg-background";
+
 /**
  * One tab of the session strip. A tab that waits on you has no close button: it stays until
  * the session is answered, so nothing that needs you can be hidden.
@@ -27,11 +38,10 @@ export function SessionTab({
       data-waiting={waiting || undefined}
       className={cn(
         // Every tab reads as a tab: its own edge and a soft fill on the strip, in light and dark.
-        "group/tab relative flex h-8 min-w-0 max-w-[15rem] shrink-0 items-center rounded-t-lg border border-b-0 border-sidebar-border bg-sidebar-accent/45 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]",
+        TAB_CLASS,
         // The open one is outlined in the accent on its top and sides and opens into the page: it
         // sits above the strip's accent line (z-10, the page's background), hiding it under itself.
-        active &&
-          "z-10 h-[33px] border-primary bg-background font-semibold text-foreground hover:bg-background dark:border-primary dark:bg-background dark:hover:bg-background",
+        active && TAB_ACTIVE_CLASS,
       )}
     >
       <Link
