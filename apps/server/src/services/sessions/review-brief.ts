@@ -1,4 +1,4 @@
-import type { ItemOf, Session } from "@codefactory/contracts";
+import { type ItemOf, type Session, specBrief } from "@codefactory/contracts";
 import { UNTRUSTED_INPUT } from "../factory/prompts";
 import {
   BRIEF_MAX,
@@ -59,7 +59,7 @@ export interface ReviewSource {
 export function buildReviewBrief(src: ReviewSource): string {
   const head = intro(src);
   const tail = [focus(src), howToReview(src), report()].filter(Boolean).join("\n\n");
-  const body = [task(src), laterRequests(src), claims(src), files(src)]
+  const body = [task(src), approvedSpec(src), laterRequests(src), claims(src), files(src)]
     .filter((s): s is string => s !== null)
     .join("\n\n");
   const room = BRIEF_MAX - head.length - tail.length - 4;
@@ -95,6 +95,16 @@ function intro(src: ReviewSource): string {
 /** Where the code is for a review in the source's own folder. */
 function inPlaceCode(src: ReviewSource): string {
   return `Its code is in this folder, the session's own worktree, on its branch \`${src.session.branch}\`, with its uncommitted changes as they are; its base branch is \`${src.baseBranch}\`. The session takes no turn while you review, so the files stay as they are. Change nothing here.`;
+}
+
+/**
+ * Spec first: the spec the user approved, edits included, is what the change is reviewed
+ * against: every acceptance criterion must hold.
+ */
+function approvedSpec(src: ReviewSource): string | null {
+  const spec = src.session.spec;
+  if (spec?.state !== "approved") return null;
+  return `## The approved spec (review against it: every acceptance criterion must hold)\n\n${specBrief(spec)}`;
 }
 
 /** The author's last reply, quoted as claims to check, never as facts. */

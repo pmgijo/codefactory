@@ -40,6 +40,11 @@ export interface DraftChoice {
   untilChecksPass?: boolean;
   /** Automatic rounds for `untilChecksPass`; absent: the default. */
   checkRounds?: number;
+  /**
+   * Spec first (§16.4): the agent writes a spec and acceptance criteria for the person to approve
+   * before it builds. Absent on drafts saved before it existed: off.
+   */
+  specFirst?: boolean;
 }
 
 export const emptyChoice: DraftChoice = {
@@ -88,6 +93,8 @@ export interface ResolvedDraft {
   autonomy: AutonomyLevel;
   /** On only where the provider supports plan mode. */
   planMode: boolean;
+  /** Spec first; off at Read-only, where the agent can't build what it specs. */
+  specFirst: boolean;
   /** Off at Read-only, where the agent can't fix anything. */
   untilChecksPass: boolean;
   /**
@@ -156,6 +163,7 @@ export function resolveDraftChoice(choice: DraftChoice, defaults: DraftDefaults)
       : null,
     autonomy,
     planMode: choice.planMode && (provider?.capabilities.planMode ?? false),
+    specFirst: (choice.specFirst ?? false) && autonomy !== "read_only",
     untilChecksPass: (choice.untilChecksPass ?? loopByDefault) && autonomy !== "read_only",
     untilChecksPassByDefault: loopByDefault,
     checkRounds: choice.checkRounds ?? DEFAULT_CHECK_ROUNDS,
@@ -192,6 +200,7 @@ export function buildStartRequest(
     ...(choice ? { context: choice } : {}),
     autonomy: resolved.autonomy,
     ...(resolved.planMode ? { planMode: true } : {}),
+    ...(resolved.specFirst ? { specFirst: true } : {}),
     // The server freezes the project's checks; without any it ignores these.
     // Off where the server would turn it on by itself (an Assisted project): said outright, so
     // switching it off in the draft holds.

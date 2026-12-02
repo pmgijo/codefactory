@@ -3,7 +3,7 @@ import { supportsReadOnly } from "@/components/thread/autonomy";
 import { type DraftChoice, pickModel, type ResolvedDraft } from "@/lib/new-session";
 import { ChecksToggle } from "./checks-toggle";
 import { ModelPicker } from "./model-picker/model-picker";
-import { AutonomyPicker, PlanToggle } from "./pickers";
+import { AutonomyPicker, PlanToggle, SpecFirstToggle } from "./pickers";
 import { WorkspacePicker } from "./workspace-picker";
 
 /**
@@ -72,6 +72,12 @@ export function DraftOptions({
         }
         onChange={(planMode) => onChange({ ...choice, planMode })}
       />
+      {resolved.autonomy !== "read_only" && (
+        <SpecFirstToggle
+          value={resolved.specFirst}
+          onChange={(specFirst) => onChange({ ...choice, specFirst })}
+        />
+      )}
       {checks.length > 0 && resolved.autonomy !== "read_only" && (
         <ChecksToggle
           checks={checks}

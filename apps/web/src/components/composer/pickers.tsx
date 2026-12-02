@@ -1,5 +1,5 @@
 import type { AutonomyLevel } from "@codefactory/contracts";
-import { Check, ClipboardList } from "lucide-react";
+import { Check, ClipboardList, FileCheck2 } from "lucide-react";
 import { useId } from "react";
 import { useTapTooltip } from "@/components/common/tap-tooltip";
 import { AUTONOMY, AUTONOMY_LEVELS } from "@/components/thread/autonomy";
@@ -176,5 +176,40 @@ export function AutonomyPicker({
         })}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * Spec first (§16.4): the agent writes a spec and acceptance criteria before it changes any
+ * code, and builds once you approve them in the session (editing them if you like).
+ */
+export function SpecFirstToggle({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(TRIGGER_CLASS, value && "bg-primary/10 text-primary hover:text-primary")}
+          aria-label="Spec first"
+          aria-pressed={value}
+          onClick={() => onChange(!value)}
+        >
+          <FileCheck2 className="size-3.5" />
+          Spec
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">
+        {value
+          ? "Spec first is on: the agent writes a spec and acceptance criteria, and builds once you approve them. You can edit them before approving."
+          : "Spec first: the agent writes a spec and acceptance criteria for you to review and edit before it changes any code."}
+      </TooltipContent>
+    </Tooltip>
   );
 }

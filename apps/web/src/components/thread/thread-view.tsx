@@ -23,6 +23,7 @@ import { FirstMessage } from "./first-message";
 import { McpNotice } from "./mcp-notice";
 import { QueuedMessages } from "./queued-messages";
 import { SessionRailStrip } from "./session-rail-strip";
+import { SpecCard } from "./spec-card";
 import { ThreadHeader } from "./thread-header";
 import { Transcript } from "./transcript";
 
@@ -168,6 +169,7 @@ export function ThreadView({
           {followups && !running && !archived && (
             <FollowupChips sessionId={sessionId} suggestions={followups} />
           )}
+          <SpecCard session={session} />
           <QueuedMessages session={session} running={running} />
           <SessionComposer session={session} running={running} checking={checking} />
         </>

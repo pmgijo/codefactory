@@ -27,6 +27,7 @@ import { orchestratorTools } from "./orchestrator";
 import { pmTools } from "./pm";
 import { reportProgress } from "./report-progress";
 import { shareToChat } from "./share-to-chat";
+import { submitSpecTool } from "./submit-spec";
 import { suggestFollowups } from "./suggest-followups";
 import { wakeupTools } from "./wakeups";
 
@@ -34,6 +35,7 @@ import { wakeupTools } from "./wakeups";
 export const allTools: AnyServerTool[] = [
   reportProgress,
   askUser,
+  submitSpecTool,
   shareToChat,
   suggestFollowups,
   finish,

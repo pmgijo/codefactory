@@ -27,6 +27,7 @@ import type {
   UserInput,
   WorkspaceRequest,
 } from "@codefactory/contracts";
+import { WAITING_SPEC } from "@codefactory/contracts";
 import type { SandboxService } from "../../execution/sandboxes";
 import type { McpTokenStore } from "../../mcp/tokens";
 import type { SettingsStore } from "../../settings-store";
@@ -931,6 +932,11 @@ export class SessionService {
         untilPass: req.untilChecksPass ?? loopByDefault(req, project, autonomy),
         maxRounds: req.checkRounds,
       }),
+      // Spec first: a person's agent session in a project writes its spec before it builds.
+      spec:
+        req.specFirst && req.role === "agent" && project && req.startedBy.kind === "user"
+          ? WAITING_SPEC
+          : null,
       status: work.queued ? "queued" : "starting",
       cwd: project?.path ?? ".",
       worktreePath: null,
