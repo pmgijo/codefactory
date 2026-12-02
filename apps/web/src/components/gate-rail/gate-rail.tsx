@@ -22,7 +22,7 @@ import type { RailWorker } from "./workers";
  * The line between a step and the next: dashed, and filled solid once the work has reached the
  * next step. The fill grows along the line when that happens.
  */
-function Connector({ reached, vertical }: { reached: boolean; vertical: boolean }) {
+export function Connector({ reached, vertical }: { reached: boolean; vertical: boolean }) {
   return (
     <span
       aria-hidden

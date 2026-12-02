@@ -88,6 +88,23 @@ describe("a session's rail", () => {
     expect(rail.querySelector('[aria-current="step"]')?.textContent).toContain("Review: Working");
   });
 
+  it("in a side panel, draws one row of steps and shows what a step holds when asked", async () => {
+    const wait = standing("waiting", "Its commits have to be pushed before the gates run");
+    renderWithClient(<SessionGateRail session={session()} layout="steps" />, clientWith(wait), {
+      withRouter: true,
+    });
+    await waitFor(() => expect(steps()[1]).toBe("gates:checking"));
+    expect(screen.getByTestId("gate-rail").dataset.layout).toBe("steps");
+    // The row carries only the names; the note waits in the step's card.
+    expect(screen.queryByTestId("gate-rail-detail")).toBeNull();
+    const gates = screen.getAllByTestId("gate-rail-step-name")[1] as HTMLElement;
+    fireEvent.click(gates);
+    const card = await screen.findByTestId("gate-rail-step-card");
+    expect(within(card).getByTestId("gate-rail-detail").textContent).toBe(
+      "Its commits have to be pushed before the gates run",
+    );
+  });
+
   it("says what the gates wait for, in their own words", async () => {
     const wait = standing("waiting", "Its commits have to be pushed before the gates run");
     renderWithClient(<SessionGateRail session={session()} />, clientWith(wait), {
