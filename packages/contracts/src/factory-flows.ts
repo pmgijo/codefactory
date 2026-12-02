@@ -334,8 +334,10 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       if (state === "passed" && input.gatesDiffRulesOnly) detail = DIFF_RULES_ONLY;
       // Gates that are off say so wherever the work is, so nothing reads as checked.
       if (state === "off") detail = "Switched off: nothing checked this work";
-      // Whoever knows what the gates wait on or why they failed says it in their own words.
-      if (input.gatesDetail && (state === "off" || state === "checking" || state === "failed")) {
+      // Whoever knows what the gates wait on, why they failed or why there are none says it in
+      // their own words.
+      const explained = ["off", "skipped", "checking", "failed"].includes(state);
+      if (input.gatesDetail && explained) {
         detail = input.gatesDetail;
       }
     }
