@@ -64,6 +64,7 @@ import { httpGithubApi, httpOrchestrationApi, httpSessionConflictApi } from "./h
 import { httpJiraApi } from "./jira-api";
 import { httpQueueApi } from "./queue-api";
 import { RealtimeSocket } from "./realtime-socket";
+import { httpSonarApi } from "./sonar-api";
 import { openTerminalSocket } from "./terminal-channel";
 import type { MentionCandidate } from "./types";
 import { httpUpdatesApi } from "./updates-api";
@@ -208,6 +209,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     context: httpContextApi(http),
     groundTruth: httpGroundTruthApi(http),
     jira: httpJiraApi(http),
+    sonar: httpSonarApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
     secrets: httpSecretsApi(http),

@@ -89,6 +89,7 @@ export * from "./session-review";
 export * from "./session-spec";
 export * from "./settings";
 export * from "./slash-commands";
+export * from "./sonar";
 export * from "./token-saver";
 export * from "./tool-output";
 export * from "./tools";
