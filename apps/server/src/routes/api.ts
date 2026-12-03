@@ -35,6 +35,7 @@ import { remoteImageRoutes } from "./remote-image";
 import { searchRoutes } from "./search";
 import { sessionFileRoutes } from "./session-files";
 import { sessionRoutes } from "./sessions";
+import { projectSonarRoutes, sonarRoutes } from "./sonar";
 import { artifactRoutes, fileRoutes, providerRoutes, secretRoutes, setupRoutes } from "./system";
 import { updateRoutes } from "./updates";
 import { usageRoutes } from "./usage";
@@ -90,6 +91,8 @@ export function createApi(ctx: ApiContext) {
       .route("/github", githubRoutes(s))
       .route("/jira", jiraRoutes(s))
       .route("/projects", projectJiraRoutes(s))
+      .route("/sonar", sonarRoutes(s))
+      .route("/projects", projectSonarRoutes(s))
       .route("/sessions", sessionGithubRoutes(s))
       .route("/sessions", sessionRoutes(s, ctx.token))
       .route("/sessions", workbenchRoutes(s))

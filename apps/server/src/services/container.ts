@@ -82,6 +82,7 @@ import { WorktreeCleanup, type WorktreeCleanupDeps } from "./sessions/worktree-c
 import { ClaudeSdkService } from "./setup/claude-sdk";
 import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
+import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { DesktopUpdateService } from "./updates/desktop";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
@@ -142,6 +143,8 @@ export interface ServicesOptions {
   jira?: Partial<Pick<JiraServiceDeps, "url" | "mcp" | "auth" | "intervalMs">> & {
     serverUrl?: () => string;
   };
+  /** Sonar's transport and the git listing its key detection uses (tests point them at fakes). */
+  sonar?: Pick<SonarServiceDeps, "fetch" | "exec">;
   /** Automation clock, scheduler timings and file rescans (tests). */
   automations?: Pick<
     AutomationServiceDeps,
@@ -244,6 +247,8 @@ export interface AppServices {
   prGates: PrGatesService;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
   jira: JiraService;
+  /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
+  sonar: SonarService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
@@ -493,6 +498,20 @@ export function createServices(opts: ServicesOptions): AppServices {
     ...opts.worktreeCleanup,
     log: opts.log,
   });
+  // Sonar (`docs/sonar.md`): read-only details of a failed Sonar check, for the PR panel and agents.
+  const sonar = new SonarService({
+    settings: () => opts.settings.get().sonar,
+    secrets: opts.secrets,
+    projects,
+    pr: async (projectId, number) => {
+      try {
+        return await github.getPrStatus(projectId, number, { cached: true });
+      } catch {
+        return null;
+      }
+    },
+    ...opts.sonar,
+  });
   // Jira (`docs/jira-issue-source.md`): before the factory, which takes in the person's tasks.
   const jira = new JiraService({
     db: opts.db,
@@ -515,6 +534,10 @@ export function createServices(opts: ServicesOptions): AppServices {
       tasks: (projectId) => jira.tasks(projectId),
       me: () => jira.me(),
       healthy: (projectId) => jira.healthy(projectId),
+    },
+    sonarDetails: async (projectId, number) => {
+      const pr = await sonar.prOf(projectId, number);
+      return pr ? sonar.feedbackText(pr) : null;
     },
     store: opts.store,
     projects,
@@ -703,9 +726,11 @@ export function createServices(opts: ServicesOptions): AppServices {
       settings: () => opts.settings.get(),
       send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
       trustedAuthors,
+      sonarDetails: (pr) => sonar.feedbackText(pr),
       log: opts.log,
     }),
     jira,
+    sonar,
     prGates: new PrGatesService({
       store: opts.store,
       records: new PrGateStore(opts.db, opts.store),

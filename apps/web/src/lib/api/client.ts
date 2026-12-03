@@ -83,6 +83,7 @@ import type {
 import type { GroundTruthApi } from "./ground-truth-api";
 import type { JiraApi } from "./jira-api";
 import type { QueueApi } from "./queue-api";
+import type { SonarApi } from "./sonar-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
 
@@ -277,6 +278,8 @@ export interface CodeFactoryClient {
   readonly groundTruth: GroundTruthApi;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
   readonly jira: JiraApi;
+  /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
+  readonly sonar: SonarApi;
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;
