@@ -7,7 +7,7 @@ import type {
   Snapshot,
 } from "@codefactory/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Toaster, toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveEffects } from "@/components/shell/live-effects";
@@ -119,8 +119,10 @@ async function toastCount(): Promise<number> {
   return document.querySelectorAll("[data-sonner-toast]").length;
 }
 
-afterEach(() => {
+afterEach(async () => {
   act(() => toast.dismiss());
+  // A dismissed toast unmounts on a timer; wait for it, so none fires after jsdom is torn down.
+  await waitFor(() => expect(document.querySelectorAll("[data-sonner-toast]")).toHaveLength(0));
   navigate.mockReset();
   live.platform = null;
 });
