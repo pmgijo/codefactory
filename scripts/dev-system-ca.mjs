@@ -23,6 +23,7 @@ const child = spawn(
     env: {
       ...process.env,
       NODE_OPTIONS: [process.env.NODE_OPTIONS, "--use-system-ca"].filter(Boolean).join(" "),
+      NODE_USE_ENV_PROXY: "1",
     },
   },
 );
