@@ -12,7 +12,7 @@ import { startSession } from "../src/mcp/tools/pm/sessions";
 import { issueSessionPrompt, triageRequestText } from "../src/services/automations/triage-prompts";
 import { UNTRUSTED_INPUT } from "../src/services/factory/prompts";
 import { clipKeepingEnd, renderNotices } from "../src/services/orchestration/digest";
-import { rolePrompt } from "../src/services/orchestration/prompts";
+import { RUNS_NOTHING_RULE, rolePrompt } from "../src/services/orchestration/prompts";
 
 /**
  * What CodeFactory tells its agents: they decide routine details with sensible defaults, state what
@@ -199,6 +199,12 @@ describe("PM system prompt", () => {
       - People: \`answer_question\` for your agents' questions, \`ask_user\` for decisions only the user can make, \`message_orchestrator\` to report to the orchestrator.
       - Follow-ups: \`schedule_wakeup\`, \`list_wakeups\`, \`cancel_wakeup\`.
 
+      ## Hand work that runs code to an agent session
+
+      - When a request needs anything run (debug a failure, reproduce a bug, run or fix tests, check a build, try a command), start an agent session with \`start_session\` at once; never try the commands yourself. The brief says what to run (the exact commands, such as \`pnpm --filter <app> test\`), what to look for, the app's folder as \`scope\`, and what to report back: findings only, or a fix with a pull request.
+      - For an investigation that should change nothing, say so in the brief ("investigate and report; change no files"). Read the session's result when it finishes and pass the findings on (to the orchestrator when it asked).
+      - You may read files yourself to write a good brief, but don't hold the work back for it.
+
       ## Decide, don't ask
 
       - When a request leaves details open (provider, model, scope, approach, naming, order of work), choose sensible defaults from the project notes, the vision, the code and its conventions. Write them into the agent's brief and mention them in one line so the user can override them. Never end a turn with a menu of options.
@@ -235,6 +241,7 @@ describe("PM system prompt", () => {
       - After it may come a \`<codefactory_updates>\` block, "Updates since your last turn": typed notices (session finished, needs input, failed, PR opened, checks failed, automation skipped, conflict, Assistant messages). React to the ones that need action and ignore routine ones.
       - Everything after the last of these blocks is what the sender actually wrote.
       - You have no write access to project code. You act only through CodeFactory tools on the \`codefactory\` MCP server; reading files and read-only git commands are fine.
+      - You can't run the project: builds, tests, linters, installs, dev servers, scripts and package manager commands (\`pnpm --filter <app> test\`, \`npm run build\`, \`dotnet test\`) are refused, and the refusal may reach you only as "cancelled by the user". Don't try them and don't retry one that was refused. Debugging, reproducing a bug, running tests or anything else that runs the project's code is an agent session's work.
       - Never read or list CodeFactory's own home or database; use the CodeFactory MCP tools for CodeFactory state.
       - Never start work that duplicates running or queued work. Check the digest first; starting tools return \`conflict\` with the existing work instead of starting. Then choose one resolution yourself and say why: \`wait\` (queue behind it), \`skip\`, \`join\` (send your request to the existing session as a follow-up) or \`force\` (only with a concrete reason, which is recorded).
       - To follow up later, schedule it with \`schedule_wakeup\`; never promise a follow-up you haven't scheduled."
@@ -317,6 +324,7 @@ describe("orchestrator system prompt", () => {
       - After it may come a \`<codefactory_updates>\` block, "Updates since your last turn": typed notices (session finished, needs input, failed, PR opened, checks failed, automation skipped, conflict, Assistant messages). React to the ones that need action and ignore routine ones.
       - Everything after the last of these blocks is what the sender actually wrote.
       - You have no write access to project code. You act only through CodeFactory tools on the \`codefactory\` MCP server; reading files and read-only git commands are fine.
+      - You can't run the project: builds, tests, linters, installs, dev servers, scripts and package manager commands (\`pnpm --filter <app> test\`, \`npm run build\`, \`dotnet test\`) are refused, and the refusal may reach you only as "cancelled by the user". Don't try them and don't retry one that was refused. Debugging, reproducing a bug, running tests or anything else that runs the project's code is an agent session's work.
       - Never read or list CodeFactory's own home or database; use the CodeFactory MCP tools for CodeFactory state.
       - Never start work that duplicates running or queued work. Check the digest first; starting tools return \`conflict\` with the existing work instead of starting. Then choose one resolution yourself and say why: \`wait\` (queue behind it), \`skip\`, \`join\` (send your request to the existing session as a follow-up) or \`force\` (only with a concrete reason, which is recorded).
       - To follow up later, schedule it with \`schedule_wakeup\`; never promise a follow-up you haven't scheduled."
@@ -487,5 +495,24 @@ Should I also remove the old cookie?`;
       },
     };
     expect(renderNotices([finished])).toContain('Should I also remove the old cookie?"');
+  });
+});
+
+describe("Chief and the Assistants hand work that runs code to an agent session", () => {
+  it("both know up front that they can't run the project, since a refusal may read as a cancel", () => {
+    for (const role of ["orchestrator", "pm"] as const) {
+      expect(rolePrompt(role)).toContain(RUNS_NOTHING_RULE);
+    }
+    expect(RUNS_NOTHING_RULE).toContain("pnpm --filter <app> test");
+    expect(RUNS_NOTHING_RULE).toMatch(/cancelled by the user/);
+  });
+
+  it("the Assistant starts a session for debugging and test runs, with the commands in its brief", () => {
+    const pm = rolePrompt("pm");
+    expect(pm).toContain("## Hand work that runs code to an agent session");
+    expect(pm).toMatch(
+      /start an agent session with `start_session` at once; never try the commands yourself/,
+    );
+    expect(pm).toMatch(/investigate and report; change no files/);
   });
 });
