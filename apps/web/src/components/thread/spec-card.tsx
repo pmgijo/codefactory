@@ -16,13 +16,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
+import { setSpecHidden, useSpecHidden } from "@/lib/spec-hidden";
 import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
 
 /**
  * Spec first (§16.4): the agent's spec and acceptance criteria above the composer, for the person
  * to read, edit and approve (or ask for changes) before the agent builds. Once approved it folds
- * to one line that opens to the spec the work is built and reviewed against.
+ * to one line that opens to the spec the work is built and reviewed against. Above the composer
+ * the approved line can be hidden (`spec-hidden.ts`); the session's menu shows it again, and a
+ * revised spec shows by itself.
  */
 export function SpecCard({
   session,
@@ -36,7 +39,9 @@ export function SpecCard({
   fitted?: boolean;
 }) {
   const spec = session.spec;
+  const hidden = useSpecHidden(session);
   if (!spec) return null;
+  if (fitted && hidden) return null;
   const pending = spec.state === "waiting" || spec.state === "changes_requested";
   // The work is over (merged, closed, finished or archived) before a spec was handed in: there is
   // nothing left to approve, so the card goes rather than wait forever.
@@ -52,7 +57,12 @@ export function SpecCard({
           fitted={fitted}
         />
       ) : (
-        <SpecStatus spec={spec} sessionId={session.id} writing={WRITING.has(session.status)} />
+        <SpecStatus
+          spec={spec}
+          sessionId={session.id}
+          writing={WRITING.has(session.status)}
+          onHide={fitted ? () => setSpecHidden(session, true) : undefined}
+        />
       )}
     </div>
   );
@@ -129,11 +139,14 @@ function SpecStatus({
   spec,
   sessionId,
   writing,
+  onHide,
 }: {
   spec: SessionSpec;
   sessionId: string;
   /** The agent is in a turn (or about to be), so a spec may still come. */
   writing: boolean;
+  /** Hide the approved spec's line (above the composer only). */
+  onHide?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const approved = spec.state === "approved";
@@ -153,6 +166,17 @@ function SpecStatus({
           <Button variant="ghost" size="xs" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
             {open ? "Hide" : "View"}
             <ChevronDown className={cn("transition-transform", open && "rotate-180")} />
+          </Button>
+        )}
+        {approved && onHide && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Hide the spec"
+            title="Hide the spec. The session's menu (…) shows it again."
+            onClick={onHide}
+          >
+            <X />
           </Button>
         )}
       </Header>
