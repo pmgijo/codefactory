@@ -17,6 +17,7 @@ import type {
   SessionChecks,
   SessionResult,
   SessionSpec,
+  SonarLink,
   StartedBy,
   TurnKind,
   Usage,
@@ -92,6 +93,8 @@ export const projects = sqliteTable(
     tiers: json<ProjectTiers>("tiers"),
     /** The Jira space the project takes its tasks from (`Project.jira`); null: none. */
     jira: json<JiraLink>("jira"),
+    /** The project's Sonar projects (`Project.sonar`); null: none. */
+    sonar: json<SonarLink>("sonar"),
     pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
     /** Manual list position (§13); the migration backfills it from the alphabetical order. */
     sortOrder: integer("sort_order").notNull().default(0),

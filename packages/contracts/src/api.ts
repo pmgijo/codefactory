@@ -24,6 +24,7 @@ import { ProjectTiersPatch } from "./model-tiers";
 import { BrokenExecutable, ProjectModels, ProviderInfo, RuntimeResponse } from "./provider";
 import { SessionClarify } from "./session-clarify";
 import { SessionReviewHold } from "./session-review";
+import { SonarLink } from "./sonar";
 import { ConflictDecision, StartedBy, StartWorkResult, WorkKey } from "./work";
 import { SetupStep } from "./workbench";
 import { WorktreeFilePatterns } from "./worktree-files";
@@ -130,6 +131,8 @@ export const UpdateProjectRequest = z.object({
   tiers: ProjectTiersPatch.nullable().optional(),
   /** Link the project to a Jira space (`Project.jira`), change the link, or null to unlink it. */
   jira: JiraLink.nullable().optional(),
+  /** Link the project's Sonar projects (`Project.sonar`), change them, or null to unlink. */
+  sonar: SonarLink.nullable().optional(),
   /**
    * Where new agent sessions run (`Project.execution`). `docker` is refused for a project that
    * isn't on GitHub and while Docker isn't available, with the reason.
@@ -859,6 +862,8 @@ export const SecretKey = z.enum([
   "gateway.apiKey",
   /** Fallback GitHub token when `gh auth token` is unavailable (§9). */
   "github.token",
+  /** The SonarQube or SonarCloud token (`settings.sonar`, `docs/sonar.md`). Never sent to agents. */
+  "sonar.token",
 ]);
 export type SecretKey = z.infer<typeof SecretKey>;
 

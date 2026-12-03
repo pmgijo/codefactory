@@ -11,6 +11,7 @@ import { ProjectSettings } from "@/components/project/project-settings";
 import { ProjectTiersSettings } from "@/components/project/project-tiers";
 import { RemoveProject } from "@/components/project/remove-project";
 import { SessionsTab } from "@/components/project/sessions-tab";
+import { ProjectSonarSettings } from "@/components/sonar/project-sonar";
 import { ProjectSpendCard } from "@/components/usage/project-spend-card";
 import { WorkPage } from "@/components/work/work-page";
 import { useSnapshot } from "@/lib/queries";
@@ -78,6 +79,7 @@ export function ProjectPage({
               <ProjectTiersSettings project={project} />
               <ProjectExecution project={project} />
               <ProjectJiraSettings project={project} />
+              <ProjectSonarSettings project={project} />
               <RemoveProject project={project} />
             </div>
           ) : open === "sessions" ? (
