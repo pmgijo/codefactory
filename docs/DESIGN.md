@@ -728,7 +728,7 @@ The UI calls these **Permissions** and shows them as a ladder, **Read-only → S
   - **Cursor:** the session runs in Cursor's read-only `ask` mode, and CodeFactory's policy refuses every edit and every command outside the same allowlist, as for OpenCode.
   - **Gemini CLI:** the session stays in its `default` mode (which asks before every edit and command), and CodeFactory's policy refuses every edit and every command outside the same allowlist, as for OpenCode. CodeFactory's own MCP tools still run, recognised by the server Gemini CLI names for them.
   - CodeFactory's `create_pull_request` is hidden from and refused for read-only sessions.
-  - The orchestrator and PMs are read-only by role (`SessionOptions.readOnly`) at every level, without checks.
+  - The orchestrator and PMs are read-only by role (`SessionOptions.readOnly`) at every level, without checks. Their prompts say so before they try (`RUNS_NOTHING_RULE`): a refused command reaches an ACP agent only as a rejected permission, which some agents report as "cancelled by the user" with no reason, so a PM is told to hand anything that runs the project (debugging, tests, builds) to an agent session with `start_session`, the commands in its brief.
 - **Supervised:** every edit and command asks.
   - **Claude:** the `default` permission mode, with every edit and command routed to an approval.
   - **Codex:** `untrusted` approvals with the workspace-write sandbox.
