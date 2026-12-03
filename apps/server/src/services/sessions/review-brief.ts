@@ -18,7 +18,7 @@ const CLAIMS_MAX = 3_000;
  * refuses command substitution, redirection and variable expansion.
  */
 const READ_ONLY_SHELL =
-  "Run plain commands, one at a time: this read-only session refuses command substitution (`$(…)`), redirection to files and variable expansion, and anything that edits, installs or commits.";
+  "Run plain commands, one at a time: this read-only session refuses command substitution (`$(…)`), redirection to files and variable expansion, and anything that edits, installs or commits. If a command is denied, continue with simpler read-only searches and file reads; don't treat a policy denial as a user cancellation. If you can't complete the review, say what was blocked rather than giving an unsupported verdict.";
 
 /** What a review's brief is written from: the session under review and its transcript. */
 export interface ReviewSource {

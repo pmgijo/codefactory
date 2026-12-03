@@ -4,7 +4,7 @@ import type { SecretKey } from "@codefactory/contracts";
  * What the keychain holds: the secrets a person can set (`SecretKey`), and those CodeFactory
  * keeps itself, which no API sets or lists (the Atlassian sign-in, `jira.oauth`).
  */
-export type StoredSecretKey = SecretKey | "jira.oauth";
+export type StoredSecretKey = SecretKey | "jira.oauth" | `jira.oauth.chunk.${string}.${number}`;
 
 /**
  * Secrets in the OS keychain (§6), e.g. an optional ElevenLabs key. Values never go to files,

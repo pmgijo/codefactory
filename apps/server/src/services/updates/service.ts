@@ -66,6 +66,8 @@ export interface UpdateServiceDeps {
   mode: () => UpdateMode;
   /** `CODEFACTORY_UPDATE_CHECK=0`: never ask the registry (tests, air-gapped machines). */
   checksDisabled?: boolean;
+  /** Disable all self-update operations for an internally distributed build. */
+  selfUpdateDisabled?: boolean;
   host?: SelfUpdateHost;
   registry: string;
   fetch?: typeof fetch;
@@ -121,7 +123,7 @@ export class UpdateService {
   }
 
   private get enabled(): boolean {
-    return this.deps.mode() !== "off" && !this.deps.checksDisabled;
+    return this.deps.mode() !== "off" && !this.deps.checksDisabled && !this.deps.selfUpdateDisabled;
   }
 
   /** Check now, then every 6 hours; `auto` mode installs what it finds for the next launch. */
@@ -156,7 +158,7 @@ export class UpdateService {
   snapshot(): UpdateStatus {
     const enabled = this.enabled;
     const current = this.current;
-    const pointer = readPointer(this.deps.home);
+    const pointer = this.deps.selfUpdateDisabled ? null : readPointer(this.deps.home);
     let state = this.state;
     let target = this.target;
     // Installed by `codefactory update`, auto mode or an earlier session: ready for a restart.
@@ -197,6 +199,12 @@ export class UpdateService {
    * Returns at once with the `installing` status; progress follows through `onChange`.
    */
   install(opts: { version?: string; restart?: boolean } = {}): UpdateStatus {
+    if (this.deps.selfUpdateDisabled) {
+      throw conflict(
+        "Self-update is disabled for this internal build. Update using your internal npm registry.",
+        "self_update_disabled",
+      );
+    }
     if (this.host.source !== "packaged") {
       throw conflict(
         "You're running CodeFactory from source: pull and rebuild to update.",
@@ -226,6 +234,12 @@ export class UpdateService {
 
   /** Point the launcher back at the previous version and restart into it. */
   rollback(): UpdateStatus {
+    if (this.deps.selfUpdateDisabled) {
+      throw conflict(
+        "Self-update is disabled for this internal build. Update using your internal npm registry.",
+        "self_update_disabled",
+      );
+    }
     if (this.host.source === "source" || !readPointer(this.deps.home)) {
       throw conflict("There is no previous version to roll back to", "nothing_to_roll_back");
     }

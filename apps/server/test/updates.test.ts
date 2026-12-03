@@ -117,6 +117,34 @@ describe("update check (§16)", () => {
 });
 
 describe("one-click self-update (§16)", () => {
+  it("disables all internal-build update paths even when an older update is pinned", async () => {
+    const home = tempHome();
+    const requests = registry("9.0.0");
+    fakeInstall(home, "9.0.0");
+    writePointer(home, "9.0.0", "1.0.0");
+    const s = new UpdateService({
+      home,
+      mode: () => "auto",
+      registry: REGISTRY,
+      fetch: requests.fetch,
+      current: "1.0.0",
+      host: packagedHost(),
+      selfUpdateDisabled: true,
+    });
+    expect(await s.status({ refresh: true })).toMatchObject({
+      enabled: false,
+      updateAvailable: false,
+      state: "idle",
+      canRollback: false,
+      target: null,
+    });
+    expect(() => s.install({ version: "9.0.0" })).toThrow("Self-update is disabled");
+    expect(() => s.rollback()).toThrow("Self-update is disabled");
+    expect(() => s.restartNow()).toThrow("No installed update");
+    expect(requests.calls).toEqual([]);
+    expect(readPointer(home)?.version).toBe("9.0.0");
+  });
+
   it("installs, points current.json at the new version and hands over", async () => {
     const home = tempHome();
     const restarts: Array<string | null> = [];

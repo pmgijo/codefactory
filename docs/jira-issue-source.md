@@ -108,7 +108,7 @@ Phase 1 is the one that changes contracts; 2 and 3 build on it without touching 
 
 | Question | Decision |
 |---|---|
-| Credential | **Atlassian's remote MCP server with OAuth** (option C in §4), not a token typed in Settings. The server is an MCP client of `https://mcp.atlassian.com/v2/mcp`, signed in once in the browser; the MCP SDK runs discovery, client registration, PKCE and refresh, and the registered client and tokens are kept in the OS keychain (`jira.oauth`), never in a file, a log or an API answer. |
+| Credential | **Atlassian's remote MCP server with OAuth** (option C in §4), not a token typed in Settings. The server is an MCP client of `https://mcp.atlassian.com/v2/mcp`, signed in once in the browser; the MCP SDK runs discovery, client registration, PKCE and refresh, and the registered client and tokens are kept in the OS keychain (`jira.oauth` and its chunks), never in a file, a log or an API answer. |
 | Jira kind | **Jira Cloud** first (the MCP server is Cloud only). |
 | Code host | **GitHub**: pull requests, CI and merges stay as they are. |
 | Factory intake | Tasks labelled **`codefactory`**, from trusted reporters. |
