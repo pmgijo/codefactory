@@ -10,6 +10,7 @@ import {
   Keyboard,
   type LucideIcon,
   Mic,
+  Radar,
   Settings2,
   ShieldCheck,
   SlidersHorizontal,
@@ -30,6 +31,7 @@ import { SettingsSection } from "@/components/settings/settings-ui";
 import { UpdateCheck } from "@/components/settings/update-check";
 import { Logo } from "@/components/shell/logo";
 import { ShortcutList } from "@/components/shell/shortcuts";
+import { SonarConnectionSettings } from "@/components/sonar/sonar-connection";
 import { isMockMode } from "@/lib/api";
 import { platform } from "@/lib/platform";
 import { useSnapshot } from "@/lib/queries";
@@ -74,6 +76,7 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
   { id: "providers", label: "Providers", icon: Bot, render: () => <ProviderSettings /> },
   { id: "autonomy", label: "Autonomy", icon: ShieldCheck, render: () => <AutonomySettings /> },
   { id: "github", label: "GitHub", icon: GitPullRequest, render: () => <GithubSettings /> },
+  { id: "sonar", label: "SonarQube", icon: Radar, render: () => <SonarConnectionSettings /> },
   { id: "voice", label: "Voice", icon: Mic, render: () => <VoiceSettings /> },
   { id: "utility", label: "Utility model", icon: Cpu, render: () => <UtilitySettings /> },
   {

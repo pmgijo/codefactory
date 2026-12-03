@@ -165,6 +165,8 @@ export const mockPrs: GithubPrDetails[] = [
       ["ci / e2e", "timed_out"],
       ["ci / lighthouse", "cancelled"],
       ["security / audit", "neutral"],
+      // A failed Sonar check: a project linked to Sonar shows what Sonar found under it.
+      ["SonarQube Code Analysis", "failure"],
     ]),
     linkedIssues: [131],
     files: [mockPrFile("infra/cdn.ts", "modified")],

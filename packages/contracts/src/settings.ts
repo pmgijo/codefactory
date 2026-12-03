@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AutonomyLevel, ProviderId, QuietHours, ReasoningEffort } from "./common";
 import { GatewaySettings } from "./gateway";
+import { SonarSettings } from "./sonar";
 import { TokenSaverSettings } from "./token-saver";
 import { UpdateMode } from "./updates";
 import { DictationEngine } from "./voice-api";
@@ -291,6 +292,8 @@ export const Settings = z.object({
   tokenSaver: TokenSaverSettings.prefault({}),
   /** An optional company model gateway for agents (§7.6); off by default. */
   gateway: GatewaySettings.prefault({}),
+  /** The SonarQube server CI details are read from (`docs/sonar.md`); off until an address is set. */
+  sonar: SonarSettings.prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

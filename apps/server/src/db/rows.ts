@@ -59,6 +59,7 @@ export function projectToRow(p: Project): ProjectRow {
     sessionReview: p.sessionReview ?? null,
     tiers: p.tiers ?? null,
     jira: p.jira ?? null,
+    sonar: p.sonar ?? null,
     pinned: p.pinned,
     sortOrder: p.sortOrder,
     github: p.kind === "github" ? p.github : null,
@@ -78,6 +79,7 @@ export function rowToProject(r: ProjectRow): Project {
     sessionReview,
     tiers,
     jira,
+    sonar,
     worktreeFiles,
     ...rest
   } = r;
@@ -87,6 +89,7 @@ export function rowToProject(r: ProjectRow): Project {
     ...(sessionReview === null ? {} : { sessionReview }),
     ...(tiers === null ? {} : { tiers }),
     ...(jira === null ? {} : { jira }),
+    ...(sonar === null ? {} : { sonar }),
     ...(worktreeFiles === null ? {} : { worktreeFiles }),
     factoryLimits: factoryLimits ?? undefined,
     ...(r.kind === "github" ? { github } : {}),

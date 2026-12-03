@@ -81,6 +81,8 @@ export function receivesPrFeedback(session: Session): boolean {
 export function prFeedbackFor(
   event: RawEventEnvelope,
   trustedAuthors: readonly string[] = [],
+  /** What Sonar says about a failed Sonar check (`docs/sonar.md`), when it was read. */
+  sonar: string | null = null,
 ): PrFeedback[] {
   if (!PR_EVENTS.has(event.type)) return [];
   const { pr, review, viewer } = event.payload as {
@@ -103,6 +105,15 @@ export function prFeedbackFor(
       text: [
         `CI failed on your pull request #${pr.number} (commit ${short}). Failing checks:`,
         list,
+        ...(sonar
+          ? [
+              "",
+              "Sonar's quality gate, issues and hotspots for this pull request (file:line rule: message):",
+              sonar,
+              "",
+              "Fix these issues in the code (for coverage, add tests). A security hotspot that is safe as written still needs a person to review it on the Sonar server: say so rather than changing code for it.",
+            ]
+          : []),
         "Read the failure logs (for GitHub Actions: `gh run view <run-id> --log-failed`), fix the cause, and push.",
       ].join("\n"),
     });
@@ -138,6 +149,11 @@ export interface PrFeedbackDeps {
   send: (sessionId: string, input: UserInput) => Promise<unknown>;
   /** The project's trusted authors, whose reviews count without write access. Default: none. */
   trustedAuthors?: TrustedAuthors;
+  /**
+   * Sonar's details when a failed check is the project's Sonar check (`docs/sonar.md`), as text
+   * for the agent; null when there are none. Default: none.
+   */
+  sonarDetails?: (pr: GithubPr) => Promise<string | null>;
   log?: (message: string) => void;
 }
 
@@ -176,10 +192,20 @@ export class PrFeedbackService {
     for (const event of events) {
       if (!PR_EVENTS.has(event.type)) continue;
       const { pr } = event.payload as { pr: GithubPr };
-      const feedback = prFeedbackFor(event, this.deps.trustedAuthors?.(pr.projectId));
-      if (feedback.length === 0) continue;
+      const trusted = this.deps.trustedAuthors?.(pr.projectId);
+      if (prFeedbackFor(event, trusted).length === 0) continue;
       const found = pr.sessionId ? this.deps.repo.find(pr.sessionId) : undefined;
       if (!found || !receivesPrFeedback(found.session)) continue;
+      // Read from Sonar only for a failure the session will hear about, and not once more for a
+      // head commit it already heard about.
+      const sent = found.startMeta?.prFeedback?.[String(pr.number)]?.keys ?? [];
+      const sonar =
+        event.type === "pr.checks_failed" &&
+        this.deps.sonarDetails &&
+        !sent.includes(`checks_failed:${pr.headSha ?? "unknown"}`)
+          ? await this.deps.sonarDetails(pr).catch(() => null)
+          : null;
+      const feedback = prFeedbackFor(event, trusted, sonar);
       for (const item of feedback) await this.deliver(found.session, pr, item);
     }
   }

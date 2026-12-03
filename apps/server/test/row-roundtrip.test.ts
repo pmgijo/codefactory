@@ -63,6 +63,11 @@ const project: Project = {
   },
   execution: { backend: "docker" },
   jira: { site: "acme.atlassian.net", projectKey: "PAY", jql: "labels = codefactory" },
+  sonar: {
+    keys: [{ path: "apps/offer-api", key: "acme_offer-api" }],
+    checkName: "SonarQube",
+    analysis: "pullRequest",
+  },
   pinned: true,
   sortOrder: 3,
   remoteWarning: {
@@ -150,6 +155,7 @@ describe("a project", () => {
       sessionReview: _review,
       tiers: _tiers,
       jira: _jira,
+      sonar: _sonar,
       ...rest
     } = project;
     const local = Project.parse({ ...rest, kind: "local" });

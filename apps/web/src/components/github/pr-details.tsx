@@ -1,8 +1,9 @@
-import type { GithubPrDetails } from "@codefactory/contracts";
+import type { GithubCheck, GithubPrDetails } from "@codefactory/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ExternalLink, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
+import { SonarCheckDetails, useIsFailedSonarCheck } from "@/components/sonar/sonar-check-details";
 import { Markdown } from "@/components/thread/markdown";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,6 +41,34 @@ function Section({
       </div>
       {children}
     </section>
+  );
+}
+
+/** One check; a failed Sonar check has what Sonar found folded under it (`docs/sonar.md`). */
+function CheckRow({
+  check: c,
+  projectId,
+  number,
+}: {
+  check: GithubCheck;
+  projectId: string;
+  number: number;
+}) {
+  const sonar = useIsFailedSonarCheck(projectId, c);
+  return (
+    <div>
+      <button
+        type="button"
+        disabled={!c.url}
+        onClick={() => c.url && platform.openExternal(c.url)}
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] enabled:hover:bg-accent/40"
+      >
+        <CheckIcon status={c.status} conclusion={c.conclusion} />
+        <span className="flex-1 truncate font-mono text-[12px]">{c.name}</span>
+        <CheckLabel status={c.status} conclusion={c.conclusion} />
+      </button>
+      {sonar && <SonarCheckDetails projectId={projectId} number={number} />}
+    </div>
   );
 }
 
@@ -138,17 +167,7 @@ export function PrDetailsView({
         ) : (
           <div className="divide-y divide-border rounded-lg border border-border">
             {pr.checks.checks.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                disabled={!c.url}
-                onClick={() => c.url && platform.openExternal(c.url)}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] enabled:hover:bg-accent/40"
-              >
-                <CheckIcon status={c.status} conclusion={c.conclusion} />
-                <span className="flex-1 truncate font-mono text-[12px]">{c.name}</span>
-                <CheckLabel status={c.status} conclusion={c.conclusion} />
-              </button>
+              <CheckRow key={c.name} check={c} projectId={pr.projectId} number={pr.number} />
             ))}
           </div>
         )}

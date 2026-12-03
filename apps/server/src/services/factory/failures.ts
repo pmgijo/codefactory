@@ -103,11 +103,16 @@ export async function handleFailure(
         },
       };
     });
+    // A failed Sonar check: what Sonar found, so the builder needn't open the Sonar server.
+    const sonar =
+      item.pr && ctx.sonarDetails && failed.some((c) => c.name === "ci")
+        ? await ctx.sonarDetails(project.id, item.pr.number).catch(() => null)
+        : null;
     // A reset of its worktree since its last turn: the brief names the checkpoint its files
     // went to (`set-aside.ts`).
     await ctx.sessions.message(
       builder.id,
-      withSetAside(item, fixPrompt(item, failed, conflictsWith)),
+      withSetAside(item, fixPrompt(item, failed, conflictsWith, sonar)),
     );
     toldSetAside(ctx, item);
     return loop;

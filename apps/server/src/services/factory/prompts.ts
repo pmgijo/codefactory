@@ -360,10 +360,15 @@ export function fixPrompt(
   failed: MergeCheck[],
   /** The base branch, when the PR also has merge conflicts with it. */
   conflictsWith: string | null = null,
+  /** What Sonar found, when the failed CI includes the project's Sonar check (`docs/sonar.md`). */
+  sonar: string | null = null,
 ): string {
   return [
     `**Revise**: the checks for your pull request${item.pr ? ` #${item.pr.number}` : ""} failed:`,
     ...failed.map((c) => `- ${c.name}: ${c.detail ?? "failed"}`),
+    sonar
+      ? `Sonar's quality gate, issues and hotspots (file:line rule: message); fix them in the code (for coverage, add tests):\n${sonar}`
+      : "",
     item.review && item.review.verdict !== "approve" ? `Reviewer: ${item.review.summary}` : "",
     conflictsWith
       ? `It also has merge conflicts with \`${conflictsWith}\`: rebase onto the latest \`origin/${conflictsWith}\` first and resolve them, keeping both sides' intent.`

@@ -70,6 +70,11 @@ export interface FactoryContext {
   guard?: GateGuard;
   /** The runner that hosts a session, and so its worktree: where its work's `pr` gates run. */
   runnerOf: (sessionId: string) => RunnerPort;
+  /**
+   * What Sonar says about a pull request's failed Sonar check (`docs/sonar.md`), as text for the
+   * builder's revise round; null when there is nothing more to say. Absent: none.
+   */
+  sonarDetails?: (projectId: string, prNumber: number) => Promise<string | null>;
   /** Linked projects' synced Jira tasks, for intake from Jira (`intake-jira.ts`). Absent: none. */
   jira?: {
     tasks(projectId: string): JiraTask[];

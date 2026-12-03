@@ -28,6 +28,7 @@ import { MockQueue } from "./queue";
 import { respond } from "./responses";
 import { mockSearch } from "./search";
 import { mockSessionClarify } from "./session-clarify";
+import { mockSonarApi } from "./sonar";
 import { workbenchApi } from "./workbench-api";
 import { MockWorld } from "./world";
 
@@ -483,6 +484,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     context,
     groundTruth: mockGroundTruthApi(context),
     jira: mockJiraApi(world),
+    sonar: mockSonarApi(world),
 
     async updateSettings(patch: SettingsPatch) {
       const settings = Settings.parse(deepMerge(world.snapshot.settings, patch));

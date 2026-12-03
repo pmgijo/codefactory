@@ -139,6 +139,8 @@ export interface FactoryServiceDeps {
   db: Db;
   /** Linked projects' Jira tasks and who is signed in, for intake from Jira. Absent: none. */
   jira?: FactoryContext["jira"];
+  /** Sonar's details of a failed Sonar check, for revise rounds. Absent: none. */
+  sonarDetails?: FactoryContext["sonarDetails"];
   store: EventStore;
   projects: ProjectService;
   repo: SessionRepo;
@@ -236,6 +238,7 @@ export class FactoryService {
       runnerOf: (sessionId) => runnerForSession(deps, sessionId),
       gateRuns: new PrGateRuns(),
       jira: deps.jira,
+      sonarDetails: deps.sonarDetails,
       guard: new GateGuard({
         runner: deps.runner,
         // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.
