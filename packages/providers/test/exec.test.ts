@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isElectronRuntime,
+  nativeFromCmdShim,
   ownNodeEnv,
   quoteCmdArg,
   resolveExecutable,
@@ -49,6 +50,24 @@ const PNPM_SHIM = `@SETLOCAL
 )`;
 
 describe("Windows shims", () => {
+  it("unwraps only a simple npm native executable shim", () => {
+    const shim = `@ECHO off
+GOTO start
+:find_dp0
+SET dp0=%~dp0
+EXIT /b
+:start
+SETLOCAL
+CALL :find_dp0
+"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe" %*
+`;
+    expect(nativeFromCmdShim("C:\\dev\\claude.cmd", shim)).toBe(
+      "C:\\dev\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe",
+    );
+    expect(nativeFromCmdShim("C:\\dev\\claude.cmd", `${shim}\necho extra`)).toBeUndefined();
+    expect(nativeFromCmdShim("C:\\dev\\codex.cmd", NPM_SHIM)).toBeUndefined();
+  });
+
   it("extracts the script from npm and pnpm cmd shims", () => {
     expect(scriptFromCmdShim("C:\\npm\\codex.cmd", NPM_SHIM)).toBe(
       "C:\\npm\\node_modules\\@openai\\codex\\bin\\codex.js",
@@ -89,6 +108,23 @@ describe("resolveExecutable", () => {
     }
     expect(resolveExecutable("missing-tool-xyz", opts)).toBeUndefined();
   });
+
+  it.runIf(process.platform === "win32")(
+    "resolves an npm native shim only when its target exists",
+    () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "cd-native-shim-"));
+      const target = path.join(dir, "node_modules", "tool", "tool.exe");
+      const shim = path.join(dir, "tool.cmd");
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(
+        shim,
+        '@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\tool\\tool.exe" %*\r\n',
+      );
+      expect(resolveExecutable(shim)).toEqual({ kind: "shell-script", path: shim });
+      writeFileSync(target, "binary");
+      expect(resolveExecutable(shim)).toEqual({ kind: "native", path: target });
+    },
+  );
 
   it("runs a real command with a timeout", async () => {
     const node = { kind: "native" as const, path: process.execPath };

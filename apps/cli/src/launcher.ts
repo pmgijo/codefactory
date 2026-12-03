@@ -13,6 +13,10 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
+declare const __CODEFACTORY_INTERNAL_BUILD__: boolean;
+const internalBuild =
+  typeof __CODEFACTORY_INTERNAL_BUILD__ !== "undefined" && __CODEFACTORY_INTERNAL_BUILD__;
+
 /** How the running CLI was launched; set on `globalThis` for the rest of the bundle. */
 export interface LaunchInfo {
   /** The `codefactory` copy the user ran. */
@@ -110,6 +114,7 @@ export function decideLaunch(input: {
 }): LaunchDecision {
   const env = input.env ?? process.env;
   const self = { kind: "self", warning: null } as const;
+  if (internalBuild) return self;
   if (env.CODEFACTORY_NO_SWITCH === "1" || input.alreadyLaunched) return self;
   if (isSourceCheckout(input.selfEntry)) return self;
   const pinned = readPinnedVersion(input.home);

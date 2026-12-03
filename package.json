@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @codefactory/server --filter @codefactory/web run dev",
+    "dev": "node scripts/dev-system-ca.mjs",
     "build": "pnpm -r --filter=!codefactory-monorepo run build",
     "typecheck": "pnpm -r run typecheck",
     "lint": "biome check .",
