@@ -8,6 +8,7 @@ import {
   Bot,
   ClipboardCopy,
   Copy,
+  FileCheck2,
   FileDown,
   FolderTree,
   GitBranch,
@@ -44,6 +45,7 @@ import { useProject, useSession } from "@/lib/queries";
 import { MARKDOWN_HINT, useSessionActions } from "@/lib/session-actions";
 import { useReviewHold } from "@/lib/session-review";
 import { hasRightPanel } from "@/lib/session-workspace";
+import { setSpecHidden, useSpecHidden } from "@/lib/spec-hidden";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 import { useLayoutStore } from "@/stores/layout";
@@ -119,6 +121,8 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
   const fresh = useStartFresh(session, running);
   // A review in the session's own folder holds it: it takes no turn, so it is "Idle" otherwise.
   const reviewing = useReviewHold(session) !== null;
+  // The approved spec hidden from above the composer: the menu shows it again.
+  const specHidden = useSpecHidden(session);
 
   const title =
     session.role === "orchestrator"
@@ -281,6 +285,11 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
             <DropdownMenuItem onSelect={() => layout.openRightTab("details")}>
               <Bot /> Session details
             </DropdownMenuItem>
+            {specHidden && (
+              <DropdownMenuItem onSelect={() => setSpecHidden(session, false)}>
+                <FileCheck2 /> Show the spec
+              </DropdownMenuItem>
+            )}
             {actions.canFork && (
               <DropdownMenuItem
                 disabled={actions.forkBlocked !== null}
