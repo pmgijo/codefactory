@@ -97,7 +97,12 @@ export class SonarService {
   /** Whether CodeFactory can reach Sonar, who the token is and the server's version. */
   async status(): Promise<SonarConnection> {
     const { url } = this.deps.settings();
-    const hasToken = Boolean((await this.deps.secrets.get("sonar.token"))?.trim());
+    const stored = (await this.deps.secrets.get("sonar.token"))?.trim();
+    const hasToken = Boolean(stored);
+    // Length and prefix only: a mangled paste shows without exposing the token.
+    const shape = stored
+      ? ` (stored token: ${stored.length} characters, starts "${stored.slice(0, 4)}")`
+      : "";
     const base = { url, hasToken, version: null, user: null, error: null };
     const target = await this.target();
     if (!target) return { ...base, state: "unconfigured" };
@@ -111,7 +116,7 @@ export class SonarService {
         return {
           ...base,
           state: "error",
-          error: "Sonar refused the token: check it, or make a new one",
+          error: `Sonar refused the token${shape}: check it, or make a new one`,
         };
       }
       return {
@@ -121,7 +126,12 @@ export class SonarService {
         user: u.name ?? u.login ?? null,
       };
     } catch (error) {
-      return { ...base, state: "error", error: message(error) };
+      const refused = error instanceof SonarError && error.status === 401;
+      return {
+        ...base,
+        state: "error",
+        error: refused ? `${message(error)}${shape}` : message(error),
+      };
     }
   }
 
