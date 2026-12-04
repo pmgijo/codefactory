@@ -1,13 +1,11 @@
 import { Loader2, PlugZap } from "lucide-react";
 import type { ReactNode } from "react";
-import { platform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
-/** Where this UI runs, for how to start the server: the desktop app, a checkout or an install. */
-export type ServerRuntime = "desktop" | "checkout" | "installed";
+/** Where this UI runs, for how to start the server: a checkout or an install. */
+export type ServerRuntime = "checkout" | "installed";
 
 export function currentRuntime(): ServerRuntime {
-  if (platform.capabilities.restartsServer) return "desktop";
   return import.meta.env.DEV ? "checkout" : "installed";
 }
 
@@ -19,13 +17,6 @@ const Code = ({ children }: { children: ReactNode }) => (
 
 /** How to get the server back, in this runtime's terms. */
 export function StartServerHint({ runtime }: { runtime: ServerRuntime }) {
-  if (runtime === "desktop")
-    return (
-      <>
-        The app starts its server itself and offers <strong>Restart</strong> if it stops. If nothing
-        comes up, quit CodeFactory and open it again.
-      </>
-    );
   if (runtime === "checkout")
     return (
       <>

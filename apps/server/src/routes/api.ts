@@ -1,18 +1,13 @@
 import {
-  type ActivitySummary,
   CODEFACTORY_VERSION,
   type HealthResponse,
-  type InboxItem,
-  type Session,
   SessionSnapshotQuery,
   type SettingsPatch,
   type Snapshot,
-  summarizeActivity,
 } from "@codefactory/contracts";
-import { eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { rowToAutomation } from "../db/rows";
-import { automations, inboxItems, sessions } from "../db/schema";
+import { automations } from "../db/schema";
 import type { AppServices } from "../services/container";
 import { badRequest } from "../services/errors";
 import { archivedSessionCounts, snapshotSessions } from "../services/sessions/archived";
@@ -75,7 +70,6 @@ export function createApi(ctx: ApiContext) {
         return c.json(body);
       })
       .get("/snapshot", (c) => c.json(buildSnapshot(ctx)))
-      .get("/activity", (c) => c.json(buildActivity(s)))
       // A session's transcript: whole, or its latest root turns a page at a time (`?turns=`).
       .get("/sessions/:id/snapshot", queryOf(SessionSnapshotQuery), (c) =>
         c.json(sessionSnapshot(s, c.req.param("id"), c.req.valid("query"))),
@@ -169,19 +163,4 @@ function buildSnapshot(ctx: ApiContext): Snapshot {
     roleSessions: s.orchestration.roles.refs(),
     ...ctx.runnerStatus(),
   };
-}
-
-/** Running and waiting sessions and open inbox items, for the desktop tray and badge (§17). */
-function buildActivity(s: AppServices): ActivitySummary {
-  const active = s.db
-    .select({ status: sessions.status })
-    .from(sessions)
-    .where(inArray(sessions.status, ["starting", "running", "waiting"]))
-    .all() as Array<{ status: Session["status"] }>;
-  const open = s.db
-    .select({ status: inboxItems.status })
-    .from(inboxItems)
-    .where(eq(inboxItems.status, "open"))
-    .all() as Array<{ status: InboxItem["status"] }>;
-  return summarizeActivity(active, open);
 }

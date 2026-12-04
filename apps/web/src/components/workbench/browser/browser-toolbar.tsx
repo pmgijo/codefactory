@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
-  Code2,
   Monitor,
   MoreHorizontal,
   Plus,
@@ -25,7 +24,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useClient } from "@/lib/api";
 import { VIEWPORTS } from "@/lib/browser-input";
-import { platform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import type { ViewportMode } from "./use-panel-viewport";
 import type { SessionBrowser } from "./use-session-browser";
@@ -37,19 +35,16 @@ const iconBtn = "text-muted-foreground";
 
 /**
  * Back / forward / reload, the address bar, the "Agent is acting" chip, and the viewport and
- * dev-server menus. With a native view (`native`) the page has the panel's size and the menu
- * offers DevTools instead of device sizes.
+ * dev-server menus.
  */
 export function BrowserToolbar({
   sessionId,
   browser,
-  native = false,
   viewportMode,
   onViewportMode,
 }: {
   sessionId: string;
   browser: SessionBrowser;
-  native?: boolean;
   viewportMode: ViewportMode;
   onViewportMode: (mode: ViewportMode) => void;
 }) {
@@ -142,20 +137,11 @@ export function BrowserToolbar({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
-          {native ? (
-            <DropdownMenuItem
-              className="text-xs"
-              onSelect={() => platform.nativeBrowser?.inspect(sessionId)}
-            >
-              <Code2 /> Inspect
-            </DropdownMenuItem>
-          ) : (
-            <ViewportItems
-              mode={viewportMode}
-              onMode={setSize}
-              applied={applied?.mine ? applied : null}
-            />
-          )}
+          <ViewportItems
+            mode={viewportMode}
+            onMode={setSize}
+            applied={applied?.mine ? applied : null}
+          />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-xs"
@@ -178,7 +164,7 @@ export function BrowserToolbar({
   );
 }
 
-/** Fit to panel, or a fixed device size (screencast only: a native view has the panel's size). */
+/** Fit to panel, or a fixed device size. */
 function ViewportItems({
   mode,
   onMode,

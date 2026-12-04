@@ -41,13 +41,9 @@ export function createBrowserCommandHandlers(deps: BrowserCommandDeps): BrowserC
   const { manager } = deps;
   const handlers: Handlers = {
     "browser.open": async (c) => {
-      const session = await manager.open(c.sessionId, c.url, c.relay);
+      const session = await manager.open(c.sessionId, c.url);
       // No browser exposes a CDP endpoint (§12.2): the runner's Chromium has no debugging port.
-      return { cdpUrl: null, tabs: session.listTabs(), engine: session.engine };
-    },
-    "browser.handoff": async (c) => {
-      const session = await manager.handoff(c.sessionId, c.tabs, c.cookies);
-      return { tabs: session.listTabs() };
+      return { cdpUrl: null, tabs: session.listTabs() };
     },
     "browser.navigate": (c) => manager.get(c.sessionId).navigate(c.url, c.tabId),
     "browser.close": async (c) => {
@@ -59,7 +55,7 @@ export function createBrowserCommandHandlers(deps: BrowserCommandDeps): BrowserC
     }),
     "browser.tabs.list": async (c) => {
       const session = manager.get(c.sessionId);
-      return { tabs: session.listTabs(), engine: session.engine, dialogs: session.dialogs.list() };
+      return { tabs: session.listTabs(), dialogs: session.dialogs.list() };
     },
     "browser.tabs.open": async (c) => ({ tab: await manager.get(c.sessionId).openTab(c.url) }),
     "browser.tabs.close": async (c) => {
@@ -70,19 +66,15 @@ export function createBrowserCommandHandlers(deps: BrowserCommandDeps): BrowserC
       await manager.get(c.sessionId).activate(c.tabId);
       return {};
     },
-    "browser.viewport": async (c) => {
-      const applied = await manager.setViewport(c.sessionId, {
+    "browser.viewport": (c) =>
+      manager.setViewport(c.sessionId, {
         width: c.width,
         height: c.height,
         deviceScaleFactor: c.deviceScaleFactor,
-      });
-      // Native views follow the desktop panel: viewers fit the frames instead.
-      return manager.get(c.sessionId).engine === "native" ? { ...applied, fixed: true } : applied;
-    },
+      }),
     "browser.screencast": async (c) => {
       const { quality, maxWidth, maxHeight, maxFps } = c;
       const session = manager.get(c.sessionId);
-      if (c.watching) await session.syncViewport();
       const viewers = await session.screencast.watch(c.viewerId, c.watching, {
         quality,
         maxWidth,

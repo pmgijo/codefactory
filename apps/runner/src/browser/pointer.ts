@@ -8,8 +8,7 @@ import type { BrowserSession } from "./session";
 /**
  * Agent pointer actions at page coordinates (§12.2 computer use, step 1). Coordinates are CSS
  * pixels of the tab's viewport, the pixels of a viewport screenshot. Playwright's mouse sends
- * CDP `Input.dispatchMouseEvent`, so this works the same on the runner's Chromium and on native
- * views behind the desktop app's relay.
+ * CDP `Input.dispatchMouseEvent`.
  */
 
 /** The parts of a Playwright page a pointer action uses (a fake one in unit tests). */
@@ -214,7 +213,6 @@ export async function mouse(
   command: MouseCommand & { tabId?: string },
 ): Promise<ActionResult> {
   const { tabId, page } = target(session, command.tabId);
-  // The bounds are the target tab's own: a native view in the background may differ in size.
   const viewport = await session.currentViewport(tabId);
   return session.dialogs.race(tabId, () => mouseAction(page, command, viewport));
 }

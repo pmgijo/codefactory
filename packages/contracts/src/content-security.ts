@@ -3,7 +3,7 @@ import { Timestamp } from "./common";
 
 /**
  * How the UI keeps Markdown from contacting other hosts (§15): the Content-Security-Policy the
- * server sends with the UI and the desktop app sets on its window, and the image fetch behind
+ * server sends with the UI, and the image fetch behind
  * "Load image". Agent replies and GitHub text can carry image URLs that encode data, so the
  * browser never loads a remote image by itself.
  */

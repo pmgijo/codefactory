@@ -18,8 +18,7 @@ export interface ImageSource {
 /**
  * Where the image's source is: next to this module in the published package (`dist/`, with the
  * Dockerfile in `dist/docker`), or `apps/cli` in a checkout once `pnpm build` made its bundle.
- * Null when neither has it (a checkout that was never built, or the desktop app, which ships no
- * CLI bundle).
+ * Null when neither has it (a checkout that was never built).
  */
 export function findImageSource(here: string = import.meta.dirname): ImageSource | null {
   const candidates: ImageSource[] = [

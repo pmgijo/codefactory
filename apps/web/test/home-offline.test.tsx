@@ -49,9 +49,8 @@ describe("Home without the server", () => {
   });
 
   it("tells each runtime how to start the server", () => {
-    const text = (runtime: "desktop" | "checkout" | "installed") =>
+    const text = (runtime: "checkout" | "installed") =>
       render(<ServerOffline runtime={runtime} />).container.textContent ?? "";
-    expect(text("desktop")).toContain("Restart");
     expect(text("checkout")).toContain("pnpm dev");
     expect(text("installed")).toContain("codefactory doctor");
   });

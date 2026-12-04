@@ -223,7 +223,7 @@ export function UpdateBanner() {
   }
 }
 
-/** The server can install updates itself: an npm install or the desktop app (not a checkout). */
+/** The server can install updates itself: an npm install (not a checkout). */
 export function canUpdate(data: UpdateStatus): boolean {
   return data.source !== "source";
 }

@@ -4,15 +4,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { platform } from "@/lib/platform";
 
-/**
- * How to get notifications back once they are blocked, by what this platform can do: the
- * desktop app's come from the operating system, and a browser's are a per-site permission.
- */
-function blockedHelp(osIntegration: boolean): string {
-  return osIntegration
-    ? "Turned off for CodeFactory in your system's notification settings. Turn them on there, then check again."
-    : "Blocked for this site. To allow them, open the site settings (the icon left of the address bar), allow notifications, then check again.";
-}
+/** How to get notifications back once they are blocked: a browser's are a per-site permission. */
+const BLOCKED_HELP =
+  "Blocked for this site. To allow them, open the site settings (the icon left of the address bar), allow notifications, then check again.";
 
 /**
  * First-run setup (§14): the notifications row. Browsers only show notifications on secure
@@ -22,7 +16,7 @@ function blockedHelp(osIntegration: boolean): string {
 export function NotificationsRow() {
   const [permission, setPermission] = useState(platform.notificationPermission());
   const insecure = typeof window !== "undefined" && window.isSecureContext === false;
-  const unavailable = permission !== "granted" && insecure && !platform.capabilities.osIntegration;
+  const unavailable = permission !== "granted" && insecure;
   const checkAgain = () => {
     const next = platform.notificationPermission();
     setPermission(next);
@@ -41,7 +35,7 @@ export function NotificationsRow() {
           {unavailable
             ? "Browsers only allow notifications on secure pages, and this one is plain http. Open CodeFactory on the computer that runs it to get them."
             : permission === "denied"
-              ? blockedHelp(platform.capabilities.osIntegration)
+              ? BLOCKED_HELP
               : "Know when an agent needs you, even in another tab."}
         </div>
       </div>

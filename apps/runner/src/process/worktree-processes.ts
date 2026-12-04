@@ -95,7 +95,7 @@ function describe(row: ProcessRow): string {
  * was started by CodeFactory's agents or terminals (`startedByAgents`), or, when `removing` on
  * Windows, by anyone but a person in an editor, terminal or file manager (`endableForRemoval`).
  * CodeFactory itself is never ended: not the runner, not the server, and not their ancestors (the
- * CLI, the desktop app). Each is ended with its whole tree, so nothing with one of those, or a
+ * CLI). Each is ended with its whole tree, so nothing with one of those, or a
  * person's app, running under it is chosen (`processesToEnd`). `dir` may name several folders
  * (one moved away, by both its paths). Returns the pids it ended; never throws.
  */

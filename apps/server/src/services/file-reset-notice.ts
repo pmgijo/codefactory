@@ -67,8 +67,7 @@ export function fileResetInboxItem(
 }
 
 /**
- * Tell the user a file was reset to defaults: a warning on stderr (also in the desktop app's
- * server log) and the debug log, and an inbox item that says where the old file is.
+ * Tell the user a file was reset to defaults: a warning on stderr and the debug log, and an inbox item that says where the old file is.
  */
 export function reportFileReset(
   reset: FileReset,

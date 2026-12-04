@@ -2,8 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The CodeFactory mark: "CF" in dark strokes on an amber coin. Keep the letters in step with
- * public/favicon.svg and the icon scripts (apps/web/scripts/make-pwa-icons.mjs,
- * apps/desktop/scripts/make-icons.mjs).
+ * public/favicon.svg and the icon script (apps/web/scripts/make-pwa-icons.mjs).
  */
 export const MARK_LETTERS = "M15 11.2A5.2 5.2 0 1 0 15 20.8M18.6 21V11H23.6M18.6 16H22.6";
 

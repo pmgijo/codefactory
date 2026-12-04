@@ -15,7 +15,7 @@ import { useClient } from "@/lib/api";
 import { factoryKeys } from "@/lib/factory";
 import { cn } from "@/lib/utils";
 
-/** Browser full screen for the view (in the desktop app too; F11 there does the same). */
+/** Browser full screen for the view. */
 function useFullscreen() {
   const supported = typeof document !== "undefined" && document.fullscreenEnabled === true;
   const [on, setOn] = useState(() => Boolean(document.fullscreenElement));

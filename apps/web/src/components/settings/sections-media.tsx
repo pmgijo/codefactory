@@ -101,15 +101,11 @@ export function NotificationSettings() {
         </div>
       </SettingRow>
       <SettingRow
-        label={
-          platform.capabilities.osIntegration ? "System notifications" : "Browser notifications"
-        }
+        label="Browser notifications"
         help={
           permission === "denied"
             ? "Blocked in your browser settings."
-            : platform.capabilities.osIntegration
-              ? "Shown when the CodeFactory window isn't focused."
-              : "Shown when the CodeFactory tab isn't focused."
+            : "Shown when the CodeFactory tab isn't focused."
         }
       >
         <div className="flex items-center gap-2">

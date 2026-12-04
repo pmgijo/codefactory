@@ -26,13 +26,7 @@ export * from "./replay";
 export { agentEnv } from "./util/agent-env";
 export { brokenInstallMessage } from "./util/detect-exe";
 export { type DiskStat, DiskWorkspace, tempPathFor } from "./util/disk-workspace";
-export {
-  isElectronRuntime,
-  ownNodeEnv,
-  type ResolvedCommand,
-  resolveExecutable,
-  scriptRuntime,
-} from "./util/exec";
+export { type ResolvedCommand, resolveExecutable } from "./util/exec";
 export { acquireInstallLock, type InstallLockOptions } from "./util/install-lock";
 export { type KnownLocationOptions, knownLocations } from "./util/known-locations";
 export {
