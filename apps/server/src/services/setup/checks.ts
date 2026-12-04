@@ -1,5 +1,5 @@
 import type { SetupToolId } from "@codefactory/contracts";
-import { CLAUDE_MIN_VERSION, isElectronRuntime } from "@codefactory/providers";
+import { CLAUDE_MIN_VERSION } from "@codefactory/providers";
 import { detectBrowser } from "./browsers";
 import { checkCline, checkCopilot } from "./check-acp-cli";
 import { base, type CheckEnv, type CheckResult, installFix, MIN_NODE_MAJOR } from "./check-base";
@@ -218,10 +218,6 @@ export async function checkNode({ nodeVersion, platform }: CheckEnv): Promise<Ch
       message: `Node.js ${MIN_NODE_MAJOR}+ is required`,
       fix: installFix("node", platform),
     };
-  }
-  // The desktop app runs on the Node.js built into it; no system Node.js is needed (§17).
-  if (isElectronRuntime()) {
-    return { ...check, state: "ok", message: `Node.js ${check.version} (built into the app)` };
   }
   return { ...check, state: "ok", message: `Node.js ${check.version}` };
 }

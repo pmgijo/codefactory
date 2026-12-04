@@ -1,11 +1,4 @@
-import type {
-  CodeFactoryDesktopApi,
-  EventEnvelope,
-  InboxItem,
-  Session,
-  Settings,
-  Snapshot,
-} from "@codefactory/contracts";
+import type { EventEnvelope, InboxItem, Session, Settings, Snapshot } from "@codefactory/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Toaster, toast } from "sonner";
@@ -13,12 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveEffects } from "@/components/shell/live-effects";
 import { makeSession } from "@/lib/api/mock/fixtures/helpers";
 import type { PlatformBridge } from "@/lib/platform";
-import { createDesktopPlatform } from "@/lib/platform-desktop";
-import {
-  createNotifier,
-  type NativeNotification,
-  type NativeNotificationOptions,
-} from "../../desktop/src/main/notifications";
 import { created, inboxItem, snapshot } from "./attention-fixtures";
 
 /**
@@ -128,50 +115,28 @@ afterEach(async () => {
 });
 
 /**
- * The desktop app in the background, end to end below the UI: the real desktop platform
- * bridge, the preload's click channel, and the main process's notifier over fake native
- * notifications.
+ * CodeFactory in a background tab: a platform whose notifications behave like the browser's, where
+ * a new notification with the same tag replaces the one on screen.
  */
-function backgroundDesktop() {
-  const shown: Array<{ opts: NativeNotificationOptions; onScreen: boolean; click(): void }> = [];
-  const clickListeners: Array<(tag: string) => void> = [];
-  const notifier = createNotifier(
-    (opts): NativeNotification => {
-      const clicks: Array<() => void> = [];
+function backgroundTab() {
+  const shown: Array<{ title: string; tag?: string; onScreen: boolean; click(): void }> = [];
+  live.platform = {
+    isFocused: () => false,
+    notify(title, opts) {
+      for (const n of shown) if (opts?.tag && n.tag === opts.tag) n.onScreen = false;
       const entry = {
-        opts,
-        onScreen: false,
+        title,
+        tag: opts?.tag,
+        onScreen: true,
         click: () => {
-          for (const l of clicks) l();
+          if (!entry.onScreen) return;
+          entry.onScreen = false;
+          opts?.onClick?.();
         },
       };
       shown.push(entry);
-      return {
-        on: (event, listener) => {
-          if (event === "click") clicks.push(listener);
-        },
-        show: () => {
-          entry.onScreen = true;
-        },
-        close: () => {
-          entry.onScreen = false;
-        },
-      };
     },
-    (tag) => {
-      if (tag) for (const l of clickListeners) l(tag);
-    },
-  );
-  const api = {
-    notify: (n: { title: string; body?: string; tag?: string }) =>
-      notifier.show({ title: n.title, body: n.body ?? "", tag: n.tag }),
-    onNotificationClick: (l: (tag: string) => void) => {
-      clickListeners.push(l);
-      return () => {};
-    },
-  } as unknown as CodeFactoryDesktopApi;
-  const web = { isFocused: () => false, capabilities: {} } as unknown as PlatformBridge;
-  live.platform = createDesktopPlatform(api, web);
+  };
   return { shown, onScreen: () => shown.filter((n) => n.onScreen) };
 }
 
@@ -272,27 +237,27 @@ describe("toasts while a dark factory runs (#97)", () => {
     });
   });
 
-  it("keeps a burst as one system notification in the background desktop app, and opens it once", async () => {
-    const desktop = backgroundDesktop();
+  it("keeps a burst as one notification in a background tab, and opens it once", async () => {
+    const tab = backgroundTab();
     const { emit } = setup({ browser: true });
     for (let i = 1; i <= 5; i++) emit(created(i + 1, runFailed(agent(`s-b${i}`, "failed"))));
-    expect(desktop.shown).toHaveLength(5);
-    expect(desktop.onScreen().map((n) => n.opts.title)).toEqual(["5 failures need a look"]);
+    expect(tab.shown).toHaveLength(5);
+    expect(tab.onScreen().map((n) => n.title)).toEqual(["5 failures need a look"]);
     // A replaced notification does nothing; the one on screen opens the inbox, once.
-    desktop.shown[0]?.click();
+    tab.shown[0]?.click();
     expect(navigate).not.toHaveBeenCalled();
-    desktop.shown[4]?.click();
-    desktop.shown[4]?.click();
+    tab.shown[4]?.click();
+    tab.shown[4]?.click();
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith({ to: "/inbox", search: {} });
   });
 
-  it("sends a single failure's system notification to its session", async () => {
-    const desktop = backgroundDesktop();
+  it("sends a single failure's notification to its session", async () => {
+    const tab = backgroundTab();
     const { emit } = setup({ browser: true });
     emit(created(2, runFailed(agent("s-b1", "failed"))));
-    expect(desktop.onScreen().map((n) => n.opts.title)).toEqual(["Run failed: Fix bug in s-b1"]);
-    desktop.shown[0]?.click();
+    expect(tab.onScreen().map((n) => n.title)).toEqual(["Run failed: Fix bug in s-b1"]);
+    tab.shown[0]?.click();
     expect(navigate).toHaveBeenCalledWith({
       to: "/sessions/$sessionId",
       params: { sessionId: "s-b1" },

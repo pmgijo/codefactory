@@ -30,7 +30,7 @@ If Sonar can't be reached or isn't set up, nothing else changes: the PR panel sa
 
 For development, `pnpm dev` enables Node's environment proxy support, so the server uses
 `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` when they are configured. This applies to the
-development launcher, not to the installed CLI or desktop app.
+development launcher, not to the installed CLI.
 
 ## Code
 

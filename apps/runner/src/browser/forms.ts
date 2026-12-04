@@ -10,8 +10,7 @@ import type { BrowserSession } from "./session";
  * Agent form controls the snapshot refs can't reach (§12.2 computer use, step 2): a native
  * `<select>`, whose options open in a popup the browser draws itself (the snapshot lists them
  * without refs), and file inputs, whose click opens a file chooser nobody can answer. Both go
- * through Playwright on CDP, so they work the same on the runner's Chromium and on native views
- * behind the desktop app's relay.
+ * through Playwright on CDP.
  */
 
 /** How long `upload` waits for the file chooser that clicking a button or drop zone opens. */
@@ -213,8 +212,7 @@ export function checkUploadPaths(paths: readonly string[]): void {
 /**
  * `browser.upload`: set `paths` on the file input behind `ref` (hidden ones too, or the input a
  * label is for), or click `ref` (a "Browse" button, a drop zone) and answer the file chooser it
- * opens. File choosers are intercepted only while this waits for one, so a person clicking a
- * file input in a native view still gets the desktop app's own picker.
+ * opens. File choosers are intercepted only while this waits for one.
  */
 export async function upload(
   session: BrowserSession,

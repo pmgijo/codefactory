@@ -14,7 +14,7 @@ CodeFactory runs each agent's own CLI (`claude` through the Agent SDK, `codex ap
 | 4 | Logins in a sandbox | **A login broker**, per provider. It hands a login over per turn and returns refreshed tokens to their source only when they are newer. Preference order: environment credential, then Codex external tokens, then a per-turn file copy | OAuth refresh tokens can rotate. A copy that refreshes without writing back breaks the user's own CLI (§5) |
 | 5 | Codex logins in a sandbox, in the long run | **External tokens** (`chatgptAuthTokens`): the sandboxed Codex holds only an access token and asks for refreshes over the link, so the refresh token never enters the sandbox | Codex's own rule is "one `auth.json` per runner". Probe: it needs Codex's experimental API (§5.3) |
 | 6 | SDK or headless CLI turns? | **Keep the Agent SDK and the protocol adapters** (remote-runners decision 1) | Headless turns lose approvals, steering, interrupt, plan mode and live subagents. They gain nothing for provider homes, which work through `env` (§6) |
-| 7 | Containers always (option D)? | **No** | It breaks the one-minute first run, offline first use, Windows-native work and the desktop app's native browser (§3.3) |
+| 7 | Containers always (option D)? | **No** | It breaks the one-minute first run, offline first use and Windows-native work (§3.3) |
 | 8 | Provider login files | **Secrets to the risk classifier now**, asking at every level | Probe: at Auto, `cat ~/.codex/auth.json` and `cat ~/.claude/.credentials.json` run without asking today (§2.3) |
 
 ## 2. Today (option A), as built
@@ -78,8 +78,8 @@ So a prompt-injected agent at Auto can read the user's subscription logins into 
 | Windows and macOS | Native | Native | Needs Docker Desktop (a paid subscription in larger companies) or Docker Engine; Linux containers only | Required for everyone |
 | Startup, disk, RAM | A worktree per session | Plus a small home folder per session (a new Codex home holds five SQLite databases) | Plus an image (about 1.94 GB in the remote-runners spike), a clone per session, and the Docker VM's RAM | The same as C, for every session |
 | Offline | Works (model calls aside; local models through OpenCode work) | Works | Works once the image is built | First run needs the network for the image |
-| `npx codefactory` and desktop first run | Under a minute (§14) | Unchanged | Unchanged until a project opts in | Install Docker, then build an image |
-| Browser | The runner's Chromium, and native views in the desktop app | The same | Chromium in the container, screencast only (remote-runners §12) | Screencast only, always |
+| `npx codefactory` first run | Under a minute (§14) | Unchanged | Unchanged until a project opts in | Install Docker, then build an image |
+| Browser | The runner's Chromium | The same | Chromium in the container, screencast only (remote-runners §12) | Screencast only, always |
 | Terminals | node-pty on the host | The same | node-pty in the container, over the link | The same as C |
 | Computer use | Browser pointer actions | The same | The same, plus a later virtual desktop in the image (dedicated agent computers) | The same as C |
 | Windows-native projects (.NET, PowerShell, MSBuild) | Yes | Yes | No | No |
@@ -93,7 +93,7 @@ So a prompt-injected agent at Auto can read the user's subscription logins into 
 
 ### 3.3 Why not D
 
-D makes every user install Docker before their first session and build or download an image of about 2 GB. That breaks the one-minute first run (§14) and offline first use. On Windows and macOS it adds a Linux VM that holds several GB of RAM. It can't build Windows-native projects, and it gives up the desktop app's native browser views and the user's own toolchains. Its gain over C is isolation for users who didn't ask for it, and C already offers that per project and per session, at a cost the user chooses.
+D makes every user install Docker before their first session and build or download an image of about 2 GB. That breaks the one-minute first run (§14) and offline first use. On Windows and macOS it adds a Linux VM that holds several GB of RAM. It can't build Windows-native projects, and it gives up the user's own toolchains. Its gain over C is isolation for users who didn't ask for it, and C already offers that per project and per session, at a cost the user chooses.
 
 ## 4. Per-session provider homes, for sandboxed runners
 

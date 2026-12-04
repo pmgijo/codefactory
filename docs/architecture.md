@@ -3,7 +3,7 @@
 A short tour of how CodeFactory is put together. The full, locked design is in [DESIGN.md](DESIGN.md); the package READMEs ([server](../apps/server/README.md), [providers](../packages/providers/README.md), [runner browser](../apps/runner/src/browser/README.md)) go into implementation detail.
 
 ```
-┌──────── Web UI (React SPA, in a browser or the desktop app) ────────┐
+┌──────────────── Web UI (React SPA, in a browser) ───────────────────┐
 │ top bar · chat · inbox · right panels (diff/files/browser/terminal) │
 └───────────────┬──────────────────────────────────────▲──────────────┘
                 │ HTTP + WebSocket                      │ live events (seq)
@@ -51,7 +51,7 @@ A short tour of how CodeFactory is put together. The full, locked design is in [
 
 ## Web UI
 
-React 19 and Vite, Tailwind v4 and shadcn/ui, TanStack Router and Query, Zustand. The UI talks to the server only over HTTP and WebSocket, and platform features (notifications, folder picking, clipboard images) go through one bridge interface. The [desktop app](desktop.md) (Electron, `apps/desktop`) uses that bridge: it starts or attaches to the same server, on the same data, and loads the same UI in its own window, adding a tray icon, system notifications and automatic updates.
+React 19 and Vite, Tailwind v4 and shadcn/ui, TanStack Router and Query, Zustand. The UI talks to the server only over HTTP and WebSocket, and platform features (notifications, folder picking, clipboard images) go through one bridge interface.
 
 ## Repository layout
 
@@ -61,7 +61,6 @@ apps/
   runner/     Runner process: adapter host, terminals, browser, git, MCP proxy, journal
   web/        React SPA
   cli/        The published `codefactory` package (bundles server, runner and the built web app)
-  desktop/    The desktop app (Electron): main process, preload bridge, server host, packaging
 packages/
   contracts/  zod schemas for everything that crosses a boundary
   providers/  Provider adapters and image engines

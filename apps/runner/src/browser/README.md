@@ -1,24 +1,17 @@
 # Runner browser engine
 
-Each CodeFactory session has one browser (DESIGN §12.2), on one of two engines:
-
-- **`runner`**: an isolated `BrowserContext` in the one Chromium the runner launches, so
-  cookies, storage and tabs never cross sessions. People see it through a CDP screencast.
-- **`native`**: the desktop app's own browser views for that session (§17 Phase 2), reached
-  through the app's per-session CDP relay. People see the real view in the desktop panel;
-  phones and browser tabs see a screencast of it.
-
-Agents drive the same tabs through the same small set of primitives on both: everything goes
-through CDP, and `BrowserSession` doesn't care which engine is underneath.
+Each CodeFactory session has one browser (DESIGN §12.2): an isolated `BrowserContext` in the
+one Chromium the runner launches, so cookies, storage and tabs never cross sessions. People see
+it through a CDP screencast; agents drive the same tabs through a small set of primitives, all
+over CDP.
 
 ## Modules
 
 | File | Concern |
 |---|---|
 | `launcher.ts` | Finds and launches installed Edge/Chrome via playwright-core `channel` (Edge first on Windows, Chrome first elsewhere), optional consented fallback to a downloaded Chromium, browser pid via `SystemInfo.getProcessInfo`. Driven over Playwright's pipe only: no `--remote-debugging-port`, so no other process can attach to the browser that holds every session's context (`test/browser-listeners.test.ts`) |
-| `manager.ts` | `BrowserManager`: lazy launch, one browser per session on either engine, `handoff` to the runner's Chromium, reopening tabs when a relay drops, `openDevServer(port)`, shutdown that kills the browser process tree (native sessions only disconnect) |
-| `relay.ts` | `connectRelay`: playwright-core `connectOverCDP` to the desktop app's relay (secret in a header); hand-off cookies for playwright |
-| `session.ts` | `BrowserSession`: tabs (`t1`, `t2`, ...; popups are adopted), active tab, navigate/back/forward/reload, viewport emulation on every tab (runner engine only), input forwarding, `browser.tabs` stream updates with the engine |
+| `manager.ts` | `BrowserManager`: lazy launch, one browser context per session, `openDevServer(port)`, shutdown that kills the browser process tree |
+| `session.ts` | `BrowserSession`: tabs (`t1`, `t2`, ...; popups are adopted), active tab, navigate/back/forward/reload, viewport emulation on every tab, input forwarding, `browser.tabs` stream updates |
 | `viewport.ts` | Viewport policy: clamps (`fitViewport`), frame pixel size (`framePixels`), `Emulation.setDeviceMetricsOverride` parameters |
 | `screencast.ts` | `Page.startScreencast` on the active tab, JPEG frames sized to the viewport's device pixels as `browser.frame` stream data with metadata, throttled by delaying `Page.screencastFrameAck`, paused when the last viewer leaves, follows tab switches, restarts on resize |
 | `input.ts` | Panel mouse/keyboard -> `Input.dispatchMouseEvent` / `dispatchKeyEvent` / `insertText`, coordinates mapped from the displayed frame onto the viewport the frame showed |
@@ -101,12 +94,7 @@ size (default 1280x800).
 **Coordinates** (`browser.mouse`, computer use step 1) are the same CSS pixels: a point read
 off a viewport screenshot goes to Playwright's mouse unchanged, which sends
 `Input.dispatchMouseEvent` in CSS pixels whatever the emulated scale. Points outside the
-viewport are refused (`out_of_bounds`, naming the size); on native views the target tab's own
-view is measured fresh for each action (a view in the background can differ from the shown
-one, and measuring it leaves the session's viewport alone). If that view can't be measured
-(busy in a script past the 2 s limit, or navigating), the action fails with a retryable
-`viewport_unavailable` and nothing is sent: it never borrows another view's size. Viewer input
-keeps the tolerant path, which uses the last known size of the shown view. A drag presses at the start, moves
+viewport are refused (`out_of_bounds`, naming the size). A drag presses at the start, moves
 to the end in about one step per 20 px (5 to 50) so drag thresholds see motion, and releases.
 Playwright counts a button or key as held before its press is dispatched, so a failed step
 (the press included) still releases every button and key the action tried to press, keeping
@@ -119,7 +107,7 @@ screenshot right after shows the result.
 A native `<select>` shows in the snapshot as a `combobox` (a multiple select as a `listbox`)
 with its options listed, but the menu opens in a popup the browser draws itself: no ref, no
 screencast pixels. A file input shows as a `button`; clicking it opens a file chooser that
-nothing answers (headless Chromium cancels it, a native view shows the desktop app's picker).
+nothing answers (headless Chromium cancels it).
 
 - **`browser.select`** reads the element once (a `<label>` is followed to its control): its tag,
   `multiple`, disabled state and options. Each value names an option by its label (what the
@@ -138,58 +126,12 @@ nothing answers (headless Chromium cancels it, a native view shows the desktop a
   drop zone) is clicked while waiting up to 3 s for the `filechooser` event, and the chooser gets
   the files; no chooser fails with `no_file_chooser`. Several files go only where the input or
   chooser takes multiple. Playwright intercepts file choosers only while a `filechooser` listener
-  exists, so interception is on just while an upload waits: a person clicking a file input in a
-  native view still gets the app's own picker. Choosers opened by `browser.click`,
+  exists, so interception is on just while an upload waits. Choosers opened by `browser.click`,
   `browser.mouse` or a key press are not caught.
 - Both run in `dialogs.race`, so an `alert` from a change handler comes back as `dialog`. Both are
-  plain Playwright on CDP (`DOM.setFileInputFiles`, `Page.setInterceptFileChooserDialog`), which
-  the desktop relay forwards like any page-level call, so they work on either engine. Over
-  `connectOverCDP` Playwright passes the paths to the browser as they are, so the browser must
-  share the runner's disk: the runner's Chromium does, and so do native views (the relay is on
-  127.0.0.1).
-
-## Native engine: the desktop app's views (§17 Phase 2)
-
-`browser.open` with a `relay` (`ws://127.0.0.1:<port>/cdp/<sessionId>` plus a secret) backs a
-session that has no browser yet with the desktop app's native views. The server sends one when
-the desktop app is connected, the setting is on, and the desktop window or an agent opens the
-browser.
-
-- **Connection.** `connectOverCDP(url, { headers: { "x-codefactory-relay-secret": secret } })`. The
-  relay looks like a browser whose only context holds that session's views, so
-  `browser.contexts()[0]` is the session's context and nothing else is reachable: not other
-  sessions, not the CodeFactory window. Tabs the app already has (the runner reconnected) are
-  adopted as tabs.
-- **Tabs** are created and closed by the app: `context.newPage()` and `page.close()` become
-  `Target.createTarget` / `Target.closeTarget`, which the relay turns into new and closed views.
-  `activate` sends `Page.bringToFront`, which shows that view in the panel. Popups opened by a
-  page come in as tabs with their opener.
-- **No viewport emulation.** A native view is exactly as big as the desktop panel. `setViewport`
-  measures it and `browser.viewport` answers with `fixed: true`, so the server tells every
-  viewer to fit the frames instead of claiming the size. Screencast frames are only capped
-  (2560x1600 device pixels), never sized to a viewer. Pointer input from those viewers is mapped
-  against the view's measured CSS size (re-measured at most once a second), never the frame
-  metadata, whose units follow the platform's scale handling (DIPs on HiDPI macOS).
-- **Everything else is unchanged**: aria snapshots and refs, click/type/press, pointer actions at
-  coordinates, screenshots, console and network logs, evaluate, waits, the screencast for phones
-  and input from them.
-  Refs in native views may carry a frame prefix (`f1e5`); they work like any other ref.
-- **Closing.** `browser.close` (or the session stopping) closes the views. Stopping the runner
-  only disconnects: the views stay in the app, and the next `browser.open` with the relay
-  adopts them.
-- **Hand-off.** `browser.handoff` (the app is quitting) drops the relay connection without
-  closing the views, creates a runner context, adds the cookies (one at a time, so a cookie
-  Chromium refuses doesn't cost the others; `SameSite=None` without `Secure` falls back to the
-  default) and reopens each tab at its URL, with the active one active. Page state that lived
-  only in the views (unsaved form input, scroll position) is lost.
-- **A relay that just drops** (the app crashed, or quit with no server to hand off to) reopens
-  the tabs it last had in the runner's Chromium, without cookies. Playwright reports a dropped
-  connection as every page closing first, so native tab closes settle for 100 ms before they
-  count; a disconnect in that window keeps the tab list.
-
-Tests: `test/browser-native.test.ts` uses a second, empty Chromium's CDP endpoint as a
-stand-in for the relay (`test/browser-stand-in.ts`; the runner's own Chromium has no such
-endpoint, and the relay itself is tested in `apps/desktop/test`).
+  plain Playwright on CDP (`DOM.setFileInputFiles`, `Page.setInterceptFileChooserDialog`).
+  Playwright passes the paths to the browser as they are, so the browser must share the
+  runner's disk, which the runner's Chromium does.
 
 ## Spike: Playwright MCP over CDP vs our own primitives (DESIGN §20, spike 4)
 

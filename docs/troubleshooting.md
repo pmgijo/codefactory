@@ -35,7 +35,7 @@ To fix:
 | What | Where |
 |---|---|
 | Runner output | `~/.codefactory/logs/runner.log` |
-| Server log lines | Run with `CODEFACTORY_DEBUG=1 codefactory` to print them in the terminal. The desktop app always writes them to `~/.codefactory/logs/desktop-server.log` (moved to `desktop-server.log.1` past 5 MB) |
+| Server log lines | Run with `CODEFACTORY_DEBUG=1 codefactory` to print them in the terminal |
 | Running server | `~/.codefactory/server.json` (port and pid) |
 | Running runner | `~/.codefactory/runner/runner.json` (port, pid and version) |
 | Database | `~/.codefactory/codefactory.db` (SQLite, WAL mode) |

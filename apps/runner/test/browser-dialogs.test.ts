@@ -1,4 +1,4 @@
-import { type Browser, chromium, type Page } from "playwright-core";
+import type { Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type BrowserCommandHandlers,
@@ -6,9 +6,7 @@ import {
   createBrowserCommandHandlers,
   findInstalledChannels,
 } from "../src/browser";
-import { isAlive, killTree } from "../src/process/tree";
 import { StreamRecorder, TestSite } from "./browser-helpers";
-import { launchStandInApp, type StandInApp } from "./browser-stand-in";
 
 const hasBrowser = findInstalledChannels().length > 0;
 
@@ -56,50 +54,28 @@ async function answerNextDialog(page: Page, reply: { accept: boolean; promptText
 
 /**
  * Issue #183: a page's alert, confirm and prompt must wait for someone to answer them. With no
- * dialog listener anywhere, Playwright dismisses each one the moment it opens, on both engines,
+ * dialog listener anywhere, Playwright dismisses each one the moment it opens,
  * so a "Delete this item?" confirm returns false before the user or the agent sees it.
  */
-function dialogSuite(engine: "runner" | "native") {
+describe.skipIf(!hasBrowser)("page dialogs (#183)", { timeout: 30_000 }, () => {
   let site: TestSite;
-  let app: StandInApp | undefined;
   let manager: BrowserManager;
   let browser: BrowserCommandHandlers;
   const recorder = new StreamRecorder();
-  const clients: Browser[] = [];
-  const sessionId = `dialogs-${engine}`;
+  const sessionId = "dialogs";
 
   beforeAll(async () => {
     site = await TestSite.start();
-    if (engine === "native") {
-      // A second Chromium's CDP endpoint stands in for the desktop app's relay.
-      const launched = await launchStandInApp();
-      app = launched;
-      const connect = async () => {
-        const client = await chromium.connectOverCDP(launched.cdpUrl);
-        clients.push(client);
-        const context = client.contexts()[0];
-        if (!context) throw new Error("no context");
-        return { browser: client, context };
-      };
-      manager = new BrowserManager({ stream: recorder.push, connect });
-    } else {
-      manager = new BrowserManager({ stream: recorder.push });
-    }
+    manager = new BrowserManager({ stream: recorder.push });
     browser = createBrowserCommandHandlers({ manager });
     await browser.execute({
       name: "browser.open",
       sessionId,
       url: `${site.url}/dialogs`,
-      ...(engine === "native"
-        ? { relay: { url: "ws://127.0.0.1:1/cdp/s1", secret: "x".repeat(64) } }
-        : {}),
     });
   }, 60_000);
   afterAll(async () => {
     await within(manager?.shutdown());
-    for (const c of clients) await within(c.close());
-    await within(app?.browser.close());
-    if (app?.pid && isAlive(app.pid)) await killTree(app.pid);
     await within(site?.close());
   }, 60_000);
 
@@ -267,12 +243,4 @@ function dialogSuite(engine: "runner" | "native") {
     expect(asked).toEqual(["beforeunload", "beforeunload"]);
     expect(manager.get(sessionId).dialogs.list()).toEqual([]);
   });
-}
-
-describe.skipIf(!hasBrowser)("page dialogs, runner engine (#183)", { timeout: 30_000 }, () =>
-  dialogSuite("runner"),
-);
-
-describe.skipIf(!hasBrowser)("page dialogs, native engine (#183)", { timeout: 30_000 }, () =>
-  dialogSuite("native"),
-);
+});

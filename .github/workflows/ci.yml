@@ -4,10 +4,9 @@ name: CI
 # installed and started the way a user would. That is the bar for every pull request and push
 # to main: the code builds, the core logic holds, and the app installs and runs.
 #
-# Deliberately not here: the real-browser and real-process suites (`pnpm test:slow`), the
-# Playwright e2e suite (`pnpm e2e`) and the desktop smoke test (`pnpm e2e:desktop`). They were
-# slow and the main source of flaky failures; run them locally when working in those areas.
-# The release workflow builds and checks the desktop installers on Windows, macOS and Linux.
+# Deliberately not here: the real-browser and real-process suites (`pnpm test:slow`) and the
+# Playwright e2e suite (`pnpm e2e`). They were slow and the main source of flaky failures; run
+# them locally when working in those areas.
 on:
   push:
     branches: [main]

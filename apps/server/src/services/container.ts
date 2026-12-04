@@ -83,7 +83,6 @@ import { ClaudeSdkService } from "./setup/claude-sdk";
 import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
-import { DesktopUpdateService } from "./updates/desktop";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
 import { billingFromSetup } from "./usage/billing";
@@ -207,7 +206,7 @@ export interface AppServices {
   voice: VoiceService;
   /** Selfvoice: English dictation with the speech runtime that ships inside CodeFactory (§11.3). */
   selfvoice: SelfvoiceService;
-  /** Update checks and one-click self-update (§16; the desktop app's own updater, §17). */
+  /** Update checks and one-click self-update (§16). */
   updates: Updates;
   setup: SetupService;
   /** Claude Code support: the Claude Agent SDK, installed on demand (§14). */
@@ -578,8 +577,6 @@ export function createServices(opts: ServicesOptions): AppServices {
     runner: opts.runner,
     runners,
     repo: sessionRepo,
-    settings: () => opts.settings.get(),
-    log: opts.log,
   });
   // The import reads a draft's check and the drafts read the import's: each asks when needed.
   const contextDrafts: ContextDrafts = new ContextDrafts({
@@ -830,7 +827,7 @@ function defaultImageEngines(secrets: SecretStore): ImageEngineRegistry {
   });
 }
 
-/** npm self-update for `codefactory`, or the desktop app's own updater when it hosts the server. */
+/** npm self-update for `codefactory`. */
 function createUpdates(opts: ServicesOptions): Updates {
   const common = {
     mode: () => opts.settings.get().updates.mode,
@@ -840,8 +837,6 @@ function createUpdates(opts: ServicesOptions): Updates {
     intervalMs: opts.updates?.intervalMs,
     log: opts.log,
   };
-  const desktop = opts.selfUpdate?.desktop;
-  if (desktop) return new DesktopUpdateService({ ...common, desktop });
   return new UpdateService({
     ...common,
     selfUpdateDisabled: INTERNAL_BUILD,

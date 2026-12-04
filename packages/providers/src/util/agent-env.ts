@@ -6,8 +6,8 @@
 const CODEFACTORY_VAR = /^CODEFACTORY_/i;
 
 /**
- * Set when the desktop app runs CodeFactory's own processes on its Electron binary (§17). It must
- * not reach the user's agents and shells: an Electron app started there would run as Node.js.
+ * Set by some Electron apps on the processes they start. It must not reach the user's agents and
+ * shells: an Electron app started there would run as Node.js.
  */
 const RUNTIME_ONLY = new Set(["ELECTRON_RUN_AS_NODE"]);
 

@@ -28,8 +28,6 @@ interface UiState {
   navOpen: boolean;
   /** The project switcher in the top bar. */
   projectsOpen: boolean;
-  /** A native browser view is on screen (toasts move away from it). */
-  nativeBrowserShown: boolean;
   /** Where the composer on screen is (toasts are lifted clear of it), or null without one. */
   composerBounds: ComposerBounds | null;
   setPaletteOpen: (open: boolean) => void;
@@ -41,7 +39,6 @@ interface UiState {
   setShortcutsOpen: (open: boolean) => void;
   setNavOpen: (open: boolean) => void;
   setProjectsOpen: (open: boolean) => void;
-  setNativeBrowserShown: (shown: boolean) => void;
   setComposerBounds: (bounds: ComposerBounds | null) => void;
 }
 
@@ -64,7 +61,6 @@ export const useUiStore = create<UiState>()((set, get) => ({
   shortcutsOpen: false,
   navOpen: false,
   projectsOpen: false,
-  nativeBrowserShown: false,
   composerBounds: null,
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setHandoff: (handoff) => set({ handoff }),
@@ -73,7 +69,6 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   setNavOpen: (navOpen) => set({ navOpen }),
   setProjectsOpen: (projectsOpen) => set({ projectsOpen }),
-  setNativeBrowserShown: (nativeBrowserShown) => set({ nativeBrowserShown }),
   setComposerBounds: (composerBounds) => {
     if (!sameBounds(get().composerBounds, composerBounds)) set({ composerBounds });
   },

@@ -1,5 +1,4 @@
 import type { McpServerConfig } from "@codefactory/contracts";
-import { isElectronRuntime } from "../util/exec";
 import type { AcpMcpServer } from "./protocol";
 
 type HttpServer = Extract<McpServerConfig, { transport: "http" }>;
@@ -96,14 +95,10 @@ export function isLoopbackUrl(url: string): boolean {
  * An HTTP MCP server on 127.0.0.1 as a stdio one, for ACP agents that only take stdio servers (no
  * `mcpCapabilities.http`, as Cline): the agent starts the bridge, which forwards to `server`.
  */
-export function stdioBridge(
-  server: HttpServer,
-  electron: boolean = isElectronRuntime(),
-): Extract<AcpMcpServer, { command: string }> {
+export function stdioBridge(server: HttpServer): Extract<AcpMcpServer, { command: string }> {
   const env = [
     { name: "MCP_BRIDGE_URL", value: server.url },
     { name: "MCP_BRIDGE_HEADERS", value: JSON.stringify(server.headers ?? {}) },
   ];
-  if (electron) env.push({ name: "ELECTRON_RUN_AS_NODE", value: "1" });
   return { name: server.name, command: process.execPath, args: ["-e", BRIDGE_SOURCE], env };
 }

@@ -117,7 +117,7 @@ interface ExecutionBackend {
   - The context is a temp folder holding the package's JS bundle (`runner.js`, `cli.js` and their chunks; no web UI) and a `package.json` with only its runtime dependencies.
   - Multi-stage: node-pty compiles with build tools in the first stage, and the image is `node:24-bookworm-slim` with git, `codefactory` and `codefactory-runner` on PATH, running as `node` (uid 1000). It has no provider CLIs and no Chromium yet.
   - A `codefactory.build` label holds the context's hash, so a changed bundle (a new build from a checkout) builds again under the same tag.
-  - A copy without the CLI bundle (a checkout before `pnpm build`, or the desktop app, which ships no `cli.js`) can't build it, and says so.
+  - A copy without the CLI bundle (a checkout before `pnpm build`) can't build it, and says so.
 - **Provision.**
   - A volume `codefactory-<record>-data` at `/data` holds the runner's home and its clone.
   - The container runs `codefactory-runner --home /data --backend docker --no-builtin` (plus `--fake` when the server has the Fake provider) with:
@@ -368,7 +368,6 @@ The runner's proxy keeps its agent-facing address (`http://127.0.0.1:<runnerPort
 - **Terminals** are already protocol commands (`pty.*`) with output on the `stream` channel, so they work over any link. node-pty compiled and spawned a shell in the experiment container (`pty-ok x86_64`).
 - **Browser.** The runner launches Chromium inside the sandbox, as it does locally. The screencast frames travel over the link, so remote links cap frame rate and quality (a setting). This is the same path on Docker and Upstash, which avoids Upstash's `browser: true`-at-create rule and keeps snapshots simple. Upstash's `cdpUrl()` stays an option.
 - **Dev servers** an agent starts in the sandbox are reached by the sandbox's browser on `localhost`: no port is exposed, and the user sees them in the panel. Opening one in the user's own browser would need a published port or a Box public URL; that is a later convenience.
-- **Native browser views** (desktop app, §17 Phase 2) are local-runner only: a remote runner reports no native engine and the panel uses the screencast.
 
 ## 13. The experiment
 
@@ -553,7 +552,6 @@ Each phase is one pull request well under 5,000 changed lines, written as an iss
 - Settings › Runners: every runner with backend, sandbox, state, version, platform and arch, last seen, the session it serves, and Stop and Delete actions.
 - A runner chip in the session header.
 - An inbox item when provisioning or linking fails.
-- The panel hides native-browser affordances for remote runners (by capability).
 
 **Acceptance criteria.**
 - [ ] Mock-client stories for each runner state.
