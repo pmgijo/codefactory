@@ -28,6 +28,13 @@ Read-only, from the server, with the token as HTTP basic auth (every SonarQube v
 
 If Sonar can't be reached or isn't set up, nothing else changes: the PR panel says why, and agents get the failing check's name and link as before.
 
+Paste the **raw token** from Sonar, not the Base64 value used in a manually constructed Basic
+authorization header. CodeFactory reads the token back after saving to verify that the secret
+store preserved it, and rechecks the connection when a token is saved or removed. If the OS
+keychain module is unavailable, the save notice says the token is kept in memory only and must
+be entered again after a restart. A successful save confirms storage, not that Sonar accepted the
+token; use the connection status to check authentication.
+
 For development, `pnpm dev` enables Node's environment proxy support, so the server uses
 `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` when they are configured. This applies to the
 development launcher, not to the installed CLI.

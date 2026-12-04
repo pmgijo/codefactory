@@ -272,7 +272,11 @@ describe("SonarService", () => {
 
   it("reports a refused token", async () => {
     const sonar = fakeSonar({ "/api/users/current": { status: 401, body: "" } });
-    expect(await service(sonar.fetch).status()).toMatchObject({ state: "error" });
+    const status = await service(sonar.fetch, { token: "squ_secret123" }).status();
+    expect(status).toMatchObject({ state: "error" });
+    // The shape of the stored token is shown; the token itself never is.
+    expect(status.error).toContain('13 characters, starts "squ_"');
+    expect(status.error).not.toContain("secret123");
   });
 
   it("reads each Sonar project the pull request has an analysis for, failing first", async () => {

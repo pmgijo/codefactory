@@ -17,7 +17,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AppServices } from "../services/container";
-import { badRequest } from "../services/errors";
+import { badRequest, ServiceError } from "../services/errors";
 import { listDirectories } from "../services/files/fs-browser";
 import { projectProviderModels } from "../services/providers/project-models";
 import { refreshProviderModels } from "../services/runner-port";
@@ -144,7 +144,22 @@ export function secretRoutes(s: AppServices) {
       return c.json(body);
     })
     .put("/:key", jsonBody(SetSecretRequest), async (c) => {
-      await s.secrets.set(keyParam(c.req.param("key")), c.req.valid("json").value);
+      const key = keyParam(c.req.param("key"));
+      const value = c.req.valid("json").value;
+      if (key === "sonar.token" && !/^[\x21-\x7e]+$/.test(value)) {
+        throw badRequest(
+          "The Sonar token has spaces, line breaks or non-ASCII characters. Paste the raw token only.",
+          "invalid_sonar_token",
+        );
+      }
+      await s.secrets.set(key, value);
+      if (key === "sonar.token" && (await s.secrets.get(key)) !== value) {
+        throw new ServiceError(
+          500,
+          "secret_verification_failed",
+          "Couldn't verify the Sonar token in the secret store. Save it again and check your keychain.",
+        );
+      }
       s.images.invalidate();
       return c.json({ ok: true as const });
     })
