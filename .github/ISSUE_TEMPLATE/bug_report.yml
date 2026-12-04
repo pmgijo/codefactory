@@ -49,7 +49,6 @@ body:
         - Voice / images
         - Remote access / remote runners / mobile
         - Web UI (layout, navigation, settings)
-        - Desktop app
         - CLI / install / update
         - Server / runner / database
         - Documentation
@@ -79,7 +78,6 @@ body:
       label: How do you run CodeFactory?
       options:
         - npx codefactory / npm install
-        - Desktop app
         - Source checkout (pnpm dev)
     validations:
       required: true
@@ -102,7 +100,6 @@ body:
       label: "`codefactory doctor` output"
       description: |
         Run `npx codefactory doctor` and paste what it prints. It shows the CodeFactory, Node and git versions and the state of each agent provider.
-        In the desktop app, give the version from **Settings > About** instead.
       render: shell
     validations:
       required: true
@@ -115,7 +112,6 @@ body:
         Paste the relevant lines. Where to look:
         - Runner output: the end of `~/.codefactory/logs/runner.log`
         - Server log lines: run with `CODEFACTORY_DEBUG=1 codefactory` to print them in the terminal
-        - Desktop app: `~/.codefactory/logs/desktop-server.log`
         - UI problems: the browser's developer console
 
         **Check for anything private first. Do NOT paste tokens, API keys, or the install token from your CodeFactory URL.**
