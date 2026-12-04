@@ -308,6 +308,8 @@ function mockSecrets(): SecretsApi {
             "gemini.apiKey",
             "anthropic.apiKey",
             "gateway.apiKey",
+            "github.token",
+            "sonar.token",
           ] as const
         ).map((k) => ({ key: k, set: set.has(k) })),
       }),

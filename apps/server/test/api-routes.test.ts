@@ -12,7 +12,7 @@ import {
   StartSessionResponse,
   TranscriptSearchResponse,
 } from "@codefactory/contracts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type RunningServer, startServer } from "../src";
 import type { Exec } from "../src/services/exec";
 import { removeTree } from "./support/remove-tree";
@@ -255,6 +255,23 @@ describe("api routes", () => {
     expect(
       SecretsStatus.parse((await call("GET", "/secrets")).json()).keys.every((k) => !k.set),
     ).toBe(true);
+  });
+
+  it("verifies the stored Sonar token and reports a mismatch without exposing it", async () => {
+    const token = "squ_test-token";
+    expect((await call("PUT", "/secrets/sonar.token", { value: token })).status).toBe(200);
+    expect(await server.services.secrets.get("sonar.token")).toBe(token);
+    const pasted = await call("PUT", "/secrets/sonar.token", { value: "squ_a b\u200b" });
+    expect(pasted.status).toBe(400);
+    expect(pasted.json()).toMatchObject({ error: { code: "invalid_sonar_token" } });
+    expect(await server.services.secrets.get("sonar.token")).toBe(token);
+    const get = vi.spyOn(server.services.secrets, "get").mockResolvedValueOnce("wrong-value");
+    const response = await call("PUT", "/secrets/sonar.token", { value: token });
+    expect(response.status).toBe(500);
+    expect(response.json()).toMatchObject({ error: { code: "secret_verification_failed" } });
+    expect(response.text).not.toContain(token);
+    expect(response.text).not.toContain("wrong-value");
+    get.mockRestore();
   });
 
   it("searches transcripts behind the install token and validates the query", async () => {
