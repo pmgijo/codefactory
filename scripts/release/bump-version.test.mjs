@@ -71,13 +71,12 @@ describe("bumpRepository", () => {
   const changelog = `# Changelog\n\n## [Unreleased]\n\n${UNRELEASED_POINTER}\n\n## [0.4.0] - 2026-11-08\n\n- Old.\n`;
   const read = (path) => readFileSync(join(root, path), "utf8");
 
-  function makeRepo(cli, desktop, fragments = {}) {
+  function makeRepo(cli, fragments = {}) {
     root = mkdtempSync(join(tmpdir(), "codefactory-bump-"));
-    for (const dir of ["apps/cli", "apps/desktop", "packages/contracts/src", "changes"]) {
+    for (const dir of ["apps/cli", "packages/contracts/src", "changes"]) {
       mkdirSync(join(root, dir), { recursive: true });
     }
     writeFileSync(join(root, "apps/cli/package.json"), `{\n  "version": "${cli}"\n}\n`);
-    writeFileSync(join(root, "apps/desktop/package.json"), `{\n  "version": "${desktop}"\n}\n`);
     writeFileSync(
       join(root, "packages/contracts/src/version.ts"),
       `export const SOURCE_VERSION = "${cli}";\n`,
@@ -98,25 +97,20 @@ describe("bumpRepository", () => {
 
   /** The fixture as a git repository with every file staged (no commit, so no identity needed). */
   function makeGitRepo(fragments) {
-    makeRepo("0.4.0", "0.4.0", fragments);
+    makeRepo("0.4.0", fragments);
     execFileSync("git", ["init", "--quiet"], { cwd: root });
     execFileSync("git", ["-c", "core.autocrlf=false", "add", "--all"], { cwd: root });
   }
   const gitIndex = () =>
     execFileSync("git", ["ls-files", "--stage"], { cwd: root, encoding: "utf8" });
   const snapshot = () =>
-    [
-      "apps/cli/package.json",
-      "apps/desktop/package.json",
-      "packages/contracts/src/version.ts",
-      "CHANGELOG.md",
-    ].map(read);
+    ["apps/cli/package.json", "packages/contracts/src/version.ts", "CHANGELOG.md"].map(read);
   const bumpScript = fileURLToPath(new URL("./bump-version.mjs", import.meta.url));
   const runCli = (...args) =>
     execFileSync(process.execPath, [bumpScript, ...args], { encoding: "utf8" });
 
   it("writes the new version everywhere and turns the fragments into its section", () => {
-    makeRepo("0.4.0", "0.4.0", sample);
+    makeRepo("0.4.0", sample);
     expect(bumpRepository(root, "minor", "2026-11-09")).toEqual({
       version: "0.5.0",
       date: "2026-11-09",
@@ -124,7 +118,6 @@ describe("bumpRepository", () => {
       fragments: ["changes/75-new.md", "changes/77-more.md", "changes/80-fix.md"],
     });
     expect(JSON.parse(read("apps/cli/package.json")).version).toBe("0.5.0");
-    expect(JSON.parse(read("apps/desktop/package.json")).version).toBe("0.5.0");
     expect(read("packages/contracts/src/version.ts")).toContain('"0.5.0"');
     expect(read("CHANGELOG.md")).toBe(
       changelog.replace("## [0.4.0]", `## [0.5.0] - 2026-11-09\n\n${assembled}\n\n## [0.4.0]`),
@@ -133,7 +126,7 @@ describe("bumpRepository", () => {
   });
 
   it("is a maintenance release without fragments", () => {
-    makeRepo("0.4.0", "0.4.0");
+    makeRepo("0.4.0");
     bumpRepository(root, "patch", "2026-11-09");
     expect(read("CHANGELOG.md")).toContain("## [0.4.1] - 2026-11-09\n\nMaintenance release.\n");
   });
@@ -154,7 +147,7 @@ describe("bumpRepository", () => {
   });
 
   it("refuses options in the date's place before writing anything", () => {
-    makeRepo("0.4.0", "0.4.0", sample);
+    makeRepo("0.4.0", sample);
     const files = snapshot();
     expect(() => bumpRepository(root, "patch", { dryRun: true })).toThrow(
       /date must be YYYY-MM-DD \(got \{"dryRun":true\}\); options go fourth/,
@@ -180,14 +173,9 @@ describe("bumpRepository", () => {
   });
 
   it("writes nothing when a fragment is malformed", () => {
-    makeRepo("0.4.0", "0.4.0", { ...sample, "81-bad.md": ["feature", "- X."] });
+    makeRepo("0.4.0", { ...sample, "81-bad.md": ["feature", "- X."] });
     expect(() => bumpRepository(root, "patch")).toThrow(/changes\/81-bad\.md: section/);
     expect(JSON.parse(read("apps/cli/package.json")).version).toBe("0.4.0");
     expect(readdirSync(join(root, "changes"))).toHaveLength(5);
-  });
-
-  it("refuses when the CLI and desktop versions disagree", () => {
-    makeRepo("0.4.0", "0.3.0");
-    expect(() => bumpRepository(root, "patch")).toThrow(/apps\/desktop is 0.3.0/);
   });
 });
