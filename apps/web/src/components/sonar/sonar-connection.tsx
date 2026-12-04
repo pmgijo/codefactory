@@ -103,6 +103,7 @@ export function SonarConnectionStatus() {
  */
 export function SonarConnectionSettings() {
   const { settings, update } = useSettings();
+  const recheck = useRecheckSonar();
   const sonar = settings.sonar;
   const cloud = isSonarCloud(sonar.url);
   return (
@@ -134,9 +135,9 @@ export function SonarConnectionSettings() {
       )}
       <SettingRow
         label="Token"
-        help="A user token (My Account › Security in Sonar) that can browse your projects. Kept in the OS keychain; agents never see it."
+        help="Paste the raw user token from My Account › Security in Sonar, not a Base64-encoded value. It must be able to browse your projects. Kept in the OS keychain; agents never see it."
       >
-        <SecretField secret="sonar.token" label="Sonar token" />
+        <SecretField secret="sonar.token" label="Sonar token" onChange={recheck} />
       </SettingRow>
     </SettingsSection>
   );
