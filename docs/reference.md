@@ -101,5 +101,4 @@ CodeFactory checks npm for a new version when it starts and every 6 hours (only 
 - **Running from source** (a clone of this repository) never switches versions: pull and rebuild (`git pull && pnpm install && pnpm build`).
 - **The old way still works:** `npm i -g codefactory@latest`, or `npx codefactory@latest`. A globally installed version newer than the side-by-side one always wins.
 - **Upgrading from 0.1.0:** 0.1.0 predates one-click updates; update it once by hand (`npm i -g codefactory@latest` or `npx codefactory@latest`).
-- **The desktop app** updates itself from GitHub Releases with the same banner and the same setting; see [The desktop app](desktop.md#updates).
 

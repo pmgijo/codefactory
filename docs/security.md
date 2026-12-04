@@ -12,7 +12,7 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 - **`Host` must be a loopback name** (`127.0.0.1`, `localhost`, `[::1]`), which blocks DNS-rebinding attacks.
 - **`Origin`, when present, must be CodeFactory's own**, which blocks other websites, including other apps on other localhost ports.
 - The cookie name includes the port, so two installs side by side don't clash.
-- **The browsers have no debugging port.** The runner's Chromium holds every session's tabs and cookies, so it opens no TCP port at all: the runner drives it over a private pipe, and nothing else on the machine (another session's agent, another OS user, a container reaching the host) can attach to it. The desktop app has no debugging port either; the runner reaches a session's native browser views through the app's relay on 127.0.0.1, one path per session, which needs that session's random secret, refuses web pages, and sees only that session's views.
+- **The browsers have no debugging port.** The runner's Chromium holds every session's tabs and cookies, so it opens no TCP port at all: the runner drives it over a private pipe, and nothing else on the machine (another session's agent, another OS user, a container reaching the host) can attach to it.
 
 ## Markdown from agents and GitHub
 
@@ -35,7 +35,7 @@ Agent and PM replies, the orchestrator, plan approvals, factory inbox items, Git
   object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   ```
 
-  Even if Markdown got an image past the renderer, the browser would refuse to load it from anywhere but CodeFactory. The policy also allows no inline or remote script and no `eval`, keeps network requests and WebSockets on CodeFactory, and stops other sites from framing the UI. Inline styles are allowed (UI components set them), but nothing can load through them from elsewhere. The desktop app sets the same policy on its window for everything from the server, alongside any policy the server sent. A server without one still gets it, and a stricter one, such as a stored file's, stays strict. The development UI that `pnpm dev` serves on Vite's port has no policy.
+  Even if Markdown got an image past the renderer, the browser would refuse to load it from anywhere but CodeFactory. The policy also allows no inline or remote script and no `eval`, keeps network requests and WebSockets on CodeFactory, and stops other sites from framing the UI. Inline styles are allowed (UI components set them), but nothing can load through them from elsewhere. The development UI that `pnpm dev` serves on Vite's port has no policy.
 
 ## Agents and MCP
 

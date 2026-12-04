@@ -52,7 +52,6 @@ body:
         - Voice / images
         - Remote access / remote runners / mobile
         - Web UI (layout, navigation, settings)
-        - Desktop app
         - CLI / install / update
         - Server / runner / database
         - Documentation
