@@ -152,7 +152,7 @@ export interface RemovalOptions {
  * but CodeFactory's own processes and what a person started from an app they work in. Each one's
  * ancestry is followed up to the first process that decides:
  * - the runner: an agent started it;
- * - CodeFactory or one of its ancestors (the server, the CLI, the desktop app): CodeFactory's own;
+ * - CodeFactory or one of its ancestors (the server, the CLI): CodeFactory's own;
  * - an app a person works in (`isUserApp`): the person's, like a dev server in their terminal;
  * - a parent that is gone, or younger than its child (a reused pid): whoever started it is
  *   gone, like a dev server an agent started before the runner restarted.
@@ -240,9 +240,8 @@ export function processesToEnd(opts: SelectOptions): number[] {
 
 /**
  * Whether one of `apps` (apps a person works in) is an ancestor of `row`, below CodeFactory: the
- * walk up stops at the runner, the server or one of their ancestors (`codefactory`), so neither the
- * terminal CodeFactory was started from nor the desktop app's bundle (macOS) makes every agent's
- * process a person's. It stops too at a parent that is gone, or younger than its child (a
+ * walk up stops at the runner, the server or one of their ancestors (`codefactory`), so the
+ * terminal CodeFactory was started from doesn't make every agent's process a person's. It stops too at a parent that is gone, or younger than its child (a
  * reused pid).
  */
 function runsUnderApp(

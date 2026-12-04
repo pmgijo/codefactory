@@ -129,8 +129,7 @@ export class DialogKeeper {
   }
 
   /**
-   * The dialog on `tabId` closed without an answer from here: the tab closed or navigated, or
-   * it was answered in the desktop app's own dialog box.
+   * The dialog on `tabId` closed without an answer from here: the tab closed or navigated.
    */
   closedElsewhere(tabId: string, accepted = false): void {
     const held = this.forget(tabId);

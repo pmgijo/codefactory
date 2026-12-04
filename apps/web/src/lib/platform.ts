@@ -1,32 +1,16 @@
-import type { CodeFactoryDesktopApi, CodeFactoryDesktopBrowserApi } from "@codefactory/contracts";
 import { copyText } from "./clipboard";
-import { createDesktopPlatform } from "./platform-desktop";
 
 /**
- * PlatformBridge (§13): every platform feature the UI uses goes through this interface.
- * The web implementation runs in any browser; the desktop app (§17) exposes
- * `window.codefactoryDesktop` and gets its own implementation. Features are detected through
- * `capabilities`, never by asking which shell we're in.
+ * PlatformBridge (§13): every platform feature the UI uses goes through this interface, so
+ * components never call browser APIs for notifications, badges, links or the clipboard
+ * directly. Features are detected through `capabilities`.
  */
 export interface PlatformBridge {
   readonly capabilities: {
     notifications: boolean;
     badge: boolean;
     clipboardImages: boolean;
-    /** A native folder picker that returns real paths (`pickFolder`). */
-    folderPicker: boolean;
-    /** OS integration settings: launch at login, close to tray, keep awake (Settings > App). */
-    osIntegration: boolean;
-    /** Session browsers can show as native views over the panel (`nativeBrowser`). */
-    nativeBrowser: boolean;
-    /**
-     * The shell starts the CodeFactory server itself and offers to restart it when it stops
-     * (the desktop app); elsewhere the user starts it (`codefactory`, `pnpm dev`).
-     */
-    restartsServer: boolean;
   };
-  /** Places the desktop app's native browser views (§17 Phase 2); null elsewhere. */
-  readonly nativeBrowser: CodeFactoryDesktopBrowserApi | null;
   notificationPermission(): NotificationPermission | "unsupported";
   requestNotificationPermission(): Promise<NotificationPermission | "unsupported">;
   notify(title: string, opts?: { body?: string; tag?: string; onClick?: () => void }): void;
@@ -37,12 +21,6 @@ export interface PlatformBridge {
   writeClipboard(text: string): Promise<boolean>;
   readClipboardImage(): Promise<Blob | null>;
   isFocused(): boolean;
-  /** Native folder picker (when `capabilities.folderPicker`); null when cancelled or absent. */
-  pickFolder(opts?: { title?: string; defaultPath?: string }): Promise<string | null>;
-  /** Routes opened from outside the UI (`codefactory://` links); returns the unsubscribe. */
-  onNavigate(listener: (path: string) => void): () => void;
-  /** Launch at login is possible on this OS (only meaningful with `osIntegration`). */
-  launchAtLoginSupported(): Promise<boolean>;
 }
 
 const baseTitle = typeof document !== "undefined" ? document.title : "CodeFactory";
@@ -62,13 +40,7 @@ export function createWebPlatform(): PlatformBridge {
       notifications: hasNotifications,
       badge: Boolean(nav?.setAppBadge),
       clipboardImages: Boolean(nav?.clipboard && "read" in nav.clipboard),
-      // Browsers can't return real paths; the server-side picker is used instead (§13).
-      folderPicker: false,
-      osIntegration: false,
-      nativeBrowser: false,
-      restartsServer: false,
     },
-    nativeBrowser: null,
     notificationPermission: () => (hasNotifications ? Notification.permission : "unsupported"),
     async requestNotificationPermission() {
       if (!hasNotifications) return "unsupported";
@@ -101,22 +73,7 @@ export function createWebPlatform(): PlatformBridge {
       return null;
     },
     isFocused: () => document.hasFocus() && document.visibilityState === "visible",
-    pickFolder: async () => null,
-    onNavigate: () => () => {},
-    launchAtLoginSupported: async () => false,
   };
 }
 
-/** The desktop bridge when the desktop app's preload exposed one, else the web bridge. */
-export function selectPlatform(
-  target: { codefactoryDesktop?: CodeFactoryDesktopApi } | undefined,
-): PlatformBridge {
-  const web = createWebPlatform();
-  return target?.codefactoryDesktop ? createDesktopPlatform(target.codefactoryDesktop, web) : web;
-}
-
-export const platform: PlatformBridge = selectPlatform(
-  typeof window !== "undefined"
-    ? (window as { codefactoryDesktop?: CodeFactoryDesktopApi })
-    : undefined,
-);
+export const platform: PlatformBridge = createWebPlatform();

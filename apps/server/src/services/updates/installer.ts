@@ -3,7 +3,6 @@ import { cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from
 import { join } from "node:path";
 import {
   acquireInstallLock,
-  ownNodeEnv,
   type ResolvedCommand,
   resolveNpm,
   runNpm,
@@ -130,7 +129,7 @@ export function reportedVersion(entry: string): Promise<string> {
       process.execPath,
       [entry, "--version"],
       {
-        env: ownNodeEnv({ ...process.env, CODEFACTORY_NO_SWITCH: "1" }),
+        env: { ...process.env, CODEFACTORY_NO_SWITCH: "1" },
         timeout: 60_000,
         windowsHide: true,
       },

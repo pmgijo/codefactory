@@ -17,24 +17,14 @@ const roundTrip = <T>(schema: { parse: (v: unknown) => T }, value: T) =>
 const tab = { tabId: "t1", url: "http://localhost:5173/", title: "App", active: true };
 
 describe("browser panel contracts", () => {
-  it("carries the engine and the desktop window's native preference", () => {
-    roundTrip(BrowserOpenRequest, { native: true });
-    roundTrip(BrowserOpenResponse, { cdpUrl: null, tabs: [tab], engine: "native" });
+  it("opens without a CDP endpoint", () => {
+    roundTrip(BrowserOpenRequest, { url: "localhost:3000" });
+    roundTrip(BrowserOpenResponse, { cdpUrl: null, tabs: [tab] });
     // No browser exposes a CDP endpoint, so the API never carries one (issue #318).
     const endpoint = { cdpUrl: "ws://127.0.0.1:9222/devtools/browser/x", tabs: [tab] };
     expect(BrowserOpenResponse.safeParse(endpoint).success).toBe(false);
-    roundTrip(BrowserTabsResponse, { open: true, tabs: [tab], engine: "native" });
-    roundTrip(BrowserServerMessage, {
-      type: "state",
-      viewerId: "ui-1",
-      open: true,
-      watching: false,
-      tabs: [tab],
-      engine: "native",
-    });
-    roundTrip(BrowserServerMessage, { type: "tabs", tabs: [tab], engine: "runner" });
-    expect(BrowserWsQuery.parse({ sessionId: "s1", native: "1" }).native).toBe("1");
-    expect(BrowserWsQuery.safeParse({ sessionId: "s1", native: "yes" }).success).toBe(false);
+    roundTrip(BrowserServerMessage, { type: "tabs", tabs: [tab] });
+    expect(BrowserWsQuery.parse({ sessionId: "s1", open: "1" }).open).toBe("1");
   });
 
   it("round-trips routes and channel messages", () => {

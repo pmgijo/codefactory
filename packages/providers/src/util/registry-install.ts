@@ -33,8 +33,8 @@ export function registryUrl(explicit?: string, env: NodeJS.ProcessEnv = process.
 }
 
 /**
- * Install one exact package version straight from an npm registry, without npm (the desktop
- * app has no npm, §17): read the version manifest, download the tarball, check it against the
+ * Install one exact package version straight from an npm registry, without npm (for machines
+ * where npm isn't on PATH): read the version manifest, download the tarball, check it against the
  * manifest's `dist.integrity` (sha512), extract it into a staging folder and move it into
  * `<nodeModules>/<name>`. Dependencies are not installed: use it only for packages whose
  * runtime needs none (the Claude Agent SDK, installed without optional and peer deps).
