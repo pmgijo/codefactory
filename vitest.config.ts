@@ -18,8 +18,8 @@ for (const name of process.platform === "win32" ? ["TEMP", "TMP"] : ["TMPDIR"]) 
 }
 
 /**
- * Variables CodeFactory sets on the processes it starts (the runner's home, the desktop app's
- * installer, a restart's launch info). A shell that inherited them from a running CodeFactory would
+ * Variables CodeFactory sets on the processes it starts (the runner's home, the SDK installer, a
+ * restart's launch info). A shell that inherited them from a running CodeFactory would
  * point the suites at its real home and the npm registry instead of their temp homes and fake
  * npm, so every worker starts without them; a test that needs one sets it itself. Switches a
  * developer sets on purpose (`CODEFACTORY_LIVE`, `CODEFACTORY_REQUIRE_CLI_DIST`) are kept.
@@ -42,7 +42,6 @@ for (const name of [
 const RUNNER_PROCESS_TESTS = [
   "test/browser-engine.test.ts",
   "test/browser-agent.test.ts",
-  "test/browser-native.test.ts",
   "test/browser-dialogs.test.ts",
   "test/browser-listeners.test.ts",
   "test/sessions.test.ts",
@@ -55,9 +54,7 @@ const SERVER_PROCESS_TESTS = [
   "test/opencode-e2e.test.ts",
   "test/restart-recovery.test.ts",
   "test/browser.test.ts",
-  "test/browser-native.test.ts",
 ];
-const DESKTOP_PROCESS_TESTS = ["test/relay-chromium.test.ts"];
 
 /**
  * Server suites that start a real runner process with the Fake provider: they call
@@ -144,14 +141,6 @@ const FAST = [
   "apps/web",
   "apps/cli",
   {
-    test: {
-      name: "@codefactory/desktop",
-      root: "apps/desktop",
-      include: ["test/**/*.test.ts"],
-      exclude: [...configDefaults.exclude, ...DESKTOP_PROCESS_TESTS],
-    },
-  },
-  {
     test: { name: "scripts", root: "scripts", include: ["**/*.test.mjs"], ...SPAWNS_PROCESSES },
   },
   {
@@ -197,14 +186,6 @@ const FAST = [
  * release. Run them when working on the browser, terminals or the runner's processes.
  */
 const SLOW = [
-  {
-    test: {
-      name: "@codefactory/desktop (processes)",
-      root: "apps/desktop",
-      include: DESKTOP_PROCESS_TESTS,
-      fileParallelism: false,
-    },
-  },
   {
     test: {
       name: "@codefactory/runner (processes)",

@@ -47,8 +47,8 @@ export interface InstallClaudeSdkOptions {
   npm?: ResolvedCommand;
   /**
    * `npm` runs `npm install`; `registry` downloads the tarball straight from the registry and
-   * checks its integrity (no npm needed). Default: `CODEFACTORY_DEPS_INSTALLER` (the desktop app
-   * sets `registry`), else npm when one is found, else the registry.
+   * checks its integrity (no npm needed). Default: `CODEFACTORY_DEPS_INSTALLER`, else npm when one
+   * is found, else the registry.
    */
   installer?: "npm" | "registry";
   /** Registry for the `registry` installer (tests); `npm_config_registry` or npmjs.org otherwise. */
@@ -108,7 +108,7 @@ async function runInstall(opts: InstallClaudeSdkOptions): Promise<void> {
     const installer = chooseInstaller(opts);
     const spec = `${CLAUDE_SDK_PACKAGE}@${CLAUDE_SDK_VERSION}`;
     if (installer.kind === "registry") {
-      // No npm (the desktop app): the SDK's JS entry has no runtime dependencies once its
+      // No npm on PATH: the SDK's JS entry has no runtime dependencies once its
       // optional platform binaries and peers are left out, so one verified tarball is enough.
       await installFromRegistry({
         name: CLAUDE_SDK_PACKAGE,

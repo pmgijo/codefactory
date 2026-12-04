@@ -5,10 +5,8 @@ import type { AppServices } from "../services/container";
 import { BrowserBridge } from "./browser";
 
 /**
- * The browser sockets (§12.2, §17 Phase 2):
- * - `/ws/browser`: one viewer of one session's browser (frames, tabs, input, viewport);
- * - `/ws/browser-host`: the desktop app offering native views (loopback only).
- * Returns the bridge, which also takes the runner's browser stream data.
+ * The browser socket (§12.2): `/ws/browser` is one viewer of one session's browser (frames,
+ * tabs, input, viewport). Returns the bridge, which also takes the runner's browser stream data.
  */
 export function mountBrowserSockets(
   app: Hono,
@@ -24,9 +22,5 @@ export function mountBrowserSockets(
       return c.json({ error: { code: "session_not_found", message: "No such session" } }, 404);
     return upgradeWebSocket(() => bridge.handlers(query.data))(c, next);
   });
-  app.get(
-    "/ws/browser-host",
-    upgradeWebSocket(() => services.browser.host.handlers()),
-  );
   return bridge;
 }

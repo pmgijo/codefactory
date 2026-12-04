@@ -4,7 +4,6 @@ import { ErrorInfo, Id } from "../common";
 import {
   BrowserDialog,
   BrowserDialogClosed,
-  BrowserEngine,
   BrowserFrameMetadata,
   BrowserTab,
   BrowserTabId,
@@ -78,14 +77,13 @@ export const RunnerStream = z.discriminatedUnion("kind", [
     metadata: BrowserFrameMetadata.optional(),
   }),
   /**
-   * The session's tabs changed (opened, closed, activated, navigated, retitled), or its engine
-   * did (hand-off to the runner's Chromium). An empty list means the browser closed.
+   * The session's tabs changed (opened, closed, activated, navigated, retitled). An empty list
+   * means the browser closed.
    */
   z.object({
     kind: z.literal("browser.tabs"),
     sessionId: Id,
     tabs: z.array(BrowserTab),
-    engine: BrowserEngine.optional(),
   }),
   /**
    * The session's page dialogs changed: one opened, or `closed` just closed. `dialogs` is every

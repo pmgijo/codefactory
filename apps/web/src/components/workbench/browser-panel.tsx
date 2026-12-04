@@ -1,41 +1,29 @@
 import type { BrowserInput } from "@codefactory/contracts";
 import { Globe, Loader2, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
-import { platform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 import { BrowserCanvas } from "./browser/browser-canvas";
 import { BrowserToolbar, DevServerMenu } from "./browser/browser-toolbar";
-import { NativeBrowserView } from "./browser/native-browser-view";
 import { PageDialogLayer } from "./browser/page-dialog";
 import { usePanelViewport, type ViewportMode } from "./browser/use-panel-viewport";
 import { type SessionBrowser, useSessionBrowser } from "./browser/use-session-browser";
 
 /**
- * The browser the agents drive (§12.2). In the desktop app it is a real browser view laid over
- * the panel (§17 Phase 2); elsewhere, and for a browser on the runner's Chromium, it is the
- * screencast, edge to edge. Either way the page is laid out at the panel's own size, and clicks,
- * keys and scrolling go straight to it.
+ * The browser the agents drive (§12.2): the runner's screencast, edge to edge. The page is laid
+ * out at the panel's own size, and clicks, keys and scrolling go straight to it.
  */
 export function BrowserPanel({ sessionId }: { sessionId: string }) {
-  const nativeCapable = platform.capabilities.nativeBrowser;
-  const browser = useSessionBrowser(sessionId, nativeCapable);
-  const native = nativeCapable && browser.engine === "native";
+  const browser = useSessionBrowser(sessionId);
   const [mode, setMode] = useState<ViewportMode>("fit");
   const channel = browser.channel;
   const onInput = useCallback((input: BrowserInput) => channel?.input(input), [channel]);
   // Re-registering as a viewer makes the runner send its current picture.
   const onStall = useCallback(() => channel?.watch(), [channel]);
-  // A native view has the panel's size already; only the screencast reports one.
-  const measure = usePanelViewport(native ? null : channel, mode, browser.viewport?.mine);
-  // The desktop window starts without frames; a browser on the runner's Chromium needs them.
-  const needsFrames = nativeCapable && browser.open === true && browser.engine === "runner";
-  useEffect(() => {
-    if (needsFrames) channel?.watch();
-  }, [needsFrames, channel]);
+  const measure = usePanelViewport(channel, mode, browser.viewport?.mine);
   const activeId = browser.activeTab?.tabId;
   const onDialogAnswer = useCallback(
     (dialogId: string, accept: boolean, text?: string) => {
@@ -63,7 +51,6 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
       <BrowserToolbar
         sessionId={sessionId}
         browser={browser}
-        native={native}
         viewportMode={mode}
         onViewportMode={setMode}
       />
@@ -71,7 +58,6 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
       <div
         ref={measure}
         data-testid="browser-viewport"
-        data-engine={browser.engine ?? undefined}
         data-viewport={
           browser.viewport
             ? `${browser.viewport.width}x${browser.viewport.height}@${browser.viewport.deviceScaleFactor}`
@@ -79,25 +65,15 @@ export function BrowserPanel({ sessionId }: { sessionId: string }) {
         }
         className="relative min-h-0 flex-1 overflow-hidden bg-background"
       >
-        {native ? (
-          <NativeBrowserView
-            sessionId={sessionId}
-            title={browser.activeTab?.title || "Session browser"}
-            // The view paints over everything: it steps aside (a still of the page stays) so a
-            // page dialog shows.
-            covered={browser.dialogs.length > 0}
-          />
-        ) : (
-          <BrowserCanvas
-            onFrame={browser.onFrame}
-            onInput={onInput}
-            onStall={onStall}
-            // Fill only when the page follows this panel; a preset or another viewer's size is
-            // fitted inside instead of stretched.
-            fit={mode === "fit" && browser.viewport?.mine ? "fill" : "contain"}
-            title={browser.activeTab?.title || "Session browser"}
-          />
-        )}
+        <BrowserCanvas
+          onFrame={browser.onFrame}
+          onInput={onInput}
+          onStall={onStall}
+          // Fill only when the page follows this panel; a preset or another viewer's size is
+          // fitted inside instead of stretched.
+          fit={mode === "fit" && browser.viewport?.mine ? "fill" : "contain"}
+          title={browser.activeTab?.title || "Session browser"}
+        />
         <PageDialogLayer
           dialogs={browser.dialogs}
           tabs={browser.tabs}

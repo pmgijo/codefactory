@@ -318,22 +318,6 @@ export const Settings = z.object({
       })
       .prefault({}),
   ),
-  /** The desktop app (§17). Read by the desktop app only; `npx codefactory` ignores it. */
-  desktop: z
-    .object({
-      /** Start CodeFactory (in the tray, window hidden) when you log in. */
-      launchAtLogin: z.boolean().default(false),
-      /** Closing the window keeps CodeFactory running in the tray / menu bar; Quit really quits. */
-      closeToTray: z.boolean().default(true),
-      /** Keep the computer from sleeping while an agent is running. */
-      keepAwake: z.boolean().default(true),
-      /**
-       * Show session browsers as native browser views in the app (§17 Phase 2) instead of the
-       * screencast. Applies to browsers opened from then on; off falls back to the screencast.
-       */
-      nativeBrowser: z.boolean().default(true),
-    })
-    .prefault({}),
   /** First-run setup (§14): set once the user finishes the detection checklist. */
   setup: z
     .object({

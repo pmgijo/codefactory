@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   BrowserClientMessage,
   type BrowserDialog,
-  type BrowserEngine,
   type BrowserScreencastSettings,
   type BrowserServerMessage,
   type BrowserTab,
@@ -20,8 +19,6 @@ interface AppliedViewport {
   width: number;
   height: number;
   deviceScaleFactor: number;
-  /** Native views follow the desktop panel: no viewer owns the size. */
-  fixed: boolean;
 }
 
 /** Skip frames for a socket that has this much unsent data (slow client). */
@@ -33,8 +30,6 @@ interface Viewer {
   sessionId: string;
   /** The viewer wants frames (default true); it watches as soon as the browser is open. */
   wantsWatch: boolean;
-  /** The desktop window, which shows native views itself (`native=1`). */
-  native: boolean;
   /** Registered with the runner's screencast. */
   watching: boolean;
   open: boolean;
@@ -60,8 +55,6 @@ export class BrowserBridge {
   /** Per session: the viewport the runner last applied (cleared when the browser closes). */
   private readonly applied = new Map<string, AppliedViewport>();
   private readonly applying = new Map<string, Promise<void>>();
-  /** Per session: what backs its open browser. */
-  private readonly engines = new Map<string, BrowserEngine>();
   /** Per session: page dialogs waiting for an answer (shown to viewers that connect later). */
   private readonly dialogs = new Map<string, BrowserDialog[]>();
 
@@ -75,16 +68,12 @@ export class BrowserBridge {
     let viewer: Viewer | undefined;
     return {
       onOpen: (_event, ws) => {
-        const { sessionId, open: _open, native: nativeQuery, ...settings } = query;
-        const native = nativeQuery === "1";
+        const { sessionId, open: _open, ...settings } = query;
         viewer = {
           id: `ui-${randomUUID()}`,
           ws,
           sessionId,
-          // The desktop window draws native views itself; it asks for frames only when the
-          // session's browser is on the runner's Chromium.
-          wantsWatch: !native,
-          native,
+          wantsWatch: true,
           watching: false,
           open: false,
           settings,
@@ -140,12 +129,9 @@ export class BrowserBridge {
       return;
     }
     if (stream.kind === "browser.tabs") {
-      const engineChanged =
-        stream.engine !== undefined && this.engines.get(stream.sessionId) !== stream.engine;
-      if (stream.engine) this.engines.set(stream.sessionId, stream.engine);
-      if (stream.tabs.length === 0 || engineChanged) this.applied.delete(stream.sessionId);
-      // A closed browser, or one moved to the runner's Chromium, has no dialogs open.
-      if ((stream.tabs.length === 0 || engineChanged) && this.dialogs.delete(stream.sessionId)) {
+      if (stream.tabs.length === 0) this.applied.delete(stream.sessionId);
+      // A closed browser has no dialogs open.
+      if (stream.tabs.length === 0 && this.dialogs.delete(stream.sessionId)) {
         for (const v of this.viewers.get(stream.sessionId) ?? []) {
           send(v.ws, { type: "dialogs", dialogs: [] });
         }
@@ -160,9 +146,7 @@ export class BrowserBridge {
           v.open = true;
           void this.watchIfWanted(v, stream.tabs).catch((error: unknown) => this.fail(v, error));
         } else {
-          send(v.ws, { type: "tabs", tabs: stream.tabs, engine: this.engines.get(v.sessionId) });
-          // Handed to the runner's Chromium: the page follows the panels' sizes again.
-          if (engineChanged && stream.engine === "runner") this.applyViewport(v.sessionId);
+          send(v.ws, { type: "tabs", tabs: stream.tabs });
         }
       }
     }
@@ -175,13 +159,11 @@ export class BrowserBridge {
 
   private async start(v: Viewer, openNow: boolean): Promise<void> {
     if (openNow) {
-      const opened = await this.deps.browser.open(v.sessionId, undefined, { native: v.native });
-      this.noteEngine(v.sessionId, opened.engine);
+      const opened = await this.deps.browser.open(v.sessionId);
       v.open = true;
       return this.watchIfWanted(v, opened.tabs);
     }
-    const { open, tabs, engine, dialogs } = await this.deps.browser.tabs(v.sessionId);
-    this.noteEngine(v.sessionId, engine);
+    const { open, tabs, dialogs } = await this.deps.browser.tabs(v.sessionId);
     if (open) this.noteDialogs(v.sessionId, dialogs ?? []);
     v.open = v.open || open;
     if (!v.open) return this.sendState(v, []);
@@ -204,8 +186,7 @@ export class BrowserBridge {
         if (v.watching) await this.setWatching(v, false);
         return this.sendState(v, (await browser.tabs(v.sessionId)).tabs);
       case "open": {
-        const opened = await browser.open(v.sessionId, msg.url, { native: v.native });
-        this.noteEngine(v.sessionId, opened.engine);
+        const opened = await browser.open(v.sessionId, msg.url);
         v.open = true;
         return this.watchIfWanted(v, opened.tabs);
       }
@@ -270,8 +251,7 @@ export class BrowserBridge {
       if (!size) return;
       const key = `${size.width}x${size.height}@${size.deviceScaleFactor}`;
       const known = this.applied.get(sessionId);
-      // A fixed size changes with the desktop panel, not with reports: ask again every time.
-      if (known?.key === key && !known.fixed) return this.announceViewport(sessionId);
+      if (known?.key === key) return this.announceViewport(sessionId);
       try {
         const result = await this.deps.browser.command({
           name: "browser.viewport",
@@ -285,7 +265,6 @@ export class BrowserBridge {
           width: result.width ?? size.width,
           height: result.height ?? size.height,
           deviceScaleFactor: result.deviceScaleFactor ?? size.deviceScaleFactor,
-          fixed: result.fixed === true,
         });
         this.announceViewport(sessionId);
       } catch (error) {
@@ -305,9 +284,9 @@ export class BrowserBridge {
     const applied = this.applied.get(sessionId);
     if (!applied) return;
     const owner = this.arbiters.get(sessionId)?.ownerId;
-    const { key: _k, fixed, ...viewport } = applied;
+    const { key: _k, ...viewport } = applied;
     for (const v of only ? [only] : (this.viewers.get(sessionId) ?? [])) {
-      if (v.open) send(v.ws, { type: "viewport", ...viewport, mine: !fixed && v.id === owner });
+      if (v.open) send(v.ws, { type: "viewport", ...viewport, mine: v.id === owner });
     }
   }
 
@@ -346,12 +325,7 @@ export class BrowserBridge {
   }
 
   private sendState(v: Viewer, tabs: BrowserTab[]): void {
-    const engine = v.open ? this.engines.get(v.sessionId) : undefined;
-    send(v.ws, { type: "state", viewerId: v.id, open: v.open, watching: v.watching, tabs, engine });
-  }
-
-  private noteEngine(sessionId: string, engine: BrowserEngine | undefined): void {
-    if (engine) this.engines.set(sessionId, engine);
+    send(v.ws, { type: "state", viewerId: v.id, open: v.open, watching: v.watching, tabs });
   }
 
   private noteDialogs(sessionId: string, dialogs: BrowserDialog[]): void {

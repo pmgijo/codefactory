@@ -13,7 +13,7 @@ Both directions sit behind swappable engines. The defaults are free and run in y
 | Engine | Needs | Notes |
 |---|---|---|
 | Browser (default) | A browser with the Web Speech API (Chrome, Edge) | Free |
-| Selfvoice | Nothing: it comes with CodeFactory | Free, offline, English only, works in any browser and the desktop app |
+| Selfvoice | Nothing: it comes with CodeFactory | Free, offline, English only, works in any browser |
 | ElevenLabs | An ElevenLabs API key | Scribe transcription |
 | OpenAI | An OpenAI API key (shared with OpenAI Images) | `gpt-4o-mini-transcribe` |
 
@@ -22,7 +22,7 @@ Both directions sit behind swappable engines. The defaults are free and run in y
 
 Cloud dictation captures the microphone in the browser and sends each phrase to the CodeFactory server, which forwards it to the provider with your key. Each piece of audio is sent once, so it costs the same as sending the whole recording. The key never reaches the page.
 
-If your browser has no working speech recognition (Firefox, the desktop app), the Browser engine is marked unavailable and Settings suggests Selfvoice.
+If your browser has no working speech recognition (Firefox, for example), the Browser engine is marked unavailable and Settings suggests Selfvoice.
 
 ### Selfvoice
 
@@ -34,7 +34,7 @@ Selfvoice is English dictation that comes with CodeFactory. It runs on your own 
 
 - It understands English only, and the language setting is ignored. For other languages use the browser engine or a cloud engine.
 - It uses a small, fast model (about 31 MB, part of the CodeFactory package). It is quick on any machine and less accurate than a larger model, especially with unusual technical terms.
-- The speech runtime and model are files inside the installation (`dist/voice/` in the npm package, and in the desktop app). They are not copied into `~/.codefactory`.
+- The speech runtime and model are files inside the installation (`dist/voice/` in the npm package). They are not copied into `~/.codefactory`.
 - Supported on Windows, macOS and Linux (x64 and arm64). Linux needs glibc 2.34 or newer (Ubuntu 22.04+, Debian 12+) and `libgomp1`.
 - The licences of the bundled runtime and model are in `voice/NOTICE.txt` in the package.
 

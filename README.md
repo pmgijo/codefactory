@@ -20,8 +20,6 @@ npx codefactory
 
 That's it. CodeFactory opens in your browser and uses the coding agents you already have installed and signed in. There's no account to create, no license key, no cloud service and no tracking. Everything stays on your computer.
 
-Prefer an app? **[Download the desktop app](https://github.com/pmgijo/codefactory/releases/latest)** for Windows, macOS or Linux. It's the same CodeFactory in its own window, with notifications and automatic updates, and you don't need Node.js.
-
 ---
 
 ## Contents
@@ -131,7 +129,7 @@ Full details: [Security](docs/security.md). To report a vulnerability, see [SECU
 
 **You need**
 
-- **Node.js 24 or newer** (not needed for the desktop app)
+- **Node.js 24 or newer**
 - **git**, with your name and email set
 - **At least one coding agent**, installed and signed in (see the table above)
 - *Optional:* the **GitHub CLI** (`gh auth login`) for issues, pull requests and the factories
@@ -142,8 +140,6 @@ Full details: [Security](docs/security.md). To report a vulnerability, see [SECU
 ```sh
 npx codefactory
 ```
-
-Or install the **desktop app** from the [latest release](https://github.com/pmgijo/codefactory/releases/latest): `CodeFactory-Setup-<version>.exe` on Windows, a `.dmg` on macOS, an AppImage or `.deb` on Linux. If Windows or macOS warns about an unsigned app the first time, see [The desktop app](docs/desktop.md#unsigned-builds).
 
 1. **The setup checklist** finds your agents, GitHub and git, and only asks about what's missing. Each problem has a one-click fix: an install command, or a **Sign in** button.
 2. **Add a project.** Pick a folder on your computer, or paste a GitHub link to clone one.
@@ -186,7 +182,6 @@ Start with the Automated Workflow on a test repository with auto-merge off. Set 
 | Guide | |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, setup, your first project and session |
-| [The desktop app](docs/desktop.md) | Install, notifications, updates and where data lives |
 | [Orchestration](docs/orchestration.md) | The orchestrator, project managers and agent sessions |
 | [Workbench](docs/workbench.md) | Changes, comments, undo, forks, hand-offs, files, terminal, browser and search |
 | [GitHub](docs/github.md) | Issues, pull requests, checks, reviews and evidence |

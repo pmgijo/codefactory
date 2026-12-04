@@ -178,8 +178,7 @@ export interface RunningServer {
 }
 
 /**
- * Start the CodeFactory server (§4.1). This is the only entry point; it imports nothing
- * platform-specific so a desktop shell can host it later (§17).
+ * Start the CodeFactory server (§4.1). This is the only entry point.
  */
 export async function startServer(opts: StartServerOptions): Promise<RunningServer> {
   const log = opts.log ?? (() => {});
