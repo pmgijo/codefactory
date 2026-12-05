@@ -172,7 +172,7 @@ describe("a hand-off of a session that works on an issue (#248)", () => {
       ),
     );
     expect(brief).toContain(
-      "## Later requests\n\n- From the project manager:\n  > Also add a logout button",
+      "## Later requests\n\n- From the Assistant:\n  > Also add a logout button",
     );
     expect(brief).not.toContain("Message from your project manager:");
   });

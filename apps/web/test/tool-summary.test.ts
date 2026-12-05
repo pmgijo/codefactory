@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryLabel } from "@/components/thread/work/tool-meta";
+import { entryLabel, roleToolVerb } from "@/components/thread/work/tool-meta";
 import { outputSummary, SUMMARY_MAX } from "@/components/thread/work/tool-summary";
 import type { WorkEntry } from "@/lib/transcript/timeline";
 
@@ -79,5 +79,15 @@ describe("entryLabel for MCP tools", () => {
     const json = JSON.stringify({ issue: { number: 3, title: "Ship it", url: "https://x" } });
     expect(entryLabel(mcp(json))).toEqual({ verb: "codefactory: triage_issue", meta: "Ship it" });
     expect(entryLabel(mcp()).meta).toBeUndefined();
+  });
+});
+
+describe("role tool labels", () => {
+  it("names CodeFactory's role tools by what they do, not by the old role names", () => {
+    expect(roleToolVerb("codefactory", "ask_pm", false)).toBe("Asked the Assistant");
+    expect(roleToolVerb("codefactory", "message_pm", true)).toBe("Messaging the Assistant");
+    expect(roleToolVerb("codefactory", "message_orchestrator", false)).toBe("Messaged Chief");
+    expect(roleToolVerb("codefactory", "list_projects", false)).toBeUndefined();
+    expect(roleToolVerb("other", "ask_pm", false)).toBeUndefined();
   });
 });

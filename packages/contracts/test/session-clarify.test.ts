@@ -83,7 +83,7 @@ describe("the session's Clarify record", () => {
     expect(state(record({}), true)).toBe("assumed");
     expect(state(record({ status: "completed", decidedBy: "user" }))).toBe("passed");
     expect(sessionClarifyStanding(record({ status: "completed", decidedBy: "pm" }), false)).toEqual(
-      { state: "passed", detail: "The project manager answered" },
+      { state: "passed", detail: "The Assistant answered" },
     );
     expect(state(record({ status: "cancelled" }))).toBe("skipped");
     expect(state(record({ status: "declined" }))).toBe("skipped");

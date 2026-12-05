@@ -70,10 +70,10 @@ describe("message senders", () => {
       id: "u1",
       kind: "user_message",
       status: "completed",
-      input: { text: "Message from your project manager:\nShip it" },
+      input: { text: "Message from your Assistant:\nShip it" },
     });
     expect(old.kind === "user_message" && old.input).toEqual({
-      text: "Message from your project manager:\nShip it",
+      text: "Message from your Assistant:\nShip it",
       attachments: [],
     });
   });
@@ -105,7 +105,7 @@ describe("message senders", () => {
 
   it("names the sender for the agent and records it", () => {
     expect(messageFrom("pm", "Do **this**")).toEqual({
-      text: "Message from your project manager:\nDo **this**",
+      text: "Message from your Assistant:\nDo **this**",
       attachments: [],
       from: "pm",
     });
@@ -122,31 +122,42 @@ describe("message senders", () => {
   });
 
   it("recognises the sender line on messages without a recorded sender", () => {
+    expect(splitSender("Message from Chief:\nHello")).toEqual({
+      from: "orchestrator",
+      text: "Hello",
+    });
+    expect(splitSender("Message from your Assistant:\r\nHello")).toEqual({
+      from: "pm",
+      text: "Hello",
+    });
+    expect(splitSender("Message from your Assistant:")).toEqual({ from: "pm", text: "" });
+  });
+
+  it("still recognises the sender lines of messages written before the rename", () => {
+    expect(splitSender("Message from your project manager:\nHello")).toEqual({
+      from: "pm",
+      text: "Hello",
+    });
     expect(splitSender("Message from the orchestrator:\nHello")).toEqual({
       from: "orchestrator",
       text: "Hello",
     });
-    expect(splitSender("Message from your project manager:\r\nHello")).toEqual({
-      from: "pm",
-      text: "Hello",
-    });
-    expect(splitSender("Message from your project manager:")).toEqual({ from: "pm", text: "" });
   });
 
   it("leaves the user's own text alone", () => {
     expect(splitSender("hello")).toEqual({ from: "user", text: "hello" });
     // Only a whole first line counts, and a recorded sender always wins.
-    expect(splitSender("Message from the orchestrator: hi")).toEqual({
+    expect(splitSender("Message from Chief: hi")).toEqual({
       from: "user",
-      text: "Message from the orchestrator: hi",
+      text: "Message from Chief: hi",
     });
-    expect(splitSender("Message from the orchestrator:\nhi", "user")).toEqual({
+    expect(splitSender("Message from Chief:\nhi", "user")).toEqual({
       from: "user",
-      text: "Message from the orchestrator:\nhi",
+      text: "Message from Chief:\nhi",
     });
-    expect(splitSender("Message from the orchestrator:\nhi", "pm")).toEqual({
+    expect(splitSender("Message from Chief:\nhi", "pm")).toEqual({
       from: "pm",
-      text: "Message from the orchestrator:\nhi",
+      text: "Message from Chief:\nhi",
     });
   });
 });

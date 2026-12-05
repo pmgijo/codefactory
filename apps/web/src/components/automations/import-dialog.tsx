@@ -63,8 +63,8 @@ export async function readImportFiles(files: File[]): Promise<AutomationImportSo
 function agentLine(item: AutomationImportPreviewItem): string {
   const a = item.automation?.action;
   if (!a) return "";
-  if (a.type === "message_pm") return "Messages the PM";
-  if (a.type === "triage") return "PM triage";
+  if (a.type === "message_pm") return "Messages the Assistant";
+  if (a.type === "triage") return "Assistant triage";
   return [a.provider ?? "Default agent", a.model, a.effort && `${a.effort} effort`]
     .filter(Boolean)
     .join(" · ");

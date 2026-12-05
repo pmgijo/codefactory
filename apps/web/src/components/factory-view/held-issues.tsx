@@ -17,7 +17,7 @@ export function HeldIssues({ held }: { held: FactoryHeldIssue[] }) {
   return (
     <div className="flex flex-col gap-1" data-testid="factory-held">
       {held.map((h) => {
-        const who = h.by === "pm" ? "the PM" : h.by === "user" ? "you" : null;
+        const who = h.by === "pm" ? "the Assistant" : h.by === "user" ? "you" : null;
         const since = h.since ? ` ${ago(h.since)}` : "";
         return (
           <a

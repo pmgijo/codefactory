@@ -29,8 +29,8 @@ export const TRANSCRIPT_MAX = 24_000;
 const SENDERS: Readonly<Record<Exclude<MessageSender, "user">, string>> = {
   factory: "the software factory",
   automation: "an automation",
-  pm: "the project manager",
-  orchestrator: "the orchestrator",
+  pm: "the Assistant",
+  orchestrator: "Chief",
   codefactory: "CodeFactory",
 };
 
@@ -40,7 +40,7 @@ const SPEAKERS: Readonly<Record<MessageSender, string>> = {
   factory: "Factory",
   automation: "Automation",
   pm: "Assistant",
-  orchestrator: "Orchestrator",
+  orchestrator: "Chief",
   codefactory: "CodeFactory",
 };
 

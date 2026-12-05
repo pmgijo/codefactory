@@ -84,7 +84,7 @@ export function describeTrigger(t: AutomationTrigger): string {
 
 export const ACTION_LABEL: Record<Automation["action"]["type"], string> = {
   start_session: "Start an agent session",
-  message_pm: "Message the PM",
+  message_pm: "Message the Assistant",
   triage: "Triage the issue",
 };
 
@@ -95,7 +95,8 @@ export const OVERLAP_LABEL: Record<OverlapPolicy, string> = {
 };
 
 export const OVERLAP_HELP: Record<OverlapPolicy, string> = {
-  "skip-if-running": "A trigger while matching work runs is recorded as skipped and the PM told.",
+  "skip-if-running":
+    "A trigger while matching work runs is recorded as skipped and the Assistant told.",
   queue: "The new run waits and starts when the running work finishes.",
   "run-anyway": "Starts alongside the running work.",
 };

@@ -387,10 +387,10 @@ export class RoleSessions {
       projectId: role === "pm" ? (projectId as string) : null,
       role,
       workspace: { mode: "repo_root" },
-      purpose: project ? `Project manager for ${project.name}` : "Orchestrator",
+      purpose: project ? `Assistant for ${project.name}` : "Chief",
       workKey: project ? `pm:${project.slug}` : "orchestrator:main",
       startedBy: { kind: "user" },
-      title: project ? `Assistant · ${project.name}` : "Orchestrator",
+      title: project ? `Assistant · ${project.name}` : "Chief",
       autonomy: "auto",
       ...(plan.provider && this.loaded(plan.provider) && { provider: plan.provider }),
     });
