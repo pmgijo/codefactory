@@ -25,14 +25,14 @@ export interface ReportNames {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-  orchestrator: "Orchestrator",
-  pm: "Project manager",
+  orchestrator: "Chief",
+  pm: "Assistant",
   agent: "Agent",
 };
 const SOURCE_LABELS: Record<string, string> = {
   user: "You",
-  orchestrator: "Orchestrator",
-  pm: "Project manager",
+  orchestrator: "Chief",
+  pm: "Assistant",
   automation: "Automations",
   factory: "Factory",
 };

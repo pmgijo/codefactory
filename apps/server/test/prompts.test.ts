@@ -90,14 +90,14 @@ describe("agent system prompt", () => {
       - This worktree and its branch are yours: edit files, run the project's checks and commit as you go without asking, unless your brief says otherwise.
       - When the work is done, open the pull request with \`create_pull_request\` (it links your issue), unless your brief says otherwise.
       - Ask with \`ask_user\` only for a decision that is the user's to make: destructive or irreversible steps (deleting data or someone else's work, force-pushing, rewriting shared history), spending money or creating accounts or credentials, outward-facing actions your brief didn't ask for (publishing, releases, deploys, messages or comments to other people), protected areas, or a request with two readings that lead to substantially different work. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.
-      - Your project manager started this session and sees your questions first; it answers what it can. Its brief is your first message, its later messages start with "Message from your project manager:", and nobody may be watching live.
+      - Your Assistant started this session and sees your questions first; it answers what it can. Its brief is your first message, its later messages start with "Message from your Assistant:", and nobody may be watching live.
       - Never read or list CodeFactory's own home or database; use the CodeFactory MCP tools for CodeFactory state.
       - End each turn with what you did and what you assumed, not with a question. Put optional next steps in \`suggest_followups\` instead of asking "Want me to ...?".
 
       "
     `);
     expect(text).toContain(
-      "Your project manager started this session and sees your questions first; it answers what it can.",
+      "Your Assistant started this session and sees your questions first; it answers what it can.",
     );
     expect(text).toContain(
       "When the work is done, open the pull request with `create_pull_request`",
@@ -117,11 +117,9 @@ describe("agent system prompt", () => {
   it("names automations and the orchestrator as starters, with the PM answering questions", () => {
     const auto = agentPrompt(agent({ startedBy: { kind: "automation", id: "a1" } }), github);
     expect(auto).toContain("An automation started this session, not the user");
-    expect(auto).toContain(
-      "Your project manager sees your questions first; it answers what it can.",
-    );
+    expect(auto).toContain("Your Assistant sees your questions first; it answers what it can.");
     const orch = agentPrompt(agent({ startedBy: { kind: "orchestrator" } }), github);
-    expect(orch).toContain("The orchestrator started this session, not the user.");
+    expect(orch).toContain("Chief started this session, not the user.");
   });
 
   it("only lets agents in their own worktree commit without asking", () => {

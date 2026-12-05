@@ -74,7 +74,7 @@ export function sessionClarifyStanding(record: SessionClarify, hasPr: boolean): 
     return { state: "waiting", detail: "Waiting for your answer" };
   }
   if (q.status === "completed") {
-    const by = q.decidedBy === "pm" ? "The project manager answered" : "You answered";
+    const by = q.decidedBy === "pm" ? "The Assistant answered" : "You answered";
     return { state: "passed", detail: by };
   }
   return { state: "skipped", detail: "The question was withdrawn" };

@@ -92,11 +92,11 @@ function starterLine(session: PromptSession): string | null {
     case "user":
       return null;
     case "pm":
-      return '- Your project manager started this session and sees your questions first; it answers what it can. Its brief is your first message, its later messages start with "Message from your project manager:", and nobody may be watching live.';
+      return '- Your Assistant started this session and sees your questions first; it answers what it can. Its brief is your first message, its later messages start with "Message from your Assistant:", and nobody may be watching live.';
     case "automation":
-      return "- An automation started this session, not the user, and nobody may be watching live. Your project manager sees your questions first; it answers what it can.";
+      return "- An automation started this session, not the user, and nobody may be watching live. Your Assistant sees your questions first; it answers what it can.";
     case "orchestrator":
-      return "- The orchestrator started this session, not the user. Your project manager sees your questions first; it answers what it can.";
+      return "- Chief started this session, not the user. Your Assistant sees your questions first; it answers what it can.";
   }
 }
 

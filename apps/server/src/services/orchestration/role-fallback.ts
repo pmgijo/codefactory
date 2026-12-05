@@ -85,9 +85,8 @@ export function pickFallback(opts: {
   return order.find(usable) ?? null;
 }
 
-/** "Orchestrator" or "PM", to start a sentence about the role. */
-export const roleName = (role: "orchestrator" | "pm") =>
-  role === "pm" ? "Assistant" : "Orchestrator";
+/** "Chief" or "Assistant", to start a sentence about the role. */
+export const roleName = (role: "orchestrator" | "pm") => (role === "pm" ? "Assistant" : "Chief");
 
 /**
  * The line shown in the role's chat and the inbox. `names` are the providers' names for people

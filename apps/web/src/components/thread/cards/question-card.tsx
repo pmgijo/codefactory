@@ -53,7 +53,7 @@ export function QuestionCard({
           />
         ))}
         {item.decidedBy === "pm" && (
-          <p className="text-2xs text-muted-foreground">Answered by the project manager</p>
+          <p className="text-2xs text-muted-foreground">Answered by the Assistant</p>
         )}
         {item.status === "cancelled" && (
           <p className="text-2xs text-muted-foreground">

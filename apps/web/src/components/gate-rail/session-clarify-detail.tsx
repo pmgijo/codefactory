@@ -20,7 +20,7 @@ function questionLine(clarify: SessionClarify, hasPr: boolean): string {
         : "It asked you a question before changing code; it waits for your answer in the session.";
     case "completed":
       return q.decidedBy === "pm"
-        ? "It asked a question before changing code; the project manager answered it."
+        ? "It asked a question before changing code; the Assistant answered it."
         : "It asked you a question before changing code, and you answered it.";
     default:
       return "It asked a question before changing code, and the question was withdrawn.";

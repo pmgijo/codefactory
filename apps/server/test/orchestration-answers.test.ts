@@ -66,7 +66,7 @@ describe("answer_question", () => {
     );
     expect(res.isError).toBe(false);
     const asked = await asking;
-    expect(asked.text).toContain("Your project manager answered");
+    expect(asked.text).toContain("Your Assistant answered");
     expect(asked.text).toContain("Zod: the project already uses it");
     const closed = inboxItem(item.id);
     expect(closed.status).toBe("resolved");

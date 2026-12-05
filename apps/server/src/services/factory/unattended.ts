@@ -134,7 +134,7 @@ export function recordDecision(
       "",
       req.needsHuman
         ? "The factory carried on with everything that doesn't depend on this. Reply in the session, or change the vision, to settle it."
-        : "Nothing waited on you. To change it, tell the project manager or edit the vision.",
+        : "Nothing waited on you. To change it, tell the Assistant or edit the vision.",
     ].join("\n"),
   });
   return {
