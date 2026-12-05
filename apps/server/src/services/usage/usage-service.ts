@@ -14,8 +14,9 @@ import {
   type UsageSettingsInit,
   type UsageSettingsResponse,
 } from "@codefactory/contracts";
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, like, lt } from "drizzle-orm";
 import type { Db } from "../../db/client";
+import { rowToInbox } from "../../db/rows";
 import { automations, githubPrs, inboxItems, projects, sessions } from "../../db/schema";
 import { rateLimitWindows, usageLedger } from "../../db/schema-usage";
 import type { EventStore } from "../../events/store";
@@ -23,6 +24,7 @@ import { writeJsonFile } from "../../json-file";
 import { loadUserJsonFile } from "../../user-json-file";
 import { badRequest } from "../errors";
 import { FILE_RESET_NOTICES, reportFileReset } from "../file-reset-notice";
+import { closedItem } from "../inbox-service";
 import {
   addDays,
   dayKey,
@@ -32,6 +34,7 @@ import {
   totalsOf,
   utcWindow,
 } from "./aggregate";
+import { usageSettlements } from "./alert-settle";
 import {
   type AlertSpec,
   budgetAlerts,
@@ -58,6 +61,11 @@ export interface UsageServiceOptions {
   providerName?: (id: string) => string;
   /** Delay before checking budgets and limits after usage arrives (default 1.5 s). */
   alertDelayMs?: number;
+  /**
+   * How often to check alerts with no usage arriving, so an alert whose window reset or whose
+   * budget period ended settles while nothing runs (default 15 min; 0 turns it off).
+   */
+  alertSweepMs?: number;
   now?: () => number;
   log?: (message: string) => void;
 }
@@ -65,6 +73,7 @@ export interface UsageServiceOptions {
 /** Usage and cost reports, budgets and rate-limit alerts (§12.6), over the usage ledger. */
 export class UsageService {
   private alertTimer: ReturnType<typeof setTimeout> | undefined;
+  private sweepTimer: ReturnType<typeof setInterval> | undefined;
   private unsubscribe: (() => void) | undefined;
   private cachedSettings: UsageSettings | undefined;
   /** Provider budget figures, kept briefly so the top bar's polling stays cheap. */
@@ -90,11 +99,21 @@ export class UsageService {
         }
       }
     });
+    // Alerts left from before a restart, then now and then while nothing runs.
+    this.scheduleAlerts();
+    const sweepMs = this.opts.alertSweepMs ?? 15 * 60_000;
+    if (sweepMs > 0) {
+      this.sweepTimer = setInterval(() => this.scheduleAlerts(), sweepMs);
+      this.sweepTimer.unref?.();
+    }
   }
 
   stop(): void {
     this.unsubscribe?.();
     if (this.alertTimer) clearTimeout(this.alertTimer);
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    this.alertTimer = undefined;
+    this.sweepTimer = undefined;
   }
 
   // ---------------------------------------------------------------- settings
@@ -342,7 +361,10 @@ export class UsageService {
     return statuses;
   }
 
-  /** Raise inbox items for budgets and rate-limit windows that crossed their thresholds. */
+  /**
+   * Raise inbox items for budgets and rate-limit windows that crossed their thresholds, and
+   * settle the open ones that no longer hold (`usageSettlements`).
+   */
   async checkAlerts(): Promise<InboxItem[]> {
     const names = new Map(
       this.opts.db
@@ -351,12 +373,55 @@ export class UsageService {
         .all()
         .map((p) => [p.id, p.name]),
     );
+    const budgets = this.budgetStatuses();
+    const providers = this.providerBudgetStatuses();
     const specs = [
-      ...budgetAlerts(this.budgetStatuses(), (id) => names.get(id) ?? "Project"),
-      ...providerBudgetAlerts(this.providerBudgetStatuses()),
+      ...budgetAlerts(budgets, (id) => names.get(id) ?? "Project"),
+      ...providerBudgetAlerts(providers),
       ...rateLimitAlerts((await this.limits()).windows, this.settings().rateLimitWarnPercent),
     ];
-    return this.raise(specs);
+    const raised = this.raise(specs);
+    this.settleStale(specs, budgets, providers);
+    return raised;
+  }
+
+  /** Close the open usage alerts whose window reset, budget period ended, or newer alert replaced them. */
+  private settleStale(
+    specs: AlertSpec[],
+    budgets: BudgetStatus[],
+    providers: ProviderBudgetStatus[],
+  ): void {
+    const open = this.opts.db
+      .select()
+      .from(inboxItems)
+      .where(and(eq(inboxItems.status, "open"), like(inboxItems.id, "inbox:usage:%")))
+      .all()
+      .map(rowToInbox);
+    if (open.length === 0) return;
+    const settled = usageSettlements(
+      open.map((i) => i.id),
+      {
+        now: this.now(),
+        current: specs,
+        budgetPeriods: new Map(budgets.map((b) => [b.budget.id, b.periodStart])),
+        providerBudgetPeriods: new Map(providers.map((b) => [b.budget.id, b.periodStart])),
+      },
+    );
+    if (settled.length === 0) return;
+    const byId = new Map(open.map((i) => [i.id, i]));
+    const at = new Date(this.now()).toISOString();
+    this.opts.store.append(
+      settled.map(({ id, note }) => {
+        const item = closedItem(
+          byId.get(id) as InboxItem,
+          "resolved",
+          { by: "codefactory", note },
+          at,
+        );
+        return { type: "inbox.updated", sessionId: null, payload: { item } };
+      }),
+    );
+    this.opts.log?.(`usage: settled ${settled.length} usage alert(s) that no longer hold`);
   }
 
   // ---------------------------------------------------------------- internals

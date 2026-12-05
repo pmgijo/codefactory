@@ -35,6 +35,25 @@ import { lastMergeReverted } from "./stats";
 import { OWNED_STAGES } from "./store";
 import { DECISION_INBOX_PREFIX } from "./unattended";
 
+/** The inbox item id of a project's digest for `day`. */
+export function digestInboxId(projectId: string, day: string): string {
+  return `inbox:factory-digest:${projectId}:${day}`;
+}
+
+/**
+ * Settle the project's open digests from before `day` (§11.1): the newest digest is the one to
+ * read, and it carries forward whatever still waits on a person.
+ */
+export function settleOlderDigests(inbox: InboxService, projectId: string, day: string): void {
+  const prefix = digestInboxId(projectId, "");
+  const current = digestInboxId(projectId, day);
+  for (const item of inbox.list({ projectId })) {
+    if (item.id.startsWith(prefix) && item.id < current) {
+      inbox.settle(item, { by: "codefactory", note: "A newer digest replaced it" });
+    }
+  }
+}
+
 /** Build, store and announce a day's digest: an inbox item and a notice to the orchestrator. */
 export async function writeDigest(
   ctx: FactoryContext,
@@ -64,8 +83,9 @@ export async function writeDigest(
     now: ctx.now(),
   });
   ctx.store.saveDigest(digest);
+  const id = digestInboxId(project.id, day);
   raiseInbox(ctx, {
-    id: `inbox:factory-digest:${project.id}:${day}`,
+    id,
     kind: "automation_result",
     notify: "factory",
     priority: "low",
@@ -73,6 +93,7 @@ export async function writeDigest(
     title: `Factory digest: ${project.name}, ${day} (${digest.shipped.length} shipped, ${digest.rejected.length} rejected, ${digest.waiting.length} waiting)`,
     body: digest.text,
   });
+  settleOlderDigests(inbox, project.id, day);
   factoryNotice(ctx, {
     id: `factory.digest:${digest.id}`,
     projectId: project.id,
