@@ -190,7 +190,7 @@ async function tooLarge(
       .comment(
         project.id,
         item.pr.number,
-        `This PR is larger than the CodeFactory factory's size limit (${size?.detail ?? "over the limit"}). The project manager will split the work into smaller issues or allow it as one change.`,
+        `This PR is larger than the CodeFactory factory's size limit (${size?.detail ?? "over the limit"}). The Assistant will split the work into smaller issues or allow it as one change.`,
       )
       .catch((error: unknown) => ctx.log?.(`factory: comment: ${errorMessage(error)}`));
   }

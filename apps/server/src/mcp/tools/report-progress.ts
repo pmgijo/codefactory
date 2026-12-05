@@ -5,7 +5,7 @@ import { defineTool } from "../define";
 export const reportProgress = defineTool({
   name: "report_progress",
   description:
-    "Report what you are doing right now in one short line (for example 'Writing tests for the parser, 3 of 5 passing'). Call it when you start a new phase of work. It updates the status the user and project manager see; it does not end your turn.",
+    "Report what you are doing right now in one short line (for example 'Writing tests for the parser, 3 of 5 passing'). Call it when you start a new phase of work. It updates the status the user and the Assistant see; it does not end your turn.",
   roles: ["agent"],
   scope: "session",
   alwaysLoad: true,

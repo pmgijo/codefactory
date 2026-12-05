@@ -192,7 +192,7 @@ export async function announceType(
     scout: "by the scout",
     system: "by CodeFactory",
     user: "by a maintainer",
-    pm: "by the project manager",
+    pm: "by the Assistant",
   };
   await ctx.github
     .comment(

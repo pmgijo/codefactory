@@ -47,7 +47,7 @@ describe("messages from a PM or the orchestrator record their sender", () => {
       (await userInputs(agentId)).find((i) => i.text.includes("pnpm")),
     );
     expect(input.from).toBe("pm");
-    expect(input.text).toBe("Message from your project manager:\nUse **pnpm**, not npm");
+    expect(input.text).toBe("Message from your Assistant:\nUse **pnpm**, not npm");
     // The user's own message records no sender.
     expect((await userInputs(agentId))[0]).toEqual({ text: "start", attachments: [] });
   });
@@ -93,6 +93,6 @@ describe("messages from a PM or the orchestrator record their sender", () => {
     expect(input.from).toBe("orchestrator");
     // The status digest comes first; the sender line stays right before the message.
     expect(input.text).toContain("<codefactory_status project=");
-    expect(input.text.endsWith("Message from the orchestrator:\nBump the version")).toBe(true);
+    expect(input.text.endsWith("Message from Chief:\nBump the version")).toBe(true);
   });
 });

@@ -181,7 +181,7 @@ export class LoopGuard {
       projectId,
       target: "pm",
       sessionId: fromSessionId,
-      title: "Message from the orchestrator",
+      title: "Message from Chief",
       data: { fromSessionId, text },
     });
     const key = pmKey(projectId);

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 const starterIcon = { user: User, orchestrator: Bot, pm: Bot, automation: Workflow };
 const starterLabel = {
   user: "you",
-  orchestrator: "orchestrator",
+  orchestrator: "Chief",
   pm: "Assistant",
   automation: "automation",
 };

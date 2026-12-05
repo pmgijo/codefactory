@@ -68,15 +68,15 @@ const FORK_HOW: Readonly<Record<ForkKind, string>> = {
 /** Who writes the replies in a session's own threads. */
 const SPEAKERS: Readonly<Record<Role, string>> = {
   agent: "Agent",
-  pm: "Project manager",
-  orchestrator: "Orchestrator",
+  pm: "Assistant",
+  orchestrator: "Chief",
 };
 
 /** The export's heading: the session's title, or the role for the orchestrator and PMs. */
 export function transcriptTitle(session: Session, projectName: string | null): string {
-  if (session.role === "orchestrator") return "Orchestrator";
+  if (session.role === "orchestrator") return "Chief";
   if (session.role === "pm") {
-    return projectName ? `Project manager · ${oneLine(projectName)}` : "Project manager";
+    return projectName ? `Assistant · ${oneLine(projectName)}` : "Assistant";
   }
   return oneLine(session.title ?? session.purpose) || "Session";
 }

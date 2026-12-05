@@ -339,8 +339,8 @@ export function LimitsEditor({
             </Field>
           </div>
           <p className="text-3xs text-muted-foreground">
-            Over the limit, the project manager splits the work or allows it as one change (an
-            initial scaffold, say). Nothing waits on you.
+            Over the limit, the Assistant splits the work or allows it as one change (an initial
+            scaffold, say). Nothing waits on you.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field

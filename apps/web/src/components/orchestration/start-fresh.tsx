@@ -177,7 +177,7 @@ function StartFreshDialog({
  * (a newer session holds the role), with a link to the current one.
  */
 export function ArchivedRoleNotice({ session }: { session: Session }) {
-  const name = session.role === "pm" ? "project manager" : "orchestrator";
+  const name = session.role === "pm" ? "Assistant" : "Chief";
   return (
     <div className="mx-auto flex w-full max-w-[46rem] items-center gap-2.5 px-6 pb-4">
       <p className="flex flex-1 items-center gap-2 rounded-xl border border-dashed border-border px-3.5 py-2.5 text-xs text-muted-foreground">
