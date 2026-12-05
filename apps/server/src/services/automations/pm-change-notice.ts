@@ -108,9 +108,9 @@ export function pmChangeInbox(
   return changeNotice(
     after,
     {
-      title: `Automation switched off: the project manager changed "${shortName(after.name)}"`,
+      title: `Automation switched off: the Assistant changed "${shortName(after.name)}"`,
       body: [
-        "The project manager changed what this automation does, so it was switched off. It runs again only once you switch it on in Automations.",
+        "The Assistant changed what this automation does, so it was switched off. It runs again only once you switch it on in Automations.",
         `Changed: ${automationChanges(before, after).join("; ")}.`,
       ].join("\n"),
       projectId: by.projectId,

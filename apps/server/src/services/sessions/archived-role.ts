@@ -12,9 +12,9 @@ export function isArchivedRoleSession(session: Pick<Session, "role" | "archivedA
 
 /** The refusal for a message, wake or unarchive of an archived role session. */
 export function archivedRoleRefusal(session: Pick<Session, "role">): ServiceError {
-  const name = session.role === "pm" ? "project manager" : "orchestrator";
+  const name = session.role === "pm" ? "Assistant" : "Chief";
   return conflict(
-    `This ${name} conversation is archived and read-only. Write to the ${name}'s current conversation instead.`,
+    `This ${name} conversation is archived and read-only. Write to the current ${name} conversation instead.`,
     "role_session_archived",
   );
 }

@@ -239,7 +239,7 @@ describe("QuestionCard", () => {
         sessionId="s1"
       />,
     );
-    expect(screen.getByText("Answered by the project manager")).toBeTruthy();
+    expect(screen.getByText("Answered by the Assistant")).toBeTruthy();
   });
 
   it("wraps a long free-text answer instead of squeezing the question", () => {

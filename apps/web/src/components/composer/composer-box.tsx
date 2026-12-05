@@ -24,7 +24,7 @@ import { useDictation } from "./use-dictation";
 import { VoiceButton } from "./voice-button";
 
 export const composerPlaceholders: Record<Session["role"], string> = {
-  orchestrator: "Ask the orchestrator to start a project, triage issues or check on work…",
+  orchestrator: "Ask Chief to start a project, triage issues or check on work…",
   pm: "Message the Assistant…",
   agent: "Message the agent — @ to mention files, / for commands and skills",
 };

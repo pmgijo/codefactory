@@ -166,7 +166,7 @@ describe("the handoff brief", () => {
     expect(brief).toContain(`${"t".repeat(3_999)}…\n(2 attachments not included here)`);
     expect(brief).not.toContain("t".repeat(4_001));
     expect(brief).toContain(
-      `- From the project manager:\n  > x${"y".repeat(598)}…\n  (1 attachment not included here)`,
+      `- From the Assistant:\n  > x${"y".repeat(598)}…\n  (1 attachment not included here)`,
     );
   });
 

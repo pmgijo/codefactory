@@ -115,12 +115,18 @@ export type UserInputInit = z.input<typeof UserInput>;
 export type RoleSender = "pm" | "orchestrator";
 
 /**
- * The first line of a message from a PM or the orchestrator, telling the agent who wrote it.
+ * The first line of a message from an Assistant or Chief, telling the agent who wrote it.
  * The only definition of these words: the server writes them, the UI recognises them.
  */
 export const SENDER_LINES: Readonly<Record<RoleSender, string>> = {
-  pm: "Message from your project manager:",
-  orchestrator: "Message from the orchestrator:",
+  pm: "Message from your Assistant:",
+  orchestrator: "Message from Chief:",
+};
+
+/** The lines written before the Assistant and Chief were named so, still recognised in old messages. */
+const EARLIER_SENDER_LINES: Readonly<Record<RoleSender, readonly string[]>> = {
+  pm: ["Message from your project manager:"],
+  orchestrator: ["Message from the orchestrator:"],
 };
 
 /**
@@ -143,10 +149,11 @@ export function splitSender(
 ): { from: MessageSender; text: string } {
   for (const sender of ["pm", "orchestrator"] as const) {
     if (from !== undefined && from !== sender) continue;
-    const line = SENDER_LINES[sender];
-    const rest = text.slice(line.length);
-    if (text.startsWith(line) && (rest === "" || /^\r?\n/.test(rest))) {
-      return { from: sender, text: rest.replace(/^\r?\n/, "") };
+    for (const line of [SENDER_LINES[sender], ...EARLIER_SENDER_LINES[sender]]) {
+      const rest = text.slice(line.length);
+      if (text.startsWith(line) && (rest === "" || /^\r?\n/.test(rest))) {
+        return { from: sender, text: rest.replace(/^\r?\n/, "") };
+      }
     }
   }
   return { from: from ?? "user", text };

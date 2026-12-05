@@ -47,8 +47,8 @@ const FILES_SHOWN = 20;
 
 const SENDERS: Readonly<Record<MessageSender, string>> = {
   user: "User",
-  pm: "Project manager",
-  orchestrator: "Orchestrator",
+  pm: "Assistant",
+  orchestrator: "Chief",
   factory: "Software factory",
   automation: "Automation",
   codefactory: "CodeFactory",
@@ -63,7 +63,7 @@ const DECISIONS: Readonly<Record<ApprovalDecision, string>> = {
 const DECIDERS: Readonly<Record<ApprovalDecider, string>> = {
   user: "the user",
   policy: "CodeFactory's permission policy",
-  pm: "the project manager",
+  pm: "the Assistant",
 };
 
 /** A list item whose continuation lines are indented under its first. */
@@ -240,7 +240,7 @@ function questionBlock(item: ItemOf<"user_question">, speaker: string): string {
   });
   const parts = [heading, lines.join("\n")];
   if (item.answers && item.decidedBy) {
-    parts.push(`_Answered by ${item.decidedBy === "pm" ? "the project manager" : "the user"}._`);
+    parts.push(`_Answered by ${item.decidedBy === "pm" ? "the Assistant" : "the user"}._`);
   }
   return parts.join("\n\n");
 }

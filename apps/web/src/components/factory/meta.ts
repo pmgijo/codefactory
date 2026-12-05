@@ -30,8 +30,8 @@ export const MODES: {
   {
     id: "assisted",
     label: "Assisted",
-    summary: "You, the PM and automations find work; you review and merge every PR.",
-    finds: "You, the PM, automations",
+    summary: "You, the Assistant and automations find work; you review and merge every PR.",
+    finds: "You, the Assistant, automations",
     merges: "You",
   },
   {

@@ -52,7 +52,7 @@ export const askUser = defineTool({
       signal,
     );
     if (outcome.status === "answered") {
-      const who = outcome.by === "pm" ? "Your project manager" : "The user";
+      const who = outcome.by === "pm" ? "Your Assistant" : "The user";
       return `${who} answered:\n${outcome.text}`;
     }
     if (outcome.status === "dismissed") return "The user dismissed the question without answering.";

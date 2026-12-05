@@ -69,12 +69,32 @@ export function entryLabel(e: WorkEntry): { verb: string; target?: string; meta?
     case "mcp":
       if (isImageTool(e))
         return { verb: running ? "Generating image" : "Generated image", target: e.title };
-      return { verb: e.title ?? `${e.server} · ${e.tool}`, meta: outputSummary(e.output?.text) };
+      return {
+        verb: roleToolVerb(e.server, e.tool, running) ?? e.title ?? `${e.server} · ${e.tool}`,
+        meta: outputSummary(e.output?.text),
+      };
     case "browser":
       return { verb: e.title ?? `Browser ${e.action}`, target: e.url };
     default:
       return { verb: e.title ?? e.toolName };
   }
+}
+
+/**
+ * CodeFactory's tools named after a role's internal id (`pm` is the Assistant, the orchestrator
+ * is Chief): their raw names would show the old role names, so they read as what they do.
+ */
+const ROLE_TOOLS: Readonly<Record<string, readonly [running: string, done: string]>> = {
+  ask_pm: ["Asking the Assistant", "Asked the Assistant"],
+  message_pm: ["Messaging the Assistant", "Messaged the Assistant"],
+  message_orchestrator: ["Messaging Chief", "Messaged Chief"],
+};
+
+/** The verb for one of CodeFactory's role tools, or undefined for any other tool. */
+export function roleToolVerb(server: string, tool: string, running: boolean): string | undefined {
+  if (server !== "codefactory") return undefined;
+  const verbs = ROLE_TOOLS[tool];
+  return verbs ? verbs[running ? 0 : 1] : undefined;
 }
 
 export function isImageTool(e: WorkEntry): boolean {

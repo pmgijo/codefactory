@@ -13,7 +13,7 @@ export const UNWATCHED_APPROVAL_WAIT_MS = 30 * 60_000;
 export function noAnswerDenial(waitMs: number): string {
   const minutes = Math.max(1, Math.round(waitMs / 60_000));
   return [
-    `Not approved: nobody answered within ${minutes} minute${minutes === 1 ? "" : "s"}, and this session runs unattended (started by an automation, a project manager or the factory). Don't wait for it or try the same thing again.`,
+    `Not approved: nobody answered within ${minutes} minute${minutes === 1 ? "" : "s"}, and this session runs unattended (started by an automation, an Assistant or the factory). Don't wait for it or try the same thing again.`,
     "- Find a way that stays inside your worktree, or skip this step. To publish your work, commit it and call `create_pull_request`.",
     "- If the task can't be finished without it, say what you needed and why in your final message, or call `finish` with outcome `blocked`, so the user sees it.",
   ].join("\n");

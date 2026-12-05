@@ -230,7 +230,7 @@ function noteRelease(
 }
 
 function byWhom(by: FactoryHoldBy): string {
-  return by === "pm" ? "the project manager" : "a maintainer";
+  return by === "pm" ? "the Assistant" : "a maintainer";
 }
 
 /** Say on the issue what happened and why; a comment GitHub refuses is only logged. */

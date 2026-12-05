@@ -147,8 +147,8 @@ describe("transcript export: header", () => {
         forkedFromTitle: "First try",
       }),
     );
-    expect(md.startsWith("# Project manager · acme-app\n")).toBe(true);
-    expect(md).toContain("- **Role:** Project manager");
+    expect(md.startsWith("# Assistant · acme-app\n")).toBe(true);
+    expect(md).toContain("- **Role:** Assistant");
     expect(md).toContain("- **Handed off from:** First try");
     expect(md).toContain("- **Status:** Done (archived)");
     expect(md).toContain("- **Result:** success. Fixed it. Tests pass.");
@@ -230,7 +230,7 @@ describe("transcript export: turns", () => {
     expect(md).toContain("**Agent**\n\nDone **now**.");
     expect(md).toContain("## Turn 2 · 2026-11-14 10:02 UTC · failed");
     // A PM's message is the PM's, not the user's, and loses its sender line.
-    expect(md).toContain("**Project manager**\n\nShip it");
+    expect(md).toContain("**Assistant**\n\nShip it");
     expect(md).not.toContain("Message from your project manager:");
     expect(md).toContain("> **Turn failed:** Overloaded");
     expect(md).not.toContain("SECRET THOUGHTS");
@@ -516,7 +516,7 @@ describe("transcript export: turns", () => {
         "- Anything else?",
         "  - Answer: _not answered_",
         "",
-        "_Answered by the project manager._",
+        "_Answered by the Assistant._",
       ].join("\n"),
     );
     expect(md).toContain(
@@ -627,7 +627,7 @@ describe("transcript export: helpers", () => {
       transcriptFileName({ ...session, id: "AbCd1234EfGh", title: "修复登录" }, EXPORTED),
     ).toBe("session-abcd1234-2026-11-14.md");
     expect(transcriptFileName({ ...session, role: "pm" }, EXPORTED, "acme-app")).toBe(
-      "project-manager-acme-app-2026-11-14.md",
+      "assistant-acme-app-2026-11-14.md",
     );
     expect(slug("  --Hello, World!--  ")).toBe("hello-world");
   });

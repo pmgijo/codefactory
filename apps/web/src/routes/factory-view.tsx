@@ -203,7 +203,7 @@ export function FactoryViewPage({ projectId }: { projectId: string }) {
               data-testid="factory-view-chat-show"
             >
               <Bot className="size-4 text-primary" aria-hidden />
-              <span className="[writing-mode:vertical-rl]">PM chat</span>
+              <span className="[writing-mode:vertical-rl]">Assistant</span>
             </button>
           )}
         </div>
@@ -213,7 +213,7 @@ export function FactoryViewPage({ projectId }: { projectId: string }) {
             onClick={() => setChatSheet(true)}
             data-testid="factory-view-chat-open"
           >
-            <MessageSquare /> PM chat
+            <MessageSquare /> Assistant
           </Button>
         )}
         {!chatColumn && (
@@ -225,7 +225,7 @@ export function FactoryViewPage({ projectId }: { projectId: string }) {
               showCloseButton={false}
               className="gap-0 p-0 data-[side=bottom]:h-[85dvh] data-[side=bottom]:rounded-t-2xl data-[side=right]:w-[min(26rem,90vw)] data-[side=right]:sm:max-w-none"
             >
-              <SheetTitle className="sr-only">Project manager chat</SheetTitle>
+              <SheetTitle className="sr-only">Assistant chat</SheetTitle>
               <SheetDescription className="sr-only">
                 The latest messages with this project's PM
               </SheetDescription>

@@ -104,7 +104,12 @@ const KINDS: {
     icon: CalendarClock,
   },
   { id: "event", label: "When something happens", help: "A PR, an issue or a session", icon: Zap },
-  { id: "manual", label: "Only when I run it", help: "Run now, or the PM runs it", icon: Hand },
+  {
+    id: "manual",
+    label: "Only when I run it",
+    help: "Run now, or the Assistant runs it",
+    icon: Hand,
+  },
 ];
 
 /**
@@ -172,7 +177,7 @@ export function TriggerEditor({
       )}
       {trigger.type === "manual" && (
         <p className="text-2xs text-muted-foreground">
-          Runs only when you press Run now, or when the PM runs it.
+          Runs only when you press Run now, or when the Assistant runs it.
         </p>
       )}
     </div>

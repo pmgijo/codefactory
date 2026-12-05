@@ -151,8 +151,8 @@ export function AutomationForm({
             action.type === "start_session"
               ? "Prompt for the agent"
               : action.type === "message_pm"
-                ? "Message to the PM"
-                : "Extra guidance for the PM (optional)"
+                ? "Message to the Assistant"
+                : "Extra guidance for the Assistant (optional)"
           }
           value={actionText(action)}
           onChange={(text) => set({ action: withActionText(action, text) })}
