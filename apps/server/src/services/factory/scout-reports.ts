@@ -1,9 +1,10 @@
 import {
   type DiscoveryArea,
   FACTORY_DRAINING,
-  type FactoryFileIssueRequest,
+  FACTORY_HOLD_LABEL,
+  FactoryFileIssueRequest,
+  type FactoryFileIssueRequestInit,
   type FactoryFinding,
-  type FactoryItem,
   type FactoryLoop,
   type FactoryPlanRoundRequest,
   FOLLOW_UP_LABEL,
@@ -20,6 +21,13 @@ import { heldFollowUps, linkHeldFollowUps } from "./follow-ups-held";
 import { FACTORY_LABEL } from "./intake";
 import { slugify } from "./policy";
 import { DRAINING_TEXT, knownTitles } from "./scout";
+import {
+  type FiledIssue,
+  materialReason,
+  proposalFiled,
+  proposalLabels,
+  recordProposal,
+} from "./scout-material";
 import { busySlots, SCOUT_SLOT, slotsFor } from "./slots";
 import { ACTIVE_STAGES, WAITING_STAGES } from "./store";
 import { wipOf, wipText } from "./wip";
@@ -201,6 +209,7 @@ export function reportFindings(
   ctx: FactoryContext,
   session: Session,
   findings: FactoryFinding[],
+  checked?: string,
 ): { recorded: number; skipped: string[]; message: string } {
   if (!session.projectId) {
     throw badRequest("Only one of the scout's area reviewers can report findings", "not_a_lens");
@@ -212,6 +221,13 @@ export function reportFindings(
     throw conflict("No review round is waiting for your findings", "no_round");
   }
   if (lens.reported) return { recorded: 0, skipped: [], message: "Already reported this round." };
+  // An empty report shows its work: what was reviewed and why nothing there qualified.
+  if (findings.length === 0 && !checked?.trim()) {
+    throw badRequest(
+      "With no findings, say in `checked` what you reviewed (modules, flows, files) and why nothing there qualified",
+      "checked_required",
+    );
+  }
   const known = new Set([
     ...knownTitles(ctx, session.projectId).map(slugify),
     ...round.findings.map((f) => slugify(f.title)),
@@ -239,7 +255,9 @@ export function reportFindings(
         ...round,
         findings: [...round.findings, ...added],
         lenses: round.lenses.map((l) =>
-          l.sessionId === session.id ? { ...l, reported: true } : l,
+          l.sessionId === session.id
+            ? { ...l, reported: true, checked: checked?.trim() || null }
+            : l,
         ),
       },
     },
@@ -255,8 +273,9 @@ export function reportFindings(
 export async function fileIssue(
   ctx: FactoryContext,
   session: Session,
-  req: FactoryFileIssueRequest,
-): Promise<{ itemId: string; issue: FactoryItem["issue"]; filedThisRound: number }> {
+  init: FactoryFileIssueRequestInit,
+): Promise<FiledIssue> {
+  const req = FactoryFileIssueRequest.parse(init);
   const { loop, projectId } = scoutRound(ctx, session);
   const round = loop.scout.round;
   if (!round) throw conflict("No scout round is running", "no_round");
@@ -268,6 +287,9 @@ export async function fileIssue(
   if (duplicate?.source === "discovery" && duplicate.createdAt >= round.startedAt) {
     return { itemId: duplicate.id, issue: duplicate.issue, filedThisRound: round.filed };
   }
+  // A retry of a proposal already filed this round: that proposal.
+  const proposal = proposalFiled(ctx, projectId, loop, slug, round.startedAt);
+  if (proposal) return proposal;
   // At the work-in-progress limit the factory finishes open work before it takes on more.
   const wip = wipOf(ctx, ctx.projects.get(projectId), loop);
   if (wip.holding) {
@@ -283,7 +305,7 @@ export async function fileIssue(
       "lenses_reviewing",
     );
   }
-  if (round.filed >= loop.tuning.maxIssuesPerRound) {
+  if (round.filed + round.proposed >= loop.tuning.maxIssuesPerRound) {
     throw conflict(
       `This round's limit of ${loop.tuning.maxIssuesPerRound} issues is reached; end your turn`,
       "round_limit",
@@ -292,7 +314,10 @@ export async function fileIssue(
   if (duplicate) {
     throw conflict(`Already open as "${duplicate.title}"`, "duplicate");
   }
-  const areas = round.findings.filter((f) => req.findingIds?.includes(f.id)).map((f) => f.area);
+  const cited = round.findings.filter((f) => req.findingIds?.includes(f.id));
+  const areas = cited.map((f) => f.area);
+  // "Non-material changes only": material work goes to a person as a proposal, never queued.
+  const material = loop.tuning.nonMaterialOnly ? await materialReason(ctx, req, cited) : null;
   // Review follow-ups held for the scout that this issue covers: cited, or with its title.
   const covered = heldFollowUps(ctx, projectId).filter(
     (h) => req.findingIds?.includes(h.id) || sameFollowUpTitle(h.title, req.title),
@@ -309,10 +334,17 @@ export async function fileIssue(
       ...(covered.length > 0
         ? [`Covers review follow-ups${prs.length ? ` of ${prs.join(", ")}` : ""}.`, ""]
         : []),
-      `_Filed by the CodeFactory dark factory's scout (${req.type}, ${req.priority} priority)._`,
+      material
+        ? `_Proposed by the CodeFactory dark factory's scout (${req.type}, ${req.priority} priority). This factory builds only non-material changes on its own, and this one is material: ${material}. Remove the \`${FACTORY_HOLD_LABEL}\` label to have it built, or close the issue to decline._`
+        : `_Filed by the CodeFactory dark factory's scout (${req.type}, ${req.priority} priority)._`,
     ].join("\n"),
-    labels: [FACTORY_LABEL, TYPE_LABEL[req.type], ...(covered.length > 0 ? [FOLLOW_UP_LABEL] : [])],
+    labels: ((labels) => (material ? proposalLabels(labels) : labels))([
+      FACTORY_LABEL,
+      TYPE_LABEL[req.type],
+      ...(covered.length > 0 ? [FOLLOW_UP_LABEL] : []),
+    ]),
   });
+  if (material) return recordProposal(ctx, projectId, round.id, issue, material, covered);
   linkHeldFollowUps(ctx, covered, { ...issue, title: issue.title ?? req.title });
   const at = ctx.now().toISOString();
   const item = ctx.store.createItem({

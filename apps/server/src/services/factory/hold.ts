@@ -230,6 +230,7 @@ function noteRelease(
 }
 
 function byWhom(by: FactoryHoldBy): string {
+  if (by === "scout") return "the scout";
   return by === "pm" ? "the Assistant" : "a maintainer";
 }
 
