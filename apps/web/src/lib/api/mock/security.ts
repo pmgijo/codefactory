@@ -63,7 +63,7 @@ const FINDINGS: SecurityFinding[] = [
 ];
 
 /**
- * The mock client's Snyk and Wiz (`docs/security-issues.md`): connected once set up (the mock's
+ * The mock client's Snyk, Wiz and SonarQube (`docs/security-issues.md`): connected once set up (the mock's
  * keychain isn't consulted), a few open issues for each linked source, and a fix that starts no
  * real session.
  */
@@ -90,7 +90,8 @@ export function mockSecurityApi(world: MockWorld): SecurityApi {
       };
     },
     async report(projectId): Promise<SecurityReport> {
-      const link = project(projectId)?.security;
+      const p = project(projectId);
+      const link = p?.security;
       const part = (source: SecuritySource, linked: boolean) => {
         const findings = linked ? FINDINGS.filter((f) => f.source === source) : [];
         return {
@@ -103,7 +104,11 @@ export function mockSecurityApi(world: MockWorld): SecurityApi {
       };
       return {
         fetchedAt: new Date().toISOString(),
-        sources: [part("snyk", Boolean(link?.snyk)), part("wiz", Boolean(link?.wiz))],
+        sources: [
+          part("snyk", Boolean(link?.snyk)),
+          part("wiz", Boolean(link?.wiz)),
+          part("sonar", Boolean(p?.sonar)),
+        ],
       };
     },
     async snykTargets(projectId) {

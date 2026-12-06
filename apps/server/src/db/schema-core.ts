@@ -14,6 +14,7 @@ import type {
   ProjectRemoteWarning,
   ProjectTiers,
   QueueSender,
+  SecurityFindingRef,
   SecurityLink,
   SessionChecks,
   SessionResult,
@@ -291,6 +292,8 @@ export const automationRuns = sqliteTable(
     sessionId: text("session_id"),
     /** The issue an issue-triggered run is about (triage waits for its report). */
     issueNumber: integer("issue_number"),
+    /** The findings a security fix run handed to its session (`AutomationRun.findings`). */
+    findings: json<SecurityFindingRef[]>("findings"),
     startedAt: text("started_at").notNull(),
     finishedAt: text("finished_at"),
     error: json<ErrorInfo>("error"),

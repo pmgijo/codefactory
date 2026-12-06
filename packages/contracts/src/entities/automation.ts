@@ -8,7 +8,7 @@ import {
   ReasoningEffort,
   Timestamp,
 } from "../common";
-import { SecurityFixAction } from "../security";
+import { SecurityFindingRef, SecurityFixAction } from "../security";
 import { OverlapPolicy, workFields } from "../work";
 
 /** Events an automation can be triggered by (§10). */
@@ -226,6 +226,11 @@ export const AutomationRun = z
      * `report_triage` for this issue arrives.
      */
     issueNumber: z.int().positive().nullable().optional(),
+    /**
+     * The findings a `fix_security_issues` run handed to its session. Later runs leave them out
+     * for `SECURITY_CLAIM_DAYS` days unless this run failed or was cancelled.
+     */
+    findings: z.array(SecurityFindingRef).nullable().optional(),
     startedAt: Timestamp,
     finishedAt: Timestamp.nullable(),
     error: ErrorInfo.nullable(),

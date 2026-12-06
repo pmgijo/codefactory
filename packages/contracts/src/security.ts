@@ -2,25 +2,30 @@ import { z } from "zod";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort } from "./common";
 
 /**
- * Snyk and Wiz as sources of security issues (`docs/security-issues.md`). A company runs its
- * Snyk organization and its Wiz tenant on its own repositories; CodeFactory connects to them with
- * a service token, lists the open issues each one reports for a project's repository, and hands
- * the ones a person picks (or an automation picks) to an agent session to fix. Nothing is written
- * to Snyk or Wiz, and nothing is scanned on this machine.
+ * Snyk, Wiz and SonarQube as sources of issues to fix (`docs/security-issues.md`). A company runs
+ * its Snyk organization, its Wiz tenant and its Sonar server on its own repositories; CodeFactory
+ * connects to them with a service token, lists the open issues each one reports for a project's
+ * repository, and hands the ones a person picks (or an automation picks, a batch at a time) to an
+ * agent session to fix. Nothing is written to those tools, and nothing is scanned on this machine.
  *
- * - The connections are CodeFactory's (`settings.snyk`, `settings.wiz`). The Snyk token and the
- *   Wiz client secret are in the OS keychain (`SecretKey` `snyk.token`, `wiz.clientSecret`),
- *   never sent to agents or the browser.
- * - Each project links what it is in each tool (`Project.security`): its Snyk targets, and its
- *   repository (and optionally Wiz project) in Wiz.
+ * - The connections are CodeFactory's (`settings.snyk`, `settings.wiz`, `settings.sonar`). The
+ *   Snyk token, the Wiz client secret and the Sonar token are in the OS keychain, never sent to
+ *   agents or the browser.
+ * - Each project links what it is in each tool: its Snyk targets and its repository (and
+ *   optionally Wiz project) in Wiz (`Project.security`), and its Sonar projects (`Project.sonar`).
+ *   Sonar's open issues are read on the main branch.
  */
 
 /** Where an issue comes from. */
-export const SecuritySource = z.enum(["snyk", "wiz"]);
+export const SecuritySource = z.enum(["snyk", "wiz", "sonar"]);
 export type SecuritySource = z.infer<typeof SecuritySource>;
 
 /** The display name of each source. */
-export const SECURITY_SOURCE_NAMES: Record<SecuritySource, string> = { snyk: "Snyk", wiz: "Wiz" };
+export const SECURITY_SOURCE_NAMES: Record<SecuritySource, string> = {
+  snyk: "Snyk",
+  wiz: "Wiz",
+  sonar: "SonarQube",
+};
 
 /** An issue's severity, most severe first. */
 export const SecuritySeverity = z.enum(["critical", "high", "medium", "low", "info"]);
@@ -48,6 +53,12 @@ export function compareSeverity(a: SecuritySeverity, b: SecuritySeverity): numbe
 export const SECURITY_FINDINGS_MAX = 500;
 /** Most findings one fix session takes on. */
 export const SECURITY_FIX_MAX = 25;
+/**
+ * How long a batch an automation handed to a session stays claimed: later runs pick other
+ * findings meanwhile, since the sources mark a fix resolved only after the pull request is
+ * merged and the default branch is scanned again.
+ */
+export const SECURITY_CLAIM_DAYS = 14;
 
 // ---------------------------------------------------------------- connections
 
@@ -234,7 +245,7 @@ export const SecuritySourceReport = z.object({
 });
 export type SecuritySourceReport = z.infer<typeof SecuritySourceReport>;
 
-/** `GET /api/projects/:id/security`: the open issues Snyk and Wiz report for the project. */
+/** `GET /api/projects/:id/security`: the open issues Snyk, Wiz and SonarQube report for the project. */
 export const SecurityReport = z.object({
   fetchedAt: z.iso.datetime(),
   sources: z.array(SecuritySourceReport),
@@ -260,15 +271,18 @@ export type SecurityFixResponse = z.infer<typeof SecurityFixResponse>;
 
 /**
  * The automation action that fixes open issues (`docs/security-issues.md`): on each run it reads
- * the project's open Snyk and Wiz issues at `minSeverity` or above and, when there are any, starts
- * one session to fix the most severe `maxFindings` of them.
+ * the project's open issues from `sources` at `minSeverity` or above and, when there are any,
+ * starts one session to fix a batch of them sized for one pull request: the most severe first,
+ * kept together by package or file, at most `maxFindings`. Findings an earlier run handed to a
+ * session in the last `SECURITY_CLAIM_DAYS` days are left out, so each run takes the next batch.
  */
 export const SecurityFixAction = z.object({
   type: z.literal("fix_security_issues"),
   /** The sources to read; empty: every source the project is linked to. */
   sources: z.array(SecuritySource).default([]),
   minSeverity: SecuritySeverity.default("high"),
-  maxFindings: z.int().min(1).max(SECURITY_FIX_MAX).default(10),
+  /** The batch size: enough for one reviewable pull request. */
+  maxFindings: z.int().min(1).max(SECURITY_FIX_MAX).default(8),
   /** Extra guidance for the agent. */
   instructions: z.string().optional(),
   provider: ProviderId.optional(),
@@ -278,16 +292,47 @@ export const SecurityFixAction = z.object({
 });
 export type SecurityFixAction = z.infer<typeof SecurityFixAction>;
 
-/** The findings an automation run takes on: the most severe `max` at `min` or above. */
+/** What keeps findings together in one batch: the package, else the file, else nothing. */
+function groupOf(f: SecurityFinding): string {
+  if (f.package) return `package:${f.package.name.toLowerCase()}`;
+  if (f.file) return `file:${f.file}`;
+  return `finding:${f.source}:${f.id}`;
+}
+
+/**
+ * The batch an automation run takes on, sized for one pull request: findings at `min` or above
+ * that `skip` (`source:id` keys) doesn't hold, most severe first, in whole groups (every finding
+ * of one package, or of one file) while they fit in `max`. The most severe group always goes
+ * first, cut to `max` when it alone is bigger.
+ */
 export function pickFindings(
   findings: readonly SecurityFinding[],
   min: SecuritySeverity,
   max: number,
+  skip: ReadonlySet<string> = new Set(),
 ): SecurityFinding[] {
-  return findings
-    .filter((f) => severityAtLeast(f.severity, min))
-    .sort((a, b) => compareSeverity(a.severity, b.severity))
-    .slice(0, max);
+  const open = findings
+    .filter((f) => severityAtLeast(f.severity, min) && !skip.has(findingKey(f)))
+    .sort((a, b) => compareSeverity(a.severity, b.severity));
+  const groups = new Map<string, SecurityFinding[]>();
+  for (const f of open) {
+    const key = groupOf(f);
+    const group = groups.get(key);
+    if (group) group.push(f);
+    else groups.set(key, [f]);
+  }
+  const batch: SecurityFinding[] = [];
+  for (const group of groups.values()) {
+    if (batch.length === 0) batch.push(...group.slice(0, max));
+    else if (batch.length + group.length <= max) batch.push(...group);
+    if (batch.length >= max) break;
+  }
+  return batch;
+}
+
+/** A finding's key, `source:id`. */
+export function findingKey(f: Pick<SecurityFinding, "source" | "id">): string {
+  return `${f.source}:${f.id}`;
 }
 
 const location = (f: SecurityFinding) =>
@@ -314,14 +359,18 @@ export function securityFindingLine(f: SecurityFinding): string {
  */
 export function securityFixBrief(
   findings: readonly SecurityFinding[],
-  opts: { instructions?: string; max?: number } = {},
+  opts: { instructions?: string; max?: number; remaining?: number } = {},
 ): string {
   const max = opts.max ?? 12_000;
   const lines = findings.map((f) => `- ${securityFindingLine(f)}`);
   let list = lines.join("\n");
   if (list.length > max) list = `${list.slice(0, max - 20)}\n- …(cut short)`;
+  const names = [...new Set(findings.map((f) => SECURITY_SOURCE_NAMES[f.source]))];
+  const by =
+    names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+  const rest = opts.remaining ?? 0;
   return [
-    `Fix ${findings.length === 1 ? "this security issue" : `these ${findings.length} security issues`}, reported by Snyk or Wiz for this repository:`,
+    `Fix ${findings.length === 1 ? "this issue" : `these ${findings.length} issues`}, reported by ${by} for this repository:`,
     "",
     list,
     "",
@@ -329,7 +378,12 @@ export function securityFixBrief(
     "- For an issue in the code, fix the code and add or update a test that covers it.",
     "- For a hard-coded secret, remove it from the code and read it from configuration instead; say in your summary that the secret must be rotated, since it is in the history.",
     "- Run the project's tests and build. If an issue can't be fixed safely (no fixed version, or a breaking upgrade), leave it and say why in your summary.",
-    "- Open a pull request that lists the issues fixed. Snyk and Wiz mark them resolved after their next scan of the default branch.",
+    "- Open a pull request that lists the issues fixed. They are marked resolved after the next scan of the default branch.",
+    ...(rest > 0
+      ? [
+          `- This is one batch: ${rest} more open ${rest === 1 ? "issue is" : "issues are"} left for later runs. Keep this pull request to the issues above.`,
+        ]
+      : []),
     ...(opts.instructions?.trim() ? ["", opts.instructions.trim()] : []),
   ].join("\n");
 }
