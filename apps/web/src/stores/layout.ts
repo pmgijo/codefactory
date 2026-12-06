@@ -15,6 +15,8 @@ export type RightTab =
 export const RIGHT = { min: 340, max: 900, default: 460 } as const;
 /** Chief's panel beside Home, and a project's Assistant beside its pages (one width for both). */
 export const CHIEF = { min: 340, max: 800, default: 480 } as const;
+/** Chief's share of Home's row beside the page, set by dragging the divider between them. */
+export const HOME_CHIEF_SHARE = { min: 0.25, max: 0.75, default: 0.5 } as const;
 export const DRAWER = { min: 140, max: 600, default: 260 } as const;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -41,6 +43,8 @@ interface LayoutState {
   chiefOpen: boolean;
   /** Width of Chief's panel, set by dragging its divider. */
   chiefWidth: number;
+  /** Chief's share of Home's row (`HOME_CHIEF_SHARE`), set by dragging the divider. */
+  homeChiefShare: number;
   /** Projects expanded in the sidebar's tree (the top bar's switcher keeps its own). */
   expandedProjects: Record<string, boolean>;
   /**
@@ -57,6 +61,7 @@ interface LayoutState {
   toggleAssistant: (open?: boolean) => void;
   toggleChief: (open?: boolean) => void;
   setChiefWidth: (w: number) => void;
+  setHomeChiefShare: (share: number) => void;
   toggleProject: (id: string, open?: boolean) => void;
   setProjectsPinned: (pinned: boolean) => void;
 }
@@ -75,6 +80,7 @@ export const useLayoutStore = create<LayoutState>()(
       assistantOpen: false,
       chiefOpen: true,
       chiefWidth: CHIEF.default,
+      homeChiefShare: HOME_CHIEF_SHARE.default,
       expandedProjects: { "p-storefront": true, "p-billing": true },
       projectsPinned: false,
       setRightWidth: (w) => set({ rightWidth: clamp(w, RIGHT.min, RIGHT.max) }),
@@ -96,6 +102,8 @@ export const useLayoutStore = create<LayoutState>()(
       toggleAssistant: (open) => set((s) => ({ assistantOpen: open ?? !s.assistantOpen })),
       toggleChief: (open) => set((s) => ({ chiefOpen: open ?? !s.chiefOpen })),
       setChiefWidth: (w) => set({ chiefWidth: clamp(w, CHIEF.min, CHIEF.max) }),
+      setHomeChiefShare: (share) =>
+        set({ homeChiefShare: clamp(share, HOME_CHIEF_SHARE.min, HOME_CHIEF_SHARE.max) }),
       toggleProject: (id, open) =>
         set((s) => ({
           expandedProjects: { ...s.expandedProjects, [id]: open ?? !s.expandedProjects[id] },
