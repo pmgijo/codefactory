@@ -236,7 +236,7 @@ describe("templates and automation files", () => {
     });
   });
 
-  it("ships nine built-in templates with work keys and a starter set", () => {
+  it("ships eleven built-in templates with work keys and a starter set", () => {
     const dir = findTemplatesDir();
     expect(dir).not.toBeNull();
     const { files, errors } = readAutomationDir(dir ?? "");
@@ -244,7 +244,9 @@ describe("templates and automation files", () => {
     expect(files.map((f) => f.parsed.id).sort()).toEqual([
       "context-review",
       "dependency-updates",
-      "fix-security-issues",
+      "fix-snyk-issues",
+      "fix-sonar-issues",
+      "fix-wiz-issues",
       "issue-triage",
       "refactor-sweep",
       "security-audit",
@@ -259,12 +261,17 @@ describe("templates and automation files", () => {
     const byId = new Map(files.map((f) => [f.parsed.id, f.parsed]));
     expect(byId.get("security-audit")?.workKey).toBe("automation:security-audit");
     expect(byId.get("issue-triage")?.action.type).toBe("triage");
-    expect(byId.get("fix-security-issues")?.action).toMatchObject({
-      type: "fix_security_issues",
-      minSeverity: "high",
-      maxFindings: 10,
-      autonomy: "auto",
-    });
+    // One automation per source, each taking a pull request's worth of issues per run.
+    for (const source of ["snyk", "wiz", "sonar"]) {
+      expect(byId.get(`fix-${source}-issues`)?.action).toMatchObject({
+        type: "fix_security_issues",
+        sources: [source],
+        minSeverity: "high",
+        maxFindings: expect.any(Number),
+        autonomy: "auto",
+      });
+      expect(byId.get(`fix-${source}-issues`)?.workKey).toBe(`automation:fix-${source}-issues`);
+    }
     expect(byId.get("ui-review")?.action).toMatchObject({
       prompt: expect.stringContaining("browser_screenshot"),
     });

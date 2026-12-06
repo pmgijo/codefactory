@@ -53,6 +53,7 @@ function TextSetting({
 const HINTS: Record<SecuritySource, string> = {
   snyk: "Enter the organization ID and a token below.",
   wiz: "Enter the API endpoint, client ID and client secret below.",
+  sonar: "Set up SonarQube in its own section of Settings.",
 };
 
 /** Whether CodeFactory can read one source, with a button to check again. */
