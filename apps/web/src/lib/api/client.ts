@@ -85,6 +85,7 @@ import type { JiraApi } from "./jira-api";
 import type { QueueApi } from "./queue-api";
 import type { SecurityApi } from "./security-api";
 import type { SonarApi } from "./sonar-api";
+import type { StorageApi } from "./storage-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
 
@@ -283,6 +284,8 @@ export interface CodeFactoryClient {
   readonly sonar: SonarApi;
   /** Snyk and Wiz: the connections, a project's open security issues and fixing them (`docs/security-issues.md`). */
   readonly security: SecurityApi;
+  /** Settings › Storage: the database's size and its cleanup (`docs/storage.md`). */
+  readonly storage: StorageApi;
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;

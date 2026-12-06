@@ -30,6 +30,7 @@ import { mockSearch } from "./search";
 import { mockSecurityApi } from "./security";
 import { mockSessionClarify } from "./session-clarify";
 import { mockSonarApi } from "./sonar";
+import { mockStorageApi } from "./storage";
 import { workbenchApi } from "./workbench-api";
 import { MockWorld } from "./world";
 
@@ -487,6 +488,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     jira: mockJiraApi(world),
     sonar: mockSonarApi(world),
     security: mockSecurityApi(world),
+    storage: mockStorageApi(),
 
     async updateSettings(patch: SettingsPatch) {
       const settings = Settings.parse(deepMerge(world.snapshot.settings, patch));
