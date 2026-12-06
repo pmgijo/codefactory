@@ -6,6 +6,7 @@ import {
   AutomationFileFrontmatter,
   AutomationGuards,
   type AutomationTemplate,
+  SecurityFixAction,
 } from "@codefactory/contracts";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -99,6 +100,16 @@ function buildAction(fm: AutomationFileFrontmatter, body: string): AutomationAct
         ...(fm.policy ? { policy: fm.policy } : {}),
         ...(body ? { instructions: body } : {}),
       };
+    case "fix_security_issues":
+      return SecurityFixAction.parse({
+        type: "fix_security_issues",
+        ...fm.security,
+        ...(fm.provider ? { provider: fm.provider } : {}),
+        ...(fm.model ? { model: fm.model } : {}),
+        ...(fm.effort ? { effort: fm.effort } : {}),
+        ...(fm.autonomy ? { autonomy: fm.autonomy } : {}),
+        ...(body ? { instructions: body } : {}),
+      });
   }
 }
 

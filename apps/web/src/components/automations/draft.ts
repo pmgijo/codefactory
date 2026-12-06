@@ -109,7 +109,8 @@ export function draftProblems(d: AutomationDraft, timezone: string): string[] {
     const tz = d.trigger.timezone || timezone;
     if (cronError(d.trigger.expression.trim(), tz)) out.push("Fix the schedule.");
   }
-  if (d.action.type !== "triage" && !actionText(d.action).trim()) {
+  const optionalText = d.action.type === "triage" || d.action.type === "fix_security_issues";
+  if (!optionalText && !actionText(d.action).trim()) {
     out.push(d.action.type === "start_session" ? "Write the prompt." : "Write the message.");
   }
   if (d.action.type === "triage" && d.trigger.type !== "event") {

@@ -160,6 +160,9 @@ export class ProjectService {
     // Its Sonar projects; null unlinks them.
     if (patch.sonar === null) delete next.sonar;
     else if (patch.sonar !== undefined) next.sonar = patch.sonar;
+    // Its place in Snyk and Wiz; null unlinks it.
+    if (patch.security === null) delete next.security;
+    else if (patch.security !== undefined) next.security = patch.security;
     // Applies to sessions started from now on; running ones stay where they run.
     if (patch.execution !== undefined) {
       if (patch.execution.backend === "docker" && current.kind !== "github") {

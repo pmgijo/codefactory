@@ -7,14 +7,19 @@ import {
   type GitHubIssueRef,
   type GithubIssue,
   type Project,
+  pickFindings,
   type RunAutomationResponse,
+  type SecurityFinding,
+  type SecuritySource,
   type Session,
   type SessionStatus,
   StartSessionRequest,
+  securityFixBrief,
   type TurnStatus,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import type { OrchestrationService } from "../orchestration/orchestration-service";
+import { fixPurpose, fixWorkKey } from "../security/service";
 import { findConflicts } from "../sessions/conflicts";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
@@ -35,10 +40,27 @@ export interface ExecutorDeps {
   repo: SessionRepo;
   orchestration: () => OrchestrationService;
   triage: TriageService;
+  /** A project's open Snyk and Wiz issues (`fix_security_issues`); absent: those runs fail. */
+  security?: () => SecurityFindingsSource;
   /** Status of the session's latest root-thread turn. */
   lastTurnStatus: (session: Session) => TurnStatus | null;
   now: () => Date;
   log?: (message: string) => void;
+}
+
+/** Where `fix_security_issues` runs read a project's open issues (the security service). */
+export interface SecurityFindingsSource {
+  openFindings(projectId: string, sources: readonly SecuritySource[]): Promise<SecurityFinding[]>;
+}
+
+/** What a run's session is: its brief and how it runs. */
+interface SessionSpec {
+  prompt: string;
+  title: string;
+  provider?: string;
+  model?: string;
+  effort?: StartSessionRequest["effort"];
+  workKey?: string;
 }
 
 /** One attempt to run an automation in a project. */
@@ -208,8 +230,35 @@ export class AutomationExecutor {
 
     try {
       switch (automation.action.type) {
-        case "start_session":
-          return await this.startSession(req, run, decision);
+        case "start_session": {
+          const action = automation.action;
+          return await this.startSession(req, run, decision, {
+            prompt: renderTemplate(action.prompt, req.vars),
+            title: action.title ? renderTemplate(action.title, req.vars) : automation.name,
+            provider: action.provider,
+            model: action.model,
+            effort: action.effort,
+          });
+        }
+        case "fix_security_issues": {
+          const action = automation.action;
+          const source = this.deps.security?.();
+          if (!source) throw new Error("Security issues can't be read here");
+          const open = await source.openFindings(project.id, action.sources);
+          const findings = pickFindings(open, action.minSeverity, action.maxFindings);
+          if (findings.length === 0) {
+            return this.finishedWithout(run, `No open issues at ${action.minSeverity} or above`);
+          }
+          return await this.startSession(req, run, decision, {
+            prompt: securityFixBrief(findings, { instructions: action.instructions }),
+            title: fixPurpose(findings),
+            provider: action.provider,
+            model: action.model,
+            effort: action.effort,
+            // The same issues are the same work: a later run skips them while a fix is going.
+            workKey: fixWorkKey(findings),
+          });
+        }
         case "message_pm": {
           const text = renderTemplate(automation.action.message, req.vars);
           const res = await this.deps.orchestration().sendToRole(
@@ -279,26 +328,37 @@ export class AutomationExecutor {
     return { status: "started", run: saved, sessionId };
   }
 
+  /** A run that had nothing to do: completed, with why, and no session. */
+  private finishedWithout(run: AutomationRun, text: string): RunAutomationResponse {
+    const at = this.deps.now().toISOString();
+    const saved = this.deps.runs.save({
+      ...run,
+      status: "completed",
+      finishedAt: at,
+      progress: { text, at },
+    });
+    return { status: "started", run: saved, sessionId: null };
+  }
+
   private async startSession(
     req: FireRequest,
     run: AutomationRun,
     decision: ConflictDecision | undefined,
+    spec: SessionSpec,
   ): Promise<RunAutomationResponse> {
     const { automation, project } = req;
-    if (automation.action.type !== "start_session") throw new Error("not a session action");
-    const action = automation.action;
-    const prompt = renderTemplate(action.prompt, req.vars);
+    const prompt = spec.prompt;
     const start = StartSessionRequest.parse({
       projectId: project.id,
       role: "agent",
-      provider: action.provider,
-      model: action.model,
-      effort: action.effort,
+      provider: spec.provider,
+      model: spec.model,
+      effort: spec.effort,
       autonomy: req.autonomy,
       purpose: run.purpose,
-      workKey: run.workKey,
+      workKey: spec.workKey ?? run.workKey,
       startedBy: run.startedBy,
-      title: action.title ? renderTemplate(action.title, req.vars) : automation.name,
+      title: spec.title,
       issue: req.issue
         ? { number: req.issue.number, url: req.issue.url, title: req.issue.title }
         : undefined,

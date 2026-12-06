@@ -21,7 +21,9 @@ const RANK: Record<AutonomyLevel, number> = { read_only: 0, supervised: 1, auto:
 
 /** The permission level an automation's sessions ask for (undefined: the project's default). */
 export function askedAutonomy(a: Pick<Automation, "action">): AutonomyLevel | undefined {
-  if (a.action.type === "start_session") return a.action.autonomy;
+  if (a.action.type === "start_session" || a.action.type === "fix_security_issues") {
+    return a.action.autonomy;
+  }
   if (a.action.type === "triage") return a.action.policy?.autonomy;
   return undefined;
 }

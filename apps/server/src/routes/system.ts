@@ -24,6 +24,16 @@ import { refreshProviderModels } from "../services/runner-port";
 import { contentDisposition } from "./content-disposition";
 import { jsonBody, queryOf } from "./validate";
 
+/**
+ * Tokens pasted from another tool's web page: printable ASCII only (a stray space or line break
+ * from the copy is refused, not stored), and read back after saving to check the keychain kept it.
+ */
+const PASTED_SECRETS: Partial<Record<SecretKey, { name: string; code: string }>> = {
+  "sonar.token": { name: "Sonar token", code: "invalid_sonar_token" },
+  "snyk.token": { name: "Snyk token", code: "invalid_snyk_token" },
+  "wiz.clientSecret": { name: "Wiz client secret", code: "invalid_wiz_secret" },
+};
+
 /** `/api/setup`: first-run detection, login commands, Claude Code support, completion (§14). */
 export function setupRoutes(s: AppServices) {
   return new Hono()
@@ -146,18 +156,19 @@ export function secretRoutes(s: AppServices) {
     .put("/:key", jsonBody(SetSecretRequest), async (c) => {
       const key = keyParam(c.req.param("key"));
       const value = c.req.valid("json").value;
-      if (key === "sonar.token" && !/^[\x21-\x7e]+$/.test(value)) {
+      const tool = PASTED_SECRETS[key];
+      if (tool && !/^[\x21-\x7e]+$/.test(value)) {
         throw badRequest(
-          "The Sonar token has spaces, line breaks or non-ASCII characters. Paste the raw token only.",
-          "invalid_sonar_token",
+          `The ${tool.name} has spaces, line breaks or non-ASCII characters. Paste the raw value only.`,
+          tool.code,
         );
       }
       await s.secrets.set(key, value);
-      if (key === "sonar.token" && (await s.secrets.get(key)) !== value) {
+      if (tool && (await s.secrets.get(key)) !== value) {
         throw new ServiceError(
           500,
           "secret_verification_failed",
-          "Couldn't verify the Sonar token in the secret store. Save it again and check your keychain.",
+          `Couldn't verify the ${tool.name} in the secret store. Save it again and check your keychain.`,
         );
       }
       s.images.invalidate();

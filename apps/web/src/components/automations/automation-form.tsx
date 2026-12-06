@@ -8,6 +8,8 @@ import {
   ActionKindPicker,
   AgentPicker,
   actionText,
+  SecurityFixFields,
+  type SessionAction,
   TriagePolicyFields,
   useSessionProvider,
   withActionText,
@@ -19,17 +21,15 @@ import { PermissionsField } from "./permissions-field";
 import { PromptField } from "./prompt-field";
 import { TriggerEditor } from "./trigger-editor";
 
-type SessionAction = Extract<AutomationDraft["action"], { type: "start_session" }>;
-
 /** Agent and permissions of a session action. */
-function AgentSection({
+function AgentSection<A extends SessionAction>({
   action,
   onChange,
   disabled,
   defaultAutonomy,
 }: {
-  action: SessionAction;
-  onChange: (a: SessionAction) => void;
+  action: A;
+  onChange: (a: A) => void;
   disabled?: boolean;
   defaultAutonomy: AutonomyLevel;
 }) {
@@ -146,13 +146,22 @@ export function AutomationForm({
             }
           />
         )}
+        {action.type === "fix_security_issues" && (
+          <SecurityFixFields
+            action={action}
+            disabled={disabled}
+            onChange={(a) => set({ action: a })}
+          />
+        )}
         <PromptField
           label={
             action.type === "start_session"
               ? "Prompt for the agent"
               : action.type === "message_pm"
                 ? "Message to the Assistant"
-                : "Extra guidance for the Assistant (optional)"
+                : action.type === "fix_security_issues"
+                  ? "Extra guidance for the agent (optional)"
+                  : "Extra guidance for the Assistant (optional)"
           }
           value={actionText(action)}
           onChange={(text) => set({ action: withActionText(action, text) })}
@@ -167,7 +176,7 @@ export function AutomationForm({
         />
       </EditorSection>
 
-      {action.type === "start_session" && (
+      {(action.type === "start_session" || action.type === "fix_security_issues") && (
         <AgentSection
           action={action}
           onChange={(a) => set({ action: a })}
