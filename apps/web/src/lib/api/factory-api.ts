@@ -73,6 +73,8 @@ export interface FactoryApi {
    * `status.scout.runNowBlockedBy` does).
    */
   runScout(projectId: string): Promise<FactoryStatus>;
+  /** Take the hold off an issue (Accept on a scout proposal); the fresh status. */
+  releaseHeld(projectId: string, issueNumber: number): Promise<FactoryStatus>;
   /** Today's digest, now (also raised in the inbox). */
   digest(projectId: string): Promise<FactoryDigest>;
   /** Let an issue from an untrusted author in (it is never merged automatically). */
@@ -206,6 +208,8 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
     resume: (id) => post(`${p(id)}/factory/resume`, {}, (v) => FactoryLoop.parse(v)),
     tick: (id) => post(`${p(id)}/factory/tick`, {}, (v) => FactoryStatus.parse(v)),
     runScout: (id) => post(`${p(id)}/factory/scout`, {}, (v) => FactoryStatus.parse(v)),
+    releaseHeld: (id, n) =>
+      post(`${p(id)}/factory/held/${n}/release`, {}, (v) => FactoryStatus.parse(v)),
     digest: (id) => post(`${p(id)}/factory/digest`, {}, (v) => FactoryDigest.parse(v)),
     admit: (id, req) => post(`${p(id)}/factory/admit`, req, item),
     setType: (id, req) => post(`${p(id)}/factory/set-type`, req, item),

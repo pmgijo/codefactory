@@ -7,6 +7,7 @@ import {
   type ScoutRound,
   type ScoutState,
   type Session,
+  scoutIntervalMin,
 } from "@codefactory/contracts";
 import { conflict } from "../errors";
 import { type ScoutAgent, scoutAgent } from "./agent-choice";
@@ -25,6 +26,7 @@ import {
 } from "./prompts-scout";
 import { wakeForRound } from "./scout-compact";
 import {
+  endRound,
   LENS_START_TIMEOUT_MS,
   type LensBrief,
   retireScoutSession,
@@ -103,7 +105,9 @@ export function scoutDue(loop: FactoryLoop, waiting: number, now: number): boole
   if (loop.scout.round) return false;
   if (waiting >= loop.tuning.minBacklog) return false;
   if (!loop.scout.lastRoundAt) return true;
-  return now - Date.parse(loop.scout.lastRoundAt) >= loop.tuning.discoveryIntervalMin * 60_000;
+  // After empty rounds the wait grows (`scoutIntervalMin`), so a quiet project costs little.
+  const interval = scoutIntervalMin(loop.tuning.discoveryIntervalMin, loop.scout.emptyRounds);
+  return now - Date.parse(loop.scout.lastRoundAt) >= interval * 60_000;
 }
 
 /** One scout step per tick: start a round when due, or move the running one on. */
@@ -247,6 +251,9 @@ async function startRound(
     known: knownTitles(ctx, project.id),
     firstRound: !reuse,
     followUps: heldFollowUps(ctx, project.id),
+    history: scout.areaHistory,
+    emptyRounds: scout.emptyRounds,
+    nonMaterialOnly: loop.tuning.nonMaterialOnly,
   });
   let sessionId: string;
   if (reuse) {
@@ -277,15 +284,11 @@ async function startRound(
       lenses: [],
       findings: [],
       filed: 0,
+      proposed: 0,
       heldSince: null,
       heldMs: 0,
     },
   };
-}
-
-/** The round is over; `note` says why when it closed before running its course. */
-function endRound(scout: ScoutState, now: Date, note: string | null = null): ScoutState {
-  return { ...scout, round: null, lastRoundAt: now.toISOString(), lastRoundNote: note };
 }
 
 async function advanceRound(
@@ -329,7 +332,7 @@ async function advanceRound(
       project,
       scout,
       now,
-      lensBrief(ctx, project),
+      lensBrief(ctx, project, loop),
       agent,
     );
     if (started.closed) return endRound(started.scout, now, started.closed);
@@ -341,7 +344,7 @@ async function advanceRound(
   if (round.phase === "planning" || round.phase === "filing") {
     if (!turnEnded(ctx, s, round.sentAt)) return scout;
     // Filing done, or the scout filed by itself without planning lenses.
-    if (round.phase === "filing" || round.filed > 0) return endRound(scout, now);
+    if (round.phase === "filing" || round.filed + round.proposed > 0) return endRound(scout, now);
     if (round.nudgedAt) {
       return endRound(scout, now, "Closed: the scout didn't plan the round, even when reminded.");
     }
@@ -390,12 +393,20 @@ async function advanceRound(
   const known = knownTitles(ctx, project.id);
   // Review follow-ups held for the scout compete with the findings for the round's issues.
   const followUps = heldFollowUps(ctx, project.id);
+  const nonMaterialOnly = loop.tuning.nonMaterialOnly;
   // A round planned without area reviewers while the limit held: the scout reviews by itself now.
   await ctx.sessions.message(
     s.id,
     lenses.length === 0
-      ? scoutSelfReviewPrompt({ maxIssues, known, followUps })
-      : scoutFilePrompt({ findings: round.findings, maxIssues, known, followUps }),
+      ? scoutSelfReviewPrompt({ maxIssues, known, followUps, nonMaterialOnly })
+      : scoutFilePrompt({
+          findings: round.findings,
+          maxIssues,
+          known,
+          followUps,
+          checked: lenses,
+          nonMaterialOnly,
+        }),
   );
   const released = releaseRound({ ...round, lenses }, now);
   return { ...scout, round: { ...released, phase: "filing", sentAt: at } };
@@ -426,7 +437,7 @@ export function defaultBranch(project: Project): string {
 }
 
 /** An area reviewer's brief for this round, in this project. */
-function lensBrief(ctx: FactoryContext, project: Project): LensBrief {
+function lensBrief(ctx: FactoryContext, project: Project, loop: FactoryLoop): LensBrief {
   return (lens, firstRun) =>
     lensPrompt({
       area: lens.area,
@@ -435,5 +446,6 @@ function lensBrief(ctx: FactoryContext, project: Project): LensBrief {
       defaultBranch: defaultBranch(project),
       known: knownTitles(ctx, project.id),
       firstRun,
+      nonMaterialOnly: loop.tuning.nonMaterialOnly,
     });
 }
