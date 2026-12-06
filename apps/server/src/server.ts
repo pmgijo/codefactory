@@ -283,6 +283,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   services.groundTruth.start();
   services.groundTruthSurveys.start();
   services.worktreeCleanup.start();
+  services.storage.start();
   services.unwatchedApprovals.start();
   // Also shows the images of tool calls stored while the server stopped mid-copy.
   void services.generatedImages.start();
@@ -424,6 +425,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.groundTruth.stop();
       services.groundTruthSurveys.stop();
       services.worktreeCleanup.stop();
+      services.storage.stop();
       services.unwatchedApprovals.stop();
       services.generatedImages.stop();
       services.prFeedback.stop();

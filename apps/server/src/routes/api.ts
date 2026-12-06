@@ -32,6 +32,7 @@ import { projectSecurityRoutes, securityRoutes } from "./security";
 import { sessionFileRoutes } from "./session-files";
 import { sessionRoutes } from "./sessions";
 import { projectSonarRoutes, sonarRoutes } from "./sonar";
+import { storageRoutes } from "./storage";
 import { artifactRoutes, fileRoutes, providerRoutes, secretRoutes, setupRoutes } from "./system";
 import { updateRoutes } from "./updates";
 import { usageRoutes } from "./usage";
@@ -89,6 +90,7 @@ export function createApi(ctx: ApiContext) {
       .route("/sonar", sonarRoutes(s))
       .route("/projects", projectSonarRoutes(s))
       .route("/security", securityRoutes(s))
+      .route("/storage", storageRoutes(s))
       .route("/projects", projectSecurityRoutes(s))
       .route("/sessions", sessionGithubRoutes(s))
       .route("/sessions", sessionRoutes(s, ctx.token))
