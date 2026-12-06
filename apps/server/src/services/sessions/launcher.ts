@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   type GatewayConfig,
+  isHelperSession,
   type McpServerConfig,
   type Project,
   type Session,
@@ -536,8 +537,12 @@ export class SessionLauncher {
     fork?: LaunchFork,
   ): Promise<PreparedWorkspace> {
     if (!project) {
-      mkdirSync(this.deps.orchestratorDir, { recursive: true });
-      return plain(this.deps.orchestratorDir);
+      // Chief's helpers each get a folder of their own beside Chief's (§8.2).
+      const dir = isHelperSession(session)
+        ? join(this.deps.orchestratorDir, "helpers", session.id.slice(0, 8))
+        : this.deps.orchestratorDir;
+      mkdirSync(dir, { recursive: true });
+      return plain(dir);
     }
     // A sandbox's runner works in its own clone, at a path it chooses (§9.1).
     if (clonesWorkspaces(runner)) {

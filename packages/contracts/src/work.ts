@@ -19,6 +19,22 @@ export const StartedBy = z.object({
 });
 export type StartedBy = z.infer<typeof StartedBy>;
 
+/** Work key kind of Chief's helper agents (`helper:<slug>`). */
+export const HELPER_WORK_KIND = "helper";
+
+/**
+ * Chief's helper agent (§8.2): an agent session Chief starts for work on this computer that
+ * belongs to no project (disk space, a tool's setup). It has no project, works in a folder of its
+ * own, runs at Supervised at most, and reports to Chief.
+ */
+export function isHelperSession(s: {
+  role: string;
+  projectId: string | null;
+  startedBy: Pick<StartedBy, "kind">;
+}): boolean {
+  return s.role === "agent" && s.projectId === null && s.startedBy.kind === "orchestrator";
+}
+
 /**
  * Stable identifier of *what* the work is, used for conflict detection:
  * `automation:security-audit`, `issue:142`, `pr:57`, or one derived from the request.

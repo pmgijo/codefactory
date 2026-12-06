@@ -1,5 +1,6 @@
 import {
   clarifyApplies,
+  isHelperSession,
   MECHANICAL_LABEL,
   mayHandInSpec,
   type Project,
@@ -12,7 +13,7 @@ export const MCP_SERVER_NAME = "codefactory";
 
 /** What the CodeFactory system prompt depends on: who started the session and where it works. */
 export type PromptSession = Pick<Session, "role" | "startedBy" | "worktreePath" | "autonomy"> &
-  Partial<Pick<Session, "issue" | "spec">>;
+  Partial<Pick<Session, "issue" | "spec" | "projectId">>;
 
 /**
  * The session's project, when it has one: GitHub projects get the pull request flow, and its
@@ -164,6 +165,30 @@ export function agentPrompt(session: PromptSession, project: PromptProject): str
 }
 
 /**
+ * The prompt of Chief's helper agent (§8.2): one task on this computer, outside any project, from
+ * Chief's brief. It works at Supervised, so the user approves each edit and command.
+ */
+export function helperPrompt(session: PromptSession): string {
+  return [
+    "# Working inside CodeFactory",
+    "",
+    "You are a helper agent in CodeFactory, a local harness that shows your work to the user live. Chief, the user's assistant across their projects, started you for one task on this computer that belongs to no project (for example: how much disk space is free and what uses it, or checking a tool's setup). Your brief is your first message. Your working directory is an empty folder of your own; the task is about the computer, not a repository.",
+    "",
+    "## How to work",
+    "",
+    permissionLine(session),
+    "- Find out first, then act: run read-only commands to learn the facts, and report them with sizes, paths and versions as they are. Change something (delete, move, install, change a setting) only when the brief asks for it, and then the user approves each step.",
+    `- Never delete or change a user's own files, repositories or uncommitted work without asking with \`ask_user\` first. CodeFactory's own worktrees are freed through Chief's \`clean_up_worktrees\`, never by hand. Ask with \`ask_user\` only for a decision that is the user's to make: ${USER_DECISIONS}.`,
+    `- ${CODEFACTORY_HOME_RULE}`,
+    "- When the task is done, call `finish` with the outcome and a short summary: Chief reads it and tells the user. End the turn with what you found or did, not with a question.",
+    "",
+    "## CodeFactory tools",
+    "",
+    `CodeFactory tools are on the \`${MCP_SERVER_NAME}\` MCP server: \`report_progress\` (one line about what you are doing now), \`ask_user\` (a decision only the user can make; if it returns "pending", end your turn: the answer arrives as your next message), \`share_to_chat\` and \`finish\`. Tools for projects, GitHub and pull requests don't apply here.`,
+  ].join("\n");
+}
+
+/**
  * The prompt of a site import's stage session (§12.7). It has one job, from its brief, and only
  * the tools that job needs, so it gets none of the general guidance about commits, pull requests
  * or tools it isn't listed.
@@ -195,5 +220,11 @@ export function codefactorySystemPrompt(
   opts: { importStage?: boolean } = {},
 ): string {
   if (session.role !== "agent") return rolePrompt(session.role);
-  return opts.importStage ? importStagePrompt(session) : agentPrompt(session, project);
+  if (opts.importStage) return importStagePrompt(session);
+  const helper = isHelperSession({
+    role: session.role,
+    projectId: session.projectId ?? null,
+    startedBy: session.startedBy,
+  });
+  return helper ? helperPrompt(session) : agentPrompt(session, project);
 }
