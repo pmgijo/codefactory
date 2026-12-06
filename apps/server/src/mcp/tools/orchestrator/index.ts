@@ -1,4 +1,5 @@
 import type { AnyServerTool } from "../../define";
+import { listHelpers, messageHelper, startHelper } from "./helpers";
 import { askPm, getOverview, listInbox, messagePm } from "./messaging";
 import { createProject, listProjects, updateProject } from "./projects";
 
@@ -11,4 +12,7 @@ export const orchestratorTools: AnyServerTool[] = [
   messagePm,
   askPm,
   listInbox,
+  startHelper,
+  listHelpers,
+  messageHelper,
 ];

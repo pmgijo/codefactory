@@ -27,7 +27,7 @@ import type {
   UserInput,
   WorkspaceRequest,
 } from "@codefactory/contracts";
-import { WAITING_SPEC } from "@codefactory/contracts";
+import { isHelperSession, WAITING_SPEC } from "@codefactory/contracts";
 import type { SandboxService } from "../../execution/sandboxes";
 import type { McpTokenStore } from "../../mcp/tokens";
 import type { SettingsStore } from "../../settings-store";
@@ -226,7 +226,7 @@ export class SessionService {
     if (req.projectId) await this.deps.projectChecks?.current(req.projectId);
     const project = req.projectId ? projects.get(req.projectId) : null;
     if (project?.archivedAt) throw badRequest("The project is archived", "project_archived");
-    if (!project && req.role !== "orchestrator") {
+    if (!project && req.role !== "orchestrator" && !isHelperSession({ ...req, projectId: null })) {
       throw badRequest("projectId is required for this role", "project_required");
     }
     // Refused before the conflict check: a worktree that can't be made is never queued either.
@@ -903,7 +903,13 @@ export class SessionService {
       provider,
       this.provider(provider),
     );
-    const autonomy = req.autonomy ?? project?.autonomy ?? settings.autonomy.default;
+    const asked = req.autonomy ?? project?.autonomy ?? settings.autonomy.default;
+    // Chief's helper works on the computer itself, outside any worktree: every edit and command
+    // goes to the user (§8.2).
+    const autonomy =
+      !project && isHelperSession({ ...req, projectId: null }) && asked !== "read_only"
+        ? "supervised"
+        : asked;
     // A `docker` project's sessions run in containers, which no provider credentials reach yet.
     this.deps.sandboxes?.assertStartable(req.role, project, this.provider(provider));
     this.assertReadOnlySupported(req.role, provider, autonomy);
