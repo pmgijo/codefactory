@@ -29,7 +29,7 @@ import {
   triggerEvents,
   triggerMatches,
 } from "./event-triggers";
-import { AutomationExecutor, type FireRequest } from "./executor";
+import { AutomationExecutor, type FireRequest, type SecurityFindingsSource } from "./executor";
 import { baseVars, type TemplateVars } from "./prompt";
 import { lastTurnStatus, RunStore } from "./runs";
 import { ScheduleStore } from "./schedule-store";
@@ -49,6 +49,8 @@ export interface AutomationServiceDeps {
   orchestration: () => OrchestrationService;
   /** Issue authors and the account CodeFactory uses on GitHub, for triage's trust check. */
   github: TriageGithub;
+  /** A project's open Snyk and Wiz issues, for `fix_security_issues` runs. Resolved lazily. */
+  security?: () => SecurityFindingsSource;
   /** `~/.codefactory` (global automation files live in `automations/`). */
   home: string;
   templatesDir?: string;
@@ -132,6 +134,7 @@ export class AutomationService implements AutomationPort {
       repo: deps.repo,
       orchestration: deps.orchestration,
       triage: this.triage,
+      security: deps.security,
       lastTurnStatus: (session) => lastTurnStatus(deps.db, session),
       now: this.now,
       log: deps.log,
@@ -373,7 +376,9 @@ export class AutomationService implements AutomationPort {
   private async fire(req: FireRequest): Promise<RunAutomationResponse> {
     const res = await this.executor.fire(req);
     const tracked = res.status === "started" || res.status === "queued";
-    if (tracked && res.sessionId && req.automation.action.type === "start_session") {
+    const type = req.automation.action.type;
+    const session = type === "start_session" || type === "fix_security_issues";
+    if (tracked && res.sessionId && session) {
       if (res.run.status === "queued" || res.run.status === "running") {
         this.sessionRuns.set(res.sessionId, res.run.id);
       }

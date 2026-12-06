@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AutonomyLevel, ProviderId, QuietHours, ReasoningEffort } from "./common";
 import { GatewaySettings } from "./gateway";
+import { SnykSettings, WizSettings } from "./security";
 import { SonarSettings } from "./sonar";
 import { TokenSaverSettings } from "./token-saver";
 import { UpdateMode } from "./updates";
@@ -294,6 +295,10 @@ export const Settings = z.object({
   gateway: GatewaySettings.prefault({}),
   /** The SonarQube server CI details are read from (`docs/sonar.md`); off until an address is set. */
   sonar: SonarSettings.prefault({}),
+  /** The Snyk organization security issues are read from (`docs/security-issues.md`); off until set. */
+  snyk: SnykSettings.prefault({}),
+  /** The Wiz tenant security issues are read from (`docs/security-issues.md`); off until set. */
+  wiz: WizSettings.prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

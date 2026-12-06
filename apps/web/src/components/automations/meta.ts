@@ -86,6 +86,7 @@ export const ACTION_LABEL: Record<Automation["action"]["type"], string> = {
   start_session: "Start an agent session",
   message_pm: "Message the Assistant",
   triage: "Triage the issue",
+  fix_security_issues: "Fix security issues",
 };
 
 export const OVERLAP_LABEL: Record<OverlapPolicy, string> = {

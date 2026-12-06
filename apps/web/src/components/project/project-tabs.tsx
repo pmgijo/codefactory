@@ -11,6 +11,7 @@ export type ProjectSection =
   | "sessions"
   | "github"
   | "jira"
+  | "security"
   | "automations"
   | "context"
   | "vision"
@@ -37,6 +38,7 @@ export function ProjectTabs({
   section,
   counts,
   factory,
+  security,
   actions,
 }: {
   projectId: string;
@@ -46,6 +48,8 @@ export function ProjectTabs({
   factory: boolean;
   /** The project is linked to a Jira space. Its tasks are on Work now; kept for callers. */
   jira?: boolean;
+  /** The project is linked to Snyk or Wiz: a Security tab lists its open issues. */
+  security?: boolean;
   actions?: ReactNode;
 }) {
   // The open tab is marked for assistive technology too, not just by its underline.
@@ -93,6 +97,16 @@ export function ProjectTabs({
         >
           Pull requests
         </Link>
+        {security && (
+          <Link
+            to="/projects/$projectId"
+            params={params}
+            search={{ tab: "security" }}
+            {...mark("security")}
+          >
+            Security
+          </Link>
+        )}
         <Link to="/projects/$projectId/automations" params={params} {...mark("automations")}>
           Automations {counts.automations > 0 && <Count>{counts.automations} on</Count>}
         </Link>

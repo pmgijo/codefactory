@@ -13,6 +13,7 @@ import {
 } from "./entities/automation";
 import { InboxItem } from "./entities/inbox";
 import { TriageDecision } from "./github";
+import { SecurityFixAction } from "./security";
 import { ConflictDecision, OverlapPolicy, ScheduledRun, WorkSummary } from "./work";
 
 /**
@@ -35,7 +36,12 @@ export const AutomationGuardsPatch = z.object({
 export type AutomationGuardsPatch = z.infer<typeof AutomationGuardsPatch>;
 
 /** The action kinds a Markdown automation file can declare (`action:` in the frontmatter). */
-export const AutomationFileAction = z.enum(["start_session", "message_pm", "triage"]);
+export const AutomationFileAction = z.enum([
+  "start_session",
+  "message_pm",
+  "triage",
+  "fix_security_issues",
+]);
 export type AutomationFileAction = z.infer<typeof AutomationFileAction>;
 
 /**
@@ -57,6 +63,10 @@ export const AutomationFileFrontmatter = z.object({
   guards: AutomationGuardsPatch.optional(),
   /** Triage policy (`action: triage` only). */
   policy: TriagePolicy.optional(),
+  /** Which issues to fix (`action: fix_security_issues` only); the action's defaults otherwise. */
+  security: SecurityFixAction.pick({ sources: true, minSeverity: true, maxFindings: true })
+    .partial()
+    .optional(),
   /** Part of the starter set offered to new projects (templates only). */
   starter: z.boolean().default(false),
   /** Needs a GitHub project (issues, PRs); hidden from the starter set of local projects. */

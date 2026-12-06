@@ -11,11 +11,13 @@ import {
   Mic,
   Radar,
   Settings2,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { SecurityConnectionSettings } from "@/components/security/security-connection";
 import {
   AutonomySettings,
   GeneralSettings,
@@ -74,6 +76,12 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
   { id: "autonomy", label: "Autonomy", icon: ShieldCheck, render: () => <AutonomySettings /> },
   { id: "github", label: "GitHub", icon: GitPullRequest, render: () => <GithubSettings /> },
   { id: "sonar", label: "SonarQube", icon: Radar, render: () => <SonarConnectionSettings /> },
+  {
+    id: "security",
+    label: "Snyk & Wiz",
+    icon: ShieldAlert,
+    render: () => <SecurityConnectionSettings />,
+  },
   { id: "voice", label: "Voice", icon: Mic, render: () => <VoiceSettings /> },
   { id: "utility", label: "Utility model", icon: Cpu, render: () => <UtilitySettings /> },
   {

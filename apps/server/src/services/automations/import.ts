@@ -6,6 +6,7 @@ import {
 } from "@codefactory/contracts";
 import { strFromU8, strToU8, type UnzipFileInfo, unzipSync, zipSync } from "fflate";
 import { badRequest, errorMessage, ServiceError } from "../errors";
+import { askedAutonomy } from "./approval";
 import { type ExportableAutomation, exportAutomation } from "./markdown";
 import { fileStemToId, parseAutomationMarkdown } from "./templates";
 import { validateAutomation } from "./validate";
@@ -120,12 +121,7 @@ export function previewFile(file: AutomationImportFile): AutomationImportPreview
       workKey: parsed.workKey,
     };
     validateAutomation(automation);
-    const autonomy =
-      automation.action.type === "start_session"
-        ? automation.action.autonomy
-        : automation.action.type === "triage"
-          ? automation.action.policy?.autonomy
-          : undefined;
+    const autonomy = askedAutonomy(automation);
     return { fileName: file.name, automation, error: null, fullPermissions: autonomy === "full" };
   } catch (error) {
     return fail(errorMessage(error));
