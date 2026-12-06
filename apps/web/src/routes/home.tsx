@@ -67,11 +67,14 @@ export function HomePage() {
   }, []);
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="home">
-      <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 sm:px-5">
-        <MobileNavButton />
-        <h1 className="text-[14px] font-medium">Home</h1>
-        {/* Only where Chief opens over the page: beside it, Chief is always there. */}
-        {sheet && (
+      {/*
+        With the tab strip on screen, its Home tab already names the page: the header is only
+        for the menu button and Chief's button where Chief opens over the page.
+      */}
+      {sheet && (
+        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 sm:px-5">
+          <MobileNavButton />
+          <h1 className="text-[14px] font-medium">Home</h1>
           <div className="ml-auto flex items-center gap-1.5">
             <Button
               size="sm"
@@ -83,8 +86,9 @@ export function HomePage() {
               <Bot /> Chief
             </Button>
           </div>
-        )}
-      </header>
+        </header>
+      )}
+      {!sheet && <h1 className="sr-only">Home</h1>}
       <div ref={row} className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 basis-0 overflow-y-auto scroll-thin">
           <div className="mx-auto w-full max-w-3xl space-y-9 px-4 pt-3 pb-6 sm:px-6">
