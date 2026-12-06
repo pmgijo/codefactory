@@ -16,6 +16,7 @@ import { notices } from "../../db/schema-orchestration";
 import type { EventStore } from "../../events/store";
 import type { SessionRepo } from "../sessions/repo";
 import { clipKeepingEnd } from "./digest";
+import { helperNotices } from "./helper-notices";
 
 /** A notice before it is stored (`deliveredAt` is set by delivery). */
 export type NoticeDraft = Notice extends infer N
@@ -97,11 +98,12 @@ function workRef(s: Session) {
 
 /**
  * Typed notices for a batch of committed events (§8.2 step 4). Pure apart from the lookups.
- * Only agent sessions inside a project produce notices; ids are derived from the source so
+ * Agent sessions inside a project produce notices for their PM, and Chief's helpers
+ * (`helper-notices.ts`) for Chief; ids are derived from the source so
  * replays and repeats never create duplicates.
  */
 export function deriveNotices(events: RawEventEnvelope[], lookup: NoticeLookup): DerivedNotice[] {
-  const out: DerivedNotice[] = [];
+  const out: DerivedNotice[] = [...helperNotices(events, lookup)];
   const agentSession = (id: string | null | undefined) => {
     const s = id ? lookup.session(id) : undefined;
     return s && s.role === "agent" && s.projectId ? s : undefined;

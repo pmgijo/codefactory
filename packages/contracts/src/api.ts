@@ -195,7 +195,10 @@ export type StartWorkspaceRequest = z.infer<typeof StartWorkspaceRequest>;
 
 /** `POST /api/sessions`: start agent work, with the §8.4 conflict check built in. */
 export const StartSessionRequest = z.object({
-  /** Null only for the orchestrator. */
+  /**
+   * Null only for the orchestrator and for Chief's helper agents (`isHelperSession`: role
+   * `agent`, started by the orchestrator).
+   */
   projectId: Id.nullable(),
   role: Role.default("agent"),
   /** Provider id; omitted or `auto` picks the role default / first ready provider. */

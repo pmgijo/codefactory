@@ -53,7 +53,7 @@ export function WorkingNow({ sessions }: { sessions: Session[] }) {
                   </span>
                   <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                     {project && <ProjectTile project={project} />}
-                    {project?.name}
+                    {project?.name ?? (s.projectId === null && "Chief's helper")}
                     {s.progress?.text && (
                       <span className="truncate">
                         · <span className="text-shine">{s.progress.text}</span>
