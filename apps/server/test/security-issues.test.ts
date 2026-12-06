@@ -4,6 +4,7 @@ import { MemorySecretStore } from "../src/services/secrets";
 import type { FetchLike } from "../src/services/security/http";
 import { SecurityService } from "../src/services/security/service";
 import { snykFinding, snykUrl } from "../src/services/security/snyk";
+import { sonarFinding, sonarSeverity } from "../src/services/security/sonar";
 import {
   forgetWizTokens,
   wizCodeFinding,
@@ -153,7 +154,47 @@ describe("Wiz findings", () => {
   });
 });
 
-/** A fake Snyk and Wiz: answers by URL, and records what was asked. */
+describe("Sonar issues", () => {
+  const link = { key: "acme_api", path: "services/api" };
+  it("reads an issue on the main branch with its file from the repository root", () => {
+    const issue = {
+      key: "AX-1",
+      rule: "typescript:S2068",
+      severity: "BLOCKER",
+      type: "VULNERABILITY",
+      message: "Remove this hard-coded password.",
+      component: "acme_api:src/db.ts",
+      textRange: { startLine: 12 },
+      creationDate: "2026-11-03T00:00:00+0000",
+    };
+    expect(sonarFinding(issue, link, "https://sonar.acme.com")).toEqual({
+      source: "sonar",
+      id: "AX-1",
+      title: "Remove this hard-coded password.",
+      severity: "critical",
+      kind: "code",
+      package: null,
+      fix: null,
+      refs: ["typescript:S2068", "vulnerability"],
+      file: "services/api/src/db.ts",
+      line: 12,
+      url: "https://sonar.acme.com/project/issues?id=acme_api&open=AX-1",
+      where: "acme_api (services/api)",
+      introducedAt: "2026-11-03T00:00:00+0000",
+    });
+  });
+
+  it("maps old and new severities, the most severe impact winning", () => {
+    expect(sonarSeverity({ severity: "CRITICAL" })).toBe("high");
+    expect(sonarSeverity({ severity: "MINOR", impacts: [{ severity: "HIGH" }] })).toBe("high");
+    expect(sonarSeverity({ impacts: [{ severity: "LOW" }, { severity: "MEDIUM" }] })).toBe(
+      "medium",
+    );
+    expect(sonarSeverity({ severity: "INFO" })).toBe("info");
+  });
+});
+
+/** A fake Snyk, Wiz and Sonar: answers by URL, and records what was asked. */
 function fakeApis() {
   const calls: { url: string; init: RequestInit }[] = [];
   const json = (body: unknown, status = 200) =>
@@ -190,6 +231,21 @@ function fakeApis() {
         return json({ data: [{ ...snykIssue(), id: "issue-2" }], links: {} });
       }
     }
+    if (u.host === "sonar.acme.com" && u.pathname === "/api/issues/search") {
+      return json({
+        issues: [
+          {
+            key: "AX-1",
+            rule: "ts:S2068",
+            severity: "CRITICAL",
+            message: "Hard-coded password",
+            component: "acme_api:src/db.ts",
+            line: 3,
+          },
+        ],
+        paging: { total: 1 },
+      });
+    }
     if (url === "https://auth.app.wiz.io/oauth/token") {
       return json({ access_token: "wiz-bearer", expires_in: 3600 });
     }
@@ -225,6 +281,7 @@ async function service(link: Project["security"] = undefined) {
   const secrets = new MemorySecretStore();
   await secrets.set("snyk.token", "snyk-secret");
   await secrets.set("wiz.clientSecret", "wiz-secret");
+  await secrets.set("sonar.token", "sonar-secret");
   const apis = fakeApis();
   const started: StartSessionRequest[] = [];
   const p = {
@@ -235,6 +292,7 @@ async function service(link: Project["security"] = undefined) {
       snyk: { targets: [{ id: TARGET, name: "acme/api" }] },
       wiz: { repository: "acme/api", projectId: "" },
     },
+    sonar: { keys: [{ key: "acme_api", path: "" }], checkName: "", analysis: "pullRequest" },
   } as Project;
   const svc = new SecurityService({
     settings: () => ({
@@ -244,6 +302,7 @@ async function service(link: Project["security"] = undefined) {
         authUrl: "https://auth.app.wiz.io/oauth/token",
         clientId: "codefactory",
       },
+      sonar: { url: "https://sonar.acme.com", organization: "" },
     }),
     secrets,
     projects: { get: () => p },
@@ -286,11 +345,13 @@ describe("the security service", () => {
       ["issue-1", "medium"],
     ]);
     expect(wiz).toMatchObject({ source: "wiz", state: "ok", total: 1 });
+    expect(report.sources[2]).toMatchObject({ source: "sonar", state: "ok", total: 1 });
+    expect(report.sources[2]?.findings[0]).toMatchObject({ severity: "high", file: "src/db.ts" });
   });
 
   it("says which source isn't set up or linked", async () => {
     const { svc } = await service({ snyk: { targets: [{ id: TARGET, name: "acme/api" }] } });
-    expect((await svc.report("p1")).sources.map((s) => s.state)).toEqual(["ok", "unlinked"]);
+    expect((await svc.report("p1")).sources.map((s) => s.state)).toEqual(["ok", "unlinked", "ok"]);
   });
 
   it("starts one session with the chosen issues as its brief", async () => {

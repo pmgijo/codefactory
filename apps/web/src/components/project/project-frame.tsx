@@ -99,7 +99,7 @@ export function ProjectFrame({
         counts={{ sessions, automations: on, context: toReview }}
         factory={isFactoryMode(project.autonomyMode)}
         jira={Boolean(project.jira)}
-        security={Boolean(project.security)}
+        security={Boolean(project.security || project.sonar)}
         actions={actions}
       />
       <div className="flex min-h-0 flex-1">

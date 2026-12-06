@@ -1,4 +1,4 @@
-# Security issues from Snyk and Wiz
+# Issues to fix from Snyk, Wiz and SonarQube
 
 > Status: **built**, 2026-12-06.
 
@@ -16,16 +16,19 @@ Companies run Snyk and Wiz across their repositories, and both keep a list of op
 - **Project › Settings › Snyk & Wiz** (per project, `Project.security`):
   - The project's **Snyk targets**. **Find in Snyk** lists the organization's targets whose name starts with the repository's `owner/name`.
   - Its **repository in Wiz** (`owner/name`, filled in from GitHub), and optionally the Wiz project that holds it, which makes reads faster.
-- **Project › Security** (shown once the project is linked):
-  - The open issues both tools report, most severe first, filtered by severity: title, package and version, file and line, CVE/CWE/rule IDs, and the tool's suggested fix, with a link to the advisory or the tool's page.
+- **SonarQube** uses the connection in **Settings › SonarQube** and each project's Sonar link (`docs/sonar.md`). Its open issues on the main branch are a third source: bugs, vulnerabilities and code smells, with Sonar's severity mapped as blocker → critical, critical → high, major → medium, minor → low, info → info (newer servers' impact severities map the same way, and the most severe impact wins).
+- **Project › Security** (shown once the project is linked to any of the three):
+  - The open issues the tools report, most severe first, filtered by severity: title, package and version, file and line, CVE/CWE/rule IDs, and the tool's suggested fix, with a link to the advisory or the tool's page.
   - Tick some and **Fix with a session** starts one agent session with them as its brief (at most 25). The brief says how to fix each kind of issue: upgrade the dependency and its lock file, fix the code and add a test, or move a secret out of the code and say it must be rotated. The agent runs the tests and opens one pull request.
-- **The "Fix security issues" automation** (an action, `fix_security_issues`, plus a built-in template):
-  - Each run reads the project's open issues at a severity or above (high by default), takes the most severe ones (10 by default, at most 25) and starts one session to fix them.
-  - With nothing at that severity, the run ends without starting a session.
-  - The run's work key is made from the issues it took. A later run that picks the same issues while their session is still going skips them, as overlapping work does.
-  - The template runs each weekday morning and is off until switched on, like every automation.
+- **The fix automations** (an action, `fix_security_issues`, and three built-in templates: **Fix Snyk issues**, **Fix Wiz issues** and **Fix SonarQube issues**, one per source):
+  - Each run reads the project's open issues from its source at a severity or above (high by default) and takes **one batch, sized for one pull request** (8 by default, 10 for Sonar, at most 25), never the whole list.
+  - A batch is the most severe issues first, kept together: every issue of one package (across sources), or of one file, goes in the same batch while it fits. The most severe group always goes first, cut to the batch size when it alone is bigger.
+  - The run records its batch (`AutomationRun.findings`). For 14 days (`SECURITY_CLAIM_DAYS`) later runs in the project leave those issues out, so each run takes the next batch while the earlier pull request waits to be merged and scanned. A run that failed or was cancelled frees its batch at once.
+  - The brief says how many issues are left for later runs, and to keep the pull request to its batch.
+  - With nothing left at that severity, the run ends without starting a session.
+  - The templates run each weekday morning, 20 minutes apart, once a day, and are off until switched on, like every automation.
 
-Snyk and Wiz report on the default branch. A fixed issue leaves the list after the tool's next scan of the default branch, once the fix is merged.
+The sources report on the default branch. A fixed issue leaves the list after the tool's next scan of the default branch, once the fix is merged.
 
 ## How it reads Snyk
 
@@ -53,6 +56,10 @@ Snyk's REST API, version `2024-10-15`, with `Authorization: token <token>`. The 
 - **Matching the repository.** Wiz has no filter for a single repository that CodeFactory relies on. The repository is matched on CodeFactory's side: `vulnerableAsset.repositoryName`, or the branch asset's name `owner/repo/branch`. In a large tenant, set the Wiz project, or the ten-page cap may stop the read before it reaches this repository's findings (the Security tab says so when it does).
 - **The connection check** reads one library finding.
 
+## How it reads SonarQube
+
+`GET /api/issues/search?componentKeys=<key>&resolved=false&ps=500&s=SEVERITY&asc=false` for each Sonar project of the link, with no branch (Sonar answers for the main branch), plus `organization` on SonarCloud. The token goes as HTTP basic auth, as for pull request reports. The file is the component's path from the repository root, under the link's folder.
+
 ## Failure
 
 If a tool can't be read, its part of the Security tab says why and the other tool's issues still show. An automation run fails with the reason only when every source it reads failed.
@@ -60,5 +67,5 @@ If a tool can't be read, its part of the Security tab says why and the other too
 ## Code
 
 - Contracts: `packages/contracts/src/security.ts` (settings, `SecurityLink`, `SecurityFinding`, `SecurityReport`, the `fix_security_issues` action, `pickFindings`, `securityFixBrief`).
-- Server: `apps/server/src/services/security/` (`snyk.ts`, `wiz.ts`, `http.ts`, `service.ts`), routes `apps/server/src/routes/security.ts` (`GET /api/security`, `GET /api/projects/:id/security`, `GET /api/projects/:id/security/snyk-targets`, `POST /api/projects/:id/security/fix`). The automation run is in `services/automations/executor.ts`, and the template in `apps/server/templates/automations/fix-security-issues.md`.
+- Server: `apps/server/src/services/security/` (`snyk.ts`, `wiz.ts`, `sonar.ts`, `http.ts`, `service.ts`), routes `apps/server/src/routes/security.ts` (`GET /api/security`, `GET /api/projects/:id/security`, `GET /api/projects/:id/security/snyk-targets`, `POST /api/projects/:id/security/fix`). The automation run is in `services/automations/executor.ts` (claims: `RunStore.claimedFindings`), and the templates in `apps/server/templates/automations/fix-{snyk,wiz,sonar}-issues.md`.
 - Web: `apps/web/src/components/security/`, `apps/web/src/lib/security.ts`, and the action's fields in `components/automations/action-editor.tsx`.

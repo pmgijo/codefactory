@@ -77,7 +77,7 @@ describe("security issue sources", () => {
       type: "fix_security_issues",
       sources: [],
       minSeverity: "high",
-      maxFindings: 10,
+      maxFindings: 8,
     });
     expect(
       AutomationAction.safeParse({ type: "fix_security_issues", maxFindings: 99 }).success,
@@ -96,6 +96,36 @@ describe("security issue sources", () => {
       2,
     );
     expect(picked.map((f) => f.id)).toEqual(["c", "h"]);
+  });
+
+  it("takes a pull request's worth: whole packages and files, skipping claimed findings", () => {
+    const pkg = (id: string, name: string, severity: SecurityFinding["severity"] = "high") =>
+      finding({ id, severity, package: { name, version: "1.0.0" } });
+    const code = (id: string, file: string, severity: SecurityFinding["severity"] = "high") =>
+      finding({ id, severity, kind: "code", package: null, file, line: 1 });
+    const open = [
+      pkg("l1", "lodash", "critical"),
+      code("a1", "src/a.ts"),
+      pkg("l2", "lodash", "medium"),
+      code("b1", "src/b.ts"),
+      code("b2", "src/b.ts"),
+      code("b3", "src/b.ts"),
+      code("c1", "src/c.ts"),
+      finding({ source: "wiz", id: "w1", package: { name: "Lodash", version: "1.0.0" } }),
+    ];
+    // lodash (all three, across sources) first, then src/a.ts; src/b.ts doesn't fit, src/c.ts does.
+    expect(pickFindings(open, "medium", 5).map((f) => f.id)).toEqual([
+      "l1",
+      "w1",
+      "l2",
+      "a1",
+      "c1",
+    ]);
+    // The next run, with that batch claimed, takes the rest.
+    const claimed = new Set(["snyk:l1", "wiz:w1", "snyk:l2", "snyk:a1", "snyk:c1"]);
+    expect(pickFindings(open, "medium", 5, claimed).map((f) => f.id)).toEqual(["b1", "b2", "b3"]);
+    // A group bigger than the batch is cut to it.
+    expect(pickFindings(open, "medium", 2, claimed).map((f) => f.id)).toEqual(["b1", "b2"]);
   });
 
   it("writes each finding for the agent, and a brief that says how to fix them", () => {
@@ -117,8 +147,14 @@ describe("security issue sources", () => {
       ),
     ).toBe("[high] Wiz code: Path Traversal at src/files.ts:33 (CWE-22)");
     const brief = securityFixBrief([finding({})], { instructions: "Use pnpm." });
-    expect(brief).toContain("Fix this security issue");
+    expect(brief).toContain("Fix this issue, reported by Snyk for this repository");
+    expect(brief).not.toContain("one batch");
     expect(brief).toContain("- [high] Snyk dependency lodash@4.17.15");
     expect(brief.endsWith("Use pnpm.")).toBe(true);
+    const batch = securityFixBrief([finding({}), finding({ source: "sonar", id: "s" })], {
+      remaining: 12,
+    });
+    expect(batch).toContain("Fix these 2 issues, reported by Snyk and SonarQube");
+    expect(batch).toContain("This is one batch: 12 more open issues are left for later runs.");
   });
 });

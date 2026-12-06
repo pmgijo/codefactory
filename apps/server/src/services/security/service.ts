@@ -3,15 +3,17 @@ import {
   compareSeverity,
   type Project,
   SECURITY_FINDINGS_MAX,
+  SECURITY_SOURCE_NAMES,
   type SecurityConnection,
   type SecurityFinding,
   type SecurityFindingRef,
   type SecurityFixRequest,
   type SecurityReport,
-  type SecuritySource,
+  SecuritySource,
   type SecuritySourceReport,
   type SnykSettings,
   type SnykTargetsResponse,
+  type SonarSettings,
   StartSessionRequest,
   type StartSessionResponse,
   securityFixBrief,
@@ -19,8 +21,10 @@ import {
 } from "@codefactory/contracts";
 import { badRequest, conflict } from "../errors";
 import type { SecretStore } from "../secrets";
+import type { SonarTarget } from "../sonar/client";
 import { type FetchLike, SecurityApiError } from "./http";
 import { type SnykTargetConfig, snykIssues, snykProjects, snykSelf, snykTargets } from "./snyk";
+import { sonarFindings } from "./sonar";
 import {
   forgetWizTokens,
   WIZ_CHECK_QUERY,
@@ -30,16 +34,17 @@ import {
 } from "./wiz";
 
 /**
- * Security issues from Snyk and Wiz (`docs/security-issues.md`): whether each connection works,
- * the open issues each reports for a project's repository, and a session that fixes the ones a
- * person or an automation picks. Read-only toward Snyk and Wiz; the credentials stay here.
+ * Issues to fix from Snyk, Wiz and SonarQube (`docs/security-issues.md`): whether the Snyk and Wiz
+ * connections work (Sonar's is checked in its own settings), the open issues each source reports
+ * for a project's repository, and a session that fixes the ones a person or an automation picks.
+ * Read-only toward the sources; the credentials stay here.
  */
 
 /** A report is reused this long unless read again on purpose. */
 const REPORT_TTL_MS = 5 * 60_000;
 
 export interface SecurityServiceDeps {
-  settings: () => { snyk: SnykSettings; wiz: WizSettings };
+  settings: () => { snyk: SnykSettings; wiz: WizSettings; sonar: SonarSettings };
   secrets: Pick<SecretStore, "get">;
   projects: { get(id: string): Project };
   /** Start an agent session (the session service's `start`). */
@@ -77,7 +82,13 @@ export class SecurityService {
     return apiUrl && clientId && clientSecret ? { apiUrl, authUrl, clientId, clientSecret } : null;
   }
 
-  /** Whether each source can be read, and who the credentials are. */
+  private async sonar(): Promise<SonarTarget | null> {
+    const { url, organization } = this.deps.settings().sonar;
+    const token = (await this.deps.secrets.get("sonar.token"))?.trim();
+    return url && token ? { url, organization, token } : null;
+  }
+
+  /** Whether Snyk and Wiz can be read, and who the credentials are. */
   async status(): Promise<SecurityConnection[]> {
     forgetWizTokens();
     this.cache.clear();
@@ -124,14 +135,18 @@ export class SecurityService {
     return { targets: await snykTargets(this.fetch, t, repo) };
   }
 
-  /** The open issues Snyk and Wiz report for the project, most severe first. */
+  /** The open issues each source reports for the project, most severe first. */
   async report(projectId: string, opts: { fresh?: boolean } = {}): Promise<SecurityReport> {
     const project = this.deps.projects.get(projectId);
-    const key = `${projectId}:${JSON.stringify(project.security ?? null)}`;
+    const key = `${projectId}:${JSON.stringify([project.security ?? null, project.sonar ?? null])}`;
     const now = this.now().getTime();
     const cached = this.cache.get(key);
     if (!opts.fresh && cached && now - cached.at < REPORT_TTL_MS) return cached.report;
-    const sources = await Promise.all([this.readSnyk(project), this.readWiz(project)]);
+    const sources = await Promise.all([
+      this.readSnyk(project),
+      this.readWiz(project),
+      this.readSonar(project),
+    ]);
     const report: SecurityReport = { fetchedAt: this.now().toISOString(), sources };
     for (const [k, v] of this.cache) if (now - v.at >= REPORT_TTL_MS) this.cache.delete(k);
     this.cache.set(key, { at: now, report });
@@ -179,6 +194,24 @@ export class SecurityService {
     }
   }
 
+  private async readSonar(project: Project): Promise<SecuritySourceReport> {
+    const link = project.sonar;
+    const t = await this.sonar();
+    if (!t) return sourceReport("sonar", "unconfigured");
+    if (!link) return sourceReport("sonar", "unlinked");
+    try {
+      const read = await sonarFindings(this.fetch, t, link.keys);
+      return sourceReport(
+        "sonar",
+        "ok",
+        read.findings,
+        read.more ? "Sonar has more issues than CodeFactory reads at once" : null,
+      );
+    } catch (error) {
+      return sourceReport("sonar", "error", [], readError(error));
+    }
+  }
+
   /** The findings of the report that `refs` name, in their order; unknown ones are left out. */
   async findings(
     projectId: string,
@@ -203,7 +236,10 @@ export class SecurityService {
         (s.state === "ok" || s.state === "error"),
     );
     if (read.length === 0) {
-      throw new Error("Neither Snyk nor Wiz is set up and linked to this project");
+      const names = (sources.length ? sources : SecuritySource.options)
+        .map((s) => SECURITY_SOURCE_NAMES[s])
+        .join(" or ");
+      throw new Error(`${names} isn't set up and linked to this project`);
     }
     if (read.every((s) => s.state === "error"))
       throw new Error(read.map((s) => s.error).join("; "));

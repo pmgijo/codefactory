@@ -49,7 +49,7 @@ export interface AutomationServiceDeps {
   orchestration: () => OrchestrationService;
   /** Issue authors and the account CodeFactory uses on GitHub, for triage's trust check. */
   github: TriageGithub;
-  /** A project's open Snyk and Wiz issues, for `fix_security_issues` runs. Resolved lazily. */
+  /** A project's open Snyk, Wiz and Sonar issues, for `fix_security_issues` runs. Resolved lazily. */
   security?: () => SecurityFindingsSource;
   /** `~/.codefactory` (global automation files live in `automations/`). */
   home: string;

@@ -149,6 +149,26 @@ export class RunStore {
       .map(toRun);
   }
 
+  /**
+   * The findings (`source:id`) that runs of a project handed to sessions since `since` (ISO),
+   * leaving out runs that failed or were cancelled: their findings are free to pick again.
+   */
+  claimedFindings(projectId: string, since: string): Set<string> {
+    const rows = this.db
+      .select({ findings: automationRuns.findings })
+      .from(automationRuns)
+      .where(
+        and(
+          eq(automationRuns.projectId, projectId),
+          isNotNull(automationRuns.findings),
+          inArray(automationRuns.status, ["queued", "running", "completed"]),
+          gte(automationRuns.startedAt, since),
+        ),
+      )
+      .all();
+    return new Set(rows.flatMap((r) => (r.findings ?? []).map((f) => `${f.source}:${f.id}`)));
+  }
+
   /** Active runs that track a session (rebuilds the session -> run map after a restart). */
   activeWithSession(): AutomationRun[] {
     return this.db
