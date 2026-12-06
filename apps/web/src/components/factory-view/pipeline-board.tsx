@@ -305,7 +305,7 @@ export function PipelineBoard({
                       : { text: "Nothing here", guide: GUIDE_ANCHOR[stage.id] }
                   }
                 />
-                {stage.id === "intake" && <HeldIssues held={f.held} />}
+                {stage.id === "intake" && <HeldIssues held={f.held} projectId={f.projectId} />}
                 {stage.id === "intake" && ignored > 0 && (
                   <p
                     className="px-1 text-[10px] text-status-waiting"

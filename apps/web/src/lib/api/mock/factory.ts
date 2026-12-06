@@ -511,6 +511,22 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       return delay(loop(id));
     },
     tick: (id) => delay(status(id)),
+    async releaseHeld(projectId, issueNumber) {
+      const s = status(projectId);
+      const next: FactoryStatus = {
+        ...s,
+        held: s.held.filter((h) => h.issue.number !== issueNumber),
+        scout: s.scout && {
+          ...s.scout,
+          proposals: Math.max(
+            0,
+            s.scout.proposals -
+              (s.held.some((h) => h.issue.number === issueNumber && h.by === "scout") ? 1 : 0),
+          ),
+        },
+      };
+      return delay(next);
+    },
     async runScout(projectId) {
       const s = status(projectId);
       const blocked =

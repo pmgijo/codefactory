@@ -67,7 +67,7 @@ export async function startPlannedLenses(
       continue;
     }
     lensSessions[lens.area] = sessionId;
-    lenses.push({ ...lens, sessionId, sentAt: at, reported: false, nudgedAt: null });
+    lenses.push({ ...lens, sessionId, sentAt: at, reported: false, nudgedAt: null, checked: null });
   }
   const late = now.getTime() - Date.parse(plan.at) > LENS_START_TIMEOUT_MS;
   const dropped = late ? waiting : [];
@@ -182,4 +182,30 @@ async function startLens(
     ctx.log?.(`factory: area reviewer ${area}: ${errorMessage(error)}`);
     return null;
   }
+}
+
+/**
+ * The round is over; `note` says why when it closed before running its course. A round that
+ * filed nothing (no issue, no proposal), however it ended, counts as empty: the wait before the
+ * next one grows (`scoutIntervalMin`). Each area reviewer that reported is remembered with what
+ * it found, so the next rounds look where nobody has lately.
+ */
+export function endRound(scout: ScoutState, now: Date, note: string | null = null): ScoutState {
+  const round = scout.round;
+  const at = now.toISOString();
+  const areaHistory = { ...scout.areaHistory };
+  for (const lens of round?.lenses ?? []) {
+    if (!lens.reported) continue;
+    const found = round?.findings.filter((f) => f.area === lens.area).length ?? 0;
+    areaHistory[lens.area] = { at, found };
+  }
+  const filed = (round?.filed ?? 0) + (round?.proposed ?? 0);
+  return {
+    ...scout,
+    round: null,
+    lastRoundAt: at,
+    lastRoundNote: note,
+    emptyRounds: filed > 0 ? 0 : scout.emptyRounds + 1,
+    areaHistory,
+  };
 }

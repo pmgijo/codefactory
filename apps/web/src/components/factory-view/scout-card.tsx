@@ -43,12 +43,31 @@ export function ScoutCard({ scout, projectId }: { scout: ScoutStatus; projectId:
         <span className="text-muted-foreground">
           {active ? `round ${scout.rounds}` : `${scout.rounds} rounds`}
         </span>
+        {scout.nonMaterialOnly && (
+          <span
+            className="ml-auto rounded-full border border-border px-1.5 text-[10px] leading-4 text-muted-foreground"
+            title="Non-material changes only: the scout builds fixes, refactors, tests, docs and security work on its own; anything that changes what users see or rely on waits as a proposal."
+            data-testid="factory-view-scout-non-material"
+          >
+            Non-material only
+          </span>
+        )}
       </div>
       <div className="mt-0.5 text-muted-foreground">
         {PHASE_LABEL[scout.phase]}
         {active && ` · ${scout.findings} found · ${scout.filed} filed`}
         {!active && scout.nextRoundAt && ` · next ${until(scout.nextRoundAt)}`}
       </div>
+      {scout.proposals > 0 && (
+        <p className="mt-0.5 text-status-waiting" data-testid="factory-view-scout-proposals">
+          {scout.proposals} proposal{scout.proposals === 1 ? "" : "s"} waiting for you
+        </p>
+      )}
+      {!active && scout.emptyRounds > 1 && (
+        <p className="mt-0.5 text-muted-foreground" data-testid="factory-view-scout-quiet">
+          The last {scout.emptyRounds} rounds found nothing to file, so it looks less often.
+        </p>
+      )}
       {!active && scout.lastRoundNote && (
         <p className="mt-0.5 text-muted-foreground" data-testid="factory-view-scout-note">
           {scout.lastRoundNote}
