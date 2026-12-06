@@ -66,6 +66,7 @@ import { httpQueueApi } from "./queue-api";
 import { RealtimeSocket } from "./realtime-socket";
 import { httpSecurityApi } from "./security-api";
 import { httpSonarApi } from "./sonar-api";
+import { httpStorageApi } from "./storage-api";
 import { openTerminalSocket } from "./terminal-channel";
 import type { MentionCandidate } from "./types";
 import { httpUpdatesApi } from "./updates-api";
@@ -212,6 +213,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     jira: httpJiraApi(http),
     sonar: httpSonarApi(http),
     security: httpSecurityApi(http),
+    storage: httpStorageApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
     secrets: httpSecretsApi(http),
