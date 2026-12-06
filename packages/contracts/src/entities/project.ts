@@ -4,6 +4,7 @@ import { ProjectExecution } from "../execution";
 import { AutonomyMode, DEFAULT_VISION_PATH, FactoryLimits } from "../factory";
 import { JiraLink } from "../jira";
 import { ProjectTiers } from "../model-tiers";
+import { SecurityLink } from "../security";
 import { SonarLink } from "../sonar";
 import { WorktreeFilePatterns } from "../worktree-files";
 
@@ -102,6 +103,12 @@ const projectBase = {
    * before it existed still parse.
    */
   sonar: SonarLink.optional(),
+  /**
+   * The project's place in Snyk and Wiz (`docs/security-issues.md`): its Snyk targets and its
+   * repository in Wiz, whose open issues CodeFactory lists and can fix. Absent: none. Optional, so
+   * events written before it existed still parse.
+   */
+  security: SecurityLink.optional(),
   /**
    * Where the project's new agent sessions run (`docs/remote-runners.md` §5): `local` worktrees
    * (the default) or, experimentally, a Docker container per session. Only GitHub projects can

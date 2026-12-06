@@ -1,11 +1,22 @@
-import type { AutomationAction, TriagePolicy } from "@codefactory/contracts";
-import { Bot, Filter, MessageSquare } from "lucide-react";
+import {
+  type AutomationAction,
+  SECURITY_FIX_MAX,
+  type SecuritySeverity,
+  type SecuritySource,
+  type TriagePolicy,
+} from "@codefactory/contracts";
+import { Bot, Filter, MessageSquare, ShieldAlert } from "lucide-react";
 import { ModelPicker } from "@/components/composer/model-picker/model-picker";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useSnapshotData } from "@/lib/queries";
 import { Segmented } from "./form-bits";
 
-type SessionAction = Extract<AutomationAction, { type: "start_session" }>;
+/** The actions whose runs start an agent session, with its provider, model and permissions. */
+export type SessionAction = Extract<
+  AutomationAction,
+  { type: "start_session" | "fix_security_issues" }
+>;
 
 /** The provider a session action runs on: its own, else the agent default, else the first. */
 export function useSessionProvider(action: SessionAction) {
@@ -18,13 +29,13 @@ export function useSessionProvider(action: SessionAction) {
 }
 
 /** The unified provider, model and effort picker for the sessions a run starts. */
-export function AgentPicker({
+export function AgentPicker<A extends SessionAction>({
   action,
   onChange,
   disabled,
 }: {
-  action: SessionAction;
-  onChange: (a: SessionAction) => void;
+  action: A;
+  onChange: (a: A) => void;
   disabled?: boolean;
 }) {
   const { providers, provider } = useSessionProvider(action);
@@ -118,6 +129,85 @@ export function TriagePolicyFields({
   );
 }
 
+/** Which security issues a fix run takes on: sources, lowest severity, how many at most. */
+export function SecurityFixFields({
+  action,
+  onChange,
+  disabled,
+}: {
+  action: Extract<AutomationAction, { type: "fix_security_issues" }>;
+  onChange: (a: Extract<AutomationAction, { type: "fix_security_issues" }>) => void;
+  disabled?: boolean;
+}) {
+  const sources: { id: SecuritySource; label: string }[] = [
+    { id: "snyk", label: "Snyk" },
+    { id: "wiz", label: "Wiz" },
+  ];
+  const all = action.sources.length === 0;
+  const toggle = (id: SecuritySource, on: boolean) => {
+    const current = all ? sources.map((s) => s.id) : action.sources;
+    const next = on ? [...new Set([...current, id])] : current.filter((s) => s !== id);
+    // Both ticked (or none left) reads every linked source.
+    onChange({
+      ...action,
+      sources: next.length === sources.length || next.length === 0 ? [] : next,
+    });
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-4 text-xs">
+        <span className="font-medium">Read from</span>
+        {sources.map((s) => (
+          <label key={s.id} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              disabled={disabled}
+              checked={all || action.sources.includes(s.id)}
+              onChange={(e) => toggle(s.id, e.target.checked)}
+            />
+            {s.label}
+          </label>
+        ))}
+        <span className="text-3xs text-muted-foreground">(whichever the project is linked to)</span>
+      </div>
+      <Segmented<SecuritySeverity>
+        label="Fix issues of severity"
+        value={action.minSeverity}
+        disabled={disabled}
+        onChange={(minSeverity) => onChange({ ...action, minSeverity })}
+        options={[
+          { id: "critical", label: "Critical" },
+          { id: "high", label: "High and above" },
+          { id: "medium", label: "Medium and above" },
+          { id: "low", label: "All" },
+        ]}
+      />
+      <div className="flex items-center gap-2 text-xs">
+        At most
+        <Input
+          type="number"
+          min={1}
+          max={SECURITY_FIX_MAX}
+          aria-label="Most issues per run"
+          value={action.maxFindings}
+          disabled={disabled}
+          onChange={(e) => {
+            const n = Math.round(Number(e.target.value));
+            if (n >= 1 && n <= SECURITY_FIX_MAX) onChange({ ...action, maxFindings: n });
+          }}
+          className="h-8 w-16 text-xs"
+        />
+        issues per run, most severe first, in one session and pull request.
+      </div>
+      <p className="text-3xs text-muted-foreground">
+        Each run reads the project's open issues from Snyk and Wiz (link them in the project's
+        Settings). With nothing at this severity, the run ends without starting a session.
+      </p>
+    </div>
+  );
+}
+
 /** The text of an action: the prompt, the PM message or the extra triage guidance. */
 export function actionText(action: AutomationAction): string {
   if (action.type === "start_session") return action.prompt;
@@ -129,6 +219,7 @@ export function actionText(action: AutomationAction): string {
 export function withActionText(action: AutomationAction, text: string): AutomationAction {
   if (action.type === "start_session") return { ...action, prompt: text };
   if (action.type === "message_pm") return { ...action, message: text };
+  if (action.type === "fix_security_issues") return { ...action, instructions: text || undefined };
   return { ...action, instructions: text || undefined };
 }
 
@@ -147,7 +238,15 @@ export function ActionKindPicker({
     const text = actionText(action);
     if (type === "start_session") onChange({ type, prompt: text });
     else if (type === "message_pm") onChange({ type, message: text });
-    else onChange({ type, instructions: text || undefined });
+    else if (type === "fix_security_issues") {
+      onChange({
+        type,
+        sources: [],
+        minSeverity: "high",
+        maxFindings: 10,
+        instructions: text || undefined,
+      });
+    } else onChange({ type, instructions: text || undefined });
   };
   return (
     <Segmented
@@ -159,6 +258,7 @@ export function ActionKindPicker({
         { id: "start_session", label: "Start an agent session", icon: <Bot /> },
         { id: "message_pm", label: "Message the Assistant", icon: <MessageSquare /> },
         { id: "triage", label: "Triage the issue", icon: <Filter /> },
+        { id: "fix_security_issues", label: "Fix security issues", icon: <ShieldAlert /> },
       ]}
     />
   );
