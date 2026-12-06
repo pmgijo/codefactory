@@ -25,7 +25,7 @@ async function firstRoundThenStopped(): Promise<string> {
   await env.factory.planRound(scout, { lenses: [{ area: "ux", focus: "forms" }] });
   await tick();
   const lens = session(loop().scout.lensSessions.ux);
-  await env.factory.reportFindings(lens, []);
+  await env.factory.reportFindings(lens, [], "the editor and its tests");
   await tick();
   await env.setStatus(scout.id, "idle");
   await tick();

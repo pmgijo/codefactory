@@ -116,7 +116,7 @@ async function roundWithUxReviewer(): Promise<{ scout: Session; lens: Session }>
   await env.factory.planRound(scout, { lenses: [{ area: "ux", focus: "forms" }] });
   await tick();
   const lens = session(loop().scout.lensSessions.ux);
-  await env.factory.reportFindings(lens, []);
+  await env.factory.reportFindings(lens, [], "the editor and its tests");
   await env.setStatus(lens.id, "idle");
   await tick();
   await env.setStatus(scout.id, "idle");
@@ -153,7 +153,7 @@ describe("factory model routing: the scout and its area reviewers (#384)", () =>
 
     saveLoop((l) => ({
       tuning: { ...l.tuning, scoutProvider: "codex", scoutModel: "gpt-5.5-mini" },
-      scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60) },
+      scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60), emptyRounds: 0 },
     }));
     const second = await roundWithUxReviewer();
     expect(second.scout.id).not.toBe(first.scout.id);
@@ -169,7 +169,7 @@ describe("factory model routing: the scout and its area reviewers (#384)", () =>
     ).toBeTruthy();
 
     // Sessions that match are reused round after round.
-    saveLoop((l) => ({ scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60) } }));
+    saveLoop((l) => ({ scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60), emptyRounds: 0 } }));
     const third = await roundWithUxReviewer();
     expect(third.scout.id).toBe(second.scout.id);
     expect(third.lens.id).toBe(second.lens.id);
@@ -178,7 +178,7 @@ describe("factory model routing: the scout and its area reviewers (#384)", () =>
   it("keeps reusing the scout's sessions on Automatic", async () => {
     await darkFactory({});
     const first = await roundWithUxReviewer();
-    saveLoop((l) => ({ scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60) } }));
+    saveLoop((l) => ({ scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60), emptyRounds: 0 } }));
     const second = await roundWithUxReviewer();
     expect(second.scout.id).toBe(first.scout.id);
     expect(second.lens.id).toBe(first.lens.id);
@@ -202,7 +202,7 @@ describe("factory model routing: the scout and its area reviewers (#384)", () =>
       expect(s.model).toBe("haiku");
       env.repo.update(s.id, (cur) => ({ ...cur, model: "claude-haiku-5-5" }));
     }
-    saveLoop((l) => ({ scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60) } }));
+    saveLoop((l) => ({ scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60), emptyRounds: 0 } }));
     const second = await roundWithUxReviewer();
     expect(second.scout.id).toBe(first.scout.id);
     expect(second.lens.id).toBe(first.lens.id);
@@ -214,7 +214,7 @@ describe("factory model routing: the scout and its area reviewers (#384)", () =>
     const first = await roundWithUxReviewer();
     saveLoop((l) => ({
       tuning: { ...l.tuning, scoutProvider: "codex", scoutModel: "gpt-5.5-mini" },
-      scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60) },
+      scout: { ...l.scout, lastRoundAt: minutesAgo(7 * 60), emptyRounds: 0 },
     }));
     // A person messaged the scout: it is in a turn when the round starts.
     await env.setStatus(first.scout.id, "running");

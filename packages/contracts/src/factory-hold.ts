@@ -18,8 +18,8 @@ export const FACTORY_HOLD_LABEL = "factory:hold";
 /** Longest reason for a hold, a release or a stop. */
 export const FACTORY_HOLD_REASON_MAX = 500;
 
-/** Who made the call: a person (the UI) or the project manager. */
-export const FactoryHoldBy = z.enum(["user", "pm"]);
+/** Who held an issue: a person, an Assistant, or the scout (a proposal, "Non-material changes only"). */
+export const FactoryHoldBy = z.enum(["user", "pm", "scout"]);
 export type FactoryHoldBy = z.infer<typeof FactoryHoldBy>;
 
 /**

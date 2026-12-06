@@ -30,6 +30,7 @@ import {
 } from "./recheck";
 import { environmentStrikes, replaceBlockedReviewer } from "./review-environment";
 import { pickReviewer, type ReviewerChoice, type ReviewerWait } from "./reviewer-choice";
+import { nonMaterialReviewNote } from "./scout-material";
 import { isBusy } from "./sessions";
 import { claimSlot, reviewTier } from "./slots";
 import { startedOn, stepModel, tuningTiers } from "./tier-choice";
@@ -110,7 +111,8 @@ export async function startReviewer(
     item,
     vision,
     choice,
-    choice.note,
+    // Scout work in a factory that builds only non-material changes: the reviewer checks it is.
+    [choice.note, nonMaterialReviewNote(item, loop)].filter(Boolean).join(" ") || null,
     place,
     mayAutoMerge(item, project.factoryLimits),
     text,

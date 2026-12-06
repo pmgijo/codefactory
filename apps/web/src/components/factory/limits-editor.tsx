@@ -52,6 +52,7 @@ export function tuningDraft(t: FactoryTuning): TuningDraft {
     maxIssuesPerRound: t.maxIssuesPerRound,
     scoutProvider: t.scoutProvider,
     scoutModel: t.scoutModel,
+    nonMaterialOnly: t.nonMaterialOnly,
     builderProvider: t.builderProvider,
     builderModel: t.builderModel,
     docsBuilderProvider: t.docsBuilderProvider,

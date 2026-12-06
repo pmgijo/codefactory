@@ -195,7 +195,11 @@ describe("factory API contracts (§10.1)", () => {
       lastRoundAt: null,
       lastRoundNote: null,
       rounds: 0,
+      emptyRounds: 0,
+      areaHistory: {},
     });
+    // Loops saved before "Non-material changes only" existed get it on.
+    expect(loop.tuning.nonMaterialOnly).toBe(true);
     // Items stored before `largeChange`, the pipelines and session cleanup existed still parse,
     // as trusted work whose sessions were not archived yet.
     const {

@@ -433,6 +433,14 @@ export const FactoryTuning = z.object({
   /** Dark factory: the review areas the scout may use. */
   areas: z.array(DiscoveryArea).default(DiscoveryArea.options),
   /**
+   * Dark factory: "Non-material changes only". The scout files fixes, refactors, tests, docs and
+   * security work on its own; anything that changes what users see or rely on (a feature, UI, a
+   * public API or option, stored data, permissions) is filed as a proposal that waits, held, for
+   * a person to accept (release) or decline (close). Issues people file are never affected. On by
+   * default.
+   */
+  nonMaterialOnly: z.boolean().default(true),
+  /**
    * Provider for builders (`auto`: the project/role default). One that isn't available (not
    * installed, not signed in, at its usage limit) is skipped for another available provider.
    */

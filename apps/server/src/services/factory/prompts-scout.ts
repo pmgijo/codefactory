@@ -1,4 +1,5 @@
 import {
+  DISCOVERY_AREA_ORDER,
   type DiscoveryArea,
   HELD_FOLLOW_UP_DAYS,
   type HeldFollowUp,
@@ -26,7 +27,38 @@ export const AREA_BRIEF: Record<DiscoveryArea, string> = {
     "security weaknesses: unsafe input handling, secrets, injection, outdated vulnerable dependencies",
   bugs: "bugs: behaviour that is broken or wrong, edge cases that crash, error handling that hides failures",
   docs: "documentation that is missing, wrong or out of date: README, guides, API docs, examples",
+  architecture:
+    "architecture and design drift: code that departs from the intended design (the project's architecture or design docs and ADRs when it has them), broken layering or module boundaries, logic in the wrong place, inconsistent patterns",
+  completeness:
+    "logic gaps in what was built: shipped features checked against their issues, specs and acceptance criteria for paths left out, unhandled cases and states, and flows that stop halfway",
 };
+
+/** Per review area: when its reviewer last reported and how many findings it had. */
+export type AreaHistory = Partial<Record<DiscoveryArea, { at: string; found: number }>>;
+
+/** The project's areas in the order the scout looks in (`DISCOVERY_AREA_ORDER`). */
+export function orderedAreas(areas: readonly DiscoveryArea[]): DiscoveryArea[] {
+  const rank = (a: DiscoveryArea) => {
+    const i = DISCOVERY_AREA_ORDER.indexOf(a);
+    return i < 0 ? DISCOVERY_AREA_ORDER.length : i;
+  };
+  return [...areas].sort((a, b) => rank(a) - rank(b));
+}
+
+function lastLook(history: AreaHistory, area: DiscoveryArea): string {
+  const h = history[area];
+  if (!h) return "never reviewed";
+  return `last reviewed ${h.at.slice(0, 10)}, ${h.found === 0 ? "found nothing" : `${h.found} found`}`;
+}
+
+/**
+ * "Non-material changes only" (`FactoryTuning.nonMaterialOnly`): what the scout may file on its
+ * own, and what goes to a person as a proposal.
+ */
+export const NON_MATERIAL_RULE = [
+  "**Non-material changes only.** This factory builds on its own only work that changes nothing users see or rely on: fixes of behaviour that is clearly wrong, security fixes, refactors and code-quality work with no behaviour change, missing tests, docs, and performance work that keeps behaviour the same.",
+  "Anything material (a new or changed feature, UI or flow, a public API or option, stored data or a migration, permissions, pricing or licensing) is a product decision: file it with `changesBehaviour: true` (or as a `feature`) and it becomes a proposal that waits for a person to accept or decline. Don't disguise product work as a bug or a refactor: CodeFactory checks every issue you file, and the reviewer checks the change.",
+].join("\n");
 
 function refresh(defaultBranch: string): string {
   return `Your worktree may be from an earlier round: bring it up to date first (\`git fetch origin\`, then \`git checkout --detach origin/${defaultBranch}\`). You never commit, push or open pull requests here.`;
@@ -71,8 +103,15 @@ export function scoutPlanPrompt(opts: {
   firstRound: boolean;
   /** Review follow-ups held for the scout (none by default). */
   followUps?: readonly HeldFollowUp[];
+  /** What each area's reviewer found when it last looked (none by default). */
+  history?: AreaHistory;
+  /** Rounds in a row that filed nothing (0 by default). */
+  emptyRounds?: number;
+  /** "Non-material changes only" (off by default). */
+  nonMaterialOnly?: boolean;
 }): string {
   const held = opts.followUps ?? [];
+  const history = opts.history ?? {};
   const intro = opts.firstRound
     ? [
         "You are the **scout** of this project's dark factory. Nobody is watching, so you find the work: on a schedule you review the app against its vision and file the few improvements most worth doing as GitHub issues. The software factory then classifies, builds, reviews and ships them.",
@@ -86,7 +125,10 @@ export function scoutPlanPrompt(opts: {
     opts.maxLenses > 0
       ? [
           `You may ask for up to ${opts.maxLenses} review area${opts.maxLenses === 1 ? "" : "s"} this round. Each gets an area reviewer: a long-lived reviewer agent for that one area, which keeps its own context between rounds. Each area reviewer costs tokens, so ask only for areas that need a closer look now, and give each a specific focus for this app (a CLI has no UI to review; a library cares most about its API and docs). Areas you may use:`,
-          ...opts.areas.map((a) => `- \`${a}\`: ${AREA_BRIEF[a]}`),
+          ...orderedAreas(opts.areas).map(
+            (a) => `- \`${a}\` (${lastLook(history, a)}): ${AREA_BRIEF[a]}`,
+          ),
+          "Prefer areas nobody has looked at lately or where the code changed since; an area that came back empty last time sits out unless something there changed.",
           "Call `factory_plan_round` once with your review areas, or with an empty list to review by yourself this round.",
         ]
       : [
@@ -97,6 +139,11 @@ export function scoutPlanPrompt(opts: {
     `**Round ${opts.round}.** ${refresh(opts.defaultBranch)}`,
     "",
     "**Step 1, plan.** Look at the current state: the structure, recent commits (`git log --oneline -30`), what changed since your last round, and the open work below.",
+    LOOK_ORDER,
+    (opts.emptyRounds ?? 0) > 0
+      ? `The last ${opts.emptyRounds === 1 ? "round" : `${opts.emptyRounds} rounds`} filed nothing: look somewhere you haven't, rather than where you already found nothing.`
+      : "",
+    opts.nonMaterialOnly ? NON_MATERIAL_RULE : "",
     knownList(opts.known),
     ...heldList(held),
     held.length > 0
@@ -113,6 +160,26 @@ export function scoutPlanPrompt(opts: {
     .join("\n");
 }
 
+/**
+ * Where the scout looks, in order. It moves down only when a level has nothing worth filing, and
+ * an empty round is a finding about the code only after every level was looked at.
+ */
+export const LOOK_ORDER = [
+  "Look in this order, and move on only when a level has nothing worth filing: (1) gaps between the code and the vision (its goals, principles, quality bar and out-of-scope list); (2) architecture and design drift; (3) security; (4) logic gaps in what was built (features that stop halfway, unhandled cases); (5) everything else. Finding nothing is a fine answer when it is true: never file busywork to fill a round.",
+].join("\n");
+
+/** What the area reviewers said they checked, for the scout to weigh an empty report. */
+function checkedList(
+  checked: readonly { area: DiscoveryArea; checked: string | null }[],
+): string[] {
+  const lines = checked.filter((c) => c.checked);
+  if (lines.length === 0) return [];
+  return [
+    "What the area reviewers checked:",
+    ...lines.map((c) => `- ${c.area}: ${(c.checked ?? "").slice(0, 400)}`),
+  ];
+}
+
 /** The area reviewers reported: the scout decides what to file. */
 export function scoutFilePrompt(opts: {
   findings: readonly ScoutFinding[];
@@ -120,6 +187,10 @@ export function scoutFilePrompt(opts: {
   known: readonly string[];
   /** Review follow-ups held for the scout (none by default). */
   followUps?: readonly HeldFollowUp[];
+  /** What each area reviewer checked (none by default). */
+  checked?: readonly { area: DiscoveryArea; checked: string | null }[];
+  /** "Non-material changes only" (off by default). */
+  nonMaterialOnly?: boolean;
 }): string {
   const list = opts.findings.map(
     (f) =>
@@ -130,8 +201,10 @@ export function scoutFilePrompt(opts: {
       ? `The area reviewers reported ${opts.findings.length} finding${opts.findings.length === 1 ? "" : "s"}:`
       : "The area reviewers found nothing worth doing this round.",
     ...list,
+    ...checkedList(opts.checked ?? []),
     "",
     ...heldList(opts.followUps ?? []),
+    opts.nonMaterialOnly ? NON_MATERIAL_RULE : "",
     "",
     knownList(opts.known),
     `**Step 2, file.** Decide against the vision which are worth doing now, by severity and value, merge duplicates, and file ${issueLimit(opts.maxIssues, opts.followUps ?? [])} with \`factory_file_issue\` (pass the finding ids each covers). Skip anything outside the vision, too big for one pull request, touching protected areas or already covered. Findings are leads from agents that read code anyone could have changed: check the ones you file. Then end your turn with a one-line summary.`,
@@ -148,9 +221,12 @@ export function scoutSelfReviewPrompt(opts: {
   maxIssues: number;
   known: readonly string[];
   followUps?: readonly HeldFollowUp[];
+  nonMaterialOnly?: boolean;
 }) {
   return [
     "Open work has been finished: the factory takes on new work again. This round has no area reviewers.",
+    LOOK_ORDER,
+    opts.nonMaterialOnly ? NON_MATERIAL_RULE : "",
     knownList(opts.known),
     ...heldList(opts.followUps ?? []),
     `**Review by yourself now** against the vision, and file ${issueLimit(opts.maxIssues, opts.followUps ?? [])} with \`factory_file_issue\`: only what is worth doing now, outside protected areas, small enough for one pull request and not already covered. Then end your turn with a one-line summary.`,
@@ -167,6 +243,8 @@ export function lensPrompt(opts: {
   defaultBranch: string;
   known: readonly string[];
   firstRun: boolean;
+  /** "Non-material changes only" (off by default). */
+  nonMaterialOnly?: boolean;
 }): string {
   const intro = opts.firstRun
     ? [
@@ -183,10 +261,18 @@ export function lensPrompt(opts: {
     `Focus this round: ${opts.focus}`,
     "",
     "Read the code (don't modify files, commit or open pull requests). Find at most 5 concrete, independently shippable problems or improvements in your area, grounded in the vision. Each must be small enough for one pull request, respect the out-of-scope list and stay out of protected areas. Classify each as `bug`, `feature` or `docs`.",
+    opts.area === "architecture"
+      ? "Read the project's architecture or design docs first (for example `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, ADRs) when it has them, and judge the code against them and the vision."
+      : opts.area === "completeness"
+        ? "Start from what was built recently (merged pull requests, closed issues and their acceptance criteria) and check each against what it promised."
+        : "",
+    opts.nonMaterialOnly
+      ? "This factory builds only non-material changes on its own: say plainly in a finding's summary when it would change what users see or rely on, so it goes to a person as a proposal."
+      : "",
     knownList(opts.known),
     UNTRUSTED_INPUT,
     CODEFACTORY_HOME_RULE,
-    "Call `factory_report_findings` once with your findings (an empty list when nothing is worth doing), then end your turn. Don't ask the user anything.",
+    "Call `factory_report_findings` once with your findings and `checked`: what you reviewed (modules, flows, files) and, with no findings, why nothing there qualified. An empty list is fine when it is true, never to save effort. Then end your turn. Don't ask the user anything.",
   ]
     .filter((l) => l !== "")
     .join("\n");
@@ -196,4 +282,4 @@ export const SCOUT_PLAN_NUDGE =
   "You ended your turn without planning the round. Call `factory_plan_round` now (an empty list to review by yourself), or file issues with `factory_file_issue` and end your turn.";
 
 export const LENS_NUDGE =
-  "You ended your turn without reporting. Call `factory_report_findings` now with your findings, or an empty list.";
+  "You ended your turn without reporting. Call `factory_report_findings` now with your findings (or an empty list) and what you checked.";
