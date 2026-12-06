@@ -68,6 +68,10 @@ const project: Project = {
     checkName: "SonarQube",
     analysis: "pullRequest",
   },
+  security: {
+    snyk: { targets: [{ id: "3f9c0a52-6a7e-4d2b-9a43-0f8e6c1d2b7a", name: "acme/payments" }] },
+    wiz: { repository: "acme/payments", projectId: "" },
+  },
   pinned: true,
   sortOrder: 3,
   remoteWarning: {
@@ -156,6 +160,7 @@ describe("a project", () => {
       tiers: _tiers,
       jira: _jira,
       sonar: _sonar,
+      security: _security,
       ...rest
     } = project;
     const local = Project.parse({ ...rest, kind: "local" });

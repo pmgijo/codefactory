@@ -64,6 +64,7 @@ import {
   singleRunner,
 } from "./runner-port";
 import type { SecretStore } from "./secrets";
+import { SecurityService, type SecurityServiceDeps } from "./security/service";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
 import { ChecksLoop } from "./sessions/checks-loop";
 import { GeneratedImages } from "./sessions/generated-images";
@@ -144,6 +145,8 @@ export interface ServicesOptions {
   };
   /** Sonar's transport and the git listing its key detection uses (tests point them at fakes). */
   sonar?: Pick<SonarServiceDeps, "fetch" | "exec">;
+  /** Snyk's and Wiz's transport (tests point it at a fake). */
+  security?: Pick<SecurityServiceDeps, "fetch">;
   /** Automation clock, scheduler timings and file rescans (tests). */
   automations?: Pick<
     AutomationServiceDeps,
@@ -248,6 +251,8 @@ export interface AppServices {
   jira: JiraService;
   /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
   sonar: SonarService;
+  /** Snyk and Wiz: the connections, a project's open security issues and fixing them (`docs/security-issues.md`). */
+  security: SecurityService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
@@ -450,6 +455,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     inbox,
     orchestration: () => services.orchestration,
     github: factoryGithub,
+    security: () => services.security,
     home: opts.paths.home,
     ...opts.automations,
     log: opts.log,
@@ -510,6 +516,14 @@ export function createServices(opts: ServicesOptions): AppServices {
       }
     },
     ...opts.sonar,
+  });
+  // Snyk and Wiz (`docs/security-issues.md`): a project's open security issues, and fixing them.
+  const security = new SecurityService({
+    settings: () => opts.settings.get(),
+    secrets: opts.secrets,
+    projects,
+    startSession: (req) => sessions.start(req),
+    ...opts.security,
   });
   // Jira (`docs/jira-issue-source.md`): before the factory, which takes in the person's tasks.
   const jira = new JiraService({
@@ -728,6 +742,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     }),
     jira,
     sonar,
+    security,
     prGates: new PrGatesService({
       store: opts.store,
       records: new PrGateStore(opts.db, opts.store),

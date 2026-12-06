@@ -1,0 +1,122 @@
+import type { SecurityFinding, SecurityReport, SecuritySource } from "@codefactory/contracts";
+import type { SecurityApi } from "../security-api";
+import type { MockWorld } from "./world";
+
+const finding = (f: Partial<SecurityFinding> & Pick<SecurityFinding, "source" | "id">) =>
+  ({
+    title: "Issue",
+    severity: "medium",
+    kind: "dependency",
+    package: null,
+    fix: null,
+    refs: [],
+    file: null,
+    line: null,
+    url: null,
+    where: null,
+    introducedAt: "2026-11-20T09:00:00.000Z",
+    ...f,
+  }) satisfies SecurityFinding;
+
+const FINDINGS: SecurityFinding[] = [
+  finding({
+    source: "snyk",
+    id: "snyk-1",
+    title: "Prototype Pollution",
+    severity: "high",
+    package: { name: "lodash", version: "4.17.15" },
+    fix: "Upgrade lodash to 4.17.21",
+    refs: ["SNYK-JS-LODASH-590103", "CVE-2020-8203"],
+    url: "https://security.snyk.io/vuln/SNYK-JS-LODASH-590103",
+    where: "package.json",
+  }),
+  finding({
+    source: "snyk",
+    id: "snyk-2",
+    title: "Path Traversal",
+    severity: "medium",
+    kind: "code",
+    refs: ["javascript/PT"],
+    file: "src/server/files.ts",
+    line: 42,
+  }),
+  finding({
+    source: "wiz",
+    id: "wiz-1",
+    title: "CVE-2024-4068 in braces",
+    severity: "critical",
+    package: { name: "braces", version: "3.0.2" },
+    fix: "Upgrade to 3.0.3",
+    refs: ["CVE-2024-4068"],
+    file: "pnpm-lock.yaml",
+  }),
+  finding({
+    source: "wiz",
+    id: "wiz-2",
+    title: "Hardcoded Secret",
+    severity: "high",
+    kind: "secret",
+    refs: ["CWE-547"],
+    file: "scripts/deploy.ts",
+    line: 7,
+  }),
+];
+
+/**
+ * The mock client's Snyk and Wiz (`docs/security-issues.md`): connected once set up (the mock's
+ * keychain isn't consulted), a few open issues for each linked source, and a fix that starts no
+ * real session.
+ */
+export function mockSecurityApi(world: MockWorld): SecurityApi {
+  const project = (id: string) => world.snapshot.projects.find((p) => p.id === id);
+  return {
+    async status() {
+      const { snyk, wiz } = world.snapshot.settings;
+      return {
+        connections: [
+          snyk.orgId
+            ? { source: "snyk", state: "connected", hasSecret: true, user: "Mock bot", error: null }
+            : { source: "snyk", state: "unconfigured", hasSecret: false, user: null, error: null },
+          wiz.apiUrl && wiz.clientId
+            ? {
+                source: "wiz",
+                state: "connected",
+                hasSecret: true,
+                user: wiz.clientId,
+                error: null,
+              }
+            : { source: "wiz", state: "unconfigured", hasSecret: false, user: null, error: null },
+        ],
+      };
+    },
+    async report(projectId): Promise<SecurityReport> {
+      const link = project(projectId)?.security;
+      const part = (source: SecuritySource, linked: boolean) => {
+        const findings = linked ? FINDINGS.filter((f) => f.source === source) : [];
+        return {
+          source,
+          state: linked ? ("ok" as const) : ("unlinked" as const),
+          error: null,
+          findings,
+          total: findings.length,
+        };
+      };
+      return {
+        fetchedAt: new Date().toISOString(),
+        sources: [part("snyk", Boolean(link?.snyk)), part("wiz", Boolean(link?.wiz))],
+      };
+    },
+    async snykTargets(projectId) {
+      const p = project(projectId);
+      const name = p?.kind === "github" ? `${p.github.owner}/${p.github.repo}` : "acme/app";
+      return {
+        targets: [
+          { id: "3f9c0a52-6a7e-4d2b-9a43-0f8e6c1d2b7a", name, url: `https://github.com/${name}` },
+        ],
+      };
+    },
+    async fix() {
+      return { sessionId: world.snapshot.sessions[0]?.id ?? "s-mock" };
+    },
+  };
+}

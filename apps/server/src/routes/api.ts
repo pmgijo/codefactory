@@ -28,6 +28,7 @@ import { conflictRoutes, orchestrationRoutes } from "./orchestration";
 import { projectRoutes } from "./projects";
 import { remoteImageRoutes } from "./remote-image";
 import { searchRoutes } from "./search";
+import { projectSecurityRoutes, securityRoutes } from "./security";
 import { sessionFileRoutes } from "./session-files";
 import { sessionRoutes } from "./sessions";
 import { projectSonarRoutes, sonarRoutes } from "./sonar";
@@ -87,6 +88,8 @@ export function createApi(ctx: ApiContext) {
       .route("/projects", projectJiraRoutes(s))
       .route("/sonar", sonarRoutes(s))
       .route("/projects", projectSonarRoutes(s))
+      .route("/security", securityRoutes(s))
+      .route("/projects", projectSecurityRoutes(s))
       .route("/sessions", sessionGithubRoutes(s))
       .route("/sessions", sessionRoutes(s, ctx.token))
       .route("/sessions", workbenchRoutes(s))

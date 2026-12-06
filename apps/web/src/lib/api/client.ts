@@ -83,6 +83,7 @@ import type {
 import type { GroundTruthApi } from "./ground-truth-api";
 import type { JiraApi } from "./jira-api";
 import type { QueueApi } from "./queue-api";
+import type { SecurityApi } from "./security-api";
 import type { SonarApi } from "./sonar-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
@@ -280,6 +281,8 @@ export interface CodeFactoryClient {
   readonly jira: JiraApi;
   /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
   readonly sonar: SonarApi;
+  /** Snyk and Wiz: the connections, a project's open security issues and fixing them (`docs/security-issues.md`). */
+  readonly security: SecurityApi;
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;

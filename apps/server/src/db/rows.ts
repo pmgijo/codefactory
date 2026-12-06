@@ -60,6 +60,7 @@ export function projectToRow(p: Project): ProjectRow {
     tiers: p.tiers ?? null,
     jira: p.jira ?? null,
     sonar: p.sonar ?? null,
+    security: p.security ?? null,
     pinned: p.pinned,
     sortOrder: p.sortOrder,
     github: p.kind === "github" ? p.github : null,
@@ -80,6 +81,7 @@ export function rowToProject(r: ProjectRow): Project {
     tiers,
     jira,
     sonar,
+    security,
     worktreeFiles,
     ...rest
   } = r;
@@ -90,6 +92,7 @@ export function rowToProject(r: ProjectRow): Project {
     ...(tiers === null ? {} : { tiers }),
     ...(jira === null ? {} : { jira }),
     ...(sonar === null ? {} : { sonar }),
+    ...(security === null ? {} : { security }),
     ...(worktreeFiles === null ? {} : { worktreeFiles }),
     factoryLimits: factoryLimits ?? undefined,
     ...(r.kind === "github" ? { github } : {}),

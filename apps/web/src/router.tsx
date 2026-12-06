@@ -173,6 +173,7 @@ const projectRoute = createRoute({
     s.tab === "sessions" ||
     s.tab === "github" ||
     s.tab === "jira" ||
+    s.tab === "security" ||
     s.tab === "settings"
       ? { tab: s.tab }
       : // Overview became Activity; the autonomy mode moved from its own Mode tab into Settings.

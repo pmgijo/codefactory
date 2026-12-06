@@ -22,6 +22,7 @@ import { FollowupsItem } from "./items";
 import { JiraLink } from "./jira";
 import { ProjectTiersPatch } from "./model-tiers";
 import { BrokenExecutable, ProjectModels, ProviderInfo, RuntimeResponse } from "./provider";
+import { SecurityLink } from "./security";
 import { SessionClarify } from "./session-clarify";
 import { SessionReviewHold } from "./session-review";
 import { SonarLink } from "./sonar";
@@ -133,6 +134,8 @@ export const UpdateProjectRequest = z.object({
   jira: JiraLink.nullable().optional(),
   /** Link the project's Sonar projects (`Project.sonar`), change them, or null to unlink. */
   sonar: SonarLink.nullable().optional(),
+  /** Link the project to Snyk and Wiz (`Project.security`), change the link, or null to unlink. */
+  security: SecurityLink.nullable().optional(),
   /**
    * Where new agent sessions run (`Project.execution`). `docker` is refused for a project that
    * isn't on GitHub and while Docker isn't available, with the reason.
@@ -864,6 +867,10 @@ export const SecretKey = z.enum([
   "github.token",
   /** The SonarQube or SonarCloud token (`settings.sonar`, `docs/sonar.md`). Never sent to agents. */
   "sonar.token",
+  /** The Snyk API token (`settings.snyk`, `docs/security-issues.md`). Never sent to agents. */
+  "snyk.token",
+  /** The Wiz service account's client secret (`settings.wiz`). Never sent to agents. */
+  "wiz.clientSecret",
 ]);
 export type SecretKey = z.infer<typeof SecretKey>;
 

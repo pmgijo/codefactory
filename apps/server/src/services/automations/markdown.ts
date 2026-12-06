@@ -49,6 +49,11 @@ export function automationToMarkdown(a: ExportableAutomation): string {
     body = prompt;
   } else if (a.action.type === "message_pm") {
     body = a.action.message;
+  } else if (a.action.type === "fix_security_issues") {
+    const { sources, minSeverity, maxFindings, provider, model, effort, autonomy } = a.action;
+    Object.assign(fm, { security: { sources, minSeverity, maxFindings } });
+    Object.assign(fm, { provider, model, effort, autonomy });
+    body = a.action.instructions ?? "";
   } else {
     if (a.action.policy) fm.policy = a.action.policy;
     body = a.action.instructions ?? "";

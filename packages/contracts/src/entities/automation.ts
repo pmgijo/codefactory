@@ -8,6 +8,7 @@ import {
   ReasoningEffort,
   Timestamp,
 } from "../common";
+import { SecurityFixAction } from "../security";
 import { OverlapPolicy, workFields } from "../work";
 
 /** Events an automation can be triggered by (§10). */
@@ -99,6 +100,7 @@ export const AutomationAction = z.discriminatedUnion("type", [
     /** Extra guidance for the PM, appended to the triage request. */
     instructions: z.string().optional(),
   }),
+  SecurityFixAction,
 ]);
 export type AutomationAction = z.infer<typeof AutomationAction>;
 

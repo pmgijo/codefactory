@@ -310,6 +310,8 @@ function mockSecrets(): SecretsApi {
             "gateway.apiKey",
             "github.token",
             "sonar.token",
+            "snyk.token",
+            "wiz.clientSecret",
           ] as const
         ).map((k) => ({ key: k, set: set.has(k) })),
       }),

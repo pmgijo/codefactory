@@ -11,6 +11,8 @@ import { ProjectSettings } from "@/components/project/project-settings";
 import { ProjectTiersSettings } from "@/components/project/project-tiers";
 import { RemoveProject } from "@/components/project/remove-project";
 import { SessionsTab } from "@/components/project/sessions-tab";
+import { ProjectSecuritySettings } from "@/components/security/project-security";
+import { ProjectSecurity } from "@/components/security/security-issues";
 import { ProjectSonarSettings } from "@/components/sonar/project-sonar";
 import { ProjectSpendCard } from "@/components/usage/project-spend-card";
 import { WorkPage } from "@/components/work/work-page";
@@ -29,6 +31,7 @@ export type ProjectTab =
   | "sessions"
   | "github"
   | "jira"
+  | "security"
   | "settings";
 
 /**
@@ -72,6 +75,8 @@ export function ProjectPage({
             <ProjectGithub project={project} showIssues={false} />
           ) : open === "jira" ? (
             <ProjectJira project={project} />
+          ) : open === "security" ? (
+            <ProjectSecurity project={project} />
           ) : open === "settings" ? (
             <div className="space-y-10">
               <AutonomyPanel project={project} />
@@ -80,6 +85,7 @@ export function ProjectPage({
               <ProjectExecution project={project} />
               <ProjectJiraSettings project={project} />
               <ProjectSonarSettings project={project} />
+              <ProjectSecuritySettings project={project} />
               <RemoveProject project={project} />
             </div>
           ) : open === "sessions" ? (
