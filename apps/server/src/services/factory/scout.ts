@@ -8,7 +8,7 @@ import {
   type ScoutState,
   type Session,
 } from "@codefactory/contracts";
-import { conflict, errorMessage } from "../errors";
+import { conflict } from "../errors";
 import { type ScoutAgent, scoutAgent } from "./agent-choice";
 import { budgetSpend, type FactoryContext, visionOf } from "./context";
 import { heldFollowUps } from "./follow-ups-held";
@@ -29,6 +29,7 @@ import {
   type LensBrief,
   retireScoutSession,
   scoutSessionPlan,
+  scoutStartFailed,
   startPlannedLenses,
 } from "./scout-lenses";
 import { keepScoutReports } from "./scout-merge";
@@ -131,8 +132,8 @@ export async function advanceScout(
   try {
     return { ...loop, scout: await startRound(ctx, project, loop, now, agent, reuse) };
   } catch (error) {
-    ctx.log?.(`factory: scout round: ${errorMessage(error)}`);
-    return loop;
+    // Never retried on the next tick: the session is retired and the round waits its interval.
+    return { ...loop, scout: scoutStartFailed(ctx, loop.scout, now, reuse, error) };
   }
 }
 

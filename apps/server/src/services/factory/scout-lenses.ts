@@ -125,6 +125,37 @@ export function retireScoutSession(ctx: FactoryContext, session: Session | undef
 }
 
 /**
+ * The scout's round couldn't start: waking its session threw (`error`). A runner restart never
+ * gets here (the brief waits in the session's queue): the session couldn't be reopened. Retried
+ * at once, the wake would fail again on the very next tick, which the failed wake's own status
+ * change schedules: a loop that reopened the session (and minted it an MCP token) every two
+ * seconds. Instead the attempt counts as a round that closed (`lastRoundAt`, so the next try
+ * waits `discoveryIntervalMin`), with a note saying why, and a reused session is archived, so the
+ * next round starts a fresh one rather than waking it again.
+ */
+export function scoutStartFailed(
+  ctx: FactoryContext,
+  scout: ScoutState,
+  now: Date,
+  reused: Session | undefined,
+  error: unknown,
+): ScoutState {
+  const why = errorMessage(error).replace(/\.$/, "");
+  ctx.log?.(`factory: scout round: ${why}`);
+  const base = { ...scout, round: null, lastRoundAt: now.toISOString() };
+  if (!reused) {
+    return { ...base, lastRoundNote: `The scout's session couldn't start: ${why}.` };
+  }
+  ctx.log?.(`factory: ${reused.title ?? reused.id} couldn't be woken; a fresh session replaces it`);
+  ctx.archiveSessions([reused.id]);
+  return {
+    ...base,
+    sessionId: scout.sessionId === reused.id ? null : scout.sessionId,
+    lastRoundNote: `The scout's session couldn't be woken (${why}): the next round starts a fresh one.`,
+  };
+}
+
+/**
  * Start a new area reviewer, or wake the idle one (not awaited; compacted first when its context
  * has grown, `scout-compact.ts`); its session id, or null.
  */

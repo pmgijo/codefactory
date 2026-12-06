@@ -49,6 +49,11 @@ export function ScoutCard({ scout, projectId }: { scout: ScoutStatus; projectId:
         {active && ` · ${scout.findings} found · ${scout.filed} filed`}
         {!active && scout.nextRoundAt && ` · next ${until(scout.nextRoundAt)}`}
       </div>
+      {!active && scout.lastRoundNote && (
+        <p className="mt-0.5 text-muted-foreground" data-testid="factory-view-scout-note">
+          {scout.lastRoundNote}
+        </p>
+      )}
       {scout.lenses.length > 0 && (
         <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Area reviewers">
           {scout.lenses.map((l) => (
