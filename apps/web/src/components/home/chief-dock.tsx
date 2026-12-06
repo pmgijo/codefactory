@@ -98,32 +98,32 @@ function NewConversation({ session }: { session: Session }) {
 export function ChiefDock({
   onHide,
   wide = false,
-  half = false,
+  share,
 }: {
   /** Close it; without one (docked beside Home on a wide screen) it has no Hide. */
   onHide?: () => void;
   /** Fill the container (the sheet on touch screens). */
   wide?: boolean;
-  /** Take half of the row beside Home's page, whatever the window's width. */
-  half?: boolean;
+  /**
+   * Take this share (0 to 1) of the row beside Home's page, whatever the window's width; the
+   * divider before it sets it (`homeChiefShare`).
+   */
+  share?: number;
 }) {
   const session = useRoleSession("orchestrator", null);
   const reach = useServerReach();
   const width = useLayoutStore((s) => s.chiefWidth);
-  const sized = wide
-    ? "h-full w-full"
-    : half
-      ? "min-w-0 flex-1 basis-0 border-l border-border"
-      : "shrink-0";
+  const sized = wide ? "h-full w-full" : share !== undefined ? "min-w-0 shrink-0" : "shrink-0";
+  const style = wide ? undefined : share !== undefined ? { width: `${share * 100}%` } : { width };
   return (
     <aside
       aria-label="Chief"
-      style={wide || half ? undefined : { width }}
+      style={style}
       className={`flex flex-col bg-panel ${sized}`}
       data-testid="home-chief-dock"
     >
       {/* The same top padding as Home's page, so the two titles sit on one line. */}
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 pt-6 pb-3 sm:px-6">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-4 pt-3 pb-2 sm:px-6">
         <Bot className="size-5 text-primary" aria-hidden />
         <h2 className={SECTION_TITLE}>Chief</h2>
         <span className="text-2xs text-muted-foreground">
