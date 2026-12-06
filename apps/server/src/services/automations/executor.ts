@@ -9,6 +9,7 @@ import {
   type Project,
   pickFindings,
   type RunAutomationResponse,
+  SECURITY_CLAIM_DAYS,
   type SecurityFinding,
   type SecuritySource,
   type Session,
@@ -19,7 +20,7 @@ import {
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import type { OrchestrationService } from "../orchestration/orchestration-service";
-import { fixPurpose, fixWorkKey } from "../security/service";
+import { fixPurpose } from "../security/service";
 import { findConflicts } from "../sessions/conflicts";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
@@ -40,7 +41,7 @@ export interface ExecutorDeps {
   repo: SessionRepo;
   orchestration: () => OrchestrationService;
   triage: TriageService;
-  /** A project's open Snyk and Wiz issues (`fix_security_issues`); absent: those runs fail. */
+  /** A project's open Snyk, Wiz and Sonar issues (`fix_security_issues`); absent: those runs fail. */
   security?: () => SecurityFindingsSource;
   /** Status of the session's latest root-thread turn. */
   lastTurnStatus: (session: Session) => TurnStatus | null;
@@ -60,7 +61,6 @@ interface SessionSpec {
   provider?: string;
   model?: string;
   effort?: StartSessionRequest["effort"];
-  workKey?: string;
 }
 
 /** One attempt to run an automation in a project. */
@@ -245,18 +245,29 @@ export class AutomationExecutor {
           const source = this.deps.security?.();
           if (!source) throw new Error("Security issues can't be read here");
           const open = await source.openFindings(project.id, action.sources);
-          const findings = pickFindings(open, action.minSeverity, action.maxFindings);
+          // A batch at a time: leave out what earlier runs handed to sessions that may still be
+          // fixing it (the sources mark it resolved only after the merge and a new scan).
+          const since = new Date(now.getTime() - SECURITY_CLAIM_DAYS * 86_400_000).toISOString();
+          const claimed = this.deps.runs.claimedFindings(project.id, since);
+          const findings = pickFindings(open, action.minSeverity, action.maxFindings, claimed);
           if (findings.length === 0) {
-            return this.finishedWithout(run, `No open issues at ${action.minSeverity} or above`);
+            const waiting = open.filter((f) => claimed.has(`${f.source}:${f.id}`)).length;
+            return this.finishedWithout(
+              run,
+              `No open issues at ${action.minSeverity} or above${waiting ? ` beyond the ${waiting} earlier runs are fixing` : ""}`,
+            );
           }
-          return await this.startSession(req, run, decision, {
-            prompt: securityFixBrief(findings, { instructions: action.instructions }),
+          const remaining =
+            pickFindings(open, action.minSeverity, Number.MAX_SAFE_INTEGER, claimed).length -
+            findings.length;
+          // The run records its batch, so the next run takes the next one.
+          const claim = { ...run, findings: findings.map((f) => ({ source: f.source, id: f.id })) };
+          return await this.startSession(req, claim, decision, {
+            prompt: securityFixBrief(findings, { instructions: action.instructions, remaining }),
             title: fixPurpose(findings),
             provider: action.provider,
             model: action.model,
             effort: action.effort,
-            // The same issues are the same work: a later run skips them while a fix is going.
-            workKey: fixWorkKey(findings),
           });
         }
         case "message_pm": {
@@ -356,7 +367,7 @@ export class AutomationExecutor {
       effort: spec.effort,
       autonomy: req.autonomy,
       purpose: run.purpose,
-      workKey: spec.workKey ?? run.workKey,
+      workKey: run.workKey,
       startedBy: run.startedBy,
       title: spec.title,
       issue: req.issue

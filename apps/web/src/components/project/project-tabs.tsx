@@ -48,7 +48,7 @@ export function ProjectTabs({
   factory: boolean;
   /** The project is linked to a Jira space. Its tasks are on Work now; kept for callers. */
   jira?: boolean;
-  /** The project is linked to Snyk or Wiz: a Security tab lists its open issues. */
+  /** The project is linked to Snyk, Wiz or Sonar: a Security tab lists their open issues. */
   security?: boolean;
   actions?: ReactNode;
 }) {

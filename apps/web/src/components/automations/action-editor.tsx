@@ -1,5 +1,6 @@
 import {
   type AutomationAction,
+  SECURITY_CLAIM_DAYS,
   SECURITY_FIX_MAX,
   type SecuritySeverity,
   type SecuritySource,
@@ -142,12 +143,13 @@ export function SecurityFixFields({
   const sources: { id: SecuritySource; label: string }[] = [
     { id: "snyk", label: "Snyk" },
     { id: "wiz", label: "Wiz" },
+    { id: "sonar", label: "SonarQube" },
   ];
   const all = action.sources.length === 0;
   const toggle = (id: SecuritySource, on: boolean) => {
     const current = all ? sources.map((s) => s.id) : action.sources;
     const next = on ? [...new Set([...current, id])] : current.filter((s) => s !== id);
-    // Both ticked (or none left) reads every linked source.
+    // All ticked (or none left) reads every linked source.
     onChange({
       ...action,
       sources: next.length === sources.length || next.length === 0 ? [] : next,
@@ -198,11 +200,14 @@ export function SecurityFixFields({
           }}
           className="h-8 w-16 text-xs"
         />
-        issues per run, most severe first, in one session and pull request.
+        issues per run, in one session and pull request.
       </div>
       <p className="text-3xs text-muted-foreground">
-        Each run reads the project's open issues from Snyk and Wiz (link them in the project's
-        Settings). With nothing at this severity, the run ends without starting a session.
+        Each run reads the project's open issues (link the sources in the project's Settings) and
+        takes the next batch: the most severe first, keeping a package's or a file's issues
+        together. Issues an earlier run handed to a session are left out for {SECURITY_CLAIM_DAYS}{" "}
+        days, while its pull request waits to be merged and scanned. With nothing left at this
+        severity, the run ends without starting a session.
       </p>
     </div>
   );

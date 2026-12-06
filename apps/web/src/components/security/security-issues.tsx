@@ -113,12 +113,14 @@ function FindingRow({
 }
 
 /**
- * Project page › Security (`docs/security-issues.md`): the open issues Snyk and Wiz report for
- * the repository, most severe first. Tick some and an agent session fixes them in one pull
- * request; the "Fix security issues" automation does the same on a schedule.
+ * Project page › Security (`docs/security-issues.md`): the open issues Snyk, Wiz and SonarQube
+ * report for the repository, most severe first. Tick some and an agent session fixes them in one
+ * pull request; the "Fix Snyk/Wiz/SonarQube issues" automations do the same on a schedule, a
+ * batch at a time.
  */
 export function ProjectSecurity({ project }: { project: Project }) {
-  const report = useSecurityReport(project.id, Boolean(project.security));
+  const linked = Boolean(project.security || project.sonar);
+  const report = useSecurityReport(project.id, linked);
   const refresh = useSecurityRefresh(project.id);
   const fix = useSecurityFix(project.id);
   const navigate = useNavigate();
@@ -154,11 +156,11 @@ export function ProjectSecurity({ project }: { project: Project }) {
       },
     );
 
-  if (!project.security) {
+  if (!linked) {
     return (
       <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm">
         <ShieldAlert className="mx-auto mb-2 size-6 text-muted-foreground" />
-        <p className="font-medium">Not linked to Snyk or Wiz</p>
+        <p className="font-medium">Not linked to Snyk, Wiz or SonarQube</p>
         <p className="mt-1 text-xs text-muted-foreground">
           Link this repository in{" "}
           <Link
@@ -167,9 +169,9 @@ export function ProjectSecurity({ project }: { project: Project }) {
             search={{ tab: "settings" }}
             className="underline"
           >
-            Settings › Snyk & Wiz
+            its Settings
           </Link>{" "}
-          to list its open security issues here.
+          to list the open issues they report here.
         </p>
       </div>
     );
@@ -209,7 +211,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
         </div>
       </div>
       {report.isLoading ? (
-        <p className="text-xs text-muted-foreground">Reading Snyk and Wiz…</p>
+        <p className="text-xs text-muted-foreground">Reading the open issues…</p>
       ) : report.isError ? (
         <p className="text-xs text-status-failed">{String(report.error.message)}</p>
       ) : findings.length === 0 ? (
@@ -230,7 +232,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
         <span className="text-3xs text-muted-foreground">
           {chosen.length > SECURITY_FIX_MAX
             ? `Pick at most ${SECURITY_FIX_MAX} for one session.`
-            : "An agent fixes the ticked issues in one pull request. Snyk and Wiz mark them resolved after their next scan."}
+            : "An agent fixes the ticked issues in one pull request. They are marked resolved after the next scan of the default branch."}
         </span>
         <Button
           size="sm"
