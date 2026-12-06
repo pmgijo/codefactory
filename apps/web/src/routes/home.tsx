@@ -1,5 +1,5 @@
 import { Bot } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChiefDock, SECTION_TITLE } from "@/components/home/chief-dock";
 import { FinishSetup } from "@/components/home/finish-setup";
 import { GetStarted } from "@/components/home/get-started";
@@ -10,6 +10,7 @@ import { ServerConnecting, ServerOffline } from "@/components/home/server-offlin
 import { UpNextJira } from "@/components/home/up-next-jira";
 import { useWorkingSessions, WorkingNow } from "@/components/home/working-now";
 import { MobileNavButton } from "@/components/shell/mobile-nav";
+import { ResizeHandle } from "@/components/shell/resize-handle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useSetupProgress } from "@/lib/first-run";
@@ -17,6 +18,7 @@ import { useSnapshotData } from "@/lib/queries";
 import { useServerReach } from "@/lib/server-reach";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
+import { HOME_CHIEF_SHARE, useLayoutStore } from "@/stores/layout";
 
 /** The sentence under the title: what is going on, in numbers. */
 function Summary({ working, waiting }: { working: number; waiting: number }) {
@@ -49,6 +51,20 @@ export function HomePage() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheet = viewport.sheetPanels;
   const docked = !sheet;
+  // The divider between the page and Chief: dragged, it sets Chief's share of the row.
+  const row = useRef<HTMLDivElement>(null);
+  const share = useLayoutStore((s) => s.homeChiefShare);
+  const setShare = useLayoutStore((s) => s.setHomeChiefShare);
+  // The row's width, kept current so a drag starts from Chief's width as it is on screen.
+  const [rowWidth, setRowWidth] = useState(0);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setRowWidth(el.clientWidth));
+    observer.observe(el);
+    setRowWidth(el.clientWidth);
+    return () => observer.disconnect();
+  }, []);
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="home">
       <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 sm:px-5">
@@ -69,9 +85,9 @@ export function HomePage() {
           </div>
         )}
       </header>
-      <div className="flex min-h-0 flex-1">
+      <div ref={row} className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 basis-0 overflow-y-auto scroll-thin">
-          <div className="mx-auto w-full max-w-3xl space-y-9 px-4 py-6 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl space-y-9 px-4 pt-3 pb-6 sm:px-6">
             <div>
               <h2 className={SECTION_TITLE}>What's going on</h2>
               {known ? (
@@ -95,8 +111,19 @@ export function HomePage() {
             )}
           </div>
         </div>
-        {/* Chief and the page share the row equally, so the two titles line up. */}
-        {docked && <ChiefDock half />}
+        {/* Chief beside the page; drag the divider to share the row differently. */}
+        {docked && (
+          <>
+            <ResizeHandle
+              value={share * rowWidth}
+              direction={-1}
+              onResize={(px) => rowWidth > 0 && setShare(px / rowWidth)}
+              onReset={() => setShare(HOME_CHIEF_SHARE.default)}
+              label="Resize Chief"
+            />
+            <ChiefDock share={share} />
+          </>
+        )}
       </div>
       {sheet && (
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
