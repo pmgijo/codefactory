@@ -22,6 +22,7 @@ import {
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
+import { badRequest } from "../services/errors";
 import { jsonBody, queryOf } from "./validate";
 
 /**
@@ -30,6 +31,8 @@ import { jsonBody, queryOf } from "./validate";
  * the reason when no round can start. `kill-switch` takes `mode` (`now`, the default, or
  * `drain`: finish the work in flight, then stop); `factory/resume` also cancels a drain.
  * `DELETE factory/lessons/:lessonId` forgets a lesson (404 `lesson_not_found`).
+ * `factory/held/:number/release` takes the hold off an issue (Accept on one of the scout's
+ * proposals): the loop takes it in on its next tick.
  * `follow-ups/file` is "File issue" for one review follow-up of a merged item (and "File now" on
  * the scout's held list); `follow-ups/dismiss` drops a held one (409 `follow_up_filed` once filed).
  * `items/:itemId/spec` approves a feature's spec or asks for changes (409 `spec_not_pending`
@@ -65,6 +68,15 @@ export function projectFactoryRoutes(s: AppServices) {
     .post("/:id/factory/scout", async (c) => {
       await f.runScout(c.req.param("id"));
       return c.json(await f.status(c.req.param("id")));
+    })
+    .post("/:id/factory/held/:number/release", async (c) => {
+      const id = c.req.param("id");
+      const issueNumber = Number(c.req.param("number"));
+      if (!Number.isInteger(issueNumber) || issueNumber < 1) {
+        throw badRequest("Not an issue number", "invalid_issue_number");
+      }
+      await f.release(id, { issueNumber }, "user");
+      return c.json(await f.status(id));
     })
     .post("/:id/factory/digest", async (c) => c.json(await f.digestNow(c.req.param("id"))))
     .get("/:id/factory/scorecard", queryOf(FactoryScorecardQuery), async (c) =>

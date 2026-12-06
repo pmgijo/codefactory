@@ -167,6 +167,8 @@ export const AREA_LABEL: Record<DiscoveryArea, string> = {
   security: "Security",
   bugs: "Bugs",
   docs: "Docs",
+  architecture: "Architecture",
+  completeness: "Completeness",
 };
 
 /** What each step is called in each pipeline (the diagram's node labels). */
@@ -311,7 +313,7 @@ export function wipLabel(wip: { openPrs: number; limit: number }): string {
 
 /** The scout's review areas (one long-lived reviewer agent per area). */
 export const REVIEW_AREAS_HELP =
-  "How many focused reviewer agents the scout may use in a round, each looking at one area of the app: security, UI & UX, performance, docs and so on. Each costs tokens; 0 means the scout reviews by itself.";
+  "How many focused reviewer agents the scout may use in a round, each looking at one area of the app: architecture, security, completeness, UI & UX, performance, docs and so on. Each costs tokens; 0 means the scout reviews by itself.";
 
 export const CHECK_LABEL: Record<MergeCheckName, string> = {
   ci: "CI",

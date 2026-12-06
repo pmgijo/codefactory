@@ -10,7 +10,7 @@ import {
   type FactoryDecisionRequest,
   type FactoryDigest,
   type FactoryDismissRequest,
-  type FactoryFileIssueRequest,
+  type FactoryFileIssueRequestInit,
   type FactoryFinding,
   type FactoryHoldBy,
   type FactoryHoldRequest,
@@ -865,17 +865,17 @@ export class FactoryService {
   }
 
   /** `factory_report_findings`: an area reviewer's findings. */
-  async reportFindings(session: Session, findings: FactoryFinding[]) {
+  async reportFindings(session: Session, findings: FactoryFinding[], checked?: string) {
     const projectId = session.projectId ?? "";
     const res = await this.serializeReport(projectId, "findings", () =>
-      reportFindings(this.ctx, session, findings),
+      reportFindings(this.ctx, session, findings, checked),
     );
     this.soon(projectId);
     return res;
   }
 
   /** `factory_file_issue`: the scout files one piece of work. */
-  async fileIssue(session: Session, req: FactoryFileIssueRequest) {
+  async fileIssue(session: Session, req: FactoryFileIssueRequestInit) {
     const projectId = session.projectId ?? "";
     const res = await this.serializeReport(projectId, "file issue", () =>
       fileIssue(this.ctx, session, req),

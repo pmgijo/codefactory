@@ -67,7 +67,7 @@ export async function startPlannedLenses(
       continue;
     }
     lensSessions[lens.area] = sessionId;
-    lenses.push({ ...lens, sessionId, sentAt: at, reported: false, nudgedAt: null });
+    lenses.push({ ...lens, sessionId, sentAt: at, reported: false, nudgedAt: null, checked: null });
   }
   const late = now.getTime() - Date.parse(plan.at) > LENS_START_TIMEOUT_MS;
   const dropped = late ? waiting : [];
@@ -125,6 +125,37 @@ export function retireScoutSession(ctx: FactoryContext, session: Session | undef
 }
 
 /**
+ * The scout's round couldn't start: waking its session threw (`error`). A runner restart never
+ * gets here (the brief waits in the session's queue): the session couldn't be reopened. Retried
+ * at once, the wake would fail again on the very next tick, which the failed wake's own status
+ * change schedules: a loop that reopened the session (and minted it an MCP token) every two
+ * seconds. Instead the attempt counts as a round that closed (`lastRoundAt`, so the next try
+ * waits `discoveryIntervalMin`), with a note saying why, and a reused session is archived, so the
+ * next round starts a fresh one rather than waking it again.
+ */
+export function scoutStartFailed(
+  ctx: FactoryContext,
+  scout: ScoutState,
+  now: Date,
+  reused: Session | undefined,
+  error: unknown,
+): ScoutState {
+  const why = errorMessage(error).replace(/\.$/, "");
+  ctx.log?.(`factory: scout round: ${why}`);
+  const base = { ...scout, round: null, lastRoundAt: now.toISOString() };
+  if (!reused) {
+    return { ...base, lastRoundNote: `The scout's session couldn't start: ${why}.` };
+  }
+  ctx.log?.(`factory: ${reused.title ?? reused.id} couldn't be woken; a fresh session replaces it`);
+  ctx.archiveSessions([reused.id]);
+  return {
+    ...base,
+    sessionId: scout.sessionId === reused.id ? null : scout.sessionId,
+    lastRoundNote: `The scout's session couldn't be woken (${why}): the next round starts a fresh one.`,
+  };
+}
+
+/**
  * Start a new area reviewer, or wake the idle one (not awaited; compacted first when its context
  * has grown, `scout-compact.ts`); its session id, or null.
  */
@@ -151,4 +182,30 @@ async function startLens(
     ctx.log?.(`factory: area reviewer ${area}: ${errorMessage(error)}`);
     return null;
   }
+}
+
+/**
+ * The round is over; `note` says why when it closed before running its course. A round that
+ * filed nothing (no issue, no proposal), however it ended, counts as empty: the wait before the
+ * next one grows (`scoutIntervalMin`). Each area reviewer that reported is remembered with what
+ * it found, so the next rounds look where nobody has lately.
+ */
+export function endRound(scout: ScoutState, now: Date, note: string | null = null): ScoutState {
+  const round = scout.round;
+  const at = now.toISOString();
+  const areaHistory = { ...scout.areaHistory };
+  for (const lens of round?.lenses ?? []) {
+    if (!lens.reported) continue;
+    const found = round?.findings.filter((f) => f.area === lens.area).length ?? 0;
+    areaHistory[lens.area] = { at, found };
+  }
+  const filed = (round?.filed ?? 0) + (round?.proposed ?? 0);
+  return {
+    ...scout,
+    round: null,
+    lastRoundAt: at,
+    lastRoundNote: note,
+    emptyRounds: filed > 0 ? 0 : scout.emptyRounds + 1,
+    areaHistory,
+  };
 }
