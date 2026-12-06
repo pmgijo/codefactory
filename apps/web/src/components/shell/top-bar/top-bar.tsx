@@ -35,7 +35,7 @@ export function TopBar() {
         aria-label="CodeFactory home"
         className="mr-1 flex shrink-0 items-center gap-2 rounded-md p-1 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
-        <Logo className="size-[22px]" />
+        <Logo className="size-7" />
         <span className="hidden text-[15px] font-semibold tracking-tight whitespace-nowrap sm:inline">
           CodeFactory
         </span>
