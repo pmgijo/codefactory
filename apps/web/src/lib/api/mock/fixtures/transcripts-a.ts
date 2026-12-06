@@ -15,7 +15,7 @@ import { countLines, indexPatch, searchPatch } from "./patches";
 
 export const orchestratorTranscript = buildTranscript(
   "s-orchestrator",
-  [{ id: "t-orchestrator", title: "Orchestrator" }],
+  [{ id: "t-orchestrator", title: "Chief" }],
   [
     {
       id: "or-turn-1",

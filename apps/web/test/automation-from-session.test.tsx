@@ -146,7 +146,7 @@ describe("New automation from a session", () => {
       enabled: false,
       action: {
         type: "start_session",
-        provider: "codex",
+        provider: "claude",
         model: "default",
         effort: "medium",
         autonomy: "full",

@@ -81,7 +81,7 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
       status: "idle",
       provider: "claude",
       model: "sonnet",
-      purpose: role === "pm" ? "Project manager" : "Orchestrator",
+      purpose: role === "pm" ? "Assistant" : "Chief",
       workKey: role === "pm" ? `pm:${projectId}` : "orchestrator:main",
     });
     world.emitDomain({ type: "session.created", sessionId: null, payload: { session } });
