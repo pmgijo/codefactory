@@ -9,7 +9,7 @@ import {
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { classifyIssue, TYPE_LABEL } from "./classify";
-import type { FactoryContext } from "./context";
+import { type FactoryContext, raiseInbox } from "./context";
 import { issueHeld, itemHeld } from "./hold";
 import { jiraTypeLabels } from "./intake-jira";
 import { slugify } from "./policy";
@@ -235,17 +235,49 @@ async function createIssueFor(
     });
 }
 
-/** A failed check on the default branch becomes a bug, already reproduced (once per commit). */
+/** Inbox id of "CI on the default branch didn't run" (one per project, updated per commit). */
+export const mainCiNotRunInboxId = (projectId: string) =>
+  `inbox:factory-main-ci-not-run:${projectId}`;
+
+/**
+ * CI on the default branch's head never started (GitHub's billing or spending limit): nothing is
+ * filed, and the user is told once per commit, since no code is wrong.
+ */
+function noteMainCiNotRun(ctx: FactoryContext, project: Project, sha: string, names: string[]) {
+  ctx.log?.(
+    `factory: ${project.id}: CI on ${sha.slice(0, 7)} was not started (${names.join(", ")})`,
+  );
+  raiseInbox(ctx, {
+    id: mainCiNotRunInboxId(project.id),
+    kind: "message",
+    notify: "factory",
+    priority: "low",
+    projectId: project.id,
+    title: "CI on the default branch didn't run",
+    body: `GitHub didn't start ${names.join(", ")} on ${sha.slice(0, 7)}, so there is no CI result for it. This is usually GitHub Actions billing or a spending limit (Settings › Billing on GitHub). No issue was filed: nothing in the code is known to be broken.`,
+  });
+}
+
+/**
+ * A failed check on the default branch becomes a bug, already reproduced (once per commit), while
+ * "Fix failing checks on the default branch" (`FactoryTuning.fixFailingMain`) is on. Checks
+ * GitHub never started are not failures (`MainHead.notRun`).
+ */
 export async function intakeFailedChecks(
   ctx: FactoryContext,
   project: Project,
   loop: FactoryLoop,
 ): Promise<FactoryLoop> {
+  if (!loop.tuning.fixFailingMain) return loop;
   // Regressions after factory merges are handled by the watch step.
   if (ctx.store.items(project.id, ["watching"]).length > 0) return loop;
   const head = await ctx.mainCi.head(ctx.github, project.id);
-  if (!head) return loop;
-  if (head.checks !== "failure" || loop.seenFailedShas.includes(head.sha)) return loop;
+  if (!head || loop.seenFailedShas.includes(head.sha)) return loop;
+  if (head.checks !== "failure") {
+    if (head.checks !== "none" || !head.notRun?.length) return loop;
+    noteMainCiNotRun(ctx, project, head.sha, head.notRun);
+    return { ...loop, seenFailedShas: [...loop.seenFailedShas, head.sha].slice(-20) };
+  }
   const failing = head.failed.join(", ") || "CI";
   const at = ctx.now().toISOString();
   const title = `Fix failing ${failing} on the default branch`.slice(0, 200);

@@ -12,6 +12,7 @@ import { errorMessage } from "../errors";
 import { EVIDENCE_HEADING } from "../github/evidence";
 import type { GithubService } from "../github/github-service";
 import { authorAssociation } from "../github/graphql";
+import { notStartedRuns } from "./checks-not-run";
 import * as commentOps from "./github-port-comments";
 import type { PatchSet } from "./github-port-prs";
 import * as prOps from "./github-port-prs";
@@ -84,6 +85,12 @@ export interface MainHead {
    * "passed" from "still running or never ran". Absent from a reader that doesn't list them.
    */
   passed?: string[];
+  /**
+   * Names of the checks GitHub never started (it marks them failed with a "The job was not
+   * started because..." annotation, e.g. billing or a spending limit). Not counted in `failed`;
+   * a head whose only failures are these reads as `none`.
+   */
+  notRun?: string[];
 }
 
 /** Evidence attached to a PR (or its issue) through `attach_evidence`. */
@@ -445,8 +452,10 @@ export class GithubFactoryPort implements FactoryGithub {
           })
         ).data,
     );
-    const { state, failed, passed } = await this.checksFor(projectId, branch.commit.sha);
-    return { sha: branch.commit.sha, checks: state, failed, passed };
+    const { state, failed, passed, notRun } = await this.checksFor(projectId, branch.commit.sha, {
+      notRun: true,
+    });
+    return { sha: branch.commit.sha, checks: state, failed, passed, notRun };
   }
 
   async mainHeadAt(projectId: string, at: string): Promise<MainHead | null> {
@@ -574,10 +583,15 @@ export class GithubFactoryPort implements FactoryGithub {
     return revertOps.revertMatches(this.github, projectId, revert);
   }
 
+  /**
+   * A commit's CI. With `opts.notRun`, failed check runs that GitHub never started (see
+   * `MainHead.notRun`) are read from their annotations and left out of `failed`.
+   */
   private async checksFor(
     projectId: string,
     sha: string,
-  ): Promise<{ state: CommitChecks; failed: string[]; passed: string[] }> {
+    opts: { notRun?: boolean } = {},
+  ): Promise<{ state: CommitChecks; failed: string[]; passed: string[]; notRun: string[] }> {
     const repo = this.github.githubRepo(projectId);
     try {
       return await this.github.client.run(async (o) => {
@@ -605,13 +619,17 @@ export class GithubFactoryPort implements FactoryGithub {
                   : ("failure" as const),
           })),
         ];
-        const failed = states.filter((s) => s.state === "failure").map((s) => s.name);
+        const notRun = opts.notRun ? await notStartedRuns(o, repo, runs.data.check_runs) : [];
+        const failed = states
+          .filter((s) => s.state === "failure" && !notRun.includes(s.name))
+          .map((s) => s.name);
         // A name counts as passed only when nothing by that name failed or still runs.
         const unsettled = new Set(states.filter((s) => s.state !== "success").map((s) => s.name));
         const passed = [...new Set(states.map((s) => s.name))].filter((n) => !unsettled.has(n));
-        const read = { failed, passed };
+        const read = { failed, passed, notRun };
         if (states.length === 0) return { state: "none" as const, ...read };
         if (failed.length > 0) return { state: "failure" as const, ...read };
+        if (notRun.length > 0) return { state: "none" as const, ...read };
         if (states.some((s) => s.state === "pending"))
           return { state: "pending" as const, ...read };
         return { state: "success" as const, ...read };

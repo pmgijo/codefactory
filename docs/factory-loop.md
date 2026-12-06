@@ -200,6 +200,8 @@ To re-test, the factory asks GitHub to update the pull request (**Update branch*
 
 Within each, what waited longest goes first. **Reviews, fixes and rebases come before new builds**, so open work finishes before more starts. (Merging needs no agent: the loop does it.)
 
+**A failing check on the default branch** is filed as an issue ("Fix failing test on the default branch") and queued as a bug, once per commit. Checks GitHub never started (Actions billing or a spending limit) are not failures: nothing is filed, and the inbox says CI on the default branch didn't run. Turn **Fix failing checks on the default branch** off in the factory's limits to file nothing for red CI there.
+
 **The build queue's order:** a fix for a failing check on the default branch (and a revert) first, then the issues you and trusted authors filed, then the issues the scout filed. Within each, by priority, then oldest first. An item whose issue names files that an open factory pull request changes waits behind items that don't.
 
 **PRs open at most** (the open pull request, or work-in-progress, limit: by default the same as Agents at once). With this many factory pull requests open, no new build starts and the scout files nothing; free agents go to reviews, fixes and rebases until one merges or closes. Builds that haven't opened their pull request yet count too. A fix for the default branch still starts. Pull requests of failed or escalated work, which wait for you, don't count.
