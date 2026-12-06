@@ -102,4 +102,5 @@ export * from "./vision";
 export * from "./voice-api";
 export * from "./work";
 export * from "./worktree-files";
+export * from "./writable-folders";
 export * from "./ws";

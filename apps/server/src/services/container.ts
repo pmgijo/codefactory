@@ -290,6 +290,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     store: opts.store,
     exec,
     projectsDir: opts.projectsDir ?? join(userHome, "codefactory-projects"),
+    home: opts.paths.home,
   });
   const sessionRepo = new SessionRepo(opts.db, opts.store);
   const context = new ContextService({

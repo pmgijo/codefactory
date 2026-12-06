@@ -29,6 +29,7 @@ import { SonarLink } from "./sonar";
 import { ConflictDecision, StartedBy, StartWorkResult, WorkKey } from "./work";
 import { SetupStep } from "./workbench";
 import { WorktreeFilePatterns } from "./worktree-files";
+import { WritableFolders } from "./writable-folders";
 import { ClientSubscribe, ClientToServerMessage, ServerToClientMessage } from "./ws";
 
 /**
@@ -119,6 +120,11 @@ export const UpdateProjectRequest = z.object({
    * (`DEFAULT_WORKTREE_FILES`), an empty list copies nothing.
    */
   worktreeFiles: WorktreeFilePatterns.nullable().optional(),
+  /**
+   * Extra folders this project's agent sessions may write to under Auto and Full
+   * (`Project.writableFolders`); an empty list removes them all.
+   */
+  writableFolders: WritableFolders.optional(),
   /**
    * Whether CodeFactory reviews sessions' pull requests by itself (`Project.sessionReview`);
    * null puts it back on the mode's default.
