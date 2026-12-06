@@ -22,6 +22,7 @@ export type TuningDraft = AgentsDraft &
   Pick<
     FactoryTuning,
     | "requireCi"
+    | "fixFailingMain"
     | "maxChangedLines"
     | "maxChangedFiles"
     | "auditCommand"
@@ -38,6 +39,7 @@ export function tuningDraft(t: FactoryTuning): TuningDraft {
   return {
     maxOpenPrs: t.maxOpenPrs,
     requireCi: t.requireCi,
+    fixFailingMain: t.fixFailingMain,
     maxChangedLines: t.maxChangedLines,
     maxChangedFiles: t.maxChangedFiles,
     auditCommand: t.auditCommand,
@@ -381,6 +383,21 @@ export function LimitsEditor({
               Require CI
               <span className="block text-3xs text-muted-foreground">
                 Off: a repository without CI can still merge automatically.
+              </span>
+            </span>
+          </div>
+          <div className="flex items-start gap-2.5 text-xs">
+            <Switch
+              checked={tuning.fixFailingMain}
+              aria-label="Fix failing checks on the default branch"
+              onCheckedChange={(fixFailingMain) => onTuningChange({ ...tuning, fixFailingMain })}
+            />
+            <span>
+              Fix failing checks on the default branch
+              <span className="block text-3xs text-muted-foreground">
+                A check that fails on the default branch is filed as an issue and fixed. Checks
+                GitHub never started (billing, spending limit) are never filed. Off: nothing is
+                filed for red CI on the default branch.
               </span>
             </span>
           </div>
