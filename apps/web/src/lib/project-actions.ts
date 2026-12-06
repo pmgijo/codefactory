@@ -170,6 +170,23 @@ export function useProjectActions() {
           return false;
         }
       },
+      /**
+       * The extra folders the project's agents may write to under Auto and Full
+       * (`Project.writableFolders`); the server's normalised list replaces the local one.
+       * Refused with a toast.
+       */
+      setWritableFolders: async (project: Project, folders: string[]) => {
+        try {
+          const saved = await client.updateProject(project.id, { writableFolders: folders });
+          setProjects((list) => list.map((p) => (p.id === project.id ? saved : p)));
+          return true;
+        } catch (error) {
+          toast.error(`Couldn't change the folders ${project.name}'s agents may write to`, {
+            description: message(error),
+          });
+          return false;
+        }
+      },
       /** Where the project's new agent sessions run (`Project.execution`); refused with a toast. */
       setExecutionBackend: async (project: Project, backend: ProjectExecutionBackend) => {
         const set = (value: ProjectExecutionBackend) =>

@@ -53,6 +53,8 @@ export function projectToRow(p: Project): ProjectRow {
     agentCiEnv: p.agentCiEnv,
     // Absent: the default patterns, which is a null column.
     worktreeFiles: p.worktreeFiles ?? null,
+    // None is a null column, so projects saved before the setting read the same.
+    writableFolders: p.writableFolders?.length ? p.writableFolders : null,
     // Events written before the setting existed carry none: those projects run locally.
     executionBackend: p.execution?.backend ?? "local",
     // Absent: the mode's default, which is a null column.
@@ -83,6 +85,7 @@ export function rowToProject(r: ProjectRow): Project {
     sonar,
     security,
     worktreeFiles,
+    writableFolders,
     ...rest
   } = r;
   return Project.parse({
@@ -94,6 +97,7 @@ export function rowToProject(r: ProjectRow): Project {
     ...(sonar === null ? {} : { sonar }),
     ...(security === null ? {} : { security }),
     ...(worktreeFiles === null ? {} : { worktreeFiles }),
+    ...(writableFolders?.length ? { writableFolders } : {}),
     factoryLimits: factoryLimits ?? undefined,
     ...(r.kind === "github" ? { github } : {}),
     ...(remoteWarning ? { remoteWarning } : {}),

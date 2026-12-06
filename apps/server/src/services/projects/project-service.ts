@@ -32,6 +32,7 @@ import {
   sameRealPath,
 } from "./detect";
 import { type Reconciled, reconcileProject } from "./reconcile";
+import { checkWritableFolders } from "./writable-folders";
 
 export { redactUrls };
 
@@ -41,6 +42,8 @@ export interface ProjectServiceDeps {
   exec: Exec;
   /** Where clones go when the user doesn't pick a folder (`~/codefactory-projects`). */
   projectsDir: string;
+  /** CodeFactory's data folder, which no project may make writable (`writableFolders`). */
+  home?: string;
 }
 
 const CLONE_TIMEOUT_MS = 10 * 60_000;
@@ -145,6 +148,12 @@ export class ProjectService {
     // Files copied into worktrees created from now on (§9); null goes back to the default.
     if (patch.worktreeFiles === null) delete next.worktreeFiles;
     else if (patch.worktreeFiles !== undefined) next.worktreeFiles = patch.worktreeFiles;
+    // Extra folders agents may write to under Auto and Full (§11.2); an empty list clears them.
+    if (patch.writableFolders !== undefined) {
+      const folders = checkWritableFolders(patch.writableFolders, this.deps.home);
+      if (folders.length > 0) next.writableFolders = folders;
+      else delete next.writableFolders;
+    }
     // The default review of sessions' pull requests (§9); null goes back to the mode's default.
     if (patch.sessionReview === null) delete next.sessionReview;
     else if (patch.sessionReview !== undefined) next.sessionReview = patch.sessionReview;
