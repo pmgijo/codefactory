@@ -51,6 +51,7 @@ const project: Project = {
   timezone: "Europe/Madrid",
   agentCiEnv: false,
   worktreeFiles: ["apps/*/.env.local", ".env.local"],
+  writableFolders: ["/Users/me/work/app"],
   // false, not true: an absent switch is the mode's default, and false must survive too.
   sessionReview: false,
   tiers: {

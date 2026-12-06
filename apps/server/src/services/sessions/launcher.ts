@@ -384,7 +384,8 @@ export class SessionLauncher {
    * CodeFactory system prompt, and, given the session's MCP token, CodeFactory's MCP server through the
    * runner's local proxy. A session still planning reopens in plan mode; one whose plan was
    * approved reopens at its permission level. A project that turned off `CI=true` for its
-   * agents (`agentCiEnv`) sends `ciEnv: false`.
+   * agents (`agentCiEnv`) sends `ciEnv: false`, and its extra writable folders
+   * (`writableFolders`) go as `additionalDirectories`.
    */
   sessionOptions(
     session: Session,
@@ -427,6 +428,11 @@ export class SessionLauncher {
       mcpServers,
       ...(ownBranch(session) ? { ownBranch: ownBranch(session) } : {}),
       ...(project?.agentCiEnv === false ? { ciEnv: false } : {}),
+      // The project's extra writable folders count as the agent's own under Auto and Full
+      // (§11.2). Never for the roles, and not in a sandbox, whose runner can't see them.
+      ...(project?.writableFolders?.length && session.role === "agent" && !clonesWorkspaces(runner)
+        ? { additionalDirectories: project.writableFolders }
+        : {}),
       ...(gateway ? { gateway } : {}),
     });
   }
