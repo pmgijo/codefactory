@@ -31,7 +31,8 @@ function darkFactory(maxConcurrentSessions = 3) {
   env.factory.setMode(env.project.id, {
     mode: "dark_factory",
     limits: { ...env.project.factoryLimits, maxConcurrentSessions },
-    tuning: { discoveryPerRound: 2, maxIssuesPerRound: 1 },
+    // Round mechanics; "Non-material changes only" has its own suite (factory-scout-material).
+    tuning: { discoveryPerRound: 2, maxIssuesPerRound: 1, nonMaterialOnly: false },
   });
 }
 
@@ -109,7 +110,7 @@ describe("the dark factory's scout (§10.1)", () => {
       priority: "high",
       findingIds: ["ux-1"],
     });
-    const item = env.factory.data.item(filed.itemId);
+    const item = env.factory.data.item(filed.itemId ?? "");
     expect(item).toMatchObject({
       stage: "backlog",
       type: "bug",
@@ -130,7 +131,7 @@ describe("the dark factory's scout (§10.1)", () => {
     expect(loop().scout).toMatchObject({ round: null, rounds: 1 });
     expect(loop().scout.lastRoundAt).not.toBeNull();
     // The filed issue went to a free agent.
-    expect(env.factory.data.item(filed.itemId)?.stage).toBe("building");
+    expect(env.factory.data.item(filed.itemId ?? "")?.stage).toBe("building");
   });
 
   it("wakes the same long-lived scout and lenses next round instead of starting new ones", async () => {
@@ -140,7 +141,7 @@ describe("the dark factory's scout (§10.1)", () => {
     await env.factory.planRound(scout, { lenses: [{ area: "ux", focus: "forms" }] });
     await tick();
     const lens = session(loop().scout.lensSessions.ux);
-    await env.factory.reportFindings(lens, []);
+    await env.factory.reportFindings(lens, [], "the editor and its tests");
     await tick();
     await env.setStatus(scout.id, "idle");
     await tick();
@@ -218,16 +219,21 @@ describe("the dark factory's scout (§10.1)", () => {
 
   it("starts a round only when the queue runs low and the interval has passed", () => {
     const base = {
-      scout: { round: null, lastRoundAt: null },
+      scout: { round: null, lastRoundAt: null, emptyRounds: 0 },
       tuning: { minBacklog: 2, discoveryIntervalMin: 60 },
     } as unknown as FactoryLoop;
     const now = Date.parse("2026-11-11T12:00:00Z");
     expect(scoutDue(base, 0, now)).toBe(true);
     expect(scoutDue(base, 2, now)).toBe(false);
-    const recent = { ...base, scout: { round: null, lastRoundAt: "2026-11-11T11:30:00Z" } };
-    expect(scoutDue(recent as FactoryLoop, 0, now)).toBe(false);
-    const old = { ...base, scout: { round: null, lastRoundAt: "2026-11-11T10:30:00Z" } };
-    expect(scoutDue(old as FactoryLoop, 0, now)).toBe(true);
+    const at = (lastRoundAt: string, emptyRounds = 0) =>
+      ({ ...base, scout: { round: null, lastRoundAt, emptyRounds } }) as FactoryLoop;
+    expect(scoutDue(at("2026-11-11T11:30:00Z"), 0, now)).toBe(false);
+    expect(scoutDue(at("2026-11-11T10:30:00Z"), 0, now)).toBe(true);
+    // One empty round changes nothing; from the second the wait doubles each time.
+    expect(scoutDue(at("2026-11-11T10:30:00Z", 1), 0, now)).toBe(true);
+    expect(scoutDue(at("2026-11-11T10:30:00Z", 2), 0, now)).toBe(false);
+    expect(scoutDue(at("2026-11-11T09:59:00Z", 2), 0, now)).toBe(true);
+    expect(scoutDue(at("2026-11-11T08:30:00Z", 3), 0, now)).toBe(false);
     // A threshold of 0 turns scheduled rounds off, even with an empty queue.
     const off = { ...base, tuning: { minBacklog: 0, discoveryIntervalMin: 60 } } as FactoryLoop;
     expect(scoutDue(off, 0, now)).toBe(false);
@@ -238,6 +244,8 @@ describe("the dark factory's scout (§10.1)", () => {
     await tick();
     const stranger = { ...session(loop().scout.sessionId), id: "not-the-scout" };
     expect(await code(() => env.factory.planRound(stranger, { lenses: [] }))).toBe("not_the_scout");
-    expect(await code(() => env.factory.reportFindings(stranger, []))).toBe("no_round");
+    expect(
+      await code(() => env.factory.reportFindings(stranger, [], "the editor and its tests")),
+    ).toBe("no_round");
   });
 });

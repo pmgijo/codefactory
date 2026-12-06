@@ -14,6 +14,7 @@ import {
   type Project,
   pipelineStep,
   type ScoutStatus,
+  scoutIntervalMin,
 } from "@codefactory/contracts";
 import { budgetSpend, type FactoryContext, visionOf } from "./context";
 import { drainStatus } from "./drain";
@@ -191,13 +192,17 @@ function scoutStatus(
     waiting: round?.plan?.pending ?? [],
     findings: round?.findings.length ?? 0,
     filed: round?.filed ?? 0,
+    emptyRounds: scout.emptyRounds,
+    nonMaterialOnly: tuning.nonMaterialOnly,
+    proposals: loop.holds.filter((h) => h.by === "scout").length,
     lastRoundAt: scout.lastRoundAt,
     lastRoundNote: scout.lastRoundNote,
     nextRoundAt:
       round || !scout.lastRoundAt || tuning.minBacklog === 0
         ? null
         : new Date(
-            Date.parse(scout.lastRoundAt) + tuning.discoveryIntervalMin * 60_000,
+            Date.parse(scout.lastRoundAt) +
+              scoutIntervalMin(tuning.discoveryIntervalMin, scout.emptyRounds) * 60_000,
           ).toISOString(),
     rounds: scout.rounds,
     runNowBlockedBy: scoutNowBlocker(project, loop, scoutNowFacts(ctx, project, loop, spend)),

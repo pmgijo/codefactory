@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Field } from "@/components/automations/form-bits";
 import { InfoHint } from "@/components/common/info-hint";
 import { NumberField } from "@/components/common/number-field";
+import { Switch } from "@/components/ui/switch";
 import { AgentPicker } from "./agents-tuning";
 import { REVIEW_AREAS_HELP, SCOUT_HELP } from "./meta";
 
@@ -15,6 +16,7 @@ export type ScoutDraft = Pick<
   | "maxIssuesPerRound"
   | "scoutProvider"
   | "scoutModel"
+  | "nonMaterialOnly"
 >;
 
 /** What the backlog threshold means, for its hint and the scout's description. */
@@ -53,6 +55,24 @@ export function ScoutTuning<T extends ScoutDraft>({
           , using a few long-lived area reviewers (one reviewer agent per review area, such as
           security or UX), and files the work worth doing.
         </p>
+      </div>
+      <div className="flex items-start gap-2.5 text-xs">
+        <Switch
+          checked={tuning.nonMaterialOnly}
+          aria-label="Non-material changes only"
+          onCheckedChange={(nonMaterialOnly) => onChange({ ...tuning, nonMaterialOnly })}
+          className="mt-0.5"
+        />
+        <span>
+          Non-material changes only
+          <span className="block text-3xs text-muted-foreground">
+            The scout builds fixes, refactors, tests, docs and security work on its own. Anything
+            that changes what users see or rely on (a feature, UI, a public API or option, stored
+            data, permissions) is filed as a held proposal: release it to have it built, or close it
+            to decline. Issues people file are never affected. Off: the scout's features are built
+            and merged without a product decision.
+          </span>
+        </span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field

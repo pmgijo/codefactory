@@ -1,9 +1,8 @@
 import {
   FactoryFileIssueRequest,
-  FactoryFinding,
   FactoryPlanRoundRequest,
+  FactoryReportFindingsRequest,
 } from "@codefactory/contracts";
-import { z } from "zod";
 import { defineTool } from "../../define";
 import { asTool, forSession } from "./shared";
 
@@ -27,7 +26,7 @@ export const factoryPlanRound = defineTool({
 export const factoryFileIssue = defineTool({
   name: "factory_file_issue",
   description:
-    "File one improvement as a GitHub issue for the software factory: its type (bug, feature or docs, which picks the pipeline), a clear title, the body (what and why, grounded in the vision), testable acceptance criteria, a priority, and the finding ids it covers. It is queued for an agent straight away. Limited per round.",
+    "File one improvement as a GitHub issue for the software factory: its type (bug, feature or docs, which picks the pipeline), a clear title, the body (what and why, grounded in the vision), testable acceptance criteria, a priority, the finding ids it covers, and whether it changes what users see or rely on (changesBehaviour). It is queued for an agent straight away, unless the factory builds only non-material changes and this one is material: then it is filed as a proposal that waits for a person. Limited per round.",
   roles: ["agent"],
   scope: "session",
   alwaysLoad: true,
@@ -41,14 +40,18 @@ export const factoryFileIssue = defineTool({
 export const factoryReportFindings = defineTool({
   name: "factory_report_findings",
   description:
-    "Report what you found this round (call once, at the end): each finding's title, why it matters for the vision, its type (bug, feature or docs), severity, testable acceptance criteria and the paths it would touch when you know them. An empty list means nothing is worth doing. The scout decides what to file.",
+    "Report what you found this round (call once, at the end): each finding's title, why it matters for the vision, its type (bug, feature or docs), severity, testable acceptance criteria and the paths it would touch when you know them. Also say in checked what you reviewed (modules, flows, files); with an empty list, checked is required and says why nothing there qualified. The scout decides what to file.",
   roles: ["agent"],
   scope: "session",
   alwaysLoad: true,
   isAvailable: forSession((services, id) => services.factory.isLens(id)),
-  input: z.object({ findings: z.array(FactoryFinding).max(5) }),
+  input: FactoryReportFindingsRequest,
   handler: async (input, { services, sessionId }) =>
     asTool(() =>
-      services.factory.reportFindings(services.sessionRepo.get(sessionId), input.findings),
+      services.factory.reportFindings(
+        services.sessionRepo.get(sessionId),
+        input.findings,
+        input.checked,
+      ),
     ),
 });

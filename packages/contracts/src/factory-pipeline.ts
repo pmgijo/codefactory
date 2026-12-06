@@ -315,8 +315,34 @@ export const DiscoveryArea = z.enum([
   "security",
   "bugs",
   "docs",
+  "architecture",
+  "completeness",
 ]);
 export type DiscoveryArea = z.infer<typeof DiscoveryArea>;
+
+/**
+ * The order the scout looks in (§10.1): gaps against the vision come first (the scout's own
+ * review), then architecture and design drift, security, logic gaps in what was built, and the
+ * rest. It moves down only when an area has nothing worth filing.
+ */
+export const DISCOVERY_AREA_ORDER: readonly DiscoveryArea[] = [
+  "architecture",
+  "security",
+  "completeness",
+  "bugs",
+  "test_gaps",
+  "performance",
+  "tech_debt",
+  "ux",
+  "features",
+  "docs",
+];
+
+/**
+ * Areas whose work changes what users see or rely on: with "Non-material changes only" on
+ * (`FactoryTuning.nonMaterialOnly`), what they find is proposed to a person, never built as is.
+ */
+export const MATERIAL_AREAS: readonly DiscoveryArea[] = ["features", "ux"];
 
 /** One review area the scout asks for this round (`factory_plan_round`). */
 export const ScoutLensRequest = z.object({
@@ -357,6 +383,25 @@ export const FactoryFinding = z.object({
   paths: z.array(z.string()).max(50).optional(),
 });
 export type FactoryFinding = z.infer<typeof FactoryFinding>;
+
+/** `factory_report_findings`: an area reviewer's report for the round. */
+export const FactoryReportFindingsRequest = z.object({
+  findings: z.array(FactoryFinding).max(5),
+  /**
+   * What the reviewer looked at this round (modules, flows, files) and, with no findings, why
+   * nothing there qualified. Required when the list is empty: an empty report shows its work.
+   */
+  checked: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2_000)
+    .optional()
+    .describe(
+      "What you reviewed this round (modules, flows, files), and with no findings why nothing there qualified. Required when findings is empty.",
+    ),
+});
+export type FactoryReportFindingsRequest = z.infer<typeof FactoryReportFindingsRequest>;
 export type FactoryFindingInit = z.input<typeof FactoryFinding>;
 
 /** A finding as the round keeps it, for the scout to decide on. */
@@ -380,6 +425,17 @@ export const FactoryFileIssueRequest = z.object({
   priority: z.enum(["high", "normal", "low"]).default("normal"),
   /** Findings this issue covers. */
   findingIds: z.array(z.string()).max(20).optional(),
+  /**
+   * Whether the change alters what users see or rely on: behaviour, UI, a public API or option,
+   * stored data, permissions, pricing or licensing. With "Non-material changes only" on, such
+   * work is filed as a proposal for a person, not queued.
+   */
+  changesBehaviour: z
+    .boolean()
+    .default(false)
+    .describe(
+      "true when the change alters what users see or rely on: behaviour, UI, a public API or option, stored data, permissions, pricing or licensing",
+    ),
 });
 export type FactoryFileIssueRequest = z.infer<typeof FactoryFileIssueRequest>;
 export type FactoryFileIssueRequestInit = z.input<typeof FactoryFileIssueRequest>;
@@ -393,6 +449,8 @@ export const ScoutLensRun = z.object({
   reported: z.boolean(),
   /** When it was reminded to report (once). */
   nudgedAt: Timestamp.nullable().default(null),
+  /** What it said it reviewed (`FactoryReportFindingsRequest.checked`); null before it reports. */
+  checked: z.string().nullable().default(null),
 });
 export type ScoutLensRun = z.infer<typeof ScoutLensRun>;
 
@@ -430,6 +488,8 @@ export const ScoutRound = z.object({
   lenses: z.array(ScoutLensRun).default([]),
   findings: z.array(ScoutFinding).max(60).default([]),
   filed: z.int().nonnegative().default(0),
+  /** Issues filed as proposals for a person this round ("Non-material changes only"). */
+  proposed: z.int().nonnegative().default(0),
   /**
    * When the round began waiting to file: its reviewing is done, and it waits for the
    * work-in-progress limit (`maxOpenPrs`) to let go or for a free agent; nothing of it runs
@@ -457,8 +517,31 @@ export const ScoutState = z.object({
    */
   lastRoundNote: z.string().nullable().default(null),
   rounds: z.int().nonnegative().default(0),
+  /**
+   * Rounds in a row that filed nothing (no issue, no proposal), however they ended. From the
+   * second one the wait before the next round doubles each time, up to a day
+   * (`scoutIntervalMs`); anything filed resets it.
+   */
+  emptyRounds: z.int().nonnegative().default(0),
+  /** Per review area: when its reviewer last reported and how many findings it had. */
+  areaHistory: z
+    .partialRecord(DiscoveryArea, z.object({ at: Timestamp, found: z.int().nonnegative() }))
+    .default({}),
 });
 export type ScoutState = z.infer<typeof ScoutState>;
+
+/** The longest the scout waits between rounds after empty ones. */
+export const SCOUT_MAX_INTERVAL_MIN = 24 * 60;
+
+/**
+ * Minutes before the next scout round: the interval, doubled for each empty round after the
+ * first, never more than a day (or the interval itself when that is longer).
+ */
+export function scoutIntervalMin(intervalMin: number, emptyRounds: number): number {
+  if (emptyRounds < 2) return intervalMin;
+  const backedOff = intervalMin * 2 ** Math.min(emptyRounds - 1, 10);
+  return Math.min(backedOff, Math.max(intervalMin, SCOUT_MAX_INTERVAL_MIN));
+}
 
 /** The scout as the dashboard shows it. */
 export const ScoutStatus = z.object({
@@ -472,6 +555,12 @@ export const ScoutStatus = z.object({
   waiting: z.array(DiscoveryArea).default([]),
   findings: z.int().nonnegative(),
   filed: z.int().nonnegative(),
+  /** Rounds in a row that filed nothing (`ScoutState.emptyRounds`). */
+  emptyRounds: z.int().nonnegative().default(0),
+  /** "Non-material changes only" (`FactoryTuning.nonMaterialOnly`). */
+  nonMaterialOnly: z.boolean().default(false),
+  /** The scout's proposals waiting for a person: open issues it filed held for a decision. */
+  proposals: z.int().nonnegative().default(0),
   lastRoundAt: Timestamp.nullable(),
   /** Why the last round closed before it ran its course (`ScoutState.lastRoundNote`). */
   lastRoundNote: z.string().nullable().default(null),
