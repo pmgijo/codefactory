@@ -5,6 +5,7 @@ import {
   Bot,
   Cpu,
   GitPullRequest,
+  HardDrive,
   Info,
   Keyboard,
   type LucideIcon,
@@ -28,6 +29,7 @@ import { GithubSettings } from "@/components/settings/sections-github";
 import { NotificationSettings } from "@/components/settings/sections-media";
 import { VoiceSettings } from "@/components/settings/sections-voice";
 import { SettingsSection } from "@/components/settings/settings-ui";
+import { StorageSettings } from "@/components/settings/storage-settings";
 import { UpdateCheck } from "@/components/settings/update-check";
 import { Logo } from "@/components/shell/logo";
 import { ShortcutList } from "@/components/shell/shortcuts";
@@ -90,6 +92,7 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
     icon: Bell,
     render: () => <NotificationSettings />,
   },
+  { id: "storage", label: "Storage", icon: HardDrive, render: () => <StorageSettings /> },
   { id: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, render: () => <ShortcutList /> },
   { id: "about", label: "About", icon: Info, render: () => <About /> },
 ];

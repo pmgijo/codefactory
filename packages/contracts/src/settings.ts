@@ -3,6 +3,7 @@ import { AutonomyLevel, ProviderId, QuietHours, ReasoningEffort } from "./common
 import { GatewaySettings } from "./gateway";
 import { SnykSettings, WizSettings } from "./security";
 import { SonarSettings } from "./sonar";
+import { StorageSettings } from "./storage";
 import { TokenSaverSettings } from "./token-saver";
 import { UpdateMode } from "./updates";
 import { DictationEngine } from "./voice-api";
@@ -299,6 +300,8 @@ export const Settings = z.object({
   snyk: SnykSettings.prefault({}),
   /** The Wiz tenant security issues are read from (`docs/security-issues.md`); off until set. */
   wiz: WizSettings.prefault({}),
+  /** The database cleanup (`docs/storage.md`); the daily one is off by default. */
+  storage: StorageSettings.prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

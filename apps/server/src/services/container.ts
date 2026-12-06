@@ -84,6 +84,7 @@ import { ClaudeSdkService } from "./setup/claude-sdk";
 import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
+import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
 import { billingFromSetup } from "./usage/billing";
@@ -147,6 +148,7 @@ export interface ServicesOptions {
   sonar?: Pick<SonarServiceDeps, "fetch" | "exec">;
   /** Snyk's and Wiz's transport (tests point it at a fake). */
   security?: Pick<SecurityServiceDeps, "fetch">;
+  storage?: Pick<StorageServiceDeps, "now" | "intervalMs" | "initialDelayMs">;
   /** Automation clock, scheduler timings and file rescans (tests). */
   automations?: Pick<
     AutomationServiceDeps,
@@ -253,6 +255,8 @@ export interface AppServices {
   sonar: SonarService;
   /** Snyk and Wiz: the connections, a project's open security issues and fixing them (`docs/security-issues.md`). */
   security: SecurityService;
+  /** Settings › Storage: the database's size and its cleanup (`docs/storage.md`). */
+  storage: StorageService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
@@ -503,6 +507,16 @@ export function createServices(opts: ServicesOptions): AppServices {
     ...opts.worktreeCleanup,
     log: opts.log,
   });
+  // Settings › Storage (`docs/storage.md`): the database's size and the cleanup.
+  const storage = new StorageService({
+    db: opts.db.$client,
+    file: opts.paths.db,
+    backupDir: join(opts.paths.backups, "database"),
+    resultFile: join(opts.paths.home, "storage-cleanup.json"),
+    settings: () => opts.settings.get().storage,
+    ...opts.storage,
+    log: opts.log,
+  });
   // Sonar (`docs/sonar.md`): read-only details of a failed Sonar check, for the PR panel and agents.
   const sonar = new SonarService({
     settings: () => opts.settings.get().sonar,
@@ -743,6 +757,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     jira,
     sonar,
     security,
+    storage,
     prGates: new PrGatesService({
       store: opts.store,
       records: new PrGateStore(opts.db, opts.store),
