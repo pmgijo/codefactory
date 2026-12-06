@@ -168,9 +168,9 @@ describe("usage formatting", () => {
   });
 
   it("gives providers fixed colors and other values the palette in order", () => {
-    const slots = colorSlots(["storefront", "claude", "docs", "codex"]);
+    const slots = colorSlots(["storefront", "claude", "docs", "copilot"]);
     expect(slots.get("claude")).toBe(1);
-    expect(slots.get("codex")).toBe(0);
+    expect(slots.get("copilot")).toBe(0);
     expect(slots.get("storefront")).toBe(2);
     expect(slots.get("docs")).toBe(3);
     expect(new Set(colorSlots(["a", "b", "c", "d", "e", "f", "g", "h"]).values()).size).toBe(8);
@@ -189,8 +189,8 @@ describe("usage components", () => {
   it("narrows the report from a breakdown row", () => {
     const onPick = vi.fn();
     renderWithClient(<BreakdownTable report={report} dimension="provider" onPick={onPick} />);
-    fireEvent.click(screen.getByText("Codex"));
-    expect(onPick).toHaveBeenCalledWith("codex");
+    fireEvent.click(screen.getByText("GitHub Copilot"));
+    expect(onPick).toHaveBeenCalledWith("copilot");
   });
 
   it("links top sessions to their transcripts", async () => {
@@ -269,9 +269,12 @@ describe("usage components", () => {
     expect(screen.getByText("Top sessions by cost")).toBeTruthy();
     expect(screen.getByText("Budgets and alerts")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Provider" }));
-    fireEvent.click(await screen.findByText("Codex"));
+    const rows = await screen.findAllByText("GitHub Copilot");
+    const row = rows.find((el) => el.closest("tr"));
+    if (!row) throw new Error("No GitHub Copilot row in the breakdown");
+    fireEvent.click(row);
     expect(
-      await screen.findByRole("button", { name: /Remove filter Provider: Codex/ }),
+      await screen.findByRole("button", { name: /Remove filter Provider: GitHub Copilot/ }),
     ).toBeTruthy();
   });
 });

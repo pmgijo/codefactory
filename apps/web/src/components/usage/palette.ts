@@ -26,11 +26,16 @@ export const TOKEN_KINDS = [
   { key: "output", label: "Output", slot: 6 },
 ] as const;
 
-/** Providers keep the same color everywhere. */
+/**
+ * Providers keep the same color everywhere. Agents CodeFactory no longer runs keep theirs for
+ * the usage they recorded before.
+ */
 const FIXED_SLOTS: Record<string, number> = {
-  codex: 0,
+  copilot: 0,
   claude: 1,
-  opencode: 2,
+  cline: 2,
+  codex: 5,
+  opencode: 6,
   cursor: 3,
   gemini: 4,
 };

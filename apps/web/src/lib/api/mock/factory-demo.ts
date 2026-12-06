@@ -48,7 +48,7 @@ function demoSessions(world: MockWorld): Session[] {
     }),
     make("s-demo-review-57", {
       title: "Review: Product search with filters",
-      provider: "codex",
+      provider: "copilot",
       model: "gpt-6.1-sol",
       workKey: "factory:review:57",
       status: "running",
@@ -56,7 +56,7 @@ function demoSessions(world: MockWorld): Session[] {
     }),
     make("s-demo-review-59", {
       title: "Review: Coupon total rounds the wrong way",
-      provider: "gemini",
+      provider: "cline",
       model: "gemini-3-pro",
       workKey: "factory:review:59",
       status: "running",
