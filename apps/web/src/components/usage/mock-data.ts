@@ -18,7 +18,7 @@ import {
 const MODELS = [
   { key: "claude-opus-5-5", provider: "claude", weight: 0.46 },
   { key: "claude-sonnet-5-5", provider: "claude", weight: 0.28 },
-  { key: "gpt-5.3-codex", provider: "codex", weight: 0.2 },
+  { key: "gpt-5.3-codex", provider: "copilot", weight: 0.2 },
   { key: "claude-haiku-5-5", provider: "claude", weight: 0.06 },
 ];
 
@@ -80,7 +80,7 @@ export function mockReport(q: UsageQuery): UsageReport {
     ),
     provider: series(dayList, [
       { key: "claude", label: "Claude", weight: 0.8 },
-      { key: "codex", label: "Codex", weight: 0.2 },
+      { key: "copilot", label: "GitHub Copilot", weight: 0.2 },
     ]),
     project: series(dayList, [
       { key: "p-web", label: "storefront", weight: 0.55 },
@@ -115,7 +115,7 @@ export function mockReport(q: UsageQuery): UsageReport {
       title: String(title),
       projectId: null,
       projectName: String(projectName),
-      provider: String(model).startsWith("gpt") ? "codex" : "claude",
+      provider: String(model).startsWith("gpt") ? "copilot" : "claude",
       model: String(model),
       role: "agent" as const,
       source: i === 2 ? ("automation" as const) : ("user" as const),
@@ -136,7 +136,7 @@ export function mockReport(q: UsageQuery): UsageReport {
       ],
     },
     averages: { perSessionUsd: 2.1, perMergedPrUsd: 6.8, mergedPrs: 11 },
-    billing: { claude: "subscription", codex: "subscription" },
+    billing: { claude: "subscription", copilot: "subscription" },
   };
 }
 
