@@ -23,6 +23,7 @@ import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-
 import { TokenSaverSettingsSection } from "./token-saver";
 import { UpdateModeSetting } from "./update-mode";
 import { WorktreeFilesSettings } from "./worktree-files";
+import { WritableFoldersSettings } from "./writable-folders";
 
 export function GeneralSettings() {
   const { settings, update } = useSettings();
@@ -92,6 +93,7 @@ export function GeneralSettings() {
       <TokenSaverSettingsSection />
       <AgentEnvironmentSettings />
       <WorktreeFilesSettings />
+      <WritableFoldersSettings />
       <SessionReviewSettings />
       <SettingsSection title="Background work">
         <SettingRow

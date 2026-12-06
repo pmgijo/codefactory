@@ -82,6 +82,8 @@ export const projects = sqliteTable(
     agentCiEnv: integer("agent_ci_env", { mode: "boolean" }).notNull().default(true),
     /** Files to copy into new worktrees (`Project.worktreeFiles`); null: the default patterns. */
     worktreeFiles: json<string[]>("worktree_files"),
+    /** Extra folders agents may write to (`Project.writableFolders`); null: none. */
+    writableFolders: json<string[]>("writable_folders"),
     /** Where new agent sessions run (`Project.execution.backend`); `local` for older projects. */
     executionBackend: text("execution_backend", { enum: ["local", "docker"] })
       .notNull()

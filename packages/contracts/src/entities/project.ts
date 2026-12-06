@@ -7,6 +7,7 @@ import { ProjectTiers } from "../model-tiers";
 import { SecurityLink } from "../security";
 import { SonarLink } from "../sonar";
 import { WorktreeFilePatterns } from "../worktree-files";
+import { WritableFolders } from "../writable-folders";
 
 /**
  * Something re-detecting a project's folder found that CodeFactory does not apply on its own (§9).
@@ -77,6 +78,11 @@ const projectBase = {
    * in the repository, so a merged change can't choose what is copied.
    */
   worktreeFiles: WorktreeFilePatterns.optional(),
+  /**
+   * Extra folders this project's agent sessions may write to under Auto and Full, as if inside
+   * their own worktree (`writable-folders.ts`, §11.2). Absent: none.
+   */
+  writableFolders: WritableFolders.optional(),
   /**
    * Whether CodeFactory reviews the pull request of a session a person started, by itself, once
    * its gates passed (§9 Reviewing a session). Absent: the mode's default (`sessionReviewOn`:
