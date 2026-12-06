@@ -1,5 +1,5 @@
 // Renders the CodeFactory mark (public/favicon.svg) into the web app manifest icons:
-//   public/icons/icon-192.png, icon-512.png          the coin on transparent ("any")
+//   public/icons/icon-192.png, icon-512.png          the nut on transparent ("any")
 //   public/icons/maskable-192.png, maskable-512.png  full-bleed, mark inside the safe zone
 //   public/apple-touch-icon.png                      180px, full-bleed (iOS rounds it)
 // Needs Playwright's Chromium (`pnpm --filter @codefactory/web exec playwright install chromium`).
@@ -11,14 +11,20 @@ import { chromium } from "@playwright/test";
 const root = resolve(import.meta.dirname, "..");
 /** The dark theme's `--background` token (oklch(0.165 0.008 264)). */
 const BG = "#0d0e12";
-const AMBER = "#f59e0b";
+/** The mark's ink: the hole in the nut. */
+const INK = "#0f1115";
 
-/** The mark in a 32-unit box (same as public/favicon.svg): "CF" on an amber coin. */
+/**
+ * The mark in a 32-unit box (same as public/favicon.svg and src/components/shell/logo.tsx):
+ * an amber hex nut, lit from above, with a prompt chevron in its hole.
+ */
 const mark = `
-  <circle cx="16" cy="16" r="15" fill="${AMBER}"/>
-  <path d="M15 11.2A5.2 5.2 0 1 0 15 20.8M18.6 21V11H23.6M18.6 16H22.6" fill="none" stroke="${BG}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcc23a"/><stop offset="1" stop-color="#e48a06"/></linearGradient></defs>
+  <path d="M29.2 16 22.6 27.43H9.4L2.8 16 9.4 4.57h13.2Z" fill="url(#g)" stroke="url(#g)" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="16" cy="16" r="7.4" fill="${INK}"/>
+  <path d="M14.1 12.6 17.5 16l-3.4 3.4" fill="none" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-/** The coin alone on transparent corners. */
+/** The nut alone on transparent corners. */
 const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${mark}</svg>`;
 
 /** Full-bleed background; the mark scaled to `scale` of the side, centred. */
