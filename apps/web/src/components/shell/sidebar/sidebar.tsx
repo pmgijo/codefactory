@@ -108,7 +108,7 @@ export function Sidebar({ width, onClose }: { width: number | string; onClose?: 
       className="flex h-full shrink-0 flex-col bg-sidebar text-sidebar-foreground"
     >
       <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
-        <Logo className="size-[22px]" />
+        <Logo className="size-7" />
         <span className="text-[15px] font-semibold tracking-tight">CodeFactory</span>
         {onClose && (
           <Button
