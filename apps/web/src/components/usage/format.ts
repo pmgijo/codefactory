@@ -128,6 +128,9 @@ export function shiftDay(day: string, n: number): string {
 
 export const PROVIDER_NAMES: Record<string, string> = {
   claude: "Claude",
+  copilot: "GitHub Copilot",
+  cline: "Cline",
+  // Agents CodeFactory no longer runs, for the usage they recorded before.
   codex: "Codex",
   opencode: "OpenCode",
   cursor: "Cursor",

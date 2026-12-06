@@ -125,7 +125,7 @@ export const slashCommands: SlashCommand[] = [
     name: "release-notes",
     description: "Draft release notes from merged PRs",
     kind: "skill",
-    provider: "codex",
+    provider: "claude",
   },
 ];
 

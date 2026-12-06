@@ -16,7 +16,7 @@ const HOUR = 60 * 60 * 1000;
 
 const opus: ScorecardAgent = { provider: "claude", model: "claude-opus-4-5" };
 const sonnet: ScorecardAgent = { provider: "claude", model: "claude-sonnet-4-5" };
-const codex: ScorecardAgent = { provider: "codex", model: "gpt-5.5" };
+const copilot: ScorecardAgent = { provider: "copilot", model: "gpt-5.5" };
 
 /**
  * Per 30 days: builder, reviewer, merged, failed, first pass, revise rounds, reverted, $, hours,
@@ -37,10 +37,10 @@ const PAIRS: Array<
     number,
   ]
 > = [
-  [opus, codex, 14, 1, 10, 6, 1, 61.6, 3.2, 4, 0],
-  [codex, opus, 11, 2, 6, 9, 0, 38.5, 4.1, 3, 1],
-  [sonnet, codex, 8, 2, 4, 8, 1, 17.2, 5.0, 2, 1],
-  [codex, null, 3, 0, 3, 0, 0, 2.4, 0.8, 1, 0],
+  [opus, copilot, 14, 1, 10, 6, 1, 61.6, 3.2, 4, 0],
+  [copilot, opus, 11, 2, 6, 9, 0, 38.5, 4.1, 3, 1],
+  [sonnet, copilot, 8, 2, 4, 8, 1, 17.2, 5.0, 2, 1],
+  [copilot, null, 3, 0, 3, 0, 0, 2.4, 0.8, 1, 0],
 ];
 
 const scale = (n: number, days: ScorecardDays) => Math.round((n * days) / 30);
