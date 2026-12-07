@@ -91,6 +91,7 @@ import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
+import { TeamsService, type TeamsServiceDeps } from "./teams/service";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
 import { billingFromSetup } from "./usage/billing";
@@ -152,6 +153,11 @@ export interface ServicesOptions {
   };
   /** Sonar's transport and the git listing its key detection uses (tests point them at fakes). */
   sonar?: Pick<SonarServiceDeps, "fetch" | "exec">;
+  /**
+   * Teams (`docs/teams-meeting-source.md`): the server's own address, for Microsoft to send the
+   * browser back to, and the transport tests script.
+   */
+  teams?: Pick<TeamsServiceDeps, "fetch"> & { serverUrl?: () => string };
   /** Snyk's and Wiz's transport (tests point it at a fake). */
   security?: Pick<SecurityServiceDeps, "fetch">;
   storage?: Pick<StorageServiceDeps, "now" | "intervalMs" | "initialDelayMs">;
@@ -265,6 +271,8 @@ export interface AppServices {
   jira: JiraService;
   /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
   sonar: SonarService;
+  /** Teams: the Microsoft sign-in and meetings read into briefs (`docs/teams-meeting-source.md`). */
+  teams: TeamsService;
   /** Snyk and Wiz: the connections, a project's open security issues and fixing them (`docs/security-issues.md`). */
   security: SecurityService;
   /** Settings › Storage: the database's size and its cleanup (`docs/storage.md`). */
@@ -679,17 +687,26 @@ export function createServices(opts: ServicesOptions): AppServices {
   const briefStore = new BriefStore(opts.db, opts.store);
   const briefFiles = new BriefFiles(opts.paths.requirements);
   const briefNow = opts.factory?.now ?? (() => new Date());
+  const teams = new TeamsService({
+    secrets: opts.secrets,
+    settings: () => opts.settings.get().teams,
+    serverUrl: () => opts.teams?.serverUrl?.() ?? "http://localhost",
+    fetch: opts.teams?.fetch,
+  });
   const briefs = new BriefService({
     store: briefStore,
     files: briefFiles,
     projects,
     repo: sessionRepo,
     sessions,
-    readers: (projectId) => ({ jiraIssue: (key) => jira.readIssue(projectId, key) }),
     providers: () => opts.runner.providers(),
     configuredProvider: (projectId) =>
       sessions.configuredProvider("agent", projectDefaultProvider(projects.get(projectId))),
     providerReady: (providerId) => factory.providerRunnableNow(providerId),
+    readers: {
+      teams: (joinUrl) => teams.readMeeting(joinUrl),
+      teamsChat: (chatId) => teams.readChat(chatId),
+    },
     now: briefNow,
     log: opts.log,
   });
@@ -811,6 +828,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     }),
     jira,
     sonar,
+    teams,
     security,
     storage,
     prGates: new PrGatesService({

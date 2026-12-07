@@ -9,6 +9,7 @@ import {
   Info,
   Keyboard,
   type LucideIcon,
+  MessagesSquare,
   Mic,
   Radar,
   Settings2,
@@ -34,6 +35,7 @@ import { UpdateCheck } from "@/components/settings/update-check";
 import { Logo } from "@/components/shell/logo";
 import { ShortcutList } from "@/components/shell/shortcuts";
 import { SonarConnectionSettings } from "@/components/sonar/sonar-connection";
+import { TeamsSettingsSection } from "@/components/teams/teams-settings";
 import { isMockMode } from "@/lib/api";
 import { useSnapshot } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -78,6 +80,12 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
   { id: "autonomy", label: "Autonomy", icon: ShieldCheck, render: () => <AutonomySettings /> },
   { id: "github", label: "GitHub", icon: GitPullRequest, render: () => <GithubSettings /> },
   { id: "sonar", label: "SonarQube", icon: Radar, render: () => <SonarConnectionSettings /> },
+  {
+    id: "teams",
+    label: "Microsoft Teams",
+    icon: MessagesSquare,
+    render: () => <TeamsSettingsSection />,
+  },
   {
     id: "security",
     label: "Snyk & Wiz",
