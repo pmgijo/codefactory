@@ -2,7 +2,6 @@ import {
   AddBriefSourceRequest,
   AnswerQuestionRequest,
   type BriefIssuePreview,
-  BriefMessageRequest,
   type BriefSourceText,
   type BriefSummary,
   type BriefView,
@@ -69,11 +68,6 @@ export function projectRequirementsRoutes(s: AppServices) {
     .post("/:id/requirements/:briefId/draft", jsonBody(DraftBriefRequest), async (c) => {
       const { id, briefId } = c.req.param();
       await s.briefs.draft(id, briefId, c.req.valid("json"));
-      return c.json<BriefView>(view(id, briefId));
-    })
-    .post("/:id/requirements/:briefId/message", jsonBody(BriefMessageRequest), async (c) => {
-      const { id, briefId } = c.req.param();
-      await s.briefs.message(id, briefId, c.req.valid("json"));
       return c.json<BriefView>(view(id, briefId));
     })
     .put(

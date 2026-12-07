@@ -21,7 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
-import { requirementsKeys, useBriefChange } from "@/lib/requirements";
+import { requirementsKeys, ticketsLabel, useBriefChange } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
 import { Pill } from "./requirement-card";
 
@@ -230,8 +230,8 @@ export function WorkView({ projectId, view }: { projectId: string; view: BriefVi
   if (!b.approval) {
     return (
       <EmptyState icon={<ListTree />} title="Approve the requirements first">
-        Once they're approved, the analyst breaks them into epics, stories and tasks for you to
-        check and raise in GitHub or Jira.
+        Once they're approved, the analyst turns them into {ticketsLabel(view)}: epics and stories
+        for you to check, change and preview before anything is raised.
       </EmptyState>
     );
   }
@@ -239,17 +239,20 @@ export function WorkView({ projectId, view }: { projectId: string; view: BriefVi
     return (
       <EmptyState
         icon={<ListTree />}
-        title={view.working ? "The analyst is breaking it down" : "Break the work down"}
+        title={
+          view.working ? "The analyst is proposing the tickets" : `Propose ${ticketsLabel(view)}`
+        }
         action={
           !view.working && (
             <Button onClick={() => breakdown.mutate(undefined)} disabled={breakdown.isPending}>
-              <ListTree /> Propose work items
+              <ListTree /> Propose {ticketsLabel(view)}
             </Button>
           )
         }
       >
-        Stories sized to finish in a few days, each with what to change in this codebase and its
-        acceptance criteria.
+        Epics and stories from the approved requirements, each sized to finish in a few days, with
+        what to change in this codebase and its acceptance criteria. You preview each ticket before
+        it's raised.
       </EmptyState>
     );
   }
@@ -355,7 +358,7 @@ export function WorkView({ projectId, view }: { projectId: string; view: BriefVi
     <div className="space-y-4" data-testid="work-view">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 p-3">
         <span className="min-w-0 flex-1 text-[13px] text-muted-foreground">
-          {chosen.length ? `${chosen.length} chosen` : "Choose the items to raise"} · nothing is
+          {chosen.length ? `${chosen.length} chosen` : "Choose the tickets to raise"} · nothing is
           sent before you see it
         </span>
         <Button
@@ -381,7 +384,7 @@ export function WorkView({ projectId, view }: { projectId: string; view: BriefVi
           title={view.targets.jira ? undefined : "Link this project to Jira in its settings"}
           onClick={() => void openPreview("jira")}
         >
-          <Eye /> Preview Jira issues
+          <Eye /> Preview Jira tickets
         </Button>
       </div>
       <ul className="space-y-1.5">{roots.map((w) => row(w, 0))}</ul>
@@ -391,7 +394,7 @@ export function WorkView({ projectId, view }: { projectId: string; view: BriefVi
         onClick={() => breakdown.mutate(undefined)}
         disabled={view.working}
       >
-        <ListTree /> Ask for a new breakdown
+        <ListTree /> Propose again
       </Button>
       {editing && (
         <EditItem

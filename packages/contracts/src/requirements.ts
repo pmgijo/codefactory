@@ -41,11 +41,12 @@ export const BriefSourceKind = z.enum([
   "document",
   "notes",
   "link",
+  /** Read from a Jira issue by an earlier version; sources can't be added from Jira any more. */
   "jira",
 ]);
 export type BriefSourceKind = z.infer<typeof BriefSourceKind>;
 
-/** How a source's text arrived: typed or pasted, read by the server from a public link, or Jira. */
+/** How a source's text arrived: typed or pasted, or read by the server from a public link ("jira": an earlier version's). */
 export const BriefSourceOrigin = z.enum(["pasted", "fetched", "jira"]);
 export type BriefSourceOrigin = z.infer<typeof BriefSourceOrigin>;
 

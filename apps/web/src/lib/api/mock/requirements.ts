@@ -252,16 +252,13 @@ export function mockRequirementsApi(world: MockWorld): RequirementsApi {
           ? req.text
           : req.from === "link"
             ? `Text of ${req.url}`
-            : req.from === "jira"
-              ? `${req.key}: an issue`
-              : `Text of ${req.name}`;
+            : `Text of ${req.name}`;
       const source: BriefSource = {
         id: `s${b.sources.length + 1}`,
-        kind: req.from === "link" ? "link" : req.from === "jira" ? "jira" : req.kind,
-        title:
-          req.from === "jira" ? req.key : req.from === "link" ? (req.title ?? req.url) : req.title,
+        kind: req.from === "link" ? "link" : req.kind,
+        title: req.from === "link" ? (req.title ?? req.url) : req.title,
         url: req.from === "link" ? req.url : null,
-        origin: req.from === "link" ? "fetched" : req.from === "jira" ? "jira" : "pasted",
+        origin: req.from === "link" ? "fetched" : "pasted",
         chars: text.length,
         hash: String(text.length),
         masked: 0,
@@ -287,7 +284,6 @@ export function mockRequirementsApi(world: MockWorld): RequirementsApi {
         approval: null,
       });
     },
-    message: async (p, id) => view(get(p, id)),
     updateRequirement: async (p, id, r, req) => {
       const b = get(p, id);
       if (!b.draft) return view(b);

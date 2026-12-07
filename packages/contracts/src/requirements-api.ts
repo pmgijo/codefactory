@@ -25,8 +25,8 @@ export type RenameBriefRequest = z.infer<typeof RenameBriefRequest>;
 
 /**
  * Add a source: text typed or pasted; a file (a Word document, a transcript, a page saved as HTML); a public `https` link the
- * server reads (an internal one is refused: paste its text with the link instead); or a Jira
- * issue of the project's linked Jira project, by key.
+ * server reads (an internal one is refused: paste its text with the link instead). Jira is where
+ * the brief's work goes (as issues), not a source.
  */
 export const AddBriefSourceRequest = z.discriminatedUnion("from", [
   z.object({
@@ -51,13 +51,6 @@ export const AddBriefSourceRequest = z.discriminatedUnion("from", [
     url: z.url().max(2_000),
     title: z.string().trim().max(300).optional(),
   }),
-  z.object({
-    from: z.literal("jira"),
-    key: z
-      .string()
-      .trim()
-      .regex(/^[A-Z][A-Z0-9_]{0,19}-\d{1,9}$/, "A Jira issue key, like HL-42"),
-  }),
 ]);
 export type AddBriefSourceRequest = z.infer<typeof AddBriefSourceRequest>;
 
@@ -68,12 +61,6 @@ export const DraftBriefRequest = z.object({
   note: z.string().trim().max(4_000).optional(),
 });
 export type DraftBriefRequest = z.infer<typeof DraftBriefRequest>;
-
-/** A brainstorm message to the analyst. */
-export const BriefMessageRequest = z.object({
-  text: z.string().trim().min(1).max(20_000),
-});
-export type BriefMessageRequest = z.infer<typeof BriefMessageRequest>;
 
 /** A person's decision or edit on one requirement. */
 export const UpdateRequirementRequest = z.object({
