@@ -30,7 +30,6 @@ export interface RequirementsApi {
   removeSource(projectId: string, briefId: string, sourceId: string): Promise<BriefView>;
   /** Start the analyst, or ask it for a new draft. */
   draft(projectId: string, briefId: string, req: DraftBriefRequest): Promise<BriefView>;
-  message(projectId: string, briefId: string, text: string): Promise<BriefView>;
   updateRequirement(
     projectId: string,
     briefId: string,
@@ -88,7 +87,6 @@ export function httpRequirementsApi(http: Fetcher): RequirementsApi {
       get(`${at(id, b)}/sources/${enc(s)}`, (v) => BriefSourceText.parse(v)),
     removeSource: (id, b, s) => call("DELETE", `${at(id, b)}/sources/${enc(s)}`, undefined, asView),
     draft: (id, b, req) => post(`${at(id, b)}/draft`, req, asView),
-    message: (id, b, text) => post(`${at(id, b)}/message`, { text }, asView),
     updateRequirement: (id, b, r, req) =>
       call("PUT", `${at(id, b)}/requirements/${enc(r)}`, req, asView),
     acceptAll: (id, b) => post(`${at(id, b)}/accept-all`, {}, asView),

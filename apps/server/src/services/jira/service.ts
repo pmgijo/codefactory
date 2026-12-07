@@ -14,7 +14,7 @@ import {
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { Db } from "../../db/client";
 import type { EventStore } from "../../events/store";
-import { badRequest, notFound } from "../errors";
+import { badRequest } from "../errors";
 import type { SecretStore } from "../secrets";
 import { AtlassianMcp, type JiraMcp, JiraSignInNeeded } from "./mcp";
 import { JiraOAuth } from "./oauth";
@@ -219,20 +219,6 @@ export class JiraService {
     const site = siteFor(sites, link.site);
     if (!site) throw new Error(`The signed-in Atlassian account can't reach ${link.site}`);
     return { link, cloudId: site.cloudId };
-  }
-
-  /** One issue of the project's site by key, done or not (a requirements brief's source). */
-  async readIssue(projectId: string, key: string): Promise<JiraTask> {
-    const { link, cloudId } = await this.siteOf(projectId);
-    const payload = await this.mcp.call("searchJiraIssuesUsingJql", {
-      cloudId,
-      jql: `key = "${key.replace(/[^A-Z0-9_-]/g, "")}"`,
-      fields: [...SEARCH_FIELDS],
-      maxResults: 1,
-    });
-    const task = parseSearch(projectId, link.site, payload)?.tasks[0];
-    if (!task) throw notFound(`No Jira issue ${key} on ${link.site}`, "jira_issue_not_found");
-    return task;
   }
 
   /**

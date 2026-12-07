@@ -1,4 +1,4 @@
-import type { AddBriefSourceRequest, BriefSourceKind, JiraTask } from "@codefactory/contracts";
+import type { AddBriefSourceRequest, BriefSourceKind } from "@codefactory/contracts";
 import { isPrivateAddressError, publicFetch } from "../../public-fetch";
 import { badRequest } from "../errors";
 import { fileToText, htmlToText } from "./text";
@@ -7,7 +7,7 @@ import { fileToText, htmlToText } from "./text";
  * Reading a brief's source (§12.9) from what the person added. Links are read by the server over
  * the public internet only (`publicFetch` refuses this computer, the LAN and internal names), so
  * an intranet page is never reached from here: the person pastes its text with the link instead.
- * A Jira issue is read through the project's Jira connection.
+ * A Teams meeting is read through Microsoft Graph with the person's own sign-in.
  */
 
 /** What a source reads as, before it is tidied and stored. */
@@ -15,7 +15,7 @@ export interface ReadSource {
   kind: BriefSourceKind;
   title: string;
   url: string | null;
-  origin: "pasted" | "fetched" | "jira";
+  origin: "pasted" | "fetched" | "teams";
   text: string;
 }
 
@@ -26,13 +26,15 @@ const TIMEOUT_MS = 20_000;
 export interface SourceReaders {
   /** Downloads a public page; `publicFetch` unless a test scripts it. */
   fetch?: typeof fetch;
-  /** Reads a Jira issue of the project's linked Jira project. */
-  jiraIssue: (key: string) => Promise<JiraTask>;
+  /** Reads a Teams meeting's chat and transcript (`docs/teams-meeting-source.md`). */
+  teams?: (joinUrl: string) => Promise<{ title: string; text: string }>;
+  /** Reads a Teams chat's latest messages. */
+  teamsChat?: (chatId: string) => Promise<{ title: string; text: string }>;
 }
 
 export async function readSource(
   req: AddBriefSourceRequest,
-  readers: SourceReaders,
+  readers: SourceReaders = {},
 ): Promise<ReadSource> {
   if (req.from === "text") {
     return {
@@ -55,22 +57,26 @@ export async function readSource(
     }
     return { kind: req.kind, title: req.title, url: null, origin: "pasted", text };
   }
-  if (req.from === "jira") {
-    const task = await readers.jiraIssue(req.key);
-    const lines = [
-      `${task.key}: ${task.summary}`,
-      `Type: ${task.type ?? "unknown"}. Status: ${task.status}. Priority: ${task.priority ?? "none"}.`,
-      ...(task.reporter ? [`Reporter: ${task.reporter}.`] : []),
-      ...(task.labels.length ? [`Labels: ${task.labels.join(", ")}.`] : []),
-      "",
-      task.description ?? "(No description.)",
-    ];
+  if (req.from === "teams") {
+    if (!readers.teams) throw badRequest("Teams isn't set up", "teams_unconfigured");
+    const meeting = await readers.teams(req.joinUrl);
     return {
-      kind: "jira",
-      title: `${task.key} ${task.summary}`.slice(0, 300),
-      url: task.url,
-      origin: "jira",
-      text: lines.join("\n"),
+      kind: meeting.text.includes("## Transcript") ? "transcript" : "chat",
+      title: (req.title || meeting.title).slice(0, 300),
+      url: req.joinUrl,
+      origin: "teams",
+      text: meeting.text,
+    };
+  }
+  if (req.from === "teams_chat") {
+    if (!readers.teamsChat) throw badRequest("Teams isn't set up", "teams_unconfigured");
+    const chat = await readers.teamsChat(req.chatId);
+    return {
+      kind: "chat",
+      title: (req.title || chat.title).slice(0, 300),
+      url: null,
+      origin: "teams",
+      text: chat.text,
     };
   }
   const page = await fetchPage(req.url, readers.fetch ?? publicFetch);

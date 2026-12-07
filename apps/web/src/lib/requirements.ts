@@ -47,6 +47,13 @@ export function useBrief(projectId: string, briefId: string) {
  * A change to a brief whose answer is the brief's new view: the page shows it at once. Errors
  * are shown as a toast with the server's message.
  */
+/**
+ * What a brief's work becomes: Jira tickets when the project is linked to Jira, else GitHub issues.
+ */
+export function ticketsLabel(view: BriefView): string {
+  return view.targets.jira ? "Jira tickets" : "Issues";
+}
+
 export function useBriefChange<A>(
   projectId: string,
   briefId: string,

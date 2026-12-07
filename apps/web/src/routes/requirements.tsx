@@ -14,8 +14,8 @@ import { useBriefs } from "@/lib/requirements";
 
 /**
  * A project's requirements briefs (§12.9): the list, or one brief's page. A brief gathers what a
- * meeting, its chat, documents, links and Jira issues said, and turns it into requirements, then
- * into issues.
+ * meeting, its chat, documents and links said, and turns it into requirements, then into Jira
+ * tickets (or GitHub issues).
  */
 export function RequirementsPage({ projectId, briefId }: { projectId: string; briefId?: string }) {
   return (
@@ -79,9 +79,9 @@ function BriefList({ projectId }: { projectId: string }) {
         <div>
           <h2 className="text-base font-semibold">Requirements</h2>
           <p className="max-w-xl text-[13px] text-muted-foreground">
-            Turn meeting transcripts, chat, documents, links and Jira issues into requirements your
-            team can build and test, checked against this project's code. Then raise them as GitHub
-            or Jira issues and follow their progress.
+            Turn meeting transcripts, chat, documents and links into requirements your team can
+            build and test, checked against this project's code. Then raise them as Jira tickets (or
+            GitHub issues) and follow their progress.
           </p>
         </div>
         <NewBrief projectId={projectId} />

@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
 import { requirementsKeys, useBriefChange } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
+import { TeamsMeetingPicker, type TeamsPick, teamsPickReady } from "./teams-source";
 
 const ICONS: Record<BriefSourceKind, ReactNode> = {
   transcript: <Mic />,
@@ -46,7 +47,7 @@ const KINDS: { value: Exclude<BriefSourceKind, "link" | "jira">; label: string }
   { value: "notes", label: "My notes" },
 ];
 
-type Mode = "text" | "file" | "link" | "jira";
+type Mode = "text" | "file" | "link" | "teams";
 
 const SELECT =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -73,13 +74,11 @@ function AddSourceDialog({
   onOpenChange,
   projectId,
   briefId,
-  jira,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projectId: string;
   briefId: string;
-  jira: string | null;
 }) {
   const client = useClient();
   const [mode, setMode] = useState<Mode>("text");
@@ -87,8 +86,8 @@ function AddSourceDialog({
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
-  const [key, setKey] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [teams, setTeams] = useState<TeamsPick | null>(null);
   const add = useBriefChange(
     projectId,
     briefId,
@@ -99,8 +98,8 @@ function AddSourceDialog({
     setTitle("");
     setText("");
     setUrl("");
-    setKey("");
     setFile(null);
+    setTeams(null);
   };
   const submit = async () => {
     let req: AddBriefSourceRequest;
@@ -120,9 +119,14 @@ function AddSourceDialog({
         name: file.name,
         base64: await toBase64(file),
       };
-    } else if (mode === "link")
+    } else if (mode === "teams" && teamsPickReady(teams)) {
+      const named = title.trim() ? { title: title.trim() } : {};
+      req =
+        teams.from === "teams"
+          ? { from: "teams", joinUrl: teams.joinUrl.trim(), ...named }
+          : { from: "teams_chat", chatId: teams.chatId, ...named };
+    } else
       req = { from: "link", url: url.trim(), ...(title.trim() ? { title: title.trim() } : {}) };
-    else req = { from: "jira", key: key.trim().toUpperCase() };
     await add.mutateAsync(req);
     reset();
     onOpenChange(false);
@@ -131,7 +135,7 @@ function AddSourceDialog({
     (mode === "text" && title.trim() && text.trim()) ||
     (mode === "file" && file) ||
     (mode === "link" && /^https?:\/\//.test(url.trim())) ||
-    (mode === "jira" && key.trim());
+    (mode === "teams" && teamsPickReady(teams));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,8 +143,9 @@ function AddSourceDialog({
         <DialogHeader>
           <DialogTitle>Add a source</DialogTitle>
           <DialogDescription>
-            Anything that says what's needed: a transcript, a chat, an email, a document, a page or
-            a Jira issue. Secret-looking values are masked, and the text stays on this computer.
+            Anything that says what's needed: a Teams meeting or chat, a transcript, a chat, an
+            email, a document or a page. Secret-looking values are masked, and the text stays on
+            this computer.
           </DialogDescription>
         </DialogHeader>
         <div className="flex gap-1 rounded-lg bg-muted p-0.5 text-[13px]" role="tablist">
@@ -149,7 +154,7 @@ function AddSourceDialog({
               ["text", "Paste"],
               ["file", "File"],
               ["link", "Link"],
-              ["jira", "Jira issue"],
+              ["teams", "Teams"],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -157,7 +162,10 @@ function AddSourceDialog({
               type="button"
               role="tab"
               aria-selected={mode === m}
-              onClick={() => setMode(m)}
+              onClick={() => {
+                setMode(m);
+                setUrl("");
+              }}
               className={cn(
                 "flex-1 rounded-md px-2 py-1 text-muted-foreground",
                 mode === m && "bg-background font-medium text-foreground shadow-xs",
@@ -184,19 +192,17 @@ function AddSourceDialog({
               </select>
             </label>
           )}
-          {mode !== "jira" && (
-            <div className="block space-y-1">
-              <span className="text-2xs text-muted-foreground">
-                Title{mode !== "text" && " (optional)"}
-              </span>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Top-up workshop, 3 Dec"
-                aria-label="Title"
-              />
-            </div>
-          )}
+          <div className="block space-y-1">
+            <span className="text-2xs text-muted-foreground">
+              Title{mode !== "text" && " (optional)"}
+            </span>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Top-up workshop, 3 Dec"
+              aria-label="Title"
+            />
+          </div>
           {mode === "text" && (
             <>
               <Textarea
@@ -236,6 +242,15 @@ function AddSourceDialog({
               </p>
             </div>
           )}
+          {mode === "teams" && (
+            <TeamsMeetingPicker
+              pick={teams}
+              onPick={(next, name) => {
+                setTeams(next);
+                if (name) setTitle(name);
+              }}
+            />
+          )}
           {mode === "link" && (
             <>
               <Input
@@ -250,25 +265,6 @@ function AddSourceDialog({
               </p>
             </>
           )}
-          {mode === "jira" &&
-            (jira ? (
-              <>
-                <Input
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
-                  placeholder="HL-42"
-                  aria-label="Jira issue key"
-                />
-                <p className="text-2xs text-muted-foreground">
-                  Read from {jira} with your Atlassian sign-in.
-                </p>
-              </>
-            ) : (
-              <p className="text-2xs text-muted-foreground">
-                Link this project to Jira in its settings to add issues by key, or paste the issue's
-                text.
-              </p>
-            ))}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -383,7 +379,6 @@ export function SourcesPanel({ projectId, view }: { projectId: string; view: Bri
         onOpenChange={setAdding}
         projectId={projectId}
         briefId={b.id}
-        jira={view.targets.jira}
       />
       {preview && (
         <SourcePreview
