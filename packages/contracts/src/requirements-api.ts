@@ -7,6 +7,7 @@ import {
   RequirementStatus,
   type RequirementsBrief,
 } from "./requirements";
+import { TeamsChatId, TeamsJoinUrl } from "./teams";
 
 /** The requests and views of requirements briefs (§12.9). */
 
@@ -25,7 +26,8 @@ export type RenameBriefRequest = z.infer<typeof RenameBriefRequest>;
 
 /**
  * Add a source: text typed or pasted; a file (a Word document, a transcript, a page saved as HTML); a public `https` link the
- * server reads (an internal one is refused: paste its text with the link instead). Jira is where
+ * server reads (an internal one is refused: paste its text with the link instead); or a Teams
+ * meeting or chat, read with the person's Microsoft sign-in. Jira is where
  * the brief's work goes (as issues), not a source.
  */
 export const AddBriefSourceRequest = z.discriminatedUnion("from", [
@@ -45,6 +47,18 @@ export const AddBriefSourceRequest = z.discriminatedUnion("from", [
     name: z.string().trim().min(1).max(300),
     /** The file's bytes, base64. */
     base64: z.string().min(1).max(BRIEF_FILE_MAX_BASE64),
+  }),
+  z.object({
+    /** A Teams meeting's chat and, where allowed, its transcript (`docs/teams-meeting-source.md`). */
+    from: z.literal("teams"),
+    joinUrl: TeamsJoinUrl,
+    title: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    /** A Teams chat (group, one-to-one or meeting), its latest messages. */
+    from: z.literal("teams_chat"),
+    chatId: TeamsChatId,
+    title: z.string().trim().max(300).optional(),
   }),
   z.object({
     from: z.literal("link"),

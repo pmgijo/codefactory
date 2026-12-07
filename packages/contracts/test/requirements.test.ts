@@ -4,6 +4,9 @@ import {
   EventEnvelope,
   RequirementsBrief,
   RequirementsDraftInput,
+  TeamsSettings,
+  teamsConfigured,
+  teamsScopes,
   WorkBreakdownInput,
 } from "../src";
 
@@ -110,8 +113,18 @@ describe("requirements contracts", () => {
     expect(RequirementsBrief.parse(JSON.parse(JSON.stringify(brief)))).toEqual(brief);
   });
 
-  it("takes text, files and links, and nothing from Jira", () => {
+  it("takes text, files, links and Teams meetings, and nothing from Jira", () => {
     expect(AddBriefSourceRequest.safeParse({ from: "jira", key: "HL-42" }).success).toBe(false);
+    const teams = {
+      from: "teams",
+      joinUrl: "https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0",
+    };
+    expect(AddBriefSourceRequest.parse(teams)).toEqual(teams);
+    expect(
+      AddBriefSourceRequest.safeParse({ from: "teams", joinUrl: "https://evil.example/meet" })
+        .success,
+    ).toBe(false);
+    expect(AddBriefSourceRequest.safeParse({ from: "teams", joinUrl: "" }).success).toBe(false);
     expect(
       AddBriefSourceRequest.parse({ from: "link", url: "https://example.com/spec" }).from,
     ).toBe("link");
@@ -119,5 +132,22 @@ describe("requirements contracts", () => {
       AddBriefSourceRequest.safeParse({ from: "text", kind: "jira", title: "x", text: "y" })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("Teams settings", () => {
+  it("is off by default and checks the tenant and app id", () => {
+    const off = TeamsSettings.parse({});
+    expect(off).toEqual({ tenantId: "", clientId: "", transcripts: true });
+    expect(teamsConfigured(off)).toBe(false);
+    const on = TeamsSettings.parse({
+      tenantId: "acme.com",
+      clientId: "11111111-2222-3333-4444-555555555555",
+    });
+    expect(TeamsSettings.parse(JSON.parse(JSON.stringify(on)))).toEqual(on);
+    expect(teamsConfigured(on)).toBe(true);
+    expect(TeamsSettings.safeParse({ clientId: "not-a-guid" }).success).toBe(false);
+    expect(TeamsSettings.safeParse({ tenantId: "acme.com/evil" }).success).toBe(false);
+    expect(teamsScopes({ transcripts: false })).not.toContain("OnlineMeetingTranscript.Read.All");
   });
 });

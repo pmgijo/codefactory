@@ -27,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
 import { requirementsKeys, useBriefChange } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
+import { TeamsMeetingPicker, type TeamsPick, teamsPickReady } from "./teams-source";
 
 const ICONS: Record<BriefSourceKind, ReactNode> = {
   transcript: <Mic />,
@@ -46,7 +47,7 @@ const KINDS: { value: Exclude<BriefSourceKind, "link" | "jira">; label: string }
   { value: "notes", label: "My notes" },
 ];
 
-type Mode = "text" | "file" | "link";
+type Mode = "text" | "file" | "link" | "teams";
 
 const SELECT =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -86,6 +87,7 @@ function AddSourceDialog({
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [teams, setTeams] = useState<TeamsPick | null>(null);
   const add = useBriefChange(
     projectId,
     briefId,
@@ -97,6 +99,7 @@ function AddSourceDialog({
     setText("");
     setUrl("");
     setFile(null);
+    setTeams(null);
   };
   const submit = async () => {
     let req: AddBriefSourceRequest;
@@ -116,6 +119,12 @@ function AddSourceDialog({
         name: file.name,
         base64: await toBase64(file),
       };
+    } else if (mode === "teams" && teamsPickReady(teams)) {
+      const named = title.trim() ? { title: title.trim() } : {};
+      req =
+        teams.from === "teams"
+          ? { from: "teams", joinUrl: teams.joinUrl.trim(), ...named }
+          : { from: "teams_chat", chatId: teams.chatId, ...named };
     } else
       req = { from: "link", url: url.trim(), ...(title.trim() ? { title: title.trim() } : {}) };
     await add.mutateAsync(req);
@@ -125,7 +134,8 @@ function AddSourceDialog({
   const ready =
     (mode === "text" && title.trim() && text.trim()) ||
     (mode === "file" && file) ||
-    (mode === "link" && /^https?:\/\//.test(url.trim()));
+    (mode === "link" && /^https?:\/\//.test(url.trim())) ||
+    (mode === "teams" && teamsPickReady(teams));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -133,8 +143,9 @@ function AddSourceDialog({
         <DialogHeader>
           <DialogTitle>Add a source</DialogTitle>
           <DialogDescription>
-            Anything that says what's needed: a transcript, a chat, an email, a document or a page.
-            Secret-looking values are masked, and the text stays on this computer.
+            Anything that says what's needed: a Teams meeting or chat, a transcript, a chat, an
+            email, a document or a page. Secret-looking values are masked, and the text stays on
+            this computer.
           </DialogDescription>
         </DialogHeader>
         <div className="flex gap-1 rounded-lg bg-muted p-0.5 text-[13px]" role="tablist">
@@ -143,6 +154,7 @@ function AddSourceDialog({
               ["text", "Paste"],
               ["file", "File"],
               ["link", "Link"],
+              ["teams", "Teams"],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -150,7 +162,10 @@ function AddSourceDialog({
               type="button"
               role="tab"
               aria-selected={mode === m}
-              onClick={() => setMode(m)}
+              onClick={() => {
+                setMode(m);
+                setUrl("");
+              }}
               className={cn(
                 "flex-1 rounded-md px-2 py-1 text-muted-foreground",
                 mode === m && "bg-background font-medium text-foreground shadow-xs",
@@ -226,6 +241,15 @@ function AddSourceDialog({
                 Word (.docx), Teams captions (.vtt, .srt), text, Markdown, HTML or email (.eml).
               </p>
             </div>
+          )}
+          {mode === "teams" && (
+            <TeamsMeetingPicker
+              pick={teams}
+              onPick={(next, name) => {
+                setTeams(next);
+                if (name) setTitle(name);
+              }}
+            />
           )}
           {mode === "link" && (
             <>

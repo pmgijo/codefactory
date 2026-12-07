@@ -1,4 +1,5 @@
 import type {
+  AddBriefSourceRequest,
   BriefSource,
   BriefView,
   RequirementsBrief,
@@ -162,7 +163,59 @@ function sampleDraft(sources: BriefSource[], round: number): RequirementsDraft {
   };
 }
 
-export function mockRequirementsApi(world: MockWorld): RequirementsApi {
+/** What a source reads as in the mock: made-up text for links, files and Teams. */
+function mockRead(
+  req: AddBriefSourceRequest,
+): Pick<BriefSource, "kind" | "title" | "url" | "origin"> & { text: string } {
+  switch (req.from) {
+    case "text":
+      return {
+        kind: req.kind,
+        title: req.title,
+        url: req.url ?? null,
+        origin: "pasted",
+        text: req.text,
+      };
+    case "file":
+      return {
+        kind: req.kind,
+        title: req.title,
+        url: null,
+        origin: "pasted",
+        text: `Text of ${req.name}`,
+      };
+    case "link":
+      return {
+        kind: "link",
+        title: req.title ?? req.url,
+        url: req.url,
+        origin: "fetched",
+        text: `Text of ${req.url}`,
+      };
+    case "teams":
+      return {
+        kind: "transcript",
+        title: req.title ?? "Teams meeting",
+        url: req.joinUrl,
+        origin: "teams",
+        text: "## Transcript\n\n[00:01] Ana Lee: Checkout must take Apple Pay.\n\n## Meeting chat\n\n[2026-12-06 10:04] Ben Ortiz: and it should be fast",
+      };
+    case "teams_chat":
+      return {
+        kind: "chat",
+        title: req.title ?? "Teams chat",
+        url: null,
+        origin: "teams",
+        text: "## Chat\n\n[2026-12-06 09:12] Ana Lee: Apple Pay first, then Google Pay.",
+      };
+  }
+}
+
+export function mockRequirementsApi(
+  world: MockWorld,
+  /** Starts a mock agent session: the analyst, so its chat shows beside the brief. */
+  startSession?: (projectId: string, prompt: string, workKey: string) => string,
+): RequirementsApi {
   const briefs = new Map<string, RequirementsBrief>();
   const texts = new Map<string, string>();
   const get = (projectId: string, id: string) => {
@@ -247,18 +300,14 @@ export function mockRequirementsApi(world: MockWorld): RequirementsApi {
     archive: async (p, id) => void put({ ...get(p, id), archivedAt: now() }),
     addSource: async (p, id, req) => {
       const b = get(p, id);
-      const text =
-        req.from === "text"
-          ? req.text
-          : req.from === "link"
-            ? `Text of ${req.url}`
-            : `Text of ${req.name}`;
+      const read = mockRead(req);
+      const text = read.text;
       const source: BriefSource = {
         id: `s${b.sources.length + 1}`,
-        kind: req.from === "link" ? "link" : req.kind,
-        title: req.from === "link" ? (req.title ?? req.url) : req.title,
-        url: req.from === "link" ? req.url : null,
-        origin: req.from === "link" ? "fetched" : "pasted",
+        kind: read.kind,
+        title: read.title,
+        url: read.url,
+        origin: read.origin,
         chars: text.length,
         hash: String(text.length),
         masked: 0,
@@ -279,7 +328,14 @@ export function mockRequirementsApi(world: MockWorld): RequirementsApi {
         throw new ApiRequestError(400, "brief_no_sources", "Add at least one source first");
       return put({
         ...b,
-        sessionId: b.sessionId ?? "mock-analyst",
+        sessionId:
+          b.sessionId ??
+          startSession?.(
+            p,
+            `Draft the requirements for "${b.title}" from its ${b.sources.length} sources.`,
+            `requirements:${b.id}`,
+          ) ??
+          "mock-analyst",
         draft: sampleDraft(b.sources, (b.draft?.round ?? 0) + 1),
         approval: null,
       });

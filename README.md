@@ -204,6 +204,7 @@ Start with the Automated Workflow on a test repository with auto-merge off. Set 
 | [Agent configuration](docs/agent-config.md) | Memory, skills, subagents, MCP servers and hooks |
 | [Jira](docs/jira-issue-source.md) | Jira tasks as a project's issue source |
 | [SonarQube](docs/sonar.md) | Sonar details for failed checks |
+| [Teams meetings](docs/teams-meeting-source.md) | Teams meeting chats and transcripts as requirements sources |
 | [Snyk and Wiz](docs/security-issues.md) | Listing and fixing the security issues they report |
 | [Model gateway](docs/model-gateway.md) | Sending Claude Code and Copilot through a company Portkey gateway |
 | [Internal npm distribution](docs/internal-npm.md) | Installing and updating from your company's registry |

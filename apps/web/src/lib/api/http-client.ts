@@ -68,6 +68,7 @@ import { httpRequirementsApi } from "./requirements-api";
 import { httpSecurityApi } from "./security-api";
 import { httpSonarApi } from "./sonar-api";
 import { httpStorageApi } from "./storage-api";
+import { httpTeamsApi } from "./teams-api";
 import { openTerminalSocket } from "./terminal-channel";
 import type { MentionCandidate } from "./types";
 import { httpUpdatesApi } from "./updates-api";
@@ -213,6 +214,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     groundTruth: httpGroundTruthApi(http),
     requirements: httpRequirementsApi(http),
     jira: httpJiraApi(http),
+    teams: httpTeamsApi(http),
     sonar: httpSonarApi(http),
     security: httpSecurityApi(http),
     storage: httpStorageApi(http),
