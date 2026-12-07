@@ -25,6 +25,7 @@ import { type Script, scriptedTurn, uid } from "./live";
 import { mockOrchestration } from "./orchestration";
 import { mockProjectApi } from "./projects";
 import { MockQueue } from "./queue";
+import { mockRequirementsApi } from "./requirements";
 import { respond } from "./responses";
 import { mockSearch } from "./search";
 import { mockSecurityApi } from "./security";
@@ -485,6 +486,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     factory: mockFactoryApi(world),
     context,
     groundTruth: mockGroundTruthApi(context),
+    requirements: mockRequirementsApi(world),
     jira: mockJiraApi(world),
     sonar: mockSonarApi(world),
     security: mockSecurityApi(world),

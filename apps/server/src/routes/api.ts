@@ -27,6 +27,7 @@ import { jiraRoutes, projectJiraRoutes } from "./jira";
 import { conflictRoutes, orchestrationRoutes } from "./orchestration";
 import { projectRoutes } from "./projects";
 import { remoteImageRoutes } from "./remote-image";
+import { projectRequirementsRoutes } from "./requirements";
 import { searchRoutes } from "./search";
 import { projectSecurityRoutes, securityRoutes } from "./security";
 import { sessionFileRoutes } from "./session-files";
@@ -81,6 +82,7 @@ export function createApi(ctx: ApiContext) {
       .route("/projects", projectGithubRoutes(s))
       .route("/projects", projectFactoryRoutes(s))
       .route("/projects", projectContextRoutes(s))
+      .route("/projects", projectRequirementsRoutes(s))
       .route("/projects", projectGroundTruthRoutes(s))
       .route("/factory", factoryRoutes(s))
       .route("/prs", prRoutes(s))
