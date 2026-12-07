@@ -64,6 +64,7 @@ import { httpGithubApi, httpOrchestrationApi, httpSessionConflictApi } from "./h
 import { httpJiraApi } from "./jira-api";
 import { httpQueueApi } from "./queue-api";
 import { RealtimeSocket } from "./realtime-socket";
+import { httpRequirementsApi } from "./requirements-api";
 import { httpSecurityApi } from "./security-api";
 import { httpSonarApi } from "./sonar-api";
 import { httpStorageApi } from "./storage-api";
@@ -210,6 +211,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     factory: httpFactoryApi(http),
     context: httpContextApi(http),
     groundTruth: httpGroundTruthApi(http),
+    requirements: httpRequirementsApi(http),
     jira: httpJiraApi(http),
     sonar: httpSonarApi(http),
     security: httpSecurityApi(http),

@@ -27,6 +27,7 @@ import { groundTruthTools } from "./ground-truth";
 import { orchestratorTools } from "./orchestrator";
 import { pmTools } from "./pm";
 import { reportProgress } from "./report-progress";
+import { requirementsTools } from "./requirements";
 import { shareToChat } from "./share-to-chat";
 import { submitSpecTool } from "./submit-spec";
 import { suggestFollowups } from "./suggest-followups";
@@ -64,4 +65,5 @@ export const allTools: AnyServerTool[] = [
   ...contextTools,
   ...contextImportTools,
   ...groundTruthTools,
+  ...requirementsTools,
 ];

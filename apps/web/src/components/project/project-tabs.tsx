@@ -7,6 +7,7 @@ export type ProjectSection =
   /** The Assistant's own page: no tab is open, and the chat is the page. */
   | "assistant"
   | "work"
+  | "requirements"
   | "factory"
   | "sessions"
   | "github"
@@ -29,7 +30,8 @@ function Count({ children }: { children: ReactNode }) {
 
 /**
  * The project's tab bar (§13). Overview, Sessions, GitHub and Settings are one page of the
- * project with a `tab` in its address; Automations, Context and Vision are pages of their own.
+ * project with a `tab` in its address; Requirements, Automations, Context and Vision are pages of
+ * their own.
  * Counts are the things worth a look: running sessions, automations that are on, documents
  * waiting for review. `actions` sit at the right end, for the open page's own buttons.
  */
@@ -70,6 +72,9 @@ export function ProjectTabs({
       >
         <Link to="/projects/$projectId" params={params} search={{}} {...mark("work")}>
           Work
+        </Link>
+        <Link to="/projects/$projectId/requirements" params={params} {...mark("requirements")}>
+          Requirements
         </Link>
         {factory && (
           <Link
