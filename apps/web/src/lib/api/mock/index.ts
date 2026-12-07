@@ -32,6 +32,7 @@ import { mockSecurityApi } from "./security";
 import { mockSessionClarify } from "./session-clarify";
 import { mockSonarApi } from "./sonar";
 import { mockStorageApi } from "./storage";
+import { mockTeamsApi } from "./teams";
 import { workbenchApi } from "./workbench-api";
 import { MockWorld } from "./world";
 
@@ -486,8 +487,9 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     factory: mockFactoryApi(world),
     context,
     groundTruth: mockGroundTruthApi(context),
-    requirements: mockRequirementsApi(world),
+    requirements: mockRequirementsApi(world, createSession),
     jira: mockJiraApi(world),
+    teams: mockTeamsApi(world),
     sonar: mockSonarApi(world),
     security: mockSecurityApi(world),
     storage: mockStorageApi(),

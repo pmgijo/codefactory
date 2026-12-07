@@ -35,6 +35,7 @@ import { sessionRoutes } from "./sessions";
 import { projectSonarRoutes, sonarRoutes } from "./sonar";
 import { storageRoutes } from "./storage";
 import { artifactRoutes, fileRoutes, providerRoutes, secretRoutes, setupRoutes } from "./system";
+import { teamsRoutes } from "./teams";
 import { updateRoutes } from "./updates";
 import { usageRoutes } from "./usage";
 import { errorResponse, queryOf } from "./validate";
@@ -88,6 +89,7 @@ export function createApi(ctx: ApiContext) {
       .route("/prs", prRoutes(s))
       .route("/github", githubRoutes(s))
       .route("/jira", jiraRoutes(s))
+      .route("/teams", teamsRoutes(s))
       .route("/projects", projectJiraRoutes(s))
       .route("/sonar", sonarRoutes(s))
       .route("/projects", projectSonarRoutes(s))

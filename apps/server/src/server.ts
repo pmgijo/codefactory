@@ -130,6 +130,8 @@ export interface StartServerOptions {
   github?: ServicesOptions["github"] & { sync?: boolean };
   /** Jira's connection, sign-in and timing seams (tests). */
   jira?: Omit<NonNullable<ServicesOptions["jira"]>, "serverUrl">;
+  /** Teams' transport (tests). */
+  teams?: Omit<NonNullable<ServicesOptions["teams"]>, "serverUrl">;
   /** Automations (§10): clock, scheduler timings and file rescans for tests. */
   automations?: ServicesOptions["automations"];
   /** Factory loop (§10.1): tick interval, background ticking, a scripted GitHub for tests. */
@@ -257,6 +259,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     orchestration: opts.orchestration,
     github: opts.github,
     jira: { ...opts.jira, serverUrl: () => `http://127.0.0.1:${port}` },
+    // Microsoft matches a loopback address by its path and ignores the port, but its portal
+    // takes `localhost` more readily than `127.0.0.1`.
+    teams: { ...opts.teams, serverUrl: () => `http://localhost:${port}` },
     automations: opts.automations,
     factory: opts.factory,
     selfUpdate: opts.selfUpdate,
@@ -313,7 +318,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       // `/mcp` authenticates agents with per-session tokens instead of the install token.
       // Atlassian sends the browser back here after the Jira sign-in: the cookie is SameSite=Strict, so
       // that cross-site return carries none; the sign-in's own one-time `state` guards it instead.
-      publicPaths: new Set(["/api/health", "/mcp", "/api/jira/callback"]),
+      publicPaths: new Set(["/api/health", "/mcp", "/api/jira/callback", "/api/teams/callback"]),
     }),
   );
   const api = createApi({

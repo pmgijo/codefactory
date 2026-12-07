@@ -87,6 +87,7 @@ import type { RequirementsApi } from "./requirements-api";
 import type { SecurityApi } from "./security-api";
 import type { SonarApi } from "./sonar-api";
 import type { StorageApi } from "./storage-api";
+import type { TeamsApi } from "./teams-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
 
@@ -283,6 +284,8 @@ export interface CodeFactoryClient {
   readonly requirements: RequirementsApi;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
   readonly jira: JiraApi;
+  /** Teams: the Microsoft sign-in and recent meetings, for briefs (`docs/teams-meeting-source.md`). */
+  readonly teams: TeamsApi;
   /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
   readonly sonar: SonarApi;
   /** Snyk and Wiz: the connections, a project's open security issues and fixing them (`docs/security-issues.md`). */

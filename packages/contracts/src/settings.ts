@@ -4,6 +4,7 @@ import { GatewaySettings } from "./gateway";
 import { SnykSettings, WizSettings } from "./security";
 import { SonarSettings } from "./sonar";
 import { StorageSettings } from "./storage";
+import { TeamsSettings } from "./teams";
 import { TokenSaverSettings } from "./token-saver";
 import { UpdateMode } from "./updates";
 import { DictationEngine } from "./voice-api";
@@ -298,6 +299,8 @@ export const Settings = z.object({
   sonar: SonarSettings.prefault({}),
   /** The Snyk organization security issues are read from (`docs/security-issues.md`); off until set. */
   snyk: SnykSettings.prefault({}),
+  /** Microsoft Teams, read as a requirements source (`docs/teams-meeting-source.md`); off until set. */
+  teams: TeamsSettings.prefault({}),
   /** The Wiz tenant security issues are read from (`docs/security-issues.md`); off until set. */
   wiz: WizSettings.prefault({}),
   /** The database cleanup (`docs/storage.md`); the daily one is off by default. */
