@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   type GatewayConfig,
+  isBriefSession,
   isHelperSession,
   type McpServerConfig,
   type Project,
@@ -447,6 +448,9 @@ export class SessionLauncher {
     // note either, since most stages aren't listed the library's tools.
     if (isImportSession(session)) {
       return codefactorySystemPrompt(session, project, { importStage: true });
+    }
+    if (isBriefSession(session)) {
+      return codefactorySystemPrompt(session, project, { analyst: true });
     }
     const base = this.withContextNote(codefactorySystemPrompt(session, project), session, project);
     const settings = this.deps.tokenSaver?.();

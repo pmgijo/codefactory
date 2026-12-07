@@ -26,6 +26,7 @@ import { GROUND_TRUTH_EVENT_PAYLOADS } from "./ground-truth";
 import { JIRA_EVENT_PAYLOADS } from "./jira";
 import { ConflictRecord, Notice } from "./orchestration";
 import { PR_GATE_EVENT_PAYLOADS } from "./pr-gates";
+import { REQUIREMENTS_EVENT_PAYLOADS } from "./requirements";
 import { PtyId } from "./runner/commands";
 import { RunnerDeletedPayload, RunnerRecordRef, RunnerRegisteredPayload } from "./runners";
 import { Settings } from "./settings";
@@ -189,6 +190,11 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   globalEvent("pr_gates.updated", PR_GATE_EVENT_PAYLOADS["pr_gates.updated"]),
   // A project's ground truth (§12.8): its scan, proposed gates and survey, whole after every change.
   globalEvent("ground_truth.updated", GROUND_TRUTH_EVENT_PAYLOADS["ground_truth.updated"]),
+  // A requirements brief (§12.9): the whole record after every change.
+  globalEvent(
+    "requirements.brief.updated",
+    REQUIREMENTS_EVENT_PAYLOADS["requirements.brief.updated"],
+  ),
   // A read of a project's Jira tasks that changed something: the new or changed tasks and the
   // keys that left the list.
   globalEvent("jira.tasks.synced", JIRA_EVENT_PAYLOADS["jira.tasks.synced"]),
