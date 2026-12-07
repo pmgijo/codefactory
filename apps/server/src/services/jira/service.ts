@@ -14,7 +14,7 @@ import {
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { Db } from "../../db/client";
 import type { EventStore } from "../../events/store";
-import { badRequest } from "../errors";
+import { badRequest, notFound } from "../errors";
 import type { SecretStore } from "../secrets";
 import { AtlassianMcp, type JiraMcp, JiraSignInNeeded } from "./mcp";
 import { JiraOAuth } from "./oauth";
@@ -23,8 +23,9 @@ import { JiraStore } from "./store";
 
 /**
  * Jira for CodeFactory (`docs/jira-issue-source.md`): the sign-in to Atlassian's MCP server, and
- * each linked project's open tasks read into a list, every few minutes and on request. Read-only:
- * nothing is written to Jira.
+ * each linked project's open tasks read into a list, every few minutes and on request. The one
+ * write is `createIssue`, which a person starts from a requirements brief (§12.9) after seeing
+ * what will be sent.
  */
 
 const PAGE = 50;
@@ -209,6 +210,53 @@ export class JiraService {
     return this.tasksResponse(projectId);
   }
 
+  /** The linked site's access for a project, or a clear refusal. */
+  private async siteOf(projectId: string): Promise<{ link: JiraLink; cloudId: string }> {
+    const link = this.deps.projects.get(projectId).jira;
+    if (!link) throw badRequest("This project isn't linked to Jira", "jira_not_linked");
+    if (!(await this.oauth.signedIn())) throw new JiraSignInNeeded("Sign in to Atlassian first");
+    const sites = this.sites ?? (await this.loadSites());
+    const site = siteFor(sites, link.site);
+    if (!site) throw new Error(`The signed-in Atlassian account can't reach ${link.site}`);
+    return { link, cloudId: site.cloudId };
+  }
+
+  /** One issue of the project's site by key, done or not (a requirements brief's source). */
+  async readIssue(projectId: string, key: string): Promise<JiraTask> {
+    const { link, cloudId } = await this.siteOf(projectId);
+    const payload = await this.mcp.call("searchJiraIssuesUsingJql", {
+      cloudId,
+      jql: `key = "${key.replace(/[^A-Z0-9_-]/g, "")}"`,
+      fields: [...SEARCH_FIELDS],
+      maxResults: 1,
+    });
+    const task = parseSearch(projectId, link.site, payload)?.tasks[0];
+    if (!task) throw notFound(`No Jira issue ${key} on ${link.site}`, "jira_issue_not_found");
+    return task;
+  }
+
+  /**
+   * Create an issue in the project's linked Jira project. A person starts it from a requirements
+   * brief after seeing the preview; `parentKey` puts a story under its epic.
+   */
+  async createIssue(
+    projectId: string,
+    issue: { type: string; summary: string; description: string; parentKey?: string | null },
+  ): Promise<{ key: string; url: string }> {
+    const { link, cloudId } = await this.siteOf(projectId);
+    const payload = await this.mcp.call("createJiraIssue", {
+      cloudId,
+      projectKey: link.projectKey,
+      issueTypeName: issue.type,
+      summary: issue.summary,
+      description: issue.description,
+      ...(issue.parentKey ? { parent: issue.parentKey } : {}),
+    });
+    const key = createdKey(payload);
+    if (!key) throw new Error("Jira didn't say which issue it created");
+    return { key, url: `https://${link.site}/browse/${key}` };
+  }
+
   private async syncAll(): Promise<void> {
     if (this.oauth.waiting || !(await this.oauth.signedIn()) || this.error) return;
     for (const project of this.deps.projects.list()) {
@@ -254,4 +302,20 @@ export class JiraService {
       this.deps.log?.(`jira: reading ${link.projectKey} failed: ${message(error)}`);
     }
   }
+}
+
+/** The key of the issue a create returned (`{ key }`, possibly nested or as text). */
+export function createdKey(payload: unknown): string | null {
+  if (typeof payload === "string") return /\b([A-Z][A-Z0-9_]+-\d+)\b/.exec(payload)?.[1] ?? null;
+  if (payload && typeof payload === "object") {
+    const o = payload as Record<string, unknown>;
+    if (typeof o.key === "string") return o.key;
+    for (const v of Object.values(o)) {
+      if (v && typeof v === "object") {
+        const inner = createdKey(v);
+        if (inner) return inner;
+      }
+    }
+  }
+  return null;
 }

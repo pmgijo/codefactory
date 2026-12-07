@@ -61,6 +61,10 @@ const ContextImportNewPage = lazyRouteComponent(
   "ContextImportNewPage",
 );
 const HomePage = lazyRouteComponent(() => import("@/routes/home"), "HomePage");
+const RequirementsPage = lazyRouteComponent(
+  () => import("@/routes/requirements"),
+  "RequirementsPage",
+);
 const InboxPage = lazyRouteComponent(() => import("@/routes/inbox"), "InboxPage");
 const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), "NewSessionPage");
 const PmPage = lazyRouteComponent(() => import("@/routes/pm"), "PmPage");
@@ -333,6 +337,26 @@ const contextRoute = createRoute({
   }),
 });
 
+/** A project's requirements briefs (§12.9). */
+const requirementsRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/requirements",
+  component: withPage(RequirementsPage, function Requirements() {
+    const { projectId } = requirementsRoute.useParams();
+    return <RequirementsPage key={projectId} projectId={projectId} />;
+  }),
+});
+
+/** One requirements brief: sources, the draft, work items and progress (§12.9). */
+const briefRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/requirements/$briefId",
+  component: withPage(RequirementsPage, function Brief() {
+    const { projectId, briefId } = briefRoute.useParams();
+    return <RequirementsPage key={briefId} projectId={projectId} briefId={briefId} />;
+  }),
+});
+
 /** A project's ground truth: the scan's facts, proposed gates and the survey's drafts (§12.8). */
 const groundTruthRoute = createRoute({
   getParentRoute: () => shell,
@@ -439,6 +463,8 @@ const routeTree = rootRoute.addChildren([
     groundTruthRoute,
     contextImportNewRoute,
     contextImportRoute,
+    requirementsRoute,
+    briefRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

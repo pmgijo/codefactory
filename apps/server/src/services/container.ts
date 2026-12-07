@@ -9,6 +9,7 @@ import { ToolRegistry } from "../mcp/registry";
 import { McpTokenStore } from "../mcp/tokens";
 import { allTools } from "../mcp/tools";
 import { importToolLimit } from "../mcp/tools/context-import";
+import { briefToolLimit } from "../mcp/tools/requirements";
 import type { HomePaths } from "../paths";
 import type { SettingsStore } from "../settings-store";
 import { AgentConfigService } from "./agent-config/agent-config-service";
@@ -56,6 +57,11 @@ import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
 import { ProviderHistoryService } from "./providers/history";
+import { BriefAnalystTools } from "./requirements/analyst-tools";
+import { BriefService } from "./requirements/brief-service";
+import { BriefWork } from "./requirements/brief-work";
+import { BriefFiles } from "./requirements/files";
+import { BriefStore } from "./requirements/store";
 import {
   isRemoteRunner,
   type RunnerPort,
@@ -235,6 +241,12 @@ export interface AppServices {
   contextDrafts: ContextDrafts;
   /** Site imports: the staged pipeline that writes and checks those drafts (§12.7). */
   contextImports: ContextImportService;
+  /** Requirements briefs (§12.9): sources, the analyst, decisions and approval. */
+  briefs: BriefService;
+  /** A brief's analyst session: what it reads and submits. */
+  briefAnalyst: BriefAnalystTools;
+  /** A brief's work breakdown, its issues on GitHub or in Jira, and progress. */
+  briefWork: BriefWork;
   groundTruth: GroundTruthService;
   groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
@@ -664,6 +676,45 @@ export function createServices(opts: ServicesOptions): AppServices {
     providerReady: (providerId) => factory.providerRunnableNow(providerId),
     log: opts.log,
   });
+  const briefStore = new BriefStore(opts.db, opts.store);
+  const briefFiles = new BriefFiles(opts.paths.requirements);
+  const briefNow = opts.factory?.now ?? (() => new Date());
+  const briefs = new BriefService({
+    store: briefStore,
+    files: briefFiles,
+    projects,
+    repo: sessionRepo,
+    sessions,
+    readers: (projectId) => ({ jiraIssue: (key) => jira.readIssue(projectId, key) }),
+    providers: () => opts.runner.providers(),
+    configuredProvider: (projectId) =>
+      sessions.configuredProvider("agent", projectDefaultProvider(projects.get(projectId))),
+    providerReady: (providerId) => factory.providerRunnableNow(providerId),
+    now: briefNow,
+    log: opts.log,
+  });
+  const briefAnalyst = new BriefAnalystTools({
+    store: briefStore,
+    files: briefFiles,
+    briefs,
+    repo: sessionRepo,
+    now: briefNow,
+  });
+  const briefWork = new BriefWork({
+    briefs,
+    projects,
+    github: {
+      createIssue: (projectId, req) => github.createIssue(projectId, req),
+      issues: (projectId) => github.data.issues(projectId, "all", 1_000),
+      prs: (projectId) => github.data.prs(projectId, "all", 500),
+    },
+    jira: {
+      createIssue: (projectId, issue) => jira.createIssue(projectId, issue),
+      tasks: (projectId) => jira.tasks(projectId),
+    },
+    now: briefNow,
+    log: opts.log,
+  });
   const services: AppServices = {
     db: opts.db,
     store: opts.store,
@@ -698,6 +749,9 @@ export function createServices(opts: ServicesOptions): AppServices {
       log: opts.log,
     }),
     artifacts,
+    briefs,
+    briefAnalyst,
+    briefWork,
     browser,
     updates: createUpdates(opts),
     images: new ImageService({
@@ -842,7 +896,12 @@ export function createServices(opts: ServicesOptions): AppServices {
     workspaceFs: (session) =>
       workspaceFsFor({ runner: opts.runner, runners, home: opts.paths.home }, session),
   };
-  services.tools = new ToolRegistry(allTools, services, opts.log, importToolLimit);
+  services.tools = new ToolRegistry(
+    allTools,
+    services,
+    opts.log,
+    (s, caller) => importToolLimit(s, caller) ?? briefToolLimit(s, caller),
+  );
   // A person's merge asks the session gates first (the factory's own merge opts out).
   github.setMergeGate((prId, req) => services.prGates.checkMerge(prId, req));
   return services;

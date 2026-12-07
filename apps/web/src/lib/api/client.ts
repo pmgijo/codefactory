@@ -83,6 +83,7 @@ import type {
 import type { GroundTruthApi } from "./ground-truth-api";
 import type { JiraApi } from "./jira-api";
 import type { QueueApi } from "./queue-api";
+import type { RequirementsApi } from "./requirements-api";
 import type { SecurityApi } from "./security-api";
 import type { SonarApi } from "./sonar-api";
 import type { StorageApi } from "./storage-api";
@@ -278,6 +279,8 @@ export interface CodeFactoryClient {
   readonly context: ContextApi;
   /** What CodeFactory read about the codebase, its proposed gates and the survey (§12.8). */
   readonly groundTruth: GroundTruthApi;
+  /** Requirements briefs: sources, the analyst's draft, approval, issues and progress (§12.9). */
+  readonly requirements: RequirementsApi;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
   readonly jira: JiraApi;
   /** Sonar: the connection, pull requests' quality gate details and key detection (`docs/sonar.md`). */
