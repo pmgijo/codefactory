@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
-import { useBrief, useBriefChange } from "@/lib/requirements";
+import { ticketsLabel, useBrief, useBriefChange } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
 import { BrainstormPanel } from "./brainstorm-panel";
 import { DraftView } from "./draft-view";
@@ -23,7 +23,7 @@ function stages(view: BriefView) {
     { key: "sources", label: "Sources", done: b.sources.length > 0 },
     { key: "draft", label: "Draft", done: b.draft !== null },
     { key: "review", label: "Review", done: b.approval !== null },
-    { key: "scoped", label: "Issues", done: raised },
+    { key: "scoped", label: ticketsLabel(view), done: raised },
     { key: "progress", label: "Progress", done: view.progress.some((p) => p.state === "done") },
   ];
 }
@@ -60,12 +60,23 @@ export function BriefPage({ projectId, briefId }: { projectId: string; briefId: 
   const draft = useBriefChange(projectId, briefId, (note: string | undefined) =>
     client.requirements.draft(projectId, briefId, note ? { note } : {}),
   );
+  const breakdown = useBriefChange(
+    projectId,
+    briefId,
+    () => client.requirements.breakdown(projectId, briefId),
+    { success: "Asked the analyst to propose the tickets" },
+  );
   if (isLoading) return <Skeleton className="m-6 h-64" />;
   if (error || !view) {
     return <p className="p-6 text-sm text-destructive">{String(error ?? "No such brief")}</p>;
   }
   const b = view.brief;
   const open: Tab = tab ?? (b.approval && b.workItems.length ? "work" : "draft");
+  /** After approval: to the tickets, asking the analyst to propose them when there are none. */
+  const toTickets = () => {
+    if (!b.workItems.length && !view.working) breakdown.mutate(undefined);
+    setTab("work");
+  };
   const canDraft = b.sources.length > 0 && !view.working;
 
   return (
@@ -99,7 +110,7 @@ export function BriefPage({ projectId, briefId }: { projectId: string; briefId: 
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)_minmax(260px,320px)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)_minmax(320px,400px)]">
         <SourcesPanel projectId={projectId} view={view} />
         <main className="min-h-0 overflow-y-auto border-border lg:border-x">
           <div className="flex gap-4 border-b border-border px-4 sm:px-6" role="tablist">
@@ -109,7 +120,10 @@ export function BriefPage({ projectId, briefId }: { projectId: string; briefId: 
                   "draft",
                   b.draft ? `Requirements (${b.draft.requirements.length})` : "Requirements",
                 ],
-                ["work", `Work items${b.workItems.length ? ` (${b.workItems.length})` : ""}`],
+                [
+                  "work",
+                  `${ticketsLabel(view)}${b.workItems.length ? ` (${b.workItems.length})` : ""}`,
+                ],
                 ["progress", "Progress"],
               ] as const
             ).map(([key, label]) => (
@@ -129,12 +143,12 @@ export function BriefPage({ projectId, briefId }: { projectId: string; briefId: 
             ))}
           </div>
           <div className="p-4 sm:p-6">
-            {open === "draft" && <DraftView projectId={projectId} view={view} />}
+            {open === "draft" && <DraftView projectId={projectId} view={view} onNext={toTickets} />}
             {open === "work" && <WorkView projectId={projectId} view={view} />}
             {open === "progress" && <ProgressView view={view} />}
           </div>
         </main>
-        <BrainstormPanel projectId={projectId} view={view} />
+        <BrainstormPanel view={view} />
       </div>
     </div>
   );

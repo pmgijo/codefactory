@@ -3,13 +3,13 @@ import type {
   BriefView,
   UpdateRequirementRequest,
 } from "@codefactory/contracts";
-import { CheckCheck, FileCheck2, HelpCircle, Scale, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCheck, FileCheck2, HelpCircle, Scale, Sparkles } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { EmptyState, SectionLabel } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useClient } from "@/lib/api";
-import { useBriefChange } from "@/lib/requirements";
+import { ticketsLabel, useBriefChange } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
 import { Citations, Pill, RequirementCard } from "./requirement-card";
 
@@ -87,7 +87,16 @@ function QuestionRow({
 }
 
 /** The draft under review: decide on each requirement, answer questions, then approve. */
-export function DraftView({ projectId, view }: { projectId: string; view: BriefView }) {
+export function DraftView({
+  projectId,
+  view,
+  onNext,
+}: {
+  projectId: string;
+  view: BriefView;
+  /** After approval: on to the brief's tickets (proposing them first when there are none). */
+  onNext: () => void;
+}) {
   const client = useClient();
   const b = view.brief;
   const update = useBriefChange(
@@ -168,12 +177,19 @@ export function DraftView({ projectId, view }: { projectId: string; view: BriefV
         )}
         <Button
           size="sm"
+          variant={b.approval ? "outline" : "default"}
           disabled={blocking.length > 0 || approve.isPending || view.working}
           title={blocking.map((f) => `${f.target}: ${f.message}`).join("\n") || undefined}
           onClick={() => approve.mutate(undefined)}
         >
           <FileCheck2 /> {b.approval ? "Approve again" : "Approve"}
         </Button>
+        {b.approval && (
+          <Button size="sm" onClick={onNext} disabled={view.working && !b.workItems.length}>
+            {b.workItems.length ? `Go to ${ticketsLabel(view)}` : `Propose ${ticketsLabel(view)}`}
+            <ArrowRight />
+          </Button>
+        )}
       </div>
 
       <Section title="Summary">

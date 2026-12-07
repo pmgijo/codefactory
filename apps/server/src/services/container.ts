@@ -685,7 +685,6 @@ export function createServices(opts: ServicesOptions): AppServices {
     projects,
     repo: sessionRepo,
     sessions,
-    readers: (projectId) => ({ jiraIssue: (key) => jira.readIssue(projectId, key) }),
     providers: () => opts.runner.providers(),
     configuredProvider: (projectId) =>
       sessions.configuredProvider("agent", projectDefaultProvider(projects.get(projectId))),

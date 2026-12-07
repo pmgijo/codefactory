@@ -110,9 +110,8 @@ describe("requirements contracts", () => {
     expect(RequirementsBrief.parse(JSON.parse(JSON.stringify(brief)))).toEqual(brief);
   });
 
-  it("takes the three kinds of source", () => {
-    expect(AddBriefSourceRequest.parse({ from: "jira", key: "HL-42" }).from).toBe("jira");
-    expect(AddBriefSourceRequest.safeParse({ from: "jira", key: "hl 42" }).success).toBe(false);
+  it("takes text, files and links, and nothing from Jira", () => {
+    expect(AddBriefSourceRequest.safeParse({ from: "jira", key: "HL-42" }).success).toBe(false);
     expect(
       AddBriefSourceRequest.parse({ from: "link", url: "https://example.com/spec" }).from,
     ).toBe("link");

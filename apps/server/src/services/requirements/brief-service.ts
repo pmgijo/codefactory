@@ -5,7 +5,6 @@ import {
   type AddBriefSourceRequest,
   type AnswerQuestionRequest,
   BRIEF_MAX_SOURCES,
-  type BriefMessageRequest,
   type BriefSource,
   type BriefSourceText,
   type BriefSummary,
@@ -52,7 +51,8 @@ export interface BriefServiceDeps {
   projects: { get(id: string): Project };
   repo: Pick<SessionRepo, "find">;
   sessions: BriefSessionPort;
-  readers: (projectId: string) => SourceReaders;
+  /** How sources are read; a test scripts the page download. */
+  readers?: SourceReaders;
   providers: () => ProviderInfo[];
   configuredProvider: (projectId: string) => string | null;
   providerReady: (providerId: string) => Promise<{ runnable: boolean; message: string | null }>;
@@ -172,7 +172,7 @@ export class BriefService {
     if (before.sources.length >= BRIEF_MAX_SOURCES) {
       throw conflict(`A brief holds at most ${BRIEF_MAX_SOURCES} sources`, "brief_sources_full");
     }
-    const read = await readSource(req, this.deps.readers(projectId));
+    const read = await readSource(req, this.deps.readers);
     const stored = prepareSourceText(read.text);
     if (stored.chars < 20) throw badRequest("That source has almost no text", "brief_source_empty");
     // Read again: the source was read over the network, and another may have been added since.
@@ -245,14 +245,6 @@ export class BriefService {
     const provider = await this.pickProvider(projectId, req.provider ?? brief.provider);
     const sessionId = await this.startAnalyst(brief, provider, firstDraftBrief(brief, req.note));
     return this.save({ ...this.get(projectId, briefId), provider, sessionId });
-  }
-
-  /** A brainstorm message from the person to the analyst. */
-  async message(projectId: string, briefId: string, req: BriefMessageRequest): Promise<void> {
-    const brief = this.get(projectId, briefId);
-    if (!brief.sessionId)
-      throw conflict("Ask for a first draft before brainstorming", "brief_no_analyst");
-    await this.send(brief.sessionId, req.text, "user");
   }
 
   async send(sessionId: string, text: string, from: "codefactory" | "user"): Promise<void> {
