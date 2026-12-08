@@ -5,6 +5,7 @@ import {
   SECURITY_SOURCE_NAMES,
   type SecurityFinding,
   type SecuritySeverity,
+  type SecuritySource,
   type SecuritySourceReport,
   severityAtLeast,
 } from "@codefactory/contracts";
@@ -125,16 +126,18 @@ export function ProjectSecurity({ project }: { project: Project }) {
   const fix = useSecurityFix(project.id);
   const navigate = useNavigate();
   const [min, setMin] = useState<SecuritySeverity>("medium");
+  const [source, setSource] = useState<SecuritySource | "all">("all");
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
   const findings = useMemo(
     () =>
       (report.data?.sources ?? [])
         .flatMap((s) => s.findings)
-        .filter((f) => severityAtLeast(f.severity, min))
-        // Both tools together, most severe first (each source's list is sorted on its own).
+        .filter(
+          (f) => (source === "all" || f.source === source) && severityAtLeast(f.severity, min),
+        )
         .sort((a, b) => compareSeverity(a.severity, b.severity)),
-    [report.data, min],
+    [report.data, min, source],
   );
   const chosen = findings.filter((f) => picked.has(keyOf(f)));
   const toggle = (f: SecurityFinding, on: boolean) =>
@@ -186,7 +189,19 @@ export function ProjectSecurity({ project }: { project: Project }) {
             <SourceState key={part.source} part={part} />
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <fieldset aria-label="Filter by source">
+            <Segmented<SecuritySource | "all">
+              value={source}
+              onChange={setSource}
+              options={[
+                { value: "all", label: "All sources" },
+                { value: "snyk", label: SECURITY_SOURCE_NAMES.snyk },
+                { value: "sonar", label: SECURITY_SOURCE_NAMES.sonar },
+                { value: "wiz", label: SECURITY_SOURCE_NAMES.wiz },
+              ]}
+            />
+          </fieldset>
           <Segmented<SecuritySeverity>
             value={min}
             onChange={setMin}
@@ -215,7 +230,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
       ) : report.isError ? (
         <p className="text-xs text-status-failed">{String(report.error.message)}</p>
       ) : findings.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No open issues at this severity.</p>
+        <p className="text-xs text-muted-foreground">No open issues match these filters.</p>
       ) : (
         <ul className="overflow-hidden rounded-lg border border-border">
           {findings.map((f) => (
@@ -232,7 +247,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
         <span className="text-3xs text-muted-foreground">
           {chosen.length > SECURITY_FIX_MAX
             ? `Pick at most ${SECURITY_FIX_MAX} for one session.`
-            : "An agent fixes the ticked issues in one pull request. They are marked resolved after the next scan of the default branch."}
+            : "An agent fixes the visible ticked issues in one pull request. They are marked resolved after the next scan of the default branch."}
         </span>
         <Button
           size="sm"
