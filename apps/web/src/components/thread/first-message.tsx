@@ -11,17 +11,23 @@ import { UserMessage } from "./messages";
 export function FirstMessage({
   input,
   status,
+  showUndeliveredNotice = false,
 }: {
   input: UserInputInit;
   /** The session's status: a note says what it waits for while it is starting or queued. */
   status: Session["status"];
+  /** The loaded transcript has no message to replace this locally cached one. */
+  showUndeliveredNotice?: boolean;
 }) {
   const note =
     status === "starting"
       ? "Starting the session…"
       : status === "queued"
         ? "Queued behind running work…"
-        : null;
+        : showUndeliveredNotice && (status === "stopped" || status === "failed")
+          ? `Session ${status} before a conversation was recorded. This message may not have been delivered.`
+          : null;
+  const pending = status === "starting" || status === "queued";
   const item = useMemo(
     () => ({
       id: "first-message",
@@ -40,7 +46,7 @@ export function FirstMessage({
         <UserMessage item={item} />
         {note && (
           <p className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-            <Loader2 className="size-3 animate-spin" /> {note}
+            {pending && <Loader2 className="size-3 animate-spin" />} {note}
           </p>
         )}
       </div>

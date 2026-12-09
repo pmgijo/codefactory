@@ -54,27 +54,39 @@ const has = (text: string, q?: string) =>
   !q?.trim() || text.toLowerCase().includes(q.trim().toLowerCase());
 
 export function mockTeamsApi(world: MockWorld): TeamsApi {
-  let connected = false;
+  const connected = { registered: false, teams_web: false };
   const status = (): TeamsConnection => {
     const settings = world.snapshot.settings.teams;
-    const base = { account: null, transcripts: settings.transcripts, error: null };
+    const base = {
+      account: null,
+      transcripts: settings.connection === "registered" && settings.transcripts,
+      error: null,
+      connection: settings.connection,
+    };
     if (!teamsConfigured(settings)) return { state: "unconfigured", ...base };
-    if (!connected) return { state: "disconnected", ...base };
+    if (!connected[settings.connection]) return { state: "disconnected", ...base };
     return { ...base, state: "connected", account: { name: "You", email: "you@acme.com" } };
   };
   return {
     status: async () => status(),
     connect: async () => {
-      connected = teamsConfigured(world.snapshot.settings.teams);
+      const settings = world.snapshot.settings.teams;
+      connected[settings.connection] = teamsConfigured(settings);
       return { authorizeUrl: null };
     },
     disconnect: async () => {
-      connected = false;
+      connected[world.snapshot.settings.teams.connection] = false;
       return status();
     },
     meetings: async (q) => ({
-      meetings: connected ? MEETINGS.filter((m) => has(m.subject, q)) : [],
+      meetings: connected[world.snapshot.settings.teams.connection]
+        ? MEETINGS.filter((m) => has(m.subject, q))
+        : [],
     }),
-    chats: async (q) => ({ chats: connected ? CHATS.filter((c) => has(c.name, q)) : [] }),
+    chats: async (q) => ({
+      chats: connected[world.snapshot.settings.teams.connection]
+        ? CHATS.filter((c) => has(c.name, q))
+        : [],
+    }),
   };
 }

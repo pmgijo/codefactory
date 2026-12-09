@@ -29,7 +29,7 @@ export interface SourceReaders {
   /** Reads a Teams meeting's chat and transcript (`docs/teams-meeting-source.md`). */
   teams?: (joinUrl: string) => Promise<{ title: string; text: string }>;
   /** Reads a Teams chat's latest messages. */
-  teamsChat?: (chatId: string) => Promise<{ title: string; text: string }>;
+  teamsChat?: (chatId: string, lastDays?: number) => Promise<{ title: string; text: string }>;
 }
 
 export async function readSource(
@@ -70,7 +70,7 @@ export async function readSource(
   }
   if (req.from === "teams_chat") {
     if (!readers.teamsChat) throw badRequest("Teams isn't set up", "teams_unconfigured");
-    const chat = await readers.teamsChat(req.chatId);
+    const chat = await readers.teamsChat(req.chatId, req.lastDays);
     return {
       kind: "chat",
       title: (req.title || chat.title).slice(0, 300),

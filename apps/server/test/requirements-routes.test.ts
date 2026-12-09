@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CreateProjectResponse, RequirementsDraftInput } from "@codefactory/contracts";
@@ -163,5 +170,106 @@ describe("requirements routes", () => {
 
     const list = (await api("GET", base)).body;
     expect(list[0]).toMatchObject({ requirements: 2, accepted: 1, openQuestions: 0, workItems: 1 });
+  });
+
+  it("archives a brief and explicitly removes its document even after approval is invalidated", async () => {
+    const base = `/projects/${projectId}/requirements`;
+    const brief = (await api("POST", base, { title: "Archive example" })).body;
+    const at = `${base}/${brief.id}`;
+    const draft = mergeDraft(
+      null,
+      RequirementsDraftInput.parse({
+        summary: "Example.",
+        problem: "Example problem.",
+        requirements: [
+          {
+            id: "R-1",
+            kind: "functional",
+            title: "Example",
+            statement: "The example works.",
+            priority: "must",
+            acceptance: ["Given an example, when used, then it works"],
+            basis: "inferred",
+          },
+        ],
+      }),
+      new Date(),
+    );
+    server.services.briefs.save({ ...server.services.briefs.get(projectId, brief.id), draft });
+    await api("PUT", `${at}/requirements/R-1`, { status: "accepted" });
+    expect((await api("POST", `${at}/approve`)).status).toBe(200);
+    const document = join(projectDir, ".codefactory", "requirements", "archive-example.md");
+    expect(existsSync(document)).toBe(true);
+
+    await api("PUT", `${at}/requirements/R-1`, { comment: "Needs another review" });
+    expect(server.services.briefs.get(projectId, brief.id).approval).toBeNull();
+    expect((await api("DELETE", `${at}?deleteDocument=true`)).status).toBe(200);
+    expect(existsSync(document)).toBe(false);
+    expect((await api("GET", base)).body.some((b: { id: string }) => b.id === brief.id)).toBe(
+      false,
+    );
+    const stored = server.services.briefs.get(projectId, brief.id);
+    expect(stored.archivedAt).not.toBeNull();
+    expect(stored.draft?.requirements[0]?.comment).toBe("Needs another review");
+  });
+
+  it("keeps the document for existing archive callers and reports document deletion failures", async () => {
+    const base = `/projects/${projectId}/requirements`;
+    const brief = (await api("POST", base, { title: "Archive failure" })).body;
+    const at = `${base}/${brief.id}`;
+    const document = join(projectDir, ".codefactory", "requirements", "archive-failure.md");
+    mkdirSync(document, { recursive: true });
+
+    expect((await api("DELETE", `${at}?deleteDocument=true`)).status).toBe(500);
+    expect(server.services.briefs.get(projectId, brief.id).archivedAt).toBeNull();
+    expect((await api("DELETE", at)).status).toBe(200);
+    expect(existsSync(document)).toBe(true);
+  });
+
+  it("refuses to write or delete requirements documents through a link outside the project", async () => {
+    const linkedProject = join(home, "linked-project");
+    const outside = join(home, "outside-requirements");
+    mkdirSync(join(linkedProject, ".codefactory"), { recursive: true });
+    mkdirSync(outside);
+    symlinkSync(outside, join(linkedProject, ".codefactory", "requirements"), "junction");
+    const created = await api("POST", "/projects", {
+      source: { type: "local", path: linkedProject },
+    });
+    const linkedId = CreateProjectResponse.parse(created.body).project.id;
+    const base = `/projects/${linkedId}/requirements`;
+    const brief = (await api("POST", base, { title: "Protected" })).body;
+    const at = `${base}/${brief.id}`;
+    const document = join(outside, "protected.md");
+    writeFileSync(document, "Keep this external file", "utf8");
+
+    const draft = mergeDraft(
+      null,
+      RequirementsDraftInput.parse({
+        summary: "Example.",
+        problem: "Example problem.",
+        requirements: [
+          {
+            id: "R-1",
+            kind: "functional",
+            title: "Example",
+            statement: "The example works.",
+            priority: "must",
+            acceptance: ["Given an example, when used, then it works"],
+            basis: "inferred",
+          },
+        ],
+      }),
+      new Date(),
+    );
+    server.services.briefs.save({ ...server.services.briefs.get(linkedId, brief.id), draft });
+    await api("PUT", `${at}/requirements/R-1`, { status: "accepted" });
+    const approval = await api("POST", `${at}/approve`);
+    expect(approval.status).toBe(403);
+    expect(approval.body.error.code).toBe("path_outside_root");
+    const archived = await api("DELETE", `${at}?deleteDocument=true`);
+    expect(archived.status).toBe(403);
+    expect(archived.body.error.code).toBe("path_outside_root");
+    expect(server.services.briefs.get(linkedId, brief.id).archivedAt).toBeNull();
+    expect(readFileSync(document, "utf8")).toBe("Keep this external file");
   });
 });

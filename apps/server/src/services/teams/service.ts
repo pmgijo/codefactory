@@ -22,6 +22,8 @@ import {
   transcriptsVtt,
 } from "./graph";
 import { type FetchLike, TeamsOAuth, TeamsSignInNeeded } from "./oauth";
+import { TeamsWebAuth } from "./web-auth";
+import { TeamsWebChat } from "./web-chat";
 
 /**
  * Microsoft Teams for requirements briefs (`docs/teams-meeting-source.md`): the sign-in, the
@@ -65,6 +67,8 @@ export class TeamsService {
   readonly oauth: TeamsOAuth;
   private readonly graph: Graph;
   private readonly fetch: FetchLike;
+  private readonly webAuth: TeamsWebAuth;
+  private readonly webChat: TeamsWebChat;
   private error: string | null = null;
   private account: TeamsConnection["account"] = null;
 
@@ -73,6 +77,8 @@ export class TeamsService {
     const now = () => (deps.now?.() ?? new Date()).getTime();
     this.oauth = new TeamsOAuth(deps.secrets, this.fetch, now);
     this.graph = new Graph(this.fetch, () => this.oauth.accessToken(this.settings()));
+    this.webAuth = new TeamsWebAuth(deps.secrets, this.fetch, now);
+    this.webChat = new TeamsWebChat(this.webAuth, this.fetch);
   }
 
   private settings(): TeamsSettings {
@@ -85,15 +91,38 @@ export class TeamsService {
 
   async status(): Promise<TeamsConnection> {
     const settings = this.settings();
-    const base = { account: null, transcripts: settings.transcripts, error: null };
+    const base = {
+      account: null,
+      transcripts: settings.transcripts,
+      error: null,
+      connection: settings.connection,
+    };
+    if (settings.connection === "teams_web") {
+      const web = { ...base, transcripts: false };
+      if (this.webAuth.waiting) return { state: "pending", ...web };
+      if (this.webAuth.error) return { ...web, state: "error", error: this.webAuth.error };
+      return { ...web, state: (await this.webAuth.signedIn()) ? "connected" : "disconnected" };
+    }
     if (!teamsConfigured(settings)) return { state: "unconfigured", ...base };
     if (this.oauth.waiting) return { state: "pending", ...base };
     if (!(await this.oauth.signedIn(settings))) return { state: "disconnected", ...base };
     if (this.account === null && this.error === null) await this.loadAccount();
     const transcripts = await this.oauth.canReadTranscripts(settings);
     if (this.error)
-      return { state: "error", account: this.account, transcripts, error: this.error };
-    return { state: "connected", account: this.account, transcripts, error: null };
+      return {
+        state: "error",
+        account: this.account,
+        transcripts,
+        error: this.error,
+        connection: settings.connection,
+      };
+    return {
+      state: "connected",
+      account: this.account,
+      transcripts,
+      error: null,
+      connection: settings.connection,
+    };
   }
 
   private async loadAccount(): Promise<void> {
@@ -115,6 +144,11 @@ export class TeamsService {
   /** Start the sign-in: Microsoft's page to open in the browser. */
   connect(): TeamsConnectResponse {
     const settings = this.settings();
+    if (settings.connection === "teams_web") {
+      this.webChat.clear();
+      this.webAuth.begin();
+      return { authorizeUrl: null };
+    }
     if (!teamsConfigured(settings)) {
       throw badRequest(
         "Set your organisation's tenant and CodeFactory's app id in Settings > Microsoft Teams first",
@@ -132,7 +166,10 @@ export class TeamsService {
   }
 
   async disconnect(): Promise<void> {
-    await this.oauth.clear();
+    if (this.settings().connection === "teams_web") {
+      this.webChat.clear();
+      await this.webAuth.clear();
+    } else await this.oauth.clear();
     this.error = null;
     this.account = null;
   }
@@ -159,6 +196,12 @@ export class TeamsService {
    * those of the last 90 days whose subject contains it.
    */
   async meetings(q = ""): Promise<TeamsMeetingsResponse> {
+    if (this.settings().connection === "teams_web") {
+      throw badRequest(
+        "Calendar meetings aren't available with Teams web sign-in. Choose the meeting under Chats instead.",
+        "teams_unreadable",
+      );
+    }
     const now = this.deps.now?.() ?? new Date();
     const back = (q.trim() ? 90 : 14) * DAY;
     const meetings = await this.read(() =>
@@ -174,6 +217,7 @@ export class TeamsService {
 
   /** The person's chats whose name or members contain `q`, most recently active first. */
   async chats(q = ""): Promise<TeamsChatsResponse> {
+    if (this.settings().connection === "teams_web") return { chats: await this.webChat.chats(q) };
     const chats = await this.read(() => findChats(this.graph, q)).catch((error: unknown) => {
       if (error instanceof GraphError) {
         throw badRequest(explain(error, "Couldn't list your chats"), "teams_unreadable");
@@ -184,16 +228,44 @@ export class TeamsService {
   }
 
   /** A chat's latest messages (up to 2,000), oldest first, as a source. */
-  async readChat(chatId: string): Promise<TeamsMeetingText> {
+  async readChat(chatId: string, lastDays?: number): Promise<TeamsMeetingText> {
     if (!isChatId(chatId)) throw badRequest("Not a Teams chat id", "teams_unreadable");
+    const until = this.deps.now?.() ?? new Date();
+    const range =
+      lastDays === undefined
+        ? undefined
+        : {
+            since: new Date(until.getTime() - lastDays * DAY),
+            until,
+          };
+    const heading = range
+      ? `## Chat\n\nMessages from ${range.since.toISOString()} to ${range.until.toISOString()} (up to 2,000 latest messages).`
+      : "## Chat";
+    const empty = range
+      ? "This chat has no messages in the selected date range"
+      : "This chat has no messages to read";
+    if (this.settings().connection === "teams_web") {
+      const text = await this.webChat.messages(chatId, range);
+      if (!text) throw badRequest(empty, "teams_unreadable");
+      const missing = chatId.startsWith("19:meeting_")
+        ? [
+            "Transcript: not available with Teams web sign-in; add the downloaded transcript as a file",
+          ]
+        : [];
+      return {
+        title: "Teams chat",
+        text: `${heading}\n\n${text}${missing.length ? `\n\nNot included: ${missing.join("; ")}.` : ""}`,
+        missing,
+      };
+    }
     return this.read(async () => {
       try {
         const [title, text] = await Promise.all([
           chatTitle(this.graph, chatId).catch(() => "Teams chat"),
-          chatText(this.graph, chatId),
+          chatText(this.graph, chatId, range),
         ]);
-        if (!text) throw badRequest("This chat has no messages to read", "teams_unreadable");
-        return { title: title.slice(0, 300), text: `## Chat\n\n${text}`, missing: [] };
+        if (!text) throw badRequest(empty, "teams_unreadable");
+        return { title: title.slice(0, 300), text: `${heading}\n\n${text}`, missing: [] };
       } catch (error) {
         if (error instanceof GraphError && error.status !== 401) {
           throw badRequest(explain(error, "Couldn't read this chat"), "teams_unreadable");
@@ -208,6 +280,15 @@ export class TeamsService {
    * off, not allowed); the text says which and why. Nothing readable at all is an error.
    */
   async readMeeting(joinUrl: string): Promise<TeamsMeetingText> {
+    if (this.settings().connection === "teams_web") {
+      const chatId = chatIdFromJoinUrl(joinUrl);
+      if (!chatId)
+        throw badRequest(
+          "This link has no chat id. Choose the meeting under Chats instead.",
+          "teams_unreadable",
+        );
+      return this.readChat(chatId);
+    }
     return this.read(async () => {
       const settings = this.settings();
       const missing: string[] = [];

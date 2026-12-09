@@ -21,8 +21,8 @@ import { type ProjectSection, ProjectTabs } from "./project-tabs";
  * Every page of a project (§13): who it is and how it runs on top, one tab bar for all of it
  * (Overview, Sessions, GitHub, Automations, Context, Vision, Settings) with the open page's own
  * buttons at its right end, the page itself, and the project's Assistant docked beside it. One
- * main button, New session. On touch screens and narrow tablets the Assistant opens as a page of
- * its own instead of docking.
+ * main button, New session. Requirements has its own analyst panel, so the Assistant is hidden
+ * there. On touch screens and narrow tablets the Assistant opens as a page of its own.
  */
 export function ProjectFrame({
   projectId,
@@ -47,8 +47,9 @@ export function ProjectFrame({
   const toReview = useContextDrafts(projectId).data?.drafts.length ?? 0;
   if (!project) return null;
   const on = automations?.filter((a) => a.states[0]?.enabled).length ?? 0;
+  const showAssistant = section !== "requirements";
   // On the Assistant's own page the chat is the page: nothing docks beside it.
-  const docked = assistantOpen && !viewport.sheetPanels && section !== "assistant";
+  const docked = showAssistant && assistantOpen && !viewport.sheetPanels && section !== "assistant";
 
   return (
     <>
@@ -69,23 +70,24 @@ export function ProjectFrame({
           <AutonomyModeButton project={project} toSettings />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {viewport.sheetPanels ? (
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/projects/$projectId/pm" params={{ projectId }}>
+          {showAssistant &&
+            (viewport.sheetPanels ? (
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/projects/$projectId/pm" params={{ projectId }}>
+                  <Bot /> Assistant
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                aria-pressed={assistantOpen}
+                className={cn(assistantOpen && "bg-accent")}
+                onClick={() => toggleAssistant()}
+              >
                 <Bot /> Assistant
-              </Link>
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              aria-pressed={assistantOpen}
-              className={cn(assistantOpen && "bg-accent")}
-              onClick={() => toggleAssistant()}
-            >
-              <Bot /> Assistant
-            </Button>
-          )}
+              </Button>
+            ))}
           <Button size="sm" asChild>
             <Link to="/projects/$projectId/new" params={{ projectId }}>
               <MessageSquarePlus /> New session

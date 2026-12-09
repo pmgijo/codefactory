@@ -12,6 +12,7 @@ import { requirementsDocument } from "../src/services/requirements/doc";
 import { editRequirement, mergeBreakdown, mergeDraft } from "../src/services/requirements/merge";
 import { briefProgress } from "../src/services/requirements/progress";
 import { briefFindings, canApprove } from "../src/services/requirements/quality";
+import { readSource } from "../src/services/requirements/sources";
 import {
   captionsToText,
   docxToText,
@@ -75,6 +76,22 @@ function brief(draft: RequirementsBrief["draft"]): RequirementsBrief {
 }
 
 describe("reading sources", () => {
+  it("passes the selected chat date range through to the Teams reader", async () => {
+    let received: number | undefined;
+    const source = await readSource(
+      { from: "teams_chat", chatId: "48:notes", lastDays: 7 },
+      {
+        teamsChat: async (id, lastDays) => {
+          expect(id).toBe("48:notes");
+          received = lastDays;
+          return { title: "Notes", text: "Chat content in the selected range" };
+        },
+      },
+    );
+    expect(received).toBe(7);
+    expect(source).toMatchObject({ title: "Notes", kind: "chat", origin: "teams" });
+  });
+
   it("turns Teams captions into a transcript with speakers and times", () => {
     const vtt = [
       "WEBVTT",

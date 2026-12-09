@@ -33,7 +33,7 @@ export function useTeamsSignIn() {
       if (authorizeUrl) {
         platform.openExternal(authorizeUrl);
         toast("Finish signing in to Microsoft in your browser");
-      }
+      } else toast("Finish signing in to Teams in the new browser window");
       settle();
     },
     onError: (error) =>
