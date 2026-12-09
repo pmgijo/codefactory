@@ -72,7 +72,7 @@ function Details({ id, task, now, forCodeFactory }: DetailsProps) {
         </button>
         {forCodeFactory && (
           <span className="text-status-running">
-            Assigned to you and labelled codefactory: CodeFactory takes it on by itself.
+            Assigned to you and matches this project's intake label.
           </span>
         )}
       </div>
@@ -156,7 +156,7 @@ export function JiraTaskRow({
             {forCodeFactory && (
               <span
                 className="text-status-running"
-                title="Assigned to you and labelled codefactory: CodeFactory takes it on (the factory, or triage when it is on)"
+                title="Assigned to you and matches this project's intake label (triage or factory intake must be on)"
                 data-testid="jira-task-for-codefactory"
               >
                 · For CodeFactory

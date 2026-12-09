@@ -18,6 +18,7 @@ import type { InboxService } from "../inbox-service";
 import type { OrchestrationService } from "../orchestration/orchestration-service";
 import type { AutomationPort } from "../orchestration/ports";
 import type { ProjectService } from "../projects/project-service";
+import { findConflicts } from "../sessions/conflicts";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
 import { runAutonomy } from "./approval";
@@ -30,7 +31,9 @@ import {
   triggerMatches,
 } from "./event-triggers";
 import { AutomationExecutor, type FireRequest, type SecurityFindingsSource } from "./executor";
-import { baseVars, type TemplateVars } from "./prompt";
+import { overConcurrencyCap, overlapOutcome, preflightSkip } from "./guards";
+import { pendingGithubIntake, permitsGithubIntake } from "./issue-intake";
+import { baseVars, issueVars, renderWorkKey, type TemplateVars } from "./prompt";
 import { lastTurnStatus, RunStore } from "./runs";
 import { ScheduleStore } from "./schedule-store";
 import { CronScheduler, type SchedulePair } from "./scheduler";
@@ -89,6 +92,10 @@ export class AutomationService implements AutomationPort {
   private readonly sessionRuns = new Map<string, string>();
   private unsubscribe: (() => void) | undefined;
   private readonly now: () => Date;
+  private intakeTimer: ReturnType<typeof setInterval> | undefined;
+  private intakeRunning = false;
+  private intakeRequested = false;
+  private started = false;
 
   constructor(private readonly deps: AutomationServiceDeps) {
     this.now = deps.now ?? (() => new Date());
@@ -152,7 +159,9 @@ export class AutomationService implements AutomationPort {
   }
 
   start(): void {
+    this.started = true;
     this.sources.start();
+    this.runs.recoverIntakeClaims(this.now().toISOString());
     for (const run of this.runs.activeWithSession()) {
       // Triage runs follow report_triage, not the PM session they were sent to.
       if (this.definitions.find(run.automationId)?.action.type === "triage") continue;
@@ -162,10 +171,16 @@ export class AutomationService implements AutomationPort {
       setImmediate(() => this.onEvents(events));
     });
     this.scheduler.start();
+    this.intakeTimer = setInterval(() => void this.reconcileIntake(), 60_000);
+    this.intakeTimer.unref?.();
+    void this.reconcileIntake();
   }
 
   stop(): void {
+    this.started = false;
     this.unsubscribe?.();
+    if (this.intakeTimer) clearInterval(this.intakeTimer);
+    this.intakeTimer = undefined;
     this.scheduler.stop();
     this.sources.stop();
   }
@@ -269,6 +284,7 @@ export class AutomationService implements AutomationPort {
   /** Re-read files and recompute schedules (after definition or project changes). */
   refresh(): void {
     this.scheduler.refresh();
+    void this.reconcileIntake();
   }
 
   // ---------------------------------------------------------------- AutomationPort
@@ -418,6 +434,9 @@ export class AutomationService implements AutomationPort {
       }
       this.syncSessions(events);
       this.dispatch(events);
+      if (events.some((e) => DEFINITION_EVENTS.has(e.type) || e.type.startsWith("issue."))) {
+        void this.reconcileIntake();
+      }
     } catch (error) {
       this.deps.log?.(`automations: ${errorMessage(error)}`);
     }
@@ -455,6 +474,14 @@ export class AutomationService implements AutomationPort {
         if (!this.isEnabled(automation, project) || !this.firesOnItsOwn(project)) continue;
         if (this.schedules.get(automation.id, project.id)?.paused) continue;
         if (startedByAutomation(automation, event, session)) continue;
+        if (!permitsGithubIntake(project, automation, event)) continue;
+        if (
+          project.autonomyMode === "assisted" &&
+          project.automationIntake?.githubLabel &&
+          (event.event === "issue.opened" || event.event === "issue.labeled") &&
+          (automation.action.type === "triage" || automation.action.type === "start_session")
+        )
+          continue;
         const req = this.fireRequest(automation, project, "event", event.vars);
         if (factoryOwnsIntake(automation, event, project)) {
           this.executor.recordSkipped(this.executor.newRun(req), "factory_intake");
@@ -464,6 +491,92 @@ export class AutomationService implements AutomationPort {
           this.deps.log?.(`automations: event run of ${automation.id}: ${errorMessage(error)}`),
         );
       }
+    }
+  }
+
+  private async reconcileIntake(): Promise<void> {
+    if (!this.started) return;
+    if (this.intakeRunning) {
+      this.intakeRequested = true;
+      return;
+    }
+    this.intakeRunning = true;
+    try {
+      do {
+        this.intakeRequested = false;
+        for (const automation of this.definitions.all()) {
+          for (const project of this.targets(automation)) {
+            if (!this.isEnabled(automation, project) || !this.firesOnItsOwn(project)) continue;
+            if (this.schedules.get(automation.id, project.id)?.paused) continue;
+            if (automation.action.type === "triage" && project.automationIntake?.githubLabel) {
+              this.executor.expireStaleTriage(automation.id, project.id, this.now());
+            }
+            for (const issue of pendingGithubIntake(this.deps.db, project, automation)) {
+              const current = this.deps.projects.list().find((p) => p.id === project.id);
+              const currentAutomation = this.definitions.find(automation.id);
+              if (!this.started || !current || !currentAutomation) return;
+              if (!this.targets(currentAutomation).some((p) => p.id === current.id)) break;
+              if (
+                !this.isEnabled(currentAutomation, current) ||
+                this.schedules.get(automation.id, current.id)?.paused
+              )
+                break;
+              const freshIssue = pendingGithubIntake(
+                this.deps.db,
+                current,
+                currentAutomation,
+                issue.number,
+              )[0];
+              if (!freshIssue) continue;
+              const req = this.fireRequest(
+                currentAutomation,
+                current,
+                "event",
+                issueVars(freshIssue),
+              );
+              if (
+                preflightSkip({
+                  guards: currentAutomation.guards,
+                  triggeredBy: "event",
+                  now: this.now(),
+                  timezone: req.timezone,
+                  runsToday: this.runs.countToday(
+                    automation.id,
+                    current.id,
+                    this.now(),
+                    req.timezone,
+                  ),
+                })
+              )
+                break;
+              const conflicts = findConflicts(
+                {
+                  workKey: renderWorkKey(currentAutomation, req.vars),
+                  scope: { projectId: current.id },
+                },
+                this.deps.repo.activeWork(current.id),
+              );
+              const overlap = overlapOutcome(currentAutomation.guards, "event", conflicts);
+              if (overlap.kind === "skip" || overlap.kind === "conflict") continue;
+              if (
+                overConcurrencyCap(
+                  currentAutomation.guards,
+                  "event",
+                  this.runs.activeCount(automation.id, current.id),
+                  overlap.kind === "decide" && overlap.decision.resolution === "wait",
+                )
+              )
+                continue;
+              const result = await this.fire({ ...req, issue: freshIssue, reserve: true });
+              if (result.status === "skipped" || result.status === "conflict") continue;
+            }
+          }
+        }
+      } while (this.started && this.intakeRequested);
+    } catch (error) {
+      this.deps.log?.(`automations: issue intake: ${errorMessage(error)}`);
+    } finally {
+      this.intakeRunning = false;
     }
   }
 }

@@ -12,6 +12,7 @@ import { turnsNewestFirst } from "../../db/turn-order";
 import type { EventStore } from "../../events/store";
 import { notFound } from "../errors";
 import { localDay } from "./cron";
+import { INTAKE_RESERVATION } from "./executor";
 
 /** Run statuses that are still in progress. */
 export const ACTIVE_RUN: readonly AutomationRunStatus[] = ["queued", "running"];
@@ -179,5 +180,27 @@ export class RunStore {
       )
       .all()
       .map(toRun);
+  }
+
+  /** Fail interrupted intake claims rather than silently starting the same work again. */
+  recoverIntakeClaims(now: string): void {
+    const claims = this.db
+      .select()
+      .from(automationRuns)
+      .where(and(eq(automationRuns.status, "running"), eq(automationRuns.triggeredBy, "event")))
+      .all()
+      .map(toRun)
+      .filter((run) => run.sessionId === null && run.progress?.text === INTAKE_RESERVATION);
+    for (const run of claims) {
+      this.save({
+        ...run,
+        status: "failed",
+        finishedAt: now,
+        error: {
+          message:
+            "The server stopped while starting this issue. Check for an existing session before retrying.",
+        },
+      });
+    }
   }
 }

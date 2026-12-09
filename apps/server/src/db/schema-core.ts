@@ -1,5 +1,6 @@
 import type {
   Automation,
+  AutomationIntake,
   AutomationRun,
   ErrorInfo,
   FactoryLimits,
@@ -97,6 +98,7 @@ export const projects = sqliteTable(
     tiers: json<ProjectTiers>("tiers"),
     /** The Jira space the project takes its tasks from (`Project.jira`); null: none. */
     jira: json<JiraLink>("jira"),
+    automationIntake: json<AutomationIntake>("automation_intake"),
     /** The project's Sonar projects (`Project.sonar`); null: none. */
     sonar: json<SonarLink>("sonar"),
     /** The project's place in Snyk and Wiz (`Project.security`); null: none. */

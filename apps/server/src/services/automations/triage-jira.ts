@@ -107,9 +107,12 @@ export async function triageJiraTasks(
   triage: { policy: TriagePolicy; automationId: string } | null,
 ): Promise<void> {
   if (!triage || me === null || !project.jira || isFactoryMode(project.autonomyMode)) return;
+  if (project.autonomyMode === "assisted" && project.automationIntake?.source === "github") return;
   const canStart = triage.policy.autoStart && project.autonomyMode !== "manual";
   for (const task of tasks) {
-    if (!jiraTaskIsMine(task, me)) continue;
+    const label =
+      project.autonomyMode === "assisted" ? project.automationIntake?.jiraLabel : undefined;
+    if (!jiraTaskIsMine(task, me, label)) continue;
     const id = jiraTriageItemId(project.id, task.key);
     if (deps.inbox.find(id) || deps.hasSession(project.id, task.key)) continue;
     if (canStart) {
