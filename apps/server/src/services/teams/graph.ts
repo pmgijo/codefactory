@@ -1,5 +1,6 @@
 import { MICROSOFT_GRAPH_URL, TeamsChatId, type TeamsMeeting } from "@codefactory/contracts";
 import { htmlToText } from "../requirements/text";
+import { type ChatDateRange, inChatDateRange } from "./chat-date";
 import type { FetchLike } from "./oauth";
 
 /**
@@ -192,21 +193,27 @@ function messageLine(m: ChatMessage): string | null {
 }
 
 /** A meeting chat's messages as text, oldest first. */
-export async function chatText(graph: Graph, chatId: string): Promise<string> {
+export async function chatText(
+  graph: Graph,
+  chatId: string,
+  range?: ChatDateRange,
+): Promise<string> {
   const messages = await graph.all<ChatMessage>(
     `/chats/${encodeURIComponent(chatId)}/messages?$top=50`,
     MAX_MESSAGES,
   );
-  return chatLines(messages);
+  return chatLines(messages, range);
 }
 
 /** The lines of a chat's messages, oldest first. */
-export function chatLines(messages: ChatMessage[]): string {
+export function chatLines(messages: ChatMessage[], range?: ChatDateRange): string {
   return messages
     .slice()
     .sort((a, b) => (a.createdDateTime ?? "").localeCompare(b.createdDateTime ?? ""))
-    .map(messageLine)
-    .filter((line): line is string => line !== null)
+    .flatMap((message) => {
+      const line = messageLine(message);
+      return line && inChatDateRange(message.createdDateTime, range) ? [line] : [];
+    })
     .join("\n");
 }
 

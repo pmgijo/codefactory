@@ -133,12 +133,29 @@ describe("requirements contracts", () => {
         .success,
     ).toBe(false);
   });
+
+  it("round-trips an optional valid Teams chat date range", () => {
+    const request = { from: "teams_chat", chatId: "48:notes", lastDays: 30 };
+    expect(AddBriefSourceRequest.parse(JSON.parse(JSON.stringify(request)))).toEqual(request);
+    for (const lastDays of [0, -1, 1.5, 36_501]) {
+      expect(AddBriefSourceRequest.safeParse({ ...request, lastDays }).success).toBe(false);
+    }
+    expect(AddBriefSourceRequest.parse({ from: "teams_chat", chatId: "48:notes" })).toEqual({
+      from: "teams_chat",
+      chatId: "48:notes",
+    });
+  });
 });
 
 describe("Teams settings", () => {
   it("is off by default and checks the tenant and app id", () => {
     const off = TeamsSettings.parse({});
-    expect(off).toEqual({ tenantId: "", clientId: "", transcripts: true });
+    expect(off).toEqual({
+      connection: "registered",
+      tenantId: "",
+      clientId: "",
+      transcripts: true,
+    });
     expect(teamsConfigured(off)).toBe(false);
     const on = TeamsSettings.parse({
       tenantId: "acme.com",
@@ -146,6 +163,9 @@ describe("Teams settings", () => {
     });
     expect(TeamsSettings.parse(JSON.parse(JSON.stringify(on)))).toEqual(on);
     expect(teamsConfigured(on)).toBe(true);
+    const web = TeamsSettings.parse({ connection: "teams_web" });
+    expect(TeamsSettings.parse(JSON.parse(JSON.stringify(web)))).toEqual(web);
+    expect(teamsConfigured(web)).toBe(true);
     expect(TeamsSettings.safeParse({ clientId: "not-a-guid" }).success).toBe(false);
     expect(TeamsSettings.safeParse({ tenantId: "acme.com/evil" }).success).toBe(false);
     expect(teamsScopes({ transcripts: false })).not.toContain("OnlineMeetingTranscript.Read.All");

@@ -201,13 +201,16 @@ export function RequirementCard({
       <p className="mt-1.5 text-[13px] leading-relaxed">{req.statement}</p>
       {req.rationale && <p className="mt-1 text-2xs text-muted-foreground">Why: {req.rationale}</p>}
       {req.acceptance.length > 0 && (
-        <ul className="mt-2 space-y-0.5 border-l-2 border-border pl-2.5">
-          {req.acceptance.map((a) => (
-            <li key={a} className="text-2xs text-foreground/85">
-              {a}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-2">
+          <p className="text-2xs font-medium">Acceptance criteria</p>
+          <ul className="mt-1 space-y-0.5 border-l-2 border-border pl-2.5">
+            {req.acceptance.map((a) => (
+              <li key={a} className="text-2xs text-foreground/85">
+                {a}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {req.codeRefs.length > 0 && (
         <p className="mt-2 flex flex-wrap items-center gap-1 text-3xs text-muted-foreground">

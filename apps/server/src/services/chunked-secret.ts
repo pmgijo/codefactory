@@ -6,7 +6,7 @@ import type { SecretStore, StoredSecretKey } from "./secrets";
  * chunks: Windows limits one entry's size, and OAuth tokens outgrow it. The entry named `key`
  * holds a manifest pointing at `<key>.chunk.<id>.<n>` entries.
  */
-export type ChunkedSecretKey = "jira.oauth" | "teams.oauth";
+export type ChunkedSecretKey = "jira.oauth" | "teams.oauth" | "teams.web";
 
 const CHUNK_SIZE = 1200;
 const MAX_CHUNKS = 1000;

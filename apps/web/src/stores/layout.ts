@@ -17,6 +17,8 @@ export const RIGHT = { min: 340, max: 900, default: 460 } as const;
 export const CHIEF = { min: 340, max: 800, default: 480 } as const;
 /** Chief's share of Home's row beside the page, set by dragging the divider between them. */
 export const HOME_CHIEF_SHARE = { min: 0.25, max: 0.75, default: 0.5 } as const;
+/** Brainstorm's share of the row beside a requirements brief. */
+export const BRAINSTORM_SHARE = { min: 0.3, max: 0.7, default: 0.5 } as const;
 export const DRAWER = { min: 140, max: 600, default: 260 } as const;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -45,6 +47,8 @@ interface LayoutState {
   chiefWidth: number;
   /** Chief's share of Home's row (`HOME_CHIEF_SHARE`), set by dragging the divider. */
   homeChiefShare: number;
+  /** Brainstorm's share of the requirements review area. */
+  brainstormShare: number;
   /** Projects expanded in the sidebar's tree (the top bar's switcher keeps its own). */
   expandedProjects: Record<string, boolean>;
   /**
@@ -62,6 +66,7 @@ interface LayoutState {
   toggleChief: (open?: boolean) => void;
   setChiefWidth: (w: number) => void;
   setHomeChiefShare: (share: number) => void;
+  setBrainstormShare: (share: number) => void;
   toggleProject: (id: string, open?: boolean) => void;
   setProjectsPinned: (pinned: boolean) => void;
 }
@@ -81,6 +86,7 @@ export const useLayoutStore = create<LayoutState>()(
       chiefOpen: true,
       chiefWidth: CHIEF.default,
       homeChiefShare: HOME_CHIEF_SHARE.default,
+      brainstormShare: BRAINSTORM_SHARE.default,
       expandedProjects: { "p-storefront": true, "p-billing": true },
       projectsPinned: false,
       setRightWidth: (w) => set({ rightWidth: clamp(w, RIGHT.min, RIGHT.max) }),
@@ -104,6 +110,8 @@ export const useLayoutStore = create<LayoutState>()(
       setChiefWidth: (w) => set({ chiefWidth: clamp(w, CHIEF.min, CHIEF.max) }),
       setHomeChiefShare: (share) =>
         set({ homeChiefShare: clamp(share, HOME_CHIEF_SHARE.min, HOME_CHIEF_SHARE.max) }),
+      setBrainstormShare: (share) =>
+        set({ brainstormShare: clamp(share, BRAINSTORM_SHARE.min, BRAINSTORM_SHARE.max) }),
       toggleProject: (id, open) =>
         set((s) => ({
           expandedProjects: { ...s.expandedProjects, [id]: open ?? !s.expandedProjects[id] },

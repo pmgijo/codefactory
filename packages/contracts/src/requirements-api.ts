@@ -59,6 +59,8 @@ export const AddBriefSourceRequest = z.discriminatedUnion("from", [
     from: z.literal("teams_chat"),
     chatId: TeamsChatId,
     title: z.string().trim().max(300).optional(),
+    /** Limit to messages from the last N 24-hour days; absent reads the latest available messages. */
+    lastDays: z.int().min(1).max(36_500).optional(),
   }),
   z.object({
     from: z.literal("link"),

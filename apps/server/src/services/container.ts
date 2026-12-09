@@ -705,7 +705,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     providerReady: (providerId) => factory.providerRunnableNow(providerId),
     readers: {
       teams: (joinUrl) => teams.readMeeting(joinUrl),
-      teamsChat: (chatId) => teams.readChat(chatId),
+      teamsChat: (chatId, lastDays) => teams.readChat(chatId, lastDays),
     },
     now: briefNow,
     log: opts.log,

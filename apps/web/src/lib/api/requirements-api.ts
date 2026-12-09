@@ -23,7 +23,7 @@ export interface RequirementsApi {
   create(projectId: string, title: string): Promise<RequirementsBrief>;
   view(projectId: string, briefId: string): Promise<BriefView>;
   rename(projectId: string, briefId: string, title: string): Promise<BriefView>;
-  archive(projectId: string, briefId: string): Promise<void>;
+  archive(projectId: string, briefId: string, deleteDocument?: boolean): Promise<void>;
   /** 400 `brief_link_internal`, `brief_link_signin`, `brief_source_unreadable`; 409 duplicate. */
   addSource(projectId: string, briefId: string, req: AddBriefSourceRequest): Promise<BriefView>;
   sourceText(projectId: string, briefId: string, sourceId: string): Promise<BriefSourceText>;
@@ -81,7 +81,8 @@ export function httpRequirementsApi(http: Fetcher): RequirementsApi {
     create: (id, title) => post(base(id), { title }, (v) => RequirementsBrief.parse(v)),
     view: (id, b) => get(at(id, b), asView),
     rename: (id, b, title) => call("PUT", at(id, b), { title }, asView),
-    archive: (id, b) => call("DELETE", at(id, b)),
+    archive: (id, b, deleteDocument) =>
+      call("DELETE", `${at(id, b)}${deleteDocument ? "?deleteDocument=true" : ""}`),
     addSource: (id, b, req) => post(`${at(id, b)}/sources`, req, asView),
     sourceText: (id, b, s) =>
       get(`${at(id, b)}/sources/${enc(s)}`, (v) => BriefSourceText.parse(v)),
