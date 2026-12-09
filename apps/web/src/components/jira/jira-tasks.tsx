@@ -166,7 +166,17 @@ export function ProjectJira({ project }: { project: Project }) {
               task={t}
               now={now}
               onStart={() => start(t)}
-              forCodeFactory={jiraTaskIsMine(t, me)}
+              forCodeFactory={
+                (project.autonomyMode !== "assisted" ||
+                  project.automationIntake?.source !== "github") &&
+                jiraTaskIsMine(
+                  t,
+                  me,
+                  project.autonomyMode === "assisted"
+                    ? project.automationIntake?.jiraLabel
+                    : undefined,
+                )
+              }
               open={opened.has(t.key)}
               onToggle={() => toggle(t.key)}
             />

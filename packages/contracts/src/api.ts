@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Usage } from "./agent-events";
+import { AutomationIntake } from "./automation-intake";
 import { CheckRounds } from "./checks";
 import {
   AutonomyLevel,
@@ -138,6 +139,8 @@ export const UpdateProjectRequest = z.object({
   tiers: ProjectTiersPatch.nullable().optional(),
   /** Link the project to a Jira space (`Project.jira`), change the link, or null to unlink it. */
   jira: JiraLink.nullable().optional(),
+  /** Source and labels for automatic issue intake in Assisted mode. */
+  automationIntake: AutomationIntake.optional(),
   /** Link the project's Sonar projects (`Project.sonar`), change them, or null to unlink. */
   sonar: SonarLink.nullable().optional(),
   /** Link the project to Snyk and Wiz (`Project.security`), change the link, or null to unlink. */

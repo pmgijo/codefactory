@@ -290,7 +290,7 @@ A run's work key (`<kind>:<id>`, default `automation:<file name>`) says what the
 
 ## Issue triage
 
-With the **Issue triage** automation on (GitHub projects only), each new issue goes to the PM with your triage policy. The PM reads it (`get_issue`, `list_issues` for duplicates), applies the decision with `triage_issue` and reports it with `report_triage`:
+With the **Issue triage** automation on, GitHub issue events go to the PM with your triage policy. The PM reads the issue (`get_issue`, `list_issues` for duplicates), applies the decision with `triage_issue` and reports it with `report_triage`:
 
 | Decision | Default labels |
 |---|---|
@@ -331,6 +331,14 @@ policy:
 ```
 
 A triage run stays **running** until the PM reports its decision, and fails if no report arrives within 30 minutes.
+
+### Choose where issue work comes from
+
+In a project's **Settings → Automation issue intake**, choose GitHub, Jira or both for Assisted mode. Existing projects default to both: GitHub follows each automation's event filters without an additional label, and Jira requires `codefactory`. Set a GitHub intake label to require it for GitHub issue-event triage and session starts. Label matching is case-insensitive, and the automation's own event filters still apply. Matching open issues already in the GitHub sync are picked up once per automation for issue-opened and issue-labelled triggers, subject to the automation's switches and guards; comment triggers still need a new comment. Skipped backlog items are retried as guards permit, while a run already attempted is not automatically repeated.
+
+For Jira, link and sign in under **Settings → Jira**, then enable an issue triage automation on a GitHub-connected project. A synced task must be open, assigned to the signed-in Atlassian account and have the selected Jira label. The engineer's assignment and label are the decision: no model triages the task again. With auto-start on it starts a session; otherwise it becomes an inbox decision. Jira reads the linked project's most recently updated tasks (up to 200) about every three minutes, and its optional JQL narrows that list. Custom issue-event automations use GitHub events, not Jira events.
+
+The source and label settings do not change Manual or factory intake, scheduled automations, notifications, or runs started by hand. GitHub triage's author-trust checks still apply; custom session-start automations run the prompt and permissions their owner configured.
 
 ## Automations and the factory
 
