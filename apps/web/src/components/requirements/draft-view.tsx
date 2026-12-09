@@ -3,7 +3,15 @@ import type {
   BriefView,
   UpdateRequirementRequest,
 } from "@codefactory/contracts";
-import { ArrowRight, CheckCheck, FileCheck2, HelpCircle, Scale, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCheck,
+  ChevronRight,
+  FileCheck2,
+  HelpCircle,
+  Scale,
+  Sparkles,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { EmptyState, SectionLabel } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
@@ -30,6 +38,29 @@ function Section({
       </SectionLabel>
       {children}
     </section>
+  );
+}
+
+function DetailsSection({
+  title,
+  count,
+  children,
+  initiallyOpen = false,
+}: {
+  title: string;
+  count?: number;
+  children: ReactNode;
+  initiallyOpen?: boolean;
+}) {
+  return (
+    <details open={initiallyOpen} className="group rounded-lg border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" />
+        {title}
+        {count !== undefined && <span className="text-muted-foreground">({count})</span>}
+      </summary>
+      <div className="space-y-2 border-t border-border px-4 py-3">{children}</div>
+    </details>
   );
 }
 
@@ -192,170 +223,196 @@ export function DraftView({
         )}
       </div>
 
-      <Section title="Summary">
+      <Section title="Overview">
         <p className="text-[13px] leading-relaxed">{draft.summary}</p>
-        <p className="text-[13px] leading-relaxed text-muted-foreground">{draft.problem}</p>
+        <p className="text-[13px] leading-relaxed text-muted-foreground">
+          <span className="font-medium text-foreground">Problem: </span>
+          {draft.problem}
+        </p>
       </Section>
 
-      {draft.goals.length > 0 && (
-        <Section title="Goals" count={draft.goals.length}>
-          <ul className="space-y-1 text-[13px]">
-            {draft.goals.map((g) => (
-              <li key={g.id}>
-                <span className="mr-1 font-mono text-2xs text-muted-foreground">{g.id}</span>
-                {g.text}
-                {g.measure ? (
-                  <span className="text-muted-foreground"> · measure: {g.measure}</span>
-                ) : (
-                  <span className="text-status-waiting"> · no measure yet</span>
-                )}
-              </li>
-            ))}
-          </ul>
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold">Requirements to review</h3>
+          <p className="mt-1 text-2xs text-muted-foreground">
+            Review each requirement and choose whether to accept it, reject it or leave it out of
+            scope.
+          </p>
+        </div>
+        <Section title="Functional requirements" count={functional.length}>
+          <div className="space-y-2">{functional.map(card)}</div>
         </Section>
-      )}
+        {quality.length > 0 && (
+          <Section title="Quality requirements" count={quality.length}>
+            <div className="space-y-2">{quality.map(card)}</div>
+          </Section>
+        )}
+      </div>
 
-      {draft.conflicts.length > 0 && (
-        <Section title="Sources disagree" count={draft.conflicts.length}>
-          {draft.conflicts.map((c) => (
-            <div
-              key={c.id}
-              id={c.id}
-              className="rounded-lg border border-status-waiting/40 bg-status-waiting/5 p-3"
-            >
-              <p className="flex items-center gap-1.5 text-[13px] font-medium">
-                <Scale className="size-3.5" /> {c.topic}
-              </p>
-              <ul className="mt-1.5 space-y-1.5">
-                {c.positions.map((p) => (
-                  <li key={p.text} className="text-[13px]">
-                    {p.text}
-                    <Citations sources={p.sources} all={b.sources} />
-                  </li>
-                ))}
-              </ul>
-              {c.suggestion && (
-                <p className="mt-1.5 text-2xs text-muted-foreground">Suggestion: {c.suggestion}</p>
-              )}
-            </div>
-          ))}
-        </Section>
-      )}
-
-      {draft.questions.length > 0 && (
-        <Section title="Open questions" count={draft.questions.filter((q) => !q.answer).length}>
-          <ul className="space-y-2">
-            {draft.questions.map((q) => (
-              <QuestionRow
-                key={`${q.id}-${q.answeredAt ?? ""}`}
-                q={q}
-                blocking={findingsFor(q.id).some((f) => f.severity === "block")}
-                onAnswer={(text) => answer.mutate({ id: q.id, text })}
-              />
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      <Section title="Functional requirements" count={functional.length}>
-        <div className="space-y-2">{functional.map(card)}</div>
-      </Section>
-      {quality.length > 0 && (
-        <Section title="Quality requirements" count={quality.length}>
-          <div className="space-y-2">{quality.map(card)}</div>
-        </Section>
-      )}
-
-      {draft.scenarios.length > 0 && (
-        <Section title="Scenarios" count={draft.scenarios.length}>
-          {draft.scenarios.map((s) => (
-            <div key={s.id} className="text-[13px]">
-              <p className="font-medium">
-                <span className="mr-1 font-mono text-2xs text-muted-foreground">{s.id}</span>
-                {s.title} <span className="font-normal text-muted-foreground">({s.actor})</span>
-              </p>
-              <p className="whitespace-pre-line text-muted-foreground">{s.narrative}</p>
-            </div>
-          ))}
-        </Section>
-      )}
-
-      {(draft.inScope.length > 0 || draft.outOfScope.length > 0) && (
-        <Section title="Scope">
-          <div className="grid gap-4 text-[13px] sm:grid-cols-2">
-            <ul className="list-disc space-y-0.5 pl-4">
-              {draft.inScope.map((s) => (
-                <li key={s}>{s}</li>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">Questions and supporting details</h3>
+        {draft.questions.length > 0 && (
+          <DetailsSection
+            title="Questions"
+            count={draft.questions.length}
+            initiallyOpen={draft.questions.some((q) =>
+              findingsFor(q.id).some((f) => f.severity === "block"),
+            )}
+          >
+            <p className="text-2xs text-muted-foreground">
+              {draft.questions.filter((q) => !q.answer).length} unanswered
+            </p>
+            <ul className="space-y-2">
+              {draft.questions.map((q) => (
+                <QuestionRow
+                  key={`${q.id}-${q.answeredAt ?? ""}`}
+                  q={q}
+                  blocking={findingsFor(q.id).some((f) => f.severity === "block")}
+                  onAnswer={(text) => answer.mutate({ id: q.id, text })}
+                />
               ))}
             </ul>
-            <ul className="space-y-0.5 text-muted-foreground">
-              {draft.outOfScope.map((o) => (
-                <li key={o.text}>
-                  Not: {o.text}
-                  {o.reason && ` (${o.reason})`}
+          </DetailsSection>
+        )}
+        {draft.conflicts.length > 0 && (
+          <DetailsSection title="Sources disagree" count={draft.conflicts.length}>
+            {draft.conflicts.map((c) => (
+              <div
+                key={c.id}
+                id={c.id}
+                className="rounded-lg border border-status-waiting/40 bg-status-waiting/5 p-3"
+              >
+                <p className="flex items-center gap-1.5 text-[13px] font-medium">
+                  <Scale className="size-3.5" /> {c.topic}
+                </p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {c.positions.map((p) => (
+                    <li key={p.text} className="text-[13px]">
+                      {p.text}
+                      <Citations sources={p.sources} all={b.sources} />
+                    </li>
+                  ))}
+                </ul>
+                {c.suggestion && (
+                  <p className="mt-1.5 text-2xs text-muted-foreground">
+                    Suggestion: {c.suggestion}
+                  </p>
+                )}
+              </div>
+            ))}
+          </DetailsSection>
+        )}
+
+        {draft.goals.length > 0 && (
+          <DetailsSection title="Goals" count={draft.goals.length}>
+            <ul className="space-y-1 text-[13px]">
+              {draft.goals.map((g) => (
+                <li key={g.id}>
+                  <span className="mr-1 font-mono text-2xs text-muted-foreground">{g.id}</span>
+                  {g.text}
+                  {g.measure ? (
+                    <span className="text-muted-foreground"> · measure: {g.measure}</span>
+                  ) : (
+                    <span className="text-status-waiting"> · no measure yet</span>
+                  )}
                 </li>
               ))}
             </ul>
-          </div>
-        </Section>
-      )}
+          </DetailsSection>
+        )}
 
-      {draft.notes.length > 0 && (
-        <Section title="Decisions, assumptions and risks" count={draft.notes.length}>
-          <ul className="space-y-1 text-[13px]">
-            {draft.notes.map((n) => (
-              <li key={`${n.kind}-${n.text}`} className="flex gap-2">
-                <Pill className="mt-0.5 bg-muted text-muted-foreground">{n.kind}</Pill>
-                <span>
-                  {n.text}
-                  {n.mitigation && (
-                    <span className="text-muted-foreground"> Mitigation: {n.mitigation}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {draft.stakeholders.length > 0 && (
-        <Section title="Stakeholders" count={draft.stakeholders.length}>
-          <ul className="space-y-0.5 text-[13px]">
-            {draft.stakeholders.map((s) => (
-              <li key={s.name}>
-                <span className="font-medium">{s.name}</span>
-                {s.role && `, ${s.role}`}
-                {s.interest && <span className="text-muted-foreground">: {s.interest}</span>}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {draft.codeFindings.length > 0 && (
-        <Section title="In the code today" count={draft.codeFindings.length}>
-          <ul className="space-y-1 text-[13px]">
-            {draft.codeFindings.map((f) => (
-              <li key={f.path}>
-                <code className="rounded bg-muted px-1 font-mono text-2xs">{f.path}</code> {f.note}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {draft.glossary.length > 0 && (
-        <Section title="Glossary">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
-            {draft.glossary.map((g) => (
-              <div key={g.term} className="contents">
-                <dt className="font-medium">{g.term}</dt>
-                <dd className="text-muted-foreground">{g.meaning}</dd>
+        {draft.scenarios.length > 0 && (
+          <DetailsSection title="Scenarios" count={draft.scenarios.length}>
+            {draft.scenarios.map((s) => (
+              <div key={s.id} className="text-[13px]">
+                <p className="font-medium">
+                  <span className="mr-1 font-mono text-2xs text-muted-foreground">{s.id}</span>
+                  {s.title} <span className="font-normal text-muted-foreground">({s.actor})</span>
+                </p>
+                <p className="whitespace-pre-line text-muted-foreground">{s.narrative}</p>
               </div>
             ))}
-          </dl>
-        </Section>
-      )}
+          </DetailsSection>
+        )}
+
+        {(draft.inScope.length > 0 || draft.outOfScope.length > 0) && (
+          <DetailsSection title="Scope">
+            <div className="grid gap-4 text-[13px] sm:grid-cols-2">
+              <ul className="list-disc space-y-0.5 pl-4">
+                {draft.inScope.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+              <ul className="space-y-0.5 text-muted-foreground">
+                {draft.outOfScope.map((o) => (
+                  <li key={o.text}>
+                    Not: {o.text}
+                    {o.reason && ` (${o.reason})`}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </DetailsSection>
+        )}
+
+        {draft.notes.length > 0 && (
+          <DetailsSection title="Decisions, assumptions and risks" count={draft.notes.length}>
+            <ul className="space-y-1 text-[13px]">
+              {draft.notes.map((n) => (
+                <li key={`${n.kind}-${n.text}`} className="flex gap-2">
+                  <Pill className="mt-0.5 bg-muted text-muted-foreground">{n.kind}</Pill>
+                  <span>
+                    {n.text}
+                    {n.mitigation && (
+                      <span className="text-muted-foreground"> Mitigation: {n.mitigation}</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </DetailsSection>
+        )}
+
+        {draft.stakeholders.length > 0 && (
+          <DetailsSection title="Stakeholders" count={draft.stakeholders.length}>
+            <ul className="space-y-0.5 text-[13px]">
+              {draft.stakeholders.map((s) => (
+                <li key={s.name}>
+                  <span className="font-medium">{s.name}</span>
+                  {s.role && `, ${s.role}`}
+                  {s.interest && <span className="text-muted-foreground">: {s.interest}</span>}
+                </li>
+              ))}
+            </ul>
+          </DetailsSection>
+        )}
+
+        {draft.codeFindings.length > 0 && (
+          <DetailsSection title="In the code today" count={draft.codeFindings.length}>
+            <ul className="space-y-1 text-[13px]">
+              {draft.codeFindings.map((f) => (
+                <li key={f.path}>
+                  <code className="rounded bg-muted px-1 font-mono text-2xs">{f.path}</code>{" "}
+                  {f.note}
+                </li>
+              ))}
+            </ul>
+          </DetailsSection>
+        )}
+
+        {draft.glossary.length > 0 && (
+          <DetailsSection title="Glossary">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
+              {draft.glossary.map((g) => (
+                <div key={g.term} className="contents">
+                  <dt className="font-medium">{g.term}</dt>
+                  <dd className="text-muted-foreground">{g.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </DetailsSection>
+        )}
+      </div>
     </div>
   );
 }

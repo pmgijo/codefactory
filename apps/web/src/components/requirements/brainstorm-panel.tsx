@@ -76,7 +76,10 @@ function AnalystChat({ session }: { session: Session }) {
 export function BrainstormPanel({ view }: { view: BriefView }) {
   const session = useSession(view.analyst?.sessionId);
   return (
-    <aside className="flex min-h-[480px] flex-col lg:min-h-0" aria-label="Brainstorm">
+    <aside
+      className="flex min-h-[480px] min-w-0 flex-1 flex-col lg:min-h-0"
+      aria-label="Brainstorm"
+    >
       <header className="flex shrink-0 items-center gap-1.5 border-b border-border px-3 py-2">
         <MessageSquareText className="size-3.5 text-muted-foreground" aria-hidden />
         <h2 className="text-[13px] font-medium">Brainstorm with the analyst</h2>

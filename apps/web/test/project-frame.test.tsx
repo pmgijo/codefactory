@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { ProjectFrame } from "@/components/project/project-frame";
 import { createMockClient } from "@/lib/api/mock";
 import { ProjectPage } from "@/routes/project";
 import { useLayoutStore } from "@/stores/layout";
@@ -73,6 +74,24 @@ describe("Assistant beside the project", () => {
     useLayoutStore.setState({ assistantOpen: true });
     const { unmount } = render("github");
     expect(await screen.findByTestId("project-assistant-dock")).toBeTruthy();
+    unmount();
+    render("sessions");
+    expect(await screen.findByTestId("project-assistant-dock")).toBeTruthy();
+  });
+
+  it("hides the Assistant on Requirements without changing its open state on other pages", async () => {
+    useLayoutStore.setState({ assistantOpen: true });
+    const { unmount } = renderWithClient(
+      <ProjectFrame projectId={PROJECT} section="requirements">
+        <div>Requirements content</div>
+      </ProjectFrame>,
+      createMockClient(),
+      { withRouter: true },
+    );
+    expect(await screen.findByText("Requirements content")).toBeTruthy();
+    expect(screen.queryByTestId("project-assistant-dock")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Assistant/ })).toBeNull();
+    expect(useLayoutStore.getState().assistantOpen).toBe(true);
     unmount();
     render("sessions");
     expect(await screen.findByTestId("project-assistant-dock")).toBeTruthy();

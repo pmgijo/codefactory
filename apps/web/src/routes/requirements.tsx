@@ -1,16 +1,27 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/bits";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { BriefPage } from "@/components/requirements/brief-page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { ago } from "@/lib/format";
-import { useBriefs } from "@/lib/requirements";
+import { requirementsKeys, useBriefs } from "@/lib/requirements";
 
 /**
  * A project's requirements briefs (§12.9): the list, or one brief's page. A brief gathers what a
@@ -73,6 +84,23 @@ function NewBrief({ projectId }: { projectId: string }) {
 
 function BriefList({ projectId }: { projectId: string }) {
   const { data, isLoading } = useBriefs(projectId);
+  const client = useClient();
+  const queryClient = useQueryClient();
+  const [archiving, setArchiving] = useState<{ id: string; title: string; slug: string } | null>(
+    null,
+  );
+  const archive = useMutation({
+    mutationFn: (id: string) => client.requirements.archive(projectId, id, true),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: requirementsKeys.list(projectId),
+        exact: true,
+      });
+      setArchiving(null);
+      toast.success("Brief archived");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : String(error)),
+  });
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6" data-testid="requirements-list">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -96,11 +124,11 @@ function BriefList({ projectId }: { projectId: string }) {
       {data && data.length > 0 && (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {data.map((b) => (
-            <li key={b.id}>
+            <li key={b.id} className="flex items-center">
               <Link
                 to="/projects/$projectId/requirements/$briefId"
                 params={{ projectId, briefId: b.id }}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted/50"
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted/50"
               >
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{b.title}</span>
                 <span className="text-2xs text-muted-foreground tabular-nums">
@@ -123,10 +151,48 @@ function BriefList({ projectId }: { projectId: string }) {
                   {ago(b.updatedAt)}
                 </span>
               </Link>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="mr-3 shrink-0"
+                aria-label={`Archive ${b.title}`}
+                onClick={() => setArchiving(b)}
+              >
+                <Trash2 />
+              </Button>
             </li>
           ))}
         </ul>
       )}
+      <AlertDialog open={archiving !== null} onOpenChange={(open) => !open && setArchiving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive {archiving?.title}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              The brief will disappear from this list, but its data and analyst session will be
+              retained. The file{" "}
+              <span className="font-mono break-all">
+                .codefactory/requirements/{archiving?.slug}.md
+              </span>{" "}
+              will be deleted if present, including any manual edits. Existing Jira tickets and
+              GitHub issues will not be changed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={archive.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={archive.isPending}
+              onClick={(event) => {
+                event.preventDefault();
+                if (archiving) archive.mutate(archiving.id);
+              }}
+            >
+              Archive brief
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
