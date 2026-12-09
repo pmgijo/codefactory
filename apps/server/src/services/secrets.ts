@@ -3,14 +3,16 @@ import type { SecretKey } from "@codefactory/contracts";
 /**
  * What the keychain holds: the secrets a person can set (`SecretKey`), and those CodeFactory
  * keeps itself, which no API sets or lists (the Atlassian sign-in, `jira.oauth`; the Microsoft
- * sign-in for Teams, `teams.oauth`), each split into chunks (`chunked-secret.ts`).
+ * sign-ins for Teams, `teams.oauth` and `teams.web`), each split into chunks (`chunked-secret.ts`).
  */
 export type StoredSecretKey =
   | SecretKey
   | "jira.oauth"
   | `jira.oauth.chunk.${string}.${number}`
   | "teams.oauth"
-  | `teams.oauth.chunk.${string}.${number}`;
+  | `teams.oauth.chunk.${string}.${number}`
+  | "teams.web"
+  | `teams.web.chunk.${string}.${number}`;
 
 /**
  * Secrets in the OS keychain (§6), e.g. an optional ElevenLabs key. Values never go to files,

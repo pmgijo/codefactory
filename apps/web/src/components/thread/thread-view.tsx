@@ -154,11 +154,24 @@ export function ThreadView({
           earlier={earlier}
         />
       ) : firstMessage ? (
-        <FirstMessage input={firstMessage} status={session.status} />
-      ) : isLoading || !transcript || !threadId ? (
+        <FirstMessage
+          input={firstMessage}
+          status={session.status}
+          showUndeliveredNotice={Boolean(transcript && !isLoading)}
+        />
+      ) : isLoading || !transcript ? (
         <div className="flex-1">
           <TranscriptSkeleton />
         </div>
+      ) : !threadId && (session.status === "stopped" || session.status === "failed") ? (
+        <EmptyState
+          icon={<Sparkles />}
+          title={session.status === "stopped" ? "Session stopped" : "Session failed"}
+          className="flex-1"
+        >
+          No conversation was recorded.{" "}
+          {session.startError?.message ?? "Check the inbox for details or start a new session."}
+        </EmptyState>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">{empty}</div>
       )}

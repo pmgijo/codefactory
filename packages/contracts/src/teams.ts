@@ -2,13 +2,12 @@ import { z } from "zod";
 
 /**
  * Microsoft Teams as a requirements source (`docs/teams-meeting-source.md`). CodeFactory reads a
- * meeting's chat and, where allowed, its transcript through Microsoft Graph with the person's own
- * sign-in, from the server, into a requirements brief (§12.9). Nothing is written to Teams.
+ * meeting's chat and, where allowed, its transcript with the person's own sign-in, from the
+ * server, into a requirements brief (§12.9). Nothing is written to Teams.
  *
- * - The connection is CodeFactory's (`settings.teams`): the person's organisation (tenant) and
- *   the app registered for CodeFactory in it (its client id). Neither is a secret.
- * - The sign-in's tokens live in the OS keychain (`teams.oauth`), never in a file, a log, an API
- *   answer, the browser or an agent.
+ * - The registered connection uses a tenant and app id; the opt-in Teams web connection uses
+ *   the Teams web client and an undocumented chat service.
+ * - The sign-in's tokens live in the OS keychain, never in a log, an API answer or an agent.
  */
 
 /** Microsoft's sign-in host; the only one CodeFactory sends a Teams sign-in to. */
@@ -41,8 +40,10 @@ export const TeamsClientId = z
     message: "The app's Application (client) ID, a GUID",
   });
 
-/** `settings.teams`: where to sign in. Off until both are set. */
+/** `settings.teams`: connection method and registered-app settings. */
 export const TeamsSettings = z.object({
+  /** Registered Graph application, or the opt-in Teams web-client connection. */
+  connection: z.enum(["registered", "teams_web"]).default("registered"),
   tenantId: TeamsTenant.default(""),
   clientId: TeamsClientId.default(""),
   /**
@@ -55,7 +56,9 @@ export type TeamsSettings = z.infer<typeof TeamsSettings>;
 
 /** True when Teams can be signed in to: both the tenant and the client id are set. */
 export function teamsConfigured(settings: TeamsSettings): boolean {
-  return settings.tenantId !== "" && settings.clientId !== "";
+  return (
+    settings.connection === "teams_web" || (settings.tenantId !== "" && settings.clientId !== "")
+  );
 }
 
 /** The delegated permissions CodeFactory asks for: reading only, the person's own data. */
@@ -80,6 +83,7 @@ export function teamsScopes(settings: Pick<TeamsSettings, "transcripts">): strin
  */
 export const TeamsConnection = z.object({
   state: z.enum(["unconfigured", "disconnected", "pending", "connected", "error"]),
+  connection: z.enum(["registered", "teams_web"]).default("registered"),
   account: z.object({ name: z.string(), email: z.string().nullable() }).nullable(),
   /** Whether the sign-in includes reading transcripts. */
   transcripts: z.boolean(),
@@ -131,7 +135,10 @@ export const TeamsJoinUrl = z
 export const TeamsChatId = z
   .string()
   .max(300)
-  .regex(/^19:[A-Za-z0-9_\-.=]+@(thread\.(v2|tacv2|skype)|unq\.gbl\.spaces)$/, "A Teams chat id");
+  .regex(
+    /^(?:48:notes|19:[A-Za-z0-9_\-.=]+@(thread\.(v2|tacv2|skype)|unq\.gbl\.spaces))$/,
+    "A Teams chat id",
+  );
 
 /** A chat the person is in, to pick as a source. */
 export const TeamsChat = z.object({

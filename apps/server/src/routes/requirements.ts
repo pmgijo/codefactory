@@ -48,7 +48,7 @@ export function projectRequirementsRoutes(s: AppServices) {
     })
     .delete("/:id/requirements/:briefId", (c) => {
       const { id, briefId } = c.req.param();
-      s.briefs.archive(id, briefId);
+      s.briefs.archive(id, briefId, c.req.query("deleteDocument") === "true");
       return c.json({ archived: briefId });
     })
     .post("/:id/requirements/:briefId/sources", jsonBody(AddBriefSourceRequest), async (c) => {

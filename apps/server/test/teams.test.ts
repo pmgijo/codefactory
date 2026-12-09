@@ -270,4 +270,51 @@ describe("Teams chats", () => {
     expect(read.text).toContain("[2026-12-06 09:12] Ana Lee: Apple Pay first");
     await expect(service.readChat("../me/messages")).rejects.toThrow(/Not a Teams chat id/);
   });
+
+  it("filters registered-app chat messages by a rolling date interval", async () => {
+    const messages = [
+      {
+        messageType: "message",
+        createdDateTime: "2026-12-08T10:00:00Z",
+        body: { content: "boundary" },
+      },
+      { messageType: "message", createdDateTime: "2026-12-08T09:59:59Z", body: { content: "old" } },
+      {
+        messageType: "message",
+        createdDateTime: "2026-12-09T10:00:01Z",
+        body: { content: "future" },
+      },
+      {
+        messageType: "message",
+        createdDateTime: "2026-12-09T09:00:00Z",
+        body: { content: "recent" },
+      },
+    ];
+    const ms = scripted([
+      [/oauth2\/v2\.0\/token$/, () => tokenAnswer(1)],
+      [/\/messages/, () => json({ value: messages })],
+      [/\/chats\/[^/?]+\?/, () => json({ id: "19:squad@thread.v2", topic: "Squad" })],
+    ]);
+    const service = new TeamsService({
+      secrets: new MemorySecretStore(),
+      settings: () => settings,
+      serverUrl: () => "http://localhost:4318",
+      fetch: ms.fetch,
+      now: () => new Date("2026-12-09T10:00:00Z"),
+    });
+    await signIn(service.oauth);
+    const filtered = await service.readChat("19:squad@thread.v2", 1);
+    expect(filtered.text).toContain("2026-12-08T10:00:00.000Z");
+    expect(filtered.text).toContain("boundary");
+    expect(filtered.text).toContain("recent");
+    expect(filtered.text).not.toContain("old");
+    expect(filtered.text).not.toContain("future");
+    expect((await service.readChat("19:squad@thread.v2")).text).toContain("old");
+    messages.push({
+      messageType: "message",
+      createdDateTime: "invalid",
+      body: { content: "unknown" },
+    });
+    await expect(service.readChat("19:squad@thread.v2", 1)).rejects.toThrow(/no valid timestamp/);
+  });
 });

@@ -45,12 +45,12 @@ function Row({
       aria-selected={selected}
       onClick={onClick}
       className={cn(
-        "flex w-full items-baseline gap-2 rounded-md border border-border px-2.5 py-1.5 text-left hover:border-input",
+        "flex w-full min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-md border border-border px-2.5 py-1.5 text-left hover:border-input",
         selected && "border-primary bg-primary/5",
       )}
     >
-      <span className="min-w-0 flex-1 truncate font-medium">{title}</span>
-      <span className="shrink-0 text-2xs text-muted-foreground">{detail}</span>
+      <span className="min-w-0 flex-1 break-words font-medium">{title}</span>
+      <span className="max-w-full text-2xs text-muted-foreground">{detail}</span>
     </button>
   );
 }
@@ -70,7 +70,8 @@ export function TeamsMeetingPicker({
 }) {
   const { data: status } = useTeamsStatus();
   const state = status?.state ?? "unconfigured";
-  const [what, setWhat] = useState<"meetings" | "chats">("meetings");
+  const [selectedWhat, setWhat] = useState<"meetings" | "chats">("meetings");
+  const what = status?.connection === "teams_web" ? "chats" : selectedWhat;
   const [q, setQ] = useState("");
   const settled = useDebouncedValue(q.trim(), 300);
   const connected = state === "connected";
@@ -121,9 +122,12 @@ export function TeamsMeetingPicker({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <div className="flex gap-0.5 rounded-md bg-muted p-0.5 text-2xs" role="tablist">
-          {(["meetings", "chats"] as const).map((w) => (
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 gap-0.5 rounded-md bg-muted p-0.5 text-2xs" role="tablist">
+          {(status?.connection === "teams_web"
+            ? (["chats"] as const)
+            : (["meetings", "chats"] as const)
+          ).map((w) => (
             <button
               key={w}
               type="button"
@@ -139,13 +143,17 @@ export function TeamsMeetingPicker({
             </button>
           ))}
         </div>
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={
-              what === "meetings" ? "Search meetings by name" : "Search chats by name or person"
+              what === "meetings"
+                ? "Search meetings by name"
+                : status?.connection === "teams_web"
+                  ? "Search by topic or last sender"
+                  : "Search chats by name or person"
             }
             aria-label={what === "meetings" ? "Search meetings" : "Search chats"}
             className="h-8 pl-7"
@@ -153,7 +161,7 @@ export function TeamsMeetingPicker({
         </div>
       </div>
       <div
-        className="max-h-56 space-y-1 overflow-y-auto"
+        className="max-h-56 min-w-0 space-y-1 overflow-y-auto"
         role="listbox"
         aria-label={what === "meetings" ? "Meetings" : "Chats"}
       >
@@ -197,6 +205,8 @@ export function TeamsMeetingPicker({
           ? `Reads the meeting chat${status?.transcripts ? " and the transcript, if it was transcribed" : ""}`
           : "Reads the chat's latest messages (up to 2,000)"}
         , with your own access. Nothing is posted to Teams.
+        {status?.connection === "teams_web" &&
+          " For a meeting transcript, download it from Teams and add it as a file."}
       </p>
     </div>
   );

@@ -1,12 +1,14 @@
 import type { BriefView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Loader2, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ResizeHandle } from "@/components/shell/resize-handle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { ticketsLabel, useBrief, useBriefChange } from "@/lib/requirements";
 import { cn } from "@/lib/utils";
+import { BRAINSTORM_SHARE, useLayoutStore } from "@/stores/layout";
 import { BrainstormPanel } from "./brainstorm-panel";
 import { DraftView } from "./draft-view";
 import { ProgressView } from "./progress-view";
@@ -49,6 +51,51 @@ function Stepper({ view }: { view: BriefView }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function ReviewAndBrainstorm({ view, children }: { view: BriefView; children: React.ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const share = useLayoutStore((s) => s.brainstormShare);
+  const setShare = useLayoutStore((s) => s.setBrainstormShare);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={row} className="flex min-h-0 min-w-0 flex-col lg:flex-row">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto border-border lg:border-x">
+        {children}
+      </main>
+      <ResizeHandle
+        className="hidden lg:block"
+        label="Resize brainstorm panel"
+        value={share * width}
+        direction={-1}
+        onResize={(px) => width > 0 && setShare(px / width)}
+        onReset={() => setShare(BRAINSTORM_SHARE.default)}
+        keyboard={{
+          min: width * BRAINSTORM_SHARE.min,
+          max: width * BRAINSTORM_SHARE.max,
+          step: 32,
+          controls: "requirements-brainstorm",
+        }}
+      />
+      <div
+        id="requirements-brainstorm"
+        className="flex min-h-0 min-w-0 flex-col lg:shrink-0 lg:[width:var(--brainstorm-width)]"
+        style={{ "--brainstorm-width": `${share * 100}%` } as React.CSSProperties}
+      >
+        <BrainstormPanel view={view} />
+      </div>
+    </div>
   );
 }
 
@@ -110,9 +157,9 @@ export function BriefPage({ projectId, briefId }: { projectId: string; briefId: 
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)_minmax(320px,400px)]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)]">
         <SourcesPanel projectId={projectId} view={view} />
-        <main className="min-h-0 overflow-y-auto border-border lg:border-x">
+        <ReviewAndBrainstorm view={view}>
           <div className="flex gap-4 border-b border-border px-4 sm:px-6" role="tablist">
             {(
               [
@@ -147,8 +194,7 @@ export function BriefPage({ projectId, briefId }: { projectId: string; briefId: 
             {open === "work" && <WorkView projectId={projectId} view={view} />}
             {open === "progress" && <ProgressView view={view} />}
           </div>
-        </main>
-        <BrainstormPanel view={view} />
+        </ReviewAndBrainstorm>
       </div>
     </div>
   );

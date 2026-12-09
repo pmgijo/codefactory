@@ -88,6 +88,8 @@ function AddSourceDialog({
   const [url, setUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [teams, setTeams] = useState<TeamsPick | null>(null);
+  const [chatRange, setChatRange] = useState<"all" | "days">("all");
+  const [chatDays, setChatDays] = useState("");
   const add = useBriefChange(
     projectId,
     briefId,
@@ -100,6 +102,8 @@ function AddSourceDialog({
     setUrl("");
     setFile(null);
     setTeams(null);
+    setChatRange("all");
+    setChatDays("");
   };
   const submit = async () => {
     let req: AddBriefSourceRequest;
@@ -124,7 +128,12 @@ function AddSourceDialog({
       req =
         teams.from === "teams"
           ? { from: "teams", joinUrl: teams.joinUrl.trim(), ...named }
-          : { from: "teams_chat", chatId: teams.chatId, ...named };
+          : {
+              from: "teams_chat",
+              chatId: teams.chatId,
+              ...named,
+              ...(chatRange === "days" ? { lastDays: Number(chatDays) } : {}),
+            };
     } else
       req = { from: "link", url: url.trim(), ...(title.trim() ? { title: title.trim() } : {}) };
     await add.mutateAsync(req);
@@ -135,12 +144,16 @@ function AddSourceDialog({
     (mode === "text" && title.trim() && text.trim()) ||
     (mode === "file" && file) ||
     (mode === "link" && /^https?:\/\//.test(url.trim())) ||
-    (mode === "teams" && teamsPickReady(teams));
+    (mode === "teams" &&
+      teamsPickReady(teams) &&
+      (teams.from !== "teams_chat" ||
+        chatRange === "all" ||
+        (/^\d+$/.test(chatDays) && Number(chatDays) >= 1 && Number(chatDays) <= 36_500)));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
+        <DialogHeader className="min-w-0 pr-8">
           <DialogTitle>Add a source</DialogTitle>
           <DialogDescription>
             Anything that says what's needed: a Teams meeting or chat, a transcript, a chat, an
@@ -148,7 +161,7 @@ function AddSourceDialog({
             this computer.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex gap-1 rounded-lg bg-muted p-0.5 text-[13px]" role="tablist">
+        <div className="flex min-w-0 gap-1 rounded-lg bg-muted p-0.5 text-[13px]" role="tablist">
           {(
             [
               ["text", "Paste"],
@@ -167,7 +180,7 @@ function AddSourceDialog({
                 setUrl("");
               }}
               className={cn(
-                "flex-1 rounded-md px-2 py-1 text-muted-foreground",
+                "min-w-0 flex-1 rounded-md px-2 py-1 text-muted-foreground",
                 mode === m && "bg-background font-medium text-foreground shadow-xs",
               )}
             >
@@ -175,7 +188,7 @@ function AddSourceDialog({
             </button>
           ))}
         </div>
-        <div className="space-y-3 text-[13px]">
+        <div className="min-w-0 space-y-3 text-[13px]">
           {(mode === "text" || mode === "file") && (
             <label className="block space-y-1">
               <span className="text-2xs text-muted-foreground">What it is</span>
@@ -229,6 +242,7 @@ function AddSourceDialog({
             <div className="space-y-1">
               <input
                 type="file"
+                className="max-w-full"
                 accept=".docx,.vtt,.srt,.txt,.md,.html,.htm,.eml,.csv,.json"
                 aria-label="File"
                 onChange={(e) => {
@@ -243,13 +257,56 @@ function AddSourceDialog({
             </div>
           )}
           {mode === "teams" && (
-            <TeamsMeetingPicker
-              pick={teams}
-              onPick={(next, name) => {
-                setTeams(next);
-                if (name) setTitle(name);
-              }}
-            />
+            <>
+              <TeamsMeetingPicker
+                pick={teams}
+                onPick={(next, name) => {
+                  setTeams(next);
+                  if (name) setTitle(name);
+                }}
+              />
+              {teams?.from === "teams_chat" && (
+                <div className="space-y-2">
+                  <label className="block space-y-1">
+                    <span className="text-2xs text-muted-foreground">Chat message range</span>
+                    <select
+                      className={SELECT}
+                      value={chatRange}
+                      onChange={(e) => setChatRange(e.target.value === "days" ? "days" : "all")}
+                    >
+                      <option value="all">All available messages</option>
+                      <option value="days">Last number of days</option>
+                    </select>
+                  </label>
+                  {chatRange === "days" && (
+                    <div className="space-y-1">
+                      <label htmlFor="teams-chat-days" className="text-2xs text-muted-foreground">
+                        Number of days
+                      </label>
+                      <Input
+                        id="teams-chat-days"
+                        type="number"
+                        min={1}
+                        max={36500}
+                        step={1}
+                        value={chatDays}
+                        onChange={(e) => setChatDays(e.target.value)}
+                        aria-describedby="teams-chat-days-help"
+                      />
+                      <span
+                        id="teams-chat-days-help"
+                        className="block text-2xs text-muted-foreground"
+                      >
+                        Enter a whole number from 1 to 36,500. Each day is 24 hours.
+                      </span>
+                    </div>
+                  )}
+                  <p className="text-2xs text-muted-foreground">
+                    The range is applied to the latest 2,000 messages at most.
+                  </p>
+                </div>
+              )}
+            </>
           )}
           {mode === "link" && (
             <>

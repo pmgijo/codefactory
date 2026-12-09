@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   type AddBriefSourceRequest,
@@ -22,6 +22,7 @@ import {
   type UpdateRequirementRequest,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound, ServiceError } from "../errors";
+import { resolveInside } from "../files/path-guard";
 import type { SessionRepo } from "../sessions/repo";
 import { requirementsDocument } from "./doc";
 import type { BriefFiles } from "./files";
@@ -156,8 +157,19 @@ export class BriefService {
     return this.save({ ...this.get(projectId, briefId), title });
   }
 
-  archive(projectId: string, briefId: string): RequirementsBrief {
+  archive(projectId: string, briefId: string, deleteDocument = false): RequirementsBrief {
     const brief = this.get(projectId, briefId);
+    if (brief.archivedAt) return brief;
+    if (deleteDocument) {
+      const project = this.deps.projects.get(projectId);
+      const file = resolveInside(
+        project.path,
+        join(".codefactory", "requirements", `${brief.slug}.md`),
+      );
+      rmSync(file, {
+        force: true,
+      });
+    }
     return this.save({ ...brief, archivedAt: this.deps.now().toISOString() });
   }
 
@@ -378,8 +390,9 @@ export class BriefService {
     const project = this.deps.projects.get(projectId);
     const path = `.codefactory/requirements/${brief.slug}.md`;
     const at = this.deps.now();
-    const file = join(project.path, path);
+    const file = resolveInside(project.path, path);
     mkdirSync(dirname(file), { recursive: true });
+    resolveInside(project.path, path);
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, requirementsDocument(brief, draft, at), "utf8");
     renameSync(tmp, file);

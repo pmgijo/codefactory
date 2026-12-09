@@ -13,6 +13,7 @@ export function ResizeHandle({
   onReset,
   label,
   className,
+  keyboard,
 }: {
   orientation?: "vertical" | "horizontal";
   value: number;
@@ -21,6 +22,8 @@ export function ResizeHandle({
   onReset?: () => void;
   label: string;
   className?: string;
+  /** Make this separator keyboard-resizable, with bounds and a step in pixels. */
+  keyboard?: { min: number; max: number; step: number; controls: string };
 }) {
   const start = useRef<{ pos: number; value: number } | null>(null);
   const vertical = orientation === "vertical";
@@ -50,12 +53,27 @@ export function ResizeHandle({
       aria-orientation={vertical ? "vertical" : "horizontal"}
       aria-label={label}
       aria-valuenow={Math.round(value)}
-      tabIndex={-1}
+      aria-valuemin={keyboard ? Math.round(keyboard.min) : undefined}
+      aria-valuemax={keyboard ? Math.round(keyboard.max) : undefined}
+      aria-controls={keyboard?.controls}
+      tabIndex={keyboard ? 0 : -1}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}
       onPointerCancel={end}
       onDoubleClick={onReset}
+      onKeyDown={(e) => {
+        if (!keyboard) return;
+        const negative = vertical ? "ArrowLeft" : "ArrowUp";
+        const positive = vertical ? "ArrowRight" : "ArrowDown";
+        if (e.key === negative || e.key === positive) {
+          e.preventDefault();
+          onResize(value + (e.key === positive ? 1 : -1) * direction * keyboard.step);
+        } else if (e.key === "Home" || e.key === "End") {
+          e.preventDefault();
+          onResize(e.key === "Home" ? keyboard.min : keyboard.max);
+        }
+      }}
       className={cn(
         "group relative z-10 shrink-0 bg-border transition-colors",
         vertical ? "w-px cursor-col-resize" : "h-px cursor-row-resize",
