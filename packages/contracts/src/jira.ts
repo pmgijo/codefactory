@@ -151,12 +151,13 @@ export type JiraAccount = z.infer<typeof JiraAccount>;
 export function jiraTaskIsMine(
   task: Pick<JiraTask, "assigneeId" | "labels" | "statusCategory">,
   accountId: string | null,
+  label = JIRA_INTAKE_LABEL,
 ): boolean {
   return (
     accountId !== null &&
     task.assigneeId === accountId &&
     task.statusCategory !== "done" &&
-    task.labels.some((l) => l.toLowerCase() === JIRA_INTAKE_LABEL)
+    task.labels.some((l) => l.toLowerCase() === label.toLowerCase())
   );
 }
 

@@ -112,6 +112,38 @@ describe("triage from Jira", () => {
     expect(t.inbox.size).toBe(0);
   });
 
+  it("uses the Assisted project's selected source and label without changing factory or Manual defaults", async () => {
+    const t = deps();
+    const p = {
+      ...project("assisted"),
+      automationIntake: { source: "jira" as const, githubLabel: null, jiraLabel: "Ready-Agent" },
+    };
+    const tasks = [
+      task("PAY-1"),
+      task("PAY-2", { labels: ["ready-agent"] }),
+      task("PAY-3", { labels: ["Ready-Agent"], assigneeId: "other" }),
+      task("PAY-4", { labels: ["Ready-Agent"], statusCategory: "done" }),
+    ];
+    await triageJiraTasks(t.deps, p, tasks, ME, triage(true));
+    expect(t.starts.map((s) => s.workKey)).toEqual(["jira:PAY-2"]);
+    await triageJiraTasks(
+      t.deps,
+      { ...p, automationIntake: { ...p.automationIntake, source: "github" } },
+      tasks,
+      ME,
+      triage(true),
+    );
+    expect(t.starts).toHaveLength(1);
+    await triageJiraTasks(
+      t.deps,
+      { ...p, autonomyMode: "manual" },
+      [task("PAY-5")],
+      ME,
+      triage(true),
+    );
+    expect(t.inbox.has(jiraTriageItemId("p1", "PAY-5"))).toBe(true);
+  });
+
   it("reads the task back from its decision's id, and nothing from a GitHub issue's", () => {
     expect(jiraKeyOfTriageItem(jiraTriageItemId("p1", "PAY-7"), "p1")).toBe("PAY-7");
     expect(jiraKeyOfTriageItem("triage:p1:42", "p1")).toBeNull();

@@ -72,6 +72,8 @@ export interface FireRequest {
   vars: TemplateVars;
   /** The issue a triage or issue-event run is about. */
   issue?: GithubIssue | GitHubIssueRef;
+  /** Persist the claim before starting a backlog item, so a restart cannot repeat it. */
+  reserve?: boolean;
   /** Manual runs: the caller's decision after a `conflict`. */
   conflict?: ConflictDecision;
   /**
@@ -121,6 +123,7 @@ export function runStatusForSession(
 
 /** How long a triage run waits for the PM's `report_triage` before it counts as failed. */
 export const TRIAGE_TIMEOUT_MS = 30 * 60_000;
+export const INTAKE_RESERVATION = "Starting an issue intake run";
 
 /**
  * Runs an automation once (§10): applies quiet hours and the daily cap, the §8.4 overlap policy
@@ -229,6 +232,9 @@ export class AutomationExecutor {
     }
 
     try {
+      if (req.reserve) {
+        this.deps.runs.save({ ...run, progress: { text: INTAKE_RESERVATION, at: run.startedAt } });
+      }
       switch (automation.action.type) {
         case "start_session": {
           const action = automation.action;

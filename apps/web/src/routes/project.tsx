@@ -5,6 +5,7 @@ import { FactoryPanel } from "@/components/factory/factory-panel";
 import { ProjectGithub } from "@/components/github/project-github";
 import { ProjectJiraSettings } from "@/components/jira/jira-settings";
 import { ProjectJira } from "@/components/jira/jira-tasks";
+import { AutomationIntakeSettings } from "@/components/project/automation-intake-settings";
 import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { ProjectSettings } from "@/components/project/project-settings";
@@ -80,6 +81,10 @@ export function ProjectPage({
           ) : open === "settings" ? (
             <div className="space-y-10">
               <AutonomyPanel project={project} />
+              <AutomationIntakeSettings
+                key={`${project.id}:${JSON.stringify(project.automationIntake)}`}
+                project={project}
+              />
               <ProjectSettings project={project} />
               <ProjectTiersSettings project={project} />
               <ProjectExecution project={project} />
