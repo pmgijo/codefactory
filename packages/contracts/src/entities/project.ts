@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AutomationIntake } from "../automation-intake";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort, Timestamp } from "../common";
 import { ProjectExecution } from "../execution";
 import { AutonomyMode, DEFAULT_VISION_PATH, FactoryLimits } from "../factory";
@@ -103,6 +104,8 @@ const projectBase = {
    * written before it existed still parse.
    */
   jira: JiraLink.optional(),
+  /** Source and labels for automatic issue intake; absent keeps the original behavior. */
+  automationIntake: AutomationIntake.optional(),
   /**
    * The project's Sonar projects (`docs/sonar.md`): their keys, the folders they cover, the GitHub
    * check that reports them and how the CI analyses. Absent: none. Optional, so events written

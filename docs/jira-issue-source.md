@@ -116,6 +116,8 @@ Phase 1 is the one that changes contracts; 2 and 3 build on it without touching 
 
 Still open: trust (accounts, a group or a project role) for letting the factory merge Jira work by itself, and one source or both. Who moves a task to done: the team's CI, from the key in the pull request title.
 
+For Assisted-mode automation intake, the project's Automation issue intake settings select GitHub, Jira or both and configure the Jira label; the default remains `codefactory`. This setting does not change factory intake.
+
 ## 12. Slices
 
 Phase 1 changes the issue reference in about 74 files, too much for one change, so it is built in slices, the list first because it is what a person starts from:
