@@ -173,6 +173,8 @@ export async function runTick(
   settleRevisionInbox(ctx, projectId);
   // The one "N merges to spot-check" item follows the merges set aside and the checks recorded.
   settleSpotCheckInbox(ctx, project);
+  // Reporting red CI starts no work and remains useful while the factory is paused or draining.
+  loop = await intakeFailedChecks(ctx, project, loop);
   // A drain whose work is all done stops the loop here (also while paused).
   if (loop.drain) {
     loop = await advanceDrain(ctx, project, loop);
@@ -193,7 +195,6 @@ export async function runTick(
   if (!drained) {
     loop = await intakeIssues(ctx, project, loop);
     loop = await intakeJiraTasks(ctx, project, loop);
-    loop = await intakeFailedChecks(ctx, project, loop);
     await classifyPending(ctx, project);
   }
   // Builders of work that failed for a reason outside its code, or whose builder was marked

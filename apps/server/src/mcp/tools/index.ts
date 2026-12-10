@@ -28,6 +28,7 @@ import { orchestratorTools } from "./orchestrator";
 import { pmTools } from "./pm";
 import { reportProgress } from "./report-progress";
 import { requirementsTools } from "./requirements";
+import { securityTools } from "./security";
 import { shareToChat } from "./share-to-chat";
 import { submitSpecTool } from "./submit-spec";
 import { suggestFollowups } from "./suggest-followups";
@@ -61,6 +62,7 @@ export const allTools: AnyServerTool[] = [
   ...pmTools,
   ...wakeupTools,
   ...githubTools,
+  ...securityTools,
   ...factoryTools,
   ...contextTools,
   ...contextImportTools,

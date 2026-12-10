@@ -488,12 +488,7 @@ export const FactoryTuning = z.object({
   tiers: ModelTiers.prefault({}),
   /** Off: no tier is used, whatever is set. On by default; an unset tier is the usual off. */
   tiersEnabled: z.boolean().default(true),
-  /**
-   * "Fix failing checks on the default branch": a check that fails on the default branch's head
-   * is filed as a GitHub issue and queued as a reproduced bug (once per commit). Checks GitHub
-   * never started (billing, spending limit) are not failures and are never filed. Off: the
-   * factory files nothing for red CI on the default branch. On by default.
-   */
+  /** @deprecated Retained for saved settings; default-branch failures are reported in the inbox. */
   fixFailingMain: z.boolean().default(true),
   /** Minutes to wait for main CI after a merge before calling it done. */
   watchTimeoutMin: z.int().positive().default(120),
