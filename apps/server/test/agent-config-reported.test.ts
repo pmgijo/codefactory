@@ -21,6 +21,7 @@ function tree(files: Record<string, string>): string {
 }
 
 const skill = (name: string) => ({ name }) as unknown as AgentSkill;
+const portable = (path: string) => path.replaceAll("\\", "/");
 
 describe("What's loaded from the agent's report", () => {
   it("is files only when the agent reports nothing", () => {
@@ -72,7 +73,9 @@ describe("another provider's own files", () => {
     const home = tree({ ".copilot/agents/mine.md": "x" });
     const files = providerFiles("copilot", home, repo, repo);
     const by = (kind: string) =>
-      files.filter((f) => f.kind === kind).map((f) => `${f.scope}:${f.displayPath}:${f.name}`);
+      files
+        .filter((f) => f.kind === kind)
+        .map((f) => `${f.scope}:${portable(f.displayPath)}:${f.name}`);
     expect(by("memory")).toEqual([
       "project:.github/copilot-instructions.md:copilot-instructions.md",
       "project:AGENTS.md:AGENTS.md",
@@ -94,17 +97,16 @@ describe("another provider's own files", () => {
       ".clinerules",
     ]);
     const asDir = tree({ ".clinerules/style.md": "x", ".clinerules/tests.md": "x" });
-    expect(providerFiles("cline", asDir, asDir, asDir).map((f) => f.displayPath)).toEqual([
-      ".clinerules/style.md",
-      ".clinerules/tests.md",
-    ]);
+    expect(providerFiles("cline", asDir, asDir, asDir).map((f) => portable(f.displayPath))).toEqual(
+      [".clinerules/style.md", ".clinerules/tests.md"],
+    );
     expect(providerFiles("claude", asDir, asDir, asDir)).toEqual([]);
   });
 
   it("reads a nested working folder's AGENTS.md beside the repository's", () => {
     const repo = tree({ "AGENTS.md": "root", "packages/api/AGENTS.md": "api" });
     const cwd = join(repo, "packages/api");
-    const names = providerFiles("copilot", repo, cwd, repo).map((f) => f.displayPath);
+    const names = providerFiles("copilot", repo, cwd, repo).map((f) => portable(f.displayPath));
     expect(names).toEqual(["../../AGENTS.md", "AGENTS.md"]);
   });
 });

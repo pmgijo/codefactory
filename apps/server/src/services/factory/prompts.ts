@@ -375,6 +375,7 @@ export function fixPrompt(
       : "",
     "",
     "Fix these in the same branch, run the tests, commit and push (call `create_pull_request` again to update the PR), attach fresh test output with `attach_evidence`, then call `finish`.",
+    "Do not file a separate issue or open another PR for these failed checks or review findings.",
   ]
     .filter((l) => l !== "")
     .join("\n");

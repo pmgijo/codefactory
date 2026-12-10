@@ -1,14 +1,13 @@
 import type { Octokit } from "@octokit/rest";
 import { afterEach, describe, expect, it } from "vitest";
 import { isNotStartedMessage, notStartedRuns } from "../src/services/factory/checks-not-run";
-import { mainCiNotRunInboxId } from "../src/services/factory/intake";
+import { mainCiFailedInboxId, mainCiNotRunInboxId } from "../src/services/factory/intake";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
 /**
- * A failed check on the default branch is filed as an issue and queued as a bug, but GitHub also
- * marks jobs it never started (billing, a spending limit) as failed: those filed false issues on
- * every merge.
+ * GitHub marks jobs it never started (billing, a spending limit) as failed; these are reported
+ * separately from checks that ran and failed.
  */
 
 const BILLING =
@@ -65,15 +64,29 @@ describe("intake of failed checks on the default branch", () => {
   const failedCheckItems = () =>
     env.factory.data.items(env.project.id).filter((i) => i.source === "failed_check");
 
-  it("files a real failure once per commit", async () => {
-    env = createFactoryEnv();
-    s.enable("software_factory");
-    env.gh.main = { sha: "red1", checks: "failure", failed: ["test"] };
-    await s.tick();
-    await s.tick();
-    expect(filed().map((i) => i.title)).toEqual(["Fix failing test on the default branch"]);
-    expect(failedCheckItems()).toHaveLength(1);
-  });
+  it.each([true, false])(
+    "reports failures without filing or starting work (legacy setting %s)",
+    async (legacy) => {
+      env = createFactoryEnv();
+      s.enable("software_factory", { tuning: { fixFailingMain: legacy } });
+      const loop = env.factory.data.loopOrNew(env.project.id);
+      env.factory.data.saveLoop({ ...loop, seenFailedShas: ["red1"] });
+      env.gh.main = { sha: "red1", checks: "failure", failed: ["test"] };
+      await s.tick();
+      const note = env.inbox.find(mainCiFailedInboxId(env.project.id));
+      expect(note).toMatchObject({
+        status: "open",
+        notify: "needs_you",
+        title: "CI failed on the default branch",
+      });
+      expect(note?.body).toContain("red1: test");
+      await s.tick();
+      expect(env.inbox.find(mainCiFailedInboxId(env.project.id))?.updatedAt).toBe(note?.updatedAt);
+      expect(filed()).toEqual([]);
+      expect(failedCheckItems()).toEqual([]);
+      expect(env.starts).toEqual([]);
+    },
+  );
 
   it("files nothing for checks that never started, and says so in the inbox", async () => {
     env = createFactoryEnv();
@@ -88,11 +101,26 @@ describe("intake of failed checks on the default branch", () => {
     expect(note?.body).toContain("Detect changes on blocked");
   });
 
-  it("files nothing with the switch off", async () => {
+  it("updates for a new failure, resolves on green, and reports a later failure on the same head", async () => {
     env = createFactoryEnv();
-    s.enable("software_factory", { tuning: { fixFailingMain: false } });
+    s.enable();
     env.gh.main = { sha: "red2", checks: "failure", failed: ["test"] };
     await s.tick();
+    const id = mainCiFailedInboxId(env.project.id);
+    const first = env.inbox.get(id);
+    env.inbox.close(first, "dismissed", null);
+    await s.tick();
+    expect(env.inbox.get(id).status).toBe("dismissed");
+    env.gh.main = { sha: "red3", checks: "failure", failed: ["lint"] };
+    await s.tick();
+    expect(env.inbox.get(id)).toMatchObject({ status: "open" });
+    expect(env.inbox.get(id).body).toContain("red3: lint");
+    env.gh.main = { sha: "red3", checks: "success", failed: [] };
+    await s.tick();
+    expect(env.inbox.get(id).status).toBe("resolved");
+    env.gh.main = { sha: "red3", checks: "failure", failed: ["lint"] };
+    await s.tick();
+    expect(env.inbox.get(id).status).toBe("open");
     expect(filed()).toEqual([]);
     expect(failedCheckItems()).toEqual([]);
   });
