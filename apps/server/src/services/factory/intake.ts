@@ -13,13 +13,14 @@ import { type FactoryContext, raiseInbox } from "./context";
 import { issueHeld, itemHeld } from "./hold";
 import { jiraTypeLabels } from "./intake-jira";
 import { slugify } from "./policy";
+import { regressionInboxId } from "./revert-blocked";
 import { isTrustedAuthor, trustedLogins } from "./trust";
 
 /**
  * Intake and "Identify type" (§10.1): issues opened on GitHub become work items. Issues by
  * trusted authors are classified as a bug, a feature or a docs change and queued for an agent;
  * issues by anyone else are listed as ignored and nothing runs on them (no model call either)
- * until a person lets them in. A failed check on the default branch becomes a bug by itself.
+ * until a person lets them in. A failed check on the default branch is reported to the user.
  */
 
 /** Label on issues the factory created or took on. */
@@ -239,6 +240,10 @@ async function createIssueFor(
 export const mainCiNotRunInboxId = (projectId: string) =>
   `inbox:factory-main-ci-not-run:${projectId}`;
 
+/** Inbox id of a failed default-branch check (one per project). */
+export const mainCiFailedInboxId = (projectId: string) =>
+  `inbox:factory-main-ci-failed:${projectId}`;
+
 /**
  * CI on the default branch's head never started (GitHub's billing or spending limit): nothing is
  * filed, and the user is told once per commit, since no code is wrong.
@@ -259,70 +264,57 @@ function noteMainCiNotRun(ctx: FactoryContext, project: Project, sha: string, na
 }
 
 /**
- * A failed check on the default branch becomes a bug, already reproduced (once per commit), while
- * "Fix failing checks on the default branch" (`FactoryTuning.fixFailingMain`) is on. Checks
- * GitHub never started are not failures (`MainHead.notRun`).
+ * Report failed default-branch checks without creating a GitHub issue or starting another agent.
+ * Checks GitHub never started are not failures (`MainHead.notRun`).
  */
 export async function intakeFailedChecks(
   ctx: FactoryContext,
   project: Project,
   loop: FactoryLoop,
 ): Promise<FactoryLoop> {
-  if (!loop.tuning.fixFailingMain) return loop;
   // Regressions after factory merges are handled by the watch step.
   if (ctx.store.items(project.id, ["watching"]).length > 0) return loop;
+  const regression = ctx.store
+    .items(project.id, ["reverted"])
+    .some((item) => ctx.inbox.find(regressionInboxId(item.id))?.status === "open");
+  if (regression) {
+    const existing = ctx.inbox.find(mainCiFailedInboxId(project.id));
+    if (existing?.status === "open")
+      ctx.inbox.close(existing, "resolved", { note: "The regression has its own inbox item" });
+    return loop;
+  }
   const head = await ctx.mainCi.head(ctx.github, project.id);
-  if (!head || loop.seenFailedShas.includes(head.sha)) return loop;
+  if (!head) return loop;
+  const inboxId = mainCiFailedInboxId(project.id);
+  if (head.checks === "success") {
+    const existing = ctx.inbox.find(inboxId);
+    if (existing?.status === "open")
+      ctx.inbox.close(existing, "resolved", { reason: "main_ci_green" });
+    return loop;
+  }
   if (head.checks !== "failure") {
     if (head.checks !== "none" || !head.notRun?.length) return loop;
+    if (loop.seenFailedShas.includes(head.sha)) return loop;
     noteMainCiNotRun(ctx, project, head.sha, head.notRun);
     return { ...loop, seenFailedShas: [...loop.seenFailedShas, head.sha].slice(-20) };
   }
   const failing = head.failed.join(", ") || "CI";
-  const at = ctx.now().toISOString();
-  const title = `Fix failing ${failing} on the default branch`.slice(0, 200);
-  const criteria = [`${failing} passes on the default branch`];
-  const issue = await ctx.github
-    .createIssue(project.id, {
-      title,
-      body: [
-        `Checks fail on \`${head.sha}\`: ${failing}.`,
-        "",
-        "## Acceptance criteria",
-        ...criteria.map((c) => `- [ ] ${c}`),
-        "",
-        `_Found by the CodeFactory factory. Pipeline: ${NEXT_STEPS.bug}._`,
-      ].join("\n"),
-      labels: [FACTORY_LABEL, TYPE_LABEL.bug],
-    })
-    .catch(() => null);
-  ctx.store.createItem({
+  const body = `Checks fail on the default branch at ${head.sha}: ${failing}. Check whether an existing pull request or agent is already fixing the failure before starting new work. No GitHub issue or repair agent was created.`;
+  const existing = ctx.inbox.find(inboxId);
+  const resolvedGreen =
+    existing?.resolution !== null &&
+    typeof existing?.resolution === "object" &&
+    !Array.isArray(existing.resolution) &&
+    existing.resolution.reason === "main_ci_green";
+  if (existing?.body === body && !resolvedGreen) return loop;
+  raiseInbox(ctx, {
+    id: inboxId,
+    kind: "message",
+    notify: "needs_you",
+    priority: "high",
     projectId: project.id,
-    workKey: issue ? `issue:${issue.number}` : `factory:fix-main-${head.sha.slice(0, 7)}`,
-    title,
-    summary: `Checks failing on ${head.sha}: ${failing}.`,
-    source: "failed_check",
-    area: "bugs",
-    acceptanceCriteria: criteria,
-    stage: "backlog",
-    type: "bug",
-    classification: {
-      type: "bug",
-      confidence: "high",
-      rationale: "A check fails on the default branch.",
-      by: "system",
-      at,
-    },
-    investigation: {
-      kind: "reproduction",
-      outcome: "reproduced",
-      summary: `${failing} fails on the default branch (${head.sha.slice(0, 7)}).`,
-      details: `Run ${failing} on the default branch and read its log.`,
-      testPath: null,
-      at,
-    },
-    issue,
-    score: 0.9,
+    title: "CI failed on the default branch",
+    body,
   });
-  return { ...loop, seenFailedShas: [...loop.seenFailedShas, head.sha].slice(-20) };
+  return loop;
 }

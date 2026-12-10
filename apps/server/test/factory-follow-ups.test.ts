@@ -41,6 +41,21 @@ const toBuilder = (builder: string) => env.messages.filter((m) => m.sessionId ==
 const filedAs = (title: string) => env.gh.issues.filter((i) => i.title === title);
 
 describe("review follow-ups (#339)", () => {
+  it("does not file review follow-ups while the PR is still open", async () => {
+    env = createFactoryEnv();
+    s.enable("dark_factory");
+    const { id } = await s.verifying("pending");
+    await submit(id, { ...APPROVE, followUps: FOLLOW_UPS });
+    await s.tick();
+    await s.tick();
+    expect(s.item(id).stage).toBe("verifying");
+    expect(filedAs(NOTE)).toEqual([]);
+    expect(filedAs(FOLLOW_UPS[1]?.title as string)).toEqual([]);
+    await expect(env.factory.fileFollowUp(env.project.id, id, 0)).rejects.toMatchObject({
+      code: "pr_not_merged",
+    });
+  });
+
   it("merges an approval with follow-ups, then files each follow-up as an issue once", async () => {
     env = createFactoryEnv();
     s.enable("dark_factory");

@@ -6,7 +6,7 @@ import {
   type GitHubIssueRef,
   type Project,
 } from "@codefactory/contracts";
-import { badRequest, errorMessage } from "../errors";
+import { badRequest, conflict, errorMessage } from "../errors";
 import type { FactoryContext } from "./context";
 import {
   type FollowUpPass,
@@ -113,6 +113,7 @@ export async function fileDueFollowUps(
     held: hold ? heldFollowUps(ctx, project.id).map((h) => h.title) : [],
   };
   for (const item of ctx.store.itemsWithFollowUpsDue(project.id)) {
+    if (item.pr?.state !== "merged") continue;
     const since = Date.parse(item.nudges[FOLLOW_UPS_DUE] ?? "");
     let failed = false;
     if (dark) {
@@ -148,6 +149,12 @@ export async function fileFollowUp(
   item: FactoryItem,
   index: number,
 ): Promise<FactoryItem> {
+  if (item.pr?.state !== "merged") {
+    throw conflict(
+      "Review follow-ups can be filed only after the pull request merges",
+      "pr_not_merged",
+    );
+  }
   if (!item.followUps[index]) {
     throw badRequest(
       item.followUps.length === 0

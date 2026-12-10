@@ -200,7 +200,7 @@ To re-test, the factory asks GitHub to update the pull request (**Update branch*
 
 Within each, what waited longest goes first. **Reviews, fixes and rebases come before new builds**, so open work finishes before more starts. (Merging needs no agent: the loop does it.)
 
-**A failing check on the default branch** is filed as an issue ("Fix failing test on the default branch") and queued as a bug, once per commit. Checks GitHub never started (Actions billing or a spending limit) are not failures: nothing is filed, and the inbox says CI on the default branch didn't run. Turn **Fix failing checks on the default branch** off in the factory's limits to file nothing for red CI there.
+**A failing check on the default branch** is reported in the inbox with the commit and failed checks. The factory does not create an issue or start a repair agent; check whether an existing pull request or agent is already fixing it before starting new work. Checks GitHub never started (Actions billing or a spending limit) are not failures: nothing is filed, and the inbox says CI on the default branch didn't run. Failures on an open factory PR still go back to its builder, except checks already failing on the default branch wait for that branch to be fixed.
 
 **The build queue's order:** a fix for a failing check on the default branch (and a revert) first, then the issues you and trusted authors filed, then the issues the scout filed. Within each, by priority, then oldest first. An item whose issue names files that an open factory pull request changes waits behind items that don't.
 
