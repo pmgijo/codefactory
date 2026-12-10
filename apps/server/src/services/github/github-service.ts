@@ -37,6 +37,7 @@ import type { SessionRepo } from "../sessions/repo";
 import { remoteWorkspaceFs } from "../workspace-fs/workspace-fs";
 import { type AttachEvidenceInput, type AttachEvidenceResult, attachEvidence } from "./attach";
 import { GithubAuth } from "./auth";
+import { type CheckFindingsReport, readCheckFindings } from "./check-findings";
 import { GithubClient } from "./client";
 import { PrFollowUp } from "./follow-up";
 import * as issues from "./issues";
@@ -298,6 +299,26 @@ export class GithubService {
     const info = await readPrInfo(this.client, repo, number);
     const files = await this.prFiles.get(repo, number, info);
     return { headSha: info.headSha, changedFiles: info.changedFiles, files };
+  }
+
+  /** The paths a PR changes at its current head (renamed files by their new path; not removed). */
+  async prChangedPaths(projectId: string, number: number): Promise<string[]> {
+    const repo = this.githubRepo(projectId);
+    const info = await readPrInfo(this.client, repo, number);
+    const files = await this.prFiles.get(repo, number, info);
+    return files.filter((f) => f.status !== "removed").map((f) => f.path);
+  }
+
+  /**
+   * What a scanning tool (whose names `match` accepts) reported on PR `number` through GitHub:
+   * check runs, commit statuses and code scanning alerts on its head (`check-findings.ts`).
+   */
+  prCheckFindings(
+    projectId: string,
+    number: number,
+    match: (name: string) => boolean,
+  ): Promise<CheckFindingsReport> {
+    return readCheckFindings(this.client, this.githubRepo(projectId), number, match);
   }
 
   /**

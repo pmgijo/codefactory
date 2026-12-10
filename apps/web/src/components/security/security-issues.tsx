@@ -4,6 +4,7 @@ import {
   SECURITY_FIX_MAX,
   SECURITY_SOURCE_NAMES,
   type SecurityFinding,
+  SecurityFindingKind,
   type SecuritySeverity,
   type SecuritySource,
   type SecuritySourceReport,
@@ -15,6 +16,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Segmented } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useSecurityFix, useSecurityRefresh, useSecurityReport } from "@/lib/security";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +29,30 @@ const SEVERITY_CLASS: Record<SecuritySeverity, string> = {
 };
 
 const keyOf = (f: SecurityFinding) => `${f.source}:${f.id}`;
+
+const KIND_LABELS: Record<SecurityFindingKind, string> = {
+  dependency: "Dependency",
+  code: "Code",
+  secret: "Secret",
+  iac: "Infrastructure as code",
+  license: "License",
+  other: "Other",
+};
+
+function matchesText(f: SecurityFinding, query: string): boolean {
+  return [
+    f.title,
+    f.id,
+    f.kind,
+    SECURITY_SOURCE_NAMES[f.source],
+    f.package?.name,
+    f.package?.version,
+    f.file,
+    f.where,
+    f.fix,
+    ...f.refs,
+  ].some((value) => value?.toLowerCase().includes(query));
+}
 
 function SourceState({ part }: { part: SecuritySourceReport }) {
   const name = SECURITY_SOURCE_NAMES[part.source];
@@ -127,24 +153,41 @@ export function ProjectSecurity({ project }: { project: Project }) {
   const navigate = useNavigate();
   const [min, setMin] = useState<SecuritySeverity>("medium");
   const [source, setSource] = useState<SecuritySource | "all">("all");
+  const [kind, setKind] = useState<SecurityFindingKind | "all">("all");
+  const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
+  const allFindings = useMemo(
+    () => (report.data?.sources ?? []).flatMap((s) => s.findings),
+    [report.data],
+  );
   const findings = useMemo(
     () =>
-      (report.data?.sources ?? [])
-        .flatMap((s) => s.findings)
+      allFindings
         .filter(
-          (f) => (source === "all" || f.source === source) && severityAtLeast(f.severity, min),
+          (f) =>
+            (source === "all" || f.source === source) &&
+            (kind === "all" || f.kind === kind) &&
+            severityAtLeast(f.severity, min) &&
+            matchesText(f, search.trim().toLowerCase()),
         )
         .sort((a, b) => compareSeverity(a.severity, b.severity)),
-    [report.data, min, source],
+    [allFindings, min, source, kind, search],
   );
   const chosen = findings.filter((f) => picked.has(keyOf(f)));
+  const hiddenCount = allFindings.filter((f) => picked.has(keyOf(f))).length - chosen.length;
   const toggle = (f: SecurityFinding, on: boolean) =>
     setPicked((all) => {
       const next = new Set(all);
       if (on) next.add(keyOf(f));
       else next.delete(keyOf(f));
+      return next;
+    });
+  const selectFirst = (count: number) =>
+    setPicked((all) => {
+      const next = new Set(all);
+      for (const f of findings) next.delete(keyOf(f));
+      for (const f of findings.slice(0, count)) next.add(keyOf(f));
       return next;
     });
   const start = () =>
@@ -189,41 +232,89 @@ export function ProjectSecurity({ project }: { project: Project }) {
             <SourceState key={part.source} part={part} />
           ))}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <fieldset aria-label="Filter by source">
-            <Segmented<SecuritySource | "all">
-              value={source}
-              onChange={setSource}
-              options={[
-                { value: "all", label: "All sources" },
-                { value: "snyk", label: SECURITY_SOURCE_NAMES.snyk },
-                { value: "sonar", label: SECURITY_SOURCE_NAMES.sonar },
-                { value: "wiz", label: SECURITY_SOURCE_NAMES.wiz },
-              ]}
-            />
-          </fieldset>
-          <Segmented<SecuritySeverity>
-            value={min}
-            onChange={setMin}
+      </div>
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scroll-thin">
+        <fieldset aria-label="Filter by source" className="shrink-0">
+          <Segmented<SecuritySource | "all">
+            value={source}
+            onChange={setSource}
             options={[
-              { value: "critical", label: "Critical" },
-              { value: "high", label: "High+" },
-              { value: "medium", label: "Medium+" },
-              { value: "low", label: "All" },
+              { value: "all", label: "All sources" },
+              { value: "snyk", label: SECURITY_SOURCE_NAMES.snyk },
+              { value: "sonar", label: SECURITY_SOURCE_NAMES.sonar },
+              { value: "wiz", label: SECURITY_SOURCE_NAMES.wiz },
             ]}
           />
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={refresh.isPending || report.isFetching}
-            onClick={() => refresh.mutate()}
-            aria-label="Read the issues again"
-          >
-            <RefreshCw
-              className={cn((refresh.isPending || report.isFetching) && "motion-safe:animate-spin")}
-            />
-          </Button>
-        </div>
+        </fieldset>
+        <Segmented<SecuritySeverity>
+          value={min}
+          onChange={setMin}
+          options={[
+            { value: "critical", label: "Critical" },
+            { value: "high", label: "High+" },
+            { value: "medium", label: "Medium+" },
+            { value: "info", label: "All" },
+          ]}
+        />
+        <Input
+          aria-label="Search security issues"
+          placeholder="Search issues"
+          title="Search title, package, file, ID or fix"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-40 shrink-0"
+        />
+        <select
+          aria-label="Filter by category"
+          value={kind}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value === "all") setKind(value);
+            else setKind(SecurityFindingKind.parse(value));
+          }}
+          className="h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-sm"
+        >
+          <option value="all">All categories</option>
+          {SecurityFindingKind.options.map((value) => (
+            <option key={value} value={value}>
+              {KIND_LABELS[value]}
+            </option>
+          ))}
+        </select>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={findings.length === 0 || fix.isPending}
+          onClick={() => selectFirst(10)}
+          aria-describedby="security-selection-help"
+          title="Replace visible selections with the first 10; hidden selections are kept."
+        >
+          Select first 10
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={findings.length === 0 || fix.isPending}
+          onClick={() => selectFirst(20)}
+          aria-describedby="security-selection-help"
+          title="Replace visible selections with the first 20; hidden selections are kept."
+        >
+          Select first 20
+        </Button>
+        <span id="security-selection-help" className="sr-only">
+          Replaces visible selections, most severe first. Hidden selections are kept.
+        </span>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={refresh.isPending || report.isFetching}
+          onClick={() => refresh.mutate()}
+          aria-label="Read the issues again"
+        >
+          <RefreshCw
+            className={cn((refresh.isPending || report.isFetching) && "motion-safe:animate-spin")}
+          />
+        </Button>
       </div>
       {report.isLoading ? (
         <p className="text-xs text-muted-foreground">Reading the open issues…</p>
@@ -243,12 +334,24 @@ export function ProjectSecurity({ project }: { project: Project }) {
           ))}
         </ul>
       )}
-      <div className="flex items-center gap-3">
-        <span className="text-3xs text-muted-foreground">
-          {chosen.length > SECURITY_FIX_MAX
-            ? `Pick at most ${SECURITY_FIX_MAX} for one session.`
-            : "An agent fixes the visible ticked issues in one pull request. They are marked resolved after the next scan of the default branch."}
-        </span>
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-md">
+        <div className="min-w-0 flex-1 text-3xs text-muted-foreground" aria-live="polite">
+          <p>
+            {fix.isPending
+              ? "Starting the fix session…"
+              : chosen.length > SECURITY_FIX_MAX
+                ? `Pick at most ${SECURITY_FIX_MAX} visible issues for one session.`
+                : chosen.length === 0
+                  ? "Tick a visible issue to start a fix session."
+                  : "An agent fixes the visible ticked issues in one pull request. They are marked resolved after the next scan of the default branch."}
+          </p>
+          {hiddenCount > 0 && (
+            <p>
+              {hiddenCount} selected {hiddenCount === 1 ? "issue is" : "issues are"} hidden by
+              filters and won't be sent.
+            </p>
+          )}
+        </div>
         <Button
           size="sm"
           className="ml-auto"
