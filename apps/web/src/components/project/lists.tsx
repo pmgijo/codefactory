@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SessionCostCell } from "@/components/usage/session-cost";
 import { useArchivedSessions } from "@/lib/archived-sessions";
+import { canBulkArchive } from "@/lib/bulk-archive";
 import { ageShort, statusLabel } from "@/lib/format";
 import { useSessionActions } from "@/lib/session-actions";
+import { cn } from "@/lib/utils";
 
 const startedBy = { user: "You", orchestrator: "Chief", pm: "Assistant", automation: "Automation" };
 
@@ -70,16 +72,48 @@ export function ArchivedSessionsList({ projectId }: { projectId: string }) {
   );
 }
 
-/** A project's agent sessions; archived ones get an Unarchive action. */
-export function SessionsList({ sessions }: { sessions: Session[] }) {
+/** Row checkboxes for bulk archive (`BulkArchiveBar`). */
+export interface SessionSelection {
+  selected: ReadonlySet<string>;
+  toggle: (id: string) => void;
+}
+
+/**
+ * A project's agent sessions; archived ones get an Unarchive action. With `selection`, each row
+ * starts with a checkbox; one that is working or waiting on you can't be picked.
+ */
+export function SessionsList({
+  sessions,
+  selection,
+}: {
+  sessions: Session[];
+  selection?: SessionSelection;
+}) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       {sessions.map((s) => (
         <div
           key={s.id}
           data-session-id={s.id}
-          className="relative grid grid-cols-[16px_minmax(0,1fr)_96px_110px_64px_auto] items-center gap-3 border-b border-border px-3.5 py-2 text-[13px] transition-colors last:border-0 hover:bg-accent/40"
+          className={cn(
+            "relative grid items-center gap-3 border-b border-border px-3.5 py-2 text-[13px] transition-colors last:border-0 hover:bg-accent/40",
+            selection
+              ? "grid-cols-[16px_16px_minmax(0,1fr)_96px_110px_64px_auto]"
+              : "grid-cols-[16px_minmax(0,1fr)_96px_110px_64px_auto]",
+            selection?.selected.has(s.id) && "bg-accent/30",
+          )}
         >
+          {selection && (
+            <input
+              type="checkbox"
+              className="relative z-10 size-3.5 accent-primary disabled:opacity-40"
+              checked={selection.selected.has(s.id)}
+              disabled={!canBulkArchive(s)}
+              title={canBulkArchive(s) ? undefined : "Working or waiting on you"}
+              onChange={() => selection.toggle(s.id)}
+              aria-label={`Select ${s.title ?? s.purpose}`}
+            />
+          )}
           <StatusDot status={s.status} />
           <span className="min-w-0">
             <span className="flex items-center gap-2">
