@@ -46,6 +46,8 @@ export type LeftOutWhy = "in_flight" | "settling" | "left" | "rejected" | "tried
 export interface FindingsLeftOut {
   keys: Map<string, LeftOutWhy>;
   counts: Record<LeftOutWhy, number>;
+  /** The batch behind each reason (the latest try, for `tried`), and why a builder left it. */
+  by: Map<string, { item: FactoryItem; reason: string | null }>;
 }
 
 /** The findings an item took, with what became of each (`findings` alone on older batches). */
@@ -66,7 +68,9 @@ export function findingsLeftOut(
   const since = now.getTime() - FINDING_SETTLE_DAYS * 86_400_000;
   const current = new Map(open.map((f) => [findingKey(f), findingFingerprint(f)]));
   const keys = new Map<string, LeftOutWhy>();
+  const by = new Map<string, { item: FactoryItem; reason: string | null }>();
   const attempts = new Map<string, number>();
+  const lastTry = new Map<string, FactoryItem>();
   // Strongest reason first, so a finding in flight is never reported as merely settling.
   const rank: Record<LeftOutWhy, number> = {
     in_flight: 5,
@@ -75,9 +79,11 @@ export function findingsLeftOut(
     tried: 2,
     settling: 1,
   };
-  const leave = (key: string, why: LeftOutWhy) => {
+  const leave = (key: string, why: LeftOutWhy, item: FactoryItem, reason: string | null = null) => {
     const was = keys.get(key);
-    if (!was || rank[why] > rank[was]) keys.set(key, why);
+    if (was && rank[why] <= rank[was]) return;
+    keys.set(key, why);
+    by.set(key, { item, reason });
   };
   for (const item of items) {
     const finishedAt = Date.parse(item.finishedAt ?? item.updatedAt);
@@ -85,19 +91,25 @@ export function findingsLeftOut(
       const key = findingKey(r);
       // Unchanged since the batch took it; a batch from before fingerprints counts as unchanged.
       const unchanged = r.seen === "" || current.get(key) === r.seen;
-      if (IN_FLIGHT.includes(item.stage)) leave(key, "in_flight");
+      if (IN_FLIGHT.includes(item.stage)) leave(key, "in_flight", item);
       else if (item.stage === "rejected") {
         // A person said no to this batch: not again until the tool reports it differently.
-        if (r.seen !== "" && unchanged) leave(key, "rejected");
+        if (r.seen !== "" && unchanged) leave(key, "rejected", item);
       } else if (r.outcome === "left" && TRIED.includes(item.stage)) {
-        if (unchanged) leave(key, "left");
+        if (unchanged) leave(key, "left", item, r.reason);
       } else if (TRIED.includes(item.stage)) {
         attempts.set(key, (attempts.get(key) ?? 0) + 1);
-        if (SETTLING.includes(item.stage) && !(finishedAt < since)) leave(key, "settling");
+        const last = lastTry.get(key);
+        if (!last || (last.finishedAt ?? last.updatedAt) < (item.finishedAt ?? item.updatedAt))
+          lastTry.set(key, item);
+        if (SETTLING.includes(item.stage) && !(finishedAt < since)) leave(key, "settling", item);
       }
     }
   }
-  for (const [key, n] of attempts) if (n >= FINDING_ATTEMPTS_MAX) leave(key, "tried");
+  for (const [key, n] of attempts) {
+    const item = lastTry.get(key);
+    if (n >= FINDING_ATTEMPTS_MAX && item) leave(key, "tried", item);
+  }
   const counts: Record<LeftOutWhy, number> = {
     in_flight: 0,
     settling: 0,
@@ -106,9 +118,13 @@ export function findingsLeftOut(
     tried: 0,
   };
   // Only what the tool still reports matters: a finding it dropped is resolved.
-  for (const key of [...keys.keys()]) if (!current.has(key)) keys.delete(key);
+  for (const key of [...keys.keys()]) {
+    if (current.has(key)) continue;
+    keys.delete(key);
+    by.delete(key);
+  }
   for (const why of keys.values()) counts[why] += 1;
-  return { keys, counts };
+  return { keys, counts, by };
 }
 
 /** The findings of a new batch, each as the tool reports it now. */

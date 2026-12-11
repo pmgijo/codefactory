@@ -1,7 +1,7 @@
 import {
   type SecurityFixRequest,
   SecurityFixResponse,
-  SecurityReport,
+  SecurityReportView,
   SecurityStatusResponse,
   SnykTargetsResponse,
 } from "@codefactory/contracts";
@@ -17,7 +17,7 @@ export interface SecurityApi {
   /** Whether each source can be read, and who the credentials are. */
   status(): Promise<SecurityStatusResponse>;
   /** The open issues Snyk and Wiz report for the project; `fresh` reads them again now. */
-  report(projectId: string, fresh?: boolean): Promise<SecurityReport>;
+  report(projectId: string, fresh?: boolean): Promise<SecurityReportView>;
   /** The Snyk targets whose name starts with the project's repository. */
   snykTargets(projectId: string): Promise<SnykTargetsResponse>;
   /** Start a session that fixes the chosen issues. */
@@ -32,7 +32,7 @@ export function httpSecurityApi(http: Fetcher): SecurityApi {
     status: () => get("/security", (v) => SecurityStatusResponse.parse(v)),
     report: (id, fresh) =>
       get(`/projects/${enc(id)}/security${fresh ? "?fresh=1" : ""}`, (v) =>
-        SecurityReport.parse(v),
+        SecurityReportView.parse(v),
       ),
     snykTargets: (id) =>
       get(`/projects/${enc(id)}/security/snyk-targets`, (v) => SnykTargetsResponse.parse(v)),

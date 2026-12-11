@@ -91,6 +91,11 @@ export interface FactoryContext {
    */
   security?: {
     read(projectId: string, source: SecuritySource): Promise<SecuritySourceReport | null>;
+    /**
+     * The findings (`source:id`) that sessions outside the factory work on: the Security tab's
+     * Fix sessions and security automations. Batches leave them out. Absent: none.
+     */
+    inSessions?(projectId: string): Set<string>;
   };
   /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
   gateRuns: PrGateRuns;

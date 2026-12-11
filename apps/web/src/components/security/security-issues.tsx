@@ -5,6 +5,7 @@ import {
   SECURITY_SOURCE_NAMES,
   type SecurityFinding,
   SecurityFindingKind,
+  type SecurityFindingWork,
   type SecuritySeverity,
   type SecuritySource,
   type SecuritySourceReport,
@@ -17,8 +18,10 @@ import { toast } from "sonner";
 import { Segmented } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ago } from "@/lib/format";
 import { useSecurityFix, useSecurityRefresh, useSecurityReport } from "@/lib/security";
 import { cn } from "@/lib/utils";
+import { BUSY, FindingWorkBadge } from "./finding-work";
 
 const SEVERITY_CLASS: Record<SecuritySeverity, string> = {
   critical: "bg-status-failed/15 text-status-failed",
@@ -82,19 +85,32 @@ function FindingRow({
   f,
   checked,
   onCheck,
+  work,
+  projectId,
 }: {
   f: SecurityFinding;
   checked: boolean;
   onCheck: (on: boolean) => void;
+  work: SecurityFindingWork | undefined;
+  projectId: string;
 }) {
   const at = f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : f.where;
+  // An agent is at it now: another fix would only duplicate that work.
+  const busy = work !== undefined && BUSY.has(work.state);
   return (
     <li className="border-b border-border last:border-b-0">
-      <label className="flex cursor-pointer items-start gap-3 px-3 py-2 text-xs hover:bg-accent/40">
+      <label
+        className={cn(
+          "flex items-start gap-3 px-3 py-2 text-xs",
+          busy ? "cursor-default" : "cursor-pointer hover:bg-accent/40",
+        )}
+      >
         <input
           type="checkbox"
           className="mt-0.5 size-4 shrink-0 accent-primary"
-          checked={checked}
+          checked={checked && !busy}
+          disabled={busy}
+          title={busy ? "An agent is already working on this issue" : undefined}
           onChange={(e) => onCheck(e.target.checked)}
         />
         <span
@@ -122,6 +138,7 @@ function FindingRow({
           </span>
           {f.fix && <span className="block text-3xs text-status-done">{f.fix}</span>}
         </span>
+        {work && <FindingWorkBadge work={work} projectId={projectId} />}
         {f.url && (
           <a
             href={f.url}
@@ -174,7 +191,16 @@ export function ProjectSecurity({ project }: { project: Project }) {
         .sort((a, b) => compareSeverity(a.severity, b.severity)),
     [allFindings, min, source, kind, search],
   );
-  const chosen = findings.filter((f) => picked.has(keyOf(f)));
+  const work = useMemo(
+    () => new Map((report.data?.work ?? []).map((w) => [`${w.source}:${w.id}`, w])),
+    [report.data],
+  );
+  const busy = (f: SecurityFinding) => {
+    const w = work.get(keyOf(f));
+    return w !== undefined && BUSY.has(w.state);
+  };
+  const working = allFindings.filter(busy).length;
+  const chosen = findings.filter((f) => picked.has(keyOf(f)) && !busy(f));
   const hiddenCount = allFindings.filter((f) => picked.has(keyOf(f))).length - chosen.length;
   const toggle = (f: SecurityFinding, on: boolean) =>
     setPicked((all) => {
@@ -187,7 +213,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
     setPicked((all) => {
       const next = new Set(all);
       for (const f of findings) next.delete(keyOf(f));
-      for (const f of findings.slice(0, count)) next.add(keyOf(f));
+      for (const f of findings.filter((f) => !busy(f)).slice(0, count)) next.add(keyOf(f));
       return next;
     });
   const start = () =>
@@ -231,7 +257,18 @@ export function ProjectSecurity({ project }: { project: Project }) {
           {report.data?.sources.map((part) => (
             <SourceState key={part.source} part={part} />
           ))}
+          {working > 0 && (
+            <span className="text-status-running">{working} being worked on by agents</span>
+          )}
         </div>
+        {report.data && (
+          <span
+            className="ml-auto text-3xs text-muted-foreground"
+            title={`Read ${new Date(report.data.fetchedAt).toLocaleString()}. Refresh reads the tools again.`}
+          >
+            Last read {ago(report.data.fetchedAt)}
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scroll-thin">
         <fieldset aria-label="Filter by source" className="shrink-0">
@@ -310,6 +347,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
           disabled={refresh.isPending || report.isFetching}
           onClick={() => refresh.mutate()}
           aria-label="Read the issues again"
+          title="Read the issues from Snyk, Wiz and SonarQube again now"
         >
           <RefreshCw
             className={cn((refresh.isPending || report.isFetching) && "motion-safe:animate-spin")}
@@ -330,6 +368,8 @@ export function ProjectSecurity({ project }: { project: Project }) {
               f={f}
               checked={picked.has(keyOf(f))}
               onCheck={(on) => toggle(f, on)}
+              work={work.get(keyOf(f))}
+              projectId={project.id}
             />
           ))}
         </ul>

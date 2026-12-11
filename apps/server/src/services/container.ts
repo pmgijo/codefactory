@@ -70,7 +70,13 @@ import {
   singleRunner,
 } from "./runner-port";
 import type { SecretStore } from "./secrets";
-import { SecurityService, type SecurityServiceDeps } from "./security/service";
+import {
+  FACTORY_SECURITY_REFRESH_MS,
+  SecurityService,
+  type SecurityServiceDeps,
+} from "./security/service";
+import { SecurityStore } from "./security/store";
+import { fixesSince, sessionClaims } from "./security/work";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
 import { ChecksLoop } from "./sessions/checks-loop";
 import { GeneratedImages } from "./sessions/generated-images";
@@ -558,6 +564,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     secrets: opts.secrets,
     projects,
     startSession: (req) => sessions.start(req),
+    store: new SecurityStore(opts.db),
     ...opts.security,
   });
   // Jira (`docs/jira-issue-source.md`): before the factory, which takes in the person's tasks.
@@ -587,10 +594,20 @@ export function createServices(opts: ServicesOptions): AppServices {
       const pr = await sonar.prOf(projectId, number);
       return pr ? sonar.feedbackText(pr) : null;
     },
-    // The report is cached for a few minutes, so a tick doesn't call the tool each time.
+    // The stored report, read again from the tools once it is older than the factory's refresh.
     security: {
       read: async (projectId, source) =>
-        (await security.report(projectId)).sources.find((s) => s.source === source) ?? null,
+        (await security.report(projectId, { maxAgeMs: FACTORY_SECURITY_REFRESH_MS })).sources.find(
+          (s) => s.source === source,
+        ) ?? null,
+      inSessions: (projectId) =>
+        new Set(
+          sessionClaims(projectId, {
+            runs: automations.runs.activeWithSession(),
+            fixes: security.fixes(projectId, fixesSince(new Date())),
+            session: (id) => sessionRepo.find(id)?.session,
+          }).map((w) => `${w.source}:${w.id}`),
+        ),
     },
     store: opts.store,
     projects,

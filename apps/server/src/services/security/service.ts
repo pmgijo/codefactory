@@ -25,6 +25,7 @@ import type { SonarTarget } from "../sonar/client";
 import { type FetchLike, SecurityApiError } from "./http";
 import { type SnykTargetConfig, snykIssues, snykProjects, snykSelf, snykTargets } from "./snyk";
 import { sonarFindings } from "./sonar";
+import { MemorySecurityStore, type SecurityFixRecord, type SecurityStorePort } from "./store";
 import {
   forgetWizTokens,
   WIZ_CHECK_QUERY,
@@ -40,9 +41,6 @@ import {
  * Read-only toward the sources; the credentials stay here.
  */
 
-/** A report is reused this long unless read again on purpose. */
-const REPORT_TTL_MS = 5 * 60_000;
-
 export interface SecurityServiceDeps {
   settings: () => { snyk: SnykSettings; wiz: WizSettings; sonar: SonarSettings };
   secrets: Pick<SecretStore, "get">;
@@ -51,6 +49,24 @@ export interface SecurityServiceDeps {
   startSession: (req: StartSessionRequest) => Promise<StartSessionResponse>;
   fetch?: FetchLike;
   now?: () => Date;
+  /** Where the last report is kept (`schema-security.ts`); in memory when absent. */
+  store?: SecurityStorePort;
+}
+
+/**
+ * How old the stored report may get before the Automated Workflow reads the tools again for new
+ * work. The Security tab never reads them by itself: only its Refresh does.
+ */
+export const FACTORY_SECURITY_REFRESH_MS = 30 * 60_000;
+
+/**
+ * How the report is read: `fresh` asks the tools now (Refresh); `maxAgeMs` asks them when the
+ * stored report is older than that (the Automated Workflow). Otherwise the stored report is used,
+ * and the tools are asked only when there is none yet, or it was read under other links.
+ */
+export interface ReportRead {
+  fresh?: boolean;
+  maxAgeMs?: number;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -63,11 +79,12 @@ export function repoNameOf(project: Project): string | null {
 export class SecurityService {
   private readonly fetch: FetchLike;
   private readonly now: () => Date;
-  private readonly cache = new Map<string, { at: number; report: SecurityReport }>();
+  private readonly store: SecurityStorePort;
 
   constructor(private readonly deps: SecurityServiceDeps) {
     this.fetch = deps.fetch ?? ((url, init) => fetch(url, init));
     this.now = deps.now ?? (() => new Date());
+    this.store = deps.store ?? new MemorySecurityStore();
   }
 
   private async snyk(): Promise<SnykTargetConfig | null> {
@@ -91,7 +108,6 @@ export class SecurityService {
   /** Whether Snyk and Wiz can be read, and who the credentials are. */
   async status(): Promise<SecurityConnection[]> {
     forgetWizTokens();
-    this.cache.clear();
     return Promise.all([this.snykStatus(), this.wizStatus()]);
   }
 
@@ -135,21 +151,24 @@ export class SecurityService {
     return { targets: await snykTargets(this.fetch, t, repo) };
   }
 
-  /** The open issues each source reports for the project, most severe first. */
-  async report(projectId: string, opts: { fresh?: boolean } = {}): Promise<SecurityReport> {
+  /**
+   * The open issues each source reports for the project, most severe first: the stored report,
+   * or the tools read now (`ReportRead`), which is then stored.
+   */
+  async report(projectId: string, opts: ReportRead = {}): Promise<SecurityReport> {
     const project = this.deps.projects.get(projectId);
-    const key = `${projectId}:${JSON.stringify([project.security ?? null, project.sonar ?? null])}`;
-    const now = this.now().getTime();
-    const cached = this.cache.get(key);
-    if (!opts.fresh && cached && now - cached.at < REPORT_TTL_MS) return cached.report;
+    const key = JSON.stringify([project.security ?? null, project.sonar ?? null]);
+    const stored = this.store.report(projectId);
+    const age = stored ? this.now().getTime() - Date.parse(stored.report.fetchedAt) : 0;
+    const old = opts.maxAgeMs !== undefined && !(age < opts.maxAgeMs);
+    if (!opts.fresh && stored && stored.key === key && !old) return stored.report;
     const sources = await Promise.all([
       this.readSnyk(project),
       this.readWiz(project),
       this.readSonar(project),
     ]);
     const report: SecurityReport = { fetchedAt: this.now().toISOString(), sources };
-    for (const [k, v] of this.cache) if (now - v.at >= REPORT_TTL_MS) this.cache.delete(k);
-    this.cache.set(key, { at: now, report });
+    this.store.saveReport(projectId, { key, report });
     return report;
   }
 
@@ -272,7 +291,18 @@ export class SecurityService {
     if (res.status === "conflict" || res.status === "skipped") {
       throw conflict("A session is already fixing these issues", "security_fix_running");
     }
+    this.store.addFix({
+      sessionId: res.sessionId,
+      projectId: project.id,
+      findings: findings.map((f) => ({ source: f.source, id: f.id })),
+      startedAt: this.now().toISOString(),
+    });
     return { sessionId: res.sessionId };
+  }
+
+  /** The project's Fix-button sessions started since `since` (ISO), and their findings. */
+  fixes(projectId: string, since: string): SecurityFixRecord[] {
+    return this.store.fixes(projectId, since);
   }
 }
 
