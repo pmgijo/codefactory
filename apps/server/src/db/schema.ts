@@ -13,4 +13,5 @@ export * from "./schema-orchestration";
 export * from "./schema-requirements";
 export * from "./schema-runners";
 export * from "./schema-search";
+export * from "./schema-security";
 export * from "./schema-usage";
