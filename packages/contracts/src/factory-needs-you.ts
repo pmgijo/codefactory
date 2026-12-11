@@ -13,7 +13,7 @@ import type { FactoryFailureKind } from "./factory-prs";
  * - `merge`: review and merge its pull request (escalated, or every check passed and the
  *   factory doesn't merge it);
  * - `retry`: it stopped with its pull request still open (out of review rounds, or stuck);
- * - `retry_or_dismiss`: it stopped without a pull request;
+ * - `retry_or_dismiss`: it stopped without a pull request (not on purpose);
  * - `answer`: its agent asked a question or for an approval;
  * - `approve_spec`: its feature spec waits for a person to approve it or ask for changes
  *   (`FactoryTuning.specApproval`);
@@ -59,6 +59,11 @@ export interface FactoryNeedContext {
   ownsOpenPr: boolean;
   /** A failure outside its code that the loop still puts back by itself. */
   recovering?: boolean;
+  /**
+   * It failed as a stop made on purpose (`FactoryWorkItem.stoppedOnPurpose`): without an open
+   * pull request, nothing waits on a person.
+   */
+  stoppedOnPurpose?: boolean;
   /** Its pull request waits for a person to merge it. */
   prWaitsForYou?: boolean;
   /** Its agent waits on a person (a question or an approval). */
@@ -90,6 +95,8 @@ export function factoryNeed(
   if (item.stage === "failed") {
     if (ctx.recovering) return null;
     if (ctx.ownsOpenPr) return "retry";
+    // The PM's call (or yours), such as waiting on other work: only a Retry runs it again.
+    if (ctx.stoppedOnPurpose) return null;
     const at = Date.parse(item.finishedAt ?? item.updatedAt);
     return ctx.now - at < FACTORY_FAILED_SHOWN_MS ? "retry_or_dismiss" : null;
   }

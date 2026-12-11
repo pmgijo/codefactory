@@ -51,6 +51,12 @@ describe("what factory work needs from a person (#265)", () => {
       expect(factoryNeed(item({ stage }), at)).toBeNull();
   });
 
+  it("leaves out work stopped on purpose unless it still owns an open PR", () => {
+    const at = { now: NOW, ownsOpenPr: false, stoppedOnPurpose: true };
+    expect(factoryNeed(item({ failureKind: "stuck" }), at)).toBeNull();
+    expect(factoryNeed(item({ failureKind: "stuck" }), { ...at, ownsOpenPr: true })).toBe("retry");
+  });
+
   it("says what is needed in a few words", () => {
     expect(factoryNeedLabel("merge", { attempts: 0, prNumber: 12 })).toBe(
       "Review and merge PR #12",

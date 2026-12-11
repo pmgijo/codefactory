@@ -32,6 +32,7 @@ import { recoverable } from "./recover";
 import { specInboxId, specPending } from "./spec-approval";
 import { digestSpotChecks, spotCheckInboxId } from "./spot-checks";
 import { lastMergeReverted } from "./stats";
+import { endedByStop } from "./stops";
 import { OWNED_STAGES } from "./store";
 import { DECISION_INBOX_PREFIX } from "./unattended";
 
@@ -123,6 +124,7 @@ export function needsYouItems(ctx: FactoryContext, projectId: string): DigestNee
       now,
       ownsOpenPr: open !== null,
       recovering: recoverable(item),
+      stoppedOnPurpose: endedByStop(item),
       specPending: specPending(item),
       interviewOpen: asked,
       acceptWaiting: unconfirmedCriteria(item.plan?.accept).length,
