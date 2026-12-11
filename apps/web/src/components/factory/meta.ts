@@ -137,6 +137,9 @@ export const SOURCE_LABEL: Record<FactoryItemSource, string> = {
   discovery: "Dark factory scout",
   issue: "GitHub issue",
   jira: "Jira task",
+  snyk: "Snyk findings",
+  sonar: "SonarQube findings",
+  wiz: "Wiz findings",
   failed_check: "Failed check on main",
   revert: "Revert",
 };

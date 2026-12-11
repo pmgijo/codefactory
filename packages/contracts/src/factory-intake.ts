@@ -1,0 +1,40 @@
+import { z } from "zod";
+import { SECURITY_FIX_MAX, SecuritySeverity, type SecuritySource } from "./security";
+
+/**
+ * Where the Automated Workflow (the software factory, §10.1 Intake) takes its new work from: one
+ * source a person picks per project. `github`: issues; `jira`: the person's tasks labelled for
+ * CodeFactory (`docs/jira-issue-source.md`); `snyk`, `sonar`, `wiz`: open findings from that one
+ * tool (`docs/security-issues.md`), never mixed with another's.
+ */
+export const FactoryIntakeSource = z.enum(["github", "jira", "snyk", "sonar", "wiz"]);
+export type FactoryIntakeSource = z.infer<typeof FactoryIntakeSource>;
+
+/** The display name of each source, in the order the picker lists them. */
+export const FACTORY_INTAKE_SOURCE_NAMES: Record<FactoryIntakeSource, string> = {
+  github: "GitHub issues",
+  jira: "Jira tasks",
+  snyk: "Snyk",
+  sonar: "SonarQube",
+  wiz: "Wiz",
+};
+
+/**
+ * The project's Automated Workflow intake (`Project.factoryIntake`). For a findings source, each
+ * work item is one batch of its open findings at `minSeverity` or above, at most `batchSize`,
+ * sized for one pull request. Absent on a project: the earlier intake (GitHub issues, and Jira
+ * tasks when Jira is linked).
+ */
+export const FactoryIntake = z.object({
+  source: FactoryIntakeSource,
+  /** Findings sources only: the least severe finding a batch takes. */
+  minSeverity: SecuritySeverity.default("high"),
+  /** Findings sources only: the most findings one work item (one pull request) takes. */
+  batchSize: z.int().min(1).max(SECURITY_FIX_MAX).default(8),
+});
+export type FactoryIntake = z.infer<typeof FactoryIntake>;
+
+/** The findings tool a source reads, or null for an issue source (GitHub, Jira). */
+export function findingsSourceOf(source: FactoryIntakeSource): SecuritySource | null {
+  return source === "snyk" || source === "sonar" || source === "wiz" ? source : null;
+}

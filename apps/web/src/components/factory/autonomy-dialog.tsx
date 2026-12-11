@@ -1,5 +1,6 @@
 import {
   type AutonomyMode,
+  type FactoryIntake,
   type FactoryLimits,
   isFactoryMode,
   type Project,
@@ -23,6 +24,7 @@ import { useClient } from "@/lib/api";
 import { factoryKeys, modeErrorText, useFactoryStatus, useVision } from "@/lib/factory";
 import { cn } from "@/lib/utils";
 import { AutonomyLadder } from "./autonomy-ladder";
+import { FactoryIntakePicker, intakeSourceBlocked } from "./factory-intake-picker";
 import { hasBudget, LimitsEditor, type TuningDraft, tuningDraft } from "./limits-editor";
 import { MODE_LABEL, MODES } from "./meta";
 
@@ -125,6 +127,8 @@ function AutonomyForm({
   const vision = useVision(project.id);
   const [mode, setMode] = useState<AutonomyMode>(initialMode ?? project.autonomyMode);
   const [limits, setLimits] = useState<FactoryLimits>(project.factoryLimits);
+  // The Automated Workflow's one source; null until one is picked (the earlier intake runs).
+  const [intake, setIntake] = useState<FactoryIntake | null>(project.factoryIntake ?? null);
   // The loop's merge-check tuning (saved with the limits).
   const status = useFactoryStatus(project.id, open);
   const savedTuning = status.data?.tuning;
@@ -133,7 +137,8 @@ function AutonomyForm({
     if (!open) return;
     setMode(initialMode ?? project.autonomyMode);
     setLimits(project.factoryLimits);
-  }, [open, initialMode, project.autonomyMode, project.factoryLimits]);
+    setIntake(project.factoryIntake ?? null);
+  }, [open, initialMode, project.autonomyMode, project.factoryLimits, project.factoryIntake]);
   useEffect(() => {
     if (open && savedTuning) setTuning(tuningDraft(savedTuning));
     if (!open) setTuning(null);
@@ -144,15 +149,23 @@ function AutonomyForm({
   const github = project.kind === "github";
   const visionOk = vision.data?.exists ?? false;
   const budgetOk = hasBudget(limits);
-  const ready = !factory || (github && visionOk && budgetOk);
+  const workflow = mode === "software_factory";
+  const intakeOk = !workflow || !intake || intakeSourceBlocked(project, intake.source) === null;
+  const intakeChanged =
+    workflow && intake !== null && JSON.stringify(intake) !== JSON.stringify(project.factoryIntake);
+  const ready = !factory || (github && visionOk && budgetOk && intakeOk);
   const same = mode === project.autonomyMode;
 
   const save = useMutation({
-    mutationFn: () =>
-      client.factory.setMode(project.id, {
+    mutationFn: async () => {
+      // The source first, so the workflow's first tick already reads only from it.
+      if (intakeChanged && intake)
+        await client.updateProject(project.id, { factoryIntake: intake });
+      return client.factory.setMode(project.id, {
         mode,
         ...(factory ? { limits, ...(tuning ? { tuning } : {}) } : {}),
-      }),
+      });
+    },
     onSuccess: (res) => {
       toast.success(
         same ? "Settings saved" : `${project.name} is now in ${MODE_LABEL[res.mode]} mode`,
@@ -221,6 +234,9 @@ function AutonomyForm({
               changes.
             </p>
           </div>
+          {workflow && (
+            <FactoryIntakePicker project={project} value={intake} onChange={setIntake} />
+          )}
           <LimitsEditor
             limits={limits}
             onChange={setLimits}

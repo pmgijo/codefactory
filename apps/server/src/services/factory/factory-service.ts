@@ -141,6 +141,8 @@ export interface FactoryServiceDeps {
   jira?: FactoryContext["jira"];
   /** Sonar's details of a failed Sonar check, for revise rounds. Absent: none. */
   sonarDetails?: FactoryContext["sonarDetails"];
+  /** One findings tool's open findings, for intake from Snyk, SonarQube or Wiz. Absent: none. */
+  security?: FactoryContext["security"];
   store: EventStore;
   projects: ProjectService;
   repo: SessionRepo;
@@ -239,6 +241,7 @@ export class FactoryService {
       gateRuns: new PrGateRuns(),
       jira: deps.jira,
       sonarDetails: deps.sonarDetails,
+      security: deps.security,
       guard: new GateGuard({
         runner: deps.runner,
         // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.

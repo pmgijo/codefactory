@@ -106,6 +106,7 @@ const item: FactoryItem = {
   setAside: null,
   sessionsArchivedAt: null,
   earlierSessionIds: [],
+  findings: [],
   sessionIds: ["s1", "s2"],
   itemBudgetSince: null,
   stepSince: ts,
