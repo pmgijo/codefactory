@@ -52,6 +52,11 @@ export interface ExecutorDeps {
 /** Where `fix_security_issues` runs read a project's open issues (the security service). */
 export interface SecurityFindingsSource {
   openFindings(projectId: string, sources: readonly SecuritySource[]): Promise<SecurityFinding[]>;
+  /**
+   * Findings (`source:id`) other agents have or had: an Automated Workflow batch (in flight, its
+   * fix waiting for the scan, left on purpose, left to a person) or a Fix-button session.
+   */
+  takenFindings?(projectId: string): Promise<Set<string>>;
 }
 
 /** What a run's session is: its brief and how it runs. */
@@ -254,13 +259,16 @@ export class AutomationExecutor {
           // A batch at a time: leave out what earlier runs handed to sessions that may still be
           // fixing it (the sources mark it resolved only after the merge and a new scan).
           const since = new Date(now.getTime() - SECURITY_CLAIM_DAYS * 86_400_000).toISOString();
-          const claimed = this.deps.runs.claimedFindings(project.id, since);
+          const claimed = new Set([
+            ...this.deps.runs.claimedFindings(project.id, since),
+            ...((await source.takenFindings?.(project.id)) ?? []),
+          ]);
           const findings = pickFindings(open, action.minSeverity, action.maxFindings, claimed);
           if (findings.length === 0) {
             const waiting = open.filter((f) => claimed.has(`${f.source}:${f.id}`)).length;
             return this.finishedWithout(
               run,
-              `No open issues at ${action.minSeverity} or above${waiting ? ` beyond the ${waiting} earlier runs are fixing` : ""}`,
+              `No open issues at ${action.minSeverity} or above${waiting ? ` beyond the ${waiting} other agents are fixing or have tried` : ""}`,
             );
           }
           const remaining =
