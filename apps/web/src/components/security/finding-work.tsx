@@ -1,4 +1,8 @@
-import type { SecurityFindingWork, SecurityWorkState } from "@codefactory/contracts";
+import {
+  SECURITY_BUSY_STATES,
+  type SecurityFindingWork,
+  type SecurityWorkState,
+} from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +45,7 @@ const TONE: Record<SecurityWorkState, string> = {
 };
 
 /** States in which an agent is at the issue now: it can't be picked for another fix. */
-export const BUSY: ReadonlySet<SecurityWorkState> = new Set(["fixing", "fix_session"]);
+export const BUSY: ReadonlySet<SecurityWorkState> = new Set(SECURITY_BUSY_STATES);
 
 export function FindingWorkBadge({
   work,

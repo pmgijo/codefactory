@@ -2,11 +2,13 @@ import { createHash } from "node:crypto";
 import {
   compareSeverity,
   type Project,
+  SECURITY_BUSY_STATES,
   SECURITY_FINDINGS_MAX,
   SECURITY_SOURCE_NAMES,
   type SecurityConnection,
   type SecurityFinding,
   type SecurityFindingRef,
+  type SecurityFindingWork,
   type SecurityFixRequest,
   type SecurityReport,
   SecuritySource,
@@ -33,6 +35,7 @@ import {
   wizFindings,
   wizQuery,
 } from "./wiz";
+import { type SecurityWorkSources, securityWork } from "./work";
 
 /**
  * Issues to fix from Snyk, Wiz and SonarQube (`docs/security-issues.md`): whether the Snyk and Wiz
@@ -76,10 +79,14 @@ export function repoNameOf(project: Project): string | null {
   return project.kind === "github" ? `${project.github.owner}/${project.github.repo}` : null;
 }
 
+/** Where the security service learns which findings agents have (`security/work.ts`). */
+export type WorkSourcesFor = (projectId: string) => SecurityWorkSources;
+
 export class SecurityService {
   private readonly fetch: FetchLike;
   private readonly now: () => Date;
   private readonly store: SecurityStorePort;
+  private workSources: WorkSourcesFor | undefined;
 
   constructor(private readonly deps: SecurityServiceDeps) {
     this.fetch = deps.fetch ?? ((url, init) => fetch(url, init));
@@ -272,6 +279,16 @@ export class SecurityService {
     if (findings.length === 0) {
       throw badRequest("Those issues aren't open any more: read the list again", "findings_gone");
     }
+    const report = await this.report(projectId);
+    const busy = this.work(projectId, report).filter((w) => SECURITY_BUSY_STATES.includes(w.state));
+    const taken = findings.filter((f) => busy.some((w) => w.source === f.source && w.id === f.id));
+    if (taken.length > 0) {
+      const what = taken.length === 1 ? `"${taken[0]?.title}"` : `${taken.length} of these issues`;
+      throw conflict(
+        `An agent is already working on ${what}: leave ${taken.length === 1 ? "it" : "them"} out`,
+        "security_fix_running",
+      );
+    }
     const res = await this.deps.startSession(
       StartSessionRequest.parse({
         projectId: project.id,
@@ -298,6 +315,30 @@ export class SecurityService {
       startedAt: this.now().toISOString(),
     });
     return { sessionId: res.sessionId };
+  }
+
+  /**
+   * Tell the service where the factory's items, the automation runs and the sessions are; the
+   * factory is built after it. Without it, no finding counts as worked on.
+   */
+  useWorkSources(sources: WorkSourcesFor): void {
+    this.workSources = sources;
+  }
+
+  /** Which findings of `report` agents work on, or did (`SecurityFindingWork`). */
+  work(projectId: string, report: SecurityReport): SecurityFindingWork[] {
+    const from = this.workSources?.(projectId);
+    return from ? securityWork(projectId, report, from, this.now()) : [];
+  }
+
+  /**
+   * The findings (`source:id`) of the stored report that agents have or had: a fix automation
+   * leaves all of them out of its batch, so it neither duplicates work in progress nor retries a
+   * fix the factory is waiting on, left on purpose, or left to a person.
+   */
+  async takenFindings(projectId: string): Promise<Set<string>> {
+    const report = await this.report(projectId);
+    return new Set(this.work(projectId, report).map((w) => `${w.source}:${w.id}`));
   }
 
   /** The project's Fix-button sessions started since `since` (ISO), and their findings. */

@@ -635,6 +635,14 @@ export function createServices(opts: ServicesOptions): AppServices {
     options: opts.factory,
     log: opts.log,
   });
+  // The Security tab, its Fix button and the fix automations see what the factory and other
+  // sessions do with each finding (`security/work.ts`).
+  security.useWorkSources((projectId) => ({
+    items: factory.data.items(projectId),
+    runs: automations.runs.activeWithSession(),
+    fixes: security.fixes(projectId, fixesSince(new Date())),
+    session: (id) => sessionRepo.find(id)?.session,
+  }));
   const unwatchedApprovals = new UnwatchedApprovals({
     store: opts.store,
     repo: sessionRepo,

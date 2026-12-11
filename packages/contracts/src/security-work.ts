@@ -24,6 +24,9 @@ export const SecurityWorkState = z.enum([
 ]);
 export type SecurityWorkState = z.infer<typeof SecurityWorkState>;
 
+/** States in which an agent is at the finding now: no other fix may take it. */
+export const SECURITY_BUSY_STATES: readonly SecurityWorkState[] = ["fixing", "fix_session"];
+
 /** One finding an agent works on or did, and where. */
 export const SecurityFindingWork = z.object({
   source: SecuritySource,
