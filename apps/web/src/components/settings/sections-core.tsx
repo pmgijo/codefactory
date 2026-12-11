@@ -90,6 +90,15 @@ export function GeneralSettings() {
             onCheckedChange={(v) => update({ sessions: { autoRetry: v } })}
           />
         </SettingRow>
+        <SettingRow
+          label="Archive when the pull request merges"
+          help="Archives a session once its pull request is merged, after any turn it's in. Uncommitted changes keep its worktree, and the branch and transcript stay. Unarchive it to carry on; it won't be archived again for that pull request."
+        >
+          <Switch
+            checked={settings.sessions.archiveOnMerge}
+            onCheckedChange={(v) => update({ sessions: { archiveOnMerge: v } })}
+          />
+        </SettingRow>
       </SettingsSection>
       <TokenSaverSettingsSection />
       <AgentEnvironmentSettings />

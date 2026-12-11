@@ -71,6 +71,7 @@ import {
 } from "./runner-port";
 import type { SecretStore } from "./secrets";
 import { SecurityService, type SecurityServiceDeps } from "./security/service";
+import { ArchiveOnMerge } from "./sessions/archive-on-merge";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
 import { ChecksLoop } from "./sessions/checks-loop";
 import { GeneratedImages } from "./sessions/generated-images";
@@ -265,6 +266,7 @@ export interface AppServices {
   generatedImages: GeneratedImages;
   /** CI failures, requested changes and conflicts sent to user-started sessions' agents (§9). */
   prFeedback: PrFeedbackService;
+  archiveOnMerge: ArchiveOnMerge;
   /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
   prGates: PrGatesService;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
@@ -829,6 +831,13 @@ export function createServices(opts: ServicesOptions): AppServices {
       send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
       trustedAuthors,
       sonarDetails: (pr) => sonar.feedbackText(pr),
+      log: opts.log,
+    }),
+    archiveOnMerge: new ArchiveOnMerge({
+      store: opts.store,
+      repo: sessionRepo,
+      settings: () => opts.settings.get(),
+      archive: (id) => worktreeCleanup.archive(id),
       log: opts.log,
     }),
     jira,

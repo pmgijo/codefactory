@@ -65,6 +65,11 @@ export type StoredStartMeta = SessionStartMeta & {
   pending?: PendingStart | null;
   prFeedback?: Record<string, { rounds: number; keys: string[] }>;
   /**
+   * The merged pull requests (by number) this session was archived for (`ArchiveOnMerge`), so a
+   * session the user unarchives isn't archived again for the same pull request.
+   */
+  archivedOnMerge?: number[];
+  /**
    * Whether the turn this role session's last accepted delivery started carries the user's
    * request (false while a delivery is in flight), so a turn that outlives a server restart
    * keeps it. Absent: never recorded, treated as not the user's.
@@ -258,6 +263,21 @@ export class SessionRepo {
       .orderBy(desc(sessions.createdAt))
       .all()
       .map(rowToSession);
+  }
+
+  /**
+   * Agent sessions that aren't archived and whose pull request is merged, newest first: what
+   * `ArchiveOnMerge` catches up on. Not capped like `list`.
+   */
+  unarchivedMerged(): Session[] {
+    return this.db
+      .select()
+      .from(sessions)
+      .where(and(eq(sessions.role, "agent"), isNull(sessions.archivedAt), isNotNull(sessions.pr)))
+      .orderBy(desc(sessions.createdAt))
+      .all()
+      .map(rowToSession)
+      .filter((s) => s.pr?.state === "merged");
   }
 
   /**
