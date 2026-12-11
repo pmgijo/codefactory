@@ -15,13 +15,15 @@ import {
   securityFixBrief,
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
+import { findingsInvestigation } from "./findings-batch";
 
 /**
  * The Automated Workflow's intake from one findings tool (§10.1 Intake, `Project.factoryIntake`):
  * Snyk, SonarQube or Wiz, never mixed. Each work item is one batch of that tool's open findings at
  * the chosen severity or above, sized for one pull request (`pickFindings`), typed as a bug without
  * a model call, with no GitHub issue (the finding lives in its tool), and admitted: a person
- * merges it. Nothing is written to the tool, and a source that can't be read takes nothing in.
+ * merges it. It starts at the fix: the scan is its evidence, so there is no Reproduce step
+ * (`findings-batch.ts`). Nothing is written to the tool, and a source that can't be read takes nothing in.
  */
 
 /**
@@ -108,6 +110,7 @@ export async function intakeFindings(
     pickFindings(read.findings, intake.minSeverity, Number.MAX_SAFE_INTEGER, claimed).length -
     batch.length;
   const name = SECURITY_SOURCE_NAMES[source];
+  const findings = batch.map((f) => ({ source: f.source, id: f.id }));
   ctx.store.createItem({
     projectId: project.id,
     workKey: batchKey(source, batch, now),
@@ -127,7 +130,8 @@ export async function intakeFindings(
     trust: "admitted",
     author: null,
     issue: null,
-    findings: batch.map((f) => ({ source: f.source, id: f.id })),
+    findings,
+    investigation: findingsInvestigation({ source, findings }, now),
     reason: null,
     note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}; a person merges the result`,
   });

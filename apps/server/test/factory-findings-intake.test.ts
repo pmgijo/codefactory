@@ -7,7 +7,9 @@ import type {
   SecuritySourceReport,
 } from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { retry } from "../src/services/factory/decisions";
 import { intakeFindings, intakeFrom } from "../src/services/factory/intake-security";
+import { builderPrompt } from "../src/services/factory/prompts";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 
 /**
@@ -69,10 +71,16 @@ const intake = (over: Partial<FactoryIntake> = {}): FactoryIntake => ({
 });
 const tick = (i: FactoryIntake = intake()) =>
   intakeFindings(env.factory.ctx, { ...project, factoryIntake: i }, loop(), i);
+// Batches made in the same millisecond tie on their stamps, so they go in order of their first
+// finding, then of when they were made.
+const firstFinding = (i: { findings: { id: string }[] }) => i.findings[0]?.id ?? "";
 const items = () =>
   env.factory.ctx.store
     .items(env.project.id)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    .sort(
+      (a, b) =>
+        firstFinding(a).localeCompare(firstFinding(b)) || a.createdAt.localeCompare(b.createdAt),
+    );
 
 describe("which intake a tick runs", () => {
   it("takes from the one picked source in the Automated Workflow only", () => {
@@ -115,6 +123,24 @@ describe("intake from a findings tool", () => {
     expect(item?.title).toBe("Snyk: Finding s1 (and 1 more)");
     expect(item?.summary).toContain("reported by Snyk");
     expect(item?.summary).not.toContain("SonarQube");
+  });
+
+  it("starts a batch at the fix, with no Reproduce step, also when it is retried", async () => {
+    reports.snyk = report("snyk", [finding("snyk", "s1")]);
+    await tick();
+    const [item] = items();
+    if (!item) throw new Error("no batch");
+    expect(item.investigation?.outcome).toBe("reproduced");
+    const prompt = builderPrompt(item, "");
+    expect(prompt).toContain("**Fix findings**");
+    expect(prompt).toContain("## Findings");
+    expect(prompt).not.toContain("**Reproduce**");
+    expect(prompt).not.toContain("factory_report_reproduction");
+    // A rebuild starts from the first step again: for a batch, that is still the fix.
+    env.factory.ctx.store.updateItem(item.id, (i) => ({ ...i, stage: "failed" }));
+    const again = retry(env.factory.ctx, env.project.id, item.id, "rebuild");
+    expect(again.investigation?.outcome).toBe("reproduced");
+    expect(builderPrompt(again, "")).toContain("**Fix findings**");
   });
 
   it("takes the next batch once the first is with an agent, leaving held findings out", async () => {
