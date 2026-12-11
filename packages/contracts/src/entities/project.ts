@@ -3,6 +3,7 @@ import { AutomationIntake } from "../automation-intake";
 import { AutonomyLevel, Id, ProviderId, ReasoningEffort, Timestamp } from "../common";
 import { ProjectExecution } from "../execution";
 import { AutonomyMode, DEFAULT_VISION_PATH, FactoryLimits } from "../factory";
+import { FactoryIntake } from "../factory-intake";
 import { JiraLink } from "../jira";
 import { ProjectTiers } from "../model-tiers";
 import { SecurityLink } from "../security";
@@ -106,6 +107,12 @@ const projectBase = {
   jira: JiraLink.optional(),
   /** Source and labels for automatic issue intake; absent keeps the original behavior. */
   automationIntake: AutomationIntake.optional(),
+  /**
+   * The one source the Automated Workflow takes new work from (§10.1 Intake): GitHub issues, Jira
+   * tasks, or Snyk, SonarQube or Wiz findings. Absent: the earlier intake (GitHub issues, and Jira
+   * tasks when Jira is linked). Optional, so events written before it existed still parse.
+   */
+  factoryIntake: FactoryIntake.optional(),
   /**
    * The project's Sonar projects (`docs/sonar.md`): their keys, the folders they cover, the GitHub
    * check that reports them and how the CI analyses. Absent: none. Optional, so events written
