@@ -8,7 +8,7 @@ import { snapshotKey, useSnapshotData } from "@/lib/queries";
 import { renderWithClient } from "./utils";
 
 const toast = vi.hoisted(() =>
-  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), warning: vi.fn(), loading: vi.fn() }),
 );
 vi.mock("sonner", () => ({ toast }));
 
@@ -101,6 +101,33 @@ describe("SessionOptions autonomy (§11.2)", () => {
     await pickAutonomy("Auto");
     await new Promise((r) => setTimeout(r, 20));
     expect(updateSession).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previous permissions visible while the runner confirms the change", async () => {
+    const client = createMockClient();
+    let reject!: (error: Error) => void;
+    vi.spyOn(client, "updateSession").mockImplementation(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail;
+        }),
+    );
+    renderWithClient(<SessionOptions session={agent({ autonomy: "auto" })} running />, client);
+    await pickAutonomy("Unattended");
+    await waitFor(() =>
+      expect(toast.loading).toHaveBeenCalledWith("Changing permissions…", {
+        id: "session-options-s-checkout",
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Permissions" }).textContent).toContain("Auto");
+    expect(screen.getByRole("button", { name: "Permissions" })).toHaveProperty("disabled", true);
+    reject(new Error("Runner unavailable"));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't change the session", {
+        id: "session-options-s-checkout",
+        description: "Runner unavailable",
+      }),
+    );
   });
 });
 

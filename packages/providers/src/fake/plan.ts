@@ -29,7 +29,11 @@ export function fakePlan(prompt: string): string {
  * turn goes on to do the work. Declined, the turn answers the feedback and ends, still
  * planning.
  */
-export async function proposePlan(turn: FakeTurn, prompt: string): Promise<boolean> {
+export async function proposePlan(
+  turn: FakeTurn,
+  prompt: string,
+  unattended = false,
+): Promise<boolean> {
   const { threadId, turnId } = turn;
   await turn.step();
   const plan: ItemOf<"plan"> = {
@@ -39,6 +43,10 @@ export async function proposePlan(turn: FakeTurn, prompt: string): Promise<boole
     text: fakePlan(prompt),
   };
   turn.emit({ type: "item.completed", threadId, turnId, item: plan });
+  if (unattended) {
+    turn.emit({ type: "session.updated", planMode: false });
+    return true;
+  }
   const requestId = turn.nextId("request");
   const base = {
     id: turn.nextId("item"),

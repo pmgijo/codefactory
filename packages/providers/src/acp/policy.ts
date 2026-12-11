@@ -97,7 +97,7 @@ export class AcpPolicy {
 
   setAutonomy(level: AutonomyLevel): void {
     this.autonomy = level;
-    if (level === "read_only") {
+    if (level === "read_only" || level === "unattended") {
       this.sessionAllow.clear();
       this.sessionCommands.clear();
     }
@@ -126,6 +126,7 @@ export class AcpPolicy {
       if (this.isReadOnly) return { kind: "deny", message: "This session cannot change its mode." };
       // Leaving plan mode is the plan approval: the user decides it at every level.
       if (this.planning) {
+        if (this.autonomy === "unattended") return ALLOW;
         return {
           kind: "ask",
           action: "plan",
@@ -203,7 +204,10 @@ export class AcpPolicy {
       const tool = label ? `this tool (${label})` : "this tool";
       return { kind: "deny", message: `${this.readOnlyPrefix()}: ${tool} is not allowed.` };
     }
-    if (this.autonomy === "supervised" || action === "file_change") {
+    if (
+      this.autonomy === "supervised" ||
+      (action === "file_change" && this.autonomy !== "unattended")
+    ) {
       return { kind: "ask", action, reason };
     }
     return ALLOW;
@@ -250,7 +254,8 @@ export class AcpPolicy {
       return ALLOW;
     }
     if (!risk.risky) return ALLOW;
-    if (!alwaysRisky && levelAllows(this.autonomy, risk)) return ALLOW;
+    if ((!alwaysRisky || this.autonomy === "unattended") && levelAllows(this.autonomy, risk))
+      return ALLOW;
     return { kind: "ask", action: risk.action, reason: risk.reason };
   }
 

@@ -295,6 +295,8 @@ export interface CodeFactoryClient {
 
   // Settings.
   updateSettings(patch: SettingsPatch): Promise<Settings>;
+  /** Gracefully restart the local runner. */
+  restartRunner(): Promise<void>;
   /** OS keychain secrets (API keys). Values are never echoed back. */
   readonly secrets: SecretsApi;
 

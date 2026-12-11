@@ -9,8 +9,14 @@ import {
 } from "../src";
 
 describe("permission levels (§11.2)", () => {
-  it("adds read_only below the existing levels, keeping the old ones valid", () => {
-    expect(AutonomyLevel.options).toEqual(["read_only", "supervised", "auto", "full"]);
+  it("keeps the permission levels in order and round-trips each one", () => {
+    expect(AutonomyLevel.options).toEqual([
+      "read_only",
+      "supervised",
+      "auto",
+      "full",
+      "unattended",
+    ]);
     for (const level of AutonomyLevel.options) {
       expect(AutonomyLevel.parse(JSON.parse(JSON.stringify(level)))).toBe(level);
     }

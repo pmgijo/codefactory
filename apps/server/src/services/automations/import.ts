@@ -122,7 +122,12 @@ export function previewFile(file: AutomationImportFile): AutomationImportPreview
     };
     validateAutomation(automation);
     const autonomy = askedAutonomy(automation);
-    return { fileName: file.name, automation, error: null, fullPermissions: autonomy === "full" };
+    return {
+      fileName: file.name,
+      automation,
+      error: null,
+      fullPermissions: autonomy === "full" || autonomy === "unattended",
+    };
   } catch (error) {
     return fail(errorMessage(error));
   }

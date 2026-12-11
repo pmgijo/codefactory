@@ -18,6 +18,7 @@ import { GatewaySettings } from "./gateway";
 import { ModelVisibilitySettings } from "./model-visibility";
 import { ProviderHistorySettings } from "./provider-history";
 import { useRecheckOnReturn } from "./recheck-on-return";
+import { RunnerRestart } from "./runner-restart";
 import { SessionReviewSettings } from "./session-review-settings";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { TokenSaverSettingsSection } from "./token-saver";
@@ -95,6 +96,7 @@ export function GeneralSettings() {
       <WorktreeFilesSettings />
       <WritableFoldersSettings />
       <SessionReviewSettings />
+      <RunnerRestart />
       <SettingsSection title="Background work">
         <SettingRow
           label="Automations"

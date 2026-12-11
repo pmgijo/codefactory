@@ -93,7 +93,7 @@ export interface ResolvedDraft {
   autonomy: AutonomyLevel;
   /** On only where the provider supports plan mode. */
   planMode: boolean;
-  /** Spec first; off at Read-only, where the agent can't build what it specs. */
+  /** Spec first; off at Read-only and Unattended. */
   specFirst: boolean;
   /** Off at Read-only, where the agent can't fix anything. */
   untilChecksPass: boolean;
@@ -163,7 +163,7 @@ export function resolveDraftChoice(choice: DraftChoice, defaults: DraftDefaults)
       : null,
     autonomy,
     planMode: choice.planMode && (provider?.capabilities.planMode ?? false),
-    specFirst: (choice.specFirst ?? false) && autonomy !== "read_only",
+    specFirst: (choice.specFirst ?? false) && autonomy !== "read_only" && autonomy !== "unattended",
     untilChecksPass: (choice.untilChecksPass ?? loopByDefault) && autonomy !== "read_only",
     untilChecksPassByDefault: loopByDefault,
     checkRounds: choice.checkRounds ?? DEFAULT_CHECK_ROUNDS,

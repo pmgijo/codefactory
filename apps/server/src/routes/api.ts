@@ -49,6 +49,8 @@ export interface ApiContext {
   startedAt: number;
   /** Stop the server (and optionally the runner) after the response is sent. */
   shutdown: (opts: { stopRunner: boolean }) => void;
+  /** Schedule a graceful restart of the home runner. */
+  restartRunner: () => Promise<void>;
   /** The per-install token, for the routes that mint session-scoped links. */
   token: string;
   log?: (message: string) => void;
@@ -148,6 +150,10 @@ export function createApi(ctx: ApiContext) {
         const body = (await c.req.json().catch(() => ({}))) as { stopRunner?: boolean };
         ctx.shutdown({ stopRunner: body.stopRunner === true });
         return c.json({ ok: true as const });
+      })
+      .post("/runner/restart", async (c) => {
+        await ctx.restartRunner();
+        return c.body(null, 204);
       })
   );
 }

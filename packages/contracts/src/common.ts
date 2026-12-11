@@ -24,8 +24,9 @@ export type Role = z.infer<typeof Role>;
  * - `supervised`: every edit and command asks.
  * - `auto`: edits and normal commands in the worktree run freely; risky actions ask (default).
  * - `full`: no approvals inside the worktree.
+ * - `unattended`: acts without permission prompts, including outside the worktree.
  */
-export const AutonomyLevel = z.enum(["read_only", "supervised", "auto", "full"]);
+export const AutonomyLevel = z.enum(["read_only", "supervised", "auto", "full", "unattended"]);
 export type AutonomyLevel = z.infer<typeof AutonomyLevel>;
 
 /** Reasoning effort. Each model advertises the subset it supports (see `ModelInfo.efforts`). */

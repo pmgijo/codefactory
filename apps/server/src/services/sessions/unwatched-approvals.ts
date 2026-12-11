@@ -79,6 +79,24 @@ export class UnwatchedApprovals {
 
   private onEvents(events: RawEventEnvelope[]): void {
     for (const e of events) {
+      if (e.type === "session.updated") {
+        const { session } = e.payload as { session: Session };
+        if (session.autonomy === "unattended") {
+          setImmediate(() => {
+            for (const item of this.deps.inbox.list()) {
+              if (
+                item.sessionId === session.id &&
+                (item.kind === "approval" || item.kind === "question")
+              ) {
+                clearTimeout(this.timers.get(item.id));
+                this.timers.delete(item.id);
+                this.track(item);
+              }
+            }
+          });
+        }
+        continue;
+      }
       if (e.type !== "inbox.created" && e.type !== "inbox.updated") continue;
       const { item } = e.payload as { item: InboxItem };
       if (item.kind !== "approval" && item.kind !== "question") continue;
@@ -95,9 +113,16 @@ export class UnwatchedApprovals {
   private track(item: InboxItem): void {
     const { sessionId, requestId } = item;
     if (item.status !== "open" || !sessionId || !requestId || this.timers.has(item.id)) return;
-    if (item.kind === "question" && !this.isMcpForm(item)) return;
     const session = this.deps.repo.find(sessionId)?.session;
     if (!session) return;
+    if (session.autonomy === "unattended") {
+      void this.close(
+        item,
+        "Not approved: this unattended session cannot wait for an answer. Find another way or report what is blocked.",
+      );
+      return;
+    }
+    if (item.kind === "question" && !this.isMcpForm(item)) return;
     if (unattendedSession(this.deps, sessionId)) {
       void this.close(item, UNATTENDED_APPROVAL);
       return;

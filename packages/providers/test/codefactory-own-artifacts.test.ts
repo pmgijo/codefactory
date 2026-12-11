@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AcpPolicy } from "../src/acp/policy";
 import { ClaudePolicy } from "../src/claude/permissions";
 import { assessClaudeTool } from "../src/claude/tools";
 import { classifyCommand, classifyRead, classifyWrite, type RiskContext } from "../src/policy/risk";
@@ -89,6 +90,19 @@ describe("a session's own artifacts: reading (#338)", () => {
 });
 
 describe("a session's own artifacts: what still asks (#338)", () => {
+  it("allows copying its own screenshot in unattended mode, while allowing a direct read", () => {
+    const policy = new AcpPolicy("unattended", posix);
+    const direct = new ClaudePolicy("unattended", posix);
+    expect(direct.denial("Read", { file_path: own })).toBeUndefined();
+    expect(
+      policy.decide({
+        toolCallId: "copy",
+        kind: "execute",
+        rawInput: { command: `cp ${own} /tmp/shot.png` },
+      }),
+    ).toEqual({ kind: "allow" });
+  });
+
   it("another session's artifact asks", () => {
     for (const cmd of [
       `cat ${other}`,

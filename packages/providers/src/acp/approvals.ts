@@ -98,7 +98,13 @@ function isTrustedCall(call: AcpToolState, deps: AcpApprovalDeps): boolean {
 }
 
 function levelName(level: string): string {
-  return level === "full" ? "Full" : level === "supervised" ? "Supervised" : "Auto";
+  return level === "unattended"
+    ? "Unattended"
+    : level === "full"
+      ? "Full"
+      : level === "supervised"
+        ? "Supervised"
+        : "Auto";
 }
 
 /** The approval card for a permission request. */

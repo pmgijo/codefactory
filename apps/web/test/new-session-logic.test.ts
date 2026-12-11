@@ -76,6 +76,15 @@ const defaults = (over: Partial<DraftDefaults> = {}): DraftDefaults => ({
 const choice = (over: Partial<DraftChoice> = {}): DraftChoice => ({ ...emptyChoice, ...over });
 
 describe("resolveDraftChoice (the New session draft's defaults)", () => {
+  it("does not start a spec requiring approval in unattended mode", () => {
+    const resolved = resolveDraftChoice(
+      choice({ autonomy: "unattended", specFirst: true }),
+      defaults(),
+    );
+    expect(resolved.specFirst).toBe(false);
+    expect(buildStartRequest("p1", { text: "Go" }, resolved, "")).not.toHaveProperty("specFirst");
+  });
+
   it("picks the provider: chosen, then project default, then agent default, then the first", () => {
     const id = (c: DraftChoice, d: DraftDefaults) => resolveDraftChoice(c, d).provider?.id;
     expect(id(choice(), defaults())).toBe("planner");
