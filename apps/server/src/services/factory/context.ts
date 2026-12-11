@@ -10,6 +10,8 @@ import type {
   ModelPrice,
   ParsedVision,
   Project,
+  SecuritySource,
+  SecuritySourceReport,
 } from "@codefactory/contracts";
 import type { SettingsStore } from "../../settings-store";
 import type { Exec } from "../exec";
@@ -82,6 +84,13 @@ export interface FactoryContext {
     me(): string | null;
     /** Whether the project's tasks were read and the last read succeeded. */
     healthy(projectId: string): boolean;
+  };
+  /**
+   * One findings tool's open findings for the project (Snyk, SonarQube or Wiz), for the Automated
+   * Workflow's intake from it (`intake-security.ts`); null when it isn't set up. Absent: none.
+   */
+  security?: {
+    read(projectId: string, source: SecuritySource): Promise<SecuritySourceReport | null>;
   };
   /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
   gateRuns: PrGateRuns;

@@ -114,7 +114,7 @@ Phase 1 is the one that changes contracts; 2 and 3 build on it without touching 
 | Factory intake | Tasks labelled **`codefactory`**, from trusted reporters. |
 | Several people on one Jira space | **Engineers assign tasks by hand in Jira, and each person's CodeFactory takes only the tasks assigned to the Atlassian account it is signed in with** (and labelled `codefactory`). A task has one assignee, so two people's CodeFactory never take the same task, with no lock and no write to Jira. Considered and not chosen: CodeFactory claiming tasks by assigning them itself (a race to settle, and writes to Jira), and one shared lock (CodeFactory has no shared server). |
 
-Still open: trust (accounts, a group or a project role) for letting the factory merge Jira work by itself, and one source or both. Who moves a task to done: the team's CI, from the key in the pull request title.
+Still open: trust (accounts, a group or a project role) for letting the factory merge Jira work by itself. One source or both (decided 2026-12-11): the Automated Workflow takes its work from one source the person picks in the project's settings (GitHub, Jira, Snyk, SonarQube or Wiz; `Project.factoryIntake`, DESIGN §10.1 Intake); a project that never picked one keeps taking from GitHub and, when linked, Jira. Who moves a task to done: the team's CI, from the key in the pull request title.
 
 For Assisted-mode automation intake, the project's Automation issue intake settings select GitHub, Jira or both and configure the Jira label; the default remains `codefactory`. This setting does not change factory intake.
 

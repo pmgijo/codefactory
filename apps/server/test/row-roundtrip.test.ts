@@ -65,6 +65,7 @@ const project: Project = {
   execution: { backend: "docker" },
   jira: { site: "acme.atlassian.net", projectKey: "PAY", jql: "labels = codefactory" },
   automationIntake: { source: "both", githubLabel: "go", jiraLabel: "agent" },
+  factoryIntake: { source: "sonar", minSeverity: "critical", batchSize: 4 },
   sonar: {
     keys: [{ path: "apps/offer-api", key: "acme_offer-api" }],
     checkName: "SonarQube",
@@ -162,6 +163,7 @@ describe("a project", () => {
       tiers: _tiers,
       jira: _jira,
       automationIntake: _automationIntake,
+      factoryIntake: _factoryIntake,
       sonar: _sonar,
       security: _security,
       ...rest

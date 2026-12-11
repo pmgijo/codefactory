@@ -18,6 +18,7 @@ import { InboxItem, InboxItemKind, InboxItemStatus } from "./entities/inbox";
 import { GitHubRepo, Project } from "./entities/project";
 import { ItemRecord, Session, SessionStatus, Thread, Turn } from "./entities/session";
 import { ProjectExecutionBackend } from "./execution";
+import { FactoryIntake } from "./factory-intake";
 import { UserInput } from "./input";
 import { FollowupsItem } from "./items";
 import { JiraLink } from "./jira";
@@ -141,6 +142,8 @@ export const UpdateProjectRequest = z.object({
   jira: JiraLink.nullable().optional(),
   /** Source and labels for automatic issue intake in Assisted mode. */
   automationIntake: AutomationIntake.optional(),
+  /** The one source the Automated Workflow takes new work from (`Project.factoryIntake`). */
+  factoryIntake: FactoryIntake.optional(),
   /** Link the project's Sonar projects (`Project.sonar`), change them, or null to unlink. */
   sonar: SonarLink.nullable().optional(),
   /** Link the project to Snyk and Wiz (`Project.security`), change the link, or null to unlink. */

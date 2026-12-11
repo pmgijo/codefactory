@@ -1,0 +1,173 @@
+import type {
+  FactoryIntake,
+  FactoryLoop,
+  Project,
+  SecurityFinding,
+  SecuritySource,
+  SecuritySourceReport,
+} from "@codefactory/contracts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { intakeFindings, intakeFrom } from "../src/services/factory/intake-security";
+import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
+
+/**
+ * The Automated Workflow's one intake source (§10.1 Intake, `Project.factoryIntake`): a tick takes
+ * work only from the source the person picked, and from Snyk, SonarQube or Wiz it takes one batch of
+ * that tool's findings at a time, never mixed with another tool's, and never the same finding twice
+ * while a batch holds it.
+ */
+
+const finding = (
+  source: SecuritySource,
+  id: string,
+  over: Partial<SecurityFinding> = {},
+): SecurityFinding => ({
+  source,
+  id,
+  title: `Finding ${id}`,
+  severity: "high",
+  kind: "dependency",
+  package: { name: `pkg-${id}`, version: "1.0.0" },
+  fix: null,
+  refs: [],
+  file: null,
+  line: null,
+  url: null,
+  where: null,
+  introducedAt: null,
+  ...over,
+});
+
+let env: FactoryEnv;
+let reports: Partial<Record<SecuritySource, SecuritySourceReport>>;
+let project: Project;
+
+const report = (source: SecuritySource, findings: SecurityFinding[]): SecuritySourceReport => ({
+  source,
+  state: "ok",
+  error: null,
+  findings,
+  total: findings.length,
+});
+
+beforeEach(() => {
+  env = createFactoryEnv();
+  reports = {};
+  (env.factory.ctx as { security?: unknown }).security = {
+    read: async (_projectId: string, source: SecuritySource) => reports[source] ?? null,
+  };
+  project = { ...env.project, autonomyMode: "software_factory" };
+});
+afterEach(() => env.close());
+
+const loop = () => ({ projectId: env.project.id }) as unknown as FactoryLoop;
+const intake = (over: Partial<FactoryIntake> = {}): FactoryIntake => ({
+  source: "snyk",
+  minSeverity: "high",
+  batchSize: 2,
+  ...over,
+});
+const tick = (i: FactoryIntake = intake()) =>
+  intakeFindings(env.factory.ctx, { ...project, factoryIntake: i }, loop(), i);
+const items = () =>
+  env.factory.ctx.store
+    .items(env.project.id)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+describe("which intake a tick runs", () => {
+  it("takes from the one picked source in the Automated Workflow only", () => {
+    const at = (mode: Project["autonomyMode"], source?: FactoryIntake["source"]) =>
+      intakeFrom({ ...project, autonomyMode: mode, factoryIntake: source && intake({ source }) });
+    const plain = (f: ReturnType<typeof intakeFrom>) => [f.github, f.jira, f.findings?.source];
+    expect(plain(at("software_factory"))).toEqual([true, true, undefined]);
+    expect(plain(at("software_factory", "github"))).toEqual([true, false, undefined]);
+    expect(plain(at("software_factory", "jira"))).toEqual([false, true, undefined]);
+    expect(plain(at("software_factory", "sonar"))).toEqual([false, false, "sonar"]);
+    // The dark factory keeps the earlier intake whatever was picked.
+    expect(plain(at("dark_factory", "snyk"))).toEqual([true, true, undefined]);
+  });
+});
+
+describe("intake from a findings tool", () => {
+  it("takes one batch from the picked tool only, typed and admitted, with no issue", async () => {
+    reports.snyk = report("snyk", [
+      finding("snyk", "s1", { severity: "critical" }),
+      finding("snyk", "s2"),
+      finding("snyk", "s3", { severity: "low" }),
+      finding("snyk", "s4"),
+    ]);
+    reports.sonar = report("sonar", [finding("sonar", "q1", { severity: "critical" })]);
+    await tick();
+    // A batch waits for an agent: no second one meanwhile.
+    await tick();
+    expect(items()).toHaveLength(1);
+    const [item] = items();
+    expect(item?.source).toBe("snyk");
+    expect(item?.stage).toBe("backlog");
+    expect(item?.type).toBe("bug");
+    expect(item?.classification?.by).toBe("system");
+    expect(item?.trust).toBe("admitted");
+    expect(item?.issue).toBeNull();
+    expect(item?.findings).toEqual([
+      { source: "snyk", id: "s1" },
+      { source: "snyk", id: "s2" },
+    ]);
+    expect(item?.title).toBe("Snyk: Finding s1 (and 1 more)");
+    expect(item?.summary).toContain("reported by Snyk");
+    expect(item?.summary).not.toContain("SonarQube");
+  });
+
+  it("takes the next batch once the first is with an agent, leaving held findings out", async () => {
+    reports.sonar = report("sonar", [
+      finding("sonar", "q1"),
+      finding("sonar", "q2"),
+      finding("sonar", "q3"),
+    ]);
+    await tick(intake({ source: "sonar" }));
+    const [first] = items();
+    if (!first) throw new Error("no first batch");
+    env.factory.ctx.store.updateItem(first.id, (i) => ({ ...i, stage: "building" }));
+    await tick(intake({ source: "sonar" }));
+    expect(items().map((i) => i.findings.map((f) => f.id))).toEqual([["q1", "q2"], ["q3"]]);
+    // Everything open is held now: nothing more to take.
+    const [, second] = items();
+    if (!second) throw new Error("no second batch");
+    env.factory.ctx.store.updateItem(second.id, (i) => ({ ...i, stage: "verifying" }));
+    await tick(intake({ source: "sonar" }));
+    expect(items()).toHaveLength(2);
+  });
+
+  it("frees a rejected batch's findings, and keeps a merged one's for the claim window", async () => {
+    reports.wiz = report("wiz", [finding("wiz", "w1"), finding("wiz", "w2")]);
+    const wiz = intake({ source: "wiz", batchSize: 1 });
+    await tick(wiz);
+    const [first] = items();
+    if (!first) throw new Error("no batch");
+    const now = env.factory.ctx.now().toISOString();
+    env.factory.ctx.store.updateItem(first.id, (i) => ({
+      ...i,
+      stage: "merged",
+      finishedAt: now,
+    }));
+    await tick(wiz);
+    const [, second] = items();
+    expect(second?.findings).toEqual([{ source: "wiz", id: "w2" }]);
+    if (!second) throw new Error("no second batch");
+    env.factory.ctx.store.updateItem(second.id, (i) => ({
+      ...i,
+      stage: "rejected",
+      finishedAt: now,
+    }));
+    await tick(wiz);
+    expect(items().at(-1)?.findings).toEqual([{ source: "wiz", id: "w2" }]);
+  });
+
+  it("takes nothing from a tool that isn't set up or can't be read", async () => {
+    await tick();
+    reports.snyk = { ...report("snyk", [finding("snyk", "s1")]), state: "error", error: "401" };
+    await tick();
+    reports.snyk = { ...report("snyk", []), state: "unlinked" };
+    await tick();
+    expect(items()).toEqual([]);
+  });
+});

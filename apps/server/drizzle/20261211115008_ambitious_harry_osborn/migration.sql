@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `factory_intake` text;

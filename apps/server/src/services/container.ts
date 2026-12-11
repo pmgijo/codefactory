@@ -587,6 +587,11 @@ export function createServices(opts: ServicesOptions): AppServices {
       const pr = await sonar.prOf(projectId, number);
       return pr ? sonar.feedbackText(pr) : null;
     },
+    // The report is cached for a few minutes, so a tick doesn't call the tool each time.
+    security: {
+      read: async (projectId, source) =>
+        (await security.report(projectId)).sources.find((s) => s.source === source) ?? null,
+    },
     store: opts.store,
     projects,
     repo: sessionRepo,
