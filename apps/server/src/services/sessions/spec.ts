@@ -38,6 +38,9 @@ export function submitSpec(
   submission: SessionSpecSubmission,
 ): SessionSpec {
   const session = deps.repo.get(sessionId);
+  if (session.autonomy === "unattended") {
+    throw conflict("Unattended sessions cannot submit a spec for user approval", "unattended_spec");
+  }
   // A session the person started may hand one in unasked: it then waits for their approval.
   if (!session.spec && !mayHandInSpec(session)) {
     throw conflict("Only a session a person started can hand in a spec", "spec_not_asked");

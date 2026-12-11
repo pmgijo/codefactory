@@ -207,7 +207,7 @@ export class FakeSession implements ProviderSession {
       }
 
       if (this.planMode) {
-        if (!(await proposePlan(this.planTurn(turn), prompt))) {
+        if (!(await proposePlan(this.planTurn(turn), prompt, this.autonomy === "unattended"))) {
           this.emit({
             type: "turn.completed",
             threadId,
@@ -227,7 +227,8 @@ export class FakeSession implements ProviderSession {
       const asks =
         !readOnly &&
         (this.fake.approval || prompt.includes("[approval]")) &&
-        this.autonomy !== "full";
+        this.autonomy !== "full" &&
+        this.autonomy !== "unattended";
       const approved = asks ? await this.approval(turn) : true;
       if (approved && !readOnly) await this.commandToolCall(turn);
       if (this.fake.subagent || prompt.includes("[subagent]")) await this.subagent(turn);

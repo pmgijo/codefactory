@@ -72,7 +72,7 @@ export function DraftOptions({
         }
         onChange={(planMode) => onChange({ ...choice, planMode })}
       />
-      {resolved.autonomy !== "read_only" && (
+      {resolved.autonomy !== "read_only" && resolved.autonomy !== "unattended" && (
         <SpecFirstToggle
           value={resolved.specFirst}
           onChange={(specFirst) => onChange({ ...choice, specFirst })}

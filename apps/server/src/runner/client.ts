@@ -137,6 +137,15 @@ export function commandResult<N extends RunnerCommandName>(
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** An older source runner may have the same release version but not the new permission policy. */
+export function runnerNeedsUpgrade(
+  version: string,
+  capabilities: RunnerCapabilities,
+  expectedVersion = CODEFACTORY_VERSION,
+): boolean {
+  return version !== expectedVersion || capabilities.unattendedOpenAccess !== true;
+}
+
 /** Wait `ms`, or less when `signal` aborts first. */
 const pause = (ms: number, signal: AbortSignal) =>
   delay(ms, undefined, { signal }).catch(() => undefined);
@@ -162,6 +171,7 @@ export class RunnerClient {
   private runnerPid: number | undefined;
   private where: RunnerHostInfo | null = null;
   private features: RunnerCapabilities | null = null;
+  private restarting = false;
   private current: RunnerConnectionStatus = {
     state: "starting",
     runnerId: null,
@@ -273,10 +283,32 @@ export class RunnerClient {
     if (this.current.state === "connected") {
       await this.request({ name: "runner.shutdown" }, 5_000).catch(() => undefined);
     }
+
     await this.stop();
     // Resolve only once the process is gone, so callers can remove the home directory.
     const deadline = Date.now() + timeoutMs;
     while (pid !== undefined && isProcessAlive(pid) && Date.now() < deadline) await sleep(50);
+  }
+
+  /** Drain this locally managed runner; the reconnect loop starts its replacement. */
+  async restartRunner(): Promise<void> {
+    if (!this.opts.launch) {
+      throw new RunnerCommandError("unsupported", "This runner cannot be restarted by the server");
+    }
+    if (this.restarting)
+      throw new RunnerCommandError("draining", "The runner is already restarting");
+    this.restarting = true;
+    try {
+      await this.request({
+        name: "runner.drain",
+        reason: "Restart requested from Settings",
+        exitWhenDrained: true,
+        timeoutMs: this.opts.drainTimeoutMs,
+      });
+    } catch (error) {
+      this.restarting = false;
+      throw error;
+    }
   }
 
   // ---------------------------------------------------------------- connection
@@ -488,6 +520,7 @@ export class RunnerClient {
   }
 
   private onWelcome(msg: RunnerWelcome): void {
+    if (!msg.draining) this.restarting = false;
     this.runnerId = msg.runnerId;
     const { platform, arch, home, backend } = msg;
     this.where = platform || arch || home || backend ? { platform, arch, home, backend } : null;
@@ -499,9 +532,11 @@ export class RunnerClient {
       .get();
     this.lastAckedSeq = row?.lastAckedSeq ?? 0;
     const versionNote =
-      msg.runnerVersion === CODEFACTORY_VERSION
-        ? null
-        : `Runner version ${msg.runnerVersion} differs from server ${CODEFACTORY_VERSION}`;
+      msg.runnerVersion !== CODEFACTORY_VERSION
+        ? `Runner version ${msg.runnerVersion} differs from server ${CODEFACTORY_VERSION}`
+        : msg.capabilities.unattendedOpenAccess !== true
+          ? "Runner has an outdated Unattended permissions policy"
+          : null;
     this.opts.store.append([
       {
         type: "runner.connected",
@@ -529,13 +564,14 @@ export class RunnerClient {
   }
 
   /**
-   * Push runtime config, and on a version mismatch ask the runner to drain and exit
+   * Push runtime config, and ask an outdated runner to drain and exit
    * (§4.2): it finishes or interrupts running turns, closes sessions (resumable through
    * their resume tokens) and exits; the reconnect loop then starts a current runner.
    */
   private afterHandshake(msg: RunnerWelcome): void {
     const log = this.opts.log;
-    const mismatch = msg.runnerVersion !== CODEFACTORY_VERSION && this.opts.launch !== null;
+    const mismatch =
+      this.opts.launch !== null && runnerNeedsUpgrade(msg.runnerVersion, msg.capabilities);
     // The proxy tunnels over this connection, or forwards to the server's loopback `/mcp`.
     const mcpUpstreamUrl = this.opts.mcpLink ? null : this.opts.mcpUpstreamUrl;
     const configured =
@@ -558,13 +594,17 @@ export class RunnerClient {
       });
     }
     if (mismatch && !msg.draining) {
-      log?.(`runner: version ${msg.runnerVersion} != ${CODEFACTORY_VERSION}; draining for restart`);
+      log?.(`runner: outdated version or permissions support; draining for restart`);
       this.request({
         name: "runner.drain",
         reason: `upgrade to ${CODEFACTORY_VERSION}`,
         exitWhenDrained: true,
         timeoutMs: this.opts.drainTimeoutMs,
-      }).catch((error: unknown) => log?.(`runner: drain failed: ${String(error)}`));
+      }).catch((error: unknown) => {
+        const message = `Runner upgrade failed: ${String(error)}`;
+        log?.(message);
+        this.setStatus({ ...this.current, lastError: message });
+      });
     }
   }
 

@@ -124,6 +124,7 @@ export class AcpSession implements ProviderSession {
   /** Applies from the next permission request; read-only also switches to the read-only mode. */
   async setAutonomy(level: AutonomyLevel): Promise<void> {
     this.policy.setAutonomy(level);
+    if (level === "unattended") this.broker.cancelAll();
     if (!this.planning) await this.applyMode().catch(() => undefined);
   }
 
@@ -427,7 +428,7 @@ export class AcpSession implements ProviderSession {
     if (message.method === "session/request_permission") {
       const req = message.params as AcpPermissionRequest;
       const ext = this.config.spec.extensions;
-      return answerPermission(req, {
+      const result = await answerPermission(req, {
         broker: this.broker,
         policy: this.policy,
         mapper,
@@ -439,6 +440,18 @@ export class AcpSession implements ProviderSession {
           ? { own: (call) => ext.permission?.(req, call, this.host(sessionIdOf(req))) }
           : {}),
       });
+      if (result.outcome.outcome === "selected") {
+        const selected = result.outcome.optionId;
+        if (
+          this.planning &&
+          this.policy.level === "unattended" &&
+          req.toolCall?.kind === "switch_mode" &&
+          req.options.some((option) => option.optionId === selected && option.kind === "allow_once")
+        ) {
+          await this.exitPlanMode();
+        }
+      }
+      return result;
     }
     const handled = this.config.spec.extensions?.request?.(
       message.method,

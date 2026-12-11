@@ -52,10 +52,12 @@ export function PermissionsField({
           );
         })}
       </fieldset>
-      {value === "full" && (
+      {(value === "full" || value === "unattended") && (
         <p className="flex items-start gap-1.5 text-2xs text-status-waiting">
           <AlertTriangle className="mt-px size-3.5 shrink-0" />
-          Full never asks before acting, even unattended. Use it only for work you trust.
+          {value === "unattended"
+            ? "Unattended can read credentials and change CodeFactory data without asking. Use it only for work you trust."
+            : "Full can act without approval inside the worktree. Some actions still ask."}
         </p>
       )}
     </div>

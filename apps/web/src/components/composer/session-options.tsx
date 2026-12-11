@@ -64,6 +64,11 @@ export function SessionOptions({ session, running }: { session: Session; running
   const handoffBlocked = useHandoffBlocked(session);
   const update = useMutation({
     mutationFn: (patch: UpdateSessionRequest) => client.updateSession(session.id, patch),
+    onMutate: (patch) => {
+      if (patch.autonomy !== undefined) {
+        toast.loading("Changing permissions…", { id: `session-options-${session.id}` });
+      }
+    },
     onSuccess: (updated, patch) => {
       queryClient.setQueryData<Snapshot>(snapshotKey, (s) =>
         s ? { ...s, sessions: s.sessions.map((x) => (x.id === updated.id ? updated : x)) } : s,
@@ -73,7 +78,11 @@ export function SessionOptions({ session, running }: { session: Session; running
         description: appliesFrom(patch, running, liveAutonomy),
       });
     },
-    onError: (e) => toast.error("Couldn't change the session", { description: e.message }),
+    onError: (e) =>
+      toast.error("Couldn't change the session", {
+        id: `session-options-${session.id}`,
+        description: e.message,
+      }),
   });
   // Changes go out one at a time, so a model pick and an effort pick land in order.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -125,6 +134,7 @@ export function SessionOptions({ session, running }: { session: Session; running
       {session.role === "agent" && (
         <AutonomyPicker
           value={session.autonomy}
+          disabled={update.isPending}
           readOnlySupported={supportsReadOnly(providerInfo)}
           onChange={(autonomy) => {
             if (autonomy !== session.autonomy) save({ autonomy });

@@ -137,6 +137,16 @@ const inWorktree = { file_path: path.join(cwd, "src", "x.ts"), content: "x" };
 const planFile = { file_path: path.join(plans, "quiet-river.md"), content: "# Plan" };
 
 describe("Claude plan mode", () => {
+  it("accepts a plan without waiting in unattended mode", async () => {
+    const sdk = stubSdk();
+    const { permission, items, planUpdates } = open(sdk, { autonomy: "unattended" });
+    const result = await permission("ExitPlanMode", { plan: "Make the change" }, "plan1");
+    expect(result).toMatchObject({ behavior: "allow" });
+    await settle();
+    expect(items("approval_request")).toHaveLength(0);
+    expect(planUpdates()).toContainEqual(expect.objectContaining({ planMode: false }));
+  });
+
   it("starts in plan mode and stays there while the level changes", async () => {
     const sdk = stubSdk();
     const { session } = open(sdk, { autonomy: "full" });

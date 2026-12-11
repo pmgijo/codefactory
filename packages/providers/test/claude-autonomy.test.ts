@@ -113,6 +113,37 @@ const forcePush = { command: "git push --force" };
 const writeOutside = { file_path: outside, content: "x" };
 
 describe("Claude autonomy changes on a live session", () => {
+  it("runs unattended without asking for CodeFactory data and credential files", async () => {
+    const sdk = stubSdk();
+    const home = path.join(path.parse(cwd).root, "codefactory-private");
+    const { preToolUse, permission, approvals } = open(sdk, {
+      autonomy: "unattended",
+      codefactoryHome: home,
+    });
+    expect(sdk.launches[0]).toMatchObject({
+      permissionMode: "bypassPermissions",
+      allowDangerouslySkipPermissions: true,
+    });
+    expect(await preToolUse("Write", writeOutside)).toBe("none");
+    expect(await permission("Write", writeOutside)).toMatchObject({ behavior: "allow" });
+    for (const name of ["settings.json", "install-token"]) {
+      const file = path.join(home, name);
+      expect(await preToolUse("Read", { file_path: file })).toBe("none");
+      expect(await permission("Read", { file_path: file })).toMatchObject({ behavior: "allow" });
+      expect(await preToolUse("Write", { file_path: file, content: "x" })).toBe("none");
+      expect(await permission("Write", { file_path: file, content: "x" })).toMatchObject({
+        behavior: "allow",
+      });
+    }
+    expect(
+      await permission("AskUserQuestion", { questions: [{ question: "Which?" }] }),
+    ).toMatchObject({
+      behavior: "deny",
+      message: expect.stringContaining("unattended"),
+    });
+    expect(approvals()).toHaveLength(0);
+  });
+
   it("stops asking for in-worktree risky actions after a switch to full", async () => {
     const sdk = stubSdk();
     const { session, preToolUse, permission, approvals } = open(sdk);

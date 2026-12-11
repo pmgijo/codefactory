@@ -32,6 +32,7 @@ import {
 } from "./runner/launcher";
 import { loopbackOrigins, securityMiddleware } from "./security";
 import { type AppServices, createServices, type ServicesOptions } from "./services/container";
+import { ServiceError } from "./services/errors";
 import { type Exec, runTool } from "./services/exec";
 import { FILE_RESET_NOTICES, reportFileReset } from "./services/file-reset-notice";
 import { SearchBackfill } from "./services/search/backfill";
@@ -327,6 +328,15 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     startedAt,
     token: opts.token,
     log,
+    restartRunner: async () => {
+      if (!runner) throw new ServiceError(503, "runner_unavailable", "The runner is not available");
+      try {
+        await runner.restartRunner();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new ServiceError(503, "runner_restart_failed", message);
+      }
+    },
     shutdown: ({ stopRunner }) => {
       opts.onShutdownStart?.();
       setTimeout(() => {

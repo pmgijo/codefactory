@@ -65,6 +65,8 @@ function permissionLine(session: PromptSession): string {
       return `- Your permission level is Auto: edits and commands inside ${where} are pre-approved, so go ahead. Risky actions ask the user for approval automatically, so you don't need to ask first.`;
     case "full":
       return `- Your permission level is Full: edits and commands inside ${where} are pre-approved, so go ahead. Anything outside it is refused or goes to the user for approval automatically, so you don't need to ask first.`;
+    case "unattended":
+      return "- Your permission level is Unattended: act without asking, including outside your worktree. Decide open questions yourself, state your assumptions, and continue.";
   }
 }
 
@@ -144,11 +146,13 @@ export function agentPrompt(session: PromptSession, project: PromptProject): str
     "- Keep going until the task is done. When a detail is open (naming, structure, approach, test strategy, a choice between reasonable designs), pick what fits the brief and the project's conventions, note the assumption, and carry on. Don't ask about things you can decide yourself, check in the code, or easily change later.",
     permissionLine(session),
     ...gitLines(session, project),
-    `- Ask with \`ask_user\` only for a decision that is the user's to make: ${USER_DECISIONS}. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.`,
+    session.autonomy === "unattended"
+      ? "- Nobody is waiting to answer questions. Decide yourself, record important assumptions, and continue without asking for permission or clarification."
+      : `- Ask with \`ask_user\` only for a decision that is the user's to make: ${USER_DECISIONS}. First do everything that doesn't depend on the answer, then ask one question with your recommended option first.`,
     starterLine(session),
-    specLine(session),
-    clarifyLine(session, project),
-    planLine(session, project),
+    session.autonomy === "unattended" ? null : specLine(session),
+    session.autonomy === "unattended" ? null : clarifyLine(session, project),
+    session.autonomy === "unattended" ? null : planLine(session, project),
     `- ${CODEFACTORY_HOME_RULE}`,
     '- End each turn with what you did and what you assumed, not with a question. Put optional next steps in `suggest_followups` instead of asking "Want me to ...?".',
   ].filter((l): l is string => l !== null);

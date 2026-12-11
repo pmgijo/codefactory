@@ -232,6 +232,17 @@ describe("runAutonomy: the approved level is a ceiling (#389)", () => {
   const run = { fallback: "auto" as const, on: false };
 
   it("caps at the approved level, or the default when it was approved at the default", () => {
+    const unattended = {
+      type: "start_session" as const,
+      prompt: "Audit",
+      autonomy: "unattended" as const,
+    };
+    expect(runAutonomy(automation({ action: unattended, approvedAutonomy: "full" }), run)).toBe(
+      "full",
+    );
+    expect(
+      runAutonomy(automation({ action: unattended, approvedAutonomy: "unattended" }), run),
+    ).toBe("unattended");
     expect(runAutonomy(automation({ approvedAutonomy: "supervised" }), run)).toBe("supervised");
     expect(runAutonomy(automation({ approvedAutonomy: "full" }), run)).toBe("full");
     expect(runAutonomy(automation({ approvedAutonomy: "default" }), run)).toBeUndefined();

@@ -29,8 +29,9 @@ export type Gate = { ask: false } | { ask: true; action: ApprovalAction; reason:
  * - auto       -> `acceptEdits`, plus the risky-action classifier
  * - full       -> `bypassPermissions`, asking only for writes outside the worktree (the OS
  *                 temp directory counts as inside, except for secrets files there)
- * Plan mode overrides all of them with `plan`. CodeFactory's own credential files ask at every
- * level and are refused for read-only sessions (`../policy/codefactory-home`).
+ * - unattended -> `bypassPermissions`, without CodeFactory's risk approvals
+ * Plan mode overrides all of them with `plan`. CodeFactory's own credential files ask at Auto
+ * and Full and are refused for read-only sessions (`../policy/codefactory-home`).
  */
 export function permissionModeFor(autonomy: AutonomyLevel, planMode: boolean): PermissionMode {
   if (planMode) return "plan";
@@ -92,10 +93,13 @@ export class ClaudePolicy {
    * shell's current directory, as for `gate`.
    */
   denial(toolName: string, input: Record<string, unknown>, dir?: string): string | undefined {
-    if (this.isReadOnly && touchesCodeFactory(this.assess(toolName, input, dir))) {
-      return this.readOnly
-        ? "This session is read-only: CodeFactory's own home and credential files are off limits. Act through CodeFactory tools instead."
-        : "This session has read-only permissions: CodeFactory's own home and credential files are off limits. Report what you found instead.";
+    if (this.isReadOnly) {
+      const risk = this.assess(toolName, input, dir);
+      if (risk.risky && touchesCodeFactory(risk)) {
+        return this.readOnly
+          ? "This session is read-only: CodeFactory's own home and credential files are off limits. Act through CodeFactory tools instead."
+          : "This session has read-only permissions: CodeFactory's own home and credential files are off limits. Report what you found instead.";
+      }
     }
     // A planning agent writes its plan into Claude's notes folders, at every level (the
     // `read_only` level included). Read-only roles (orchestrator, PMs) never plan.
