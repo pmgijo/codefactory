@@ -1,9 +1,12 @@
-import type {
-  FactoryItem,
-  FactoryItemStage,
-  GitHubPrRef,
-  Project,
-  Session,
+import {
+  type FactoryItem,
+  type FactoryItemStage,
+  type GitHubPrRef,
+  interviewHeld,
+  type Project,
+  planHeld,
+  type Session,
+  specHeld,
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import type { FactoryContext } from "./context";
@@ -38,6 +41,19 @@ export function builderOpenPr(
 ): GitHubPrRef | null {
   const pr = builder.pr ?? ctx.github.prForSession(projectId, builder.id, builder.branch);
   return pr && (pr.state === "open" || pr.state === "draft") ? pr : null;
+}
+
+/**
+ * The open PR the item's builder opened that the item hasn't linked yet: the item stopped (its
+ * spend cap) while the builder was still at work, before the building step saw the PR. That PR
+ * is the item's all the same, so it keeps it and a retry re-reviews it instead of building a
+ * second one. Null while the spec, interview or plan holds the item: such a PR waits instead.
+ */
+export function unlinkedBuilderPr(ctx: FactoryContext, item: FactoryItem): GitHubPrRef | null {
+  if (item.pr || !item.builderSessionId) return null;
+  if (specHeld(item) || interviewHeld(item) || planHeld(item)) return null;
+  const builder = ctx.repo.find(item.builderSessionId)?.session;
+  return builder ? builderOpenPr(ctx, item.projectId, builder) : null;
 }
 
 /**
