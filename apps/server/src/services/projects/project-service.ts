@@ -167,6 +167,8 @@ export class ProjectService {
     if (patch.jira === null) delete next.jira;
     else if (patch.jira !== undefined) next.jira = patch.jira;
     if (patch.automationIntake !== undefined) next.automationIntake = patch.automationIntake;
+    // The Automated Workflow's one source (§10.1 Intake); work in flight from another finishes.
+    if (patch.factoryIntake !== undefined) next.factoryIntake = patch.factoryIntake;
     // Its Sonar projects; null unlinks them.
     if (patch.sonar === null) delete next.sonar;
     else if (patch.sonar !== undefined) next.sonar = patch.sonar;

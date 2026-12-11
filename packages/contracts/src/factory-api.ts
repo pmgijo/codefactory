@@ -42,6 +42,7 @@ import {
 } from "./factory-spot-checks";
 import { FactoryItemWorktree, FactorySetAside } from "./factory-worktree";
 import { ModelTiers } from "./model-tiers";
+import { SecurityFindingRef } from "./security";
 
 /**
  * The factory loop of software-factory and dark-factory projects (§10.1): work items, merge
@@ -58,9 +59,21 @@ export function isFactoryMode(mode: AutonomyMode): boolean {
   return (FACTORY_MODES as readonly string[]).includes(mode);
 }
 
-/** Where a work item came from: an issue, the scout, a failed check on main, a revert. */
-/** Where a factory item came from; `jira`: a Jira task labelled for the factory (`JIRA_INTAKE_LABEL`). */
-export const FactoryItemSource = z.enum(["discovery", "issue", "failed_check", "revert", "jira"]);
+/**
+ * Where a factory item came from: an issue, the scout, a failed check on main, a revert; `jira`: a
+ * Jira task labelled for the factory (`JIRA_INTAKE_LABEL`); `snyk`, `sonar`, `wiz`: a batch of that
+ * tool's open findings (`FactoryIntake`, the item's `findings`).
+ */
+export const FactoryItemSource = z.enum([
+  "discovery",
+  "issue",
+  "failed_check",
+  "revert",
+  "jira",
+  "snyk",
+  "sonar",
+  "wiz",
+]);
 export type FactoryItemSource = z.infer<typeof FactoryItemSource>;
 
 /**
@@ -258,6 +271,11 @@ export const FactoryItem = z.object({
    */
   plan: FactoryPlan.nullable().default(null),
   issue: GitHubIssueRef.nullable(),
+  /**
+   * The findings a Snyk, SonarQube or Wiz item fixes (`FactoryIntake`), so later batches leave them
+   * out while it is in flight or recently merged. Empty for every other source.
+   */
+  findings: z.array(SecurityFindingRef).default([]),
   pr: GitHubPrRef.nullable(),
   builderSessionId: Id.nullable(),
   builderProvider: ProviderId.nullable(),

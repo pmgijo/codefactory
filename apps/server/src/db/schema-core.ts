@@ -3,6 +3,7 @@ import type {
   AutomationIntake,
   AutomationRun,
   ErrorInfo,
+  FactoryIntake,
   FactoryLimits,
   ForkOrigin,
   GitHubIssueRef,
@@ -99,6 +100,8 @@ export const projects = sqliteTable(
     /** The Jira space the project takes its tasks from (`Project.jira`); null: none. */
     jira: json<JiraLink>("jira"),
     automationIntake: json<AutomationIntake>("automation_intake"),
+    /** The one source the Automated Workflow takes work from (`Project.factoryIntake`); null: unset. */
+    factoryIntake: json<FactoryIntake>("factory_intake"),
     /** The project's Sonar projects (`Project.sonar`); null: none. */
     sonar: json<SonarLink>("sonar"),
     /** The project's place in Snyk and Wiz (`Project.security`); null: none. */

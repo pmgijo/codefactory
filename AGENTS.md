@@ -12,7 +12,7 @@ apps/
   cli/        The published `codefactory` package: CLI entry, bundles server + runner + web with tsdown
 packages/
   contracts/  zod schemas for everything that crosses a boundary (events, entities, protocols, settings)
-  providers/  ProviderAdapter / ProviderSession interfaces, the Fake provider, the Claude Code, Codex and OpenCode adapters, a generic ACP client and the Cursor and Gemini CLI adapters on it
+  providers/  ProviderAdapter / ProviderSession interfaces, the Fake provider, the Claude Code adapter, a generic ACP client and the GitHub Copilot and Cline adapters on it (the three supported agents)
 docs/DESIGN.md
 changes/      Changelog fragments: one file per user-facing change, assembled into CHANGELOG.md at release
 scripts/release/  bump-version.mjs (the Release workflow's version bump) and changes.mjs (fragments)

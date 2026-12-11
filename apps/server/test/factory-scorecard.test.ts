@@ -76,6 +76,7 @@ const base: FactoryItem = {
   setAside: null,
   sessionsArchivedAt: null,
   earlierSessionIds: [],
+  findings: [],
   sessionIds: [],
   itemBudgetSince: null,
   stepSince: null,

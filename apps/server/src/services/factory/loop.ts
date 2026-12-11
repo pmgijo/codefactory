@@ -17,6 +17,7 @@ import { GUARD_BROKEN_NOTE, guardBroken, settleGuard } from "./guard-state";
 import { itemHeld, settleHolds } from "./hold";
 import { classifyPending, intakeFailedChecks, intakeIssues } from "./intake";
 import { intakeJiraTasks } from "./intake-jira";
+import { intakeFindings, intakeFrom } from "./intake-security";
 import { settleInterviewInbox } from "./interview";
 import { enforceItemBudgets } from "./item-budget";
 import { settleLateStarts } from "./late-start";
@@ -193,8 +194,10 @@ export async function runTick(
   // rebuild). The slot order (`slots.ts`) is the same; nothing else is in it.
   const drained = loop.drain ? new Set(loop.drain.itemIds) : undefined;
   if (!drained) {
-    loop = await intakeIssues(ctx, project, loop);
-    loop = await intakeJiraTasks(ctx, project, loop);
+    const from = intakeFrom(project);
+    if (from.github) loop = await intakeIssues(ctx, project, loop);
+    if (from.jira) loop = await intakeJiraTasks(ctx, project, loop);
+    if (from.findings) loop = await intakeFindings(ctx, project, loop, from.findings);
     await classifyPending(ctx, project);
   }
   // Builders of work that failed for a reason outside its code, or whose builder was marked

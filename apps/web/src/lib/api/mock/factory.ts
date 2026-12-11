@@ -404,6 +404,7 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       setAside: null,
       sessionsArchivedAt: null,
       earlierSessionIds: [],
+      findings: [],
       sessionIds: w.sessionId ? [w.sessionId] : [],
       itemBudgetSince: null,
       stepSince: w.stepSince,
