@@ -28,8 +28,8 @@ export interface SegmentQueue<T> {
  */
 const SPACELESS =
   "\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}\\p{scx=Thai}\\p{scx=Lao}\\p{scx=Khmer}\\p{scx=Myanmar}\\u3000-\\u303f\\uff01-\\uff60";
-const ENDS_SPACELESS = new RegExp(`[${SPACELESS}]$`, "u");
-const STARTS_SPACELESS = new RegExp(`^[${SPACELESS}]`, "u");
+const ENDS_SPACELESS = new RegExp(`[${SPACELESS}]$`, "v");
+const STARTS_SPACELESS = new RegExp(`^[${SPACELESS}]`, "v");
 
 /**
  * What goes between two pieces of dictated text: nothing where both sides are in a script

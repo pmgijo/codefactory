@@ -62,6 +62,7 @@ function w(id: string, n: number, patch: Partial<FactoryWorkItem>): FactoryWorkI
     checks: null,
     ownedPr: null,
     recovering: false,
+    stoppedOnPurpose: false,
     cost: null,
     updatedAt: minutesAgo(1),
     ...patch,

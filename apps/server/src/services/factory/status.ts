@@ -24,12 +24,14 @@ import { takenIn } from "./intake";
 import { itemCosts } from "./item-cost";
 import { lessonsInForce } from "./lessons";
 import { localDay, queueOrder } from "./policy";
+import { decidedPr } from "./pr-gone";
 import { ownedPr, pullRequests } from "./pr-status";
 import { recoverable } from "./recover";
 import { scoutNowBlocker, scoutNowFacts } from "./scout";
 import { isBusy } from "./sessions";
 import { spotCheckStatus } from "./spot-checks";
 import { factoryStats, viewRecentItems, viewWindow } from "./stats";
+import { endedByStop } from "./stops";
 import { ACTIVE_STAGES, DONE_STAGES, VIEW_ITEMS, WAITING_STAGES } from "./store";
 import { wipOf } from "./wip";
 
@@ -75,6 +77,7 @@ export function workItem(
     finishedAt: i.finishedAt,
     ownedPr: owned,
     recovering: recoverable(i),
+    stoppedOnPurpose: endedByStop(i),
     checks:
       i.checks.length === 0
         ? null
@@ -88,8 +91,15 @@ export function workItem(
   };
 }
 
-function mergeChecks(i: FactoryItem): FactoryMergeChecks | null {
+/**
+ * A PR the panel still has CI to wait on. A PR whose GitHub state already settled (merged or
+ * closed, by a person or by the merge queue) decides nothing the factory can act on, so it does
+ * not gate here either: `pullRequests` has already left it out and the two views have to agree.
+ * The item keeps the checks it recorded (`workItem`), and nothing about it reopens or retries.
+ */
+function mergeChecks(ctx: FactoryContext, i: FactoryItem): FactoryMergeChecks | null {
   if (!i.pr || i.checks.length === 0) return null;
+  if (decidedPr(ctx, i)) return null;
   return {
     itemId: i.id,
     prNumber: i.pr.number,
@@ -150,7 +160,7 @@ export async function buildStatus(ctx: FactoryContext, projectId: string): Promi
     wip: wipOf(ctx, project, loop),
     backlog: waiting.map(toWork),
     inProgress: active.map(toWork),
-    mergeChecks: [...active, ...done].flatMap((i) => mergeChecks(i) ?? []).slice(0, 20),
+    mergeChecks: [...active, ...done].flatMap((i) => mergeChecks(ctx, i) ?? []).slice(0, 20),
     pullRequests: pullRequests(ctx, project, all),
     recent: done.map(toWork),
     viewRecent: viewRecent.map(toWork),
