@@ -31,6 +31,7 @@ export * from "./execution";
 export * from "./factory";
 export * from "./factory-api";
 export * from "./factory-cost";
+export * from "./factory-findings";
 export * from "./factory-flows";
 export * from "./factory-follow-ups";
 export * from "./factory-gates";
