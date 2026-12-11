@@ -81,7 +81,11 @@ export async function intakeFindings(
   if (read?.state !== "ok") return loop;
   const now = ctx.now();
   const leftOut = findingsLeftOut(items, read.findings, now);
-  const claimed = new Set(leftOut.keys.keys());
+  // Findings a fix session or a security automation works on are theirs, not a batch's.
+  const elsewhere = ctx.security.inSessions?.(project.id) ?? new Set<string>();
+  const open = new Set(read.findings.map(findingKey));
+  const inSessions = [...elsewhere].filter((k) => open.has(k) && !leftOut.keys.has(k)).length;
+  const claimed = new Set([...leftOut.keys.keys(), ...elsewhere]);
   const batch = pickFindings(read.findings, intake.minSeverity, intake.batchSize, claimed);
   if (batch.length === 0) return loop;
   const remaining =
@@ -115,14 +119,15 @@ export async function intakeFindings(
     findingResults: newFindingResults(batch),
     investigation: findingsInvestigation({ source, findings }, now),
     reason: null,
-    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${leftOutNote(leftOut)}; a person merges the result`,
+    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${leftOutNote(leftOut, inSessions)}; a person merges the result`,
   });
   return loop;
 }
 
 /** What earlier batches keep out of this one, for the item's note; empty when nothing. */
-function leftOutNote({ counts }: FindingsLeftOut): string {
+function leftOutNote({ counts }: FindingsLeftOut, inSessions: number): string {
   const parts = [
+    inSessions > 0 ? `${inSessions} in a fix session` : null,
     counts.settling > 0 ? `${counts.settling} fixed and waiting for the next scan` : null,
     counts.left > 0 ? `${counts.left} left on purpose` : null,
     counts.rejected > 0 ? `${counts.rejected} in a rejected batch` : null,

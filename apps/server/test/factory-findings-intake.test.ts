@@ -201,6 +201,15 @@ describe("intake from a findings tool", () => {
     expect(items().at(-1)?.findings).toEqual([{ source: "wiz", id: "w2" }]);
   });
 
+  it("leaves out findings a fix session or a security automation works on", async () => {
+    reports.snyk = report("snyk", [finding("snyk", "s1"), finding("snyk", "s2")]);
+    (env.factory.ctx.security as { inSessions?: unknown }).inSessions = () => new Set(["snyk:s1"]);
+    await tick();
+    const [item] = items();
+    expect(item?.findings).toEqual([{ source: "snyk", id: "s2" }]);
+    expect(item?.note).toContain("1 in a fix session");
+  });
+
   it("takes nothing from a tool that isn't set up or can't be read", async () => {
     await tick();
     reports.snyk = { ...report("snyk", [finding("snyk", "s1")]), state: "error", error: "401" };

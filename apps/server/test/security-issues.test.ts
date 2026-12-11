@@ -1,4 +1,4 @@
-import type { Project, StartSessionRequest } from "@codefactory/contracts";
+import type { AutomationRun, Project, StartSessionRequest } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { MemorySecretStore } from "../src/services/secrets";
 import type { FetchLike } from "../src/services/security/http";
@@ -375,5 +375,35 @@ describe("the security service", () => {
     await expect(svc.fix("p1", { findings: [{ source: "snyk", id: "gone" }] })).rejects.toThrow(
       /aren't open any more/,
     );
+  });
+
+  it("won't start a second fix for an issue an agent is already on, and tells automations what's taken", async () => {
+    const { svc, started } = await service();
+    svc.useWorkSources(() => ({
+      items: [],
+      runs: [
+        {
+          projectId: "p1",
+          sessionId: "auto-1",
+          purpose: "Fix Snyk issues",
+          findings: [{ source: "snyk", id: "issue-2" }],
+        } as AutomationRun,
+      ],
+      fixes: [],
+      session: () => undefined,
+    }));
+    await expect(
+      svc.fix("p1", {
+        findings: [
+          { source: "snyk", id: "issue-1" },
+          { source: "snyk", id: "issue-2" },
+        ],
+      }),
+    ).rejects.toThrow(/already working on/);
+    expect(started).toHaveLength(0);
+    expect(await svc.fix("p1", { findings: [{ source: "snyk", id: "issue-1" }] })).toEqual({
+      sessionId: "s-9",
+    });
+    expect([...(await svc.takenFindings("p1"))]).toEqual(["snyk:issue-2"]);
   });
 });

@@ -1,4 +1,4 @@
-import type { SecurityFinding, SecurityReport, SecuritySource } from "@codefactory/contracts";
+import type { SecurityFinding, SecurityReportView, SecuritySource } from "@codefactory/contracts";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectSecurity } from "@/components/security/security-issues";
@@ -33,8 +33,9 @@ describe("security source filter", () => {
       { ...finding("sonar", "medium"), file: "src/example.ts" },
       finding("wiz", "info"),
     ];
-    const report: SecurityReport = {
+    const report: SecurityReportView = {
       fetchedAt: "2026-12-08T00:00:00.000Z",
+      work: [],
       sources: findings.map((f) => ({
         source: f.source,
         state: "ok",
@@ -116,6 +117,7 @@ describe("security source filter", () => {
     vi.spyOn(client.security, "report").mockResolvedValue({
       fetchedAt: "2026-12-08T00:00:00.000Z",
       sources: [{ source: "snyk", state: "ok", error: null, findings, total: findings.length }],
+      work: [],
     });
     const fix = vi.spyOn(client.security, "fix").mockResolvedValue({ sessionId: "test-session" });
     const p = project({
@@ -159,6 +161,69 @@ describe("security source filter", () => {
     await waitFor(() =>
       expect(fix).toHaveBeenCalledWith("p-test", {
         findings: [{ source: "snyk", id: "issue-0" }],
+      }),
+    );
+  });
+
+  it("shows which issues agents work on, and keeps them out of another fix", async () => {
+    const client = createMockClient();
+    const findings = [
+      { ...finding("snyk", "high"), id: "busy", title: "Busy issue" },
+      { ...finding("snyk", "high"), id: "free", title: "Free issue" },
+      { ...finding("snyk", "high"), id: "left", title: "Left issue" },
+    ];
+    vi.spyOn(client.security, "report").mockResolvedValue({
+      fetchedAt: "2026-12-08T00:00:00.000Z",
+      sources: [{ source: "snyk", state: "ok", error: null, findings, total: findings.length }],
+      work: [
+        {
+          source: "snyk",
+          id: "busy",
+          state: "fixing",
+          itemId: "item-1",
+          sessionId: null,
+          title: "Snyk: Busy issue",
+          reason: null,
+        },
+        {
+          source: "snyk",
+          id: "left",
+          state: "left",
+          itemId: "item-2",
+          sessionId: null,
+          title: "Snyk: Left issue",
+          reason: "No fixed version yet",
+        },
+      ],
+    });
+    const fix = vi.spyOn(client.security, "fix").mockResolvedValue({ sessionId: "test-session" });
+    const p = project({
+      id: "p-test",
+      name: "Test",
+      slug: "test",
+      path: "C:\\test",
+      security: { snyk: { targets: [{ id: "target", name: "target" }] } },
+    });
+    renderWithClient(<ProjectSecurity project={p} />, client, { withRouter: true });
+
+    await screen.findByText("Busy issue");
+    expect(screen.getByText("Being fixed")).toBeTruthy();
+    expect(screen.getByText("Left on purpose").getAttribute("title")).toContain(
+      "No fixed version yet",
+    );
+    expect(screen.getByText("1 being worked on by agents")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Busy issue/ }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    // Selecting skips the busy issue; a left one can still be picked by a person.
+    fireEvent.click(screen.getByRole("button", { name: "Select first 10" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fix 2 with a session" }));
+    await waitFor(() =>
+      expect(fix).toHaveBeenCalledWith("p-test", {
+        findings: [
+          { source: "snyk", id: "free" },
+          { source: "snyk", id: "left" },
+        ],
       }),
     );
   });
