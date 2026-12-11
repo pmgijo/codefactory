@@ -65,6 +65,7 @@ describe("Run scout now (§10.1)", () => {
         nudgedAt: null,
         lenses: [],
         findings: [],
+        findingResults: [],
         filed: 0,
       },
     });

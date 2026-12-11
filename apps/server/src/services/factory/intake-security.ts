@@ -1,14 +1,13 @@
 import { createHash } from "node:crypto";
 import {
   type FactoryIntake,
-  type FactoryItem,
   type FactoryItemStage,
   type FactoryLoop,
+  FINDING_ATTEMPTS_MAX,
   findingKey,
   findingsSourceOf,
   type Project,
   pickFindings,
-  SECURITY_CLAIM_DAYS,
   SECURITY_SOURCE_NAMES,
   type SecurityFinding,
   type SecuritySource,
@@ -16,6 +15,7 @@ import {
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { findingsInvestigation } from "./findings-batch";
+import { type FindingsLeftOut, findingsLeftOut, newFindingResults } from "./findings-history";
 
 /**
  * The Automated Workflow's intake from one findings tool (§10.1 Intake, `Project.factoryIntake`):
@@ -46,29 +46,6 @@ export function intakeFrom(project: Project): {
 
 /** Stages of an item waiting for an agent: while one is there, no new batch is taken. */
 const WAITING: FactoryItemStage[] = ["candidate", "backlog"];
-/** Stages of work in flight, or with an open pull request: their findings stay taken. */
-const HOLDING: FactoryItemStage[] = [
-  "candidate",
-  "backlog",
-  "building",
-  "verifying",
-  "watching",
-  "escalated",
-];
-/** Stages whose findings stay taken for the claim window: the tool resolves them after a scan. */
-const RECENT: FactoryItemStage[] = ["merged", "failed"];
-
-/** Findings that items from `source` hold: in flight, or merged or failed in the claim window. */
-export function claimedFindings(items: readonly FactoryItem[], now: Date): Set<string> {
-  const since = now.getTime() - SECURITY_CLAIM_DAYS * 86_400_000;
-  const claimed = new Set<string>();
-  for (const item of items) {
-    const at = Date.parse(item.finishedAt ?? item.updatedAt);
-    const holds = HOLDING.includes(item.stage) || (RECENT.includes(item.stage) && !(at < since));
-    if (holds) for (const f of item.findings) claimed.add(findingKey(f));
-  }
-  return claimed;
-}
 
 /** The item's title: the tool, the most severe finding, and how many more. */
 export function batchTitle(source: SecuritySource, findings: readonly SecurityFinding[]): string {
@@ -103,7 +80,8 @@ export async function intakeFindings(
   const read = await ctx.security.read(project.id, source).catch(() => null);
   if (read?.state !== "ok") return loop;
   const now = ctx.now();
-  const claimed = claimedFindings(items, now);
+  const leftOut = findingsLeftOut(items, read.findings, now);
+  const claimed = new Set(leftOut.keys.keys());
   const batch = pickFindings(read.findings, intake.minSeverity, intake.batchSize, claimed);
   if (batch.length === 0) return loop;
   const remaining =
@@ -115,7 +93,10 @@ export async function intakeFindings(
     projectId: project.id,
     workKey: batchKey(source, batch, now),
     title: batchTitle(source, batch),
-    summary: securityFixBrief(batch, { remaining, max: 7_000 }).slice(0, 8_000),
+    summary: `${securityFixBrief(batch, { remaining, max: 6_000 })}\n\n${findingIds(batch)}`.slice(
+      0,
+      8_000,
+    ),
     source,
     // Typed already: a finding to fix is a bug, and no model is asked.
     stage: "backlog",
@@ -131,9 +112,29 @@ export async function intakeFindings(
     author: null,
     issue: null,
     findings,
+    findingResults: newFindingResults(batch),
     investigation: findingsInvestigation({ source, findings }, now),
     reason: null,
-    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}; a person merges the result`,
+    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${leftOutNote(leftOut)}; a person merges the result`,
   });
   return loop;
+}
+
+/** What earlier batches keep out of this one, for the item's note; empty when nothing. */
+function leftOutNote({ counts }: FindingsLeftOut): string {
+  const parts = [
+    counts.settling > 0 ? `${counts.settling} fixed and waiting for the next scan` : null,
+    counts.left > 0 ? `${counts.left} left on purpose` : null,
+    counts.rejected > 0 ? `${counts.rejected} in a rejected batch` : null,
+    counts.tried > 0
+      ? `${counts.tried} tried ${FINDING_ATTEMPTS_MAX} times and left to a person`
+      : null,
+  ].filter((p) => p !== null);
+  return parts.length > 0 ? ` (not taken again: ${parts.join(", ")})` : "";
+}
+
+/** Each finding's id, for the builder's report of what it did with each. */
+function findingIds(batch: readonly SecurityFinding[]): string {
+  const lines = batch.map((f) => `- \`${f.id}\`: ${f.title.replace(/\s+/g, " ").slice(0, 120)}`);
+  return ["Finding ids, for `factory_report_scan_findings`:", ...lines].join("\n").slice(0, 1_900);
 }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { GitHubIssueRef, GitHubPrRef, Id, ProviderId, Timestamp } from "./common";
 import { AutonomyMode, FactoryLimits, FactoryLoopState, MergePath } from "./factory";
 import { FactoryItemCost } from "./factory-cost";
+import { FactoryFindingResult } from "./factory-findings";
 import { DigestFollowUps, FactoryFollowUp, ReviewFollowUps } from "./factory-follow-ups";
 import {
   DiffRulesResult,
@@ -276,6 +277,12 @@ export const FactoryItem = z.object({
    * out while it is in flight or recently merged. Empty for every other source.
    */
   findings: z.array(SecurityFindingRef).default([]),
+  /**
+   * What became of each of those findings (`factory-findings.ts`): taken, fixed or left on purpose,
+   * and how the tool reported it when taken. Empty for every other source, and on batches taken
+   * before it was kept.
+   */
+  findingResults: z.array(FactoryFindingResult).default([]),
   pr: GitHubPrRef.nullable(),
   builderSessionId: Id.nullable(),
   builderProvider: ProviderId.nullable(),
