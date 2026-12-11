@@ -1,9 +1,9 @@
 import type { DiffFile, DiffScope, RestoreFilesRequest, Session } from "@codefactory/contracts";
-import type { SelectedLineRange } from "@pierre/diffs";
-import { PatchDiff } from "@pierre/diffs/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Columns2,
   FileDiff,
   RefreshCw,
@@ -11,7 +11,7 @@ import {
   Rows2,
   WrapText,
 } from "lucide-react";
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
@@ -25,52 +25,33 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiRequestError, useClient } from "@/lib/api";
-import { DIFF_LIMITS, isLargePatch, visibleFiles } from "@/lib/diff-limits";
 import {
-  type CommentAnchor,
-  captureRange,
-  diffScopeKey,
-  type ReviewRange,
-  scopeFromKey,
-} from "@/lib/diff-review";
+  type DiffExpansion,
+  drawsLarge,
+  freshExpansion,
+  isFileOpen,
+  setAllOpen,
+  setFileOpen,
+} from "@/lib/diff-expand";
+import { DIFF_LIMITS, visibleFiles } from "@/lib/diff-limits";
+import { type CommentAnchor, diffScopeKey, scopeFromKey } from "@/lib/diff-review";
 import { relatedSessions } from "@/lib/fork-origin";
 import { ageShort } from "@/lib/format";
 import { useSession, useSnapshotData } from "@/lib/queries";
 import { isNotGitRepo } from "@/lib/session-workspace";
 import { cn } from "@/lib/utils";
-import { type ReviewComment, sessionComments, useDiffReviewStore } from "@/stores/diff-review";
+import type { ReviewComment } from "@/stores/diff-review";
 import { useResolvedTheme } from "@/stores/theme";
-import { CollapsedFile, MoreFiles } from "./diff-collapsed";
+import { MoreFiles } from "./diff-collapsed";
 import { CompareLegend, CompareMenuItems, sessionName } from "./diff-compare";
-import { DiffLinePicker } from "./diff-line-picker";
-import {
-  LineComments,
-  OutdatedComments,
-  ReviewBar,
-  useCommentButtonLabels,
-  useReviewAnchors,
-} from "./diff-review";
+import { FilePatch } from "./diff-file";
+import { OutdatedComments, ReviewBar, useReviewAnchors } from "./diff-review";
 import { GitBar, useGitStatus } from "./git-bar";
-import { LazyInView } from "./lazy-in-view";
 
 const noFiles: DiffFile[] = [];
 const noComments: CommentAnchor[] = [];
 const noSessions: Session[] = [];
 const allChanges: DiffScope = { kind: "session" };
-/** A file card's buttons show on hover or focus, and always on touch screens. */
-const hoverReveal = "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100";
-/**
- * Their labels show on cards wide enough to keep ~200px for the file name beside them and the
- * counts (32rem); narrower ones, phones and the default-width side panel, get icon buttons that
- * keep their accessible names and tooltips.
- */
-const cardLabel = "hidden @lg/file:inline";
-
-/** About how tall a file's diff draws (changed lines plus context), capped: a placeholder's height. */
-function estimatedDiffHeight(file: DiffFile): number {
-  return Math.min(1200, 40 + (file.additions + file.deletions + 6) * 20);
-}
-
 function scopeLabel(
   scope: DiffScope,
   turns: { id: string; label: string }[],
@@ -169,12 +150,26 @@ export function DiffPanel({ sessionId }: { sessionId: string }) {
     () => visibleFiles(files, shown, (f) => anchors.byPath.has(f.path)),
     [files, shown, anchors],
   );
+  // Files start collapsed to a row (`diff-expand.ts`); another session or view starts again.
+  const [stored, setExpansion] = useState<DiffExpansion>(() => freshExpansion(listKey));
+  const expansion = stored.key === listKey ? stored : freshExpansion(listKey);
+  const expand = useCallback(
+    (change: (e: DiffExpansion) => DiffExpansion) =>
+      setExpansion((prev) => change(prev.key === listKey ? prev : freshExpansion(listKey))),
+    [listKey],
+  );
+  const fileContext = (path: string) => ({
+    single: files.length === 1,
+    annotated: anchors.byPath.has(path),
+  });
+  const allOpen =
+    files.length > 0 && files.every((f) => isFileOpen(expansion, f.path, fileContext(f.path)));
   const body = useRef<HTMLDivElement>(null);
-  const [reveal, setReveal] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ id: string; path: string } | null>(null);
   const show = useCallback(
     (c: ReviewComment) => {
       setScope(scopeFromKey(c.scopeKey));
-      setReveal(c.id);
+      setReveal({ id: c.id, path: c.path });
     },
     [setScope],
   );
@@ -184,18 +179,20 @@ export function DiffPanel({ sessionId }: { sessionId: string }) {
     let frame = 0;
     let tries = 0;
     const find = () => {
-      const card = body.current?.querySelector<HTMLElement>(`[data-comment-id="${reveal}"]`);
+      const card = body.current?.querySelector<HTMLElement>(`[data-comment-id="${reveal.id}"]`);
       if (!card && ++tries < 300) {
         frame = requestAnimationFrame(find);
         return;
       }
       card?.scrollIntoView({ block: "center" });
       card?.querySelector("textarea")?.focus({ preventScroll: true });
+      // It stays open once the reveal is over, even if it had been collapsed.
+      expand((e) => setFileOpen(e, reveal.path, true));
       setReveal(null);
     };
     frame = requestAnimationFrame(find);
     return () => cancelAnimationFrame(frame);
-  }, [reveal]);
+  }, [reveal, expand]);
 
   if (notGitRepo) {
     return (
@@ -253,6 +250,18 @@ export function DiffPanel({ sessionId }: { sessionId: string }) {
           </span>
         )}
         <div className="ml-auto flex items-center">
+          {files.length > 1 && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
+              onClick={() => expand((e) => setAllOpen(e, !allOpen))}
+              aria-label={allOpen ? "Collapse all files" : "Expand all files"}
+              title={allOpen ? "Collapse all" : "Expand all"}
+            >
+              {allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -343,9 +352,14 @@ export function DiffPanel({ sessionId }: { sessionId: string }) {
                 : "Diffs appear here from the session's turn checkpoints."}
           </EmptyState>
         ) : (
-          <div className="space-y-3 p-2">
+          <div className="space-y-2 p-2">
             {drawn.map((f) => (
               <FilePatch
+                open={reveal?.path === f.path || isFileOpen(expansion, f.path, fileContext(f.path))}
+                drawLarge={
+                  reveal?.path === f.path || drawsLarge(expansion, f.path, fileContext(f.path))
+                }
+                onToggle={(open) => expand((e) => setFileOpen(e, f.path, open))}
                 key={f.path}
                 scrollRef={body}
                 sessionId={sessionId}
@@ -368,141 +382,6 @@ export function DiffPanel({ sessionId }: { sessionId: string }) {
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function FilePatch({
-  sessionId,
-  scopeKey,
-  file,
-  annotations,
-  ranges,
-  options,
-  commentable,
-  onRestore,
-  scrollRef,
-}: {
-  sessionId: string;
-  scopeKey: string;
-  /** The panel's scroll area: a file renders once it is near the visible part of it. */
-  scrollRef: RefObject<HTMLElement | null>;
-  file: DiffFile;
-  /** This file's lines with comments under them (`useReviewAnchors`). */
-  annotations: CommentAnchor[];
-  /** Where each placed comment's lines are now, by comment id. */
-  ranges: ReadonlyMap<string, ReviewRange>;
-  options: { theme: "dark" | "light"; split: boolean; wrap: boolean };
-  /** Whether lines can be picked and commented on (not in a comparison). */
-  commentable: boolean;
-  onRestore?: () => void;
-}) {
-  const card = useCommentButtonLabels();
-  // Lines picked with the line numbers; otherwise the open comment's lines stay highlighted.
-  const [picked, setPicked] = useState<SelectedLineRange | null>(null);
-  // Its id is watched, not its text, so typing doesn't re-render the diff.
-  const editingId = useDiffReviewStore(
-    (s) =>
-      sessionComments(s, sessionId).findLast(
-        (c) => c.path === file.path && c.scopeKey === scopeKey && c.draft !== undefined,
-      )?.id,
-  );
-  const editingRange = editingId ? ranges.get(editingId) : undefined;
-  const onComment = useCallback(
-    (selected: SelectedLineRange) => {
-      const { range, quote } = captureRange(file.patch, selected);
-      useDiffReviewStore.getState().start(sessionId, { path: file.path, scopeKey, range, quote });
-      // The view reports the selection again right after this call; let it go.
-      queueMicrotask(() => setPicked(null));
-    },
-    [sessionId, scopeKey, file.path, file.patch],
-  );
-  // A very large file waits to be asked for, unless a comment needs it drawn (`isLargePatch`).
-  const [open, setOpen] = useState(() => annotations.length > 0 || !isLargePatch(file));
-  // In the file's header, laid out with its name and counts rather than over them.
-  const pickLines = commentable && !file.binary && open;
-  const actions =
-    pickLines || onRestore ? (
-      <div className="flex items-center gap-1">
-        {pickLines && (
-          <DiffLinePicker
-            path={file.path}
-            patch={file.patch}
-            onComment={onComment}
-            onPreview={setPicked}
-            className={hoverReveal}
-            labelClassName={cardLabel}
-          />
-        )}
-        {onRestore && (
-          <Button
-            variant="secondary"
-            size="xs"
-            className={hoverReveal}
-            onClick={onRestore}
-            aria-label={`Restore ${file.path}`}
-            title={`Restore ${file.path}`}
-          >
-            <RotateCcw />
-            <span className={cardLabel}>Restore file</span>
-          </Button>
-        )}
-      </div>
-    ) : null;
-  return (
-    <div
-      // The diff view puts the header's own metadata slot after the counts; the buttons go
-      // before them, so the counts keep their place at the end whether the buttons show or not.
-      className="group @container/file overflow-hidden rounded-lg border border-border [&_[slot=header-metadata]]:order-first"
-      data-file={file.path}
-      ref={card}
-    >
-      {file.binary ? (
-        <div className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
-          <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-            {file.path} · binary file changed
-          </span>
-          {actions}
-        </div>
-      ) : !open ? (
-        <CollapsedFile file={file} actions={actions} onOpen={() => setOpen(true)} />
-      ) : (
-        <LazyInView
-          scrollRef={scrollRef}
-          placeholder={
-            <div
-              className="flex items-center gap-2 px-3 font-mono text-xs text-muted-foreground"
-              style={{ height: estimatedDiffHeight(file) }}
-            >
-              <span className="min-w-0 flex-1 truncate">{file.path}</span>
-              <span className="text-diff-add">+{file.additions}</span>
-              <span className="text-diff-del">−{file.deletions}</span>
-            </div>
-          }
-        >
-          <PatchDiff
-            patch={file.patch}
-            options={{
-              theme: { dark: "pierre-dark", light: "pierre-light" },
-              themeType: options.theme,
-              diffStyle: options.split ? "split" : "unified",
-              overflow: options.wrap ? "wrap" : "scroll",
-              stickyHeader: true,
-              // A "+" by the hovered line (or the picked lines) starts a comment; drag it for a range.
-              // It needs a pointer: `DiffLinePicker` above is the keyboard way in.
-              enableGutterUtility: commentable,
-              enableLineSelection: commentable,
-              ...(commentable
-                ? { onGutterUtilityClick: onComment, onLineSelected: setPicked }
-                : {}),
-            }}
-            selectedLines={picked ?? editingRange ?? null}
-            lineAnnotations={annotations}
-            renderAnnotation={(a) => <LineComments sessionId={sessionId} ids={a.metadata} />}
-            renderHeaderMetadata={() => actions}
-          />
-        </LazyInView>
-      )}
     </div>
   );
 }

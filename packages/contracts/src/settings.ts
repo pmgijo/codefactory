@@ -289,6 +289,14 @@ export const Settings = z.object({
        * a usage limit (a minute after it resets). Off: such a turn fails the session as before.
        */
       autoRetry: z.boolean().default(true),
+      /**
+       * Archive an agent session once its pull request merges (§9), when it isn't working or
+       * waiting on the user; one mid-turn is archived when the turn ends. The normal archive:
+       * uncommitted changes keep the worktree, and the branch, checkpoints and transcript stay.
+       * Each merged PR archives its session once, so one the user unarchives stays. The factory
+       * archives its own sessions by its rules (§10.1).
+       */
+      archiveOnMerge: z.boolean().default(true),
     })
     .prefault({}),
   /** The token saver note in agent system prompts (#602); see `TokenSaverSettings`. */
