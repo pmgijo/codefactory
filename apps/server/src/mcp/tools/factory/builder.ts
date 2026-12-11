@@ -2,6 +2,7 @@ import {
   cleanLessons,
   FactoryAnalysisReport,
   FactoryReproductionReport,
+  FactoryScanFindingsReport,
   LESSONS_PER_VERDICT,
   REVIEW_SUMMARY_MAX,
   ReviewVerdictSubmission,
@@ -24,6 +25,20 @@ export const factoryReportReproduction = defineTool({
   input: FactoryReproductionReport,
   handler: async (input, { services, sessionId }) =>
     asTool(() => services.factory.reportReproduction(services.sessionRepo.get(sessionId), input)),
+});
+
+/** `factory_report_scan_findings`: what a findings batch's pull request does with each finding. */
+export const factoryReportScanFindings = defineTool({
+  name: "factory_report_scan_findings",
+  description:
+    "For a batch of Snyk, SonarQube or Wiz findings: report, per finding id from your brief, whether your pull request fixes it (`fixed`) or leaves it (`left`, with the reason: a false positive, no fixed version yet, a breaking upgrade, needs a person's decision). Later batches don't try a left finding again until the tool reports it differently. Report every finding, before you open the pull request; report again if a revision changes one.",
+  roles: ["agent"],
+  scope: "session",
+  alwaysLoad: true,
+  isAvailable: forSession((services, id) => services.factory.isFindingsBuilder(id)),
+  input: FactoryScanFindingsReport,
+  handler: async (input, { services, sessionId }) =>
+    asTool(() => services.factory.reportScanFindings(services.sessionRepo.get(sessionId), input)),
 });
 
 /** `factory_submit_analysis`: the feature pipeline's Analyze step. */

@@ -464,6 +464,7 @@ const ITEM_DEFAULTS = {
   sessionsArchivedAt: null,
   earlierSessionIds: [],
   findings: [],
+  findingResults: [],
   sessionIds: [],
   itemBudgetSince: null,
   failureKind: null,

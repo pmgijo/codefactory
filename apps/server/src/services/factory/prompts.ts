@@ -169,6 +169,7 @@ function findingsFixStep(item: FactoryItem): string {
     "- Fix each finding with the smallest correct change: upgrade or replace a vulnerable dependency to a fixed version (keep the lockfile in step), or change the flagged code (validate or escape input, parameterize a query, move a secret out of the code, tighten a setting).",
     "- Add or update a test where the fix changes behaviour (input handling, escaping, access checks). For dependency upgrades and configuration changes, the build and the existing tests passing is the evidence.",
     "- If a finding is a false positive, can't be fixed safely here (no fixed version yet, a breaking upgrade, a change in a protected area), or needs a person's decision, leave it as it is and say why. Fix the rest: one such finding doesn't block the batch.",
+    `- Before you open the pull request, call \`factory_report_scan_findings\` with every finding of this batch (${item.findings.map((f) => `\`${f.id}\``).join(", ")}): \`fixed\`, or \`left\` with the reason. CodeFactory remembers it, so a later batch doesn't try the same fix again while the tool still reports the finding.`,
     "",
     "Acceptance criteria:",
     criteriaList(
