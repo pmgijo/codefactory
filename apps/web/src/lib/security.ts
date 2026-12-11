@@ -2,7 +2,7 @@ import type {
   Project,
   SecurityFixRequest,
   SecurityLink,
-  SecurityReport,
+  SecurityReportView,
   Snapshot,
 } from "@codefactory/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,25 +36,27 @@ export function useRecheckSecurity() {
   return () => void queryClient.invalidateQueries({ queryKey: ["security"] });
 }
 
-/** The project's open security issues, when `enabled`. */
+/** The project's open security issues as last read, and which ones agents work on, when `enabled`. */
 export function useSecurityReport(projectId: string, enabled = true) {
   const client = useClient();
   return useQuery({
     queryKey: reportKey(projectId),
+    // The server answers from its stored report (the tools are read only by Refresh), so this is
+    // cheap: it keeps which issues agents are working on current.
     queryFn: () => client.security.report(projectId),
     enabled,
-    staleTime: 2 * 60_000,
+    staleTime: 30_000,
     retry: false,
   });
 }
 
-/** Read the project's issues again now. */
+/** Read the project's issues from the tools again now. */
 export function useSecurityRefresh(projectId: string) {
   const client = useClient();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => client.security.report(projectId, true),
-    onSuccess: (data: SecurityReport) => queryClient.setQueryData(reportKey(projectId), data),
+    onSuccess: (data: SecurityReportView) => queryClient.setQueryData(reportKey(projectId), data),
     onError: (error) =>
       toast.error("Couldn't read the security issues", { description: message(error) }),
   });

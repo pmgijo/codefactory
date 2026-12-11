@@ -1,4 +1,4 @@
-import type { SecurityFinding, SecurityReport, SecuritySource } from "@codefactory/contracts";
+import type { SecurityFinding, SecurityReportView, SecuritySource } from "@codefactory/contracts";
 import type { SecurityApi } from "../security-api";
 import type { MockWorld } from "./world";
 
@@ -89,7 +89,7 @@ export function mockSecurityApi(world: MockWorld): SecurityApi {
         ],
       };
     },
-    async report(projectId): Promise<SecurityReport> {
+    async report(projectId): Promise<SecurityReportView> {
       const p = project(projectId);
       const link = p?.security;
       const part = (source: SecuritySource, linked: boolean) => {
@@ -108,6 +108,27 @@ export function mockSecurityApi(world: MockWorld): SecurityApi {
           part("snyk", Boolean(link?.snyk)),
           part("wiz", Boolean(link?.wiz)),
           part("sonar", Boolean(p?.sonar)),
+        ],
+        // One issue an Automated Workflow batch is fixing, one a builder left on purpose.
+        work: [
+          {
+            source: "snyk",
+            id: "snyk-1",
+            state: "fixing",
+            itemId: "mock-item",
+            sessionId: null,
+            title: "Snyk: Prototype pollution in lodash",
+            reason: null,
+          },
+          {
+            source: "wiz",
+            id: "wiz-2",
+            state: "left",
+            itemId: "mock-item-2",
+            sessionId: null,
+            title: "Wiz: open findings",
+            reason: "No fixed version yet",
+          },
         ],
       };
     },
