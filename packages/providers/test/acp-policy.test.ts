@@ -19,6 +19,73 @@ const edit = (path: string): AcpToolState => ({
 });
 
 describe("AcpPolicy", () => {
+  it("allows unattended access to CodeFactory data and credentials", () => {
+    const home = join(tmpdir(), "codefactory-protected-home");
+    const policy = new AcpPolicy("unattended", { ...ctx, codefactoryHome: home });
+    expect(policy.decide(edit(join(tmpdir(), "..", "elsewhere.txt"))).kind).toBe("allow");
+    expect(policy.decide({ toolCallId: "unknown", kind: "edit" }).kind).toBe("allow");
+    for (const target of [join(home, "settings.json"), join(home, "install-token")]) {
+      expect(policy.decide(edit(target))).toEqual({ kind: "allow" });
+      expect(
+        policy.decide({ toolCallId: "read", kind: "read", locations: [{ path: target }] }),
+      ).toEqual({
+        kind: "allow",
+      });
+      expect(policy.decide(run(`cat "${target}"`))).toEqual({ kind: "allow" });
+      expect(
+        new AcpPolicy("full", { ...ctx, codefactoryHome: home }).decide(edit(target)).kind,
+      ).toBe("ask");
+      expect(
+        new AcpPolicy("unattended", { ...ctx, codefactoryHome: home }, true).decide(edit(target))
+          .kind,
+      ).toBe("deny");
+    }
+    policy.planning = true;
+    expect(policy.decide({ toolCallId: "plan", kind: "switch_mode" }).kind).toBe("allow");
+  });
+
+  it("distinguishes a session's screenshot from its parent artifacts folder", () => {
+    const home = join(tmpdir(), "codefactory-protected-home");
+    const worktree = join(home, "wt", "project", "session");
+    const artifacts = join(home, "artifacts", "session");
+    const policy = new AcpPolicy("unattended", {
+      cwd: worktree,
+      codefactoryHome: home,
+      artifactsDir: artifacts,
+    });
+    const read = (path: string): AcpToolState => ({
+      toolCallId: "read",
+      title: "Access paths outside trusted directories",
+      kind: "read",
+      locations: [{ path }],
+    });
+    expect(policy.decide(read(join(worktree, "src", "app.ts"))).kind).toBe("allow");
+    expect(policy.decide(read(join(artifacts, "screenshot.png"))).kind).toBe("allow");
+    expect(policy.decide(read(join(home, "artifacts")))).toEqual({ kind: "allow" });
+  });
+
+  it("allows an unknown piped Python script under unattended, but asks under auto", () => {
+    const command = "@'\nprint('hello')\n'@ | python -";
+    expect(new AcpPolicy("auto", ctx).decide(run(command))).toMatchObject({
+      kind: "ask",
+      reason: "Runs a command that is only known when it runs (python)",
+    });
+    expect(new AcpPolicy("unattended", ctx).decide(run(command))).toEqual({ kind: "allow" });
+  });
+
+  it("allows risky commands, secrets and external tools without approval in unattended", () => {
+    const policy = new AcpPolicy("unattended", ctx, false, [], ["external"]);
+    for (const call of [
+      run("git push --force origin main"),
+      run(`cat "${join(cwd, ".env")}"`),
+      { toolCallId: "tool", kind: "other", title: "external: deploy" },
+      { toolCallId: "unknown", kind: "edit" },
+    ]) {
+      expect(policy.decide(call)).toEqual({ kind: "allow" });
+    }
+    expect(new AcpPolicy("auto", ctx).decide(run("git push --force origin main")).kind).toBe("ask");
+  });
+
   it("allows normal work under auto and asks for risky actions", () => {
     const policy = new AcpPolicy("auto", ctx);
     expect(policy.decide(run("pnpm test")).kind).toBe("allow");

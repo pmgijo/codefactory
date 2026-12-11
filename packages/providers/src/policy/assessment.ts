@@ -35,8 +35,8 @@ export const touchesCodeFactory = (risk: RiskAssessment): boolean =>
   risk.risky && risk.codefactory === true;
 
 /**
- * True for a verdict every level asks about: CodeFactory's credentials, an agent's allow-list, an
- * agent CLI's login.
+ * True for a verdict Auto and Full ask about: CodeFactory's credentials, an agent's allow-list,
+ * or an agent CLI's login. Unattended permits them.
  */
 export const asksAtEveryLevel = (risk: RiskAssessment): boolean =>
   risk.risky && (risk.codefactory === true || risk.always === true);
@@ -47,6 +47,7 @@ export const asksAtEveryLevel = (risk: RiskAssessment): boolean =>
  * what every level asks about. Supervised and read-only sessions decide elsewhere, so never here.
  */
 export function levelAllows(autonomy: AutonomyLevel, risk: RiskAssessment): boolean {
+  if (autonomy === "unattended") return true;
   if (autonomy === "auto") return !risk.risky;
   if (autonomy === "full") {
     return !risk.risky || (risk.action !== "outside_worktree" && !asksAtEveryLevel(risk));

@@ -29,6 +29,8 @@ describe("the runner's welcome", () => {
     expect(welcome?.type === "welcome" && welcome.capabilities).toMatchObject({
       git: true,
       resetKeepsCommits: true,
+      unattendedPolicy: true,
+      unattendedOpenAccess: true,
     });
   });
 });

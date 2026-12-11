@@ -82,9 +82,16 @@ describe("runner protocol", () => {
     const base = { pty: true, browser: true, git: true, mcpProxy: true };
     const current = roundTrip(RunnerToServerMessage, {
       ...welcome,
-      capabilities: { ...base, resetKeepsCommits: true },
+      capabilities: {
+        ...base,
+        resetKeepsCommits: true,
+        unattendedPolicy: true,
+        unattendedOpenAccess: true,
+      },
     });
     expect(current.type === "welcome" && current.capabilities.resetKeepsCommits).toBe(true);
+    expect(current.type === "welcome" && current.capabilities.unattendedPolicy).toBe(true);
+    expect(current.type === "welcome" && current.capabilities.unattendedOpenAccess).toBe(true);
     // An older runner's welcome has no such field: it parses, and the field stays absent.
     const older = roundTrip(RunnerToServerMessage, { ...welcome, capabilities: base });
     expect(older.type === "welcome" && "resetKeepsCommits" in older.capabilities).toBe(false);
@@ -92,6 +99,18 @@ describe("runner protocol", () => {
       RunnerToServerMessage.safeParse({
         ...welcome,
         capabilities: { ...base, resetKeepsCommits: "yes" },
+      }).success,
+    ).toBe(false);
+    expect(
+      RunnerToServerMessage.safeParse({
+        ...welcome,
+        capabilities: { ...base, unattendedPolicy: "yes" },
+      }).success,
+    ).toBe(false);
+    expect(
+      RunnerToServerMessage.safeParse({
+        ...welcome,
+        capabilities: { ...base, unattendedOpenAccess: "yes" },
       }).success,
     ).toBe(false);
   });

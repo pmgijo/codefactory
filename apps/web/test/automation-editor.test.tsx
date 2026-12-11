@@ -54,14 +54,19 @@ describe("the automation editor", () => {
     });
   });
 
-  it("sets permissions and warns about Full", () => {
+  it("sets permissions and warns about Full and Unattended", () => {
     const onDraft = vi.fn();
     renderWithClient(<Harness onDraft={onDraft} />);
     const field = screen.getByTestId("permissions-field");
     fireEvent.click(within(field).getByRole("button", { name: /Read-only/ }));
     expect(onDraft.mock.lastCall?.[0].action.autonomy).toBe("read_only");
     fireEvent.click(within(field).getByRole("button", { name: /Full/ }));
-    expect(screen.getByText(/Full never asks before acting/)).toBeTruthy();
+    expect(screen.getByText(/Full can act without approval/)).toBeTruthy();
+    fireEvent.click(within(field).getByRole("button", { name: /Unattended/ }));
+    expect(onDraft.mock.lastCall?.[0].action.autonomy).toBe("unattended");
+    expect(
+      screen.getByText(/Unattended can read credentials and change CodeFactory data/),
+    ).toBeTruthy();
   });
 
   it("disables Read-only for a provider that can't enforce it", () => {
@@ -133,8 +138,8 @@ describe("importing automations", () => {
     const row = await within(dialog).findByTestId("import-preview-row");
     expect(row.textContent).toContain("Release notes draft");
     expect(row.textContent).toContain("Every Friday at 16:00");
-    expect(row.textContent).toMatch(/Full permissions/);
-    expect(within(dialog).getByText(/would act without asking/)).toBeTruthy();
+    expect(row.textContent).toMatch(/Elevated permissions/);
+    expect(within(dialog).getByText(/can act without asking/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: /Import 1 of 1, off/ }));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Imported 1 automation, all off", {

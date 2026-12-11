@@ -86,6 +86,8 @@ export class ServerConnection implements McpLinkChannel {
             mcpProxy: true,
             // `workspace.reset` compares commits first and drops none (`workspace/reset.ts`).
             resetKeepsCommits: true,
+            unattendedPolicy: true,
+            unattendedOpenAccess: true,
           },
           providers: reportedProviders(this.core.registry, this.core.backend),
           sessions: this.core.host.list(),

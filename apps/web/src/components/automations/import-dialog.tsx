@@ -132,8 +132,8 @@ function PreviewRow({
             {item.fullPermissions && (
               <span className="flex items-start gap-1.5 text-2xs text-status-waiting">
                 <AlertTriangle className="mt-px size-3.5 shrink-0" />
-                Full permissions: it never asks before acting. Check the prompt before you switch it
-                on.
+                Elevated permissions: this automation can act without approval. Check its
+                permissions and prompt before you switch it on.
               </span>
             )}
           </>
@@ -368,7 +368,7 @@ export function ImportDialog({ projectId }: { projectId: string }) {
             {fullSelected && (
               <p className="flex items-start gap-1.5 rounded-lg border border-status-waiting/30 bg-status-waiting/[0.06] px-3 py-2 text-2xs text-status-waiting">
                 <AlertTriangle className="mt-px size-3.5 shrink-0" />
-                Some selected automations use Full permissions and would act without asking. They
+                Some selected automations use elevated permissions and can act without asking. They
                 start off; review them before switching them on.
               </p>
             )}

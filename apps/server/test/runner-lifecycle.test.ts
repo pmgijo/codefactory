@@ -44,6 +44,35 @@ afterEach(async () => {
 });
 
 describe("runner lifecycle (real processes)", () => {
+  it("restarts the runner through the API without restarting the server", async () => {
+    const home = newHome();
+    server = await startServer({
+      checkSetupOnStart: false,
+      port: 0,
+      dataDir: home,
+      token: TOKEN,
+      enableFakeProvider: true,
+      waitForRunner: true,
+    });
+    const lockFile = join(home, "runner", "runner.json");
+    const originalPid = readLiveRunnerLock(lockFile)?.pid;
+    expect(originalPid).toBeDefined();
+    const response = await fetch(`${server.url}/api/runner/restart`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}` },
+    });
+    expect(response.status).toBe(204);
+    await waitUntil(() => {
+      const replacement = readLiveRunnerLock(lockFile);
+      return (
+        !!replacement &&
+        replacement.pid !== originalPid &&
+        server?.runner?.status.state === "connected"
+      );
+    }, 60_000);
+    expect((await fetch(`${server.url}/api/health`)).ok).toBe(true);
+  }, 90_000);
+
   it("survives the server process being killed and replays the events it missed", async () => {
     const home = newHome();
     // A long prompt makes the Fake turn stream for several seconds (one delta per word).

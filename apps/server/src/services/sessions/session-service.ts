@@ -913,6 +913,12 @@ export class SessionService {
     // A `docker` project's sessions run in containers, which no provider credentials reach yet.
     this.deps.sandboxes?.assertStartable(req.role, project, this.provider(provider));
     this.assertReadOnlySupported(req.role, provider, autonomy);
+    if (autonomy === "unattended" && req.specFirst) {
+      throw conflict(
+        "Spec first requires user approval and cannot be combined with Unattended",
+        "unattended_spec",
+      );
+    }
     // Either value is refused where plan mode doesn't exist, as for PATCH.
     if (req.planMode !== undefined) this.assertPlanModeSupported(req.role, provider);
     return {

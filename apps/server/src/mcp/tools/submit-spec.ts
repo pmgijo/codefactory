@@ -18,7 +18,7 @@ export const submitSpecTool = defineTool({
     const session = caller?.sessionId
       ? services.sessionRepo.find(caller.sessionId)?.session
       : undefined;
-    return Boolean(session && mayHandInSpec(session));
+    return Boolean(session && session.autonomy !== "unattended" && mayHandInSpec(session));
   },
   input: SessionSpecSubmission,
   handler: async (input, { services, sessionId }) => {

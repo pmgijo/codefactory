@@ -43,6 +43,7 @@ const artifacts: Record<string, () => string> = {
 type WorkbenchApi = Pick<
   CodeFactoryClient,
   | "getSetupStatus"
+  | "restartRunner"
   | "getUpdates"
   | "updates"
   | "loginCommand"
@@ -189,6 +190,7 @@ export function workbenchApi(world: MockWorld): WorkbenchApi {
       return delay({ providerId, hidden, missing: [], failed: [] }, 700);
     },
     updates: mockUpdatesApi(),
+    restartRunner: () => delay(undefined),
     loginCommand: (tool) => {
       if (tool === "cline") clineFixed = true;
       const command = {
