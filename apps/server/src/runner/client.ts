@@ -25,12 +25,20 @@ import type { EventStore } from "../events/store";
 import type { McpHandler } from "../mcp/endpoint";
 import { journalIdRefusal } from "./identity";
 import type { RunnerLaunchConfig, RunnerStartTimeouts } from "./launcher";
-import { isProcessAlive } from "./lock";
+import { isProcessAlive, probeRunnerLock, readLiveRunnerLock } from "./lock";
 import { McpLinkServer } from "./mcp-link";
 import type { RunnerTransport, RunnerTransportHandlers } from "./transport";
 import { type ExecLinkConfig, openExecTransport } from "./transport-exec";
 import { findOrStartRunner, openLoopbackTransport } from "./transport-loopback";
 import { UntrustedRunnerGuard } from "./untrusted";
+import {
+  DEFAULT_RUNNER_WATCHDOG,
+  type ReplaceGrace,
+  RunnerWatchdog,
+  type RunnerWatchdogOptions,
+  type WatchdogVerdict,
+  withinReplaceGrace,
+} from "./watchdog";
 
 export interface RunnerClientOptions {
   /**
@@ -91,6 +99,11 @@ export interface RunnerClientOptions {
    * machine, where the runner answers slowly). Default: each command's own deadline.
    */
   requestTimeoutFloorMs?: number;
+  /**
+   * Notice a connected runner that stopped answering (`watchdog.ts`): defaults, overrides
+   * (tests), or `false` for none. Thresholds are never below the request floor's.
+   */
+  watchdog?: Partial<RunnerWatchdogOptions> | false;
   /**
    * Called once a current, non-draining runner is connected and configured (MCP proxy set),
    * e.g. to resume sessions interrupted by a runner restart.
@@ -182,6 +195,17 @@ export class RunnerClient {
 
   /** What an untrusted runner may send beyond its sessions' events; none for the home runner. */
   private readonly guard: UntrustedRunnerGuard | undefined;
+  /** Connections let go because the runner stopped answering: nothing they bring counts. */
+  private readonly dropped = new WeakSet<RunnerTransport>();
+  /** The current connection's watchdog and its ping timer. */
+  private watchdog: RunnerWatchdog | undefined;
+  private heartbeat: NodeJS.Timeout | undefined;
+  /** The runner process of the current connection, from its `welcome`. */
+  private runnerProcess: { pid: number; startedAt: string } | undefined;
+  /** The runner process last asked to restart because its commands were stuck. */
+  private askedToRestart: { pid: number; startedAt: string } | undefined;
+  /** A runner let go for being silent, waited for a while before it is replaced. */
+  private replaceGrace: ReplaceGrace | undefined;
 
   constructor(private readonly opts: RunnerClientOptions) {
     this.guard = opts.untrusted ? new UntrustedRunnerGuard(opts.db) : undefined;
@@ -242,10 +266,12 @@ export class RunnerClient {
     }
     const id = randomUUID();
     const deadlineMs = Math.max(timeoutMs, this.opts.requestTimeoutFloorMs ?? 0);
+    const sentAt = Date.now();
     const result = new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new RunnerCommandError("timeout", `Runner command ${command.name} timed out`));
+        this.timedOut(transport, Date.now() - sentAt - deadlineMs);
       }, deadlineMs);
       this.pending.set(id, { name: command.name, resolve, reject, timer });
     });
@@ -269,6 +295,7 @@ export class RunnerClient {
    */
   async stop(): Promise<void> {
     this.stopped = true;
+    this.stopWatchdog();
     this.abort.abort();
     const transport = this.transport;
     this.transport = undefined;
@@ -368,6 +395,9 @@ export class RunnerClient {
     const mcp = this.opts.mcpLink && this.mcpLinkServer(this.opts.mcpLink, () => transport);
     const handlers: RunnerTransportHandlers = {
       onMessage: (raw) => {
+        // A connection let go for not answering: whatever it still brings is too late.
+        if (transport && this.dropped.has(transport)) return;
+        if (transport && transport === this.transport) this.watchdog?.heard();
         try {
           const msg = RunnerToServerMessage.parse(raw);
           if (msg.type === "welcome") {
@@ -407,6 +437,12 @@ export class RunnerClient {
       protocolVersion: RUNNER_PROTOCOL_VERSION,
       serverVersion: CODEFACTORY_VERSION,
     });
+    // A runner that takes the connection but never answers `hello` is tried again.
+    const silentAfterMs = this.watchdogSettings()?.silentAfterMs;
+    const unanswered =
+      silentAfterMs === undefined
+        ? undefined
+        : setTimeout(() => settle(new Error("The runner did not answer")), silentAfterMs);
     try {
       await handshake;
     } catch (error) {
@@ -415,6 +451,8 @@ export class RunnerClient {
       if (this.transport === transport) this.transport = undefined;
       void transport.close("handshake failed");
       throw error;
+    } finally {
+      clearTimeout(unanswered);
     }
   }
 
@@ -424,6 +462,7 @@ export class RunnerClient {
   ): Promise<RunnerTransport> {
     const link = this.opts.link;
     if (link) return openExecTransport(link, handlers);
+    await this.waitForSilentRunner(signal);
     const lock = await findOrStartRunner({
       home: this.opts.home,
       lockFile: this.opts.lockFile,
@@ -445,12 +484,22 @@ export class RunnerClient {
     return openLoopbackTransport(lock, handlers, signal);
   }
 
-  /** A transport that completed its handshake (or was mid-handshake) ended. */
-  private onClosed(transport: RunnerTransport | undefined, detail: string | undefined): void {
+  /**
+   * A transport that completed its handshake (or was mid-handshake) ended, or was let go for not
+   * answering (`reason`, recorded and shown as the last error).
+   */
+  private onClosed(
+    transport: RunnerTransport | undefined,
+    detail: string | undefined,
+    reason?: string,
+  ): void {
+    // One let go already counted as closed when it was dropped.
+    if (transport && this.dropped.has(transport) && reason === undefined) return;
     // A transport a newer one replaced changes nothing (`stop` clears it before closing).
     if (this.transport !== undefined && this.transport !== transport) return;
     const wasConnected = this.current.state === "connected";
     this.transport = undefined;
+    this.stopWatchdog();
     if (wasConnected && this.runnerId) {
       this.opts.store.append([
         {
@@ -459,14 +508,15 @@ export class RunnerClient {
           payload: {
             ...this.recordRef(),
             runnerId: this.runnerId,
-            reason: this.opts.link && detail ? detail : "connection closed",
+            reason: reason ?? (this.opts.link && detail ? detail : "connection closed"),
           },
         },
       ]);
     }
-    this.failPending("connection closed");
+    this.failPending(reason === undefined ? "connection closed" : "stopped answering");
     if (this.current.state !== "incompatible") {
-      this.setStatus({ ...this.current, state: "disconnected" });
+      const lastError = reason ?? this.current.lastError;
+      this.setStatus({ ...this.current, state: "disconnected", lastError });
     }
     if (!this.stopped && wasConnected) void this.connectLoop();
   }
@@ -482,6 +532,7 @@ export class RunnerClient {
         settle(new Error(`Runner rejected the connection: ${msg.message}`));
         return;
       case "result": {
+        this.watchdog?.answered();
         const pending = this.pending.get(msg.id);
         if (!pending) return;
         this.pending.delete(msg.id);
@@ -522,6 +573,8 @@ export class RunnerClient {
   private onWelcome(msg: RunnerWelcome): void {
     if (!msg.draining) this.restarting = false;
     this.runnerId = msg.runnerId;
+    this.runnerProcess = { pid: msg.pid, startedAt: msg.startedAt };
+    this.replaceGrace = undefined;
     const { platform, arch, home, backend } = msg;
     this.where = platform || arch || home || backend ? { platform, arch, home, backend } : null;
     this.features = msg.capabilities;
@@ -557,6 +610,7 @@ export class RunnerClient {
       lastError: versionNote,
     });
     this.send({ type: "resume", lastAckedSeq: this.lastAckedSeq });
+    if (this.transport) this.startWatchdog(this.transport);
     this.afterHandshake(msg);
     const waiters = this.connectedWaiters;
     this.connectedWaiters = [];
@@ -672,6 +726,127 @@ export class RunnerClient {
       this.transport?.send(msg);
     } catch (error) {
       this.opts.log?.(`runner: ${(error as Error).message}`);
+    }
+  }
+
+  // ---------------------------------------------------------------- watchdog
+
+  /** The watchdog's thresholds, never below what the request floor allows; none when off. */
+  private watchdogSettings(): RunnerWatchdogOptions | undefined {
+    if (this.opts.watchdog === false) return undefined;
+    const floor = this.opts.requestTimeoutFloorMs ?? 0;
+    const settings = { ...DEFAULT_RUNNER_WATCHDOG, ...this.opts.watchdog };
+    return {
+      ...settings,
+      silentAfterMs: Math.max(settings.silentAfterMs, 2 * floor),
+      stuckAfterMs: Math.max(settings.stuckAfterMs, 3 * floor),
+    };
+  }
+
+  /** Ping the runner while this connection lasts; let it go once the runner stops answering. */
+  private startWatchdog(transport: RunnerTransport): void {
+    this.stopWatchdog();
+    const settings = this.watchdogSettings();
+    if (!settings) return;
+    const watchdog = new RunnerWatchdog(settings);
+    this.watchdog = watchdog;
+    this.heartbeat = setInterval(() => {
+      if (this.transport !== transport) return this.stopWatchdog();
+      if (watchdog.check() === "silent") return this.unresponsive(transport, "silent");
+      watchdog.pinged();
+      this.send({ type: "ping", id: randomUUID() });
+    }, settings.pingEveryMs);
+    this.heartbeat.unref?.();
+  }
+
+  private stopWatchdog(): void {
+    clearInterval(this.heartbeat);
+    this.heartbeat = undefined;
+    this.watchdog = undefined;
+  }
+
+  /**
+   * Before a reconnect may replace the runner let go for being silent: while its grace lasts,
+   * its process is alive and it still doesn't answer `/health`, fail this attempt (the connect
+   * loop tries again within seconds) instead of starting a new runner beside it.
+   */
+  private async waitForSilentRunner(signal: AbortSignal): Promise<void> {
+    const grace = this.replaceGrace;
+    if (!grace) return;
+    const lock = readLiveRunnerLock(this.opts.lockFile);
+    if (!lock || !withinReplaceGrace(grace, lock, true, Date.now())) {
+      if (lock?.pid === grace.pid && Date.now() >= grace.until) {
+        this.opts.log?.(`runner: pid ${grace.pid} still not answering; replacing it`);
+      }
+      this.replaceGrace = undefined;
+      return;
+    }
+    if (await probeRunnerLock(lock, undefined, signal)) return;
+    const left = Math.max(1, Math.ceil((grace.until - Date.now()) / 1000));
+    throw new Error(
+      `The runner is not answering; waiting up to ${left} s more before replacing it`,
+    );
+  }
+
+  /** A command sent on `transport` timed out, `lateMs` after its deadline. */
+  private timedOut(transport: RunnerTransport, lateMs: number): void {
+    if (this.transport !== transport) return;
+    if (this.watchdog?.timedOut(lateMs) === "stuck") this.unresponsive(transport, "stuck");
+  }
+
+  /**
+   * The runner stopped answering on `transport`. The connection is let go at once, as if it had
+   * closed (pending commands fail, `runner.disconnected` is recorded), and the client reconnects:
+   * a runner that doesn't answer `/health` either is replaced by a new one, which stops it
+   * (§4.2), and the sessions it cut off are resumed. One whose commands are stuck but that still
+   * answers is asked to restart first: it is the home runner, which the server starts again.
+   */
+  private unresponsive(transport: RunnerTransport, why: WatchdogVerdict): void {
+    if (this.transport !== transport) return;
+    const settings = this.watchdog?.opts ?? DEFAULT_RUNNER_WATCHDOG;
+    const restart = why === "stuck" && this.opts.launch !== null && !this.opts.link;
+    const reason =
+      why === "silent"
+        ? `The runner stopped answering (no reply for ${Math.round(settings.silentAfterMs / 1000)} s)`
+        : `The runner's commands kept timing out (none answered for ${Math.round(settings.stuckAfterMs / 60_000)} min)`;
+    this.opts.log?.(`runner: ${reason}; ${restart ? "restarting it" : "reconnecting"}`);
+    if (restart) this.restartStuck(transport);
+    // A silent runner may only be held up by a long piece of work: it is waited for before a
+    // new one replaces it (and its agents stop with it).
+    this.replaceGrace =
+      why === "silent" && this.runnerProcess
+        ? { pid: this.runnerProcess.pid, until: Date.now() + settings.replaceAfterMs }
+        : undefined;
+    this.dropped.add(transport);
+    this.onClosed(transport, undefined, reason);
+    void transport.close("not answering").catch(() => undefined);
+  }
+
+  /**
+   * Ask a runner whose commands hang to shut down (it removes its lock first, so reconnecting
+   * starts a new one). The same process stuck again after that is ended.
+   */
+  private restartStuck(transport: RunnerTransport): void {
+    const runner = this.runnerProcess;
+    if (!runner) return;
+    const asked = this.askedToRestart;
+    if (asked?.pid === runner.pid && asked.startedAt === runner.startedAt) {
+      // The lock names it too, so it is the runner this server found, never a reused pid.
+      if (this.runnerPid === runner.pid && isProcessAlive(runner.pid)) {
+        this.opts.log?.(`runner: pid ${runner.pid} did not restart when asked; ending it`);
+        try {
+          process.kill(runner.pid, "SIGKILL");
+        } catch {
+          // already gone
+        }
+      }
+      return;
+    }
+    this.askedToRestart = runner;
+    try {
+      transport.send({ type: "command", id: randomUUID(), command: { name: "runner.shutdown" } });
+    } catch {
+      // closed meanwhile: reconnecting finds out
     }
   }
 
