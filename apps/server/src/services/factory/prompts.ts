@@ -10,6 +10,7 @@ import {
 } from "@codefactory/contracts";
 import { CODEFACTORY_HOME_RULE } from "../orchestration/prompts";
 import { commentersText, type UntrustedCommenter } from "./comment-trust";
+import { isFindingsBatch } from "./findings-batch";
 import {
   answersBlock,
   INTERVIEW_ASK,
@@ -33,6 +34,9 @@ const PIPELINE: Record<WorkType, string> = {
   feature: "**Feature**: Analyze → Clarify → Implement → Review → Merge",
   docs: "**Docs**: Implement docs change → Merge",
 };
+
+/** A batch of code-scan findings: no Reproduce, the scan is its evidence (`findings-batch.ts`). */
+const FINDINGS_PIPELINE = "**Scan findings**: Fix findings → Review fix → Merge";
 
 /** What text written by people, sometimes strangers, may steer: the work, nothing else. */
 export const INPUT_DATA_RULES =
@@ -134,8 +138,9 @@ const WORK_RULES = [
   CODEFACTORY_HOME_RULE,
 ];
 
-/** Step 2 of a bug: the fix, after the reproduction. */
+/** Step 2 of a bug: the fix, after the reproduction (a findings batch's own first step). */
 export function fixStep(item: FactoryItem): string {
+  if (isFindingsBatch(item)) return findingsFixStep(item);
   const test = item.investigation?.testPath ? ` (\`${item.investigation.testPath}\`)` : "";
   return [
     `**Create fix** (step 2 of the bug pipeline): make the reproduction${test} pass with the smallest correct change, and keep it as a regression test.`,
@@ -149,6 +154,34 @@ export function fixStep(item: FactoryItem): string {
     "",
     ...PR_STEPS,
     "- In `## Test results`, show the reproduction failing before your fix and passing after it.",
+    "An independent reviewer checks the fix next. If it asks for changes, they come back to you.",
+  ].join("\n");
+}
+
+/**
+ * The fix of a batch of code-scan findings (Snyk, SonarQube, Wiz). The scan already located each
+ * finding, and most can't be shown as a failing test, so there is no reproduction to make pass:
+ * each finding is fixed, or explained, and the project's own checks show nothing broke.
+ */
+function findingsFixStep(item: FactoryItem): string {
+  return [
+    "**Fix findings** (step 1 of this batch): the findings above come from a code scan, which already located each one. Don't try to reproduce them, and don't stop because one can't be shown as a failing test.",
+    "- Fix each finding with the smallest correct change: upgrade or replace a vulnerable dependency to a fixed version (keep the lockfile in step), or change the flagged code (validate or escape input, parameterize a query, move a secret out of the code, tighten a setting).",
+    "- Add or update a test where the fix changes behaviour (input handling, escaping, access checks). For dependency upgrades and configuration changes, the build and the existing tests passing is the evidence.",
+    "- If a finding is a false positive, can't be fixed safely here (no fixed version yet, a breaking upgrade, a change in a protected area), or needs a person's decision, leave it as it is and say why. Fix the rest: one such finding doesn't block the batch.",
+    "",
+    "Acceptance criteria:",
+    criteriaList(
+      item.acceptanceCriteria.length > 0
+        ? item.acceptanceCriteria
+        : [
+            "Every finding in the batch is fixed, or the pull request says why it is left",
+            "The project's build, tests and linters pass",
+          ],
+    ),
+    "",
+    ...PR_STEPS,
+    "- In the pull request, add a `## Findings` section with one line per finding: its id, fixed (and how) or left (and why).",
     "An independent reviewer checks the fix next. If it asks for changes, they come back to you.",
   ].join("\n");
 }
@@ -241,7 +274,7 @@ export function builderPrompt(
   const step = !item.type
     ? implementStep(item)
     : type === "bug"
-      ? item.investigation
+      ? item.investigation || isFindingsBatch(item)
         ? fixStep(item)
         : reproduceStep()
       : type === "feature"
@@ -252,7 +285,7 @@ export function builderPrompt(
   const strangers = untrustedCommentsLine(lessons.untrusted);
   return [
     `You are an agent of this project's software factory, working on ${issueLine(item)}`,
-    `Pipeline: ${PIPELINE[type]}.`,
+    `Pipeline: ${type === "bug" && isFindingsBatch(item) ? FINDINGS_PIPELINE : PIPELINE[type]}.`,
     "",
     issueBlock(item),
     ...(old

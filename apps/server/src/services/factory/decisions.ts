@@ -13,6 +13,7 @@ import { badRequest, conflict, notFound } from "../errors";
 import { reviewedHead, verdictHead, withVerdictHead } from "./approval";
 import { sessionsToArchive } from "./cleanup";
 import type { FactoryContext } from "./context";
+import { findingsInvestigation } from "./findings-batch";
 import { announceType } from "./intake";
 import type { KeptLessons } from "./lessons";
 import { closeInboxFor } from "./merge";
@@ -105,7 +106,8 @@ export async function setType(
     stage: "backlog",
     type: req.type,
     classification,
-    investigation: null,
+    // A findings batch kept as a bug still starts at the fix: there is nothing to reproduce.
+    investigation: req.type === "bug" ? findingsInvestigation(i, ctx.now()) : null,
     specApproval: null,
     note: null,
   }));
@@ -159,7 +161,8 @@ export function retry(
     ...i,
     stage: i.type ? "backlog" : "candidate",
     // From the first step: a fresh analysis, and a fresh approval of its spec when that is on.
-    investigation: null,
+    // A findings batch's first step is the fix: the scan stays its evidence.
+    investigation: i.type === "bug" ? findingsInvestigation(i, ctx.now()) : null,
     specApproval: null,
     // A fresh analysis plans again, if it still needs a plan.
     plan: null,
