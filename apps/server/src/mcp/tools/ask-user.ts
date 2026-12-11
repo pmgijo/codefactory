@@ -38,6 +38,9 @@ export const askUser = defineTool({
   }),
   handler: async (input, { services, sessionId, signal }) => {
     if (services.factory.isUnattended(sessionId)) return UNATTENDED_ANSWER;
+    if (services.sessionRepo.get(sessionId).autonomy === "unattended") {
+      return "This session is unattended. Decide yourself, state your assumptions, and continue without asking the user.";
+    }
     const turn = currentTurn(services, sessionId);
     const outcome = await services.questions.ask(
       sessionId,

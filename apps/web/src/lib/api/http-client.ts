@@ -220,6 +220,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     storage: httpStorageApi(http),
 
     updateSettings: (patch) => call("PATCH", "/settings", patch, (v) => Settings.parse(v)),
+    restartRunner: () => post("/runner/restart"),
     secrets: httpSecretsApi(http),
 
     getSetupStatus: (o) =>

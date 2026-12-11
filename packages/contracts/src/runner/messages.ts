@@ -42,6 +42,10 @@ export const RunnerCapabilities = z.object({
    * whatever is there: the server sends such a runner no reset at all.
    */
   resetKeepsCommits: z.boolean().optional(),
+  /** The runner understands and enforces the Unattended permission level. */
+  unattendedPolicy: z.boolean().optional(),
+  /** Unattended does not block CodeFactory's home or credential files. */
+  unattendedOpenAccess: z.boolean().optional(),
 });
 export type RunnerCapabilities = z.infer<typeof RunnerCapabilities>;
 

@@ -126,6 +126,73 @@ describe("updateSession with autonomy", () => {
     await updateSession(repo, runner.port, session.id, { autonomy: "auto" });
     expect(pending()).toEqual({ model: "m" });
   });
+
+  it("keeps the previous permissions until the runner confirms unattended", async () => {
+    const runner = stubRunner();
+    let confirm!: () => void;
+    const response = new Promise<void>((resolve) => {
+      confirm = resolve;
+    });
+    runner.port.request = (async () => {
+      await response;
+      return {};
+    }) as RunnerPort["request"];
+    const update = updateSession(repo, runner.port, session.id, { autonomy: "unattended" });
+    expect(repo.get(session.id).autonomy).toBe(session.autonomy);
+    await expect(
+      updateSession(repo, runner.port, session.id, { autonomy: "full" }),
+    ).rejects.toMatchObject({
+      code: "configuring",
+    });
+    confirm();
+    expect((await update).autonomy).toBe("unattended");
+    expect(repo.get(session.id).autonomy).toBe("unattended");
+  });
+
+  it("does not claim unattended was applied when the runner cannot confirm it", async () => {
+    const runner = stubRunner();
+    runner.state.failWith = "timeout";
+    await expect(
+      updateSession(repo, runner.port, session.id, { autonomy: "unattended" }),
+    ).rejects.toMatchObject({ code: "permissions_not_confirmed" });
+    expect(repo.get(session.id).autonomy).toBe(session.autonomy);
+    expect(pending()).toBeUndefined();
+  });
+
+  it("keeps unattended active until switching away is confirmed", async () => {
+    const runner = stubRunner();
+    repo.update(session.id, (s) => ({ ...s, autonomy: "unattended" }));
+    let confirm!: () => void;
+    const response = new Promise<void>((resolve) => {
+      confirm = resolve;
+    });
+    runner.port.request = (async () => {
+      await response;
+      return {};
+    }) as RunnerPort["request"];
+    const update = updateSession(repo, runner.port, session.id, { autonomy: "auto" });
+    expect(repo.get(session.id).autonomy).toBe("unattended");
+    confirm();
+    expect((await update).autonomy).toBe("auto");
+  });
+
+  it("does not assume a running session is stopped when the runner cannot find it", async () => {
+    const runner = stubRunner();
+    runner.state.failWith = "unknown_session";
+    await expect(
+      updateSession(repo, runner.port, session.id, { autonomy: "unattended" }),
+    ).rejects.toMatchObject({ code: "permissions_not_confirmed" });
+    expect(repo.get(session.id).autonomy).toBe(session.autonomy);
+  });
+
+  it("saves unattended for a stopped session that the runner no longer hosts", async () => {
+    const runner = stubRunner();
+    runner.state.failWith = "unknown_session";
+    repo.update(session.id, (s) => ({ ...s, status: "idle" }));
+    expect(
+      (await updateSession(repo, runner.port, session.id, { autonomy: "unattended" })).autonomy,
+    ).toBe("unattended");
+  });
 });
 
 describe("PATCH /api/sessions/:id with autonomy, through a real runner", () => {

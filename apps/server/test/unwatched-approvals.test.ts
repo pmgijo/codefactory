@@ -141,6 +141,28 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("approvals nobody is watching (§10.1, §11.2)", () => {
+  it("immediately denies approvals and cancels questions for unattended sessions", async () => {
+    const session = { ...user, autonomy: "unattended" as const };
+    const h = harness([session]);
+    h.service.start();
+    h.raise(approval("a1", session.id));
+    h.raise(approval("q1", session.id, { kind: "question" }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.respond).toHaveBeenCalledWith(session.id, {
+      requestId: "req-a1",
+      response: expect.objectContaining({
+        kind: "approval",
+        decision: "deny",
+        decidedBy: "policy",
+      }),
+    });
+    expect(h.respond).toHaveBeenCalledWith(session.id, {
+      requestId: "req-q1",
+      response: { kind: "cancel" },
+    });
+    h.service.stop();
+  });
+
   it("tells unwatched sessions apart from the user's own", () => {
     expect(isUnwatched(automation)).toBe(true);
     expect(isUnwatched(factory)).toBe(true);

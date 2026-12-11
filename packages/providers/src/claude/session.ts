@@ -174,6 +174,7 @@ export class ClaudeSession implements ProviderSession {
   async setAutonomy(level: AutonomyLevel): Promise<void> {
     this.autonomy = level;
     this.policy.setAutonomy(level);
+    if (level === "unattended") this.broker.cancelAll();
     if (!this.planMode) await this.applyPermissionMode();
   }
 
@@ -445,6 +446,13 @@ export class ClaudeSession implements ProviderSession {
 
   private readonly canUseTool: CanUseTool = async (toolName, input, options) => {
     if (toolName === QUESTION_TOOL) {
+      if (this.autonomy === "unattended") {
+        return {
+          behavior: "deny",
+          message:
+            "This session is unattended. Decide yourself, state your assumptions, and continue without asking the user.",
+        };
+      }
       const deps = { broker: this.broker, mapper: this.mapper };
       return askQuestion(deps, input, options.toolUseID, options.signal);
     }
@@ -508,6 +516,15 @@ export class ClaudeSession implements ProviderSession {
     if (text) {
       const id = `plan-${options.toolUseID}`;
       this.mapper.item(ctx, "item.completed", { id, kind: "plan", status: "completed", text });
+    }
+    if (this.autonomy === "unattended") {
+      const result = planDecision(
+        input,
+        { kind: "approval", decision: "allow_once" },
+        "acceptEdits",
+      );
+      this.leavePlanMode(options.toolUseID);
+      return result;
     }
     const item = planApprovalItem(options.requestId ?? options.toolUseID, input);
     const response = await this.broker.request(ctx, item, options.signal);

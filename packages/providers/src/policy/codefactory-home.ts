@@ -34,7 +34,7 @@ export { wildcardPattern } from "./wildcard";
  * (`SessionOptions.codefactoryHome`); without it, this rule is off.
  */
 
-/** A risky verdict on CodeFactory's own home or credentials, which every level asks about. */
+/** A risky verdict on CodeFactory's own home or credentials, allowed under Unattended. */
 export function credentialsRisk(reason: string): RiskAssessment {
   return { risky: true, action: "secrets", reason, codefactory: true };
 }

@@ -1,4 +1,5 @@
 import type { AutonomyLevel, Session, UpdateSessionRequest } from "@codefactory/contracts";
+import { conflict, errorMessage, ServiceError } from "../errors";
 import { type RunnerPort, runnerErrorCode } from "../runner-port";
 import { withLoopSetting } from "./checks";
 import type { SessionRepo, StoredStartMeta } from "./repo";
@@ -21,6 +22,18 @@ type MetaWithPending = StoredStartMeta & { pendingConfig?: PendingConfig };
 
 /** How long `PATCH` waits for the runner to take an autonomy or plan mode change. */
 const LIVE_TIMEOUT_MS = 10_000;
+const switching = new WeakMap<SessionRepo, Set<string>>();
+
+function beginSwitch(repo: SessionRepo, id: string): () => void {
+  let active = switching.get(repo);
+  if (!active) {
+    active = new Set();
+    switching.set(repo, active);
+  }
+  if (active.has(id)) throw conflict("A permission change is already in progress", "configuring");
+  active.add(id);
+  return () => active.delete(id);
+}
 
 function fallbackMeta(): StoredStartMeta {
   return { workspaceMode: "worktree", workspaceFallback: null, forced: null, queuedBehind: [] };
@@ -45,9 +58,9 @@ function setPending(repo: SessionRepo, id: string, change: Partial<PendingConfig
  * resumes use it.
  * - Model and effort are remembered as pending and applied right before the next turn
  *   (`applyPendingConfig`), so a running turn keeps its settings.
- * - Autonomy and plan mode are pushed to the live provider session at once: from the next
- *   tool call where the provider supports it, otherwise from the next turn. If the runner
- *   cannot take them now, they are retried before the next turn.
+ * - Autonomy and plan mode are pushed to the live provider session at once. Transitions into
+ *   or out of Unattended are saved only after confirmation, or when no session is hosted.
+ *   Other changes the runner cannot take now are retried before the next turn.
  */
 export async function updateSession(
   repo: SessionRepo,
@@ -55,6 +68,53 @@ export async function updateSession(
   id: string,
   req: UpdateSessionRequest,
 ): Promise<Session> {
+  const existing = repo.get(id);
+  if (req.autonomy === "unattended" && existing.spec && existing.spec.state !== "approved") {
+    throw conflict("Approve the pending spec before switching to Unattended", "unattended_spec");
+  }
+  if (req.autonomy !== undefined) {
+    const release = beginSwitch(repo, id);
+    try {
+      return await updateWithPermissions(repo, runner, id, req);
+    } finally {
+      release();
+    }
+  }
+  return updateWithPermissions(repo, runner, id, req);
+}
+
+async function updateWithPermissions(
+  repo: SessionRepo,
+  runner: RunnerPort,
+  id: string,
+  req: UpdateSessionRequest,
+): Promise<Session> {
+  const existing = repo.get(id);
+  const coordinated =
+    req.autonomy !== undefined &&
+    (req.autonomy === "unattended" || existing.autonomy === "unattended");
+  if (coordinated) {
+    try {
+      await runner.request(
+        { name: "session.configure", sessionId: id, autonomy: req.autonomy },
+        LIVE_TIMEOUT_MS,
+      );
+    } catch (error) {
+      // An absent session has no running provider: its saved setting is used when resumed.
+      if (
+        runnerErrorCode(error) !== "unknown_session" ||
+        existing.status === "running" ||
+        existing.status === "waiting"
+      ) {
+        throw new ServiceError(
+          503,
+          "permissions_not_confirmed",
+          `The runner did not confirm the permission change (${errorMessage(error)}). The change may have reached the runner; check its connection and try again.`,
+        );
+      }
+    }
+    setPending(repo, id, { autonomy: undefined });
+  }
   const change: PendingConfig = {};
   if (req.model !== undefined) change.model = req.model;
   if (req.effort !== undefined) change.effort = req.effort;
@@ -72,7 +132,7 @@ export async function updateSession(
   }));
   if (Object.keys(change).length > 0) setPending(repo, id, change);
   const live: LiveConfig = {};
-  if (req.autonomy !== undefined) live.autonomy = session.autonomy;
+  if (req.autonomy !== undefined && !coordinated) live.autonomy = session.autonomy;
   if (req.planMode !== undefined) live.planMode = session.planMode ?? false;
   if (Object.keys(live).length > 0) await applyLive(repo, runner, session.id, live);
   return session;

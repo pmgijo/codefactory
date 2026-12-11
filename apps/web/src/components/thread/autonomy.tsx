@@ -34,14 +34,28 @@ export const AUTONOMY: Record<
   full: {
     label: "Full",
     short: "Full",
-    description: "Never asks.",
+    description: "Works freely inside its worktree; some actions still ask.",
+    icon: ShieldOff,
+    tone: "text-status-waiting",
+  },
+  unattended: {
+    label: "Unattended",
+    short: "Unattended",
+    description:
+      "Acts without asking, including access to credentials and CodeFactory data. Not a security sandbox.",
     icon: ShieldOff,
     tone: "text-status-waiting",
   },
 };
 
 /** The ladder in order, least to most permissive. */
-export const AUTONOMY_LEVELS: AutonomyLevel[] = ["read_only", "supervised", "auto", "full"];
+export const AUTONOMY_LEVELS: AutonomyLevel[] = [
+  "read_only",
+  "supervised",
+  "auto",
+  "full",
+  "unattended",
+];
 
 /**
  * Whether a provider can run the `read_only` level (`capabilities.readOnly`). Unknown
