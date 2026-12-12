@@ -226,6 +226,33 @@ describe("intake from a findings tool", () => {
     expect(trustFindingsBatches(env.factory.ctx, project)).toBe(0);
   });
 
+  it("leaves out findings an automation run or a fix session holds", async () => {
+    reports.snyk = report("snyk", [
+      finding("snyk", "s1"),
+      finding("snyk", "s2"),
+      finding("snyk", "s3"),
+    ]);
+    const held = [
+      { source: "snyk", id: "s1", holder: "session" },
+      { source: "snyk", id: "s2", holder: "automation" },
+      // The factory's own claims come from its items, not from this list.
+      { source: "snyk", id: "s3", holder: "factory" },
+    ];
+    (env.factory.ctx as { security?: unknown }).security = {
+      read: async (_projectId: string, source: SecuritySource) => reports[source] ?? null,
+      claims: () => held,
+    };
+    await tick();
+    expect(items().map((i) => i.findings.map((f) => f.id))).toEqual([["s3"]]);
+    // With s3 now in that batch too, nothing is left, and the note says who holds the rest.
+    env.factory.ctx.store.updateItem(items()[0]?.id ?? "", (i) => ({ ...i, stage: "building" }));
+    await tick();
+    expect(items()).toHaveLength(1);
+    expect(env.factory.ctx.store.intakeNote(env.project.id)?.text).toBe(
+      "All 3 open Snyk findings at high or above are already taken: 1 in batches in flight, 2 being fixed by an automation or a session",
+    );
+  });
+
   it("says why no new batch came in", async () => {
     const note = () => env.factory.ctx.store.intakeNote(env.project.id);
     // Not linked, then unreadable.

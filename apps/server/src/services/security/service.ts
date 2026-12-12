@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import {
   compareSeverity,
+  findingKey,
   type Project,
   SECURITY_FINDINGS_MAX,
   SECURITY_SOURCE_NAMES,
   type SecurityConnection,
   type SecurityFinding,
+  type SecurityFindingClaim,
   type SecurityFindingRef,
   type SecurityFixRequest,
   type SecurityReport,
@@ -51,6 +53,10 @@ export interface SecurityServiceDeps {
   startSession: (req: StartSessionRequest) => Promise<StartSessionResponse>;
   fetch?: FetchLike;
   now?: () => Date;
+  /** Every finding a fix holds in a project (`FindingClaims`). Default: none. */
+  claims?: (projectId: string) => SecurityFindingClaim[];
+  /** Record the findings a "Fix with a session" session fixes, on that session. */
+  recordFixFindings?: (sessionId: string, findings: SecurityFindingRef[]) => void;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -277,9 +283,30 @@ export class SecurityService {
     return read.flatMap((s) => s.findings);
   }
 
-  /** Start a session that fixes the chosen findings; 400 when none of them is open any more. */
+  /** Every finding a fix holds in the project, newest first (`FindingClaims`). */
+  claims(projectId: string): SecurityFindingClaim[] {
+    return this.deps.claims?.(projectId) ?? [];
+  }
+
+  /**
+   * Start a session that fixes the chosen findings; 400 when none of them is open any more, 409
+   * when a fix is already working on one of them (its batch, run or session is building it or has
+   * a pull request open). A finding whose fix merged, failed or finished can be fixed again.
+   */
   async fix(projectId: string, req: SecurityFixRequest): Promise<{ sessionId: string }> {
     const project = this.deps.projects.get(projectId);
+    const busy = new Set(
+      this.claims(projectId)
+        .filter((c) => c.state === "working" || c.state === "pr_open")
+        .map((c) => findingKey(c)),
+    );
+    const taken = req.findings.filter((f) => busy.has(findingKey(f)));
+    if (taken.length > 0) {
+      throw conflict(
+        `${taken.length === 1 ? "One of these issues is" : `${taken.length} of these issues are`} already being fixed: untick ${taken.length === 1 ? "it" : "them"}, or wait for that fix`,
+        "findings_claimed",
+      );
+    }
     const findings = await this.findings(projectId, req.findings);
     if (findings.length === 0) {
       throw badRequest("Those issues aren't open any more: read the list again", "findings_gone");
@@ -303,6 +330,10 @@ export class SecurityService {
     if (res.status === "conflict" || res.status === "skipped") {
       throw conflict("A session is already fixing these issues", "security_fix_running");
     }
+    this.deps.recordFixFindings?.(
+      res.sessionId,
+      findings.map((f) => ({ source: f.source, id: f.id })),
+    );
     return { sessionId: res.sessionId };
   }
 }

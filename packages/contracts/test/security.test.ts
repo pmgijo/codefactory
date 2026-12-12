@@ -3,7 +3,9 @@ import {
   AutomationAction,
   pickFindings,
   SecretKey,
+  SecurityClaimsResponse,
   type SecurityFinding,
+  SecurityFindingClaim,
   SecurityLink,
   SecurityReport,
   Settings,
@@ -156,5 +158,24 @@ describe("security issue sources", () => {
     });
     expect(batch).toContain("Fix these 2 issues, reported by Snyk and SonarQube");
     expect(batch).toContain("This is one batch: 12 more open issues are left for later runs.");
+  });
+});
+
+describe("finding claims", () => {
+  it("round-trips a claim and rejects an unknown holder", () => {
+    const claim = {
+      source: "snyk",
+      id: "SNYK-JS-1",
+      holder: "factory",
+      state: "pr_open",
+      holderId: "item-1",
+      sessionId: "s-1",
+      title: "Snyk: Prototype pollution (and 2 more)",
+      pr: { number: 12, url: "https://github.com/o/r/pull/12", state: "open" },
+      at: "2026-12-12T10:00:00.000Z",
+    };
+    const res = SecurityClaimsResponse.parse(JSON.parse(JSON.stringify({ claims: [claim] })));
+    expect(res.claims).toEqual([claim]);
+    expect(SecurityFindingClaim.safeParse({ ...claim, holder: "pm" }).success).toBe(false);
   });
 });

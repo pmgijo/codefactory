@@ -120,6 +120,41 @@ export function mockSecurityApi(world: MockWorld): SecurityApi {
         ],
       };
     },
+    async claims() {
+      // One finding in a factory batch with its pull request open, one merged by an automation.
+      const at = new Date().toISOString();
+      const sessionId = world.snapshot.sessions[0]?.id ?? null;
+      return {
+        claims: [
+          {
+            source: "snyk" as const,
+            id: "snyk-1",
+            holder: "factory" as const,
+            state: "pr_open" as const,
+            holderId: "fi-mock-snyk",
+            sessionId,
+            title: "Snyk: upgrade the vulnerable package",
+            pr: { number: 61, url: "https://github.com/acme/app/pull/61", state: "open" as const },
+            at,
+          },
+          {
+            source: "wiz" as const,
+            id: "wiz-1",
+            holder: "automation" as const,
+            state: "merged" as const,
+            holderId: "run-mock-wiz",
+            sessionId,
+            title: "Fix 1 security issue",
+            pr: {
+              number: 58,
+              url: "https://github.com/acme/app/pull/58",
+              state: "merged" as const,
+            },
+            at,
+          },
+        ],
+      };
+    },
     async fix() {
       return { sessionId: world.snapshot.sessions[0]?.id ?? "s-mock" };
     },
