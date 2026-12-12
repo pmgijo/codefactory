@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   type FactoryDigest,
+  type FactoryIntakeNote,
   type FactoryItem,
   type FactoryItemStage,
   type FactoryLesson,
@@ -65,6 +66,8 @@ export const DONE_STAGES: FactoryItemStage[] = [
 export class FactoryStore {
   /** When each project's loop last ticked (see `saveTick`); not persisted. */
   private readonly lastTicks = new Map<string, string>();
+  /** What each project's last findings intake did (`FactoryIntakeNote`); not persisted. */
+  private readonly intakeNotes = new Map<string, FactoryIntakeNote>();
   /** Per project, the items a running tick read once (`readOnce`). */
   private readonly reads: ItemReads;
 
@@ -146,6 +149,16 @@ export class FactoryStore {
   saveTick(loop: FactoryLoop, at: string): FactoryLoop {
     this.lastTicks.set(loop.projectId, at);
     return this.saveLoop({ ...loop, lastTickAt: at });
+  }
+
+  /** Record what the project's findings intake just did. */
+  setIntakeNote(projectId: string, note: FactoryIntakeNote): void {
+    this.intakeNotes.set(projectId, note);
+  }
+
+  /** What the project's last findings intake did in this process (none yet after a restart). */
+  intakeNote(projectId: string): FactoryIntakeNote | undefined {
+    return this.intakeNotes.get(projectId);
   }
 
   /** When the project's loop last ticked in this process (none yet after a restart). */

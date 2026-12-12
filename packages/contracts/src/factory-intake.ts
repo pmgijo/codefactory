@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { SECURITY_FIX_MAX, SecuritySeverity, type SecuritySource } from "./security";
+import { Timestamp } from "./common";
+import { SECURITY_FIX_MAX, SecuritySeverity, SecuritySource } from "./security";
 
 /**
  * Where the Automated Workflow (the software factory, §10.1 Intake) takes its new work from: one
@@ -38,3 +39,18 @@ export type FactoryIntake = z.infer<typeof FactoryIntake>;
 export function findingsSourceOf(source: FactoryIntakeSource): SecuritySource | null {
   return source === "snyk" || source === "sonar" || source === "wiz" ? source : null;
 }
+
+/**
+ * What the last check's findings intake did (§10.1 Intake), so the factory says why no new batch
+ * came in. `took`: a batch was taken; otherwise `text` says why not (a batch still waits for an
+ * agent, the tool isn't set up or linked, couldn't be read, or has no open findings at the
+ * severity that aren't already in a batch). Kept in memory: none until the first check after a
+ * restart.
+ */
+export const FactoryIntakeNote = z.object({
+  source: SecuritySource,
+  took: z.boolean(),
+  text: z.string(),
+  at: Timestamp,
+});
+export type FactoryIntakeNote = z.infer<typeof FactoryIntakeNote>;

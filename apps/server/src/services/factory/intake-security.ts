@@ -12,6 +12,7 @@ import {
   SECURITY_SOURCE_NAMES,
   type SecurityFinding,
   type SecuritySource,
+  type SecuritySourceReport,
   securityFixBrief,
   type WorkTrust,
 } from "@codefactory/contracts";
@@ -112,19 +113,32 @@ export async function intakeFindings(
   trustFindingsBatches(ctx, project);
   const source = findingsSourceOf(intake.source);
   if (!source || !ctx.security) return loop;
+  const name = SECURITY_SOURCE_NAMES[source];
+  // What this check did, so the factory can say why no new batch came in (`FactoryIntakeNote`).
+  const note = (text: string, took = false) =>
+    ctx.store.setIntakeNote(project.id, { source, took, text, at: ctx.now().toISOString() });
   const items = ctx.store.items(project.id).filter((i) => i.source === source);
   // One batch waits for an agent at a time; agents already at work keep theirs.
-  if (items.some((i) => WAITING.includes(i.stage))) return loop;
+  const waiting = items.find((i) => WAITING.includes(i.stage));
+  if (waiting) {
+    note(`No new batch: "${waiting.title}" is still waiting for a free agent`);
+    return loop;
+  }
   const read = await ctx.security.read(project.id, source).catch(() => null);
-  if (read?.state !== "ok") return loop;
+  if (read?.state !== "ok") {
+    note(unreadable(name, read));
+    return loop;
+  }
   const now = ctx.now();
   const claimed = claimedFindings(items, now);
   const batch = pickFindings(read.findings, intake.minSeverity, intake.batchSize, claimed);
-  if (batch.length === 0) return loop;
+  if (batch.length === 0) {
+    note(nothingToTake(name, read, intake, items, now));
+    return loop;
+  }
   const remaining =
     pickFindings(read.findings, intake.minSeverity, Number.MAX_SAFE_INTEGER, claimed).length -
     batch.length;
-  const name = SECURITY_SOURCE_NAMES[source];
   const findings = batch.map((f) => ({ source: f.source, id: f.id }));
   ctx.store.createItem({
     projectId: project.id,
@@ -150,7 +164,63 @@ export async function intakeFindings(
     reason: null,
     note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${findingsTrust(source) === "trusted" ? "" : "; a person merges the result"}`,
   });
+  note(
+    `Took a batch of ${batch.length} ${batch.length === 1 ? "finding" : "findings"}${remaining > 0 ? `; ${remaining} more for later batches` : ""}`,
+    true,
+  );
   return loop;
+}
+
+/** Why a findings tool couldn't be read, in words for the panel. */
+function unreadable(name: string, read: SecuritySourceReport | null): string {
+  if (!read || read.state === "unconfigured") {
+    return `${name} isn't set up: add its connection in Settings`;
+  }
+  if (read.state === "unlinked") return `This project isn't linked to ${name} yet`;
+  return `Couldn't read ${name}: ${read.error ?? "no reason given"}`;
+}
+
+/**
+ * Why a tool that was read gave no new batch: nothing open at the severity, or every such finding
+ * is held by a batch, counted by why (in flight, merged or failed in the claim window).
+ */
+export function nothingToTake(
+  name: string,
+  read: Pick<SecuritySourceReport, "findings" | "total">,
+  intake: Pick<FactoryIntake, "minSeverity">,
+  items: readonly FactoryItem[],
+  now: Date,
+): string {
+  const open = pickFindings(read.findings, intake.minSeverity, Number.MAX_SAFE_INTEGER, new Set());
+  if (open.length === 0) {
+    return `No open ${name} findings at ${intake.minSeverity} or above (${read.total} open in all)`;
+  }
+  const since = now.getTime() - SECURITY_CLAIM_DAYS * 86_400_000;
+  const holder = new Map<string, "in flight" | "merged" | "failed">();
+  for (const item of items) {
+    const recent = !(Date.parse(item.finishedAt ?? item.updatedAt) < since);
+    const why = HOLDING.includes(item.stage)
+      ? "in flight"
+      : recent && (item.stage === "merged" || item.stage === "failed")
+        ? item.stage
+        : null;
+    if (why) for (const f of item.findings) holder.set(findingKey(f), why);
+  }
+  const counts = { "in flight": 0, merged: 0, failed: 0 };
+  for (const f of open) {
+    const why = holder.get(findingKey(f));
+    if (why) counts[why]++;
+  }
+  const parts = [
+    counts["in flight"] && `${counts["in flight"]} in batches in flight`,
+    counts.merged && `${counts.merged} in batches merged`,
+    counts.failed && `${counts.failed} in batches that failed`,
+  ].filter(Boolean);
+  const window =
+    counts.merged || counts.failed
+      ? ` (merged and failed batches hold theirs for ${SECURITY_CLAIM_DAYS} days)`
+      : "";
+  return `All ${open.length} open ${name} findings at ${intake.minSeverity} or above are already taken: ${parts.join(", ")}${window}`;
 }
 
 /**

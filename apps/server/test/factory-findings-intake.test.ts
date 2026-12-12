@@ -11,6 +11,7 @@ import { retry } from "../src/services/factory/decisions";
 import {
   intakeFindings,
   intakeFrom,
+  nothingToTake,
   trustFindingsBatches,
 } from "../src/services/factory/intake-security";
 import { builderPrompt } from "../src/services/factory/prompts";
@@ -223,6 +224,53 @@ describe("intake from a findings tool", () => {
     expect(items().find((i) => i.source === "wiz")?.trust).toBe("admitted");
     // Once is enough: the next tick finds nothing to change.
     expect(trustFindingsBatches(env.factory.ctx, project)).toBe(0);
+  });
+
+  it("says why no new batch came in", async () => {
+    const note = () => env.factory.ctx.store.intakeNote(env.project.id);
+    // Not linked, then unreadable.
+    reports.snyk = { ...report("snyk", []), state: "unlinked" };
+    await tick();
+    expect(note()).toMatchObject({ source: "snyk", took: false });
+    expect(note()?.text).toBe("This project isn't linked to Snyk yet");
+    reports.snyk = { ...report("snyk", []), state: "error", error: "401 Unauthorized" };
+    await tick();
+    expect(note()?.text).toBe("Couldn't read Snyk: 401 Unauthorized");
+    // Nothing at the severity.
+    reports.snyk = report("snyk", [finding("snyk", "s9", { severity: "low" })]);
+    await tick();
+    expect(note()?.text).toBe("No open Snyk findings at high or above (1 open in all)");
+    // A batch is taken, then the next check waits for it to get an agent.
+    reports.snyk = report("snyk", [finding("snyk", "s1"), finding("snyk", "s2")]);
+    await tick();
+    expect(note()).toMatchObject({ took: true, text: "Took a batch of 2 findings" });
+    await tick();
+    expect(note()?.text).toMatch(
+      /^No new batch: "Snyk: Finding s1 \(and 1 more\)" is still waiting/,
+    );
+  });
+
+  it("counts held findings by why, a failed batch included", () => {
+    const now = new Date("2026-12-12T10:00:00.000Z");
+    const held = (stage: string, ids: string[]) =>
+      ({
+        stage,
+        finishedAt: "2026-12-10T10:00:00.000Z",
+        updatedAt: "2026-12-10T10:00:00.000Z",
+        findings: ids.map((id) => ({ source: "snyk", id })),
+      }) as never;
+    const read = { findings: ["a", "b", "c"].map((id) => finding("snyk", id)), total: 3 };
+    expect(
+      nothingToTake(
+        "Snyk",
+        read,
+        { minSeverity: "high" },
+        [held("building", ["a"]), held("failed", ["b", "c"])],
+        now,
+      ),
+    ).toBe(
+      "All 3 open Snyk findings at high or above are already taken: 1 in batches in flight, 2 in batches that failed (merged and failed batches hold theirs for 14 days)",
+    );
   });
 
   it("takes nothing from a tool that isn't set up or can't be read", async () => {
