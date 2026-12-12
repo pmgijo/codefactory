@@ -17,9 +17,20 @@ import { cn } from "@/lib/utils";
 import { CHECK_HELP, CHECK_LABEL, STAGE_LABEL } from "./meta";
 import { RetryButton } from "./retry-button";
 
-function Column({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function Column({
+  title,
+  count,
+  children,
+  id,
+}: {
+  title: string;
+  count: number;
+  children: ReactNode;
+  /** An anchor to scroll to (the pipeline's "N ignored" goes to `IGNORED_ANCHOR`). */
+  id?: string;
+}) {
   return (
-    <div className="min-w-0 rounded-lg border border-border bg-surface">
+    <div id={id} className="min-w-0 scroll-mt-4 rounded-lg border border-border bg-surface">
       <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-2xs font-medium text-muted-foreground">
         {title} <span className="ml-auto tabular-nums">{count}</span>
       </div>
@@ -58,6 +69,9 @@ function ItemLink({
   );
 }
 
+/** The Ignored column's anchor, which the pipeline's "N ignored" scrolls to. */
+export const IGNORED_ANCHOR = "factory-ignored";
+
 /**
  * Issues the factory ignored because their author isn't trusted (§10.1). Nothing runs on them
  * until you let one in; what you let in is never merged automatically.
@@ -82,7 +96,7 @@ export function IgnoredColumn({
     onError: (e: Error) => toast.error("Couldn't let it in", { description: e.message }),
   });
   return (
-    <Column title="Ignored · untrusted authors" count={ignored.length}>
+    <Column title="Ignored · untrusted authors" count={ignored.length} id={IGNORED_ANCHOR}>
       {ignored.map((w) => (
         <div key={w.id} className={cn(rowCls, "pr-1")} data-testid="ignored-issue">
           <Link

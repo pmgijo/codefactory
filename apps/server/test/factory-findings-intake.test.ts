@@ -8,7 +8,12 @@ import type {
 } from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { retry } from "../src/services/factory/decisions";
-import { intakeFindings, intakeFrom } from "../src/services/factory/intake-security";
+import {
+  intakeFindings,
+  intakeFrom,
+  nothingToTake,
+  trustFindingsBatches,
+} from "../src/services/factory/intake-security";
 import { builderPrompt } from "../src/services/factory/prompts";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 
@@ -97,7 +102,7 @@ describe("which intake a tick runs", () => {
 });
 
 describe("intake from a findings tool", () => {
-  it("takes one batch from the picked tool only, typed and admitted, with no issue", async () => {
+  it("takes one batch from the picked tool only, typed and trusted, with no issue", async () => {
     reports.snyk = report("snyk", [
       finding("snyk", "s1", { severity: "critical" }),
       finding("snyk", "s2"),
@@ -114,7 +119,9 @@ describe("intake from a findings tool", () => {
     expect(item?.stage).toBe("backlog");
     expect(item?.type).toBe("bug");
     expect(item?.classification?.by).toBe("system");
-    expect(item?.trust).toBe("admitted");
+    // Snyk and SonarQube batches are trusted: auto-merge decides whether they merge by themselves.
+    expect(item?.trust).toBe("trusted");
+    expect(item?.note).not.toContain("a person merges");
     expect(item?.issue).toBeNull();
     expect(item?.findings).toEqual([
       { source: "snyk", id: "s1" },
@@ -186,6 +193,84 @@ describe("intake from a findings tool", () => {
     }));
     await tick(wiz);
     expect(items().at(-1)?.findings).toEqual([{ source: "wiz", id: "w2" }]);
+  });
+
+  it("trusts SonarQube batches too, and leaves Wiz batches to a person", async () => {
+    reports.sonar = report("sonar", [finding("sonar", "q1")]);
+    reports.wiz = report("wiz", [finding("wiz", "w1")]);
+    await tick(intake({ source: "sonar" }));
+    await tick(intake({ source: "wiz" }));
+    const trust = Object.fromEntries(items().map((i) => [i.source, i.trust]));
+    expect(trust).toEqual({ sonar: "trusted", wiz: "admitted" });
+    expect(items().find((i) => i.source === "wiz")?.note).toContain("a person merges");
+  });
+
+  it("trusts Snyk and SonarQube batches taken in before, while they are in flight", async () => {
+    reports.snyk = report("snyk", [finding("snyk", "s1")]);
+    reports.wiz = report("wiz", [finding("wiz", "w1")]);
+    await tick();
+    await tick(intake({ source: "wiz" }));
+    const store = env.factory.ctx.store;
+    // As older versions took them in.
+    for (const item of items()) store.updateItem(item.id, (i) => ({ ...i, trust: "admitted" }));
+    const snyk = items().find((i) => i.source === "snyk");
+    const done = store.createItem({ ...(snyk as NonNullable<typeof snyk>), workKey: "snyk:done" });
+    store.updateItem(done.id, (i) => ({ ...i, stage: "merged", trust: "admitted" }));
+
+    expect(trustFindingsBatches(env.factory.ctx, project)).toBe(1);
+    const trust = (key: string) => items().find((i) => i.workKey === key)?.trust;
+    expect(trust(snyk?.workKey ?? "")).toBe("trusted");
+    expect(trust("snyk:done")).toBe("admitted");
+    expect(items().find((i) => i.source === "wiz")?.trust).toBe("admitted");
+    // Once is enough: the next tick finds nothing to change.
+    expect(trustFindingsBatches(env.factory.ctx, project)).toBe(0);
+  });
+
+  it("says why no new batch came in", async () => {
+    const note = () => env.factory.ctx.store.intakeNote(env.project.id);
+    // Not linked, then unreadable.
+    reports.snyk = { ...report("snyk", []), state: "unlinked" };
+    await tick();
+    expect(note()).toMatchObject({ source: "snyk", took: false });
+    expect(note()?.text).toBe("This project isn't linked to Snyk yet");
+    reports.snyk = { ...report("snyk", []), state: "error", error: "401 Unauthorized" };
+    await tick();
+    expect(note()?.text).toBe("Couldn't read Snyk: 401 Unauthorized");
+    // Nothing at the severity.
+    reports.snyk = report("snyk", [finding("snyk", "s9", { severity: "low" })]);
+    await tick();
+    expect(note()?.text).toBe("No open Snyk findings at high or above (1 open in all)");
+    // A batch is taken, then the next check waits for it to get an agent.
+    reports.snyk = report("snyk", [finding("snyk", "s1"), finding("snyk", "s2")]);
+    await tick();
+    expect(note()).toMatchObject({ took: true, text: "Took a batch of 2 findings" });
+    await tick();
+    expect(note()?.text).toMatch(
+      /^No new batch: "Snyk: Finding s1 \(and 1 more\)" is still waiting/,
+    );
+  });
+
+  it("counts held findings by why, a failed batch included", () => {
+    const now = new Date("2026-12-12T10:00:00.000Z");
+    const held = (stage: string, ids: string[]) =>
+      ({
+        stage,
+        finishedAt: "2026-12-10T10:00:00.000Z",
+        updatedAt: "2026-12-10T10:00:00.000Z",
+        findings: ids.map((id) => ({ source: "snyk", id })),
+      }) as never;
+    const read = { findings: ["a", "b", "c"].map((id) => finding("snyk", id)), total: 3 };
+    expect(
+      nothingToTake(
+        "Snyk",
+        read,
+        { minSeverity: "high" },
+        [held("building", ["a"]), held("failed", ["b", "c"])],
+        now,
+      ),
+    ).toBe(
+      "All 3 open Snyk findings at high or above are already taken: 1 in batches in flight, 2 in batches that failed (merged and failed batches hold theirs for 14 days)",
+    );
   });
 
   it("takes nothing from a tool that isn't set up or can't be read", async () => {

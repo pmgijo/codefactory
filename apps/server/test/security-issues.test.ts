@@ -349,6 +349,21 @@ describe("the security service", () => {
     expect(report.sources[2]?.findings[0]).toMatchObject({ severity: "high", file: "src/db.ts" });
   });
 
+  it("reads only the asked source for the factory, cached until read fresh", async () => {
+    const { svc, apis } = await service();
+    const snyk = await svc.source("p1", "snyk");
+    expect(snyk).toMatchObject({ source: "snyk", state: "ok", total: 2 });
+    const hosts = () => new Set(apis.calls.map((c) => new URL(c.url).host));
+    // Neither Wiz nor SonarQube was asked.
+    expect([...hosts()]).toEqual(["api.snyk.io"]);
+    const asked = apis.calls.length;
+    await svc.source("p1", "snyk");
+    expect(apis.calls.length).toBe(asked);
+    await svc.source("p1", "snyk", { fresh: true });
+    expect(apis.calls.length).toBeGreaterThan(asked);
+    expect([...hosts()]).toEqual(["api.snyk.io"]);
+  });
+
   it("says which source isn't set up or linked", async () => {
     const { svc } = await service({ snyk: { targets: [{ id: TARGET, name: "acme/api" }] } });
     expect((await svc.report("p1")).sources.map((s) => s.state)).toEqual(["ok", "unlinked", "ok"]);

@@ -3,6 +3,7 @@ import {
   type FactoryWorkItem,
   firstWorkStep,
   type PipelineStep,
+  SECURITY_SOURCE_NAMES,
   type WorkType,
 } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -14,6 +15,7 @@ import { heldReason } from "@/components/factory-view/held-issues";
 import { statusTone, type Tone } from "@/lib/format";
 import { useSnapshot } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+import { IGNORED_ANCHOR } from "./factory-columns";
 import {
   gatesAndReviewHelp,
   issueHelp,
@@ -279,6 +281,8 @@ export function PipelineDiagram({ f }: { f: FactoryStatus }) {
   const dark = f.mode === "dark_factory" && f.scout;
   const ignored = f.ignored.length;
   const held = f.held.length;
+  // With a findings tool picked, work starts there rather than at an issue.
+  const tool = f.intakeNote ? SECURITY_SOURCE_NAMES[f.intakeNote.source] : null;
 
   return (
     <div className="overflow-x-auto scroll-thin" data-testid="pipeline-diagram">
@@ -292,23 +296,48 @@ export function PipelineDiagram({ f }: { f: FactoryStatus }) {
         <div className="flex items-center gap-1">
           <Node
             kind={dark ? "humanOrScout" : "human"}
-            title="Issue"
-            hint={issueHelp(Boolean(dark))}
+            title={tool ?? "Issue"}
+            hint={
+              tool
+                ? `Work comes from ${tool}: each item is one batch of its open findings, taken one batch at a time.`
+                : issueHelp(Boolean(dark))
+            }
             items={[]}
             projectId={projectId}
             toneOf={toneOf}
             className="w-[96px] shrink-0"
             footer={
               <span className="flex flex-col items-center">
-                <span
-                  className={cn(
-                    "text-[10px]",
-                    ignored > 0 ? "text-status-waiting" : "text-muted-foreground",
-                  )}
-                  title="Issues from authors who aren't trusted are ignored until you let them in"
-                >
-                  {ignored > 0 ? `${ignored} ignored` : "trusted authors"}
-                </span>
+                {f.intakeNote && (
+                  <span
+                    className={cn(
+                      "line-clamp-3 text-center text-[10px]",
+                      f.intakeNote.took ? "text-muted-foreground" : "text-status-waiting",
+                    )}
+                    title={`Last check, ${new Date(f.intakeNote.at).toLocaleTimeString()}: ${f.intakeNote.text}`}
+                    data-testid="intake-note"
+                  >
+                    {f.intakeNote.text}
+                  </span>
+                )}
+                {ignored > 0 ? (
+                  <button
+                    type="button"
+                    className="text-[10px] text-status-waiting underline-offset-2 hover:underline"
+                    title="Issues from authors who aren't trusted, ignored until you let them in. Show the list."
+                    onClick={() =>
+                      document
+                        .getElementById(IGNORED_ANCHOR)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                    }
+                  >
+                    {ignored} ignored
+                  </button>
+                ) : (
+                  !tool && (
+                    <span className="text-[10px] text-muted-foreground">trusted authors</span>
+                  )
+                )}
                 {held > 0 && (
                   <span
                     className="text-[10px] text-muted-foreground"

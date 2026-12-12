@@ -306,6 +306,17 @@ export function PipelineBoard({
                   }
                 />
                 {stage.id === "intake" && <HeldIssues held={f.held} projectId={f.projectId} />}
+                {stage.id === "intake" && f.intakeNote && (
+                  <p
+                    className={cn(
+                      "px-1 text-[10px]",
+                      f.intakeNote.took ? "text-muted-foreground" : "text-status-waiting",
+                    )}
+                    title={`Last check, ${new Date(f.intakeNote.at).toLocaleTimeString()}`}
+                  >
+                    {f.intakeNote.text}
+                  </p>
+                )}
                 {stage.id === "intake" && ignored > 0 && (
                   <p
                     className="px-1 text-[10px] text-status-waiting"

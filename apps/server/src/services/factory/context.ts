@@ -90,7 +90,12 @@ export interface FactoryContext {
    * Workflow's intake from it (`intake-security.ts`); null when it isn't set up. Absent: none.
    */
   security?: {
-    read(projectId: string, source: SecuritySource): Promise<SecuritySourceReport | null>;
+    /** One tool's open findings, cached a few minutes; `fresh` reads it again (Check now). */
+    read(
+      projectId: string,
+      source: SecuritySource,
+      opts?: { fresh?: boolean },
+    ): Promise<SecuritySourceReport | null>;
   };
   /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
   gateRuns: PrGateRuns;
