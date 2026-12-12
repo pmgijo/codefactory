@@ -62,7 +62,7 @@ export function findingsTrust(source: SecuritySource): WorkTrust {
 /** Stages of an item waiting for an agent: while one is there, no new batch is taken. */
 const WAITING: FactoryItemStage[] = ["candidate", "backlog"];
 /** Stages of work in flight, or with an open pull request: their findings stay taken. */
-const HOLDING: FactoryItemStage[] = [
+export const HOLDING: FactoryItemStage[] = [
   "candidate",
   "backlog",
   "building",
@@ -71,7 +71,7 @@ const HOLDING: FactoryItemStage[] = [
   "escalated",
 ];
 /** Stages whose findings stay taken for the claim window: the tool resolves them after a scan. */
-const RECENT: FactoryItemStage[] = ["merged", "failed"];
+export const RECENT: FactoryItemStage[] = ["merged", "failed"];
 
 /** Findings that items from `source` hold: in flight, or merged or failed in the claim window. */
 export function claimedFindings(items: readonly FactoryItem[], now: Date): Set<string> {
@@ -130,10 +130,16 @@ export async function intakeFindings(
     return loop;
   }
   const now = ctx.now();
-  const claimed = claimedFindings(items, now);
+  // Findings an automation run or a "Fix with a session" session holds are taken too.
+  const elsewhere = new Set(
+    (ctx.security.claims?.(project.id) ?? [])
+      .filter((c) => c.holder !== "factory")
+      .map((c) => findingKey(c)),
+  );
+  const claimed = new Set([...claimedFindings(items, now), ...elsewhere]);
   const batch = pickFindings(read.findings, intake.minSeverity, intake.batchSize, claimed);
   if (batch.length === 0) {
-    note(nothingToTake(name, read, intake, items, now));
+    note(nothingToTake(name, read, intake, items, now, elsewhere));
     return loop;
   }
   const remaining =
@@ -190,6 +196,8 @@ export function nothingToTake(
   intake: Pick<FactoryIntake, "minSeverity">,
   items: readonly FactoryItem[],
   now: Date,
+  /** Findings held by automation runs or fix sessions (`FindingClaims`). */
+  elsewhere: ReadonlySet<string> = new Set(),
 ): string {
   const open = pickFindings(read.findings, intake.minSeverity, Number.MAX_SAFE_INTEGER, new Set());
   if (open.length === 0) {
@@ -206,15 +214,17 @@ export function nothingToTake(
         : null;
     if (why) for (const f of item.findings) holder.set(findingKey(f), why);
   }
-  const counts = { "in flight": 0, merged: 0, failed: 0 };
+  const counts = { "in flight": 0, merged: 0, failed: 0, elsewhere: 0 };
   for (const f of open) {
     const why = holder.get(findingKey(f));
     if (why) counts[why]++;
+    else if (elsewhere.has(findingKey(f))) counts.elsewhere++;
   }
   const parts = [
     counts["in flight"] && `${counts["in flight"]} in batches in flight`,
     counts.merged && `${counts.merged} in batches merged`,
     counts.failed && `${counts.failed} in batches that failed`,
+    counts.elsewhere && `${counts.elsewhere} being fixed by an automation or a session`,
   ].filter(Boolean);
   const window =
     counts.merged || counts.failed
