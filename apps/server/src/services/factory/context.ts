@@ -10,6 +10,7 @@ import type {
   ModelPrice,
   ParsedVision,
   Project,
+  SecurityFindingClaim,
   SecuritySource,
   SecuritySourceReport,
 } from "@codefactory/contracts";
@@ -96,6 +97,8 @@ export interface FactoryContext {
       source: SecuritySource,
       opts?: { fresh?: boolean },
     ): Promise<SecuritySourceReport | null>;
+    /** Every finding a fix holds in the project (`FindingClaims`), the factory's own included. */
+    claims?(projectId: string): SecurityFindingClaim[];
   };
   /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
   gateRuns: PrGateRuns;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AutonomyLevel, Id, ProviderId, ReasoningEffort } from "./common";
+import { AutonomyLevel, GitHubPrRef, Id, ProviderId, ReasoningEffort, Timestamp } from "./common";
 
 /**
  * Snyk, Wiz and SonarQube as sources of issues to fix (`docs/security-issues.md`). A company runs
@@ -255,6 +255,43 @@ export type SecurityReport = z.infer<typeof SecurityReport>;
 /** A finding, by source and ID. */
 export const SecurityFindingRef = z.object({ source: SecuritySource, id: z.string().min(1) });
 export type SecurityFindingRef = z.infer<typeof SecurityFindingRef>;
+
+/**
+ * What holds a finding so nothing else takes it (`docs/security-issues.md`): a factory batch, a
+ * "Fix security issues" automation run, or a session started with "Fix with a session".
+ */
+export const SecurityClaimHolder = z.enum(["factory", "automation", "session"]);
+export type SecurityClaimHolder = z.infer<typeof SecurityClaimHolder>;
+
+/**
+ * Where the fix stands: `working` (being built), `pr_open`, `merged` (waiting for the tool's next
+ * scan to resolve it), `failed`, or `finished` (an automation's session ended with no pull
+ * request seen). Merged, failed and finished claims hold for `SECURITY_CLAIM_DAYS`.
+ */
+export const SecurityClaimState = z.enum(["working", "pr_open", "merged", "failed", "finished"]);
+export type SecurityClaimState = z.infer<typeof SecurityClaimState>;
+
+/** One finding held by one fix; a finding can't be taken again while any claim holds it. */
+export const SecurityFindingClaim = z.object({
+  source: SecuritySource,
+  id: z.string().min(1),
+  holder: SecurityClaimHolder,
+  state: SecurityClaimState,
+  /** The factory item, automation run or session that holds it. */
+  holderId: z.string().min(1),
+  /** The session fixing it, when one is known. */
+  sessionId: z.string().nullable(),
+  /** What the fix is called: the batch's, run's or session's title. */
+  title: z.string(),
+  pr: GitHubPrRef.nullable(),
+  /** When the claim last changed. */
+  at: Timestamp,
+});
+export type SecurityFindingClaim = z.infer<typeof SecurityFindingClaim>;
+
+/** `GET /api/projects/:id/security/claims`: every finding a fix holds, newest first. */
+export const SecurityClaimsResponse = z.object({ claims: z.array(SecurityFindingClaim) });
+export type SecurityClaimsResponse = z.infer<typeof SecurityClaimsResponse>;
 
 /** `POST /api/projects/:id/security/fix`: start a session that fixes the chosen findings. */
 export const SecurityFixRequest = z.object({

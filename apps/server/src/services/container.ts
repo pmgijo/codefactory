@@ -70,6 +70,7 @@ import {
   singleRunner,
 } from "./runner-port";
 import type { SecretStore } from "./secrets";
+import { FindingClaims } from "./security/claims";
 import { SecurityService, type SecurityServiceDeps } from "./security/service";
 import { ArchiveOnMerge } from "./sessions/archive-on-merge";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
@@ -554,12 +555,25 @@ export function createServices(opts: ServicesOptions): AppServices {
     },
     ...opts.sonar,
   });
+  // Which findings a fix holds, for the factory, automations and the Security tab, from one list.
+  const findingClaims = new FindingClaims({ db: opts.db, store: opts.store, repo: sessionRepo });
   // Snyk and Wiz (`docs/security-issues.md`): a project's open security issues, and fixing them.
   const security = new SecurityService({
     settings: () => opts.settings.get(),
     secrets: opts.secrets,
     projects,
     startSession: (req) => sessions.start(req),
+    claims: (projectId) => findingClaims.list(projectId),
+    recordFixFindings: (sessionId, findings) =>
+      sessionRepo.setStartMeta(sessionId, (meta) => ({
+        ...(meta ?? {
+          workspaceMode: "worktree",
+          workspaceFallback: null,
+          forced: null,
+          queuedBehind: [],
+        }),
+        securityFindings: findings,
+      })),
     ...opts.security,
   });
   // Jira (`docs/jira-issue-source.md`): before the factory, which takes in the person's tasks.
@@ -593,6 +607,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     // doesn't call it each time; Check now reads it fresh.
     security: {
       read: (projectId, source, opts) => security.source(projectId, source, opts),
+      claims: (projectId) => security.claims(projectId),
     },
     store: opts.store,
     projects,

@@ -5,6 +5,7 @@ import {
   type ItemRecord,
   type ListSessionsQuery,
   type NewEvent,
+  type SecurityFindingRef,
   type Session,
   SessionStartMeta,
   type ThreadItemsPage,
@@ -26,6 +27,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  like,
   lt,
   or,
   type SQL,
@@ -69,6 +71,11 @@ export type StoredStartMeta = SessionStartMeta & {
    * session the user unarchives isn't archived again for the same pull request.
    */
   archivedOnMerge?: number[];
+  /**
+   * On a session started with the Security tab's "Fix with a session": the findings it fixes, so
+   * the factory and automations leave them alone (`FindingClaims`).
+   */
+  securityFindings?: SecurityFindingRef[];
   /**
    * Whether the turn this role session's last accepted delivery started carries the user's
    * request (false while a delivery is in flight), so a turn that outlives a server restart
@@ -278,6 +285,31 @@ export class SessionRepo {
       .all()
       .map(rowToSession)
       .filter((s) => s.pr?.state === "merged");
+  }
+
+  /**
+   * A project's "Fix with a session" sessions (work key `security:`) with the findings they
+   * recorded, newest first. Not capped like `list`.
+   */
+  securityFixSessions(
+    projectId: string,
+  ): Array<{ session: Session; findings: SecurityFindingRef[] }> {
+    return this.db
+      .select()
+      .from(sessions)
+      .where(
+        and(
+          eq(sessions.projectId, projectId),
+          eq(sessions.role, "agent"),
+          like(sessions.workKey, "security:%"),
+        ),
+      )
+      .orderBy(desc(sessions.createdAt))
+      .all()
+      .flatMap((row) => {
+        const findings = row.startMeta?.securityFindings ?? [];
+        return findings.length ? [{ session: rowToSession(row), findings }] : [];
+      });
   }
 
   /**

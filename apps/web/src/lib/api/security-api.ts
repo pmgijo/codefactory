@@ -1,4 +1,5 @@
 import {
+  SecurityClaimsResponse,
   type SecurityFixRequest,
   SecurityFixResponse,
   SecurityReport,
@@ -20,6 +21,8 @@ export interface SecurityApi {
   report(projectId: string, fresh?: boolean): Promise<SecurityReport>;
   /** The Snyk targets whose name starts with the project's repository. */
   snykTargets(projectId: string): Promise<SnykTargetsResponse>;
+  /** Every finding a fix holds: a factory batch, an automation run or a fix session. */
+  claims(projectId: string): Promise<SecurityClaimsResponse>;
   /** Start a session that fixes the chosen issues. */
   fix(projectId: string, req: SecurityFixRequest): Promise<SecurityFixResponse>;
 }
@@ -36,6 +39,8 @@ export function httpSecurityApi(http: Fetcher): SecurityApi {
       ),
     snykTargets: (id) =>
       get(`/projects/${enc(id)}/security/snyk-targets`, (v) => SnykTargetsResponse.parse(v)),
+    claims: (id) =>
+      get(`/projects/${enc(id)}/security/claims`, (v) => SecurityClaimsResponse.parse(v)),
     fix: (id, req) =>
       post(`/projects/${enc(id)}/security/fix`, req, (v) => SecurityFixResponse.parse(v)),
   };

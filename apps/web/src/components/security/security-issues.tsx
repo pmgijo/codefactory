@@ -11,22 +11,21 @@ import {
   severityAtLeast,
 } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ExternalLink, RefreshCw, ShieldAlert, Wrench } from "lucide-react";
+import { RefreshCw, ShieldAlert, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Segmented } from "@/components/settings/settings-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useSecurityFix, useSecurityRefresh, useSecurityReport } from "@/lib/security";
+import {
+  useSecurityClaims,
+  useSecurityFix,
+  useSecurityRefresh,
+  useSecurityReport,
+} from "@/lib/security";
 import { cn } from "@/lib/utils";
-
-const SEVERITY_CLASS: Record<SecuritySeverity, string> = {
-  critical: "bg-status-failed/15 text-status-failed",
-  high: "bg-status-failed/10 text-status-failed",
-  medium: "bg-status-waiting/15 text-status-waiting",
-  low: "bg-muted text-muted-foreground",
-  info: "bg-muted text-muted-foreground",
-};
+import { blocksFix, claimsByKey } from "./claim-tag";
+import { FindingRow } from "./finding-row";
 
 const keyOf = (f: SecurityFinding) => `${f.source}:${f.id}`;
 
@@ -78,67 +77,6 @@ function SourceState({ part }: { part: SecuritySourceReport }) {
   );
 }
 
-function FindingRow({
-  f,
-  checked,
-  onCheck,
-}: {
-  f: SecurityFinding;
-  checked: boolean;
-  onCheck: (on: boolean) => void;
-}) {
-  const at = f.file ? `${f.file}${f.line ? `:${f.line}` : ""}` : f.where;
-  return (
-    <li className="border-b border-border last:border-b-0">
-      <label className="flex cursor-pointer items-start gap-3 px-3 py-2 text-xs hover:bg-accent/40">
-        <input
-          type="checkbox"
-          className="mt-0.5 size-4 shrink-0 accent-primary"
-          checked={checked}
-          onChange={(e) => onCheck(e.target.checked)}
-        />
-        <span
-          className={cn(
-            "w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-3xs font-medium uppercase",
-            SEVERITY_CLASS[f.severity],
-          )}
-        >
-          {f.severity}
-        </span>
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block font-medium">
-            {f.title}
-            {f.package && (
-              <span className="ml-1.5 font-mono font-normal text-muted-foreground">
-                {f.package.name}
-                {f.package.version ? `@${f.package.version}` : ""}
-              </span>
-            )}
-          </span>
-          <span className="block truncate text-3xs text-muted-foreground">
-            {[SECURITY_SOURCE_NAMES[f.source], f.kind, at, f.refs.slice(0, 3).join(", ")]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          {f.fix && <span className="block text-3xs text-status-done">{f.fix}</span>}
-        </span>
-        {f.url && (
-          <a
-            href={f.url}
-            target="_blank"
-            rel="noreferrer"
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-            aria-label={`Open ${f.title}`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ExternalLink className="size-3.5" />
-          </a>
-        )}
-      </label>
-    </li>
-  );
-}
-
 /**
  * Project page › Security (`docs/security-issues.md`): the open issues Snyk, Wiz and SonarQube
  * report for the repository, most severe first. Tick some and an agent session fixes them in one
@@ -150,6 +88,10 @@ export function ProjectSecurity({ project }: { project: Project }) {
   const report = useSecurityReport(project.id, linked);
   const refresh = useSecurityRefresh(project.id);
   const fix = useSecurityFix(project.id);
+  const claimsQuery = useSecurityClaims(project.id, linked);
+  const claims = useMemo(() => claimsByKey(claimsQuery.data?.claims ?? []), [claimsQuery.data]);
+  const claimsOf = (f: SecurityFinding) => claims.get(keyOf(f)) ?? [];
+  const [hideClaimed, setHideClaimed] = useState(false);
   const navigate = useNavigate();
   const [min, setMin] = useState<SecuritySeverity>("medium");
   const [source, setSource] = useState<SecuritySource | "all">("all");
@@ -169,12 +111,14 @@ export function ProjectSecurity({ project }: { project: Project }) {
             (source === "all" || f.source === source) &&
             (kind === "all" || f.kind === kind) &&
             severityAtLeast(f.severity, min) &&
-            matchesText(f, search.trim().toLowerCase()),
+            matchesText(f, search.trim().toLowerCase()) &&
+            !(hideClaimed && claims.has(keyOf(f))),
         )
         .sort((a, b) => compareSeverity(a.severity, b.severity)),
-    [allFindings, min, source, kind, search],
+    [allFindings, min, source, kind, search, hideClaimed, claims],
   );
-  const chosen = findings.filter((f) => picked.has(keyOf(f)));
+  const chosen = findings.filter((f) => picked.has(keyOf(f)) && !claimsOf(f).some(blocksFix));
+  const claimedCount = allFindings.filter((f) => claims.has(keyOf(f))).length;
   const hiddenCount = allFindings.filter((f) => picked.has(keyOf(f))).length - chosen.length;
   const toggle = (f: SecurityFinding, on: boolean) =>
     setPicked((all) => {
@@ -187,7 +131,8 @@ export function ProjectSecurity({ project }: { project: Project }) {
     setPicked((all) => {
       const next = new Set(all);
       for (const f of findings) next.delete(keyOf(f));
-      for (const f of findings.slice(0, count)) next.add(keyOf(f));
+      const free = findings.filter((f) => !claimsOf(f).some(blocksFix));
+      for (const f of free.slice(0, count)) next.add(keyOf(f));
       return next;
     });
   const start = () =>
@@ -231,6 +176,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
           {report.data?.sources.map((part) => (
             <SourceState key={part.source} part={part} />
           ))}
+          {claimedCount > 0 && <span>{claimedCount} being fixed or recently fixed</span>}
         </div>
       </div>
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scroll-thin">
@@ -304,6 +250,15 @@ export function ProjectSecurity({ project }: { project: Project }) {
         <span id="security-selection-help" className="sr-only">
           Replaces visible selections, most severe first. Hidden selections are kept.
         </span>
+        <label className="flex shrink-0 items-center gap-1.5 text-xs">
+          <input
+            type="checkbox"
+            className="size-3.5 accent-primary"
+            checked={hideClaimed}
+            onChange={(e) => setHideClaimed(e.target.checked)}
+          />
+          Hide being fixed
+        </label>
         <Button
           size="sm"
           variant="ghost"
@@ -330,6 +285,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
               f={f}
               checked={picked.has(keyOf(f))}
               onCheck={(on) => toggle(f, on)}
+              claims={claimsOf(f)}
             />
           ))}
         </ul>

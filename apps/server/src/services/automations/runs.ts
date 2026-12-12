@@ -170,6 +170,28 @@ export class RunStore {
     return new Set(rows.flatMap((r) => (r.findings ?? []).map((f) => `${f.source}:${f.id}`)));
   }
 
+  /**
+   * The runs of a project that hold findings since `since` (ISO), as `claimedFindings` counts
+   * them, newest first: what `FindingClaims` lists.
+   */
+  findingRuns(projectId: string, since: string): AutomationRun[] {
+    return this.db
+      .select()
+      .from(automationRuns)
+      .where(
+        and(
+          eq(automationRuns.projectId, projectId),
+          isNotNull(automationRuns.findings),
+          inArray(automationRuns.status, ["queued", "running", "completed"]),
+          gte(automationRuns.startedAt, since),
+        ),
+      )
+      .orderBy(desc(automationRuns.startedAt))
+      .all()
+      .map(toRun)
+      .filter((r) => (r.findings ?? []).length > 0);
+  }
+
   /** Active runs that track a session (rebuilds the session -> run map after a restart). */
   activeWithSession(): AutomationRun[] {
     return this.db
