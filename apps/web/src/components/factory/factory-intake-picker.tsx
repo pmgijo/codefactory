@@ -87,7 +87,7 @@ export function FactoryIntakePicker({
         <p className="text-3xs leading-relaxed text-muted-foreground">
           {value
             ? findings
-              ? `Each work item is one batch of open ${FACTORY_INTAKE_SOURCE_NAMES[value.source]} findings, sized for one pull request, from ${FACTORY_INTAKE_SOURCE_NAMES[value.source]} only. A person merges the result.`
+              ? `Each work item is one batch of open ${FACTORY_INTAKE_SOURCE_NAMES[value.source]} findings, sized for one pull request, from ${FACTORY_INTAKE_SOURCE_NAMES[value.source]} only. ${value.source === "wiz" ? "A person merges the result." : "With auto-merge on, the fix merges once every check passes."}`
               : value.source === "jira"
                 ? "Tasks assigned to you in Jira and labelled codefactory. A person merges the result."
                 : "Issues opened after the workflow is switched on, or labelled codefactory-factory."

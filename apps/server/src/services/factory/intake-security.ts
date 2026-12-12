@@ -13,6 +13,7 @@ import {
   type SecurityFinding,
   type SecuritySource,
   securityFixBrief,
+  type WorkTrust,
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { findingsInvestigation } from "./findings-batch";
@@ -21,8 +22,9 @@ import { findingsInvestigation } from "./findings-batch";
  * The Automated Workflow's intake from one findings tool (§10.1 Intake, `Project.factoryIntake`):
  * Snyk, SonarQube or Wiz, never mixed. Each work item is one batch of that tool's open findings at
  * the chosen severity or above, sized for one pull request (`pickFindings`), typed as a bug without
- * a model call, with no GitHub issue (the finding lives in its tool), and admitted: a person
- * merges it. It starts at the fix: the scan is its evidence, so there is no Reproduce step
+ * a model call, with no GitHub issue (the finding lives in its tool). Snyk and SonarQube batches are
+ * trusted, so they merge by themselves when auto-merge is on; Wiz batches are admitted: a person
+ * merges them (`findingsTrust`). It starts at the fix: the scan is its evidence, so there is no Reproduce step
  * (`findings-batch.ts`). Nothing is written to the tool, and a source that can't be read takes nothing in.
  */
 
@@ -42,6 +44,18 @@ export function intakeFrom(project: Project): {
     jira: picked.source === "jira",
     findings: findingsSourceOf(picked.source) ? picked : null,
   };
+}
+
+/**
+ * Findings tools whose batches the factory trusts (decided 2026-12-12): with auto-merge on, their
+ * fixes merge by themselves once every merge check passes, as trusted issues do. A Wiz batch is
+ * admitted: a person merges it.
+ */
+export const TRUSTED_FINDINGS: ReadonlySet<SecuritySource> = new Set(["snyk", "sonar"]);
+
+/** How far the factory trusts a batch from `source` (`TRUSTED_FINDINGS`). */
+export function findingsTrust(source: SecuritySource): WorkTrust {
+  return TRUSTED_FINDINGS.has(source) ? "trusted" : "admitted";
 }
 
 /** Stages of an item waiting for an agent: while one is there, no new batch is taken. */
@@ -95,6 +109,7 @@ export async function intakeFindings(
   loop: FactoryLoop,
   intake: FactoryIntake,
 ): Promise<FactoryLoop> {
+  trustFindingsBatches(ctx, project);
   const source = findingsSourceOf(intake.source);
   if (!source || !ctx.security) return loop;
   const items = ctx.store.items(project.id).filter((i) => i.source === source);
@@ -127,13 +142,26 @@ export async function intakeFindings(
       by: "system",
       at: now.toISOString(),
     },
-    trust: "admitted",
+    trust: findingsTrust(source),
     author: null,
     issue: null,
     findings,
     investigation: findingsInvestigation({ source, findings }, now),
     reason: null,
-    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}; a person merges the result`,
+    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${findingsTrust(source) === "trusted" ? "" : "; a person merges the result"}`,
   });
   return loop;
+}
+
+/**
+ * Batches from a trusted findings tool taken in while it wasn't trusted yet (before 2026-12-12)
+ * and still in flight become trusted, so the merge queue takes them once every check passes.
+ * Finished batches stay as they were. Returns how many changed.
+ */
+export function trustFindingsBatches(ctx: FactoryContext, project: Project): number {
+  const stale = ctx.store
+    .items(project.id, HOLDING)
+    .filter((i) => i.trust === "admitted" && TRUSTED_FINDINGS.has(i.source as SecuritySource));
+  for (const item of stale) ctx.store.updateItem(item.id, (i) => ({ ...i, trust: "trusted" }));
+  return stale.length;
 }
