@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EventEnvelope,
   FactoryIntake,
+  FactoryIntakeNote,
   FactoryItemSource,
   findingsSourceOf,
   Project,
@@ -60,5 +61,18 @@ describe("Automated Workflow intake", () => {
       payload: { project },
     };
     expect(EventEnvelope.parse(JSON.parse(JSON.stringify(event)))).toEqual(event);
+  });
+});
+
+describe("findings intake note", () => {
+  it("round-trips, and rejects a source that isn't a findings tool", () => {
+    const note = {
+      source: "snyk",
+      took: false,
+      text: "A Snyk batch is still waiting for an agent",
+      at: "2026-12-12T10:00:00.000Z",
+    };
+    expect(FactoryIntakeNote.parse(JSON.parse(JSON.stringify(note)))).toEqual(note);
+    expect(FactoryIntakeNote.safeParse({ ...note, source: "github" }).success).toBe(false);
   });
 });

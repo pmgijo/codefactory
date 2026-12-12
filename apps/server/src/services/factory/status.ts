@@ -21,6 +21,7 @@ import { drainStatus } from "./drain";
 import { heldFollowUps } from "./follow-ups-held";
 import { heldIssues, itemHeld } from "./hold";
 import { takenIn } from "./intake";
+import { intakeFrom } from "./intake-security";
 import { itemCosts } from "./item-cost";
 import { lessonsInForce } from "./lessons";
 import { localDay, queueOrder } from "./policy";
@@ -167,6 +168,12 @@ export async function buildStatus(ctx: FactoryContext, projectId: string): Promi
     ignored: ignored.map((i) => workItem(i)),
     held: heldIssues(ctx, projectId, loop, all, (issue) => takenIn(loop, issue)),
     githubLogin,
+    // Only for the findings tool the project takes work from now.
+    intakeNote: (() => {
+      const picked = intakeFrom(project).findings?.source;
+      const note = ctx.store.intakeNote(projectId);
+      return note && note.source === picked ? note : null;
+    })(),
     scout: project.autonomyMode === "dark_factory" ? scoutStatus(ctx, project, loop, spend) : null,
     visionExists: visionOf(project).exists,
     lessons: lessonsInForce(ctx, projectId).slice(0, LESSONS_IN_BRIEF),

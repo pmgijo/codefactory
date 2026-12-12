@@ -34,6 +34,7 @@ import {
   type FactorySpotCheckRequest,
   type FactorySpotCheckResponse,
   type FactoryStatus,
+  findingsSourceOf,
   isFactoryMode,
   type KillSwitchMode,
   type KillSwitchResponse,
@@ -79,6 +80,7 @@ import { GateGuard } from "./gate-guard";
 import type { FactoryGithub } from "./github-port";
 import { builderBaseline, recheckGateRed } from "./guard-state";
 import { holdIssue, releaseIssue } from "./hold";
+import { intakeFrom } from "./intake-security";
 import { assertInterviewAllowsPr } from "./interview";
 import { answerInterview } from "./interview-flow";
 import { itemCosts } from "./item-cost";
@@ -308,11 +310,15 @@ export class FactoryService {
 
   /**
    * A person's **Check now**: providers backed off after a sign-in failure are tried again (the
-   * person may have just signed in; providers are detected again in the background), then one
-   * loop step runs.
+   * person may have just signed in; providers are detected again in the background), the
+   * findings tool the project takes work from (only that one) is read again rather than from the
+   * few minutes' cache, then one loop step runs.
    */
-  checkNow(projectId: string): Promise<FactoryLoop> {
+  async checkNow(projectId: string): Promise<FactoryLoop> {
     this.ctx.sessions.recheckProviders();
+    const source = intakeFrom(this.deps.projects.get(projectId)).findings?.source;
+    const tool = source ? findingsSourceOf(source) : null;
+    if (tool) await this.ctx.security?.read(projectId, tool, { fresh: true }).catch(() => null);
     return this.tick(projectId);
   }
 

@@ -64,6 +64,8 @@ export class SecurityService {
   private readonly fetch: FetchLike;
   private readonly now: () => Date;
   private readonly cache = new Map<string, { at: number; report: SecurityReport }>();
+  /** One source's reads (`source`), apart from whole reports. */
+  private readonly sourceCache = new Map<string, { at: number; report: SecuritySourceReport }>();
 
   constructor(private readonly deps: SecurityServiceDeps) {
     this.fetch = deps.fetch ?? ((url, init) => fetch(url, init));
@@ -92,6 +94,7 @@ export class SecurityService {
   async status(): Promise<SecurityConnection[]> {
     forgetWizTokens();
     this.cache.clear();
+    this.sourceCache.clear();
     return Promise.all([this.snykStatus(), this.wizStatus()]);
   }
 
@@ -150,6 +153,34 @@ export class SecurityService {
     const report: SecurityReport = { fetchedAt: this.now().toISOString(), sources };
     for (const [k, v] of this.cache) if (now - v.at >= REPORT_TTL_MS) this.cache.delete(k);
     this.cache.set(key, { at: now, report });
+    return report;
+  }
+
+  /**
+   * One source's open issues for the project, most severe first: what the factory's intake reads,
+   * only from the tool it takes work from. Cached like `report`; `fresh` reads it again and
+   * replaces the cached read (Check now).
+   */
+  async source(
+    projectId: string,
+    source: SecuritySource,
+    opts: { fresh?: boolean } = {},
+  ): Promise<SecuritySourceReport> {
+    const project = this.deps.projects.get(projectId);
+    const link = JSON.stringify([project.security ?? null, project.sonar ?? null]);
+    const key = `${projectId}:${source}:${link}`;
+    const now = this.now().getTime();
+    const cached = this.sourceCache.get(key);
+    if (!opts.fresh && cached && now - cached.at < REPORT_TTL_MS) return cached.report;
+    const report =
+      source === "snyk"
+        ? await this.readSnyk(project)
+        : source === "wiz"
+          ? await this.readWiz(project)
+          : await this.readSonar(project);
+    for (const [k, v] of this.sourceCache)
+      if (now - v.at >= REPORT_TTL_MS) this.sourceCache.delete(k);
+    this.sourceCache.set(key, { at: now, report });
     return report;
   }
 

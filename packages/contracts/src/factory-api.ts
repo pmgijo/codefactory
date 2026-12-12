@@ -11,6 +11,7 @@ import {
   GateResult,
 } from "./factory-gates";
 import { FactoryHeldIssue, FactoryHold, FactoryStop } from "./factory-hold";
+import { FactoryIntakeNote } from "./factory-intake";
 import { INTERVIEW_WAIT_HOURS_MAX, Interview, InterviewCounts } from "./factory-interview";
 import {
   DigestLesson,
@@ -1054,6 +1055,11 @@ export const FactoryStatus = z.object({
   held: z.array(FactoryHeldIssue).default([]),
   /** The account CodeFactory uses on GitHub (always trusted); null when unknown. */
   githubLogin: z.string().nullable().default(null),
+  /**
+   * What the last check's findings intake did, when the project takes work from Snyk, SonarQube or
+   * Wiz (`FactoryIntakeNote`); null otherwise, or before the first check after a restart.
+   */
+  intakeNote: FactoryIntakeNote.nullable().default(null),
   /** The dark factory's scout; null in the software factory. */
   scout: ScoutStatus.nullable().default(null),
   visionExists: z.boolean(),
