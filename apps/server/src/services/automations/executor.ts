@@ -11,6 +11,7 @@ import {
   type RunAutomationResponse,
   SECURITY_CLAIM_DAYS,
   type SecurityFinding,
+  type SecurityFindingClaim,
   type SecuritySource,
   type Session,
   type SessionStatus,
@@ -52,6 +53,8 @@ export interface ExecutorDeps {
 /** Where `fix_security_issues` runs read a project's open issues (the security service). */
 export interface SecurityFindingsSource {
   openFindings(projectId: string, sources: readonly SecuritySource[]): Promise<SecurityFinding[]>;
+  /** Every finding a fix holds in the project (`FindingClaims`), this automation's runs included. */
+  claims(projectId: string): Array<Pick<SecurityFindingClaim, "source" | "id" | "holder">>;
 }
 
 /** What a run's session is: its brief and how it runs. */
@@ -254,13 +257,20 @@ export class AutomationExecutor {
           // A batch at a time: leave out what earlier runs handed to sessions that may still be
           // fixing it (the sources mark it resolved only after the merge and a new scan).
           const since = new Date(now.getTime() - SECURITY_CLAIM_DAYS * 86_400_000).toISOString();
-          const claimed = this.deps.runs.claimedFindings(project.id, since);
+          // Findings the factory or a "Fix with a session" session holds are taken too.
+          const claimed = new Set([
+            ...this.deps.runs.claimedFindings(project.id, since),
+            ...source
+              .claims(project.id)
+              .filter((c) => c.holder !== "automation")
+              .map((c) => `${c.source}:${c.id}`),
+          ]);
           const findings = pickFindings(open, action.minSeverity, action.maxFindings, claimed);
           if (findings.length === 0) {
             const waiting = open.filter((f) => claimed.has(`${f.source}:${f.id}`)).length;
             return this.finishedWithout(
               run,
-              `No open issues at ${action.minSeverity} or above${waiting ? ` beyond the ${waiting} earlier runs are fixing` : ""}`,
+              `No open issues at ${action.minSeverity} or above${waiting ? ` beyond the ${waiting} already being fixed` : ""}`,
             );
           }
           const remaining =

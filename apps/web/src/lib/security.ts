@@ -17,6 +17,7 @@ import { snapshotKey } from "./queries";
 
 const statusKey = ["security", "status"] as const;
 const reportKey = (projectId: string) => ["security", "report", projectId] as const;
+const claimsKey = (projectId: string) => ["security", "claims", projectId] as const;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Whether each source can be read; checked again when `key` (its settings) changes. */
@@ -44,6 +45,21 @@ export function useSecurityReport(projectId: string, enabled = true) {
     queryFn: () => client.security.report(projectId),
     enabled,
     staleTime: 2 * 60_000,
+    retry: false,
+  });
+}
+
+/**
+ * Every finding a fix holds in the project (a factory batch, an automation run, a fix session),
+ * kept fresh while the tab is open: the Security list's "Being fixed" tags.
+ */
+export function useSecurityClaims(projectId: string, enabled = true) {
+  const client = useClient();
+  return useQuery({
+    queryKey: claimsKey(projectId),
+    queryFn: () => client.security.claims(projectId),
+    enabled,
+    refetchInterval: 30_000,
     retry: false,
   });
 }

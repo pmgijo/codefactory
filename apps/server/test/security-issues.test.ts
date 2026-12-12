@@ -1,4 +1,9 @@
-import type { Project, StartSessionRequest } from "@codefactory/contracts";
+import type {
+  Project,
+  SecurityFindingClaim,
+  SecurityFindingRef,
+  StartSessionRequest,
+} from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { MemorySecretStore } from "../src/services/secrets";
 import type { FetchLike } from "../src/services/security/http";
@@ -276,7 +281,7 @@ function fakeApis() {
   return { fetch, calls };
 }
 
-async function service(link: Project["security"] = undefined) {
+async function service(link: Project["security"] = undefined, claims: SecurityFindingClaim[] = []) {
   forgetWizTokens();
   const secrets = new MemorySecretStore();
   await secrets.set("snyk.token", "snyk-secret");
@@ -284,6 +289,7 @@ async function service(link: Project["security"] = undefined) {
   await secrets.set("sonar.token", "sonar-secret");
   const apis = fakeApis();
   const started: StartSessionRequest[] = [];
+  const recorded: Array<{ sessionId: string; findings: SecurityFindingRef[] }> = [];
   const p = {
     id: "p1",
     kind: "github",
@@ -312,8 +318,10 @@ async function service(link: Project["security"] = undefined) {
     },
     fetch: apis.fetch,
     now: () => new Date("2026-12-06T10:00:00.000Z"),
+    claims: () => claims,
+    recordFixFindings: (sessionId, findings) => recorded.push({ sessionId, findings }),
   });
-  return { svc, apis, started };
+  return { svc, apis, started, recorded };
 }
 
 describe("the security service", () => {
@@ -390,5 +398,28 @@ describe("the security service", () => {
     await expect(svc.fix("p1", { findings: [{ source: "snyk", id: "gone" }] })).rejects.toThrow(
       /aren't open any more/,
     );
+  });
+
+  it("records the session's findings, and refuses ones another fix is still working on", async () => {
+    const claim = (state: SecurityFindingClaim["state"]): SecurityFindingClaim => ({
+      source: "wiz",
+      id: "w1",
+      holder: "factory",
+      state,
+      holderId: "item-1",
+      sessionId: null,
+      title: "Wiz: lodash",
+      pr: null,
+      at: "2026-12-06T09:00:00.000Z",
+    });
+    const busy = await service(undefined, [claim("pr_open")]);
+    await expect(busy.svc.fix("p1", { findings: [{ source: "wiz", id: "w1" }] })).rejects.toThrow(
+      /already being fixed/,
+    );
+    expect(busy.started).toHaveLength(0);
+    // A fix that failed lets the finding be fixed again; the new session records what it holds.
+    const free = await service(undefined, [claim("failed")]);
+    await free.svc.fix("p1", { findings: [{ source: "wiz", id: "w1" }] });
+    expect(free.recorded).toEqual([{ sessionId: "s-9", findings: [{ source: "wiz", id: "w1" }] }]);
   });
 });

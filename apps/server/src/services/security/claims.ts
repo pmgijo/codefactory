@@ -1,0 +1,159 @@
+import {
+  type AutomationRun,
+  type FactoryItem,
+  findingKey,
+  type GitHubPrRef,
+  SECURITY_CLAIM_DAYS,
+  type SecurityClaimState,
+  type SecurityFindingClaim,
+  type SecurityFindingRef,
+  type Session,
+} from "@codefactory/contracts";
+import type { Db } from "../../db/client";
+import type { EventStore } from "../../events/store";
+import { RunStore } from "../automations/runs";
+import { HOLDING, RECENT } from "../factory/intake-security";
+import { FactoryStore } from "../factory/store";
+import type { SessionRepo } from "../sessions/repo";
+
+const DAY_MS = 86_400_000;
+
+/** What `findingClaims` reads: the factory's batches, automation runs and fix sessions. */
+export interface ClaimSources {
+  factoryItems: (projectId: string) => FactoryItem[];
+  runs: (projectId: string, since: string) => AutomationRun[];
+  fixSessions: (projectId: string) => Array<{ session: Session; findings: SecurityFindingRef[] }>;
+  session: (id: string) => Session | undefined;
+}
+
+/** A PR link's state as a claim state; null when there's no PR to go by. */
+function prState(pr: GitHubPrRef | null | undefined): SecurityClaimState | null {
+  if (!pr) return null;
+  if (pr.state === "merged") return "merged";
+  if (pr.state === "open" || pr.state === "draft") return "pr_open";
+  return null;
+}
+
+const recent = (at: string | null | undefined, since: number) => !(Date.parse(at ?? "") < since);
+
+/** A factory batch's claim, as `claimedFindings` holds it, or null once it lets go. */
+function factoryClaim(item: FactoryItem, since: number) {
+  const holding = HOLDING.includes(item.stage);
+  const done = RECENT.includes(item.stage) && recent(item.finishedAt ?? item.updatedAt, since);
+  if (!holding && !done) return null;
+  const state: SecurityClaimState =
+    item.stage === "merged"
+      ? "merged"
+      : item.stage === "failed"
+        ? "failed"
+        : (prState(item.pr) ?? "working");
+  return { state, sessionId: item.builderSessionId ?? null, pr: item.pr ?? null };
+}
+
+/** A session's claim from its status and PR, or null once it lets go (archived, or too old). */
+function sessionState(session: Session, since: number): SecurityClaimState | null {
+  const fromPr = prState(session.pr);
+  if (fromPr === "merged") return recent(session.updatedAt, since) ? "merged" : null;
+  if (session.archivedAt) return null;
+  if (fromPr) return fromPr;
+  if (session.status === "failed") return recent(session.updatedAt, since) ? "failed" : null;
+  return "working";
+}
+
+/**
+ * Every finding a fix holds in a project, newest first (`docs/security-issues.md`), from one
+ * place for everyone who takes findings: the factory's findings intake, the "Fix security issues"
+ * automations, and the Security tab's tags. A factory batch holds its findings while in flight and
+ * for `SECURITY_CLAIM_DAYS` after it merged or failed; an automation run while queued, running or
+ * completed within that window; a "Fix with a session" session until it's archived, or for that
+ * window once its PR merged or it failed. A rejected batch, a failed or cancelled run and an
+ * archived session without a merged PR let theirs go.
+ */
+export function findingClaims(
+  src: ClaimSources,
+  projectId: string,
+  now: Date,
+): SecurityFindingClaim[] {
+  const since = now.getTime() - SECURITY_CLAIM_DAYS * DAY_MS;
+  const out: SecurityFindingClaim[] = [];
+  const add = (
+    findings: readonly SecurityFindingRef[],
+    claim: Omit<SecurityFindingClaim, "source" | "id">,
+  ) => {
+    for (const f of findings) out.push({ source: f.source, id: f.id, ...claim });
+  };
+  for (const item of src.factoryItems(projectId)) {
+    if (item.findings.length === 0) continue;
+    const c = factoryClaim(item, since);
+    if (!c) continue;
+    add(item.findings, {
+      holder: "factory",
+      holderId: item.id,
+      title: item.title,
+      at: item.updatedAt,
+      ...c,
+    });
+  }
+  for (const run of src.runs(projectId, new Date(since).toISOString())) {
+    const session = run.sessionId ? src.session(run.sessionId) : undefined;
+    const state: SecurityClaimState =
+      prState(session?.pr) ?? (run.status === "completed" ? "finished" : "working");
+    add(run.findings ?? [], {
+      holder: "automation",
+      holderId: run.id,
+      sessionId: run.sessionId,
+      title: session?.title ?? session?.purpose ?? "Fix security issues",
+      pr: session?.pr ?? null,
+      state,
+      at: run.finishedAt ?? run.startedAt,
+    });
+  }
+  for (const { session, findings } of src.fixSessions(projectId)) {
+    const state = sessionState(session, since);
+    if (!state) continue;
+    add(findings, {
+      holder: "session",
+      holderId: session.id,
+      sessionId: session.id,
+      title: session.title ?? session.purpose,
+      pr: session.pr,
+      state,
+      at: session.updatedAt,
+    });
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The `source:id` keys the claims hold, optionally leaving one holder's out. */
+export function claimedKeys(
+  claims: readonly SecurityFindingClaim[],
+  except?: SecurityFindingClaim["holder"],
+): Set<string> {
+  return new Set(claims.filter((c) => c.holder !== except).map((c) => findingKey(c)));
+}
+
+/** `findingClaims` over the database: reads its own views of the factory and automation stores. */
+export class FindingClaims {
+  private readonly factory: FactoryStore;
+  private readonly runs: RunStore;
+
+  constructor(
+    private readonly deps: { db: Db; store: EventStore; repo: SessionRepo; now?: () => Date },
+  ) {
+    this.factory = new FactoryStore(deps.db, deps.store);
+    this.runs = new RunStore(deps.db, deps.store);
+  }
+
+  list(projectId: string): SecurityFindingClaim[] {
+    return findingClaims(
+      {
+        factoryItems: (id) => this.factory.items(id),
+        runs: (id, since) => this.runs.findingRuns(id, since),
+        fixSessions: (id) => this.deps.repo.securityFixSessions(id),
+        session: (id) => this.deps.repo.find(id)?.session,
+      },
+      projectId,
+      this.deps.now?.() ?? new Date(),
+    );
+  }
+}
