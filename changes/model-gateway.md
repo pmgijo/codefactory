@@ -2,4 +2,5 @@
 section: added
 ---
 
-- **Send Claude Code and GitHub Copilot through your company's Portkey gateway.** A new **Model gateway** section in Settings › Providers takes the gateway address and API key (kept in the OS keychain), with an optional Portkey provider slug and model. Turn it on and new Claude Code and Copilot sessions, and the side jobs that use Claude, call the gateway instead of their providers directly. It is off by default, so nothing changes outside a company network. Other providers keep using their own service, and Settings says which is which. See [Using a company model gateway](docs/model-gateway.md).
+- **Send the utility model's side jobs through your company's Portkey gateway.** A **Model gateway** section in Settings › Models & providers, next to the Utility model, takes the gateway address and API key (kept in the OS keychain), with an optional Portkey provider slug and model. It is off by default, so nothing changes outside a company network. Claude Code agent sessions use it only when `~/.claude/settings.json` sets no address of its own, and GitHub Copilot and Cline use their own sign-in. See [Using a company model gateway](docs/model-gateway.md).
+- **One place for model and provider settings.** The Utility model settings moved into Settings › Models & providers, which replaces the separate Providers and Utility model pages.

@@ -49,7 +49,6 @@ const SETTINGS = [
   "providers",
   "autonomy",
   "voice",
-  "utility",
   "notifications",
   "shortcuts",
   "about",
