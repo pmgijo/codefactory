@@ -1,7 +1,14 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
-import { Keyboard, Moon, Settings, SlidersHorizontal, Sun } from "lucide-react";
+import { Keyboard, Moon, RotateCw, Settings, SlidersHorizontal, Sun } from "lucide-react";
 import { StatusDot } from "@/components/common/status-dot";
+import { RunnerRestartDialog, useRunnerRestart } from "@/components/settings/runner-restart";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isMockMode } from "@/lib/api";
 import { runnerStatusText } from "@/lib/runner-status";
@@ -50,23 +57,39 @@ export function BarActions() {
   const openShortcuts = useUiStore((s) => s.setShortcutsOpen);
   const dark = resolveTheme(preference) === "dark";
   const { tone, label, detail } = runnerStatusText(socket, runner);
+  const { canRestart, confirming, setConfirming, restart } = useRunnerRestart();
 
   return (
     <div className="flex shrink-0 items-center gap-0.5">
-      <div
-        className="flex items-center gap-1.5 px-1.5 text-2xs text-muted-foreground"
-        title={detail}
-        data-testid="runner-status"
-      >
-        <StatusDot tone={tone} />
-        {/* "Ready" is the usual state: say something only when it is not. */}
-        {label !== "Ready" && <span className="hidden whitespace-nowrap xl:inline">{label}</span>}
-        {isMockMode && (
-          <span className="rounded border border-border px-1 text-3xs tracking-wide text-muted-foreground/80 uppercase">
-            mock
-          </span>
-        )}
-      </div>
+      {/* The dot opens a menu: a runner that is hung or stale is restarted where it shows. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="flex items-center gap-1.5 rounded px-1.5 text-2xs text-muted-foreground hover:text-foreground"
+            title={detail}
+            aria-label={`Runner: ${label}`}
+            data-testid="runner-status"
+          >
+            <StatusDot tone={tone} />
+            {/* "Ready" is the usual state: say something only when it is not. */}
+            {label !== "Ready" && (
+              <span className="hidden whitespace-nowrap xl:inline">{label}</span>
+            )}
+            {isMockMode && (
+              <span className="rounded border border-border px-1 text-3xs tracking-wide text-muted-foreground/80 uppercase">
+                mock
+              </span>
+            )}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem disabled={!canRestart} onSelect={() => setConfirming(true)}>
+            <RotateCw /> Restart runner
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <RunnerRestartDialog open={confirming} onOpenChange={setConfirming} onConfirm={restart} />
       <span className="hidden sm:contents">
         <IconButton label="Keyboard shortcuts" onClick={() => openShortcuts(true)}>
           <Keyboard />
