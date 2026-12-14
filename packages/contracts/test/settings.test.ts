@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CustomModel, defaultSettings, ModelRef, Settings, speechExcerpt } from "../src";
+import {
+  CustomModel,
+  defaultSettings,
+  ModelRef,
+  RunnerCommand,
+  RunnerEvent,
+  Settings,
+  speechExcerpt,
+} from "../src";
 
 describe("Settings.models", () => {
   it("defaults to no favourites or hidden models, so older settings files still parse", () => {
@@ -120,5 +128,44 @@ describe("Settings.sessions", () => {
     expect(Settings.parse(JSON.parse(JSON.stringify(off)))).toEqual(off);
     expect(off.sessions.prFeedback).toBe(false);
     expect(Settings.safeParse({ sessions: { prFeedback: "yes" } }).success).toBe(false);
+  });
+});
+
+describe("Settings.providerProcesses", () => {
+  it("defaults to a 30 minute idle and stuck limit, so older settings files still load", () => {
+    const expected = { idleReapMinutes: 30, stuckTurnMinutes: 30, killGraceSeconds: 15 };
+    expect(defaultSettings().providerProcesses).toEqual(expected);
+    expect(Settings.parse({ sessions: { prFeedback: false } }).providerProcesses).toEqual(expected);
+  });
+
+  it("round-trips, accepts 0 to turn a check off and refuses a negative time", () => {
+    const custom = Settings.parse({
+      providerProcesses: { idleReapMinutes: 0, killGraceSeconds: 5 },
+    });
+    expect(custom.providerProcesses).toEqual({
+      idleReapMinutes: 0,
+      stuckTurnMinutes: 30,
+      killGraceSeconds: 5,
+    });
+    expect(Settings.parse(JSON.parse(JSON.stringify(custom)))).toEqual(custom);
+    expect(Settings.safeParse({ providerProcesses: { idleReapMinutes: -1 } }).success).toBe(false);
+    expect(Settings.safeParse({ providerProcesses: { killGraceSeconds: 0 } }).success).toBe(false);
+  });
+
+  it("travels with runner.configure and the idle exit reason", () => {
+    const limits = { idleReapMinutes: 10, stuckTurnMinutes: 0, killGraceSeconds: 20 };
+    const command = RunnerCommand.parse({
+      name: "runner.configure",
+      mcpUpstreamUrl: null,
+      providerProcesses: limits,
+    });
+    expect(command).toMatchObject({ providerProcesses: limits });
+    const event = RunnerEvent.parse({
+      kind: "session.process",
+      sessionId: "s1",
+      state: "exited",
+      reason: "idle",
+    });
+    expect(event).toMatchObject({ reason: "idle" });
   });
 });
