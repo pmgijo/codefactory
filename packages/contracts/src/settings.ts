@@ -100,6 +100,29 @@ const CustomModelList = z
  * keychain). Every field has a default, so `Settings.parse({})` yields a complete object and
  * older files keep working as fields are added.
  */
+/**
+ * How the runner keeps the agent processes (a Copilot, Cline or Claude Code CLI) of its sessions
+ * in check. Every session holds one while it is open, also when it only waits for the next
+ * message, so a runner that has been up for days would otherwise hold one per session it ever
+ * ran. Pushed to the runner when it connects. A time of `0` turns that check off.
+ */
+export const ProviderProcessSettings = z.object({
+  /**
+   * Close the agent process of a session that has had no turn and no event for this long. The
+   * session stays as it is and its next message reopens it through its resume token; a session
+   * with no resume token yet is never closed this way.
+   */
+  idleReapMinutes: z.int().min(0).max(10_080).default(30),
+  /**
+   * Stop a turn that has emitted no event for this long and isn't waiting on the user: it is
+   * interrupted as Stop does, and its agent process killed if that doesn't end the turn.
+   */
+  stuckTurnMinutes: z.int().min(0).max(10_080).default(30),
+  /** How long a stuck turn gets to end after the interrupt before its agent process is killed. */
+  killGraceSeconds: z.int().min(1).max(600).default(15),
+});
+export type ProviderProcessSettings = z.infer<typeof ProviderProcessSettings>;
+
 export const Settings = z.object({
   schemaVersion: z.literal(1).default(1),
   appearance: z
@@ -313,6 +336,8 @@ export const Settings = z.object({
   wiz: WizSettings.prefault({}),
   /** The database cleanup (`docs/storage.md`); the daily one is off by default. */
   storage: StorageSettings.prefault({}),
+  /** How long the runner keeps agent processes that do nothing; see `ProviderProcessSettings`. */
+  providerProcesses: ProviderProcessSettings.prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

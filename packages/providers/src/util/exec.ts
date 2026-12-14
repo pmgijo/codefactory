@@ -230,8 +230,17 @@ export function runCommand(
   });
 }
 
-/** Kill a process and its children. On Windows `taskkill /T` is the only reliable way. */
-export function killTree(child: ChildProcess): void {
+/**
+ * Kill a process and its children. On Windows `taskkill /T /F` is the only reliable way (it walks
+ * the parent-pid tree, so a shim's own child goes too). Elsewhere `SIGTERM`, then `SIGKILL` after
+ * `graceMs`. With `group`, both go to the whole process group, for a child spawned as its own
+ * group leader (`detached`), so what it started goes with it. Never pass `group` for a child that
+ * shares the caller's group: that would signal the caller itself.
+ */
+export function killTree(
+  child: ChildProcess,
+  opts: { group?: boolean; graceMs?: number } = {},
+): void {
   if (child.exitCode !== null || child.pid === undefined) return;
   if (process.platform === "win32") {
     try {
@@ -244,5 +253,15 @@ export function killTree(child: ChildProcess): void {
       // fall through
     }
   }
-  child.kill("SIGTERM");
+  const pid = child.pid;
+  const signal = (name: NodeJS.Signals) => {
+    try {
+      if (opts.group) process.kill(-pid, name);
+      else child.kill(name);
+    } catch {
+      // already gone
+    }
+  };
+  signal("SIGTERM");
+  setTimeout(() => signal("SIGKILL"), opts.graceMs ?? 2_000).unref();
 }

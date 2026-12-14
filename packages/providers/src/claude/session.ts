@@ -248,7 +248,8 @@ export class ClaudeSession implements ProviderSession {
     if (!turnId) return;
     this.mapper.requestInterrupt();
     this.broker.cancelAll();
-    const q = this.q as InterruptibleQuery | undefined;
+    const query = this.q;
+    const q = query as InterruptibleQuery | undefined;
     await interruptWithDeadline(
       async () => {
         const receipt = await q?.interrupt({ cancelQueued: true });
@@ -256,8 +257,15 @@ export class ClaudeSession implements ProviderSession {
       },
       this.config.interruptTimeoutMs ?? 10_000,
       () => {
-        if (this.mapper.turnId === turnId)
-          this.mapper.endTurn({ type: "interrupted", reason: "user" });
+        if (this.mapper.turnId !== turnId) return;
+        this.mapper.endTurn({ type: "interrupted", reason: "user" });
+        // The CLI never confirmed: it is wedged. Closing the query ends the process; the next
+        // message starts it again and resumes the conversation (`pump` clears `q`).
+        try {
+          if (query && this.q === query) query.close();
+        } catch {
+          this.abort?.abort();
+        }
       },
     );
   }

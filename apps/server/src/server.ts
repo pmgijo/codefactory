@@ -203,6 +203,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     mcpUpstreamUrl: () => `http://127.0.0.1:${port}/mcp`,
     // Sandboxed runners reach the same MCP handler over their link (`/mcp` stays loopback).
     mcpLink: (request, mcpOpts) => mcp(request, mcpOpts),
+    providerProcesses: () => settings.get().providerProcesses,
     onStatus: () => hub.broadcastRunner(runners.status()),
     onStream: (stream) => {
       if (stream.kind === "pty.output") terminals.onStream(stream);

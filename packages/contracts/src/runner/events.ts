@@ -26,9 +26,11 @@ export const RunnerEvent = z.discriminatedUnion("kind", [
     error: ErrorInfo.optional(),
     /**
      * Why an exited session closed: `stopped` (asked to), `runner_exit` (the runner is
-     * draining or shutting down; the session stays resumable), `ended` (provider ended it).
+     * draining or shutting down; the session stays resumable), `ended` (provider ended it),
+     * `idle` (the runner closed the agent of a session with no turn running, to free it: the
+     * session stays as it was and its next message resumes it).
      */
-    reason: z.enum(["stopped", "runner_exit", "ended"]).optional(),
+    reason: z.enum(["stopped", "runner_exit", "ended", "idle"]).optional(),
     /** True when a running turn was cut off by the runner exiting (resume and continue). */
     interruptedTurn: z.boolean().optional(),
   }),

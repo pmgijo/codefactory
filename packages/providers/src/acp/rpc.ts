@@ -43,6 +43,8 @@ export class AcpRpc {
     private readonly child: ChildProcess,
     private readonly handlers: AcpRpcHandlers,
     private readonly label = "agent",
+    /** The child leads its own process group (spawned `detached`): stopping it signals the group. */
+    private readonly group = false,
   ) {
     const stdout = child.stdout;
     if (!stdout || !child.stdin) throw new Error(`${label} needs piped stdio`);
@@ -90,7 +92,7 @@ export class AcpRpc {
       // ignore
     }
     setTimeout(() => {
-      if (!this.exited) killTree(this.child);
+      if (!this.exited) killTree(this.child, { group: this.group });
     }, 1500).unref();
     return exited;
   }
