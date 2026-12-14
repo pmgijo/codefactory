@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import {
   CODEFACTORY_VERSION,
   HOME_RUNNER_ID,
+  type ProviderProcessSettings,
   RUNNER_PROTOCOL_VERSION,
   type RunnerCapabilities,
   type RunnerCommand,
@@ -92,6 +93,8 @@ export interface RunnerClientOptions {
    * with this handler (the one `/mcp` uses). For runners that can't reach the server's loopback.
    */
   mcpLink?: McpHandler;
+  /** Read after every handshake: how long the runner keeps idle or stuck agent processes. */
+  providerProcesses?: () => ProviderProcessSettings;
   /** How long a version-mismatch drain may wait for running turns. Default 5 minutes. */
   drainTimeoutMs?: number;
   /**
@@ -634,6 +637,9 @@ export class RunnerClient {
             name: "runner.configure",
             mcpUpstreamUrl,
             ...(this.opts.mcpLink ? { mcpLink: true } : {}),
+            ...(this.opts.providerProcesses
+              ? { providerProcesses: this.opts.providerProcesses() }
+              : {}),
           })
             .then((r) => {
               this.proxyUrl = r.mcpProxyUrl;

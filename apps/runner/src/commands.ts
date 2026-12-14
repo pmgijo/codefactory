@@ -82,6 +82,7 @@ export async function executeCommand(core: RunnerCore, command: RunnerCommand): 
       core.drain(command);
       return {};
     case "runner.configure":
+      if (command.providerProcesses) host.configureLimits(command.providerProcesses);
       return {
         mcpProxyUrl: core.configureMcp({
           url: command.mcpUpstreamUrl,

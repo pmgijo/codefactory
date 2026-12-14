@@ -22,6 +22,9 @@ export function reduceProcessEvent(
   ts: string,
 ): Mutation[] {
   if (event.state !== "crashed" && event.state !== "exited") return [];
+  // The runner freed an agent that had nothing to do (or whose stuck turn was just ended): the
+  // session is as it was, and its next message reopens it through its resume token.
+  if (event.state === "exited" && event.reason === "idle") return [];
   const d = new Draft(reader);
   const record = d.getSession(event.sessionId);
   if (!record) return [];
