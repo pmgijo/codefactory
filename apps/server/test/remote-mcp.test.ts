@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import type { Session } from "@codefactory/contracts";
+import { defaultSettings, type Session } from "@codefactory/contracts";
 import { type RunningRunner, startRunner } from "@codefactory/runner";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -180,7 +180,12 @@ describe("MCP from a sandbox runner, over its link", () => {
     await waitUntil(() => client.mcpProxyUrl !== null);
     // The runner was told to tunnel, and was never given the server's address.
     const configure = sentCommand("runner.configure");
-    expect(configure).toEqual({ name: "runner.configure", mcpUpstreamUrl: null, mcpLink: true });
+    expect(configure).toEqual({
+      name: "runner.configure",
+      mcpUpstreamUrl: null,
+      mcpLink: true,
+      providerProcesses: defaultSettings().providerProcesses,
+    });
     expect(client.mcpProxyUrl).toBe(runner.mcpUrl);
 
     const fetches: string[] = [];
