@@ -43,12 +43,15 @@ export async function startAgent(
   handlers: AcpRpcHandlers,
   opts: StartAgentOptions,
 ): Promise<{ rpc: AcpRpc; info: AcpInitializeResult }> {
+  // Its own process group off Windows, so stopping the agent also stops what it started.
+  const group = process.platform !== "win32";
   const child = spawnResolved(exe, opts.args, {
     stdio: ["pipe", "pipe", "pipe"],
+    detached: group,
     env: agentEnv(opts.env),
     ...(opts.cwd ? { cwd: opts.cwd } : {}),
   });
-  const rpc = new AcpRpc(child, handlers, opts.label);
+  const rpc = new AcpRpc(child, handlers, opts.label, group);
   const timeoutMs = opts.timeoutMs ?? 30_000;
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
