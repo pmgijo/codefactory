@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type {
   AgentEvent,
+  ProviderProcessSettings,
   RunnerCommandOf,
   RunnerEvent,
   RunnerSessionInfo,
@@ -28,7 +29,13 @@ interface Hosted {
   /** Serializes checkpoint writes for this session. */
   checkpointChain: Promise<void>;
   /** Why the session is closing, reported with its exit event. */
-  closeReason?: "stopped" | "runner_exit";
+  closeReason?: "stopped" | "runner_exit" | "idle";
+  /** When the provider last emitted an event, or a command last reached the session. */
+  lastActivityAt: number;
+  /** Approval requests and questions waiting on the user: a turn blocked on them is not stuck. */
+  openRequests: Set<string>;
+  /** The watchdog is stopping this session's turn. */
+  watchdogBusy: boolean;
   /** A running turn was interrupted by a drain: report it as a runner restart. */
   drainInterrupted: boolean;
   /** A root turn was running when the runner started closing the session. */
@@ -45,7 +52,19 @@ const COMPACTING =
 
 export interface SessionHostOptions {
   log?: (message: string) => void;
+  /** Milliseconds now; tests move it. */
+  now?: () => number;
+  /** Resolves after `ms` (the watchdog's grace); tests resolve it at once. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+const MINUTE_MS = 60_000;
+/** What a runner uses until the server pushes `Settings.providerProcesses`. */
+const DEFAULT_LIMITS: ProviderProcessSettings = {
+  idleReapMinutes: 30,
+  stuckTurnMinutes: 30,
+  killGraceSeconds: 15,
+};
 
 /**
  * Owns live provider sessions on this runner and pumps their normalized events into the
@@ -59,12 +78,19 @@ export class SessionHost {
   private readonly opening = new Set<string>();
   /** Another runner took this home over: its worktrees get no more checkpoints from here. */
   private checkpointsStopped = false;
+  private limits: ProviderProcessSettings = DEFAULT_LIMITS;
+  private sweeper: NodeJS.Timeout | undefined;
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
 
   constructor(
     private readonly registry: ProviderRegistry,
     private readonly emit: (event: RunnerEvent) => void,
     private readonly opts: SessionHostOptions = {},
-  ) {}
+  ) {
+    this.now = opts.now ?? Date.now;
+    this.sleep = opts.sleep ?? sleep;
+  }
 
   list(): RunnerSessionInfo[] {
     return [...this.sessions.entries()].map(([sessionId, h]) => ({
@@ -145,6 +171,9 @@ export class SessionHost {
         checkpointChain: Promise.resolve(),
         drainInterrupted: false,
         turnCutOff: false,
+        lastActivityAt: this.now(),
+        openRequests: new Set(),
+        watchdogBusy: false,
       };
       this.sessions.set(cmd.sessionId, hosted);
     } finally {
@@ -164,6 +193,7 @@ export class SessionHost {
 
   async send(cmd: RunnerCommandOf<"session.send">): Promise<void> {
     const hosted = this.get(cmd.sessionId);
+    hosted.lastActivityAt = this.now();
     await hosted.checkpointChain;
     // A message's turn is work, never a compaction.
     const compactPending = hosted.compactPending;
@@ -182,6 +212,7 @@ export class SessionHost {
 
   async steer(cmd: RunnerCommandOf<"session.steer">): Promise<void> {
     const hosted = this.get(cmd.sessionId);
+    hosted.lastActivityAt = this.now();
     const { session } = hosted;
     if (!session.steer) throw new CommandError("unsupported", "This provider cannot steer turns");
     // A compaction has no conversation turn to fold a message into (Codex refuses outright).
@@ -200,7 +231,9 @@ export class SessionHost {
   }
 
   async interrupt(sessionId: string): Promise<void> {
-    await this.get(sessionId).session.interrupt();
+    const hosted = this.get(sessionId);
+    hosted.lastActivityAt = this.now();
+    await hosted.session.interrupt();
   }
 
   /**
@@ -209,6 +242,7 @@ export class SessionHost {
    */
   async compact(sessionId: string): Promise<void> {
     const hosted = this.get(sessionId);
+    hosted.lastActivityAt = this.now();
     if (!hosted.session.compact) {
       throw new CommandError("unsupported", "This provider cannot compact a conversation");
     }
@@ -287,6 +321,7 @@ export class SessionHost {
   }
 
   async closeAll(): Promise<void> {
+    this.stopSweeper();
     await Promise.all(
       [...this.sessions.keys()].map((id) => this.stop(id, "runner_exit").catch(() => undefined)),
     );
@@ -319,6 +354,80 @@ export class SessionHost {
       await chain;
       if (this.sessions.get(sessionId)?.checkpointChain === chain) return;
     }
+  }
+
+  /** Limits for idle and stuck sessions, pushed by the server (`runner.configure`). */
+  configureLimits(limits: ProviderProcessSettings): void {
+    this.limits = limits;
+  }
+
+  /** Run `sweep` every minute until `closeAll`. */
+  startSweeper(intervalMs = MINUTE_MS): void {
+    if (this.sweeper) return;
+    this.sweeper = setInterval(() => void this.sweep().catch(() => undefined), intervalMs);
+    this.sweeper.unref();
+  }
+
+  private stopSweeper(): void {
+    clearInterval(this.sweeper);
+    this.sweeper = undefined;
+  }
+
+  /**
+   * Keep the agent processes in check (`Settings.providerProcesses`), whatever the provider:
+   * - a turn that has emitted nothing for `stuckTurnMinutes` and waits on no one is stopped (see
+   *   `stopStuck`);
+   * - a session with no turn running, and no event or command for `idleReapMinutes`, gives up its
+   *   agent process. The session stays as it is (the exit says `idle`): its next message reopens
+   *   it through the resume token, so a session that has no token yet is kept.
+   */
+  async sweep(): Promise<void> {
+    const { idleReapMinutes, stuckTurnMinutes } = this.limits;
+    const now = this.now();
+    const stuck: Promise<void>[] = [];
+    for (const [sessionId, h] of [...this.sessions.entries()]) {
+      const quiet = now - h.lastActivityAt;
+      if (h.state === "running") {
+        const limit = stuckTurnMinutes * MINUTE_MS;
+        if (limit > 0 && quiet >= limit && h.openRequests.size === 0 && !h.watchdogBusy) {
+          stuck.push(this.stopStuck(sessionId, h, quiet));
+        }
+      } else if (h.state === "idle") {
+        const limit = idleReapMinutes * MINUTE_MS;
+        if (limit > 0 && quiet >= limit && h.session.resumeToken()) {
+          this.opts.log?.(`closing the idle agent of ${sessionId} (quiet ${minutes(quiet)} min)`);
+          this.close(h);
+        }
+      }
+    }
+    await Promise.all(stuck);
+  }
+
+  /**
+   * The stuck-turn watchdog: interrupt the turn as Stop does; when it hasn't ended after
+   * `killGraceSeconds`, close the agent process (the provider kills its tree if it won't go),
+   * which ends the turn as interrupted. The session stays resumable: its next message reopens it.
+   */
+  private async stopStuck(sessionId: string, h: Hosted, quiet: number): Promise<void> {
+    h.watchdogBusy = true;
+    try {
+      this.opts.log?.(`stopping a turn of ${sessionId} with no events for ${minutes(quiet)} min`);
+      await h.session.interrupt().catch(() => undefined);
+      await this.sleep(this.limits.killGraceSeconds * 1000);
+      if (this.sessions.get(sessionId) === h && h.state === "running") {
+        this.opts.log?.(`the turn of ${sessionId} did not stop; closing its agent`);
+        this.close(h);
+      }
+    } finally {
+      h.watchdogBusy = false;
+    }
+  }
+
+  /** Close the provider session without ending the CodeFactory session; the pump reports it. */
+  private close(h: Hosted): void {
+    h.closeReason ??= "idle";
+    h.state = "closing";
+    void h.session.close().catch(() => undefined);
   }
 
   private get(sessionId: string): Hosted {
@@ -355,6 +464,7 @@ export class SessionHost {
   private async pump(sessionId: string, hosted: Hosted): Promise<void> {
     try {
       for await (const raw of hosted.session.events) {
+        hosted.lastActivityAt = this.now();
         const event = this.rewrite(hosted, raw);
         // Track first: a turn's end queues its checkpoint before the server hears the turn
         // ended, so anything it asks after that (`settled`) waits for that checkpoint.
@@ -409,7 +519,33 @@ export class SessionHost {
     return event;
   }
 
+  /** The approval requests and questions open now: a turn blocked on one is waiting, not stuck. */
+  private trackRequests(hosted: Hosted, event: AgentEvent): void {
+    if (
+      event.type === "turn.completed" ||
+      event.type === "turn.failed" ||
+      event.type === "turn.interrupted"
+    ) {
+      hosted.openRequests.clear();
+      return;
+    }
+    if (
+      event.type !== "item.started" &&
+      event.type !== "item.updated" &&
+      event.type !== "item.completed"
+    )
+      return;
+    const { item } = event;
+    if (item.kind !== "approval_request" && item.kind !== "user_question") return;
+    if (event.type === "item.completed" || item.status !== "in_progress") {
+      hosted.openRequests.delete(item.id);
+    } else {
+      hosted.openRequests.add(item.id);
+    }
+  }
+
   private track(sessionId: string, hosted: Hosted, event: AgentEvent): void {
+    this.trackRequests(hosted, event);
     if (event.type === "thread.started" && !event.thread.parentThreadId) {
       hosted.rootThreadId = event.thread.id;
     }
@@ -426,6 +562,10 @@ export class SessionHost {
       if (hosted.checkpoints) this.checkpoint(sessionId, hosted, event.turnId);
     }
   }
+}
+
+function minutes(ms: number): number {
+  return Math.round(ms / MINUTE_MS);
 }
 
 function sleep(ms: number): Promise<void> {

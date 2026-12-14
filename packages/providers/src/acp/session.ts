@@ -174,8 +174,9 @@ export class AcpSession implements ProviderSession {
   }
 
   /**
-   * `session/cancel`; the prompt then ends as cancelled. Waiting requests are cancelled. A turn
-   * still starting the agent ends at once, and its prompt is never sent.
+   * `session/cancel`; the prompt then ends as cancelled. Waiting requests are cancelled. An agent
+   * that doesn't end the turn in time is killed. A turn still starting the agent ends at once,
+   * and its prompt is never sent.
    */
   async interrupt(): Promise<void> {
     const turnId = this.mapper.currentTurnId;
@@ -185,9 +186,18 @@ export class AcpSession implements ProviderSession {
     }
     this.interrupted = true;
     this.broker.cancelAll();
-    if (this.acpSession) this.rpc?.notify("session/cancel", { sessionId: this.acpSession });
+    const rpc = this.rpc;
+    if (this.acpSession) rpc?.notify("session/cancel", { sessionId: this.acpSession });
     setTimeout(() => {
-      if (this.mapper.currentTurnId === turnId) this.mapper.endTurn({ type: "interrupted" });
+      if (this.mapper.currentTurnId !== turnId) return;
+      this.mapper.endTurn({ type: "interrupted" });
+      // The agent ignored the cancel: it is wedged, and the next message would run on it. Stop
+      // it (and its process tree); the next `send()` starts the agent again and reloads.
+      if (rpc && rpc === this.rpc) {
+        this.rpc = undefined;
+        this.turnPending = false;
+        void rpc.close();
+      }
     }, this.config.interruptTimeoutMs ?? 10_000).unref();
   }
 

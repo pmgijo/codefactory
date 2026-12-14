@@ -19,6 +19,7 @@ import {
   SessionOptions,
 } from "../provider";
 import { ProviderHistoryCommandResults, ProviderHistoryCommands } from "../provider-history";
+import { ProviderProcessSettings } from "../settings";
 import { WorktreeFilePatterns } from "../worktree-files";
 import { BrowserCommandResults, BrowserCommands } from "./browser";
 import { BrowserFormCommandResults, BrowserFormCommands } from "./browser-forms";
@@ -80,6 +81,8 @@ export const RunnerCommand = z.discriminatedUnion("name", [
      * runner that can't reach the server's loopback); `mcpUpstreamUrl` is then `null`.
      */
     mcpLink: z.boolean().optional(),
+    /** How long the runner keeps idle or stuck agent processes (`Settings.providerProcesses`). */
+    providerProcesses: ProviderProcessSettings.optional(),
   }),
   /** Exit the runner process after closing sessions and terminals. */
   z.object({ name: z.literal("runner.shutdown") }),

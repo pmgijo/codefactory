@@ -141,7 +141,8 @@ export class WorktreeCleanup {
     if (current.role !== "agent") {
       throw badRequest("Only agent sessions can be archived", "not_archivable");
     }
-    if (IN_USE.has(current.status) || current.status === "idle") {
+    // Whatever its status says, the runner may still host it (a failed session keeps its agent).
+    if (current.status !== "stopped") {
       await this.deps.stopSession(id);
     }
     this.deps.repo.update(id, (s) =>
