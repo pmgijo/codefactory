@@ -181,6 +181,7 @@ export async function startRunner(opts: StartRunnerOptions): Promise<RunningRunn
   });
   const supervisor = new ProcessSupervisor();
   const host = new SessionHost(registry, emit, { log });
+  host.startSweeper();
   const terminals = new TerminalHost({ supervisor, emit, stream });
   // Chromium launches lazily on the first `browser.*` command (§12.2).
   const browserManager = opts.browser ?? new BrowserManager({ stream, log });
