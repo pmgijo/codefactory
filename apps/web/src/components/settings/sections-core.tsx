@@ -309,9 +309,10 @@ export function ProviderSettings() {
           />
         </SettingRow>
       </SettingsSection>
+      <UtilitySettings />
+      <GatewaySettings />
       <ModelVisibilitySettings />
       <CustomModelSettings />
-      <GatewaySettings />
       <ProviderHistorySettings />
     </>
   );
@@ -364,7 +365,7 @@ export function AutonomySettings() {
   );
 }
 
-export function UtilitySettings() {
+function UtilitySettings() {
   const { settings, update } = useSettings();
   const providers = useSnapshotData((s) => s.runner.providers, []);
   const jobs = [

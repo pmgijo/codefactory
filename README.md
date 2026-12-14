@@ -123,7 +123,7 @@ Mix and match freely. Each session picks its own agent and model, and the factor
 - **Jira.** Link a project to a Jira Cloud space. Its tasks show in the project and the ones assigned to you show on Home. Triage and the Automated Workflow take tasks labelled for CodeFactory, and their pull requests carry the task's key in the title.
 - **SonarQube.** When a Sonar quality gate fails on a pull request, CodeFactory reads why (the failing conditions, issues and hotspots) and hands it to the agent that fixes it.
 - **Snyk and Wiz.** Connect your company's Snyk organization and Wiz tenant. A project's **Security** tab lists the open issues they report, and an agent fixes the ones you tick in one pull request.
-- **A model gateway.** Send Claude Code and GitHub Copilot through your company's Portkey gateway.
+- **A model gateway.** Send the utility model's side jobs through your company's Portkey gateway.
 - **Your own npm registry.** Install and update CodeFactory from an internal registry. See [Internal npm distribution](docs/internal-npm.md).
 
 CodeFactory only reads from these tools. Their credentials stay in your operating system's keychain, never with agents or in the browser.
@@ -206,7 +206,7 @@ Start with the Automated Workflow on a test repository with auto-merge off. Set 
 | [SonarQube](docs/sonar.md) | Sonar details for failed checks |
 | [Teams meetings](docs/teams-meeting-source.md) | Teams meeting chats and transcripts as requirements sources |
 | [Snyk and Wiz](docs/security-issues.md) | Listing and fixing the security issues they report |
-| [Model gateway](docs/model-gateway.md) | Sending Claude Code and Copilot through a company Portkey gateway |
+| [Model gateway](docs/model-gateway.md) | Sending the utility model's side jobs through a company Portkey gateway |
 | [Internal npm distribution](docs/internal-npm.md) | Installing and updating from your company's registry |
 | [Voice and images](docs/voice-and-images.md) | Dictation, read-aloud and image generation |
 | [Usage and costs](docs/usage-and-costs.md) | Reports, budgets and rate limits |

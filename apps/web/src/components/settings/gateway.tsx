@@ -2,7 +2,6 @@ import type { GatewaySettings as GatewayValues } from "@codefactory/contracts";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { useSnapshotData } from "@/lib/queries";
 import { SecretField, useSecrets } from "./secret-field";
 import { SettingRow, SettingsSection, useSettings } from "./settings-ui";
 
@@ -46,30 +45,27 @@ export function gatewayStatusText(
   gateway: Pick<GatewayValues, "enabled" | "url">,
   hasKey: boolean,
 ): string {
-  if (!gateway.enabled) return "Off: agents talk to their own services.";
+  if (!gateway.enabled) return "Off: every model call goes to its own service.";
   if (!gateway.url) return "Enter the gateway address to use it.";
   if (!hasKey) return "Add the gateway API key to use it.";
-  return "On: new sessions of the agents below go through the gateway.";
+  return "On: the utility model's side jobs go through the gateway.";
 }
 
 /**
- * Settings › Providers: an optional company model gateway (§7.6), today Portkey. Off by default,
+ * Settings › Models & providers: an optional company model gateway (§7.6), today Portkey. Off by default,
  * and everything works the same without it. The API key goes to the OS keychain, never into
- * `settings.json`. Applies to sessions started after the change.
+ * `settings.json`. Applies to calls made after the change.
  */
 export function GatewaySettings() {
   const { settings, update } = useSettings();
   const gateway = settings.gateway;
   const secrets = useSecrets();
   const hasKey = secrets.data?.keys.find((k) => k.key === "gateway.apiKey")?.set ?? false;
-  const providers = useSnapshotData((s) => s.runner.providers, []);
-  const supported = providers.filter((p) => p.capabilities.gateway);
-  const others = providers.filter((p) => !p.capabilities.gateway);
   const save = (field: TextField, value: string) => update({ gateway: { [field]: value } });
   return (
     <SettingsSection
       title="Model gateway"
-      description="Send agents' model calls through your company's Portkey gateway instead of straight to their providers. Leave it off outside the company network."
+      description="Send the utility model's side jobs (titles, follow-ups, summaries) through your company's Portkey gateway. Leave it off outside the company network. Claude Code agent sessions use it only when ~/.claude/settings.json sets no address of its own. Copilot and Cline use their own sign-in."
     >
       <SettingRow label="Use a gateway" help={gatewayStatusText(gateway, hasKey)}>
         <Switch
@@ -120,16 +116,14 @@ export function GatewaySettings() {
           save={save}
         />
       </SettingRow>
-      {providers.length > 0 && (
-        <div className="px-4 py-3.5 text-2xs text-muted-foreground" data-testid="gateway-providers">
-          {supported.length > 0 && (
-            <p>Goes through the gateway: {supported.map((p) => p.displayName).join(", ")}.</p>
-          )}
-          {others.length > 0 && (
-            <p>Always uses its own service: {others.map((p) => p.displayName).join(", ")}.</p>
-          )}
-        </div>
-      )}
+      <div className="px-4 py-3.5 text-2xs text-muted-foreground" data-testid="gateway-scope">
+        <p>Goes through the gateway: the utility model's side jobs.</p>
+        <p>
+          Claude Code agent sessions: only when your ~/.claude/settings.json sets no address of its
+          own.
+        </p>
+        <p>Uses its own sign-in: GitHub Copilot and Cline.</p>
+      </div>
     </SettingsSection>
   );
 }
