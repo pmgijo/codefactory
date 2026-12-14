@@ -7,7 +7,7 @@ import {
   type Project,
 } from "@codefactory/contracts";
 import type { EventStore } from "../../events/store";
-import { errorMessage } from "../errors";
+import { errorMessage, ServiceError } from "../errors";
 import { type GithubClient, GithubNotConnectedError, GithubRateLimitError } from "./client";
 import { diffIssue, diffPr, type RestIssue, toGithubIssue } from "./diff";
 import { fetchPullRequests, type GqlPullRequest, toGithubPr } from "./graphql";
@@ -35,10 +35,14 @@ interface Schedule {
   intervalMs: number;
   failures: number;
   ticks: number;
+  /** The repository was not found or is not allowed: waiting for access, not for a retry. */
+  inaccessible: boolean;
 }
 
 const ENDED = new Set(["completed", "failed", "stopped"]);
 const MAX_BACKOFF_MS = 15 * 60_000;
+/** GitHub answers 404 (and 403) for a repository the token cannot see, so one reason covers both. */
+const INACCESSIBLE_CODES = new Set(["github_not_found", "github_forbidden"]);
 const BASELINE_OPEN_PAGES = 5;
 const BASELINE_CLOSED_DAYS = 30;
 const PAGE_SIZE = 100;
@@ -89,7 +93,9 @@ export class GithubSync {
    */
   soon(projectId: string, opts: { now?: boolean } = {}): void {
     const schedule = this.schedules.get(projectId);
-    if (schedule) schedule.nextAt = 0;
+    // A repository the token can't reach stays on its slow retry unless the project itself
+    // changed (`now`): sessions and pull requests finishing don't make it reachable.
+    if (schedule && (opts.now || !schedule.inaccessible)) schedule.nextAt = 0;
     if (opts.now && this.timer) setImmediate(() => this.tick());
   }
 
@@ -123,7 +129,13 @@ export class GithubSync {
   private schedule(projectId: string): Schedule {
     let schedule = this.schedules.get(projectId);
     if (!schedule) {
-      schedule = { nextAt: 0, intervalMs: this.idleMs(), failures: 0, ticks: 0 };
+      schedule = {
+        nextAt: 0,
+        intervalMs: this.idleMs(),
+        failures: 0,
+        ticks: 0,
+        inaccessible: false,
+      };
       this.schedules.set(projectId, schedule);
     }
     return schedule;
@@ -142,6 +154,7 @@ export class GithubSync {
       else await this.incremental(projectId, repo, state, schedule.ticks, stale);
       state.lastError = null;
       schedule.failures = 0;
+      schedule.inaccessible = false;
       schedule.ticks++;
       schedule.intervalMs = this.hasActiveSessionPr(projectId)
         ? (this.deps.activeIntervalMs ?? 15_000)
@@ -149,15 +162,24 @@ export class GithubSync {
       schedule.nextAt = this.now() + schedule.intervalMs;
     } catch (error) {
       schedule.failures++;
-      state.lastError = errorMessage(error);
+      const previousError = state.lastError;
+      schedule.inaccessible = error instanceof ServiceError && INACCESSIBLE_CODES.has(error.code);
+      state.lastError = schedule.inaccessible
+        ? `GitHub can't reach ${repo.owner}/${repo.repo}: the repository was not found, or the token has no access to it`
+        : errorMessage(error);
       if (error instanceof GithubRateLimitError) {
         schedule.nextAt = Math.max(error.resetAt, this.now() + 60_000);
       } else if (error instanceof GithubNotConnectedError) {
         schedule.nextAt = this.now() + 5 * 60_000;
       } else {
-        const backoff = Math.min(this.idleMs() * 2 ** (schedule.failures - 1), MAX_BACKOFF_MS);
+        const backoff = schedule.inaccessible
+          ? MAX_BACKOFF_MS
+          : Math.min(this.idleMs() * 2 ** (schedule.failures - 1), MAX_BACKOFF_MS);
         schedule.nextAt = this.now() + backoff;
-        this.deps.log?.(`github sync ${repo.owner}/${repo.repo}: ${state.lastError}`);
+        // Once per distinct reason: a repository that stays out of reach isn't news every poll.
+        if (state.lastError !== previousError) {
+          this.deps.log?.(`github sync ${repo.owner}/${repo.repo}: ${state.lastError}`);
+        }
       }
       throw error;
     } finally {
