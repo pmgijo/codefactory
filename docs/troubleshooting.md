@@ -109,7 +109,7 @@ OpenCode with no connected provider is a warning rather than an error: its own f
 
 ### The orchestrator or a PM runs on a provider I can't use
 
-Their turns fail with the provider's own error, such as "Not logged in", and the model picker in their chat shows the other providers greyed out. A session can't change provider, so the picker can't move them. Open **Settings → Providers → Defaults per role** (the picker's **Change provider** goes there) and choose a provider you are signed in to for **Orchestrator** and **Project managers**. The next message you send starts a fresh orchestrator or PM on it, and messages that were still waiting for the old provider are sent to it. If the setting already named that provider and they still run on the old one (it was chosen in a version that couldn't move them), choose another provider and then that one again. See [orchestration](orchestration.md).
+Their turns fail with the provider's own error, such as "Not logged in", and the model picker in their chat shows the other providers greyed out. A session can't change provider, so the picker can't move them. Open **Settings → Models & providers → Defaults per role** (the picker's **Change provider** goes there) and choose a provider you are signed in to for **Orchestrator** and **Project managers**. The next message you send starts a fresh orchestrator or PM on it, and messages that were still waiting for the old provider are sent to it. If the setting already named that provider and they still run on the old one (it was chosen in a version that couldn't move them), choose another provider and then that one again. See [orchestration](orchestration.md).
 
 ### CodeFactory's sessions show up in the Codex app
 
@@ -122,13 +122,13 @@ The Codex apps (the ChatGPT desktop app's Codex, the Codex IDE extension) list e
 - If CodeFactory itself is killed mid-turn, it archives what was left in the list the next time it starts.
 - One exception: a session whose agent started Codex sub-agents stays visible until you stop or archive the session (or CodeFactory restarts). Archiving it earlier could cut off agents its next turn still talks to.
 
-Sessions from older CodeFactory versions are still listed. To hide them, open **Settings → Providers → Provider apps** and choose **Review** next to **Hide CodeFactory's sessions from the Codex app**. CodeFactory lists the conversations it started that the Codex app still shows (found by its own record of them, never by their titles) and archives them once you confirm. They are archived, not deleted: they appear under the Codex app's archived conversations, and CodeFactory can still resume and fork them.
+Sessions from older CodeFactory versions are still listed. To hide them, open **Settings → Models & providers → Provider apps** and choose **Review** next to **Hide CodeFactory's sessions from the Codex app**. CodeFactory lists the conversations it started that the Codex app still shows (found by its own record of them, never by their titles) and archives them once you confirm. They are archived, not deleted: they appear under the Codex app's archived conversations, and CodeFactory can still resume and fork them.
 
 Claude Code, OpenCode and Gemini CLI don't add CodeFactory's sessions to your own lists. Claude Code labels them as SDK sessions, which its `/resume` leaves out. OpenCode's are archived. Gemini CLI lists sessions per folder, and CodeFactory's run in their own worktrees. The Cursor CLI does list them; see the next section.
 
 ### CodeFactory's sessions show up in the Cursor CLI's chat list
 
-Since Cursor CLI 2026.07.06, its chat picker (`agent ls`, `agent --resume` and `/resume`) opens on **All chats**, which lists the CLI chats from every folder on your machine. That includes the chats CodeFactory starts for its Cursor sessions: agent sessions, factory builders and reviewers, PMs and the orchestrator. The Cursor CLI has no way to archive or hide a chat, and no way to start one it doesn't keep, so CodeFactory can't keep its chats out of that list as it does for [Codex](#codefactorys-sessions-show-up-in-the-codex-app). **Settings → Providers → Provider apps** doesn't offer Cursor for the same reason.
+Since Cursor CLI 2026.07.06, its chat picker (`agent ls`, `agent --resume` and `/resume`) opens on **All chats**, which lists the CLI chats from every folder on your machine. That includes the chats CodeFactory starts for its Cursor sessions: agent sessions, factory builders and reviewers, PMs and the orchestrator. The Cursor CLI has no way to archive or hide a chat, and no way to start one it doesn't keep, so CodeFactory can't keep its chats out of that list as it does for [Codex](#codefactorys-sessions-show-up-in-the-codex-app). **Settings → Models & providers → Provider apps** doesn't offer Cursor for the same reason.
 
 To see only your own chats:
 

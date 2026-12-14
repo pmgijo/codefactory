@@ -79,24 +79,13 @@ async function envOf(Adapter: Adapter, opts: SessionOptions) {
 }
 
 describe("the gateway reaches the agent's process", () => {
-  it("Copilot gets its bring-your-own-key variables, with the slug in the model", async () => {
+  it("Copilot keeps its own GitHub sign-in, so it never gets the key", async () => {
     const env = await envOf(CopilotAdapter, session({ gateway }));
-    expect(env.COPILOT_PROVIDER_BASE_URL).toBe("https://gw.corp.example/v1");
-    expect(env.COPILOT_PROVIDER_API_KEY).toBe(KEY);
-    expect(env.COPILOT_MODEL).toBe("@openai-prod/gpt-4o");
-  });
-
-  it("Copilot gets nothing extra without a gateway", async () => {
-    const env = await envOf(CopilotAdapter, session());
+    expect(JSON.stringify(env)).not.toContain(KEY);
     expect(env).not.toHaveProperty("COPILOT_PROVIDER_BASE_URL");
     expect(env).not.toHaveProperty("COPILOT_PROVIDER_API_KEY");
     expect(env).not.toHaveProperty("COPILOT_MODEL");
-  });
-
-  it("keeps the session's own variables next to the gateway's", async () => {
-    const env = await envOf(CopilotAdapter, session({ gateway, env: { CI: "true" } }));
-    expect(env.CI).toBe("true");
-    expect(env.COPILOT_PROVIDER_API_KEY).toBe(KEY);
+    expect(new CopilotAdapter().capabilities().gateway).toBeUndefined();
   });
 
   it("Cline can't be pointed at a gateway, so it never gets the key", async () => {
@@ -104,9 +93,5 @@ describe("the gateway reaches the agent's process", () => {
     expect(JSON.stringify(env)).not.toContain(KEY);
     expect(env).not.toHaveProperty("COPILOT_PROVIDER_BASE_URL");
     expect(new ClineAdapter().capabilities().gateway).toBeUndefined();
-  });
-
-  it("only the providers that can use a gateway say so", () => {
-    expect(new CopilotAdapter().capabilities().gateway).toBe(true);
   });
 });

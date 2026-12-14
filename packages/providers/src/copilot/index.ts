@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { AcpCliAdapter, type AcpCliAdapterOptions, type CliLogin } from "../acp/cli-adapter";
-import { copilotGatewayEnv } from "../util/gateway";
 import { parseJsonc } from "../util/jsonc";
 
 export const COPILOT_PROVIDER_ID = "copilot";
@@ -71,8 +70,6 @@ export class CopilotAdapter extends AcpCliAdapter {
         readLogin: (env) => readCopilotLogin(env),
         modes: { agent: "agent" },
         ignoreBroken: isCopilotInstallerShim,
-        // Bring-your-own-key mode: no GitHub sign-in, calls go to the gateway (§7.6).
-        gatewayEnv: copilotGatewayEnv,
       },
       options,
     );

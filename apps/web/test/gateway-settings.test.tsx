@@ -16,7 +16,7 @@ describe("gateway status text", () => {
 describe("Settings: model gateway", () => {
   it("is off by default and works without ever being filled in", async () => {
     renderWithClient(<GatewaySettings />, createMockClient());
-    expect(await screen.findByText(/Off: agents talk to their own services/)).toBeTruthy();
+    expect(await screen.findByText(/Off: every model call goes to its own service/)).toBeTruthy();
     const toggle = screen.getByRole("switch", { name: "Use a model gateway" });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
   });
