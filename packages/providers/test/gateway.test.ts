@@ -1,7 +1,7 @@
 import type { GatewayConfig } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { claudeEnv } from "../src/claude/options";
-import { claudeGatewayEnv, copilotGatewayEnv, gatewayRoot, gatewayV1 } from "../src/util/gateway";
+import { claudeGatewayEnv, gatewayRoot } from "../src/util/gateway";
 
 const base: GatewayConfig = {
   kind: "portkey",
@@ -19,7 +19,6 @@ describe("gateway addresses", () => {
       "  https://gw.corp.example  ",
     ]) {
       expect(gatewayRoot(url)).toBe("https://gw.corp.example");
-      expect(gatewayV1(url)).toBe("https://gw.corp.example/v1");
     }
     // A path the company's gateway really lives under is kept.
     expect(gatewayRoot("https://corp.example/portkey/v1")).toBe("https://corp.example/portkey");
@@ -69,26 +68,5 @@ describe("Claude Code through Portkey", () => {
       delete process.env.ANTHROPIC_BASE_URL;
       delete process.env.ANTHROPIC_AUTH_TOKEN;
     }
-  });
-});
-
-describe("GitHub Copilot CLI through Portkey", () => {
-  it("turns on bring-your-own-key mode with an OpenAI-style address ending in /v1", () => {
-    expect(copilotGatewayEnv({ ...base, url: "https://api.portkey.ai" })).toEqual({
-      COPILOT_PROVIDER_BASE_URL: "https://api.portkey.ai/v1",
-      COPILOT_PROVIDER_API_KEY: "pk-secret-123",
-    });
-  });
-
-  it("names the model with the provider slug, unless it already has one", () => {
-    const slugged = { ...base, providerSlug: "@openai-prod" };
-    expect(copilotGatewayEnv({ ...slugged, model: "gpt-4o" }).COPILOT_MODEL).toBe(
-      "@openai-prod/gpt-4o",
-    );
-    expect(copilotGatewayEnv({ ...slugged, model: "@other/gpt-4o" }).COPILOT_MODEL).toBe(
-      "@other/gpt-4o",
-    );
-    expect(copilotGatewayEnv({ ...base, model: "gpt-4o" }).COPILOT_MODEL).toBe("gpt-4o");
-    expect(copilotGatewayEnv(slugged)).not.toHaveProperty("COPILOT_MODEL");
   });
 });

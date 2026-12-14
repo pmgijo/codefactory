@@ -3,7 +3,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Bell,
   Bot,
-  Cpu,
   GitPullRequest,
   HardDrive,
   Info,
@@ -24,7 +23,6 @@ import {
   AutonomySettings,
   GeneralSettings,
   ProviderSettings,
-  UtilitySettings,
 } from "@/components/settings/sections-core";
 import { GithubSettings } from "@/components/settings/sections-github";
 import { NotificationSettings } from "@/components/settings/sections-media";
@@ -76,7 +74,7 @@ function About() {
 
 const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => ReactNode }[] = [
   { id: "general", label: "General", icon: Settings2, render: () => <GeneralSettings /> },
-  { id: "providers", label: "Providers", icon: Bot, render: () => <ProviderSettings /> },
+  { id: "providers", label: "Models & providers", icon: Bot, render: () => <ProviderSettings /> },
   { id: "autonomy", label: "Autonomy", icon: ShieldCheck, render: () => <AutonomySettings /> },
   { id: "github", label: "GitHub", icon: GitPullRequest, render: () => <GithubSettings /> },
   { id: "sonar", label: "SonarQube", icon: Radar, render: () => <SonarConnectionSettings /> },
@@ -93,7 +91,6 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
     render: () => <SecurityConnectionSettings />,
   },
   { id: "voice", label: "Voice", icon: Mic, render: () => <VoiceSettings /> },
-  { id: "utility", label: "Utility model", icon: Cpu, render: () => <UtilitySettings /> },
   {
     id: "notifications",
     label: "Notifications",
@@ -107,7 +104,9 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon; render: () => Rea
 
 /** Settings with a left section nav. */
 export function SettingsPage({ section }: { section: string }) {
-  const active = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
+  // The utility model now lives on the Models & providers page; old links still land there.
+  const id = section === "utility" ? "providers" : section;
+  const active = SECTIONS.find((s) => s.id === id) ?? SECTIONS[0];
   const navigate = useNavigate();
   return (
     <>
