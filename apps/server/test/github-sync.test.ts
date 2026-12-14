@@ -222,6 +222,32 @@ describe("github sync", () => {
   });
 });
 
+describe("github sync of an unreachable repository", () => {
+  it("says why, backs off for the longest wait and logs the reason once", async () => {
+    env.gh.repoHidden = true;
+    await expect(env.service.syncNow(P)).rejects.toMatchObject({ code: "github_not_found" });
+    const first = env.service.sync.status(P);
+    expect(first.lastError).toContain("not found, or the token has no access");
+    expect(Date.parse(first.nextSyncAt ?? "") - Date.now()).toBeGreaterThan(14 * 60_000);
+
+    // A session or PR finishing doesn't bring the next poll forward ...
+    env.service.sync.soon(P);
+    const requests = env.gh.requests.length;
+    await expect(env.service.syncNow(P)).rejects.toMatchObject({ code: "github_not_found" });
+    expect(Date.parse(env.service.sync.status(P).nextSyncAt ?? "") - Date.now()).toBeGreaterThan(
+      14 * 60_000,
+    );
+    expect(env.gh.requests.length).toBeGreaterThan(requests);
+    expect(env.logs.filter((l) => l.includes("not found, or the token"))).toHaveLength(1);
+
+    // ... until access is back and the project is checked again.
+    env.gh.repoHidden = false;
+    env.service.sync.soon(P, { now: true });
+    await env.service.syncNow(P);
+    expect(env.service.sync.status(P).lastError).toBeNull();
+  });
+});
+
 describe("local-only projects", () => {
   it("degrades cleanly", async () => {
     await expect(env.service.listIssues("p-local")).rejects.toMatchObject({
