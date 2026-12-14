@@ -3,11 +3,22 @@ import type { ResolvedCommand } from "../util/exec";
 import { explicitModel } from "../util/model";
 import { str } from "../util/text";
 import { type OneShotRequest, oneShotSignal, type UtilityModel } from "../utility";
+import { resultError } from "./errors";
 import { claudeEnv, executableOptions } from "./options";
 import { loadClaudeSdk } from "./sdk";
 
 /** Default utility model: the CLI's small-model alias. */
 export const CLAUDE_UTILITY_MODEL = "haiku";
+
+/**
+ * Why a one-shot's `result` was a failure, or `undefined` when it was a success. A failed API
+ * request ends as `subtype: "success"` with `is_error: true` and the reason in `result`, so the
+ * subtype alone says nothing.
+ */
+export function oneShotFailure(message: Record<string, unknown>): string | undefined {
+  if (message.subtype === "success" && message.is_error !== true) return undefined;
+  return resultError(message, {}).message;
+}
 
 /**
  * One-shot Claude call for the utility model: one turn, no tools, no MCP servers, no settings
@@ -54,9 +65,8 @@ export class ClaudeUtilityModel implements UtilityModel {
           }
         }
         if (message.type === "result") {
-          if (message.subtype !== "success" || message.is_error) {
-            throw new Error(`Utility model failed: ${message.subtype}`);
-          }
+          const failure = oneShotFailure(message as Record<string, unknown>);
+          if (failure) throw new Error(`Utility model failed: ${failure}`);
           return (str(message, "result") ?? text).trim();
         }
       }
