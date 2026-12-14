@@ -42,6 +42,8 @@ export interface GithubEnv {
   /** When set, a `git.push` without a lease fails with this git error (as after a rebase). */
   pushRejection: string | null;
   events: RawEventEnvelope[];
+  /** What the service logged. */
+  logs: string[];
   githubProject: Project;
   localProject: Project;
   addSession: (patch?: Partial<Session>) => Session;
@@ -65,6 +67,7 @@ export function createGithubEnv(opts: GithubEnvOptions = {}): GithubEnv {
   const db = openDatabase(join(dir, "codefactory.db"));
   const store = new EventStore(db.db);
   const events: RawEventEnvelope[] = [];
+  const logs: string[] = [];
   store.subscribe((batch) => events.push(...batch));
   const gh = new FakeGithub();
   const env = {
@@ -186,10 +189,12 @@ export function createGithubEnv(opts: GithubEnvOptions = {}): GithubEnv {
     home: dir,
     fetch: gh.fetch,
     baseUrl: "https://api.github.test",
+    log: (message) => logs.push(message),
   });
   let n = 0;
   Object.assign(env, {
     dir,
+    logs,
     gh,
     db,
     store,

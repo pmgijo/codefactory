@@ -27,6 +27,8 @@ export class FakeGithub {
   /** The account each token signs in as (`/user`, GraphQL `viewer`); default `octo`. */
   accounts = new Map<string, string>();
   rateLimited = false;
+  /** The token can't see the repository: GitHub answers 404 for everything under it. */
+  repoHidden = false;
   /** Git objects created through the Git Data API. */
   readonly gitData = new FakeGitData();
   private clock = Date.parse("2026-11-01T00:00:00Z");
@@ -149,7 +151,7 @@ export class FakeGithub {
     if (method === "GET" && path === "/user") return ok({ login });
     if (method === "POST" && path === "/graphql") return ok(this.graphql(String(b.query), login));
     const prefix = `/repos/${OWNER}/${REPO}`;
-    if (!path.startsWith(prefix)) return notFound;
+    if (!path.startsWith(prefix) || this.repoHidden) return notFound;
     const rest = path.slice(prefix.length);
     let m: RegExpMatchArray | null;
 
