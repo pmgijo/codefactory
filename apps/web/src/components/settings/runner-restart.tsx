@@ -16,7 +16,8 @@ import { useClient } from "@/lib/api";
 import { useSnapshotData } from "@/lib/queries";
 import { SettingRow, SettingsSection } from "./settings-ui";
 
-export function RunnerRestart() {
+/** The runner restart and its confirmation, shared by Settings and the top bar's status dot. */
+export function useRunnerRestart() {
   const client = useClient();
   const [confirming, setConfirming] = useState(false);
   const state = useSnapshotData((snapshot) => snapshot.runner.state, "disabled");
@@ -28,6 +29,46 @@ export function RunnerRestart() {
       }),
     onError: (error) => toast.error("Couldn't restart the runner", { description: error.message }),
   });
+  return {
+    /** A restart can be asked for only while the runner is connected. */
+    canRestart: state === "connected" && !restart.isPending,
+    confirming,
+    setConfirming,
+    restart: () => restart.mutate(),
+  };
+}
+
+/** The "Restart the local runner?" confirmation: a restart interrupts turns and closes terminals. */
+export function RunnerRestartDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Restart the local runner?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Running turns get up to five minutes to finish, then may be interrupted and resumed.
+            Local terminals and browser sessions will close. The server stays open.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>Restart runner</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function RunnerRestart() {
+  const { canRestart, confirming, setConfirming, restart } = useRunnerRestart();
   return (
     <SettingsSection title="Runner">
       <SettingRow
@@ -37,27 +78,13 @@ export function RunnerRestart() {
         <Button
           variant="outline"
           size="sm"
-          disabled={state !== "connected" || restart.isPending}
+          disabled={!canRestart}
           onClick={() => setConfirming(true)}
         >
           Restart runner
         </Button>
       </SettingRow>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Restart the local runner?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Running turns get up to five minutes to finish, then may be interrupted and resumed.
-              Local terminals and browser sessions will close. The server stays open.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => restart.mutate()}>Restart runner</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RunnerRestartDialog open={confirming} onOpenChange={setConfirming} onConfirm={restart} />
     </SettingsSection>
   );
 }
