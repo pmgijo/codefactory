@@ -99,3 +99,30 @@ describe("Stop while the ACP agent is starting", () => {
     expect(prompts()).toEqual(["Try again"]);
   });
 });
+
+describe("Stop on an agent that ignores the cancel", () => {
+  it("ends the turn, kills the wedged agent and starts a fresh one for the next message", async () => {
+    const gate = join(acp.dir, "gate");
+    const opts = acp.options([chunk("Working.")], {
+      env: { FAKE_ACP_HOLD: "session/prompt", FAKE_ACP_GATE: gate },
+    });
+    const session = new AcpSession(opts, {
+      executable: fakeAgent,
+      spec: FAKE_SPEC,
+      interruptTimeoutMs: 50,
+    });
+    sessions.push(session);
+    const reader = new Reader(session);
+    await session.send({ text: "Stuck", attachments: [] });
+    await waitFor(() => acp.logged("session/prompt").length > 0);
+
+    await session.interrupt();
+    expect(await reader.until(rootTurnEnd)).toMatchObject({ type: "turn.interrupted" });
+
+    // The next message runs on a new agent: the held one is gone.
+    writeFileSync(gate, "");
+    const next = await reader.turn("Again");
+    expect(next.at(-1)).toMatchObject({ type: "turn.completed" });
+    expect(acp.logged("initialize")).toHaveLength(2);
+  });
+});
