@@ -102,6 +102,12 @@ export interface QueryOptionsInput {
    * required when it has any.
    */
   mcpConfigFile?: string;
+  /**
+   * The servers are in the folder's `.mcp.json` instead (`ClaudeProjectMcpConfig`), because the
+   * CLI refuses `--mcp-config` under managed settings. `projectMcpEnv` holds the values its
+   * `${VAR}` references stand for.
+   */
+  projectMcpEnv?: Record<string, string>;
 }
 
 /**
@@ -111,6 +117,7 @@ export interface QueryOptionsInput {
  */
 function mcpConfigArgs(input: QueryOptionsInput): Pick<Options, "extraArgs"> {
   if (input.session.mcpServers.length === 0) return {};
+  if (input.projectMcpEnv) return {};
   if (!input.mcpConfigFile) {
     throw new Error("A Claude session's MCP servers must be passed as a private config file");
   }
@@ -147,7 +154,10 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
       preset: "claude_code",
       ...(session.systemPrompt ? { append: session.systemPrompt } : {}),
     },
-    env: claudeEnv(session.env, session.gateway),
+    env: claudeEnv(
+      input.projectMcpEnv ? { ...session.env, ...input.projectMcpEnv } : session.env,
+      session.gateway,
+    ),
     canUseTool: input.canUseTool,
     hooks: input.hooks,
     abortController: input.abortController,
