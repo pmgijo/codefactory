@@ -398,6 +398,27 @@ describe("ClaudeEventMapper", () => {
     });
   });
 
+  it("starts a resumed process's first turn from the totals it restored", () => {
+    const { mapper, events } = setup();
+    mapper.queryStarted({
+      inputTokens: 4,
+      outputTokens: 5,
+      cachedInputTokens: 60,
+      cacheWriteTokens: 30,
+      costUsd: 0.1,
+    });
+    mapper.beginTurn();
+    mapper.handle(result());
+    const usage = events.flatMap((e) => (e.type === "usage.updated" ? [e.usage] : []))[0];
+    expect(usage).toMatchObject({
+      inputTokens: 1,
+      outputTokens: 2,
+      cachedInputTokens: 40,
+      cacheWriteTokens: 20,
+      costUsd: 0.02,
+    });
+  });
+
   it("maps rate limit events", () => {
     const { mapper, events } = setup();
     mapper.handle({

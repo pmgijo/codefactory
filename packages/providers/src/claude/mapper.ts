@@ -163,6 +163,16 @@ export class ClaudeEventMapper {
     }
   }
 
+  /**
+   * A new CLI process starts. Its `result` totals count on from what it restored (`restored`,
+   * a resumed session's saved totals) or from zero, so that is the baseline of the turn it
+   * runs next; without it a resumed process's first turn would report every earlier one too.
+   */
+  queryStarted(restored: Usage | undefined): void {
+    this.queryTotal = restored;
+    if (this.rootTurnId) this.turnBaseline = restored;
+  }
+
   /** Begin a root turn (no-op if one is running). Returns its id. */
   beginTurn(): string {
     if (this.rootTurnId) return this.rootTurnId;

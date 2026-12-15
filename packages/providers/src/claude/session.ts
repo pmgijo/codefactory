@@ -37,6 +37,7 @@ import {
   sideloadFallbackOn,
 } from "./project-mcp-config";
 import { askQuestion } from "./questions";
+import { claudeConfigFile, restoredUsage } from "./restored-usage";
 import type { ClaudeSdkModule } from "./sdk";
 import { approvalTitle, PLAN_TOOL, QUESTION_TOOL } from "./tools";
 
@@ -383,6 +384,16 @@ export class ClaudeSession implements ProviderSession {
     let q: Query;
     // Servers in `.mcp.json` once Claude Code has refused `--mcp-config` (managed settings).
     const viaProject = this.opts.mcpServers.length > 0 && sideloadFallbackOn();
+    const resume = this.resumeToken();
+    this.mapper.queryStarted(
+      resume
+        ? restoredUsage({
+            configFile: claudeConfigFile(this.opts.env),
+            cwd: this.opts.cwd,
+            sessionId: resume,
+          })
+        : undefined,
+    );
     try {
       const projectMcpEnv = viaProject ? this.projectMcp.install() : undefined;
       q = this.config.query({
@@ -393,7 +404,7 @@ export class ClaudeSession implements ProviderSession {
           canUseTool: this.canUseTool,
           hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
           abortController: abort,
-          resume: this.resumeToken(),
+          resume,
           ...(projectMcpEnv ? { projectMcpEnv } : { mcpConfigFile: this.mcpConfig.file() }),
           stderr: (data) => {
             this.stderrTail = (this.stderrTail + data).slice(-4000);
