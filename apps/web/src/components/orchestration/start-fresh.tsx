@@ -1,7 +1,7 @@
 import type { Session } from "@codefactory/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive } from "lucide-react";
+import { Archive, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -206,3 +206,28 @@ export function ArchivedRoleNotice({ session }: { session: Session }) {
 /** An archived Chief or Assistant conversation: read-only (§8.1). */
 export const isArchivedRole = (session: Pick<Session, "role" | "archivedAt">) =>
   session.role !== "agent" && Boolean(session.archivedAt);
+
+/**
+ * "New conversation" in a role's dock header: archives the role's current conversation
+ * (read-only, kept) and starts a new one after a confirmation, the same "Start fresh" as the
+ * full chat's menu.
+ */
+export function NewConversation({ session, testId }: { session: Session; testId: string }) {
+  const fresh = useStartFresh(session, session.status === "running", { linkEarlier: false });
+  if (!fresh.available) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={fresh.open}
+        disabled={fresh.blocked !== null}
+        title={fresh.blocked ?? "Archive this conversation and begin a new one"}
+        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+        data-testid={testId}
+      >
+        <RotateCcw className="size-3" aria-hidden /> New conversation
+      </button>
+      {fresh.dialog}
+    </>
+  );
+}
