@@ -85,12 +85,18 @@ export const BUNDLED_PRICES: ModelPrice[] = [
   ]),
 ];
 
-/** Model ids as providers report them can carry a context suffix, e.g. `claude-opus-5[1m]`. */
+/**
+ * Model ids as providers report them can carry a context suffix (`claude-opus-5[1m]`), a Bedrock
+ * route (`@bedrock-wus2/us.anthropic.claude-sonnet-5-5`) or a dotted version
+ * (`claude-sonnet-5.5`), which is the same model as `claude-sonnet-5-5`.
+ */
 export function normalizeModel(model: string): string {
   return model
     .trim()
     .toLowerCase()
-    .replace(/\[[^\]]*\]$/, "");
+    .replace(/\[[^\]]*\]$/, "")
+    .replace(/^(?:@[^/]+\/)?(?:[a-z]+\.)?anthropic\./, "")
+    .replace(/(\d)\.(\d)/g, "$1-$2");
 }
 
 /**
