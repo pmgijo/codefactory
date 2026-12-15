@@ -1,11 +1,11 @@
 import type { Session } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Bot, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Bot } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
 import { latestTurns } from "@/components/factory-view/latest-turns";
 import { roleDraftKey, StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
-import { useStartFresh } from "@/components/orchestration/start-fresh";
+import { NewConversation } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
 import { Transcript } from "@/components/thread/transcript";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,30 +68,6 @@ function ChiefThread({ session }: { session: Session }) {
 }
 
 /**
- * "New conversation": archives Chief's current conversation (read-only, kept) and starts a new
- * one, after a confirmation (the same "Start fresh" as the full chat's menu, §8.1).
- */
-function NewConversation({ session }: { session: Session }) {
-  const fresh = useStartFresh(session, session.status === "running", { linkEarlier: false });
-  if (!fresh.available) return null;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={fresh.open}
-        disabled={fresh.blocked !== null}
-        title={fresh.blocked ?? "Archive this conversation and begin a new one"}
-        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        data-testid="chief-dock-new-conversation"
-      >
-        <RotateCcw className="size-3" aria-hidden /> New conversation
-      </button>
-      {fresh.dialog}
-    </>
-  );
-}
-
-/**
  * Chief beside Home (§8.1, §13): its latest messages and the session composer, or the start
  * composer while Chief has not started. The whole conversation is one click away.
  */
@@ -138,7 +114,7 @@ export function ChiefDock({
             Open full chat <ArrowUpRight className="size-3" aria-hidden />
           </Link>
         )}
-        {session && <NewConversation session={session} />}
+        {session && <NewConversation session={session} testId="chief-dock-new-conversation" />}
         {onHide && (
           <button
             type="button"

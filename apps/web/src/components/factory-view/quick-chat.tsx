@@ -4,6 +4,7 @@ import { ArrowUpRight, Bot } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
 import { StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
+import { NewConversation } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
 import { Transcript } from "@/components/thread/transcript";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -91,6 +92,9 @@ export function QuickChat({
         >
           Open full chat <ArrowUpRight className="size-3" aria-hidden />
         </Link>
+        {session && (
+          <NewConversation session={session} testId="factory-view-chat-new-conversation" />
+        )}
         {onCollapse && (
           <button
             type="button"
