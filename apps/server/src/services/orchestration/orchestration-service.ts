@@ -55,6 +55,8 @@ import {
   UnavailableGithubPort,
 } from "./ports";
 import { Reminders } from "./reminders";
+import { readCarryOver } from "./role-carry";
+import { RoleContext } from "./role-compact";
 import { RoleLimitSwitch } from "./role-limit-switch";
 import { type OrchestrationRole, RoleSessions } from "./role-sessions";
 import { type WakeResult, WakeScheduler, type WakeSchedulerOptions } from "./wake-scheduler";
@@ -96,7 +98,7 @@ export interface OrchestrationDeps {
 }
 
 const WAKE_TEXT =
-  "Automatic wake-up for the updates above. Act on anything that needs it; otherwise reply in one short line.";
+  "Automatic wake-up for the updates above. Act only on what needs action (a failed check on work you own, a question, a decision). For routine updates, such as a PR opened or merged or checks passing, reply in one short line and make no tool calls.";
 
 /**
  * Orchestration (§8): the orchestrator and PM sessions, the status digest injected on every
@@ -116,6 +118,7 @@ export class OrchestrationService {
   readonly reminders: Reminders;
   private readonly cards: NoticeCards;
   private readonly delivery: NoticeDelivery;
+  private readonly context: RoleContext;
   /** Moves a role to another provider when its own hits its usage limit (§8.1). */
   private readonly limits: RoleLimitSwitch;
   private unsubscribe: (() => void) | undefined;
@@ -185,6 +188,22 @@ export class OrchestrationService {
       session: (id) => deps.repo.find(id)?.session,
       projectIds: () => deps.projects.list().flatMap((p) => (p.archivedAt ? [] : [p.id])),
       retryDelaysMs: deps.options?.failedTurnRetryMs,
+      log: deps.log,
+    });
+    this.context = new RoleContext({
+      usage: (id) => deps.repo.find(id)?.usage,
+      workInFlight: (session) => this.workInFlight(session),
+      compact: (id) => deps.sessions.compact(id),
+      startFresh: async (session) => {
+        const role = session.role as OrchestrationRole;
+        return (await this.roles.startFresh(role, session.projectId, session.id)).session;
+      },
+      carryOver: (session) =>
+        readCarryOver(
+          deps.db,
+          session,
+          session.projectId ? this.notes.read(session.projectId) : null,
+        ),
       log: deps.log,
     });
     const minDelayMs = deps.options?.wakeupMinDelayMs;
@@ -267,6 +286,15 @@ export class OrchestrationService {
   timezone(): string {
     const tz = this.deps.timezone?.();
     return tz && isValidTimezone(tz) ? tz : machineTimezone();
+  }
+
+  /** Running or queued agent work in the role's project (in any project for Chief). */
+  private workInFlight(session: Session): boolean {
+    const roleIds = this.roles.roleSessionIds();
+    const busy = (projectId: string | null) =>
+      this.deps.repo.activeWork(projectId).some((w) => !(w.sessionId && roleIds.has(w.sessionId)));
+    if (session.projectId) return busy(session.projectId);
+    return busy(null) || this.deps.projects.list().some((p) => busy(p.id));
   }
 
   /** The digest text for a role session's next turn. */
@@ -474,9 +502,14 @@ export class OrchestrationService {
     if (inArchivedProject(this.deps.projects, { projectId })) return "empty";
     const session = await this.roles.ensure(role, projectId);
     if (isActiveSession(session)) return "busy";
+    // A large conversation is started fresh or compacted first (`RoleContext`), so the wake
+    // lands on the smaller one. A compaction is a turn: the wake retries (busy) once it ended.
+    const prepared = await this.context.prepare(session);
+    if (prepared.action === "compacting") return "busy";
+    const text = prepared.action === "reset" ? `${prepared.carry}\n\n${WAKE_TEXT}` : WAKE_TEXT;
     await this.deps.sessions.send(
-      session.id,
-      { input: { text: WAKE_TEXT, attachments: [] }, whenBusy: "reject" },
+      prepared.session.id,
+      { input: { text, attachments: [] }, whenBusy: "reject" },
       "codefactory",
     );
     return "sent";

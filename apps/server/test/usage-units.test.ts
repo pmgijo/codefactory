@@ -48,6 +48,13 @@ describe("price table", () => {
     expect(findPrice("claude", "claude-sonnet-4-5-20250929")?.label).toBe("Sonnet 4.5");
     expect(findPrice("claude", "claude-opus-5-5")?.label).toBe("Opus 5.5");
     expect(findPrice("claude", "claude-opus-5-20260101")?.label).toBe("Opus 5");
+    // Bedrock routes and dotted versions are the same models.
+    expect(findPrice("claude", "@bedrock-wus2/us.anthropic.claude-sonnet-5-5")?.label).toBe(
+      "Sonnet 5.5",
+    );
+    expect(findPrice("claude", "us.anthropic.claude-haiku-5-5")?.label).toBe("Haiku 5.5");
+    expect(findPrice("claude", "claude-sonnet-5.5")?.label).toBe("Sonnet 5.5");
+    expect(findPrice("codex", "gpt-5.4")?.label).toBe("GPT-5.4");
     expect(findPrice("claude", "claude-opus-5-5[1m]")?.label).toBe("Opus 5.5");
     expect(findPrice("claude", "sonnet")?.label).toBe("Sonnet (latest)");
     expect(findPrice("claude", "claude-fable-5-2")).toMatchObject({
