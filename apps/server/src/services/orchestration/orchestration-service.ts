@@ -55,6 +55,7 @@ import {
   UnavailableGithubPort,
 } from "./ports";
 import { Reminders } from "./reminders";
+import { compactBeforeWake } from "./role-compact";
 import { RoleLimitSwitch } from "./role-limit-switch";
 import { type OrchestrationRole, RoleSessions } from "./role-sessions";
 import { type WakeResult, WakeScheduler, type WakeSchedulerOptions } from "./wake-scheduler";
@@ -474,12 +475,34 @@ export class OrchestrationService {
     if (inArchivedProject(this.deps.projects, { projectId })) return "empty";
     const session = await this.roles.ensure(role, projectId);
     if (isActiveSession(session)) return "busy";
+    // The compaction is a turn: the wake retries (busy) once it has ended.
+    if (await this.compactIfLarge(session)) return "busy";
     await this.deps.sessions.send(
       session.id,
       { input: { text: WAKE_TEXT, attachments: [] }, whenBusy: "reject" },
       "codefactory",
     );
     return "sent";
+  }
+
+  /**
+   * Compact a role session whose context has grown before waking it for notices. True when a
+   * compaction started; one that can't start (the provider can't compact on demand) never holds
+   * the wake-up up.
+   */
+  private async compactIfLarge(session: Session): Promise<boolean> {
+    const usage = this.deps.repo.find(session.id)?.usage;
+    if (!compactBeforeWake(usage)) return false;
+    try {
+      await this.deps.sessions.compact(session.id);
+      this.deps.log?.(
+        `orchestration: compacting ${session.id} (${usage?.contextTokens} tokens) before its wake-up`,
+      );
+      return true;
+    } catch (error) {
+      this.deps.log?.(`orchestration: compacting ${session.id}: ${errorMessage(error)}`);
+      return false;
+    }
   }
 
   private projectName(id: string): string {
