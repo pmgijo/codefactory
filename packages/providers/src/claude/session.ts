@@ -30,6 +30,12 @@ import { buildQueryOptions, claudeEffort, toSdkUserMessage } from "./options";
 import { ClaudePolicy, permissionModeFor } from "./permissions";
 import { carriesToolResult, planApprovalItem, planDecision, planText } from "./plan-review";
 import { PlanUsageReader } from "./plan-usage";
+import {
+  ClaudeProjectMcpConfig,
+  enableSideloadFallback,
+  isSideloadBlocked,
+  sideloadFallbackOn,
+} from "./project-mcp-config";
 import { askQuestion } from "./questions";
 import type { ClaudeSdkModule } from "./sdk";
 import { approvalTitle, PLAN_TOOL, QUESTION_TOOL } from "./tools";
@@ -100,6 +106,13 @@ export class ClaudeSession implements ProviderSession {
   private readonly planUsage = new PlanUsageReader();
   /** The session's MCP servers as a private file for `--mcp-config`, removed on close. */
   private readonly mcpConfig: ClaudeMcpConfig;
+  /**
+   * The same servers in the folder's `.mcp.json`, for a Claude Code whose managed settings refuse
+   * `--mcp-config` (`disableSideloadFlags`). Used from the first refusal on, in every session.
+   */
+  private readonly projectMcp: ClaudeProjectMcpConfig;
+  /** The message of the turn that started the query, until the CLI has answered with anything. */
+  private pendingPrompt: SDKUserMessage | undefined;
   /** Reads the MCP servers' live state after init and after each turn. */
   private readonly mcpStatus = new McpStatusRefresher({
     read: () => this.q?.mcpServerStatus(),
@@ -138,6 +151,7 @@ export class ClaudeSession implements ProviderSession {
     this.planMode = opts.planMode;
     this.policy.setPlanning(opts.planMode);
     this.mcpConfig = new ClaudeMcpConfig(opts);
+    this.projectMcp = new ClaudeProjectMcpConfig(opts);
     this.mapper.start(opts.resumeToken);
     this.ensureQuery();
   }
@@ -208,6 +222,7 @@ export class ClaudeSession implements ProviderSession {
     this.steered.clear();
     const turnId = this.mapper.beginTurn();
     this.emitUserMessage(turnId, input);
+    this.pendingPrompt = message;
     prompts.push(message);
   }
 
@@ -223,7 +238,8 @@ export class ClaudeSession implements ProviderSession {
     const prompts = this.ensureQuery();
     this.steered.clear();
     this.mapper.beginCompaction();
-    prompts.push(toSdkUserMessage({ text: COMPACT_COMMAND, attachments: [] }));
+    this.pendingPrompt = toSdkUserMessage({ text: COMPACT_COMMAND, attachments: [] });
+    prompts.push(this.pendingPrompt);
   }
 
   /** Queue input into the running turn; the CLI folds it in at the next tool boundary. */
@@ -287,6 +303,7 @@ export class ClaudeSession implements ProviderSession {
       this.abort?.abort();
     }
     this.mcpConfig.remove();
+    this.projectMcp.remove();
     this.events.close();
   }
 
@@ -364,7 +381,10 @@ export class ClaudeSession implements ProviderSession {
     const abort = new AbortController();
     const preToolUse = policyHook(this.policy, this.shell);
     let q: Query;
+    // Servers in `.mcp.json` once Claude Code has refused `--mcp-config` (managed settings).
+    const viaProject = this.opts.mcpServers.length > 0 && sideloadFallbackOn();
     try {
+      const projectMcpEnv = viaProject ? this.projectMcp.install() : undefined;
       q = this.config.query({
         prompt: prompts,
         options: buildQueryOptions({
@@ -374,7 +394,7 @@ export class ClaudeSession implements ProviderSession {
           hooks: { PreToolUse: [{ hooks: [preToolUse] }] },
           abortController: abort,
           resume: this.resumeToken(),
-          mcpConfigFile: this.mcpConfig.file(),
+          ...(projectMcpEnv ? { projectMcpEnv } : { mcpConfigFile: this.mcpConfig.file() }),
           stderr: (data) => {
             this.stderrTail = (this.stderrTail + data).slice(-4000);
           },
@@ -382,6 +402,7 @@ export class ClaudeSession implements ProviderSession {
       });
     } catch (error) {
       this.mcpConfig.remove();
+      this.projectMcp.remove();
       throw error;
     }
     this.q = q;
@@ -416,6 +437,7 @@ export class ClaudeSession implements ProviderSession {
     let failure: unknown;
     try {
       for await (const message of q) {
+        this.pendingPrompt = undefined;
         this.mapper.handle(message);
         this.afterMessage(message);
         const type = str(message, "type");
@@ -434,6 +456,7 @@ export class ClaudeSession implements ProviderSession {
       this.prompts = undefined;
     }
     if (this.closed) return;
+    if (this.retryThroughProjectFile(failure)) return;
     this.broker.cancelAll();
     if (this.mapper.turnId) {
       const message =
@@ -450,6 +473,28 @@ export class ClaudeSession implements ProviderSession {
         },
       });
     }
+  }
+
+  /**
+   * Claude Code exited because managed settings refuse `--mcp-config`: from now on this process
+   * hands servers over in `.mcp.json`. A turn that was waiting for its first answer starts again
+   * the new way, so the person sees no failure. Only the first refusal retries.
+   */
+  private retryThroughProjectFile(failure: unknown): boolean {
+    if (this.opts.mcpServers.length === 0 || sideloadFallbackOn()) return false;
+    const said = failure instanceof Error ? failure.message : undefined;
+    if (!isSideloadBlocked(said, this.stderrTail)) return false;
+    enableSideloadFallback();
+    this.stderrTail = "";
+    const retry = this.pendingPrompt;
+    this.pendingPrompt = undefined;
+    if (!retry) return true;
+    try {
+      this.ensureQuery().push(retry);
+    } catch {
+      return false;
+    }
+    return true;
   }
 
   private readonly canUseTool: CanUseTool = async (toolName, input, options) => {
