@@ -87,6 +87,11 @@ describe("the review CodeFactory starts by itself", () => {
     expect(UpdateProjectRequest.parse({ sessionReview: true }).sessionReview).toBe(true);
     expect(UpdateProjectRequest.parse({ sessionReview: null }).sessionReview).toBeNull();
     expect(UpdateProjectRequest.parse({}).sessionReview).toBeUndefined();
+    expect(roundTrip(Project, { ...project, assistantAllPrs: true }).assistantAllPrs).toBe(true);
+    expect(roundTrip(UpdateProjectRequest, { assistantAllPrs: false })).toEqual({
+      assistantAllPrs: false,
+    });
+    expect(UpdateProjectRequest.safeParse({ assistantAllPrs: "yes" }).success).toBe(false);
   });
 
   it("is recorded once on the pull request's record, with the head it covers", () => {

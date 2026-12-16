@@ -68,7 +68,7 @@ Notices are structured records, not text to be parsed back. They render as cards
 | `pm.message` | A PM messaged the orchestrator |
 | `factory.update` | Factory events: work ready to merge, failures, escalations, regressions, or the daily digest |
 
-**Wake-ups are rate limited.** Notices about work started by a PM, the orchestrator or an automation wake the PM after a 5-second debounce (30 seconds at most), and each role is woken at most 6 times per 10 minutes. New issues always wake the PM; PRs that don't belong to a session wake it only for openings and reviews.
+**Wake-ups are rate limited.** Notices about work started by a PM, the orchestrator or an automation wake the PM after a 5-second debounce (30 seconds at most), and each role is woken at most 6 times per 10 minutes. New issues always wake the PM. By default, PR notices cover only PRs linked to sessions in this CodeFactory; a session working on an existing PR's branch can also link it. On the project's Assistant page, turn on **Track other pull requests** to include the repository's other PRs: their openings and trusted reviews wake the Assistant, while checks and merges wait for its next digest. GitHub sync and factory PR handling are unchanged. Notices already waiting are discarded if the switch is turned off before delivery. Previously scheduled reminders still wake the Assistant once, but it is told not to check or reschedule another PR unless you explicitly requested the follow-up.
 
 ## Work keys and conflicts
 

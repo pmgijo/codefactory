@@ -95,6 +95,8 @@ export const projects = sqliteTable(
      * null: the mode's default.
      */
     sessionReview: integer("session_review", { mode: "boolean" }),
+    /** Whether the Assistant receives PR notices without a local session; null means off. */
+    assistantAllPrs: integer("assistant_all_prs", { mode: "boolean" }),
     /** A model per step for Assisted and Manual (`Project.tiers`); null: no tier is set. */
     tiers: json<ProjectTiers>("tiers"),
     /** The Jira space the project takes its tasks from (`Project.jira`); null: none. */

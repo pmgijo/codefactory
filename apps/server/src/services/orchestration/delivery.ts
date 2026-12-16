@@ -27,6 +27,8 @@ export interface NoticeDeliveryDeps {
   session: (id: string) => Session | undefined;
   /** The projects whose PMs may be woken (not archived). */
   projectIds: () => string[];
+  /** Excludes pending notices that no longer match the project's settings. */
+  allowNotice?: (notice: Notice) => boolean;
   /**
    * Waits before waking a role session again after a turn that carried notices failed, one
    * per attempt (default 30 s, 2 min, 10 min). After the last, the notices wait for the
@@ -62,17 +64,27 @@ export class NoticeDelivery {
 
   constructor(private readonly deps: NoticeDeliveryDeps) {}
 
+  /** Drop obsolete pending notices before they can wake or reach an Assistant. */
+  pending(target: "pm" | "orchestrator", projectId: string | null): Notice[] {
+    while (true) {
+      const notices = this.deps.notices.undelivered(target, projectId);
+      const excluded = notices.filter((notice) => this.deps.allowNotice?.(notice) === false);
+      if (excluded.length === 0) return notices;
+      this.deps.notices.markDelivered(excluded.map((notice) => notice.id));
+      const allowed = notices.filter((notice) => !excluded.includes(notice));
+      if (allowed.length > 0) return allowed;
+    }
+  }
+
   /** Prepend the status digest and the undelivered notices to a role session's input (§8.4). */
   decorate(session: Session, input: UserInput): DecoratedInput {
     if (session.role === "agent") return { input };
     try {
       const parts = [this.deps.digestFor(session)];
-      const pending = this.deps.notices
-        .undelivered(
-          session.role === "pm" ? "pm" : "orchestrator",
-          session.role === "pm" ? session.projectId : null,
-        )
-        .filter((n) => !this.claimed.has(n.id));
+      const pending = this.pending(
+        session.role === "pm" ? "pm" : "orchestrator",
+        session.role === "pm" ? session.projectId : null,
+      ).filter((n) => !this.claimed.has(n.id));
       parts.push(...(pending.length > 0 ? [renderNotices(pending, this.deps.projectName)] : []));
       parts.push(input.text);
       const ids = pending.map((n) => n.id);
@@ -100,11 +112,11 @@ export class NoticeDelivery {
 
   /** Wake every target whose wake-worthy notices are still undelivered (server start). */
   rearm(): void {
-    if (this.deps.notices.undelivered("orchestrator", null).some(wakesTarget)) {
+    if (this.pending("orchestrator", null).some(wakesTarget)) {
       this.deps.wakes.request("orchestrator");
     }
     for (const id of this.deps.projectIds()) {
-      if (this.deps.notices.undelivered("pm", id).some(wakesTarget)) {
+      if (this.pending("pm", id).some(wakesTarget)) {
         this.deps.wakes.request(`pm:${id}`);
       }
     }
