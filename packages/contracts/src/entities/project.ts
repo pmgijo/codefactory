@@ -91,6 +91,8 @@ const projectBase = {
    * on in Assisted, off in Manual). Optional, so events written before it existed still parse.
    */
   sessionReview: z.boolean().optional(),
+  /** Let the Assistant receive PR notices without a local session; absent means only local work. */
+  assistantAllPrs: z.boolean().optional(),
   /**
    * A model per step for Assisted and Manual (§15.4): three tiers, each unset until chosen, and
    * a switch that leaves them all unused. The session you start keeps the model you picked; a

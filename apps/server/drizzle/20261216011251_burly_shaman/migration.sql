@@ -1,0 +1,1 @@
+ALTER TABLE `projects` ADD `assistant_all_prs` integer;
