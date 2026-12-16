@@ -132,6 +132,8 @@ export const UpdateProjectRequest = z.object({
    * null puts it back on the mode's default.
    */
   sessionReview: z.boolean().nullable().optional(),
+  /** Whether the Assistant receives notices for pull requests without a local session. */
+  assistantAllPrs: z.boolean().optional(),
   /**
    * The project's tiers for Assisted and Manual (`Project.tiers`): each tier's provider and
    * model, and the switch that leaves them unused. A partial change keeps the tiers it doesn't

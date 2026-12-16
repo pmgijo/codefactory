@@ -3,6 +3,7 @@ import type {
   GithubIssue,
   GithubPr,
   GithubReview,
+  Notice,
   RawEventEnvelope,
   Session,
 } from "@codefactory/contracts";
@@ -19,6 +20,25 @@ export const GITHUB_NOTICE_EVENTS = new Set([
   "review.submitted",
 ]);
 
+/** Applies the current PR scope to notices already waiting when the setting changes. */
+export function allowsGithubNotice(
+  notice: Notice,
+  session: (id: string) => Session | undefined,
+  allPrs: (projectId: string) => boolean,
+): boolean {
+  if (
+    notice.target !== "pm" ||
+    notice.type === "issue.opened" ||
+    !GITHUB_NOTICE_EVENTS.has(notice.type)
+  ) {
+    return true;
+  }
+  return (
+    (notice.sessionId !== null && session(notice.sessionId) !== undefined) ||
+    (notice.projectId !== null && allPrs(notice.projectId))
+  );
+}
+
 const clip = (text: string, max = 300) =>
   text.length > max ? `${text.slice(0, max - 3)}...` : text;
 
@@ -34,8 +54,9 @@ function failedChecks(pr: GithubPr): string[] {
 
 /**
  * Typed PM notices for GitHub sync events. A PR owned by a CodeFactory session wakes the PM the way
- * that session's own notices do (`wakesPm`); for other PRs, opened PRs and reviews wake the PM
- * while check results and merges only show up in its next digest. New issues always wake it,
+ * that session's own notices do (`wakesPm`). Other PRs are ignored unless the project opts in;
+ * then openings and trusted reviews wake the PM, and checks and merges wait for its next digest.
+ * New issues always wake it,
  * so it can triage them. Ids derive from the event source, so a repeated sync adds nothing.
  * A review from someone without write access (neither the account it was read with nor one of
  * the project's `trustedAuthors`) carries no body and doesn't wake the PM: on a public
@@ -45,6 +66,7 @@ export function deriveGithubNotices(
   events: RawEventEnvelope[],
   session: (id: string) => Session | undefined,
   trustedAuthors?: TrustedAuthors,
+  allPrs?: (projectId: string) => boolean,
 ): DerivedNotice[] {
   const out: DerivedNotice[] = [];
   for (const e of events) {
@@ -75,6 +97,7 @@ export function deriveGithubNotices(
       viewer?: string | null;
     };
     const owner = pr.sessionId ? session(pr.sessionId) : undefined;
+    if (!owner && !allPrs?.(pr.projectId)) continue;
     const ownerWakes = owner ? wakesPm(owner) : null;
     const common = { projectId: pr.projectId, target: "pm" as const, sessionId: pr.sessionId };
     const head = pr.headSha ?? pr.updatedAt;

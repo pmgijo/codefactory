@@ -38,7 +38,7 @@ import {
   renderProjectDigest,
   sharedWork,
 } from "./digest";
-import { deriveGithubNotices, GITHUB_NOTICE_EVENTS } from "./github-notices";
+import { allowsGithubNotice, deriveGithubNotices, GITHUB_NOTICE_EVENTS } from "./github-notices";
 import { type HeldMessage, LoopGuard, type MessageOrigin, turnOriginsIn } from "./loop-guard";
 import { ProjectNotes } from "./notes";
 import {
@@ -187,6 +187,12 @@ export class OrchestrationService {
       projectName: (id) => this.projectName(id),
       session: (id) => deps.repo.find(id)?.session,
       projectIds: () => deps.projects.list().flatMap((p) => (p.archivedAt ? [] : [p.id])),
+      allowNotice: (notice) =>
+        allowsGithubNotice(
+          notice,
+          (id) => deps.repo.find(id)?.session,
+          (id) => deps.projects.get(id).assistantAllPrs === true,
+        ),
       retryDelaysMs: deps.options?.failedTurnRetryMs,
       log: deps.log,
     });
@@ -484,7 +490,12 @@ export class OrchestrationService {
             turnKind: (sessionId, turnId) => this.deps.repo.turn(sessionId, turnId)?.kind,
             mcpServer: (sessionId, itemId) => formServerOf(this.deps.repo, sessionId, itemId),
           }),
-          ...deriveGithubNotices(events, session, this.deps.trustedAuthors),
+          ...deriveGithubNotices(
+            events,
+            session,
+            this.deps.trustedAuthors,
+            (id) => this.deps.projects.get(id).assistantAllPrs === true,
+          ),
         ];
         for (const { notice, wake } of derived) this.notify(notice, wake);
       } catch (error) {
@@ -497,7 +508,7 @@ export class OrchestrationService {
   private async fire(key: string): Promise<WakeResult> {
     const role: OrchestrationRole = key === "orchestrator" ? "orchestrator" : "pm";
     const projectId = role === "pm" ? key.slice(3) : null;
-    if (this.notices.undelivered(role, projectId).length === 0) return "empty";
+    if (this.delivery.pending(role, projectId).length === 0) return "empty";
     // An archived project's sessions take no input (§13): its PM isn't woken, or started.
     if (inArchivedProject(this.deps.projects, { projectId })) return "empty";
     const session = await this.roles.ensure(role, projectId);
@@ -506,7 +517,12 @@ export class OrchestrationService {
     // lands on the smaller one. A compaction is a turn: the wake retries (busy) once it ended.
     const prepared = await this.context.prepare(session);
     if (prepared.action === "compacting") return "busy";
-    const text = prepared.action === "reset" ? `${prepared.carry}\n\n${WAKE_TEXT}` : WAKE_TEXT;
+    const prScope =
+      projectId && this.deps.projects.get(projectId).assistantAllPrs !== true
+        ? " Only follow up automatically on pull requests linked to this CodeFactory's sessions. If an earlier reminder is about another pull request, don't check it or reschedule it unless the user explicitly requested that follow-up."
+        : "";
+    const wake = `${WAKE_TEXT}${prScope}`;
+    const text = prepared.action === "reset" ? `${prepared.carry}\n\n${wake}` : wake;
     await this.deps.sessions.send(
       prepared.session.id,
       { input: { text, attachments: [] }, whenBusy: "reject" },

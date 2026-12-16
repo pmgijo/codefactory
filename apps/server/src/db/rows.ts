@@ -59,6 +59,7 @@ export function projectToRow(p: Project): ProjectRow {
     executionBackend: p.execution?.backend ?? "local",
     // Absent: the mode's default, which is a null column.
     sessionReview: p.sessionReview ?? null,
+    assistantAllPrs: p.assistantAllPrs ?? null,
     tiers: p.tiers ?? null,
     jira: p.jira ?? null,
     automationIntake: p.automationIntake ?? null,
@@ -82,6 +83,7 @@ export function rowToProject(r: ProjectRow): Project {
     remoteWarning,
     executionBackend,
     sessionReview,
+    assistantAllPrs,
     tiers,
     jira,
     automationIntake,
@@ -96,6 +98,7 @@ export function rowToProject(r: ProjectRow): Project {
     ...rest,
     execution: { backend: executionBackend },
     ...(sessionReview === null ? {} : { sessionReview }),
+    ...(assistantAllPrs === null ? {} : { assistantAllPrs }),
     ...(tiers === null ? {} : { tiers }),
     ...(jira === null ? {} : { jira }),
     ...(automationIntake === null ? {} : { automationIntake }),

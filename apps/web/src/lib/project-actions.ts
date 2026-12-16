@@ -107,6 +107,23 @@ export function useProjectActions() {
           return false;
         }
       },
+      setAssistantAllPrs: async (project: Project, assistantAllPrs: boolean) => {
+        const set = (value: boolean | undefined) =>
+          setProjects((list) =>
+            list.map((p) => (p.id === project.id ? { ...p, assistantAllPrs: value } : p)),
+          );
+        set(assistantAllPrs);
+        try {
+          await client.updateProject(project.id, { assistantAllPrs });
+          return true;
+        } catch (error) {
+          set(project.assistantAllPrs);
+          toast.error(`Couldn't change ${project.name}'s Assistant PR scope`, {
+            description: message(error),
+          });
+          return false;
+        }
+      },
       /**
        * The project's tiers for Assisted and Manual (§15.4, `Project.tiers`): the patch names
        * only what changes (a tier's model, null to unset it, or the switch), so the rest stay.
