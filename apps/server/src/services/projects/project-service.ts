@@ -157,6 +157,7 @@ export class ProjectService {
     // The default review of sessions' pull requests (§9); null goes back to the mode's default.
     if (patch.sessionReview === null) delete next.sessionReview;
     else if (patch.sessionReview !== undefined) next.sessionReview = patch.sessionReview;
+    if (patch.assistantAllPrs !== undefined) next.assistantAllPrs = patch.assistantAllPrs;
     // A model per step (§15.4): a patch changes the tiers it names; null clears them all.
     if (patch.tiers === null) delete next.tiers;
     else if (patch.tiers !== undefined) {
