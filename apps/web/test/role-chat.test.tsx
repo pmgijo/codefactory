@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RoleChat, roleDraftKey } from "@/components/orchestration/role-chat";
 import type { CodeFactoryClient } from "@/lib/api/client";
 import { createMockClient } from "@/lib/api/mock";
+import { PmPage } from "@/routes/pm";
 import { getDraft, useComposerStore } from "@/stores/composer";
 import { renderWithClient } from "./utils";
 
@@ -76,6 +77,19 @@ beforeEach(() => {
 });
 
 describe("RoleChat before the role session exists", () => {
+  it("defaults the Assistant to local PRs and saves the opt-in for other PRs", async () => {
+    const client = freshInstall();
+    const update = vi.spyOn(client, "updateProject");
+    renderWithClient(<PmPage projectId="p-storefront" />, client, { withRouter: true });
+    const toggle = await screen.findByRole("switch", { name: "Track other pull requests" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith("p-storefront", { assistantAllPrs: true }),
+    );
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("offers dictation with its shortcut, in the language from Settings", async () => {
     renderWithClient(
       <RoleChat kind="pm" projectId="p-storefront" empty={() => null} />,

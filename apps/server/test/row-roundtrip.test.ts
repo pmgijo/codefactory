@@ -54,6 +54,7 @@ const project: Project = {
   writableFolders: ["/Users/me/work/app"],
   // false, not true: an absent switch is the mode's default, and false must survive too.
   sessionReview: false,
+  assistantAllPrs: true,
   tiers: {
     tiers: {
       strong: { provider: "claude", model: "opus" },

@@ -106,6 +106,29 @@ describe("a project's review switch", () => {
     expect(service.get(id).sessionReview).toBeUndefined();
   });
 
+  describe("a project's Assistant PR scope", () => {
+    it("defaults to local work and survives projection rebuilds", async () => {
+      const id = await add();
+      expect(service.get(id).assistantAllPrs).toBeUndefined();
+      service.update(id, { assistantAllPrs: true });
+      expect(service.get(id).assistantAllPrs).toBe(true);
+      const rebuilt = openDatabase(join(dir, "rebuilt.db"));
+      opened.push(rebuilt);
+      rebuilt.db.transaction((tx) => {
+        for (const raw of store.listAfter(0, 10_000)) applyProjection(tx, EventEnvelope.parse(raw));
+      });
+      const again = new ProjectService({
+        db: rebuilt.db,
+        store: new EventStore(rebuilt.db),
+        exec: runTool,
+        projectsDir: join(dir, "clones"),
+      });
+      expect(again.get(id).assistantAllPrs).toBe(true);
+      service.update(id, { assistantAllPrs: false });
+      expect(service.get(id).assistantAllPrs).toBe(false);
+    });
+  });
+
   it("survives a rebuild of the projections from the log", async () => {
     const id = await add();
     service.update(id, { sessionReview: false });
