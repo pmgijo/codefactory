@@ -121,7 +121,7 @@ export function BudgetsPanel() {
 
   const list = budgets.data?.budgets ?? [];
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3">
+    <div className="@container rounded-xl border border-border bg-card px-4 py-3">
       <div className="flex items-center gap-2">
         <BellRing className="size-4 text-muted-foreground" />
         <h3 className="text-sm font-medium">Budgets and alerts</h3>
@@ -161,7 +161,7 @@ export function BudgetsPanel() {
         ))}
       </div>
       {adding && (
-        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs @2xl:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
           <Select value={projectId} onValueChange={setProjectId}>
             <SelectTrigger size="sm" aria-label="Scope" className="w-full">
               <SelectValue />
@@ -202,7 +202,7 @@ export function BudgetsPanel() {
             onChange={setWarn}
             placeholder="Alert %"
           />
-          <div className="col-span-2 flex justify-end gap-1 md:col-span-1">
+          <div className="col-span-2 flex justify-end gap-1 @2xl:col-span-1">
             <Button size="sm" variant="outline" onClick={() => setAdding(false)}>
               Cancel
             </Button>
