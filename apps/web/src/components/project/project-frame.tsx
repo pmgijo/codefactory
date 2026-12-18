@@ -100,6 +100,7 @@ export function ProjectFrame({
         section={section}
         counts={{ sessions, automations: on, context: toReview }}
         factory={isFactoryMode(project.autonomyMode)}
+        github={project.kind === "github"}
         jira={Boolean(project.jira)}
         security={Boolean(project.security || project.sonar)}
         actions={actions}

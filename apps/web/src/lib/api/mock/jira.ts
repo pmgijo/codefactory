@@ -88,6 +88,8 @@ const DESCRIPTIONS: Record<number, string> = {
   ].join("\n"),
   139: "A refund can be created for more than the original charge when the request is split across two calls. Reproduce: refund 60 then 50 on a 100 charge; both succeed.",
   131: "Finance needs a CSV export of invoices for a date range, with one row per line item.",
+  // Atlassian may answer with a description as HTML.
+  127: "<h2>Why</h2><p>Integrators keep asking how to <strong>verify</strong> our webhook signatures.</p><h3>Scope</h3><ul><li>The header and the hashing</li><li>A Node example</li></ul>",
 };
 
 export function mockJiraApi(world: MockWorld): JiraApi {
