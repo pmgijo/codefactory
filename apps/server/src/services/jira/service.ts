@@ -271,6 +271,10 @@ export class JiraService {
           cloudId: site.cloudId,
           jql: jiraLinkJql(link),
           fields: [...SEARCH_FIELDS],
+          // The default compact view returns an assignee as only `{ displayName }`, with no
+          // account id, so "assigned to me" would never match. `evidence` keeps the account id.
+          // (Dropped by `argsFor` if the server's tool doesn't list `view`.)
+          view: "evidence",
           maxResults: PAGE,
           ...(next ? { nextPageToken: next } : {}),
         });
