@@ -18,6 +18,9 @@ const ON_DEMAND = ["@anthropic-ai/claude-agent-sdk"];
  * The Claude Agent SDK is not redistributed: it stays external, and the build flag below makes
  * the loader install it from npm into `<home>/deps` on first use (without its platform
  * binaries; the adapter runs the user's installed `claude`).
+ *
+ * Every build is minified and ships no source maps: the maps would carry the original sources,
+ * and the published package should not expose them.
  */
 export default defineConfig({
   entry: { cli: "src/cli.ts", runner: "src/runner.ts" },
@@ -28,7 +31,8 @@ export default defineConfig({
   clean: true,
   dts: false,
   fixedExtension: false,
-  sourcemap: true,
+  sourcemap: false,
+  minify: true,
   deps: { onlyBundle: false, neverBundle: ON_DEMAND },
   define: {
     __CODEFACTORY_CLAUDE_SDK_ON_DEMAND__: "true",
