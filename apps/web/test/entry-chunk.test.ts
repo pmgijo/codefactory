@@ -26,6 +26,11 @@ const HEAVY: { name: string; matches: (dep: string) => boolean }[] = [
   { name: "charts (recharts)", matches: (d) => isPackage(d, "recharts") },
   { name: "the code editor (@codemirror/*)", matches: (d) => d.startsWith("@codemirror/") },
   { name: "the Factory view", matches: (d) => d === "src/routes/factory-view.tsx" },
+  {
+    name: "the markdown renderer (streamdown, shiki)",
+    matches: (d) =>
+      isPackage(d, "streamdown") || d.startsWith("@streamdown/") || isPackage(d, "shiki"),
+  },
 ];
 
 function isPackage(dep: string, pkg: string): boolean {
