@@ -63,6 +63,7 @@ export * from "./items";
 export * from "./jira";
 export * from "./mcp-status";
 export * from "./model-tiers";
+export * from "./node-runtime";
 export * from "./orchestration";
 export * from "./orchestration-api";
 export * from "./pr-gates";
