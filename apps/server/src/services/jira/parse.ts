@@ -210,11 +210,35 @@ export function argsFor(
   return out;
 }
 
-/** The signed-in account `atlassianUserInfo` answers with, wherever its id sits. */
+/**
+ * The signed-in account `atlassianUserInfo` answers with, wherever its id sits: at the top, under
+ * `user`, or inside a `data` wrapper (`{ data: { accountId } }`, as the server answers now). With
+ * no name in the answer, the name is the account id until one is known.
+ */
 export function parseAccount(payload: Json): JiraAccount | null {
-  const v = isObject(payload) && isObject(payload.user) ? payload.user : payload;
-  if (!isObject(v)) return null;
-  const accountId = str(v.account_id) ?? str(v.accountId) ?? str(v.id);
-  if (!accountId) return null;
-  return { accountId, name: str(v.name) ?? str(v.displayName) ?? str(v.email) ?? accountId };
+  const levels = isObject(payload) ? [payload, payload.data] : [];
+  for (const level of levels) {
+    const v = isObject(level) && isObject(level.user) ? level.user : level;
+    if (!isObject(v)) continue;
+    const accountId = str(v.account_id) ?? str(v.accountId) ?? str(v.id);
+    if (!accountId) continue;
+    return { accountId, name: str(v.name) ?? str(v.displayName) ?? str(v.email) ?? accountId };
+  }
+  return null;
+}
+
+/**
+ * The keys of an answer, and of a `data` or `user` object inside it, for a log line about an
+ * answer CodeFactory couldn't read. Names only, never values.
+ */
+export function payloadKeys(payload: Json): string {
+  if (!isObject(payload)) return Array.isArray(payload) ? "a list" : typeof payload;
+  return Object.entries(payload)
+    .map(([key, value]) =>
+      (key === "data" || key === "user") && isObject(value)
+        ? `${key}{${Object.keys(value).join(",")}}`
+        : key,
+    )
+    .join(",")
+    .slice(0, 300);
 }

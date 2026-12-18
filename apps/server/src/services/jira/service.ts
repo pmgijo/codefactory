@@ -18,7 +18,14 @@ import { badRequest } from "../errors";
 import type { SecretStore } from "../secrets";
 import { AtlassianMcp, type JiraMcp, JiraSignInNeeded } from "./mcp";
 import { JiraOAuth } from "./oauth";
-import { parseAccount, parseSearch, parseSites, SEARCH_FIELDS, siteFor } from "./parse";
+import {
+  parseAccount,
+  parseSearch,
+  parseSites,
+  payloadKeys,
+  SEARCH_FIELDS,
+  siteFor,
+} from "./parse";
 import { JiraStore } from "./store";
 
 /**
@@ -63,6 +70,7 @@ export class JiraService {
   private readonly url: string;
   private sites: JiraSiteAccess[] | null = null;
   private account: JiraAccount | null = null;
+  private loggedUnreadableAccount = false;
   private error: string | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = new Map<string, Promise<void>>();
@@ -141,6 +149,7 @@ export class JiraService {
     this.sites = null;
     await this.mcp.close();
     this.account = null;
+    this.loggedUnreadableAccount = false;
     await this.loadSites().catch(() => undefined);
     await this.loadAccount();
     void this.syncAll();
@@ -173,11 +182,30 @@ export class JiraService {
   /** Read who is signed in; a failure leaves it unknown (nothing is taken in until it's known). */
   private async loadAccount(): Promise<void> {
     try {
-      this.account = parseAccount(await this.mcp.call("atlassianUserInfo", {}));
+      const payload = await this.mcp.call("atlassianUserInfo", {});
+      this.account = parseAccount(payload);
+      if (this.account === null && !this.loggedUnreadableAccount) {
+        // Said once: status() asks again on every call while the account is unknown.
+        this.loggedUnreadableAccount = true;
+        this.deps.log?.(
+          `jira: Atlassian answered with no account id CodeFactory can read (keys: ${payloadKeys(payload)}); Jira intake waits until it's known`,
+        );
+      }
     } catch (error) {
       if (error instanceof JiraSignInNeeded) this.error = error.message;
       this.deps.log?.(`jira: reading the signed-in account failed: ${message(error)}`);
     }
+  }
+
+  /**
+   * Atlassian's answer may carry no name (the account id stands in, `parseAccount`): take it from
+   * a task assigned to the account instead, which names its assignee.
+   */
+  private nameFromTasks(tasks: JiraTask[]): void {
+    const account = this.account;
+    if (!account || account.name !== account.accountId) return;
+    const name = tasks.find((t) => t.assigneeId === account.accountId && t.assignee)?.assignee;
+    if (name) this.account = { ...account, name: name.slice(0, 200) };
   }
 
   private async loadSites(): Promise<JiraSiteAccess[]> {
@@ -285,6 +313,7 @@ export class JiraService {
       } while (next && tasks.length < JIRA_TASKS_MAX);
       this.store.record(projectId, tasks.slice(0, JIRA_TASKS_MAX));
       if (this.account === null) await this.loadAccount();
+      this.nameFromTasks(tasks);
       await this.deps.onSynced?.(projectId, this.store.tasks(projectId), this.me());
     } catch (error) {
       if (error instanceof JiraSignInNeeded) this.error = error.message;

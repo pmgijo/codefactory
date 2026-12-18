@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   argsFor,
   descriptionText,
+  parseAccount,
   parseSearch,
   parseSites,
+  payloadKeys,
   siteFor,
   toolPayload,
 } from "../src/services/jira/parse";
@@ -38,6 +40,29 @@ describe("Atlassian's answers", () => {
     });
     expect(toolPayload({ content: [{ type: "text", text: "No access" }] })).toBe("No access");
     expect(toolPayload({ content: [] })).toBeNull();
+  });
+
+  it("finds the signed-in account at the top, under user, or inside a data wrapper", () => {
+    const ada = { accountId: "acc-1", name: "Ada" };
+    expect(parseAccount({ account_id: "acc-1", name: "Ada" })).toEqual(ada);
+    expect(parseAccount({ user: { accountId: "acc-1", displayName: "Ada" } })).toEqual(ada);
+    expect(parseAccount({ data: { accountId: "acc-1", name: "Ada" } })).toEqual(ada);
+    expect(parseAccount({ data: { user: { account_id: "acc-1", name: "Ada" } } })).toEqual(ada);
+    // The id at the top wins over an unrelated data object.
+    expect(parseAccount({ accountId: "acc-1", name: "Ada", data: { other: 1 } })).toEqual(ada);
+    // No name in the answer: the id stands in until one is known.
+    expect(parseAccount({ data: { accountId: "acc-1" } })).toEqual({
+      accountId: "acc-1",
+      name: "acc-1",
+    });
+    expect(parseAccount({ data: { nothing: "here" } })).toBeNull();
+    expect(parseAccount("No access")).toBeNull();
+  });
+
+  it("names an unreadable answer's keys, never its values", () => {
+    expect(payloadKeys({ data: { profile: "secret" }, ok: true })).toBe("data{profile},ok");
+    expect(payloadKeys("text")).toBe("string");
+    expect(payloadKeys([1])).toBe("a list");
   });
 
   it("finds the sites and the one a link names", () => {

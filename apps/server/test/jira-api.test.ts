@@ -25,6 +25,7 @@ let base: string;
 let server: RunningServer;
 let calls: { tool: string; args: Record<string, unknown> }[];
 let issues: unknown[];
+let userInfo: unknown;
 
 /** Atlassian's OAuth as the SDK runs it: a page to open, then tokens for the right code. */
 async function scriptedAuth(
@@ -49,7 +50,7 @@ const mcp = (oauth: JiraOAuth): JiraMcp => ({
   async call(tool, args) {
     if (!(await oauth.tokens())) throw new Error("not signed in");
     calls.push({ tool, args });
-    if (tool === "atlassianUserInfo") return { account_id: "acc-me", name: "Ada Lovelace" };
+    if (tool === "atlassianUserInfo") return userInfo;
     if (tool === "getAccessibleAtlassianResources") {
       return [{ id: "cloud-1", url: "https://acme.atlassian.net", name: "Acme" }];
     }
@@ -74,6 +75,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<{ status: n
 beforeEach(async () => {
   base = mkdtempSync(join(tmpdir(), "cf-jira-"));
   calls = [];
+  userInfo = { account_id: "acc-me", name: "Ada Lovelace" };
   issues = [
     {
       key: "PAY-142",
@@ -197,5 +199,42 @@ describe("Jira", () => {
     });
     expect(after.body.tasks).toEqual([]);
     expect((await api<JiraTasksResponse>(`/api/projects/${id}/jira/tasks`)).body.tasks).toEqual([]);
+  });
+
+  it("reads an account inside a data wrapper and names it from a task assigned to it", async () => {
+    // Atlassian's answer now: the id inside `data`, with no name.
+    userInfo = { data: { accountId: "acc-me" } };
+    issues = [
+      {
+        key: "PAY-7",
+        fields: {
+          summary: "Mine",
+          status: { name: "To Do", statusCategory: { key: "new" } },
+          assignee: { accountId: "acc-me", displayName: "Ada Lovelace" },
+          labels: ["codefactory"],
+        },
+      },
+    ];
+    const { body: project } = await api<{ project: Project }>("/api/projects", {
+      method: "POST",
+      body: JSON.stringify({ source: { type: "local", path: folder() } }),
+    });
+    const id = project.project.id;
+    await api(`/api/projects/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ jira: { site: "acme.atlassian.net", projectKey: "PAY" } }),
+    });
+    const { body } = await api<JiraConnectResponse>("/api/jira/connect", { method: "POST" });
+    const state = new URL(body.authorizeUrl ?? "").searchParams.get("state");
+    await fetch(`${server.url}/api/jira/callback?code=good-code&state=${state}`);
+
+    const read = await api<JiraTasksResponse>(`/api/projects/${id}/jira/refresh`, {
+      method: "POST",
+    });
+    expect(read.body.me).toBe("acc-me");
+    expect((await api<JiraConnection>("/api/jira")).body.account).toEqual({
+      accountId: "acc-me",
+      name: "Ada Lovelace",
+    });
   });
 });

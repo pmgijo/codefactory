@@ -20,13 +20,17 @@ export function JiraSignIn() {
   const { signIn, signOut } = useJiraSignIn();
   const state = status?.state ?? "disconnected";
   const sites = status?.sites.map((s) => new URL(s.url).host).join(", ");
+  // Signed in, but Atlassian's answer didn't say which account: no task counts as this person's.
+  const accountUnknown = state === "connected" && !status?.account;
   return (
     <div
       className="flex items-center gap-3 px-3.5 py-3"
       data-testid="jira-sign-in"
       data-state={state}
     >
-      {state === "connected" ? (
+      {accountUnknown ? (
+        <TriangleAlert className="size-4 shrink-0 text-status-waiting" />
+      ) : state === "connected" ? (
         <CircleCheck className="size-4 shrink-0 text-status-done" />
       ) : state === "error" ? (
         <TriangleAlert className="size-4 shrink-0 text-status-failed" />
@@ -52,6 +56,12 @@ export function JiraSignIn() {
               ? status?.error
               : "Sign in once; every project's Jira link uses it. Your Atlassian admin may need to allow it."}
         </div>
+        {accountUnknown && (
+          <div className="mt-0.5 text-status-waiting" data-testid="jira-account-unknown">
+            CodeFactory can't tell which Atlassian account this is, so it takes in no Jira tasks
+            yet. Signing in again may help; the server log says what Atlassian answered.
+          </div>
+        )}
       </div>
       {state === "connected" ? (
         <Button
