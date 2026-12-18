@@ -10,6 +10,7 @@ import { sendToSession } from "@/lib/send-to-session";
 import { matchesCombo, shortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { getDraft, useComposerStore } from "@/stores/composer";
+import { usePendingSends } from "@/stores/pending-sends";
 import {
   ComposerBox,
   canSendDraft,
@@ -208,6 +209,9 @@ export function Composer({
   );
 }
 
+/** How long a sent message stays pending once the server took it, if the agent's copy never comes. */
+const PENDING_GRACE_MS = 5_000;
+
 /** The composer of a session: sends, queues or steers, stops a turn, and edits its options. */
 export function SessionComposer({
   session,
@@ -226,15 +230,31 @@ export function SessionComposer({
   const provider = providers.find((p) => p.id === session.provider);
 
   // The input is captured at submit time: `onMutate` clears the draft before `mutationFn` runs.
+  // A plain send shows at the end of the transcript until the agent records it, which can take
+  // seconds when the agent starts again (`PendingMessage`); queued and steered ones don't.
   const send = useMutation({
     mutationFn: ({ sendMode, input }: { sendMode: SendMode; input: UserInputInit }) =>
       sendToSession(client, session, input, sendMode),
-    onMutate: () => clear(session.id),
-    onSuccess: (_d, { sendMode }) => {
+    onMutate: ({ sendMode, input }) => {
+      clear(session.id);
+      if (sendMode !== "send") return { pendingId: null };
+      const pendingId = usePendingSends.getState().add(session.id, {
+        text: input.text ?? "",
+        attachments: input.attachments?.length ?? 0,
+      });
+      return { pendingId };
+    },
+    onSuccess: (_d, { sendMode }, context) => {
       // Queued messages show in the tray above the composer.
       if (sendMode === "steer") toast("Sent to the running turn");
+      // The agent's copy normally replaces it at once; in case it never comes (queued after all).
+      const pendingId = context?.pendingId;
+      if (pendingId) {
+        setTimeout(() => usePendingSends.getState().clear(session.id, pendingId), PENDING_GRACE_MS);
+      }
     },
-    onError: (e, { input }) => {
+    onError: (e, { input }, context) => {
+      if (context?.pendingId) usePendingSends.getState().clear(session.id, context.pendingId);
       setText(session.id, input.text);
       toast.error("Message not sent", { description: e.message });
     },

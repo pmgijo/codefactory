@@ -6,6 +6,7 @@ import type { EarlierTurns } from "@/lib/queries";
 import type { TranscriptState } from "@/lib/transcript/reducer";
 import { buildTimeline, rowIndexOfItem, type TimelineRow } from "@/lib/transcript/timeline";
 import { cn } from "@/lib/utils";
+import { PendingMessage } from "./pending-message";
 import { TimelineRowView } from "./timeline-row";
 
 const gapAfter = (row: TimelineRow, next: TimelineRow | undefined): number => {
@@ -217,6 +218,15 @@ export function Transcript({
               );
             })}
           </div>
+          <PendingMessage
+            sessionId={sessionId}
+            rows={rows}
+            onShow={() => {
+              // You just sent it: follow the end to show it, wherever you had scrolled.
+              stick.current = true;
+              requestAnimationFrame(() => scrollToEnd());
+            }}
+          />
           {footer}
         </div>
       </div>
