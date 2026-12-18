@@ -1,4 +1,4 @@
-import type { Role } from "@codefactory/contracts";
+import { MAX_ATTACHMENT_LIMIT_MB, type Role } from "@codefactory/contracts";
 import { Loader2, RotateCw } from "lucide-react";
 import { ProviderMark } from "@/components/common/bits";
 import { NumberField } from "@/components/common/number-field";
@@ -97,6 +97,20 @@ export function GeneralSettings() {
           <Switch
             checked={settings.sessions.archiveOnMerge}
             onCheckedChange={(v) => update({ sessions: { archiveOnMerge: v } })}
+          />
+        </SettingRow>
+        <SettingRow
+          label="Attachment size limit"
+          help={`Largest file or image you can attach to a message, in MB (up to ${MAX_ATTACHMENT_LIMIT_MB}). Files are stored for the agent to open with its tools; a bigger limit doesn't give the model a bigger context.`}
+        >
+          <NumberField
+            min={1}
+            max={MAX_ATTACHMENT_LIMIT_MB}
+            aria-label="Attachment size limit in MB"
+            value={settings.attachments.maxFileMb}
+            onChange={(maxFileMb) => update({ attachments: { maxFileMb } })}
+            wrapperClassName="w-24"
+            className="h-8 text-xs"
           />
         </SettingRow>
       </SettingsSection>

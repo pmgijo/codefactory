@@ -2,6 +2,7 @@ import type {
   ArchivedSessionsPage,
   ArchivedSessionsQueryInit,
   ArchiveSessionResponse,
+  AttachmentUpload,
   CancelReviewResponse,
   ClaudeSdkStatus,
   CompactSessionResponse,
@@ -171,6 +172,12 @@ export interface CodeFactoryClient {
    */
   getToolOutput(sessionId: string, itemId: string): Promise<ToolOutputResponse>;
   sendMessage(sessionId: string, input: UserInputInit, mode: SendMode): Promise<void>;
+  /**
+   * Upload a file attached in the composer, streamed from disk as it is (no base64), before the
+   * message that sends it names it by `uploadId`. Rejects with the server's message past the
+   * `attachments.maxFileMb` limit.
+   */
+  uploadAttachment(file: File): Promise<AttachmentUpload>;
   /** Spec first: approve the agent's spec as edited, or ask for changes (§16.4). */
   decideSpec(sessionId: string, decision: SessionSpecDecision): Promise<{ spec: SessionSpec }>;
   interrupt(sessionId: string): Promise<void>;
