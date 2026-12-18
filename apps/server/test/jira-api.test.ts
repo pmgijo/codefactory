@@ -185,6 +185,8 @@ describe("Jira", () => {
     const search = calls.find((c) => c.tool === "searchJiraIssuesUsingJql");
     expect(search?.args).toMatchObject({
       cloudId: "cloud-1",
+      // The compact view leaves the assignee's account id out, which "mine" matches on.
+      view: "evidence",
       jql: 'project = "PAY" AND statusCategory != Done AND (labels = codefactory) ORDER BY updated DESC',
     });
 
