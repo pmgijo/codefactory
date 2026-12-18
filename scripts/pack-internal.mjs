@@ -1,13 +1,21 @@
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const [destination, version] = process.argv.slice(2);
 if (!destination || !/^\d+\.\d+\.\d+$/.test(version ?? "")) {
   throw new Error("Usage: node scripts/pack-internal.mjs <empty-directory> <version>");
 }
+const source = resolve(import.meta.dirname, "../apps/cli");
+const maps = readdirSync(resolve(source, "dist"), { recursive: true }).filter((f) =>
+  String(f).endsWith(".map"),
+);
+if (maps.length > 0) {
+  throw new Error(
+    `dist holds source maps (${maps.slice(0, 3).join(", ")}); rebuild before packing`,
+  );
+}
 const target = resolve(destination);
 mkdirSync(target, { recursive: false });
-const source = resolve(import.meta.dirname, "../apps/cli");
 const pkg = JSON.parse(readFileSync(resolve(source, "package.json"), "utf8"));
 pkg.version = version;
 delete pkg.scripts;
