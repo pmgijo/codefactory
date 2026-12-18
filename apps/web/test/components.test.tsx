@@ -1,11 +1,12 @@
 import type { ItemOf, UserQuestion } from "@codefactory/contracts";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ConflictCard } from "@/components/project/conflict-card";
 import { ApprovalCard } from "@/components/thread/cards/approval-card";
 import { QuestionCard } from "@/components/thread/cards/question-card";
 import { SubagentCard } from "@/components/thread/cards/subagent-card";
+import { preloadMarkdown } from "@/components/thread/markdown";
 import { WorkGroup } from "@/components/thread/work/work-group";
 import { usageKeys } from "@/components/usage/api";
 import { mockUsageApi } from "@/components/usage/mock-data";
@@ -13,6 +14,9 @@ import { createMockClient } from "@/lib/api/mock";
 import { conflicts } from "@/lib/api/mock/fixtures/sessions";
 import type { WorkEntry } from "@/lib/transcript/timeline";
 import { renderWithClient } from "./utils";
+
+// The markdown renderer loads on demand; load it first, as the app does after its first paint.
+beforeAll(() => preloadMarkdown());
 
 const approval: ItemOf<"approval_request"> = {
   id: "ap",

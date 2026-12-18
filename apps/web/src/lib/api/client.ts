@@ -2,6 +2,7 @@ import type {
   ArchivedSessionsPage,
   ArchivedSessionsQueryInit,
   ArchiveSessionResponse,
+  AttachmentUpload,
   CancelReviewResponse,
   ClaudeSdkStatus,
   CompactSessionResponse,
@@ -28,7 +29,7 @@ import type {
   LoginCommandResponse,
   LoginToolId,
   Project,
-  ProjectCheck,
+  ProjectChecksResponse,
   ProjectModelsResponse,
   ProviderHistoryResponse,
   RefreshModelsResponse,
@@ -171,6 +172,12 @@ export interface CodeFactoryClient {
    */
   getToolOutput(sessionId: string, itemId: string): Promise<ToolOutputResponse>;
   sendMessage(sessionId: string, input: UserInputInit, mode: SendMode): Promise<void>;
+  /**
+   * Upload a file attached in the composer, streamed from disk as it is (no base64), before the
+   * message that sends it names it by `uploadId`. Rejects with the server's message past the
+   * `attachments.maxFileMb` limit.
+   */
+  uploadAttachment(file: File): Promise<AttachmentUpload>;
   /** Spec first: approve the agent's spec as edited, or ask for changes (§16.4). */
   decideSpec(sessionId: string, decision: SessionSpecDecision): Promise<{ spec: SessionSpec }>;
   interrupt(sessionId: string): Promise<void>;
@@ -348,8 +355,11 @@ export interface CodeFactoryClient {
   searchProjectMentions(projectId: string, query: string): Promise<MentionCandidate[]>;
   /** The `/` commands and skills `provider` would load in the project (the New session draft). */
   listProjectSlashCommands(projectId: string, provider: string): Promise<SlashCommand[]>;
-  /** The project's checks a new session would freeze (§9 Project checks), for the draft. */
-  listProjectChecks(projectId: string): Promise<ProjectCheck[]>;
+  /**
+   * The project's checks a new session would freeze (§9 Project checks), for the draft, and
+   * what is wrong with its `.codefactory/project.json`.
+   */
+  listProjectChecks(projectId: string): Promise<ProjectChecksResponse>;
   openTerminal(opts: OpenTerminalOptions): TerminalChannel;
   /** The session browser: live viewer socket, tabs, navigation, dev servers (§12.2). */
   readonly browser: BrowserApi;

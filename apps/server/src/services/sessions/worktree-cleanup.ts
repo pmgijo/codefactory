@@ -40,6 +40,8 @@ export interface WorktreeCleanupDeps extends RunnerDeps {
   /** Delay before the first sweep after start (default one minute). */
   initialDelayMs?: number;
   log?: (message: string) => void;
+  /** Sessions that still hold a live MCP token (`McpTokenStore.liveSessionIds`). */
+  liveTokenSessions?: () => ReadonlySet<string>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -290,6 +292,23 @@ export class WorktreeCleanup {
    * worktree kept for uncommitted changes is skipped until its session changes; failures are
    * retried every sweep. Returns the cleaned session ids.
    */
+  /**
+   * Stop archived sessions that still hold a live MCP token. Archiving stops a session, and
+   * messaging one brings it back first, so such a session was archived without being stopped
+   * (a stop that failed, or a failed session from an earlier version): its agent may still run.
+   */
+  private async stopArchivedLeftovers(): Promise<void> {
+    for (const id of this.deps.liveTokenSessions?.() ?? []) {
+      const s = this.deps.repo.find(id)?.session;
+      if (!s?.archivedAt || IN_USE.has(s.status)) continue;
+      try {
+        await this.deps.stopSession(id);
+      } catch (error) {
+        this.deps.log?.(`stopping archived session ${id}: ${errorMessage(error)}`);
+      }
+    }
+  }
+
   async sweep(): Promise<string[]> {
     if (this.sweeping || !this.deps.runner.isConnected()) return [];
     this.sweeping = true;
@@ -297,6 +316,7 @@ export class WorktreeCleanup {
     try {
       const now = this.now();
       const settings = this.deps.settings().worktrees;
+      await this.stopArchivedLeftovers();
       for (const session of this.deps.repo.withWorktrees()) {
         if (!cleanupDue(session, now, settings)) continue;
         if (this.kept.get(session.id) === session.updatedAt) continue;

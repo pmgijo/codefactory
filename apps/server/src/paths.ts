@@ -25,6 +25,8 @@ export function homePaths(home: string) {
     runnerLock: join(home, "runner", "runner.json"),
     worktrees: join(home, "wt"),
     artifacts: join(home, "artifacts"),
+    /** Attachments uploaded in the app, waiting for the message that sends them. */
+    uploads: join(home, "uploads"),
     logs: join(home, "logs"),
     /** Page text and unchecked drafts of site imports of the context library (§12.7). */
     contextImports: join(home, "context-imports"),

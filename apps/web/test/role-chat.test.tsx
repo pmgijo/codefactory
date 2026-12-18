@@ -34,7 +34,8 @@ const pastedImage = {
   type: "image",
   mediaType: "image/png",
   name: "image.png",
-  source: { type: "base64", data: PNG_B64 },
+  // Uploaded on its own first (the mock client answers with a fresh id), then sent by that id.
+  source: { type: "upload", uploadId: expect.any(String) },
 };
 
 type Send = CodeFactoryClient["orchestration"]["send"];
@@ -139,7 +140,8 @@ describe("RoleChat before the role session exists", () => {
 
     pasteImage(box);
     const thumbnail = await screen.findByRole("img", { name: "image.png" });
-    expect(thumbnail.getAttribute("src")).toBe(`data:image/png;base64,${PNG_B64}`);
+    // The thumbnail shows the local file, not a copy of its bytes.
+    expect(thumbnail.getAttribute("src")).toMatch(/^blob:/);
     expect(button.disabled).toBe(false);
 
     fireEvent.keyDown(box, { key: "Enter" });

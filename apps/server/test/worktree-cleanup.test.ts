@@ -111,6 +111,37 @@ describe("worktree cleanup (§9)", () => {
     expect(branches()).toContain(before.branch as string);
   });
 
+  it("ends a failed session's agent and revokes its MCP tokens when it is archived", async () => {
+    const hosted = async () => {
+      const status = await h.server.runner?.request({ name: "runner.status" });
+      return new Set(status?.sessions.map((s) => s.sessionId));
+    };
+    const liveTokens = () => services().mcpTokens.liveSessionIds();
+    const failedSession = async () => {
+      const id = await h.startFakeSession();
+      const sent = await h.api("POST", `/sessions/${id}/messages`, { input: { text: "[fail]" } });
+      expect(sent.status).toBe(200);
+      await waitUntil(async () =>
+        (await h.detail(id)).session.status === "failed" ? true : undefined,
+      );
+      // A failed turn keeps the agent running with its token, for the next message.
+      expect((await hosted()).has(id)).toBe(true);
+      expect(liveTokens().has(id)).toBe(true);
+      return id;
+    };
+
+    const archived = await archive(await failedSession());
+    expect((await hosted()).has(archived.session.id)).toBe(false);
+    expect(liveTokens().has(archived.session.id)).toBe(false);
+
+    // Archived without being stopped (a stop that failed, or an earlier version): the sweep stops it.
+    const left = await failedSession();
+    services().sessionRepo.update(left, (s) => ({ ...s, archivedAt: new Date().toISOString() }));
+    await services().worktreeCleanup.sweep();
+    expect((await hosted()).has(left)).toBe(false);
+    expect(liveTokens().has(left)).toBe(false);
+  });
+
   it("never removes a worktree another live session works in", async () => {
     const owner = await h.startFakeSession();
     const other = await h.startFakeSession();

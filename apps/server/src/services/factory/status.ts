@@ -20,7 +20,6 @@ import { budgetSpend, type FactoryContext, visionOf } from "./context";
 import { drainStatus } from "./drain";
 import { heldFollowUps } from "./follow-ups-held";
 import { heldIssues, itemHeld } from "./hold";
-import { takenIn } from "./intake";
 import { intakeFrom } from "./intake-security";
 import { itemCosts } from "./item-cost";
 import { lessonsInForce } from "./lessons";
@@ -166,7 +165,7 @@ export async function buildStatus(ctx: FactoryContext, projectId: string): Promi
     recent: done.map(toWork),
     viewRecent: viewRecent.map(toWork),
     ignored: ignored.map((i) => workItem(i)),
-    held: heldIssues(ctx, projectId, loop, all, (issue) => takenIn(loop, issue)),
+    held: heldIssues(ctx, projectId, loop, all),
     githubLogin,
     // Only for the findings tool the project takes work from now.
     intakeNote: (() => {

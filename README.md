@@ -7,7 +7,7 @@
 [![Website](https://img.shields.io/badge/website-codefactory.app-e8a33d)](https://www.codefactory.app)
 [![npm](https://img.shields.io/npm/v/codefactory?color=e8a33d&label=npm)](https://www.npmjs.com/package/codefactory)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Node 24+](https://img.shields.io/badge/node-%3E%3D24-339933)
+![Node 24.5+](https://img.shields.io/badge/node-%3E%3D24.5-339933)
 ![Windows, macOS, Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-555)
 
 </div>
@@ -141,7 +141,7 @@ Full details: [Security](docs/security.md). To report a vulnerability, see [SECU
 
 **You need**
 
-- **Node.js 24 or newer**
+- **Node.js 24.5 or newer**
 - **git**, with your name and email set
 - **At least one coding agent**, installed and signed in (see the table above)
 - *Optional:* the **GitHub CLI** (`gh auth login`) for issues, pull requests and the factories

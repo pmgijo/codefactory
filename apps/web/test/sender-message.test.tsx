@@ -1,8 +1,12 @@
 import { messageFrom, type UserInput } from "@codefactory/contracts";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { preloadMarkdown } from "@/components/thread/markdown";
 import { UserMessage } from "@/components/thread/messages";
 import { renderWithClient } from "./utils";
+
+// The markdown renderer loads on demand; load it first, as the app does after its first paint.
+beforeAll(() => preloadMarkdown());
 
 const body = ["Please **rebase** first, then:", "", "1. Run `pnpm test`", "2. Open the PR"].join(
   "\n",

@@ -355,8 +355,8 @@ describe("New session draft persistence", () => {
       type: "image" as const,
       name: "shot.png",
       mediaType: "image/png" as const,
-      data: "AAAA",
-      previewUrl: "data:image/png;base64,AAAA",
+      uploadId: "00000000-0000-4000-8000-000000000001",
+      previewUrl: "blob:shot",
     };
     expect(
       persistedDrafts({

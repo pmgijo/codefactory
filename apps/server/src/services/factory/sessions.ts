@@ -1,5 +1,4 @@
 import {
-  ACTIVE_SESSION_STATUSES,
   type DiscoveryArea,
   type FactoryItem,
   isActiveSession,
@@ -57,8 +56,12 @@ export interface ProviderChoice extends ProviderRunnable {
   checked: boolean;
 }
 
-/** Statuses of sessions the kill switch stops: working ones, and those between turns. */
-const LIVE_STATUSES = new Set([...ACTIVE_SESSION_STATUSES, "idle", "interrupted"]);
+/**
+ * Statuses of sessions the kill switch skips: only ones that ended. Any other session may still
+ * have an agent process, a failed one included: a failed turn leaves its process running with
+ * its MCP token, for the next message.
+ */
+const ENDED_STATUSES: ReadonlySet<string> = new Set(["stopped", "completed"]);
 
 /** Whether a session is busy with a turn (or about to start one). */
 export function isBusy(s: Session): boolean {
@@ -418,7 +421,7 @@ export class FactorySessions {
   private async stopWhere(projectId: string, which: (s: Session) => boolean): Promise<string[]> {
     const stopped: string[] = [];
     for (const s of this.list(projectId)) {
-      if (!LIVE_STATUSES.has(s.status) || !which(s)) continue;
+      if (ENDED_STATUSES.has(s.status) || !which(s)) continue;
       try {
         await this.deps.sessions.stop(s.id);
         stopped.push(s.id);

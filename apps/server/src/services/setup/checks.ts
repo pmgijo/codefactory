@@ -1,8 +1,8 @@
-import type { SetupToolId } from "@codefactory/contracts";
+import { MIN_NODE_VERSION, meetsMinNodeVersion, type SetupToolId } from "@codefactory/contracts";
 import { CLAUDE_MIN_VERSION } from "@codefactory/providers";
 import { detectBrowser } from "./browsers";
 import { checkCline, checkCopilot } from "./check-acp-cli";
-import { base, type CheckEnv, type CheckResult, installFix, MIN_NODE_MAJOR } from "./check-base";
+import { base, type CheckEnv, type CheckResult, installFix } from "./check-base";
 import {
   expiresWithin,
   parseClaudeAuth,
@@ -13,7 +13,7 @@ import {
 import { LOGIN_COMMANDS, loginFix, lookupTool, runDetail } from "./tool-lookup";
 
 export type { CheckEnv };
-export { LOGIN_COMMANDS, MIN_NODE_MAJOR };
+export { LOGIN_COMMANDS };
 
 /** Days before `loginExpiresAt` at which a Claude login is flagged. */
 export const LOGIN_EXPIRY_WARNING_DAYS = 3;
@@ -210,12 +210,11 @@ export async function checkNode({ nodeVersion, platform }: CheckEnv): Promise<Ch
     version: nodeVersion.replace(/^v/, ""),
     executablePath: process.execPath,
   };
-  const major = Number(/^v?(\d+)/.exec(nodeVersion)?.[1] ?? 0);
-  if (major < MIN_NODE_MAJOR) {
+  if (!meetsMinNodeVersion(nodeVersion)) {
     return {
       ...check,
       state: "missing",
-      message: `Node.js ${MIN_NODE_MAJOR}+ is required`,
+      message: `Node.js ${MIN_NODE_VERSION}+ is required`,
       fix: installFix("node", platform),
     };
   }

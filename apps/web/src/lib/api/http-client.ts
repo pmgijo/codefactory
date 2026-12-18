@@ -1,5 +1,6 @@
 import {
   ArchivedSessionsPage,
+  AttachmentUpload,
   CancelReviewResponse,
   ClaudeSdkStatus,
   CompactSessionResponse,
@@ -146,6 +147,15 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     async decideSpec(id, decision) {
       return post(`/sessions/${enc(id)}/spec`, decision);
     },
+    async uploadAttachment(file) {
+      const query = new URLSearchParams({ name: file.name || "attachment" });
+      if (file.type) query.set("mediaType", file.type);
+      const res = await http.raw("POST", `/artifacts/uploads?${query}`, {
+        body: file,
+        contentType: "application/octet-stream",
+      });
+      return AttachmentUpload.parse(await res.json());
+    },
     async interrupt(id) {
       await post(`/sessions/${enc(id)}/interrupt`);
     },
@@ -284,7 +294,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
         SlashCommandList.parse(v),
       ),
     listProjectChecks: (id) =>
-      get(`/projects/${enc(id)}/checks`, (v) => ProjectChecksResponse.parse(v).checks),
+      get(`/projects/${enc(id)}/checks`, (v) => ProjectChecksResponse.parse(v)),
     openTerminal: (o) => openTerminalSocket(wsBase, o),
     artifactUrl: (id) => `${origin}/api/artifacts/${enc(id)}`,
     remoteImageUrl: async (url) => {

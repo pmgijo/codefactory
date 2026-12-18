@@ -5,7 +5,8 @@ import {
   type SettingsPatch,
   type Snapshot,
 } from "@codefactory/contracts";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { rowToAutomation } from "../db/rows";
 import { automations } from "../db/schema";
 import type { AppServices } from "../services/container";
@@ -42,6 +43,31 @@ import { errorResponse, queryOf } from "./validate";
 import { speechRoutes, voiceRoutes } from "./voice";
 import { utilityRoutes, workbenchRoutes } from "./workbench";
 
+/**
+ * Largest JSON request body: room for a message with a few inline attachments (each at most
+ * `MAX_ATTACHMENT_BYTES`, a third more as base64). Files attached in the app don't count: they
+ * are uploaded on their own, streamed to disk (`POST /api/artifacts/uploads`).
+ */
+export const MAX_JSON_BODY_BYTES = 64 * 1024 * 1024;
+
+const jsonLimit = bodyLimit({
+  maxSize: MAX_JSON_BODY_BYTES,
+  onError: (c) =>
+    c.json(
+      {
+        error: {
+          code: "request_too_large",
+          message: "The request is larger than 64 MB; attach large files instead of inlining them",
+        },
+      },
+      413,
+    ),
+});
+
+/** `jsonLimit` on JSON bodies; other bodies (uploads, audio) have limits of their own. */
+const limitJsonBodies: MiddlewareHandler = (c, next) =>
+  c.req.header("content-type")?.toLowerCase().includes("json") ? jsonLimit(c, next) : next();
+
 export interface ApiContext {
   services: AppServices;
   /** The home runner's connection and every runner (`RunnerHub.status`). */
@@ -66,6 +92,7 @@ export function createApi(ctx: ApiContext) {
   return (
     new Hono()
       .onError((error, c) => errorResponse(error, c, ctx.log))
+      .use(limitJsonBodies)
       .get("/health", (c) => {
         const body: HealthResponse = {
           ok: true,
