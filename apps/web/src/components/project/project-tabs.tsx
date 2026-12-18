@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 export type ProjectSection =
   /** The Assistant's own page: no tab is open, and the chat is the page. */
   | "assistant"
-  | "work"
+  /** GitHub issues. */
+  | "issues"
   | "requirements"
   | "factory"
   | "sessions"
@@ -29,8 +30,8 @@ function Count({ children }: { children: ReactNode }) {
 }
 
 /**
- * The project's tab bar (§13). Overview, Sessions, GitHub and Settings are one page of the
- * project with a `tab` in its address; Requirements, Automations, Context and Vision are pages of
+ * The project's tab bar (§13). GitHub issues, Jira, Factory, Sessions, Pull requests, Security
+ * and Settings are one page of the project with a `tab` in its address; Requirements, Automations, Context and Vision are pages of
  * their own.
  * Counts are the things worth a look: running sessions, automations that are on, documents
  * waiting for review. `actions` sit at the right end, for the open page's own buttons.
@@ -40,6 +41,8 @@ export function ProjectTabs({
   section,
   counts,
   factory,
+  github = false,
+  jira = false,
   security,
   actions,
 }: {
@@ -48,7 +51,9 @@ export function ProjectTabs({
   counts: { sessions: number; automations: number; context: number };
   /** Factory modes get a Factory tab: the pipeline, its controls and the factory's spend. */
   factory: boolean;
-  /** The project is linked to a Jira space. Its tasks are on Work now; kept for callers. */
+  /** A GitHub project: a GitHub issues tab. */
+  github?: boolean;
+  /** The project is linked to a Jira space: a Jira tab lists its tasks. */
   jira?: boolean;
   /** The project is linked to Snyk, Wiz or Sonar: a Security tab lists their open issues. */
   security?: boolean;
@@ -70,9 +75,31 @@ export function ProjectTabs({
         className="flex min-w-0 items-end gap-4 overflow-x-auto scroll-thin"
         aria-label="Project"
       >
-        <Link to="/projects/$projectId" params={params} search={{}} {...mark("work")}>
-          Work
+        {/* Sessions is the landing page. */}
+        <Link to="/projects/$projectId" params={params} search={{}} {...mark("sessions")}>
+          Sessions {counts.sessions > 0 && <Count>{counts.sessions}</Count>}
         </Link>
+        {/* Also shown when nothing is linked, to say how to link something. */}
+        {(github || !jira) && (
+          <Link
+            to="/projects/$projectId"
+            params={params}
+            search={{ tab: "issues" }}
+            {...mark("issues")}
+          >
+            GitHub issues
+          </Link>
+        )}
+        {jira && (
+          <Link
+            to="/projects/$projectId"
+            params={params}
+            search={{ tab: "jira" }}
+            {...mark("jira")}
+          >
+            Jira
+          </Link>
+        )}
         <Link to="/projects/$projectId/requirements" params={params} {...mark("requirements")}>
           Requirements
         </Link>
@@ -86,14 +113,6 @@ export function ProjectTabs({
             Factory
           </Link>
         )}
-        <Link
-          to="/projects/$projectId"
-          params={params}
-          search={{ tab: "sessions" }}
-          {...mark("sessions")}
-        >
-          Sessions {counts.sessions > 0 && <Count>{counts.sessions}</Count>}
-        </Link>
         <Link
           to="/projects/$projectId"
           params={params}

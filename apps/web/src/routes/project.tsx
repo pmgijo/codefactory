@@ -4,7 +4,6 @@ import { OpenFactoryViewButton } from "@/components/factory/factory-actions";
 import { FactoryPanel } from "@/components/factory/factory-panel";
 import { ProjectGithub } from "@/components/github/project-github";
 import { ProjectJiraSettings } from "@/components/jira/jira-settings";
-import { ProjectJira } from "@/components/jira/jira-tasks";
 import { AutomationIntakeSettings } from "@/components/project/automation-intake-settings";
 import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
@@ -22,11 +21,13 @@ import { activeSessions, type SessionView, sessionCounts } from "@/lib/session-f
 
 /** The pages of a project that share one address; Automations, Context and Vision are routes. */
 /**
- * `work` is the landing page; `factory` is a factory-mode project's pipeline and controls.
+ * `sessions` is the landing page; `issues` the GitHub issues (Jira's tasks for a project linked
+ * only to Jira); `jira` the linked Jira space's tasks; `factory` is a factory-mode project's
+ * pipeline and controls.
  * `activity` (what Overview was) is kept for old links: it opens Factory or Sessions.
  */
 export type ProjectTab =
-  | "work"
+  | "issues"
   | "factory"
   | "activity"
   | "sessions"
@@ -57,7 +58,19 @@ export function ProjectPage({
   // The archived list is part of Sessions, whichever tab the address names. Activity (and an old
   // Overview link) opens the Factory tab of a factory project and Sessions otherwise, as does
   // Factory for a project that isn't one.
-  const asked: ProjectTab = tab === "activity" ? (factory ? "factory" : "sessions") : tab;
+  const github = project.kind === "github";
+  const jira = Boolean(project.jira);
+  // Issues of a project linked only to Jira are its Jira tasks; a Jira address for a project
+  // without a link shows the issues page, which says how to link one.
+  const issues: ProjectTab = !github && jira ? "jira" : "issues";
+  const asked: ProjectTab =
+    tab === "activity"
+      ? factory
+        ? "factory"
+        : "sessions"
+      : tab === "issues" || (tab === "jira" && !jira)
+        ? issues
+        : tab;
   const open: ProjectTab =
     sessionView === "archived" || (asked === "factory" && !factory) ? "sessions" : asked;
   const active = activeSessions(data.sessions, projectId);
@@ -70,12 +83,12 @@ export function ProjectPage({
     >
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-6">
-          {open === "work" ? (
-            <WorkPage project={project} />
+          {open === "issues" ? (
+            <WorkPage project={project} source="github" />
           ) : open === "github" ? (
             <ProjectGithub project={project} showIssues={false} />
           ) : open === "jira" ? (
-            <ProjectJira project={project} />
+            <WorkPage project={project} source="jira" />
           ) : open === "security" ? (
             <ProjectSecurity project={project} />
           ) : open === "settings" ? (
@@ -106,7 +119,7 @@ export function ProjectPage({
               <ProjectSpendCard projectId={projectId} />
             </div>
           ) : (
-            <WorkPage project={project} />
+            <WorkPage project={project} source="github" />
           )}
         </div>
       </div>

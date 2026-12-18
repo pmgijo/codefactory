@@ -2,12 +2,26 @@ import type { JiraTask } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { newSessionDraftKey, useComposerStore } from "@/stores/composer";
 import { useNewSessionStore } from "@/stores/new-session";
-import { taskPrompt } from "./jira-tasks";
+
+/** What New session starts with for a task. */
+export function taskPrompt(task: JiraTask): string {
+  const facts = [task.type, task.priority && `${task.priority} priority`, task.status]
+    .filter(Boolean)
+    .join(" · ");
+  return [
+    `Jira task ${task.key}: ${task.summary}`,
+    task.url,
+    facts,
+    ...(task.description ? ["", "What the task says:", task.description] : []),
+    "",
+    "Read the task in Jira before you start, and work on it in this session.",
+  ].join("\n");
+}
 
 /**
  * Start a session from a Jira task: New session opens with the task as its first message and
  * its work key (`jira:<key>`), dropping a GitHub issue an earlier start linked the draft to.
- * `specFirst` turns Spec first on for the draft (the Work tab's default).
+ * `specFirst` turns Spec first on for the draft (the GitHub issues and Jira tabs' default).
  */
 export function useStartFromJira(projectId: string) {
   const navigate = useNavigate();

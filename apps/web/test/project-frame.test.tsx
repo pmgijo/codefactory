@@ -7,12 +7,13 @@ import { useLayoutStore } from "@/stores/layout";
 import { renderWithClient } from "./utils";
 
 /**
- * A project as one tab bar (§13): Work, Factory (factory modes only), Sessions, Pull requests,
- * Automations, Context, Vision, Settings.
+ * A project as one tab bar (§13): Sessions (the landing page), GitHub issues, Jira (when linked),
+ * Requirements, Factory (factory modes only), Pull requests, Automations, Context, Vision,
+ * Settings.
  */
 
 const PROJECT = "p-storefront";
-const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "work") =>
+const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "sessions") =>
   renderWithClient(<ProjectPage projectId={PROJECT} tab={tab} />, createMockClient(), {
     withRouter: true,
   });
@@ -23,13 +24,18 @@ describe("project tab bar", () => {
   it("lists every part of the project, with the open one marked", async () => {
     render();
     const nav = within(await screen.findByRole("navigation", { name: "Project" }));
-    expect(nav.getAllByRole("link").map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual(
-      expect.arrayContaining(["Work", "Factory", "Pull requests", "Vision", "Settings"]),
+    const links = nav.getAllByRole("link");
+    expect(links.map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual(
+      expect.arrayContaining(["GitHub issues", "Factory", "Pull requests", "Vision", "Settings"]),
     );
-    for (const name of ["Sessions", "Automations", "Context"]) {
+    for (const name of ["Automations", "Context"]) {
       expect(nav.getByRole("link", { name: new RegExp(name) })).toBeTruthy();
     }
-    expect(nav.getByRole("link", { name: "Work" }).getAttribute("aria-current")).toBe("page");
+    // Sessions comes first and is where a project opens.
+    expect(links[0]?.textContent).toMatch(/^Sessions/);
+    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+    // No Jira tab until the project is linked to Jira.
+    expect(nav.queryByRole("link", { name: "Jira" })).toBeNull();
   });
 
   it("has no Activity tab: an old Overview link opens the Factory tab of a factory project", async () => {

@@ -19,6 +19,7 @@ import {
   fromJira,
   type WorkFilter,
   type WorkItem,
+  type WorkSource,
   workMatches,
   workStatus,
 } from "@/lib/work-items";
@@ -38,15 +39,15 @@ const FILTERS: { id: WorkFilter; label: string }[] = [
 ];
 
 /**
- * The project's Work tab (§13), its landing page: the open GitHub issues and Jira tasks side by
- * side, each with where its work stands. Start opens New session with the item linked and Spec
- * first on; a spec waiting for review opens in a side panel to edit and approve. In a factory
- * mode an issue the factory took shows its stage instead.
+ * The project's GitHub issues tab, or its Jira tab (§13): the open issues or tasks, each with
+ * where its work stands. Start opens New session with the item linked and Spec first on; a spec
+ * waiting for review opens in a side panel to edit and approve. In a factory mode an issue the
+ * factory took shows its stage instead. A Jira task opens to its details and description.
  */
-export function WorkPage({ project }: { project: Project }) {
+export function WorkPage({ project, source }: { project: Project; source: WorkSource }) {
   const client = useClient();
-  const github = project.kind === "github";
-  const jira = Boolean(project.jira);
+  const github = source === "github" && project.kind === "github";
+  const jira = source === "jira" && Boolean(project.jira);
   const sessions = useSnapshotData(
     (s) => s.sessions.filter((x) => x.projectId === project.id),
     NO_SESSIONS,
@@ -99,8 +100,9 @@ export function WorkPage({ project }: { project: Project }) {
   if (!github && !jira) {
     return (
       <EmptyState icon={<Inbox />} title="Nothing to pick work from yet" className="py-16">
-        Work lists this project's GitHub issues and Jira tasks. Connect the project to GitHub, or
-        link a Jira space under Settings.
+        {source === "github"
+          ? "This tab lists the project's open GitHub issues. Connect the project to GitHub, or link a Jira space under Settings for a Jira tab."
+          : "Link a Jira space under Settings to list its tasks here."}
       </EmptyState>
     );
   }
@@ -157,9 +159,9 @@ export function WorkPage({ project }: { project: Project }) {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search issues and tasks"
+            placeholder={github ? "Search issues" : "Search tasks"}
             className="h-8 pl-8 text-xs"
-            aria-label="Search issues and tasks"
+            aria-label={github ? "Search issues" : "Search tasks"}
           />
         </div>
       </div>
@@ -170,7 +172,7 @@ export function WorkPage({ project }: { project: Project }) {
         </p>
       )}
 
-      <div className={cn("grid gap-4", github && jira && "lg:grid-cols-2")}>
+      <div className="grid gap-4">
         {github && (
           <Column
             icon={<CircleDot className="size-4 text-status-done" />}
@@ -265,7 +267,7 @@ function Column({
         <span className="text-3xs text-muted-foreground tabular-nums" data-testid="column-count">
           {shownCount < count ? `${shownCount} of ${count}` : count}
         </span>
-        <span className="ml-auto">{action}</span>
+        <div className="ml-auto flex items-center gap-1">{action}</div>
       </header>
       {children}
     </section>

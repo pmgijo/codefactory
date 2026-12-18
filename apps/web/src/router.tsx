@@ -173,6 +173,7 @@ const projectRoute = createRoute({
     ...(s.newSession ? { newSession: true } : {}),
     // The autonomy mode moved from its own Mode tab into Settings.
     ...(s.tab === "activity" ||
+    s.tab === "issues" ||
     s.tab === "factory" ||
     s.tab === "sessions" ||
     s.tab === "github" ||
@@ -202,7 +203,7 @@ const projectRoute = createRoute({
       <ProjectPage
         key={projectId}
         projectId={projectId}
-        tab={tab ?? "work"}
+        tab={tab ?? "sessions"}
         sessionView={archived ? "archived" : "active"}
       />
     );
