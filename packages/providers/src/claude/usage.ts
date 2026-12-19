@@ -57,7 +57,8 @@ const ADDITIVE = [
 
 /**
  * One turn's own usage from two running totals of the same query: `total` now minus
- * `baseline` (the total when the turn began; none for the first turn of a process). Fields
+ * `baseline` (the total when the turn began; for a process's first turn, the totals it
+ * restored on resume, or none). Fields
  * are clamped at zero, since a running total can dip slightly (compaction). Context size and
  * window are kept from `total`. Pure.
  */
