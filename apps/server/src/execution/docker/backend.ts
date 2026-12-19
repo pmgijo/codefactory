@@ -46,6 +46,7 @@ import {
   networkCreateArgs,
   networkRemoveArgs,
 } from "./network-args";
+import { httpsCheckArgs } from "./trust-args";
 
 export interface DockerBackendOptions {
   /** CodeFactory's data directory: this install's id lives in it (`install-id`). */
@@ -140,6 +141,15 @@ export class DockerBackend implements ExecutionBackend {
     const status = parseVersion(result);
     this.detected = { at: now, status };
     return status;
+  }
+
+  /**
+   * The corporate-network check's container step (`trust/check.ts`): one HTTPS request from a
+   * throwaway container of the runner image, through `proxy`, with the trusted certificates.
+   */
+  async checkHttps(opts: { url: string; proxy?: string; trustDir?: string }): Promise<ExecResult> {
+    const { image } = await this.prepare();
+    return this.run(httpsCheckArgs(image, { ...opts, platform: process.platform }), RUN_MS);
   }
 
   prepare(onProgress?: (line: string) => void): Promise<{ image: string }> {

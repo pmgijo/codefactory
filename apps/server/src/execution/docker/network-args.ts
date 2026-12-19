@@ -5,6 +5,7 @@ import {
   sandboxNetworkName,
 } from "@codefactory/contracts";
 import { LABEL, labelFlags, SANDBOX_USER, sandboxLabels } from "./args";
+import { hostGatewayArgs } from "./trust-args";
 
 /**
  * The `docker` commands of a restricted sandbox's network (`docs/remote-runners.md` §5.2
@@ -70,6 +71,7 @@ export function egressRunArgs(
   spec: SandboxSpec,
   install: string,
   version: string,
+  platform: NodeJS.Platform = process.platform,
 ): string[] {
   const name = sandboxEgressName(ref.container);
   return [
@@ -95,6 +97,7 @@ export function egressRunArgs(
     "--read-only",
     "--restart",
     "unless-stopped",
+    ...hostGatewayArgs(spec.upstreamProxy, platform),
     ...labelFlags([...sandboxLabels(spec, install, version), `${LABEL.role}=egress`]),
     spec.image,
     "codefactory",

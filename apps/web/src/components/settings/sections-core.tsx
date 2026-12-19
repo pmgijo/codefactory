@@ -19,6 +19,7 @@ import { ModelVisibilitySettings } from "./model-visibility";
 import { ProviderHistorySettings } from "./provider-history";
 import { useRecheckOnReturn } from "./recheck-on-return";
 import { RunnerRestart } from "./runner-restart";
+import { SandboxNetworkSettings } from "./sandbox-network";
 import { SessionReviewSettings } from "./session-review-settings";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { TokenSaverSettingsSection } from "./token-saver";
@@ -144,6 +145,7 @@ export function GeneralSettings() {
             onCheckedChange={(v) => update({ sandboxes: { enabled: v } })}
           />
         </SettingRow>
+        {settings.sandboxes.enabled && <SandboxNetworkSettings />}
         <SettingRow
           label="Global factory kill switch"
           help={

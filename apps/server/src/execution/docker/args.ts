@@ -6,6 +6,7 @@ import {
   sandboxNetworkName,
 } from "@codefactory/contracts";
 import { restrictedEnv } from "./network-args";
+import { trustArgs } from "./trust-args";
 
 /**
  * Argument lists for every `docker` command the Docker backend runs, and parsers for their
@@ -258,6 +259,7 @@ export function runArgs(
           ...restrictedEnv().flatMap((pair) => ["--env", pair]),
         ]
       : []),
+    ...trustArgs(spec.trustDir),
     ...labelFlags(sandboxLabels(spec, install, version)),
     spec.image,
     "codefactory-runner",

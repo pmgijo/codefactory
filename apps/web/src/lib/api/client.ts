@@ -43,6 +43,9 @@ import type {
   ReviewSessionResponse,
   Role,
   RuntimeResponse,
+  SandboxCheckResponse,
+  SandboxTrustCapture,
+  SandboxTrustResponse,
   Session,
   SessionDetail,
   SessionFileContent,
@@ -260,6 +263,16 @@ export interface CodeFactoryClient {
     projectId?: string;
     refresh?: boolean;
   }): Promise<ExecutionBackendsResponse>;
+  /** The corporate certificates sandboxes trust (`docs/remote-runners.md` §5.2), or none. */
+  sandboxTrust(): Promise<SandboxTrustResponse>;
+  /** Read the chain the proxy presents, for a person to check before trusting it. */
+  captureSandboxTrust(): Promise<SandboxTrustCapture>;
+  /** Trust the last capture: `fingerprints` are the ones it showed. */
+  trustSandboxCertificates(fingerprints: string[]): Promise<SandboxTrustResponse>;
+  /** Stop trusting the certificates: new sandboxes get none. */
+  untrustSandboxCertificates(): Promise<SandboxTrustResponse>;
+  /** Check HTTPS from this machine and from a container, through the proxy. */
+  checkSandboxNetwork(): Promise<SandboxCheckResponse>;
   /**
    * Save the manual project order (§13): every non-archived project id, exactly once.
    * Resolves with the projects in their new order.
