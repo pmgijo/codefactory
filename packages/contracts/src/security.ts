@@ -268,7 +268,20 @@ export type SecurityClaimHolder = z.infer<typeof SecurityClaimHolder>;
  * scan to resolve it), `failed`, or `finished` (an automation's session ended with no pull
  * request seen). Merged, failed and finished claims hold for `SECURITY_CLAIM_DAYS`.
  */
-export const SecurityClaimState = z.enum(["working", "pr_open", "merged", "failed", "finished"]);
+/**
+ * Where a fix of a finding stands. `left` and `rejected` are what became of a factory batch's
+ * finding (`FactoryItem.findingResults`): its builder left it on purpose (a false positive, no
+ * fixed version yet), or a person rejected the batch. Neither stops a person fixing it.
+ */
+export const SecurityClaimState = z.enum([
+  "working",
+  "pr_open",
+  "merged",
+  "failed",
+  "finished",
+  "left",
+  "rejected",
+]);
 export type SecurityClaimState = z.infer<typeof SecurityClaimState>;
 
 /** One finding held by one fix; a finding can't be taken again while any claim holds it. */

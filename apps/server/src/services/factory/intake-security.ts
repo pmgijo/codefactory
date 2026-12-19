@@ -4,6 +4,7 @@ import {
   type FactoryItem,
   type FactoryItemStage,
   type FactoryLoop,
+  FINDING_ATTEMPTS_MAX,
   findingKey,
   findingsSourceOf,
   type Project,
@@ -18,6 +19,7 @@ import {
 } from "@codefactory/contracts";
 import type { FactoryContext } from "./context";
 import { findingsInvestigation } from "./findings-batch";
+import { type FindingsLeftOut, findingsLeftOut, newFindingResults } from "./findings-history";
 
 /**
  * The Automated Workflow's intake from one findings tool (§10.1 Intake, `Project.factoryIntake`):
@@ -136,10 +138,12 @@ export async function intakeFindings(
       .filter((c) => c.holder !== "factory")
       .map((c) => findingKey(c)),
   );
-  const claimed = new Set([...claimedFindings(items, now), ...elsewhere]);
+  // What earlier batches did with each finding decides which to leave out (`findings-history.ts`).
+  const leftOut = findingsLeftOut(items, read.findings, now);
+  const claimed = new Set([...leftOut.keys.keys(), ...elsewhere]);
   const batch = pickFindings(read.findings, intake.minSeverity, intake.batchSize, claimed);
   if (batch.length === 0) {
-    note(nothingToTake(name, read, intake, items, now, elsewhere));
+    note(nothingToTake(name, read, intake, items, now, elsewhere, leftOut));
     return loop;
   }
   const remaining =
@@ -150,7 +154,10 @@ export async function intakeFindings(
     projectId: project.id,
     workKey: batchKey(source, batch, now),
     title: batchTitle(source, batch),
-    summary: securityFixBrief(batch, { remaining, max: 7_000 }).slice(0, 8_000),
+    summary: `${securityFixBrief(batch, { remaining, max: 6_000 })}\n\n${findingIds(batch)}`.slice(
+      0,
+      8_000,
+    ),
     source,
     // Typed already: a finding to fix is a bug, and no model is asked.
     stage: "backlog",
@@ -166,9 +173,10 @@ export async function intakeFindings(
     author: null,
     issue: null,
     findings,
+    findingResults: newFindingResults(batch),
     investigation: findingsInvestigation({ source, findings }, now),
     reason: null,
-    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${findingsTrust(source) === "trusted" ? "" : "; a person merges the result"}`,
+    note: `Taken in from ${name}: ${batch.length} open ${batch.length === 1 ? "finding" : "findings"} at ${intake.minSeverity} or above${remaining > 0 ? `, ${remaining} more for later batches` : ""}${leftOutNote(leftOut)}${findingsTrust(source) === "trusted" ? "" : "; a person merges the result"}`,
   });
   note(
     `Took a batch of ${batch.length} ${batch.length === 1 ? "finding" : "findings"}${remaining > 0 ? `; ${remaining} more for later batches` : ""}`,
@@ -198,6 +206,8 @@ export function nothingToTake(
   now: Date,
   /** Findings held by automation runs or fix sessions (`FindingClaims`). */
   elsewhere: ReadonlySet<string> = new Set(),
+  /** What earlier batches did with each finding (`findings-history.ts`). */
+  leftOut?: FindingsLeftOut,
 ): string {
   const open = pickFindings(read.findings, intake.minSeverity, Number.MAX_SAFE_INTEGER, new Set());
   if (open.length === 0) {
@@ -214,17 +224,20 @@ export function nothingToTake(
         : null;
     if (why) for (const f of item.findings) holder.set(findingKey(f), why);
   }
-  const counts = { "in flight": 0, merged: 0, failed: 0, elsewhere: 0 };
+  const counts = { "in flight": 0, merged: 0, failed: 0, elsewhere: 0, history: 0 };
   for (const f of open) {
     const why = holder.get(findingKey(f));
     if (why) counts[why]++;
     else if (elsewhere.has(findingKey(f))) counts.elsewhere++;
+    else if (leftOut?.keys.has(findingKey(f))) counts.history++;
   }
   const parts = [
     counts["in flight"] && `${counts["in flight"]} in batches in flight`,
     counts.merged && `${counts.merged} in batches merged`,
     counts.failed && `${counts.failed} in batches that failed`,
     counts.elsewhere && `${counts.elsewhere} being fixed by an automation or a session`,
+    counts.history &&
+      `${counts.history} left on purpose, in a rejected batch, or tried ${FINDING_ATTEMPTS_MAX} times`,
   ].filter(Boolean);
   const window =
     counts.merged || counts.failed
@@ -244,4 +257,23 @@ export function trustFindingsBatches(ctx: FactoryContext, project: Project): num
     .filter((i) => i.trust === "admitted" && TRUSTED_FINDINGS.has(i.source as SecuritySource));
   for (const item of stale) ctx.store.updateItem(item.id, (i) => ({ ...i, trust: "trusted" }));
   return stale.length;
+}
+
+/** What earlier batches keep out of this one, for the item's note; empty when nothing. */
+function leftOutNote({ counts }: FindingsLeftOut): string {
+  const parts = [
+    counts.settling > 0 ? `${counts.settling} fixed and waiting for the next scan` : null,
+    counts.left > 0 ? `${counts.left} left on purpose` : null,
+    counts.rejected > 0 ? `${counts.rejected} in a rejected batch` : null,
+    counts.tried > 0
+      ? `${counts.tried} tried ${FINDING_ATTEMPTS_MAX} times and left to a person`
+      : null,
+  ].filter((p) => p !== null);
+  return parts.length > 0 ? ` (not taken again: ${parts.join(", ")})` : "";
+}
+
+/** Each finding's id, for the builder's report of what it did with each. */
+function findingIds(batch: readonly SecurityFinding[]): string {
+  const lines = batch.map((f) => `- \`${f.id}\`: ${f.title.replace(/\s+/g, " ").slice(0, 120)}`);
+  return ["Finding ids, for `factory_report_scan_findings`:", ...lines].join("\n").slice(0, 1_900);
 }

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
   Project,
   SecurityFindingClaim,
@@ -5,11 +8,13 @@ import type {
   StartSessionRequest,
 } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
+import { openDatabase } from "../src/db/client";
 import { MemorySecretStore } from "../src/services/secrets";
 import type { FetchLike } from "../src/services/security/http";
 import { SecurityService } from "../src/services/security/service";
 import { snykFinding, snykUrl } from "../src/services/security/snyk";
 import { sonarFinding, sonarSeverity } from "../src/services/security/sonar";
+import { DbSecurityReportStore, type SecurityReportStore } from "../src/services/security/store";
 import {
   forgetWizTokens,
   wizCodeFinding,
@@ -281,7 +286,11 @@ function fakeApis() {
   return { fetch, calls };
 }
 
-async function service(link: Project["security"] = undefined, claims: SecurityFindingClaim[] = []) {
+async function service(
+  link: Project["security"] = undefined,
+  claims: SecurityFindingClaim[] = [],
+  reports?: SecurityReportStore,
+) {
   forgetWizTokens();
   const secrets = new MemorySecretStore();
   await secrets.set("snyk.token", "snyk-secret");
@@ -320,9 +329,44 @@ async function service(link: Project["security"] = undefined, claims: SecurityFi
     now: () => new Date("2026-12-06T10:00:00.000Z"),
     claims: () => claims,
     recordFixFindings: (sessionId, findings) => recorded.push({ sessionId, findings }),
+    ...(reports ? { reports } : {}),
   });
   return { svc, apis, started, recorded };
 }
+
+describe("the stored security report", () => {
+  it("is shown after a restart until refreshed, and read again under other links or credentials", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "codefactory-security-"));
+    const database = openDatabase(join(dir, "codefactory.db"));
+    try {
+      const reports = new DbSecurityReportStore(database.db);
+      const first = await service(undefined, [], reports);
+      const report = await first.svc.report("p1");
+      expect(reports.get("p1")?.report).toEqual(report);
+      // A new process (a restart) shows the stored report without asking the tools.
+      const second = await service(undefined, [], reports);
+      expect(await second.svc.report("p1")).toEqual(report);
+      expect(second.apis.calls).toHaveLength(0);
+      // Refresh reads the tools again.
+      await second.svc.report("p1", { fresh: true });
+      expect(second.apis.calls.length).toBeGreaterThan(0);
+      // Other links read again.
+      const relinked = await service(
+        { wiz: { repository: "acme/api", projectId: "" } },
+        [],
+        reports,
+      );
+      await relinked.svc.report("p1");
+      expect(relinked.apis.calls.length).toBeGreaterThan(0);
+      // Checking the connections (new credentials) forgets every stored report.
+      await relinked.svc.status();
+      expect(reports.get("p1")).toBeNull();
+    } finally {
+      database.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("the security service", () => {
   it("reports both connections without sending the secrets anywhere else", async () => {

@@ -143,6 +143,10 @@ describe("intake from a findings tool", () => {
     expect(prompt).toContain("## Findings");
     expect(prompt).not.toContain("**Reproduce**");
     expect(prompt).not.toContain("factory_report_reproduction");
+    // It reports each finding by id, so later batches don't try the same fix again.
+    expect(prompt).toContain("factory_report_scan_findings");
+    expect(prompt).toContain("`s1`");
+    expect(item.findingResults.map((r) => [r.id, r.outcome])).toEqual([["s1", "pending"]]);
     // A rebuild starts from the first step again: for a batch, that is still the fix.
     env.factory.ctx.store.updateItem(item.id, (i) => ({ ...i, stage: "failed" }));
     const again = retry(env.factory.ctx, env.project.id, item.id, "rebuild");
@@ -170,7 +174,7 @@ describe("intake from a findings tool", () => {
     expect(items()).toHaveLength(2);
   });
 
-  it("frees a rejected batch's findings, and keeps a merged one's for the claim window", async () => {
+  it("keeps a merged batch's findings for the next scan, and a rejected one's until they change", async () => {
     reports.wiz = report("wiz", [finding("wiz", "w1"), finding("wiz", "w2")]);
     const wiz = intake({ source: "wiz", batchSize: 1 });
     await tick(wiz);
@@ -191,7 +195,16 @@ describe("intake from a findings tool", () => {
       stage: "rejected",
       finishedAt: now,
     }));
+    // A person said no: not again while the tool reports it the same way.
     await tick(wiz);
+    expect(items()).toHaveLength(2);
+    // A fixed version appears: worth another try.
+    reports.wiz = report("wiz", [
+      finding("wiz", "w1"),
+      finding("wiz", "w2", { fix: "Upgrade to 2.0.0" }),
+    ]);
+    await tick(wiz);
+    expect(items()).toHaveLength(3);
     expect(items().at(-1)?.findings).toEqual([{ source: "wiz", id: "w2" }]);
   });
 

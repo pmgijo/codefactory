@@ -28,6 +28,7 @@ import {
   type FactoryReleaseRequest,
   type FactoryReproductionReport,
   type FactoryRetryMode,
+  type FactoryScanFindingsReport,
   type FactoryScorecard,
   type FactorySetTypeRequest,
   type FactorySpecDecisionRequest,
@@ -75,6 +76,7 @@ import { assertCanEnter, haltProject } from "./controls";
 import * as decisions from "./decisions";
 import { writeDigest } from "./digest";
 import { advanceDrain, drainInboxId, drainStatus, startDrain } from "./drain";
+import { isFindingsBatch, reportScanFindings } from "./findings-batch";
 import { fileFollowUp } from "./follow-ups";
 import { dismissFollowUp } from "./follow-ups-held";
 import { GateGuard } from "./gate-guard";
@@ -833,6 +835,11 @@ export class FactoryService {
     return res;
   }
 
+  /** `factory_report_scan_findings`: what a findings batch's pull request does with each. */
+  async reportScanFindings(session: Session, report: FactoryScanFindingsReport) {
+    return reportScanFindings(this.ctx, session, report);
+  }
+
   /** `factory_submit_analysis`; the answer is the builder's next step. */
   async submitAnalysis(session: Session, report: FactoryAnalysisReport) {
     const res = await submitAnalysis(this.ctx, session, report);
@@ -946,6 +953,15 @@ export class FactoryService {
     const s = this.deps.repo.find(sessionId)?.session;
     if (!s?.projectId || !isFactorySession(s)) return false;
     return this.data.items(s.projectId, ["building"]).some((i) => i.builderSessionId === s.id);
+  }
+
+  /** Whether a session builds a batch of scan findings (it may report what it did with each). */
+  isFindingsBuilder(sessionId: string): boolean {
+    const s = this.deps.repo.find(sessionId)?.session;
+    if (!s?.projectId || !isFactorySession(s)) return false;
+    return this.data
+      .items(s.projectId, ["building", "verifying", "watching"])
+      .some((i) => i.builderSessionId === s.id && isFindingsBatch(i));
   }
 
   /**
