@@ -54,6 +54,14 @@ Without lessons, the same findings come back on item after item: a missing chang
 - **Kept whatever the verdict.** Lessons are about the repository, not one pull request, so the factory keeps them even when the verdict itself isn't recorded, such as one blocked only by the reviewer's own environment.
 - **You stay in charge.** Each new lesson appears once in the daily digest, on the day it was learned, under **Learned from reviews** ("New lesson: …, from #12"). The factory panel lists the lessons in force under **Lessons**, each with the pull request it came from, how often reviewers recorded it, when, and, while it waits, when it goes into briefs. **Forget** takes a lesson out of the briefs for good: the factory never learns it again. The item page shows the lessons its verdict recorded, or why they weren't kept. **Learn from reviews** in the settings (on by default) turns it all off: reviewers aren't asked for lessons, none are kept, and briefs carry none. The lessons already kept stay listed for when you turn it on again.
 
+#### Lessons into gates
+
+A lesson only helps when the next agent reads its brief and follows it. A rule a command can check is stronger as one of the project's [checks](#settings-and-limits): it fails the gate every time, whoever wrote the change. **Lessons into gates** (off by default, under **Learn from reviews** in the settings) does that, with you deciding each time:
+
+- **Reviewers propose.** While it is on, a reviewer that adds a lesson may also propose a one-line command that checks it (a script, a lint rule, a grep that exits non-zero on the mistake), using only tools the repository already has. The proposal is kept on the lesson; a later one replaces it until you make a gate.
+- **You make the gate.** In the panel's **Lessons**, **Make it a gate** shows the proposed command, which you can edit, or an empty box for your own. **Add check** writes it into `.codefactory/project.json` as a check named after the lesson, with `kind: "other"` and `stage: "pr"` (once per head pushed, so it never slows every turn). Every other key of the file is kept, a command that is already a check isn't added twice, and the file never holds more than 20 checks. Nothing is installed or committed. The factory reads its checks from your project folder, so the gate applies to the next pull request at once; commit the file to keep it in the repository. The lesson then shows **Gate:** and its command.
+- **Switching it off.** Turn **Lessons into gates** off: reviewers stop being asked for checks, none are kept, and **Make it a gate** goes away. Checks you already wrote stay in `.codefactory/project.json`, because the file is yours. To undo one, delete it from the file's `checks` (or revert the commit that added it). Turning **Learn from reviews** off turns this off too.
+
 Lessons are the factory's own notes, kept in CodeFactory. Rules you want every agent to follow, inside the factory or not, still belong in your memory files (`AGENTS.md`, `CLAUDE.md`).
 
 ### Approve specs before building
@@ -477,6 +485,7 @@ Settings are **enforced by the server**, never left to agent judgement. Open the
 | `watchTimeoutMin` | Merge checks: Watch main CI (minutes) (after an automatic merge; a failure while watched reverts it) | `120` |
 | `requireCi` | Merge checks: Require CI | `true` |
 | `learnFromReviews` | Merge checks: Learn from reviews (reviewers record [lessons](#lessons-the-factory-learns-from-its-reviews), and new builders and reviewers get them) | `true` |
+| `lessonGates` | Merge checks: Lessons into gates (reviewers may propose a check with a lesson, and you can [make a lesson a gate](#lessons-into-gates)); needs `learnFromReviews` | `false` |
 | `auditCommand` | Merge checks: Audit command | none |
 | `minBacklog` | The scout: Review when fewer than (issues waiting; `0` turns scheduled rounds off) | `2` |
 | `discoveryIntervalMin` | The scout: Every (hours) | `360` (minutes) |
@@ -586,6 +595,7 @@ Everything in the UI is also available over the local API (with the install toke
 | `POST /api/projects/:id/factory/items/:itemId/follow-ups/dismiss` | `{ index }`: **Dismiss** a follow-up held for the scout: it leaves the held list without an issue (the item keeps it, with **File issue**). 409 `follow_up_filed` once it has an issue, 400 `no_follow_up` when there is no such follow-up. The panel status lists the held ones in `scout.heldFollowUps` |
 | `POST /api/projects/:id/factory/items/:itemId/spot-check` | `{ verdict: "looks_good", note? }` or `{ verdict: "problem", note, fileIssue? }`: record a [spot-check](#spot-checks) of a merge. With `fileIssue` (the default) a problem is filed as a follow-up issue; the answer's `issueError` says why GitHub didn't take it (the verdict is recorded anyway). 409 `spot_check_not_pending` when no check waits. The panel status lists them in `spotChecks` |
 | `POST /api/projects/:id/factory/items/:itemId/spot-check/file-issue` | **File issue** for a spot-check problem recorded without its issue (409 `spot_check_not_problem` or `spot_check_issue_filed`) |
+| `POST /api/projects/:id/factory/lessons/:lessonId/gate` | Make a lesson a check in `.codefactory/project.json`: `{ command, name?, stage? }` (`stage` defaults to `pr`). Answers what was added or skipped and the lesson with its `gate` (409 `lesson_gates_off` while Lessons into gates is off, `lesson_forgotten`, `project_config_invalid`) |
 | `DELETE /api/projects/:id/factory/lessons/:lessonId` | Forget a lesson: it leaves the briefs and is never learned again (404 `lesson_not_found`). The panel status lists the lessons in force in `lessons` |
 | `POST /api/projects/:id/kill-switch`, `POST /api/factory/kill-switch` | `{ on: true }` |
 | `POST /api/projects/:id/factory/resume` | Clear a pause |
