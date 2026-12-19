@@ -70,3 +70,21 @@ describe("Claude Code through Portkey", () => {
     }
   });
 });
+
+describe("a sandbox session's gateway from Claude Code's settings", () => {
+  it("passes the user's own Claude Code variables as they are", () => {
+    const claudeEnv = {
+      ANTHROPIC_BASE_URL: "https://gateway.example.com/v1",
+      ANTHROPIC_CUSTOM_HEADERS: "x-portkey-api-key: k\nx-portkey-provider: @bedrock-prod",
+      CLAUDE_CODE_SKIP_BEDROCK_AUTH: "1",
+    };
+    expect(
+      claudeGatewayEnv({
+        kind: "portkey",
+        url: claudeEnv.ANTHROPIC_BASE_URL,
+        apiKey: "k",
+        claudeEnv,
+      }),
+    ).toEqual(claudeEnv);
+  });
+});

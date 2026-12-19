@@ -1,10 +1,12 @@
 import {
   type BackendStatus,
+  SANDBOX_AGENTS_DEPS,
   type SandboxRef,
   type SandboxSpec,
   type SandboxSummary,
   sandboxNetworkName,
 } from "@codefactory/contracts";
+import { agentsMountArgs } from "./agents-args";
 import { restrictedEnv } from "./network-args";
 import { trustArgs } from "./trust-args";
 
@@ -260,6 +262,7 @@ export function runArgs(
         ]
       : []),
     ...trustArgs(spec.trustDir),
+    ...agentsMountArgs(spec.agentsVolume),
     ...labelFlags(sandboxLabels(spec, install, version)),
     spec.image,
     "codefactory-runner",
@@ -267,7 +270,8 @@ export function runArgs(
     SANDBOX_HOME,
     "--backend",
     "docker",
-    "--no-builtin",
+    // With the agents volume, the built-in providers load and the SDK comes from the volume.
+    ...(spec.agentsVolume ? ["--deps", SANDBOX_AGENTS_DEPS] : ["--no-builtin"]),
     ...(spec.fake ? ["--fake"] : []),
   ];
 }

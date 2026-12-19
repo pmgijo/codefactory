@@ -85,6 +85,7 @@ export * from "./runner/mcp-link";
 export * from "./runner/messages";
 export * from "./runner/workspace-fs";
 export * from "./runners";
+export * from "./sandbox-agents";
 export * from "./sandbox-trust";
 export * from "./search";
 export * from "./search-text";

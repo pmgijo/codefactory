@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { homedir } from "node:os";
 import {
   CODEFACTORY_VERSION,
   HOME_RUNNER_ID,
@@ -12,6 +13,8 @@ import { WebSocketServer } from "ws";
 import { contentSecurityPolicy } from "./content-security";
 import { type Database, openDatabase } from "./db/client";
 import { EventStore } from "./events/store";
+import { readClaudeSettings } from "./execution/agents/detect";
+import { SandboxAgentsService } from "./execution/agents/service";
 import type { ExecutionBackend } from "./execution/backend";
 import { DockerBackend } from "./execution/docker/backend";
 import { SandboxService } from "./execution/sandboxes";
@@ -240,11 +243,19 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     ...(opts.sandboxEnv ? { env: opts.sandboxEnv } : {}),
     ...(docker instanceof DockerBackend ? { checkHttps: (o) => docker.checkHttps(o) } : {}),
   });
+  const sandboxAgents = new SandboxAgentsService({
+    settings: () => settings.get(),
+    gatewayKey: () => secrets.get("gateway.apiKey"),
+    claudeSettings: () => readClaudeSettings(opts.userHome ?? homedir()),
+    ...(docker instanceof DockerBackend ? { docker } : {}),
+    trust: sandboxTrust,
+  });
   const sandboxes = new SandboxService({
     db: database.db,
     hub: runners,
     docker,
     trust: sandboxTrust,
+    agents: sandboxAgents,
     // Sandboxes run only providers that need no credentials yet: Fake, when the server has it.
     fake: opts.enableFakeProvider === true,
     connectTimeoutMs: opts.sandboxConnectTimeoutMs,

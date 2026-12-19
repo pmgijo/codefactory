@@ -159,6 +159,12 @@ export const SandboxSpec = z.object({
    * read-only into the sandbox. Absent: none.
    */
   trustDir: z.string().optional(),
+  /**
+   * The agents volume (`sandbox-agents.ts`) mounted read-only, for a session whose agent runs
+   * through the model gateway. Its runner then loads the built-in providers. Absent: only
+   * providers that need no sign-in.
+   */
+  agentsVolume: z.string().optional(),
 });
 export type SandboxSpec = z.infer<typeof SandboxSpec>;
 

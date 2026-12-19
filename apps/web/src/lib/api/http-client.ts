@@ -31,6 +31,8 @@ import {
   RetryInboxResponse,
   ReviewSessionResponse,
   remoteImagePath,
+  SandboxAgentsSetupResponse,
+  SandboxAgentsStatus,
   SandboxCheckResponse,
   SandboxTrustCapture,
   SandboxTrustResponse,
@@ -221,6 +223,9 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
       call("DELETE", "/execution/sandbox-trust", undefined, (v) => SandboxTrustResponse.parse(v)),
     checkSandboxNetwork: () =>
       post("/execution/sandbox-check", {}, (v) => SandboxCheckResponse.parse(v)),
+    sandboxAgents: () => get("/execution/sandbox-agents", (v) => SandboxAgentsStatus.parse(v)),
+    setupSandboxAgents: () =>
+      post("/execution/sandbox-agents/setup", {}, (v) => SandboxAgentsSetupResponse.parse(v)),
     reorderProjects: (projectIds) =>
       call("PUT", "/projects/order", { projectIds }, (v) => ReorderProjectsResponse.parse(v)).then(
         (r) => r.projects,

@@ -3,6 +3,7 @@ import {
   type BackendStatus,
   isActiveSession,
   type Project,
+  type SandboxAgentsStatus,
   type SandboxTrust,
   type SandboxTrustCapture,
 } from "@codefactory/contracts";
@@ -22,6 +23,8 @@ type MockProjectApi = Pick<
   | "trustSandboxCertificates"
   | "untrustSandboxCertificates"
   | "checkSandboxNetwork"
+  | "sandboxAgents"
+  | "setupSandboxAgents"
   | "reorderProjects"
   | "refreshProject"
   | "disconnectGithub"
@@ -51,6 +54,21 @@ const MOCK_CAPTURE: SandboxTrustCapture = {
   ],
 };
 let mockTrust: SandboxTrust | null = null;
+let mockAgentsInstalled = false;
+
+/** The mock machine's Claude Code settings point at a made-up gateway. */
+function mockAgents(): SandboxAgentsStatus {
+  return {
+    enabled: true,
+    source: "claude-settings",
+    endpoint: "https://gateway.example.com/v1",
+    providerSlug: null,
+    model: "example-sonnet",
+    hosts: ["gateway.example.com"],
+    installed: mockAgentsInstalled,
+    problem: mockAgentsInstalled ? null : "Run Set up once to install Claude Code for sandboxes",
+  };
+}
 
 const NOT_GITHUB =
   "Docker sandboxes need a GitHub project: each container clones the repository from GitHub";
@@ -213,6 +231,34 @@ export function mockProjectApi(world: MockWorld): MockProjectApi {
           ],
         },
         600,
+      );
+    },
+
+    async sandboxAgents() {
+      return later(mockAgents(), 80);
+    },
+    async setupSandboxAgents() {
+      mockAgentsInstalled = true;
+      return later(
+        {
+          status: mockAgents(),
+          ok: true,
+          steps: [
+            {
+              name: "Gateway",
+              ok: true,
+              detail:
+                "https://gateway.example.com/v1, from Claude Code's settings on this machine.",
+            },
+            { name: "Install", ok: true, detail: "Claude Code 2.1.0 is ready for sandboxes." },
+            {
+              name: "Reach the gateway",
+              ok: true,
+              detail: "A container reached https://gateway.example.com/v1 (HTTP 404).",
+            },
+          ],
+        },
+        900,
       );
     },
 
