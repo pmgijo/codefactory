@@ -27,6 +27,7 @@ import type { SonarTarget } from "../sonar/client";
 import { type FetchLike, SecurityApiError } from "./http";
 import { type SnykTargetConfig, snykIssues, snykProjects, snykSelf, snykTargets } from "./snyk";
 import { sonarFindings } from "./sonar";
+import type { SecurityReportStore } from "./store";
 import {
   forgetWizTokens,
   WIZ_CHECK_QUERY,
@@ -42,7 +43,10 @@ import {
  * Read-only toward the sources; the credentials stay here.
  */
 
-/** A report is reused this long unless read again on purpose. */
+/**
+ * A report is reused this long in memory unless read again on purpose. The Security tab's whole
+ * report is also kept in the database (`reports`) and shown until refreshed.
+ */
 const REPORT_TTL_MS = 5 * 60_000;
 
 export interface SecurityServiceDeps {
@@ -55,6 +59,11 @@ export interface SecurityServiceDeps {
   now?: () => Date;
   /** Every finding a fix holds in a project (`FindingClaims`). Default: none. */
   claims?: (projectId: string) => SecurityFindingClaim[];
+  /**
+   * Where each project's last report is kept across restarts (`store.ts`). Default: in memory
+   * only, for the cache's few minutes.
+   */
+  reports?: SecurityReportStore;
   /** Record the findings a "Fix with a session" session fixes, on that session. */
   recordFixFindings?: (sessionId: string, findings: SecurityFindingRef[]) => void;
 }
@@ -101,6 +110,7 @@ export class SecurityService {
     forgetWizTokens();
     this.cache.clear();
     this.sourceCache.clear();
+    this.deps.reports?.forgetAll();
     return Promise.all([this.snykStatus(), this.wizStatus()]);
   }
 
@@ -147,10 +157,18 @@ export class SecurityService {
   /** The open issues each source reports for the project, most severe first. */
   async report(projectId: string, opts: { fresh?: boolean } = {}): Promise<SecurityReport> {
     const project = this.deps.projects.get(projectId);
-    const key = `${projectId}:${JSON.stringify([project.security ?? null, project.sonar ?? null])}`;
+    const link = JSON.stringify([project.security ?? null, project.sonar ?? null]);
+    const key = `${projectId}:${link}`;
     const now = this.now().getTime();
     const cached = this.cache.get(key);
     if (!opts.fresh && cached && now - cached.at < REPORT_TTL_MS) return cached.report;
+    // The last report read under the same links, kept across restarts: shown until a person
+    // refreshes it (`fresh`), so opening the tab doesn't ask the tools again.
+    const stored = opts.fresh ? null : this.deps.reports?.get(projectId);
+    if (stored && stored.key === link) {
+      this.cache.set(key, { at: now, report: stored.report });
+      return stored.report;
+    }
     const sources = await Promise.all([
       this.readSnyk(project),
       this.readWiz(project),
@@ -159,6 +177,7 @@ export class SecurityService {
     const report: SecurityReport = { fetchedAt: this.now().toISOString(), sources };
     for (const [k, v] of this.cache) if (now - v.at >= REPORT_TTL_MS) this.cache.delete(k);
     this.cache.set(key, { at: now, report });
+    this.deps.reports?.save(projectId, { key: link, report });
     return report;
   }
 

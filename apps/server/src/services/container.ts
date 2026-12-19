@@ -72,6 +72,7 @@ import {
 import type { SecretStore } from "./secrets";
 import { FindingClaims } from "./security/claims";
 import { SecurityService, type SecurityServiceDeps } from "./security/service";
+import { DbSecurityReportStore } from "./security/store";
 import { ArchiveOnMerge } from "./sessions/archive-on-merge";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
 import { ChecksLoop } from "./sessions/checks-loop";
@@ -569,6 +570,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     projects,
     startSession: (req) => sessions.start(req),
     claims: (projectId) => findingClaims.list(projectId),
+    reports: new DbSecurityReportStore(opts.db),
     recordFixFindings: (sessionId, findings) =>
       sessionRepo.setStartMeta(sessionId, (meta) => ({
         ...(meta ?? {
