@@ -15,6 +15,7 @@ import { EventStore } from "./events/store";
 import type { ExecutionBackend } from "./execution/backend";
 import { DockerBackend } from "./execution/docker/backend";
 import { SandboxService } from "./execution/sandboxes";
+import { SandboxTrustService } from "./execution/trust/service";
 import { writeJsonFile } from "./json-file";
 import { createMcpHandler } from "./mcp/endpoint";
 import { ensureHome, type HomePaths } from "./paths";
@@ -159,6 +160,8 @@ export interface StartServerOptions {
   executionBackends?: { docker?: ExecutionBackend };
   /** How long a new sandbox's runner may take to answer (default 2 minutes). */
   sandboxConnectTimeoutMs?: number;
+  /** The environment a restricted sandbox's upstream proxy is read from (tests; default: this process's). */
+  sandboxEnv?: NodeJS.ProcessEnv;
   log?: (message: string) => void;
 }
 
@@ -228,15 +231,26 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       : (opts.secrets ?? (await createSecretStore(log)));
   const builtin = opts.builtinProviders ?? process.env.CODEFACTORY_BUILTIN_PROVIDERS !== "0";
   const exec = opts.exec ?? runTool;
+  const docker =
+    opts.executionBackends?.docker ??
+    new DockerBackend({ home: paths.home, exec, gitIdentity: () => gitIdentity(exec), log });
+  const sandboxTrust = new SandboxTrustService({
+    home: paths.home,
+    settings: () => settings.get().sandboxes,
+    ...(opts.sandboxEnv ? { env: opts.sandboxEnv } : {}),
+    ...(docker instanceof DockerBackend ? { checkHttps: (o) => docker.checkHttps(o) } : {}),
+  });
   const sandboxes = new SandboxService({
     db: database.db,
     hub: runners,
-    docker:
-      opts.executionBackends?.docker ??
-      new DockerBackend({ home: paths.home, exec, gitIdentity: () => gitIdentity(exec), log }),
+    docker,
+    trust: sandboxTrust,
     // Sandboxes run only providers that need no credentials yet: Fake, when the server has it.
     fake: opts.enableFakeProvider === true,
     connectTimeoutMs: opts.sandboxConnectTimeoutMs,
+    // The kill switch: off, every new session runs on this machine.
+    enabled: () => settings.get().sandboxes.enabled,
+    env: opts.sandboxEnv,
     log,
   });
   const services = createServices({

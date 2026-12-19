@@ -3,6 +3,8 @@ import {
   type BackendStatus,
   isActiveSession,
   type Project,
+  type SandboxTrust,
+  type SandboxTrustCapture,
 } from "@codefactory/contracts";
 import type { CodeFactoryClient } from "../client";
 import { ApiRequestError } from "../http";
@@ -15,11 +17,40 @@ type MockProjectApi = Pick<
   | "createProject"
   | "updateProject"
   | "executionBackends"
+  | "sandboxTrust"
+  | "captureSandboxTrust"
+  | "trustSandboxCertificates"
+  | "untrustSandboxCertificates"
+  | "checkSandboxNetwork"
   | "reorderProjects"
   | "refreshProject"
   | "disconnectGithub"
   | "archiveProject"
 >;
+
+const MOCK_CAPTURE: SandboxTrustCapture = {
+  host: "github.com",
+  proxy: "http://127.0.0.1:3128",
+  inspected: true,
+  complete: true,
+  certificates: [
+    {
+      subject: "CN=Example Issuing CA, O=Example",
+      issuer: "CN=Example Root CA, O=Example",
+      fingerprint256: "AA:11:22:33",
+      validTo: "Jan  1 00:00:00 2030 GMT",
+      selfSigned: false,
+    },
+    {
+      subject: "CN=Example Root CA, O=Example",
+      issuer: "CN=Example Root CA, O=Example",
+      fingerprint256: "BB:44:55:66",
+      validTo: "Jan  1 00:00:00 2040 GMT",
+      selfSigned: true,
+    },
+  ],
+};
+let mockTrust: SandboxTrust | null = null;
 
 const NOT_GITHUB =
   "Docker sandboxes need a GitHub project: each container clones the repository from GitHub";
@@ -119,17 +150,90 @@ export function mockProjectApi(world: MockWorld): MockProjectApi {
       return later({ backends: mockBackends(projectId ? find(projectId) : undefined) }, 120);
     },
 
+    // Corporate certificates: a mock proxy that inspects HTTPS with a made-up authority.
+    async sandboxTrust() {
+      return later({ trust: mockTrust }, 80);
+    },
+    async captureSandboxTrust() {
+      return later(MOCK_CAPTURE, 400);
+    },
+    async trustSandboxCertificates(fingerprints) {
+      const shown = MOCK_CAPTURE.certificates.map((c) => c.fingerprint256);
+      if (fingerprints.length !== shown.length || shown.some((f) => !fingerprints.includes(f))) {
+        throw new ApiRequestError(409, "sandbox_trust_mismatch", "Capture again");
+      }
+      mockTrust = {
+        host: MOCK_CAPTURE.host,
+        certificates: MOCK_CAPTURE.certificates,
+        trustedAt: new Date().toISOString(),
+      };
+      return later({ trust: mockTrust }, 120);
+    },
+    async untrustSandboxCertificates() {
+      mockTrust = null;
+      return later({ trust: null }, 80);
+    },
+    async checkSandboxNetwork() {
+      const trusted = mockTrust !== null;
+      return later(
+        {
+          proxy: MOCK_CAPTURE.proxy,
+          ok: trusted,
+          steps: [
+            {
+              name: "Proxy",
+              ok: true,
+              detail: `${MOCK_CAPTURE.proxy} (found on this machine) accepts connections.`,
+            },
+            trusted
+              ? {
+                  name: "Certificates",
+                  ok: true,
+                  detail: "HTTPS is inspected by Example Root CA, which sandboxes trust.",
+                }
+              : {
+                  name: "Certificates",
+                  ok: false,
+                  detail: "HTTPS is inspected by Example Root CA, which sandboxes don't trust yet.",
+                  fix: "Capture the certificates, check who issued them, and trust them.",
+                },
+            trusted
+              ? {
+                  name: "From a container",
+                  ok: true,
+                  detail: "A container reached https://github.com (HTTP 200).",
+                }
+              : {
+                  name: "From a container",
+                  ok: false,
+                  detail:
+                    "A container couldn't reach https://github.com: SELF_SIGNED_CERT_IN_CHAIN self-signed certificate in certificate chain",
+                  fix: "Capture the certificates, check who issued them, and trust them.",
+                },
+          ],
+        },
+        600,
+      );
+    },
+
     async updateProject(id, patch) {
       if (patch.execution?.backend === "docker" && find(id).kind !== "github") {
         throw new ApiRequestError(400, "backend_unavailable", NOT_GITHUB);
       }
       const current = find(id);
-      const { tiers, ...rest } = patch;
+      const { tiers, execution, ...rest } = patch;
       const project = {
         ...current,
         ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
         updatedAt: new Date().toISOString(),
       } as Project;
+      // Execution merges as the server does: only the fields the patch names change.
+      if (execution) {
+        project.execution = {
+          ...current.execution,
+          ...Object.fromEntries(Object.entries(execution).filter(([, v]) => v !== undefined)),
+        };
+      }
       if (patch.jira === null) delete project.jira;
       if (patch.sonar === null) delete project.sonar;
       if (patch.security === null) delete project.security;

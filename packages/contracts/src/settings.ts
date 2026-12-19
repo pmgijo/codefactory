@@ -351,6 +351,24 @@ export const Settings = z.object({
   storage: StorageSettings.prefault({}),
   /** How long the runner keeps agent processes that do nothing; see `ProviderProcessSettings`. */
   providerProcesses: ProviderProcessSettings.prefault({}),
+  /**
+   * The sandbox kill switch (`docs/remote-runners.md` §5.2). On (the default), projects set to
+   * Docker start each new agent session in a container. Off, every new session runs on this
+   * machine, whatever its project says; the projects keep their choice for when it is on again,
+   * and sessions already in containers stay there until archived.
+   */
+  sandboxes: z
+    .object({
+      enabled: z.boolean().default(true),
+      /**
+       * The HTTP proxy restricted sandboxes reach out through, as this machine sees it
+       * (`http://127.0.0.1:3128`; loopback becomes `host.docker.internal` in containers). Null:
+       * this machine's `HTTPS_PROXY`, else on Windows `127.0.0.1:3128` when something listens
+       * there (`docs/remote-runners.md` §5.2 "Corporate proxy").
+       */
+      proxy: z.string().trim().max(500).nullable().default(null),
+    })
+    .prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

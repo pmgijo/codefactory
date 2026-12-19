@@ -3,6 +3,7 @@ import {
   type Project,
   type ProjectExecutionBackend,
   type ProjectTiersPatch,
+  type SandboxNetwork,
   type Snapshot,
 } from "@codefactory/contracts";
 import { useQueryClient } from "@tanstack/react-query";
@@ -51,6 +52,26 @@ export function useProjectActions() {
         return false;
       }
     }
+
+    /** Change part of where a project's sessions run; the rest of its execution stays. */
+    const setExecution = (
+      project: Project,
+      patch: { backend?: ProjectExecutionBackend; network?: SandboxNetwork; allowHosts?: string[] },
+    ): Promise<boolean> => {
+      const set = (execution: Project["execution"]) =>
+        setProjects((list) => list.map((p) => (p.id === project.id ? { ...p, execution } : p)));
+      set({ ...project.execution, ...patch });
+      return client.updateProject(project.id, { execution: patch }).then(
+        () => true,
+        (error: unknown) => {
+          set(project.execution);
+          toast.error(`Couldn't change where ${project.name}'s sessions run`, {
+            description: message(error),
+          });
+          return false;
+        },
+      );
+    };
 
     const reorder = (projectIds: string[]) =>
       optimistic(
@@ -205,23 +226,13 @@ export function useProjectActions() {
         }
       },
       /** Where the project's new agent sessions run (`Project.execution`); refused with a toast. */
-      setExecutionBackend: async (project: Project, backend: ProjectExecutionBackend) => {
-        const set = (value: ProjectExecutionBackend) =>
-          setProjects((list) =>
-            list.map((p) => (p.id === project.id ? { ...p, execution: { backend: value } } : p)),
-          );
-        set(backend);
-        try {
-          await client.updateProject(project.id, { execution: { backend } });
-          return true;
-        } catch (error) {
-          set(project.execution?.backend ?? "local");
-          toast.error(`Couldn't change where ${project.name}'s sessions run`, {
-            description: message(error),
-          });
-          return false;
-        }
-      },
+      setExecutionBackend: async (project: Project, backend: ProjectExecutionBackend) =>
+        setExecution(project, { backend }),
+      /** A restricted sandbox network and its extra hosts (`Project.execution`). */
+      setExecutionNetwork: async (
+        project: Project,
+        patch: { network?: SandboxNetwork; allowHosts?: string[] },
+      ) => setExecution(project, patch),
       /**
        * Archive a project: it leaves the list here once the server has archived it (the
        * `project.archived` event says the same). Adding its folder again restores it.

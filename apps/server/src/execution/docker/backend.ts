@@ -37,6 +37,16 @@ import {
   volumeRemoveArgs,
 } from "./args";
 import { contextHash, findImageSource, type ImageSource, writeContext } from "./image";
+import {
+  egressRemoveArgs,
+  egressRunArgs,
+  egressStartArgs,
+  egressStopArgs,
+  networkConnectArgs,
+  networkCreateArgs,
+  networkRemoveArgs,
+} from "./network-args";
+import { httpsCheckArgs } from "./trust-args";
 
 export interface DockerBackendOptions {
   /** CodeFactory's data directory: this install's id lives in it (`install-id`). */
@@ -133,6 +143,15 @@ export class DockerBackend implements ExecutionBackend {
     return status;
   }
 
+  /**
+   * The corporate-network check's container step (`trust/check.ts`): one HTTPS request from a
+   * throwaway container of the runner image, through `proxy`, with the trusted certificates.
+   */
+  async checkHttps(opts: { url: string; proxy?: string; trustDir?: string }): Promise<ExecResult> {
+    const { image } = await this.prepare();
+    return this.run(httpsCheckArgs(image, { ...opts, platform: process.platform }), RUN_MS);
+  }
+
   prepare(onProgress?: (line: string) => void): Promise<{ image: string }> {
     // One build at a time: sessions starting together wait for the same image.
     this.preparing ??= this.ensureImage(onProgress).finally(() => {
@@ -183,13 +202,28 @@ export class DockerBackend implements ExecutionBackend {
     const install = this.installLabel();
     try {
       await this.must("making a volume", volumeCreateArgs(ref, spec, install, this.version));
+      if (spec.network === "restricted") {
+        // Its own internal network first, with the egress proxy on it: the only way out.
+        await this.must(
+          "making the sandbox's network",
+          networkCreateArgs(ref, spec, install, this.version),
+        );
+        await this.must(
+          "starting the egress proxy",
+          egressRunArgs(ref, spec, install, this.version),
+          RUN_MS,
+        );
+        await this.must("connecting the egress proxy", networkConnectArgs(ref));
+      }
       await this.must("starting the container", runArgs(ref, spec, install, this.version), RUN_MS);
     } catch (error) {
       await this.remove(ref).catch(() => undefined);
       throw error;
     }
     await this.setGitIdentity(ref);
-    this.opts.log?.(`docker: started ${ref.container} for session ${spec.sessionId}`);
+    this.opts.log?.(
+      `docker: started ${ref.container} for session ${spec.sessionId}${spec.network === "restricted" ? " (restricted network)" : ""}`,
+    );
     return ref;
   }
 
@@ -220,11 +254,26 @@ export class DockerBackend implements ExecutionBackend {
   }
 
   async start(ref: SandboxRef): Promise<void> {
+    // A restricted sandbox's proxy first, so its runner can reach out as soon as it starts.
+    await this.optional(`starting the egress proxy of ${ref.container}`, egressStartArgs(ref));
     await this.must(`starting ${ref.container}`, startArgs(ref), RUN_MS);
   }
 
   async stop(ref: SandboxRef): Promise<void> {
     await this.must(`stopping ${ref.container}`, stopArgs(ref), RUN_MS);
+    await this.optional(`stopping the egress proxy of ${ref.container}`, egressStopArgs(ref));
+  }
+
+  /**
+   * Run a command on a part only a restricted sandbox has (its egress proxy or network): one
+   * that isn't there is no error, since open sandboxes, and those from before, have neither.
+   */
+  private async optional(what: string, args: string[]): Promise<void> {
+    const result = await this.run(args, RUN_MS);
+    if (result.notFound) throw new BackendError("Docker not found", "not_found");
+    if (result.code !== 0 && !isNoSuchObject(result.stderr)) {
+      throw new BackendError(`Docker failed ${what}: ${firstLine(result.stderr) || "no output"}`);
+    }
   }
 
   async remove(ref: SandboxRef): Promise<void> {
@@ -235,6 +284,8 @@ export class DockerBackend implements ExecutionBackend {
         `Docker failed removing ${ref.container}: ${firstLine(container.stderr)}`,
       );
     }
+    await this.optional(`removing the egress proxy of ${ref.container}`, egressRemoveArgs(ref));
+    await this.optional(`removing the network of ${ref.container}`, networkRemoveArgs(ref));
     await this.must(`removing the volume ${ref.volume}`, volumeRemoveArgs(ref), RUN_MS);
     this.opts.log?.(`docker: removed ${ref.container} and ${ref.volume}`);
   }

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { DEFAULT_SANDBOX_ALLOW_HOSTS } from "@codefactory/contracts";
 import { type RunningRunner, startRunner } from "@codefactory/runner";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type RunningServer, type StartServerOptions, startServer } from "../src";
@@ -68,6 +69,7 @@ function serverOptions(): StartServerOptions {
     github: { sync: false },
     gitBroker,
     executionBackends: { docker: backend },
+    sandboxEnv: {},
   };
 }
 
@@ -180,6 +182,34 @@ describe("sessions in a docker project", () => {
 
     await waitUntil(() => server.services.sessionRepo.get(id).status === "idle");
     expect(storedReply(server, id).completed).toContain("hello from a container");
+  });
+
+  it("get a restricted network with the project's allow-list when it asks for one", async () => {
+    const patched = await api("PATCH", `/projects/${projectId}`, {
+      execution: { network: "restricted", allowHosts: ["npm.corp.example"] },
+    });
+    // Only the network fields change: the backend stays docker.
+    expect(patched.body.execution).toEqual({
+      backend: "docker",
+      network: "restricted",
+      allowHosts: ["npm.corp.example"],
+    });
+    await startSession("hello from a restricted container");
+    expect(backend.specs[0]).toMatchObject({
+      network: "restricted",
+      allowHosts: [...DEFAULT_SANDBOX_ALLOW_HOSTS, "npm.corp.example"],
+    });
+    expect(backend.specs[0]?.upstreamProxy).toBeUndefined();
+  });
+
+  it("stay on this machine while the sandbox kill switch is off", async () => {
+    const off = await api("PATCH", "/settings", { sandboxes: { enabled: false } });
+    expect(off.status).toBe(200);
+    const id = await startSession("not in a container");
+    expect(backend.calls).toEqual([]);
+    expect(recordOf(id)).toBeUndefined();
+    // The project keeps its choice for when the switch is on again.
+    expect(server.services.projects.get(projectId).execution.backend).toBe("docker");
   });
 
   it("continue in the same container after a server restart", async () => {

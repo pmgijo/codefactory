@@ -19,6 +19,7 @@ import { ModelVisibilitySettings } from "./model-visibility";
 import { ProviderHistorySettings } from "./provider-history";
 import { useRecheckOnReturn } from "./recheck-on-return";
 import { RunnerRestart } from "./runner-restart";
+import { SandboxNetworkSettings } from "./sandbox-network";
 import { SessionReviewSettings } from "./session-review-settings";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
 import { TokenSaverSettingsSection } from "./token-saver";
@@ -130,6 +131,21 @@ export function GeneralSettings() {
             onCheckedChange={(v) => update({ automations: { enabled: v } })}
           />
         </SettingRow>
+        <SettingRow
+          label="Docker sandboxes"
+          help={
+            settings.sandboxes.enabled
+              ? "On: projects set to Docker start each new agent session in a container."
+              : "Off: every new session runs on this machine, whatever its project says. Sessions already in containers stay there until archived."
+          }
+        >
+          <Switch
+            aria-label="Docker sandboxes"
+            checked={settings.sandboxes.enabled}
+            onCheckedChange={(v) => update({ sandboxes: { enabled: v } })}
+          />
+        </SettingRow>
+        {settings.sandboxes.enabled && <SandboxNetworkSettings />}
         <SettingRow
           label="Global factory kill switch"
           help={

@@ -13,6 +13,7 @@ import type {
   JiraLink,
   JsonValue,
   McpServerState,
+  ProjectExecution,
   ProjectRemoteWarning,
   ProjectTiers,
   QueueSender,
@@ -90,6 +91,11 @@ export const projects = sqliteTable(
     executionBackend: text("execution_backend", { enum: ["local", "docker"] })
       .notNull()
       .default("local"),
+    /**
+     * What its Docker sandboxes may reach (`Project.execution.network` and `allowHosts`); null:
+     * neither set, an open network as before them.
+     */
+    executionNetwork: json<Pick<ProjectExecution, "network" | "allowHosts">>("execution_network"),
     /**
      * Whether CodeFactory reviews sessions' pull requests by itself (`Project.sessionReview`);
      * null: the mode's default.

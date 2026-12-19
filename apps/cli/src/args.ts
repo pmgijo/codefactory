@@ -12,6 +12,8 @@ Usage:
   codefactory stop           Stop the server and the runner
   codefactory runner-link    Connect stdin/stdout to the runner in --home (run by the server
                          inside a sandbox; stdout carries only protocol frames)
+  codefactory egress-proxy   The allow-list proxy of a restricted Docker sandbox (run by the
+                         server in a container of its own)
 
 Options:
   --port <n>     Port to listen on (default ${DEFAULT_PORT})

@@ -217,7 +217,62 @@ describe("the Docker backend", () => {
       "volume create",
       "run --detach",
       "rm --force",
+      // The parts only a restricted sandbox has: not there, which is no error.
+      "rm --force",
+      "network rm",
       "volume rm",
+    ]);
+  });
+
+  it("provisions a restricted sandbox's network and egress proxy before the container", async () => {
+    const restricted: SandboxSpec = {
+      ...spec,
+      network: "restricted",
+      allowHosts: ["github.com", "registry.npmjs.org"],
+      upstreamProxy: "http://proxy.corp.example:8080",
+    };
+    await backend().provision(restricted);
+    expect(calls.map((c) => c.args.slice(0, 2).join(" "))).toEqual([
+      "volume create",
+      "network create",
+      "run --detach",
+      "network connect",
+      "run --detach",
+      "exec --user",
+      "exec --user",
+    ]);
+    const proxy = calls[2]?.args ?? [];
+    expect(proxy).toContain("codefactory-3f2a1b4c-9d8e7f-egress");
+    expect(proxy.slice(proxy.indexOf("egress-proxy"))).toEqual([
+      "egress-proxy",
+      "--listen",
+      "0.0.0.0:3128",
+      "--allow",
+      "github.com",
+      "--allow",
+      "registry.npmjs.org",
+      "--upstream",
+      "http://proxy.corp.example:8080",
+    ]);
+    const sandbox = calls[4]?.args ?? [];
+    expect(sandbox[sandbox.indexOf("--network") + 1]).toBe("codefactory-3f2a1b4c-9d8e7f-net");
+  });
+
+  it("starts a stopped sandbox's egress proxy first, and stops it last", async () => {
+    answer = (args) =>
+      args.at(-1)?.endsWith("-egress")
+        ? { code: 1, stderr: "Error response from daemon: No such container: x-egress" }
+        : {};
+    const docker = backend();
+    const ref = { backend: "docker" as const, container: "codefactory-a", volume: "v" };
+    // An open sandbox has no proxy: its absence is no error.
+    await docker.start(ref);
+    await docker.stop(ref);
+    expect(calls.map((c) => c.args.join(" "))).toEqual([
+      "start codefactory-a-egress",
+      "start codefactory-a",
+      "stop --time 10 codefactory-a",
+      "stop --time 5 codefactory-a-egress",
     ]);
   });
 
@@ -242,6 +297,8 @@ describe("the Docker backend", () => {
     });
     expect(calls.map((c) => c.args.join(" "))).toEqual([
       "rm --force codefactory-x",
+      "rm --force codefactory-x-egress",
+      "network rm codefactory-x-net",
       "volume rm --force codefactory-x-data",
     ]);
     expect(await docker.state({ backend: "docker", container: "codefactory-a", volume: "v" })).toBe(
