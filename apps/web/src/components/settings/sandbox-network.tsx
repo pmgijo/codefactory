@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useClient } from "@/lib/api";
+import { SandboxAgentsSettings } from "./sandbox-agents";
 import { SettingRow, useSettings } from "./settings-ui";
 
 const TRUST_KEY = ["sandbox-trust"] as const;
@@ -21,6 +22,7 @@ export function SandboxNetworkSettings() {
       <ProxyRow />
       <TrustRow />
       <CheckRow />
+      <SandboxAgentsSettings />
     </>
   );
 }

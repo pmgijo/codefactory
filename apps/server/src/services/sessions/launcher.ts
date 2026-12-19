@@ -14,6 +14,7 @@ import {
   type WorkspaceRequest,
   worktreeFilePatterns,
 } from "@codefactory/contracts";
+import { sandboxGateway } from "../../execution/agents/session-gateway";
 import type { SandboxService } from "../../execution/sandboxes";
 import { codefactorySystemPrompt, MCP_SERVER_NAME } from "../../mcp/prompt";
 import type { McpTokenStore } from "../../mcp/tokens";
@@ -71,7 +72,7 @@ export interface LauncherDeps extends RunnerDeps {
   /** Clone URLs and brokered credentials for runners that don't share this disk (§9). */
   git?: GitBroker;
   /** Sandboxes for projects whose sessions run in containers (`docs/remote-runners.md` §8). */
-  sandboxes?: Pick<SandboxService, "wants" | "place" | "release">;
+  sandboxes?: Pick<SandboxService, "wants" | "place" | "release" | "agents" | "recordFor">;
   /** The token saver settings (`Settings.tokenSaver`, #602); absent means off. */
   tokenSaver?: () => TokenSaverSettings;
   /**
@@ -340,7 +341,9 @@ export class SessionLauncher {
     this.markVendorHistory(runner, session);
     const turnsBefore = this.deps.repo.turnCount(session.id);
     // The key is read per start, so a change in Settings reaches the next session.
-    const gateway = await this.deps.gateway?.(session.provider).catch(() => undefined);
+    const gateway =
+      (await this.deps.gateway?.(session.provider).catch(() => undefined)) ??
+      (await sandboxGateway(this.deps.sandboxes, this.deps.runner.providers(), session));
     try {
       const result = await runner.request(
         {

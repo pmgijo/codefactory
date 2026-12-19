@@ -1,5 +1,7 @@
 import {
   type ExecutionBackendsResponse,
+  type SandboxAgentsSetupResponse,
+  type SandboxAgentsStatus,
   type SandboxCheckResponse,
   type SandboxTrustCapture,
   SandboxTrustRequest,
@@ -23,10 +25,20 @@ import { jsonBody, queryOf } from "./validate";
  * `sandbox_trust_mismatch` otherwise); `DELETE` stops trusting it. `sandbox-check` tests HTTPS
  * from this machine and from a container. All but `GET` answer 409 `sandboxes_disabled` while the
  * sandbox kill switch is off.
+ *
+ * `sandbox-agents` is agents through the model gateway (§14): what was found on this machine (no
+ * secret), and `setup`, the one step that installs Claude Code for sandboxes and checks the gateway
+ * from a container (409 `sandbox_agents_disabled` while "Agents in sandboxes" is off).
  */
 export function executionRoutes(s: AppServices) {
   const trust = (): SandboxTrustService => {
     const service = s.sandboxes.trust;
+    if (!service)
+      throw new ServiceError(503, "backend_unavailable", "Docker sandboxes aren't offered here");
+    return service;
+  };
+  const agents = () => {
+    const service = s.sandboxes.agents;
     if (!service)
       throw new ServiceError(503, "backend_unavailable", "Docker sandboxes aren't offered here");
     return service;
@@ -57,5 +69,9 @@ export function executionRoutes(s: AppServices) {
       trust().untrust();
       return c.json<SandboxTrustResponse>({ trust: null });
     })
-    .post("/sandbox-check", async (c) => c.json<SandboxCheckResponse>(await trust().check()));
+    .post("/sandbox-check", async (c) => c.json<SandboxCheckResponse>(await trust().check()))
+    .get("/sandbox-agents", async (c) => c.json<SandboxAgentsStatus>(await agents().status()))
+    .post("/sandbox-agents/setup", async (c) =>
+      c.json<SandboxAgentsSetupResponse>(await agents().setup()),
+    );
 }

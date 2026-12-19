@@ -64,5 +64,11 @@ export const GatewayConfig = z.object({
   apiKey: z.string().min(1),
   providerSlug: OneLine.optional(),
   model: OneLine.optional(),
+  /**
+   * Claude Code's own variables for this gateway, used as they are instead of the ones built from
+   * the fields above: a Docker sandbox session whose gateway was found in the user's Claude Code
+   * settings on the server's machine (`sandbox-agents.ts`). Only model-routing variables.
+   */
+  claudeEnv: z.record(z.string(), z.string()).optional(),
 });
 export type GatewayConfig = z.infer<typeof GatewayConfig>;

@@ -43,6 +43,8 @@ import type {
   ReviewSessionResponse,
   Role,
   RuntimeResponse,
+  SandboxAgentsSetupResponse,
+  SandboxAgentsStatus,
   SandboxCheckResponse,
   SandboxTrustCapture,
   SandboxTrustResponse,
@@ -273,6 +275,10 @@ export interface CodeFactoryClient {
   untrustSandboxCertificates(): Promise<SandboxTrustResponse>;
   /** Check HTTPS from this machine and from a container, through the proxy. */
   checkSandboxNetwork(): Promise<SandboxCheckResponse>;
+  /** The model gateway found for agents in sandboxes, without any secret. */
+  sandboxAgents(): Promise<SandboxAgentsStatus>;
+  /** Install Claude Code for sandboxes and check the gateway from a container. */
+  setupSandboxAgents(): Promise<SandboxAgentsSetupResponse>;
   /**
    * Save the manual project order (§13): every non-archived project id, exactly once.
    * Resolves with the projects in their new order.

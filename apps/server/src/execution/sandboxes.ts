@@ -18,6 +18,7 @@ import { findRunnerByRunnerId, listRunnerRecords } from "../events/runner-projec
 import type { RunnerHub } from "../runner/hub";
 import { errorMessage, ServiceError } from "../services/errors";
 import type { RunnerPort } from "../services/runner-port";
+import type { SandboxAgentsService } from "./agents/service";
 import { BackendError, type ExecutionBackend } from "./backend";
 import { checkClone, deletedMessage, keptOutcome } from "./clone-check";
 import { SANDBOX_HOME } from "./docker/args";
@@ -50,6 +51,11 @@ export interface SandboxServiceDeps {
    * and the trusted certificates each new sandbox mounts. Absent: the environment's proxy, none.
    */
   trust?: SandboxTrustService;
+  /**
+   * Agents through the model gateway (`agents/service.ts`): lets a provider that needs a sign-in
+   * run in a container when "Agents in sandboxes" is on. Absent: only providers that need none.
+   */
+  agents?: SandboxAgentsService;
   log?: (message: string) => void;
 }
 
@@ -74,7 +80,11 @@ export const DEFAULT_SANDBOX_LIMITS = { cpus: 2, memoryMb: 4096 };
 
 /** Why a provider that needs credentials can't start in a container yet (§14, phase 4b). */
 export const CREDENTIALS_UNAVAILABLE =
-  "Provider sign-in in containers isn't available yet (phase 4b)";
+  "Provider sign-in in containers isn't available yet (phase 4b). With a model gateway, turn on Agents in sandboxes under Settings > Docker sandboxes";
+
+/** Why a gateway agent can't start in a container though "Agents in sandboxes" is on. */
+export const AGENTS_NOT_READY =
+  "Agents in sandboxes isn't ready: no model gateway was found, this agent can't use one, or setup hasn't run (Settings > Docker sandboxes)";
 
 const NOT_GITHUB =
   "Docker sandboxes need a GitHub project: each container clones the repository from GitHub";
@@ -107,6 +117,11 @@ export class SandboxService {
   /** Corporate proxy and certificates, when this server offers them. */
   get trust(): SandboxTrustService | undefined {
     return this.deps.trust;
+  }
+
+  /** Agents through the model gateway, when this server offers them. */
+  get agents(): SandboxAgentsService | undefined {
+    return this.deps.agents;
   }
 
   /** Settles once the sandboxes from before a server restart are linked again (`reattach`). */
@@ -220,8 +235,14 @@ export class SandboxService {
       const reason = [status.reason, status.fix].filter(Boolean).join(". ");
       throw new ServiceError(503, "backend_unavailable", reason || "Docker isn't available");
     }
-    if (home && !home.capabilities.credentialFree) {
-      throw new ServiceError(400, "sandbox_credentials_unavailable", CREDENTIALS_UNAVAILABLE);
+    // A provider that needs a sign-in runs in a container only through the model gateway.
+    const agent =
+      home && !home.capabilities.credentialFree
+        ? await this.deps.agents?.placement(home)
+        : undefined;
+    if (home && !home.capabilities.credentialFree && !agent) {
+      const why = this.deps.agents?.enabled() ? AGENTS_NOT_READY : CREDENTIALS_UNAVAILABLE;
+      throw new ServiceError(400, "sandbox_credentials_unavailable", why);
     }
     // A restricted network reaches out only through an egress proxy; read its upstream (and
     // refuse one it can't use) before anything is made.
@@ -244,17 +265,21 @@ export class SandboxService {
       memoryMb: limits.memoryMb,
       fake: this.deps.fake,
       ...(trustDir ? { trustDir } : {}),
+      ...(agent ? { agentsVolume: agent.volume } : {}),
       ...(restricted
         ? {
             network: "restricted" as const,
-            allowHosts: sandboxAllowList(project.execution),
+            allowHosts: [
+              ...new Set([...sandboxAllowList(project.execution), ...(agent?.hosts ?? [])]),
+            ],
             ...(upstreamProxy ? { upstreamProxy } : {}),
           }
         : {}),
     });
     try {
       const { runnerId, providers } = await this.connect(docker, recordId, ref, session, project);
-      // The sandbox's runner hosts only providers that need no credentials (phase 4a).
+      // The sandbox's runner hosts providers that need no credentials, and with the agents volume
+      // the built-in ones.
       if (!providers.includes(session.provider)) {
         throw new ServiceError(400, "sandbox_credentials_unavailable", CREDENTIALS_UNAVAILABLE);
       }

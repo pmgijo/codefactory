@@ -1,6 +1,6 @@
 /**
  * Runner process entry. Started detached by the server:
- *   node main.js --home <dir> [--fake] [--fake-delay-ms <n>] [--no-builtin] [--replay <fixture.json>] [--mcp-upstream <url>]
+ *   node main.js --home <dir> [--fake] [--fake-delay-ms <n>] [--no-builtin] [--deps <dir>] [--replay <fixture.json>] [--mcp-upstream <url>]
  *     [--backend <local|docker|upstash-box>]
  */
 import { parseArgs } from "node:util";
@@ -15,6 +15,8 @@ const { values } = parseArgs({
     "fake-delay-ms": { type: "string" },
     /** Skip the real Claude Code / Codex adapters (tests that only use Fake or Replay). */
     "no-builtin": { type: "boolean", default: false },
+    /** Where on-demand dependencies (the Claude Agent SDK) live; default `<home>/deps`. */
+    deps: { type: "string" },
     /** Serve a recorded fixture as the `replay` provider (repeatable). */
     replay: { type: "string", multiple: true },
     "mcp-upstream": { type: "string" },
@@ -51,6 +53,7 @@ try {
     enableFakeProvider: values.fake,
     fakeDelayMs,
     builtinProviders: !values["no-builtin"],
+    ...(values.deps ? { depsDir: values.deps } : {}),
     replayFixtures: values.replay,
     mcpUpstreamUrl: values["mcp-upstream"],
     sweepDescendants: true,
