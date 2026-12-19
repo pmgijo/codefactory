@@ -12,6 +12,7 @@ import {
   type Investigation,
   isBudgetPause,
   isFactoryMode,
+  lessonCheckName,
   lessonKey,
   parseVision,
   type ReviewVerdict,
@@ -687,6 +688,20 @@ export function mockFactoryApi(world: MockWorld): FactoryApi {
       world.factory.set(id, { ...s, lessons: s.lessons.filter((l) => l.id !== lessonId) });
       return delay({ ...lesson, removedAt: now() });
     },
+    gateLesson: async (id, lessonId, req) => {
+      const s = status(id);
+      const lesson = s.lessons.find((l) => l.id === lessonId);
+      if (!lesson) throw new Error(`No lesson ${lessonId}`);
+      const name = req.name ?? lessonCheckName(lesson);
+      const stage = req.stage ?? "pr";
+      const gated = { ...lesson, gate: { command: req.command, name, stage, at: now() } };
+      world.factory.set(id, {
+        ...s,
+        lessons: s.lessons.map((l) => (l.id === lessonId ? gated : l)),
+      });
+      const added = [{ command: req.command, name, kind: "other" as const, stage }];
+      return delay({ lesson: gated, added, skipped: [], file: ".codefactory/project.json" });
+    },
     async fileFollowUp(id, itemId, index) {
       const it = item(id, itemId);
       if (!it.followUps[index]) throw new Error(`No follow-up ${index}`);
@@ -752,13 +767,17 @@ function demoLessons(projectId: string): FactoryLesson[] {
     removedAt: null,
   });
   return [
-    lesson(
-      1,
-      "Every user-facing change adds a changelog fragment in changes/<issue>-<slug>.md; never edit CHANGELOG.md.",
-      214,
-      3,
-      40,
-    ),
+    {
+      ...lesson(
+        1,
+        "Every user-facing change adds a changelog fragment in changes/<issue>-<slug>.md; never edit CHANGELOG.md.",
+        214,
+        3,
+        40,
+      ),
+      // "Lessons into gates": the check its reviewer proposed, for a person to apply.
+      check: { command: "pnpm changelog:preview", name: "Changelog fragments" },
+    },
     lesson(
       2,
       "Put unit tests next to their package in test/, not beside the source file.",

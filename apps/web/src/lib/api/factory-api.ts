@@ -23,6 +23,8 @@ import {
   type KillSwitchMode,
   type KillSwitchRequestInit,
   KillSwitchResponse,
+  type LessonGateRequest,
+  LessonGateResponse,
   type ScorecardDays,
   type SetAutonomyModeRequestInit,
   SetAutonomyModeResponse,
@@ -161,6 +163,15 @@ export interface FactoryApi {
    */
   forgetLesson(projectId: string, lessonId: string): Promise<FactoryLesson>;
   /**
+   * "Make it a gate": write a check for one of the lessons into `.codefactory/project.json`
+   * ("Lessons into gates"). 409 `lesson_gates_off` while it is off.
+   */
+  gateLesson(
+    projectId: string,
+    lessonId: string,
+    req: LessonGateRequest,
+  ): Promise<LessonGateResponse>;
+  /**
    * "File issue": file one review follow-up of a merged item (by its position in `followUps`),
    * or link it to the open issue with the same title. Filing it again changes nothing; 400
    * `no_follow_up` when there is no such follow-up.
@@ -241,6 +252,10 @@ export function httpFactoryApi(http: Fetcher): FactoryApi {
         `${p(id)}/factory/lessons/${enc(lessonId)}`,
         undefined,
         (v) => FactoryLessonResponse.parse(v).lesson,
+      ),
+    gateLesson: (id, lessonId, req) =>
+      post(`${p(id)}/factory/lessons/${enc(lessonId)}/gate`, req, (v) =>
+        LessonGateResponse.parse(v),
       ),
     fileFollowUp: (id, itemId, index) =>
       post(

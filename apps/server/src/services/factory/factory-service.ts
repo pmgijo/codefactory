@@ -39,6 +39,8 @@ import {
   isFactoryMode,
   type KillSwitchMode,
   type KillSwitchResponse,
+  type LessonGateRequest,
+  type LessonGateResponse,
   type Project,
   type ProjectCheck,
   planInProgress,
@@ -88,6 +90,7 @@ import { assertInterviewAllowsPr } from "./interview";
 import { answerInterview } from "./interview-flow";
 import { itemCosts } from "./item-cost";
 import { allowLargeChange } from "./large-change";
+import { gateLesson } from "./lesson-gates";
 import { forgetLesson, keepLessons } from "./lessons";
 import { runTick } from "./loop";
 import { MainCiReads } from "./main-ci";
@@ -820,6 +823,16 @@ export class FactoryService {
     return prSectionsFor(this.ctx, s);
   }
 
+  /**
+   * Make one of the project's lessons a check in `.codefactory/project.json` ("Lessons into gates",
+   * at a person's request). 409 `lesson_gates_off` while it is off.
+   */
+  gateLesson(projectId: string, lessonId: string, req: LessonGateRequest): LessonGateResponse {
+    const project = this.deps.projects.get(projectId);
+    if (!project.path) throw conflict("The project has no folder", "project_no_folder");
+    return gateLesson(this.ctx, project.path, projectId, lessonId, req);
+  }
+
   /** Forget one of the project's lessons: it leaves the briefs and is never learned again. */
   forgetLesson(projectId: string, lessonId: string): FactoryLesson {
     this.deps.projects.get(projectId);
@@ -1040,7 +1053,7 @@ export class FactoryService {
         );
     }
     if (session.projectId) this.soon(session.projectId);
-    return keepLessons(this.ctx, item, verdict.lessons).then((kept) =>
+    return keepLessons(this.ctx, item, verdict.lessons, verdict.lessonChecks).then((kept) =>
       decisions.withKeptLessons(res, kept),
     );
   }

@@ -18,9 +18,11 @@ import { INTERVIEW_WAIT_HOURS_MAX, Interview, InterviewCounts } from "./factory-
 import {
   DigestLesson,
   FactoryLesson,
+  LESSON_CHECKS_DESCRIPTION,
   LESSON_MAX,
   LESSONS_DESCRIPTION,
   LESSONS_PER_VERDICT,
+  LessonCheckProposal,
 } from "./factory-lessons";
 import { FactoryMechanical } from "./factory-mechanical";
 import {
@@ -218,6 +220,16 @@ export const ReviewVerdict = z.object({
     .max(LESSONS_PER_VERDICT)
     .default([])
     .describe(LESSONS_DESCRIPTION),
+  /**
+   * Checks the reviewer proposed for some of its lessons, while "Lessons into gates" is on
+   * (`FactoryTuning.lessonGates`). A person decides whether each becomes a project check. Absent on
+   * verdicts without any.
+   */
+  lessonChecks: z
+    .array(LessonCheckProposal)
+    .max(LESSONS_PER_VERDICT)
+    .optional()
+    .describe(LESSON_CHECKS_DESCRIPTION),
 });
 export type ReviewVerdict = z.infer<typeof ReviewVerdict>;
 export type ReviewVerdictInit = z.input<typeof ReviewVerdict>;
@@ -235,6 +247,10 @@ export const ReviewVerdictSubmission = ReviewVerdict.extend({
       `What you found, specifically. Up to ${REVIEW_SUMMARY_MAX.toLocaleString("en-US")} characters are stored; anything longer is cut and marked "${REVIEW_SUMMARY_TRUNCATED}".`,
     ),
   lessons: z.array(z.string()).default([]).describe(LESSONS_DESCRIPTION),
+  lessonChecks: z
+    .array(z.object({ lesson: z.string(), command: z.string(), name: z.string().optional() }))
+    .default([])
+    .describe(LESSON_CHECKS_DESCRIPTION),
 });
 export type ReviewVerdictSubmission = z.infer<typeof ReviewVerdictSubmission>;
 
@@ -563,6 +579,14 @@ export const FactoryTuning = z.object({
    * lesson is asked for, recorded or briefed; the ones kept stay for when it is on again.
    */
   learnFromReviews: z.boolean().default(true),
+  /**
+   * "Lessons into gates": with "Learn from reviews" on, reviewers may propose a command that checks
+   * a lesson mechanically, and a person can make a lesson one of the project's checks (written into
+   * `.codefactory/project.json`, which the person commits). Off (the default): no check is asked
+   * for or kept, and lessons can't be made gates; checks already written stay in the file until a
+   * person removes them.
+   */
+  lessonGates: z.boolean().default(false),
   /**
    * "Approve specs before building" (software factory only): a feature stops after Analyze until
    * a person approves its spec or asks for changes, so a misunderstood request costs a short spec,
