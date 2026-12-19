@@ -4,6 +4,8 @@ import { ExperimentalBadge } from "@/components/factory/autonomy-dialog";
 import { Segmented, SettingsSection } from "@/components/settings/settings-ui";
 import { useClient } from "@/lib/api";
 import { useProjectActions } from "@/lib/project-actions";
+import { useSnapshotData } from "@/lib/queries";
+import { ProjectSandboxNetwork } from "./project-sandbox-network";
 
 /**
  * Project page > Settings: where the project's new agent sessions run (`Project.execution`,
@@ -14,6 +16,8 @@ import { useProjectActions } from "@/lib/project-actions";
 export function ProjectExecution({ project }: { project: Project }) {
   const client = useClient();
   const { setExecutionBackend } = useProjectActions();
+  // The sandbox kill switch (Settings > General > Background work): off, nothing runs in Docker.
+  const sandboxesOn = useSnapshotData((s) => s.settings.sandboxes?.enabled ?? true, true);
   const backends = useQuery({
     queryKey: ["execution", "backends", project.id, project.kind],
     queryFn: () => client.executionBackends({ projectId: project.id }),
@@ -73,6 +77,13 @@ export function ProjectExecution({ project }: { project: Project }) {
             {reason}
           </p>
         )}
+        {current === "docker" && !sandboxesOn && (
+          <p className="text-2xs text-status-failed" data-testid="sandboxes-off">
+            Sandboxes are switched off in Settings, so new sessions run on this machine until you
+            switch them on again.
+          </p>
+        )}
+        {current === "docker" && <ProjectSandboxNetwork project={project} />}
       </div>
     </SettingsSection>
   );

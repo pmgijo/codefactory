@@ -23,6 +23,14 @@ import {
   volumeCreateArgs,
   volumeRemoveArgs,
 } from "../src/execution/docker/args";
+import {
+  egressRemoveArgs,
+  egressRunArgs,
+  networkConnectArgs,
+  networkCreateArgs,
+  networkRemoveArgs,
+  restrictedEnv,
+} from "../src/execution/docker/network-args";
 
 /**
  * Remote runners phase 4a (#309, `docs/remote-runners.md` §5.2): every `docker` command the
@@ -351,5 +359,98 @@ describe("no secret in any docker argument or the image", () => {
     expect(dockerfile).not.toMatch(/^\s*(ENV|ARG)\s/im);
     expect(dockerfile).not.toMatch(/--mount=type=secret|GH_TOKEN|GITHUB_TOKEN|API_KEY/);
     expect(dockerfile).toMatch(/^USER node$/m);
+  });
+});
+
+// A restricted sandbox: an internal network whose only way out is its own egress proxy.
+describe("restricted network", () => {
+  const restricted: SandboxSpec = {
+    ...spec,
+    network: "restricted",
+    allowHosts: ["github.com", "*.corp.example"],
+  };
+
+  it("makes an internal network named after the container", () => {
+    expect(networkCreateArgs(ref, restricted, "abc123abc123", "0.7.2")).toEqual([
+      "network",
+      "create",
+      "--internal",
+      "--label",
+      "codefactory.install=abc123abc123",
+      "--label",
+      `codefactory.session=${spec.sessionId}`,
+      "--label",
+      "codefactory.project=p-1",
+      "--label",
+      `codefactory.runner=${spec.recordId}`,
+      "--label",
+      "codefactory.version=0.7.2",
+      "codefactory-3f2a1b4c-9d8e7f-net",
+    ]);
+    expect(networkRemoveArgs(ref)).toEqual(["network", "rm", "codefactory-3f2a1b4c-9d8e7f-net"]);
+  });
+
+  it("runs the egress proxy locked down, with only the allow-list as arguments", () => {
+    const args = egressRunArgs(ref, restricted, "abc123abc123", "0.7.2");
+    for (const flag of ["--read-only", "--init", "--detach"]) expect(args).toContain(flag);
+    expect(args[args.indexOf("--cap-drop") + 1]).toBe("ALL");
+    expect(args[args.indexOf("--user") + 1]).toBe("1000:1000");
+    expect(args).toContain("codefactory.role=egress");
+    // On Docker's default bridge: no --network, no mount, no port, no environment.
+    for (const flag of ["--network", "--mount", "--publish", "-p", "--env", "-e", "--privileged"]) {
+      expect(args).not.toContain(flag);
+    }
+    expect(args.slice(args.indexOf("codefactory-runner:0.7.2"))).toEqual([
+      "codefactory-runner:0.7.2",
+      "codefactory",
+      "egress-proxy",
+      "--listen",
+      "0.0.0.0:3128",
+      "--allow",
+      "github.com",
+      "--allow",
+      "*.corp.example",
+    ]);
+    expect(networkConnectArgs(ref)).toEqual([
+      "network",
+      "connect",
+      "--alias",
+      "egress",
+      "codefactory-3f2a1b4c-9d8e7f-net",
+      "codefactory-3f2a1b4c-9d8e7f-egress",
+    ]);
+    expect(egressRemoveArgs(ref)).toEqual(["rm", "--force", "codefactory-3f2a1b4c-9d8e7f-egress"]);
+  });
+
+  it("puts the sandbox on its network with only the proxy variables", () => {
+    const args = runArgs(ref, restricted, "abc123abc123", "0.7.2");
+    expect(args[args.indexOf("--network") + 1]).toBe("codefactory-3f2a1b4c-9d8e7f-net");
+    const env = args.flatMap((a, i) => (args[i - 1] === "--env" ? [a] : []));
+    expect(env).toEqual(restrictedEnv());
+    expect(env).toContain("HTTPS_PROXY=http://egress:3128");
+    expect(env).toContain("NO_PROXY=localhost,127.0.0.1,::1");
+    // An open sandbox stays exactly as before: no network flag, no environment.
+    const open = runArgs(ref, spec, "abc123abc123", "0.7.2");
+    expect(open).not.toContain("--network");
+    expect(open).not.toContain("--env");
+  });
+
+  it("leaves egress proxies out of the sandbox list", () => {
+    const stdout = [
+      {
+        Names: "codefactory-a",
+        State: "running",
+        Labels: "codefactory.session=s1",
+        Mounts: "codefactory-a-data",
+      },
+      {
+        Names: "codefactory-a-egress",
+        State: "running",
+        Labels: "codefactory.session=s1,codefactory.role=egress",
+      },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join("\n");
+    expect(parseList(stdout).map((s) => s.container)).toEqual(["codefactory-a"]);
   });
 });

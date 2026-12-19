@@ -178,14 +178,21 @@ export class ProjectService {
     if (patch.security === null) delete next.security;
     else if (patch.security !== undefined) next.security = patch.security;
     // Applies to sessions started from now on; running ones stay where they run.
+    // Only what the patch names changes: switching the backend keeps the network settings.
     if (patch.execution !== undefined) {
-      if (patch.execution.backend === "docker" && current.kind !== "github") {
+      const { backend, network, allowHosts } = patch.execution;
+      if (backend === "docker" && current.kind !== "github") {
         throw badRequest(
           "Docker sandboxes need a GitHub project: each container clones the repository from GitHub",
           "backend_unavailable",
         );
       }
-      next.execution = { backend: patch.execution.backend };
+      next.execution = {
+        ...current.execution,
+        ...(backend !== undefined ? { backend } : {}),
+        ...(network !== undefined ? { network } : {}),
+        ...(allowHosts !== undefined ? { allowHosts: [...new Set(allowHosts)] } : {}),
+      };
     }
     this.deps.store.append([
       { type: "project.updated", sessionId: null, payload: { project: next } },

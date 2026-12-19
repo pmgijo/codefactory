@@ -351,6 +351,17 @@ export const Settings = z.object({
   storage: StorageSettings.prefault({}),
   /** How long the runner keeps agent processes that do nothing; see `ProviderProcessSettings`. */
   providerProcesses: ProviderProcessSettings.prefault({}),
+  /**
+   * The sandbox kill switch (`docs/remote-runners.md` §5.2). On (the default), projects set to
+   * Docker start each new agent session in a container. Off, every new session runs on this
+   * machine, whatever its project says; the projects keep their choice for when it is on again,
+   * and sessions already in containers stay there until archived.
+   */
+  sandboxes: z
+    .object({
+      enabled: z.boolean().default(true),
+    })
+    .prefault({}),
   /** Master switch; individual automations are still off by default (§10). */
   automations: z
     .object({

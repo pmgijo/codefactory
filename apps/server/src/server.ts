@@ -159,6 +159,8 @@ export interface StartServerOptions {
   executionBackends?: { docker?: ExecutionBackend };
   /** How long a new sandbox's runner may take to answer (default 2 minutes). */
   sandboxConnectTimeoutMs?: number;
+  /** The environment a restricted sandbox's upstream proxy is read from (tests; default: this process's). */
+  sandboxEnv?: NodeJS.ProcessEnv;
   log?: (message: string) => void;
 }
 
@@ -237,6 +239,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     // Sandboxes run only providers that need no credentials yet: Fake, when the server has it.
     fake: opts.enableFakeProvider === true,
     connectTimeoutMs: opts.sandboxConnectTimeoutMs,
+    // The kill switch: off, every new session runs on this machine.
+    enabled: () => settings.get().sandboxes.enabled,
+    env: opts.sandboxEnv,
     log,
   });
   const services = createServices({

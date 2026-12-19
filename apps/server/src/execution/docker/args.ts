@@ -1,14 +1,16 @@
-import type {
-  BackendStatus,
-  SandboxRef,
-  SandboxSpec,
-  SandboxSummary,
+import {
+  type BackendStatus,
+  type SandboxRef,
+  type SandboxSpec,
+  type SandboxSummary,
+  sandboxNetworkName,
 } from "@codefactory/contracts";
+import { restrictedEnv } from "./network-args";
 
 /**
  * Argument lists for every `docker` command the Docker backend runs, and parsers for their
  * output (`docs/remote-runners.md` §5.2). Pure, so they are tested without Docker. Nothing
- * secret ever goes into these arguments: the GitHub token reaches a container only inside a
+ * secret ever goes into these arguments, the restricted network's proxy variables included: the GitHub token reaches a container only inside a
  * runner command over the link (§9.2), and provider credentials not at all yet (§14).
  */
 
@@ -27,6 +29,8 @@ export const LABEL = {
   runner: "codefactory.runner",
   version: "codefactory.version",
   build: "codefactory.build",
+  /** `egress` on a restricted sandbox's proxy container, which `list` leaves out. */
+  role: "codefactory.role",
 } as const;
 
 /** The runner image's name for a CodeFactory version. */
@@ -180,7 +184,7 @@ export function buildArgs(opts: {
 }
 
 /** A sandbox's labels, as `key=value` strings. */
-function sandboxLabels(spec: SandboxSpec, install: string, version: string): string[] {
+export function sandboxLabels(spec: SandboxSpec, install: string, version: string): string[] {
   return [
     `${LABEL.install}=${install}`,
     `${LABEL.session}=${spec.sessionId}`,
@@ -190,7 +194,7 @@ function sandboxLabels(spec: SandboxSpec, install: string, version: string): str
   ];
 }
 
-const labelFlags = (labels: string[]) => labels.flatMap((l) => ["--label", l]);
+export const labelFlags = (labels: string[]) => labels.flatMap((l) => ["--label", l]);
 
 /** Make the named volume that holds a sandbox's runner home and clones. */
 export function volumeCreateArgs(
@@ -210,8 +214,10 @@ export function volumeRemoveArgs(ref: SandboxRef): string[] {
 /**
  * Start a sandbox: the runner as the container's process, under `--init`, as the non-root user,
  * with CPU, memory and process limits and every capability dropped. Its only mount is its own
- * volume; no host folder, no published port, no `--privileged` and no environment variables.
- * Docker restarts it when it crashes or the daemon restarts, unless it was stopped on purpose.
+ * volume; no host folder, no published port and no `--privileged`. An open sandbox gets no
+ * environment variables; a restricted one joins its internal network and gets only the proxy
+ * variables (`restrictedEnv`). Docker restarts it when it crashes or the daemon restarts, unless
+ * it was stopped on purpose.
  */
 export function runArgs(
   ref: SandboxRef,
@@ -245,6 +251,13 @@ export function runArgs(
     `type=volume,source=${ref.volume},target=${SANDBOX_HOME}`,
     "--workdir",
     SANDBOX_HOME,
+    ...(spec.network === "restricted"
+      ? [
+          "--network",
+          sandboxNetworkName(ref.container),
+          ...restrictedEnv().flatMap((pair) => ["--env", pair]),
+        ]
+      : []),
     ...labelFlags(sandboxLabels(spec, install, version)),
     spec.image,
     "codefactory-runner",
@@ -362,6 +375,8 @@ export function parseList(stdout: string): SandboxSummary[] {
     const container = typeof row.Names === "string" ? row.Names.split(",")[0] : undefined;
     if (!container) continue;
     const labels = psLabels(row.Labels);
+    // A restricted sandbox's egress proxy is part of that sandbox, not one of its own.
+    if (labels[LABEL.role] === "egress") continue;
     const mounts = typeof row.Mounts === "string" ? row.Mounts.split(",").filter(Boolean) : [];
     out.push({
       container,

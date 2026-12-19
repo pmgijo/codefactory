@@ -17,7 +17,7 @@ import { ContextChoice } from "./context-select";
 import { InboxItem, InboxItemKind, InboxItemStatus } from "./entities/inbox";
 import { GitHubRepo, Project } from "./entities/project";
 import { ItemRecord, Session, SessionStatus, Thread, Turn } from "./entities/session";
-import { ProjectExecutionBackend } from "./execution";
+import { ProjectExecutionBackend, SandboxHostPattern, SandboxNetwork } from "./execution";
 import { FactoryIntake } from "./factory-intake";
 import { UserInput } from "./input";
 import { FollowupsItem } from "./items";
@@ -152,9 +152,16 @@ export const UpdateProjectRequest = z.object({
   security: SecurityLink.nullable().optional(),
   /**
    * Where new agent sessions run (`Project.execution`). `docker` is refused for a project that
-   * isn't on GitHub and while Docker isn't available, with the reason.
+   * isn't on GitHub and while Docker isn't available, with the reason. `network` and
+   * `allowHosts` change only what is sent; the rest stays as it is.
    */
-  execution: z.object({ backend: ProjectExecutionBackend }).optional(),
+  execution: z
+    .object({
+      backend: ProjectExecutionBackend.optional(),
+      network: SandboxNetwork.optional(),
+      allowHosts: z.array(SandboxHostPattern).max(50).optional(),
+    })
+    .optional(),
 });
 export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequest>;
 

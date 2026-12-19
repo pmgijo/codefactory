@@ -57,6 +57,14 @@ export function projectToRow(p: Project): ProjectRow {
     writableFolders: p.writableFolders?.length ? p.writableFolders : null,
     // Events written before the setting existed carry none: those projects run locally.
     executionBackend: p.execution?.backend ?? "local",
+    // Neither network field set is a null column, so projects from before them read the same.
+    executionNetwork:
+      p.execution?.network || p.execution?.allowHosts?.length
+        ? {
+            ...(p.execution.network ? { network: p.execution.network } : {}),
+            ...(p.execution.allowHosts?.length ? { allowHosts: p.execution.allowHosts } : {}),
+          }
+        : null,
     // Absent: the mode's default, which is a null column.
     sessionReview: p.sessionReview ?? null,
     assistantAllPrs: p.assistantAllPrs ?? null,
@@ -82,6 +90,7 @@ export function rowToProject(r: ProjectRow): Project {
     factoryLimits,
     remoteWarning,
     executionBackend,
+    executionNetwork,
     sessionReview,
     assistantAllPrs,
     tiers,
@@ -96,7 +105,7 @@ export function rowToProject(r: ProjectRow): Project {
   } = r;
   return Project.parse({
     ...rest,
-    execution: { backend: executionBackend },
+    execution: { backend: executionBackend, ...(executionNetwork ?? {}) },
     ...(sessionReview === null ? {} : { sessionReview }),
     ...(assistantAllPrs === null ? {} : { assistantAllPrs }),
     ...(tiers === null ? {} : { tiers }),
