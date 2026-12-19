@@ -6,6 +6,7 @@
  *   codefactory stop
  *   codefactory runner-link [--home <dir>]
  *   codefactory egress-proxy --listen <host:port> --allow <host>... [--upstream <url>]
+ *   codefactory setup-machine [--distro <name>] [--clone <url>]... [--dry-run]
  * Loaded by `cli.ts` once the launcher has picked the version to run. Kept light: the server
  * code (`commands.ts`) loads only for the commands that need it, never for `runner-link` or
  * `egress-proxy` (which run inside sandboxes, `docs/remote-runners.md` §5.2).
@@ -47,6 +48,10 @@ async function main(): Promise<number> {
   if (args[0] === "egress-proxy") {
     const { egressProxyCommand } = await import("./egress-proxy");
     return egressProxyCommand(args.slice(1));
+  }
+  if (args[0] === "setup-machine") {
+    const { setupMachineCommand } = await import("./machine-setup/command");
+    return setupMachineCommand(args.slice(1));
   }
   let parsed: ParsedCli;
   try {
