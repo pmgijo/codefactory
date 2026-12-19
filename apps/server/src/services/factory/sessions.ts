@@ -290,9 +290,20 @@ export class FactorySessions {
     lessons: BriefLessons = NO_LESSONS,
     /** The review step's tier and where it ran (`UserInput.tier`). */
     tier?: TurnTier,
+    /** The holdout checks' instructions, while the project has them on (`prompts-holdout.ts`). */
+    holdout?: string,
   ): Promise<StartSessionResponse> {
     return this.start(
-      reviewerStart(item, place, { vision, reviewer, note, autoMerge, text, lessons, tier }),
+      reviewerStart(item, place, {
+        vision,
+        reviewer,
+        note,
+        autoMerge,
+        text,
+        lessons,
+        tier,
+        holdout,
+      }),
     );
   }
 

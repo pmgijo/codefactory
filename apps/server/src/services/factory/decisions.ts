@@ -5,6 +5,8 @@ import {
   type FactoryItem,
   type FactoryRetryMode,
   type FactorySetTypeRequest,
+  holdoutApplies,
+  holdoutProblem,
   type ReviewVerdict,
   type Session,
   stoppedRetry,
@@ -258,7 +260,40 @@ export function submitReview(
   if (verdict.verdict === "approve" && verdict.security.concerns.length > 0) {
     throw badRequest(APPROVE_WITH_CONCERNS, "approve_with_concerns");
   }
-  return { ...settleVerdict(ctx, item, verdict), item };
+  // Holdout checks (`factory-holdout.ts`): a result per criterion, the tests, and no approval
+  // over a failed one. The tests are kept on the item apart from the verdict, which the author's
+  // revise round quotes, so only which criterion failed and why ever reaches the author.
+  if (ctx.store.loop(item.projectId)?.tuning.holdoutChecks && holdoutApplies(item)) {
+    const problem = holdoutProblem(verdict, item.acceptanceCriteria.length);
+    if (problem) throw badRequest(problem, "holdout_incomplete");
+  }
+  const kept = keepHoldout(ctx, item, verdict);
+  return { ...settleVerdict(ctx, kept.item, kept.verdict), item: kept.item };
+}
+
+/**
+ * Keep a verdict's holdout tests on its item (`FactoryItem.holdout`) and take them out of the
+ * verdict that is stored and quoted. A verdict without tests changes nothing.
+ */
+function keepHoldout(
+  ctx: FactoryContext,
+  item: FactoryItem,
+  verdict: ReviewVerdict,
+): { item: FactoryItem; verdict: ReviewVerdict } {
+  const holdout = verdict.holdout;
+  if (!holdout) return { item, verdict };
+  const stripped: ReviewVerdict = { ...verdict, holdout: { ...holdout, files: [] } };
+  if (holdout.files.length === 0) return { item, verdict: stripped };
+  const updatedAt = ctx.now().toISOString();
+  const next = ctx.store.updateItem(item.id, (i) => ({
+    ...i,
+    holdout: {
+      files: holdout.files,
+      ...(holdout.command ? { command: holdout.command } : {}),
+      updatedAt,
+    },
+  }));
+  return { item: next, verdict: stripped };
 }
 
 /** The reviewer's answer, with what became of its lessons (`keepLessons`). */
