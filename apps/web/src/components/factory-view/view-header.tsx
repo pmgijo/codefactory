@@ -1,9 +1,10 @@
-import type { FactoryStatus, Project } from "@codefactory/contracts";
+import { type FactoryStatus, isBudgetPause, type Project } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Factory, Maximize, Minimize, Play, UserRound, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ResetBudgetButton } from "@/components/factory/budget-reset";
 import { DrainChip } from "@/components/factory/drain-chip";
 import { FactoryRunButtons } from "@/components/factory/factory-actions";
 import { FactoryGuideButton } from "@/components/factory/factory-guide";
@@ -154,6 +155,9 @@ export function ViewHeader({
           <Button size="sm" onClick={() => resume.mutate()} disabled={resume.isPending}>
             <Play /> Resume
           </Button>
+        )}
+        {f.loopState === "paused" && !stopped && isBudgetPause(f.pausedReason) && (
+          <ResetBudgetButton projectId={f.projectId} size="sm" />
         )}
         <FactoryRunButtons f={f} stopped={stopped} />
         <KillSwitchButton
