@@ -13,7 +13,7 @@ import { errorMessage, ServiceError } from "../errors";
 import type { RunnerPort } from "../runner-port";
 import type { SessionRepo } from "../sessions/repo";
 import type { SessionService } from "../sessions/session-service";
-import type { AgentChoice } from "./agent-choice";
+import { type AgentChoice, supportedEffort } from "./agent-choice";
 import type {
   ProviderAvailability,
   ProviderCause,
@@ -32,6 +32,7 @@ import {
   revertStart,
   reviewerStart,
   SCOUT_WORK_KEY,
+  type StartOn,
   scoutStart,
   type WorkPlace,
 } from "./session-starts";
@@ -264,21 +265,21 @@ export class FactorySessions {
   startBuilder(
     item: FactoryItem,
     vision: string,
-    provider: string,
-    model: string | null = null,
+    /** The provider, model and effort to start on (`agent-choice.ts`). */
+    agent: StartOn,
     /** The project's lessons for its brief (`lessons.ts`). */
     lessons: BriefLessons = NO_LESSONS,
     /** The step's tier and where it started (`UserInput.tier`). */
     tier?: TurnTier,
   ): Promise<StartSessionResponse> {
-    return this.start(builderStart(item, vision, provider, model, lessons, tier));
+    return this.start(builderStart(item, vision, agent, lessons, tier));
   }
 
   /** Start the item's reviewer in the work's one worktree (`reviewerStart`). */
   startReviewer(
     item: FactoryItem,
     vision: string,
-    reviewer: { provider: string; model: string | null },
+    reviewer: StartOn,
     note: string | null,
     /** Where it works; null for a review with no pull request to place it by (a new worktree). */
     place: WorkPlace | null,
@@ -438,12 +439,17 @@ export class FactorySessions {
    * (`not_a_repo`), never run in the folder in place.
    */
   private start(req: StartSessionRequestInit): Promise<StartSessionResponse> {
+    const { effort: asked, ...rest } = req;
+    // An effort the model doesn't offer is dropped (`supportedEffort`): it runs at its default.
+    const info = this.deps.runner.providers().find((p) => p.id === req.provider);
+    const effort = supportedEffort(info, req.model ?? null, asked);
     return this.deps.sessions.start(
       StartSessionRequest.parse({
         role: "agent",
         startedBy: FACTORY_STARTER,
         workspace: { mode: "worktree" },
-        ...req,
+        ...rest,
+        ...(effort ? { effort } : {}),
       }),
     );
   }

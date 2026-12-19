@@ -1,6 +1,7 @@
 import type {
   DiscoveryArea,
   FactoryItem,
+  ReasoningEffort,
   StartSessionRequest,
   StartSessionRequestInit,
   TurnTier,
@@ -33,9 +34,19 @@ export function brief(text: string, tier?: TurnTier): UserInput {
   return { text, attachments: [], from: "factory", ...(tier ? { tier } : {}) };
 }
 
-/** A start request's provider and model: a model only when one is chosen. */
-function on(agent: AgentChoice): Pick<StartSessionRequestInit, "provider" | "model"> {
-  return { provider: agent.provider, ...(agent.model ? { model: agent.model } : {}) };
+/** Where a factory session starts: a provider, and a model and effort when one is chosen. */
+export type StartOn = { provider: string; model: string | null; effort?: ReasoningEffort | null };
+
+/**
+ * A start request's provider, and its model and effort only when chosen. `FactorySessions` drops
+ * an effort the model doesn't offer before it starts the session.
+ */
+function on(agent: StartOn): Pick<StartSessionRequestInit, "provider" | "model" | "effort"> {
+  return {
+    provider: agent.provider,
+    ...(agent.model ? { model: agent.model } : {}),
+    ...(agent.effort ? { effort: agent.effort } : {}),
+  };
 }
 
 /**
@@ -94,16 +105,14 @@ export function lensStart(
 export function builderStart(
   item: FactoryItem,
   vision: string,
-  provider: string,
-  model: string | null,
+  agent: StartOn,
   lessons: BriefLessons,
   tier?: TurnTier,
 ): StartSessionRequestInit {
   const step = item.type ? ` (${item.type})` : "";
   return {
     projectId: item.projectId,
-    provider,
-    ...(model ? { model } : {}),
+    ...on(agent),
     purpose: `Factory${step}: ${item.title}`.slice(0, 300),
     workKey: item.workKey,
     title: item.title.slice(0, 200),
@@ -118,7 +127,7 @@ export function builderStart(
 /** What a reviewer is started with, beside the item and where it works. */
 export interface ReviewerStart {
   vision: string;
-  reviewer: { provider: string; model: string | null };
+  reviewer: StartOn;
   note: string | null;
   autoMerge: boolean;
   /** A brief of its own instead of the whole review (a conflict resolution's re-check). */
@@ -149,8 +158,7 @@ export function reviewerStart(
       : place.baseBranch;
   return {
     projectId: item.projectId,
-    provider: s.reviewer.provider,
-    ...(s.reviewer.model ? { model: s.reviewer.model } : {}),
+    ...on(s.reviewer),
     purpose: `Factory review: ${item.title}`.slice(0, 300),
     workKey: `${REVIEW_WORK_KEY_PREFIX}${item.pr?.number ?? item.id}`,
     title: `Review: ${item.title}`.slice(0, 200),

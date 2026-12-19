@@ -186,7 +186,7 @@ describe("GitHub not answering properly", () => {
 /** A build whose builder's provider failed it, with its PR open: it goes back once the provider is back. */
 async function waitingOnProvider(provider: string, title: string, issue: number) {
   const created = backlogItem(title, issue);
-  const res = await env.factory.ctx.sessions.startBuilder(created, "", provider);
+  const res = await env.factory.ctx.sessions.startBuilder(created, "", { provider, model: null });
   if (res.status !== "started") throw new Error(`builder not started: ${res.status}`);
   const pr = env.gh.openPr({ sessionId: res.sessionId, title, files: ["src/clock.ts"] });
   env.ranTurn(res.sessionId);

@@ -30,6 +30,9 @@ import { jsonBody, queryOf } from "./validate";
  * Mounted under `/projects`. `factory/scout` is "Run scout now": 409 `scout_unavailable` with
  * the reason when no round can start. `kill-switch` takes `mode` (`now`, the default, or
  * `drain`: finish the work in flight, then stop); `factory/resume` also cancels a drain.
+ * `factory/reset-budget` is the user's **Reset budget**: today's spend so far stops counting
+ * toward today's daily budget (Usage and the digest still report the whole day); a loop paused
+ * for the daily budget runs again. No agent tool calls it.
  * `DELETE factory/lessons/:lessonId` forgets a lesson (404 `lesson_not_found`).
  * `factory/held/:number/release` takes the hold off an issue (Accept on one of the scout's
  * proposals): the loop takes it in on its next tick.
@@ -61,6 +64,10 @@ export function projectFactoryRoutes(s: AppServices) {
       return c.json(await f.setKillSwitch(c.req.param("id"), on, { mode, drainLimitMin }));
     })
     .post("/:id/factory/resume", async (c) => c.json(await f.resume(c.req.param("id"))))
+    .post("/:id/factory/reset-budget", async (c) => {
+      await f.resetBudget(c.req.param("id"));
+      return c.json(await f.status(c.req.param("id")));
+    })
     .post("/:id/factory/tick", async (c) => {
       await f.checkNow(c.req.param("id"));
       return c.json(await f.status(c.req.param("id")));

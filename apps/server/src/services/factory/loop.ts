@@ -8,6 +8,7 @@ import {
 import { errorMessage } from "../errors";
 import { settleAcceptInbox } from "./accept-decision";
 import { builderWanted, chooseAgent } from "./agent-choice";
+import { budgetPaused } from "./budget-reset";
 import { archiveFinished, sweepFailedSessions } from "./cleanup";
 import { closedIssueOf, settleClosedIssues } from "./closed-issues";
 import { budgetSpend, type FactoryContext, visionOf } from "./context";
@@ -81,17 +82,17 @@ export async function runTick(
   if (killed) return save(ctx, { ...loop, state: "stopped", drain: null }, now);
   if (loop.state === "stopped") loop = { ...loop, state: "idle" };
 
-  // Day rollover: digest for the day that ended, fresh counters; a budget pause ends.
+  // Day rollover: digest for the day that ended, fresh counters; a budget pause ends, and so
+  // does a reset of an earlier day's budget (one made today, before this tick, stays).
   const today = localDay(now);
   if (loop.day !== today) {
     if (loop.lastDigestDay !== loop.day) {
       await hooks.digest(project, loop, loop.day);
       loop = { ...loop, lastDigestDay: loop.day };
     }
-    loop = { ...loop, day: today, mergesToday: 0 };
-    if (loop.state === "paused" && loop.pausedReason?.startsWith("daily")) {
-      loop = { ...loop, state: "idle", pausedReason: null };
-    }
+    const budgetReset = loop.budgetReset?.day === today ? loop.budgetReset : null;
+    loop = { ...loop, day: today, mergesToday: 0, budgetReset };
+    if (budgetPaused(loop)) loop = { ...loop, state: "idle", pausedReason: null };
   }
 
   // Who is installed and signed in: detected again in the background every few minutes.
@@ -183,7 +184,7 @@ export async function runTick(
   }
 
   if (loop.state !== "paused") {
-    const spend = budgetSpend(ctx, projectId, today, project.factoryLimits);
+    const spend = budgetSpend(ctx, projectId, today, project.factoryLimits, loop.budgetReset);
     const over = budgetExceeded(spend, project.factoryLimits);
     if (over) loop = { ...loop, state: "paused", pausedReason: over };
   }
@@ -339,8 +340,9 @@ async function assignAgents(
 
 /**
  * Start a builder for a queued item; true when the item is building. Docs items build on the
- * docs builder's provider and model when one is chosen, the rest on the builder's
- * (`agent-choice.ts`); an unavailable provider is skipped, and with none available it waits.
+ * docs builder's provider, model and effort when one is chosen, the rest on the builder's
+ * (`agent-choice.ts`); an unavailable provider is skipped (and its model and effort with it), and
+ * with none available it waits.
  */
 async function startBuilder(
   ctx: FactoryContext,
@@ -360,14 +362,14 @@ async function startBuilder(
     ctx.store.updateItem(item.id, (i) => ({ ...i, note: choice.waiting }));
     return false;
   }
-  const { provider, model } = choice;
+  const { provider } = choice;
   // An issue labelled mechanical skips Clarify; its builder's brief says so (`mechanical.ts`).
   item = markFromLabel(ctx, item);
   try {
     const lessons = await briefLessons(ctx, item);
     // Recorded only when a tier is in play: a factory that sets none sends what it always sent.
     const tier = picked.model ? startedOn(picked, wanted, choice) : undefined;
-    const res = await ctx.sessions.startBuilder(item, vision, provider, model, lessons, tier);
+    const res = await ctx.sessions.startBuilder(item, vision, choice, lessons, tier);
     if (res.status === "conflict") {
       const other = res.existing.map((w) => w.workKey).join(", ");
       ctx.store.updateItem(item.id, (i) => ({
