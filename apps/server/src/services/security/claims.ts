@@ -36,10 +36,24 @@ function prState(pr: GitHubPrRef | null | undefined): SecurityClaimState | null 
 
 const recent = (at: string | null | undefined, since: number) => !(Date.parse(at ?? "") < since);
 
-/** A factory batch's claim, as `claimedFindings` holds it, or null once it lets go. */
+/**
+ * A factory batch's claim, as `claimedFindings` holds it, or null once it lets go. A batch a
+ * person rejected shows as `rejected` for the claim window, so the Security tab says what became
+ * of its findings.
+ */
 function factoryClaim(item: FactoryItem, since: number) {
+  const finished = recent(item.finishedAt ?? item.updatedAt, since);
+  if (item.stage === "rejected") {
+    return finished
+      ? {
+          state: "rejected" as const,
+          sessionId: item.builderSessionId ?? null,
+          pr: item.pr ?? null,
+        }
+      : null;
+  }
   const holding = HOLDING.includes(item.stage);
-  const done = RECENT.includes(item.stage) && recent(item.finishedAt ?? item.updatedAt, since);
+  const done = RECENT.includes(item.stage) && finished;
   if (!holding && !done) return null;
   const state: SecurityClaimState =
     item.stage === "merged"
@@ -86,13 +100,25 @@ export function findingClaims(
     if (item.findings.length === 0) continue;
     const c = factoryClaim(item, since);
     if (!c) continue;
-    add(item.findings, {
-      holder: "factory",
+    const claim = {
+      holder: "factory" as const,
       holderId: item.id,
       title: item.title,
       at: item.updatedAt,
       ...c,
-    });
+    };
+    // A finding its builder left on purpose shows as `left` (`findings-history.ts`).
+    const left = new Set(
+      (item.findingResults ?? []).filter((r) => r.outcome === "left").map((r) => findingKey(r)),
+    );
+    add(
+      item.findings.filter((f) => !left.has(findingKey(f))),
+      claim,
+    );
+    add(
+      item.findings.filter((f) => left.has(findingKey(f))),
+      { ...claim, state: "left" },
+    );
   }
   for (const run of src.runs(projectId, new Date(since).toISOString())) {
     const session = run.sessionId ? src.session(run.sessionId) : undefined;

@@ -23,6 +23,8 @@ const STATE: Record<SecurityClaimState, string> = {
   merged: "merged, waiting for the next scan",
   failed: "fix failed",
   finished: "finished",
+  left: "left on purpose",
+  rejected: "rejected",
 };
 
 const STATE_CLASS: Record<SecurityClaimState, string> = {
@@ -31,6 +33,8 @@ const STATE_CLASS: Record<SecurityClaimState, string> = {
   merged: "bg-status-done/15 text-status-done",
   failed: "bg-status-failed/10 text-status-failed",
   finished: "bg-muted text-muted-foreground",
+  left: "bg-muted text-muted-foreground",
+  rejected: "bg-status-failed/10 text-status-failed",
 };
 
 /** Whether a claim stops the finding from being picked for a new fix (its fix is still going). */

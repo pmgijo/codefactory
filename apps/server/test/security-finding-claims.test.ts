@@ -68,8 +68,29 @@ describe("finding claims", () => {
       "factory:building-f:working",
       "factory:failed-f:failed",
       "factory:merged-f:merged",
+      "factory:rejected-f:rejected",
       "factory:watching-f:pr_open",
     ]);
+  });
+
+  it("shows a finding a builder left on purpose, and a rejected batch's, without blocking a fix", () => {
+    const left = {
+      ...ref("merged-left"),
+      seen: "",
+      outcome: "left" as const,
+      reason: "no fixed version",
+    };
+    const src = sources({
+      factoryItems: () => [
+        item("merged", "merged", {
+          finishedAt: daysAgo(2),
+          findings: [ref("merged-f"), ref("merged-left")],
+          findingResults: [left],
+        }),
+        item("rejected", "rejected", { finishedAt: daysAgo(20) }),
+      ],
+    });
+    expect(keys(src)).toEqual(["factory:merged-f:merged", "factory:merged-left:left"]);
   });
 
   it("holds an automation run's findings with its session's PR state", () => {
