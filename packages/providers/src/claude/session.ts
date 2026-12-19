@@ -393,6 +393,7 @@ export class ClaudeSession implements ProviderSession {
             sessionId: resume,
           })
         : undefined,
+      resume !== undefined,
     );
     try {
       const projectMcpEnv = viaProject ? this.projectMcp.install() : undefined;

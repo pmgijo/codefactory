@@ -419,6 +419,49 @@ describe("ClaudeEventMapper", () => {
     });
   });
 
+  it("counts a restarted process on from the session's totals when its saved totals can't be found", () => {
+    const { mapper, events } = setup();
+    mapper.queryStarted(undefined);
+    mapper.beginTurn();
+    mapper.handle(result());
+    // A retry or interrupt restarts the process within the session; the saved totals file has
+    // no match for it, so the turn counts on from what the session already had.
+    mapper.queryStarted(undefined, true);
+    mapper.beginTurn();
+    mapper.handle(
+      result({
+        total_cost_usd: 0.15,
+        modelUsage: {
+          m: {
+            inputTokens: 6,
+            outputTokens: 9,
+            cacheReadInputTokens: 120,
+            cacheCreationInputTokens: 50,
+            contextWindow: 200000,
+          },
+        },
+      }),
+    );
+    const usage = events.flatMap((e) => (e.type === "usage.updated" ? [e.usage] : []));
+    expect(usage.at(-1)).toMatchObject({
+      inputTokens: 1,
+      outputTokens: 2,
+      cachedInputTokens: 20,
+      cacheWriteTokens: 0,
+    });
+    expect(usage.at(-1)?.costUsd).toBeCloseTo(0.03);
+    // A fresh process (no resume) still starts from zero.
+    mapper.queryStarted(undefined, false);
+    mapper.beginTurn();
+    mapper.handle(result());
+    expect(
+      events.flatMap((e) => (e.type === "usage.updated" ? [e.usage] : [])).at(-1),
+    ).toMatchObject({
+      inputTokens: 5,
+      outputTokens: 7,
+    });
+  });
+
   it("maps rate limit events", () => {
     const { mapper, events } = setup();
     mapper.handle({
