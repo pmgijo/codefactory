@@ -27,7 +27,7 @@ describe("the factory's opening briefs record their sender", () => {
     env = createFactoryEnv();
     const sessions = env.factory.ctx.sessions;
     const item = backlogItem();
-    await sessions.startBuilder(item, "Ship a counter app", "claude");
+    await sessions.startBuilder(item, "Ship a counter app", { provider: "claude", model: null });
     await sessions.startReviewer(
       item,
       "Ship a counter app",
@@ -36,7 +36,7 @@ describe("the factory's opening briefs record their sender", () => {
       null,
       false,
     );
-    const auto = { provider: "auto", model: null };
+    const auto = { provider: "auto", model: null, effort: null };
     const merge = { sha: "abc1234def", prNumber: 7, title: "Bad" };
     await sessions.startRevert(env.project.id, merge, auto);
     await sessions.startScout(env.project.id, "## Round 1\n\nReview **everything**.", auto);

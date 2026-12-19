@@ -89,7 +89,7 @@ describe("a clean review that moves uncommitted work aside", () => {
       item(id),
       { number: item(id).pr?.number as number, headBranch: "codefactory/pr-100" },
       "Take it over",
-      { provider: "claude", model: null },
+      { provider: "claude", model: null, effort: null },
       { path: worktree, baseBranch: "main" },
     );
     const integrator = (started as { sessionId: string }).sessionId;
