@@ -441,6 +441,17 @@ Setup gets a **Sandboxes** section: per provider, which credential sandboxes wil
 
 A proposal awaiting the user's decision, [agent-execution.md](agent-execution.md), adds per-session provider homes and a login broker for sandboxed sessions.
 
+### 14.1 Through a gateway (built)
+
+Where a company runs a model gateway, no sign-in needs to reach a container at all: the gateway holds the provider keys and enforces budgets, and an agent needs only its address and a gateway key, as on this machine. **Agents in sandboxes** (`Settings.sandboxes.agents`, off by default; Settings → General → Docker sandboxes) does that for Claude Code, the agent that can use a gateway (`capabilities.gateway`).
+
+- **Found on this machine, nothing asked** (`execution/agents/detect.ts`). CodeFactory's own model gateway settings (§7.6) with the key from the keychain, when they are complete; else the gateway the user's Claude Code settings point at: `~/.claude/settings.json`, its `env`. From there only model-routing variables are taken (`ANTHROPIC_*`, `CLAUDE_CODE_USE_BEDROCK`/`_VERTEX`, `CLAUDE_CODE_SKIP_*_AUTH`, `AWS_REGION`, `AWS_BEARER_TOKEN_BEDROCK` and a few limits), so the container calls the same endpoint, with the same headers and model, as this machine. A key fetched by an `apiKeyHelper` command can't be passed on; Settings then says to fill in the model gateway settings instead. The settings row shows what was found (the endpoint, model and hosts, never the key).
+- **The key, per session.** It is read at each session start and sent with `session.start` over the runner link, like any gateway (`GatewayConfig`, with `claudeEnv` holding the user's own variables). It is never in the image, a volume, a `docker run` argument or a log.
+- **One setup step** (`POST /api/execution/sandbox-agents/setup`, **Set up**). Installs Claude Code and the tested Claude Agent SDK into a volume of their own, `codefactory-agents-<version>`, from npm in a throwaway container, through the sandbox proxy with the trusted corporate certificates (§5.2). Then one HTTPS request from a container to the gateway. Each step reports what it found or what to fix.
+- **In each sandbox.** For a session whose agent can use a gateway, the agents volume is mounted read-only at `/opt/agents`, its executables go first on `PATH`, and the runner starts with the built-in providers and `--deps /opt/agents/deps` instead of `--no-builtin`. A restricted sandbox's allow-list gets the gateway's hosts. Sessions of other agents are unchanged.
+- **Not covered.** GitHub Copilot and Cline can't be pointed at a model gateway, and Copilot signs in with a GitHub token: they still run on this machine. Their sign-in in containers is the rest of this section.
+- **Turning it off.** Switch **Agents in sandboxes** off: such sessions run on this machine again (or fail in a project forced to Docker, saying why), and no key reaches a container. The sandbox kill switch turns it off too. `docker volume rm codefactory-agents-<version>` removes what setup installed. Reverting the change needs no migration.
+
 ## 15. Orchestrator and PMs
 
 **Recommendation: they stay on the home runner, next to the server.** They write no code (`readOnly` for every non-agent role, `launcher.ts`), and need little more than MCP and a read-only view of the repo, which the server's machine has. They are long-lived and woken by every notice, so a box per PM would rarely pause and would cost CPU-hours for little isolation. On the server's machine MCP calls are the fastest.

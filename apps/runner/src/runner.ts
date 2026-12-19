@@ -51,6 +51,11 @@ export interface StartRunnerOptions {
   adapters?: ProviderAdapter[];
   /** Load the real Claude Code, GitHub Copilot and Cline adapters (the runner process does; tests opt in). */
   builtinProviders?: boolean;
+  /**
+   * Where on-demand dependencies live (the Claude Agent SDK); default `<home>/deps`. A sandbox
+   * with agents gets the shared, read-only agents volume's (`docs/remote-runners.md` §14).
+   */
+  depsDir?: string;
   /** Recorded fixtures to serve as Replay providers (tests), registered as `replay-<n>`. */
   replayFixtures?: string[];
   /** Port to listen on (127.0.0.1); 0 = random. */
@@ -119,7 +124,7 @@ export async function startRunner(opts: StartRunnerOptions): Promise<RunningRunn
   const journal = new Journal(dir, { owned: ownsHome });
   // Claude Code support is installed on demand into `<home>/deps` in the published package.
   configureClaudeSdk({
-    depsDir: join(opts.home, "deps"),
+    depsDir: opts.depsDir ?? join(opts.home, "deps"),
     onProgress: (line) => log(`claude sdk: ${line}`),
   });
   const registry = new ProviderRegistry(opts.adapters ?? []);

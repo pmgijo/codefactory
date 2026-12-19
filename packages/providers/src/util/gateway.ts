@@ -25,6 +25,9 @@ function oneLine(name: string, value: string): string {
  * gateway's model id; Portkey needs it explicit for providers whose ids differ from Anthropic's.
  */
 export function claudeGatewayEnv(gateway: GatewayConfig): Record<string, string> {
+  // The user's own Claude Code variables for this gateway (a sandbox session, found in their
+  // settings on the server's machine): used as they are, so the container calls what they do.
+  if (gateway.claudeEnv) return { ...gateway.claudeEnv };
   const key = oneLine("API key", gateway.apiKey);
   const headers = [`x-portkey-api-key: ${key}`];
   const slug = gateway.providerSlug?.trim();

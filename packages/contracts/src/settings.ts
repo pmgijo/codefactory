@@ -367,6 +367,12 @@ export const Settings = z.object({
        * there (`docs/remote-runners.md` §5.2 "Corporate proxy").
        */
       proxy: z.string().trim().max(500).nullable().default(null),
+      /**
+       * "Agents in sandboxes" (`sandbox-agents.ts`): Claude Code runs in containers through the
+       * company's model gateway, found on this machine. Off (the default): only providers that
+       * need no sign-in run in containers, as before.
+       */
+      agents: z.boolean().default(false),
     })
     .prefault({}),
   /** Master switch; individual automations are still off by default (§10). */

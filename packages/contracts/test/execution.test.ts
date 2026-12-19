@@ -4,12 +4,14 @@ import {
   DEFAULT_SANDBOX_ALLOW_HOSTS,
   describeUnpushedWork,
   ExecutionBackendsResponse,
+  GatewayConfig,
   hasUnpushedWork,
   Project,
   ProjectExecutionBackend,
   ProviderCapabilities,
   RunnerCommand,
   RunnerCommandResults,
+  SandboxAgentsStatus,
   SandboxHostPattern,
   SandboxRef,
   SandboxSpec,
@@ -282,7 +284,7 @@ describe("sandbox network", () => {
   });
 
   it("has the sandbox kill switch on by default", () => {
-    expect(Settings.parse({}).sandboxes).toEqual({ enabled: true, proxy: null });
+    expect(Settings.parse({}).sandboxes).toEqual({ enabled: true, proxy: null, agents: false });
     expect(Settings.parse({ sandboxes: { enabled: false } }).sandboxes.enabled).toBe(false);
   });
 });
@@ -315,5 +317,29 @@ describe("sandbox trust", () => {
     expect(
       Settings.parse({ sandboxes: { proxy: " http://127.0.0.1:3128 " } }).sandboxes.proxy,
     ).toBe("http://127.0.0.1:3128");
+  });
+});
+
+describe("sandbox agents", () => {
+  it("round-trips the status and a gateway carrying Claude Code's own variables", () => {
+    const status = {
+      enabled: true,
+      source: "claude-settings",
+      endpoint: "https://gateway.example.com",
+      providerSlug: null,
+      model: null,
+      hosts: ["gateway.example.com"],
+      installed: false,
+      problem: "Run Set up once",
+    };
+    expect(SandboxAgentsStatus.parse(JSON.parse(JSON.stringify(status)))).toEqual(status);
+    const gateway = {
+      kind: "portkey",
+      url: "https://gateway.example.com",
+      apiKey: "k",
+      claudeEnv: { ANTHROPIC_BASE_URL: "https://gateway.example.com" },
+    };
+    expect(GatewayConfig.parse(gateway)).toEqual(gateway);
+    expect(Settings.parse({}).sandboxes.agents).toBe(false);
   });
 });

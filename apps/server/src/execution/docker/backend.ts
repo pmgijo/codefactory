@@ -14,6 +14,13 @@ import { type ExecLinkConfig, execLink } from "../../runner/transport-exec";
 import { type Exec, type ExecResult, resolveExecutable, runTool } from "../../services/exec";
 import { BackendError, type ExecutionBackend } from "../backend";
 import {
+  agentsInstallArgs,
+  agentsVolumeCreateArgs,
+  agentsVolumeInspectArgs,
+  agentsVolumeName,
+  agentsVolumeRemoveArgs,
+} from "./agents-args";
+import {
   buildArgs,
   execLinkArgs,
   firstLine,
@@ -150,6 +157,37 @@ export class DockerBackend implements ExecutionBackend {
   async checkHttps(opts: { url: string; proxy?: string; trustDir?: string }): Promise<ExecResult> {
     const { image } = await this.prepare();
     return this.run(httpsCheckArgs(image, { ...opts, platform: process.platform }), RUN_MS);
+  }
+
+  /** The agents volume of this CodeFactory version (`agents-args.ts`). */
+  agentsVolume(): string {
+    return agentsVolumeName(this.version);
+  }
+
+  /** Whether the agents volume exists (the setup step ran for this version). */
+  async agentsInstalled(): Promise<boolean> {
+    const result = await this.run(agentsVolumeInspectArgs(this.agentsVolume()));
+    return result.code === 0;
+  }
+
+  /**
+   * Install Claude Code and its SDK into the agents volume, through `proxy` with the trusted
+   * certificates. A failed install removes the volume again, so it never reads as installed.
+   */
+  async installAgents(opts: { proxy?: string; trustDir?: string }): Promise<ExecResult> {
+    const { image } = await this.prepare();
+    const volume = this.agentsVolume();
+    await this.run(agentsVolumeRemoveArgs(volume));
+    await this.must(
+      "making the agents volume",
+      agentsVolumeCreateArgs(volume, this.installLabel(), this.version),
+    );
+    const result = await this.run(
+      agentsInstallArgs(image, volume, { ...opts, platform: process.platform }),
+      BUILD_MS,
+    );
+    if (result.code !== 0) await this.run(agentsVolumeRemoveArgs(volume));
+    return result;
   }
 
   prepare(onProgress?: (line: string) => void): Promise<{ image: string }> {
