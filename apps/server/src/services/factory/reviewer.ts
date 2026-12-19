@@ -1,4 +1,10 @@
-import type { FactoryItem, FactoryLoop, Project, Session } from "@codefactory/contracts";
+import {
+  type FactoryItem,
+  type FactoryLoop,
+  holdoutApplies,
+  type Project,
+  type Session,
+} from "@codefactory/contracts";
 import { withAskedHead } from "./approval";
 import { type ProviderCause, unavailableText } from "./availability";
 import { letGoReviewer } from "./cleanup";
@@ -10,6 +16,7 @@ import { awaitingStart, awaitingStartNote } from "./late-start";
 import { briefLessons } from "./lessons";
 import { failItem } from "./outcomes";
 import { REVIEWER_NUDGE, reReviewPrompt } from "./prompts";
+import { holdoutReReview, holdoutReviewBlock } from "./prompts-holdout";
 import { recheckPrompt } from "./prompts-integration";
 import {
   MAX_PROVIDER_RESTARTS,
@@ -118,6 +125,10 @@ export async function startReviewer(
     text,
     text ? undefined : await briefLessons(ctx, item),
     tier,
+    // A whole review only: a re-check of a conflict resolution brings its own brief.
+    !text && loop.tuning.holdoutChecks && holdoutApplies(item)
+      ? holdoutReviewBlock(item)
+      : undefined,
   );
   if (res.status !== "started") return { status: res.status };
   return {
@@ -190,7 +201,12 @@ export async function ensureReviewer(
         { touch: false },
       );
     }
-    await ctx.sessions.message(item.reviewerSessionId, reReviewPrompt(item));
+    await ctx.sessions.message(
+      item.reviewerSessionId,
+      loop.tuning.holdoutChecks && holdoutApplies(item)
+        ? `${reReviewPrompt(item)}\n\n${holdoutReReview(item)}`
+        : reReviewPrompt(item),
+    );
     return ctx.store.updateItem(item.id, (i) => {
       const { rereview_pending: _p, ...rest } = i.nudges;
       const at = ctx.now().toISOString();

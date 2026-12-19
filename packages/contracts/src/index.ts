@@ -36,6 +36,7 @@ export * from "./factory-flows";
 export * from "./factory-follow-ups";
 export * from "./factory-gates";
 export * from "./factory-hold";
+export * from "./factory-holdout";
 export * from "./factory-intake";
 export * from "./factory-interview";
 export * from "./factory-interview-replies";

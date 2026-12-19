@@ -19,6 +19,7 @@ import {
   reanalyzeStep,
   reviewerAssumptions,
 } from "./prompts-clarify";
+import { holdoutFailures } from "./prompts-holdout";
 import { PLAN_DECIDE, partReviewPrompt, plannedStep, planReviewBlock } from "./prompts-plan";
 import { SPEC_PENDING_STEP, specFeedback, specResumeStep } from "./prompts-spec";
 
@@ -349,6 +350,8 @@ export function reviewerPrompt(
   localBase: string | null,
   autoMerge: boolean,
   lessons: BriefLessons = NO_LESSONS,
+  /** The holdout checks' instructions, while the project has them on (`prompts-holdout.ts`). */
+  holdout: string | null = null,
 ): string {
   const pr = item.pr ? `#${item.pr.number} (${item.pr.url})` : "the pull request";
   const read = localBase
@@ -379,6 +382,7 @@ export function reviewerPrompt(
     UNTRUSTED_INPUT,
     untrustedCommentsLine(lessons.untrusted),
     CODEFACTORY_HOME_RULE,
+    holdout ? ["", holdout].join("\n") : "",
     "",
     BLOCKING_VS_FOLLOW_UPS,
     `Then submit one verdict with \`factory_submit_review\`: \`approve\` only when everything holds, \`request_changes\` for fixable problems (they go back to the author), \`reject\` when the change should not exist. Be specific in the summary (up to ${REVIEW_SUMMARY_MAX.toLocaleString("en-US")} characters are stored). ${SUBMIT_REVIEW_RETRY}`,
@@ -404,6 +408,7 @@ export function fixPrompt(
       ? `Sonar's quality gate, issues and hotspots (file:line rule: message); fix them in the code (for coverage, add tests):\n${sonar}`
       : "",
     item.review && item.review.verdict !== "approve" ? `Reviewer: ${item.review.summary}` : "",
+    ...holdoutFailures(item, item.review),
     conflictsWith
       ? `It also has merge conflicts with \`${conflictsWith}\`: rebase onto the latest \`origin/${conflictsWith}\` first and resolve them, keeping both sides' intent.`
       : "",
@@ -447,6 +452,7 @@ export function lateReviewPrompt(item: FactoryItem, verdict: ReviewVerdict): str
     `**Also address**: the reviewer's verdict on pull request${item.pr ? ` #${item.pr.number}` : ""} arrived after this revise round started (${verdict.verdict}): ${verdict.summary}`,
     ...unmet,
     ...verdict.security.concerns.map((c) => `- Security: ${c}`),
+    ...holdoutFailures(item, verdict),
     verdict.tests.adequate
       ? ""
       : `- Tests: not adequate${verdict.tests.note ? ` (${verdict.tests.note})` : ""}`,
