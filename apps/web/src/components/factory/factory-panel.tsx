@@ -284,6 +284,7 @@ export function FactoryPanel({ project }: { project: Project }) {
           projectId={projectId}
           lessons={f.lessons}
           learning={f.tuning.learnFromReviews}
+          gates={f.tuning.learnFromReviews && f.tuning.lessonGates}
         />
         <ScorecardCard projectId={projectId} />
         {f.lastDigest && (

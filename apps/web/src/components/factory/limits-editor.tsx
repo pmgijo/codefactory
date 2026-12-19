@@ -29,6 +29,7 @@ export type TuningDraft = AgentsDraft &
     | "watchTimeoutMin"
     | "maxOpenPrs"
     | "learnFromReviews"
+    | "lessonGates"
     | "holdoutChecks"
     | "specApproval"
     | "spotCheckPercent"
@@ -45,6 +46,7 @@ export function tuningDraft(t: FactoryTuning): TuningDraft {
     maxFixAttempts: t.maxFixAttempts,
     watchTimeoutMin: t.watchTimeoutMin,
     learnFromReviews: t.learnFromReviews,
+    lessonGates: t.lessonGates,
     holdoutChecks: t.holdoutChecks,
     specApproval: t.specApproval,
     spotCheckPercent: t.spotCheckPercent,
@@ -402,6 +404,22 @@ export function LimitsEditor({
               <span className="block text-3xs text-muted-foreground">
                 Reviewers record general lessons, and new builders and reviewers get them in their
                 briefs. Off: none are asked for, kept or briefed.
+              </span>
+            </span>
+          </div>
+          <div className="flex items-start gap-2.5 text-xs">
+            <Switch
+              checked={tuning.learnFromReviews && tuning.lessonGates}
+              disabled={!tuning.learnFromReviews}
+              aria-label="Lessons into gates"
+              onCheckedChange={(lessonGates) => onTuningChange({ ...tuning, lessonGates })}
+            />
+            <span>
+              Lessons into gates
+              <span className="block text-3xs text-muted-foreground">
+                Reviewers may propose a command that checks a lesson, and you can make a lesson one
+                of the project&apos;s checks. Off: none are asked for, and checks you made stay in
+                .codefactory/project.json until you remove them.
               </span>
             </span>
           </div>

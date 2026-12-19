@@ -1,4 +1,5 @@
 import {
+  cleanLessonChecks,
   cleanLessons,
   FactoryAnalysisReport,
   FactoryReproductionReport,
@@ -65,7 +66,7 @@ const SUMMARY_MAX = REVIEW_SUMMARY_MAX.toLocaleString("en-US");
  */
 export const factorySubmitReview = defineTool({
   name: "factory_submit_review",
-  description: `Submit your review verdict for the factory pull request you were asked to review: \`approve\`, \`request_changes\` (it goes back to the author for a revision) or \`reject\`, a specific summary (up to ${SUMMARY_MAX} characters are stored; a longer one is cut), one entry per acceptance criterion (met or not), whether it fits the vision, whether its tests are adequate (or none are needed), any security concerns (they block the merge, so never with \`approve\`), and \`followUps\`: non-blocking items that can wait for their own issue (tracked as issues once it merges; they never hold it up or go back to the author). Optionally add up to ${LESSONS_PER_VERDICT} \`lessons\`: general rules for this repository that later builders and reviewers should know, not findings about this change alone. CI on the PR's head is the authority for the full test suite: request changes only for a cause in the pull request; if only your local environment kept you from verifying it, set \`blockers: "environment"\` and you get the CI result instead. Submit one verdict; if the call is rejected for invalid input, fix what the error names and call it again.`,
+  description: `Submit your review verdict for the factory pull request you were asked to review: \`approve\`, \`request_changes\` (it goes back to the author for a revision) or \`reject\`, a specific summary (up to ${SUMMARY_MAX} characters are stored; a longer one is cut), one entry per acceptance criterion (met or not), whether it fits the vision, whether its tests are adequate (or none are needed), any security concerns (they block the merge, so never with \`approve\`), and \`followUps\`: non-blocking items that can wait for their own issue (tracked as issues once it merges; they never hold it up or go back to the author). Optionally add up to ${LESSONS_PER_VERDICT} \`lessons\`: general rules for this repository that later builders and reviewers should know, not findings about this change alone, and, only when your brief asks, \`lessonChecks\`: a one-line command that checks one of those lessons mechanically. CI on the PR's head is the authority for the full test suite: request changes only for a cause in the pull request; if only your local environment kept you from verifying it, set \`blockers: "environment"\` and you get the CI result instead. Submit one verdict; if the call is rejected for invalid input, fix what the error names and call it again.`,
   roles: ["agent"],
   scope: "session",
   alwaysLoad: true,
@@ -75,10 +76,14 @@ export const factorySubmitReview = defineTool({
   ),
   input: ReviewVerdictSubmission,
   handler: async (input, { services, sessionId }) => {
+    const lessons = cleanLessons(input.lessons);
+    const lessonChecks = cleanLessonChecks(input.lessonChecks, lessons);
+    const { lessonChecks: _proposed, ...rest } = input;
     const verdict = {
-      ...input,
+      ...rest,
       summary: truncateReviewSummary(input.summary),
-      lessons: cleanLessons(input.lessons),
+      lessons,
+      ...(lessonChecks.length > 0 ? { lessonChecks } : {}),
     };
     const res = await asTool(() =>
       services.factory.submitReview(services.sessionRepo.get(sessionId), verdict),

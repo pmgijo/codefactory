@@ -44,6 +44,18 @@ export function applyGates(
   projectPath: string,
   gates: readonly ProposedGate[],
 ): ApplyGatesResponse {
+  return applyChecks(projectPath, gates.map(gateAsCheck));
+}
+
+/**
+ * Write checks into `.codefactory/project.json`, as `applyGates` does: only at a person's request,
+ * every other key kept, a command that is already a check left alone, never more than
+ * `MAX_PROJECT_CHECKS`. Also how a lesson becomes a gate (`factory/lesson-gates.ts`).
+ */
+export function applyChecks(
+  projectPath: string,
+  wanted: readonly ProjectCheck[],
+): ApplyGatesResponse {
   const file = join(projectPath, PROJECT_CONFIG_FILE);
   const exists = existsSync(file);
   const raw = readRaw(file);
@@ -62,8 +74,7 @@ export function applyGates(
   );
   const added: ProjectCheck[] = [];
   const skipped: ApplyGatesResponse["skipped"] = [];
-  for (const gate of gates) {
-    const check = gateAsCheck(gate);
+  for (const check of wanted) {
     if (commands.has(check.command)) {
       skipped.push({ command: check.command, reason: "Already one of the project's checks" });
       continue;

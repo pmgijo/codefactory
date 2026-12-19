@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanLessonChecks,
   cleanLessons,
   DigestLesson,
   EventEnvelope,
@@ -12,8 +13,11 @@ import {
   FactoryTuningPatch,
   isRetiredLesson,
   LESSON_BRIEF_DELAY_MS,
+  LESSON_CHECK_NAME_MAX,
   LESSON_MAX,
   LESSONS_PER_VERDICT,
+  LessonGateRequest,
+  lessonCheckName,
   lessonInBriefsAt,
   lessonKey,
   ReviewVerdict,
@@ -187,5 +191,69 @@ describe("factory lessons", () => {
     expect(DigestLesson.safeParse({ ...learned, issueNumber: 0 }).success).toBe(false);
     expect(FactoryDigest.shape.lessons.parse(undefined)).toEqual([]);
     expect(FactoryItem.shape.lessonsNote.parse(undefined)).toBeNull();
+  });
+});
+
+describe("lesson checks (lessons into gates)", () => {
+  const lesson = "Every user-facing change adds a changelog fragment.";
+  it("keeps one check per kept lesson, on one line, with secrets masked", () => {
+    expect(
+      cleanLessonChecks(
+        [
+          {
+            lesson: `  ${lesson}  `,
+            command: " pnpm changelog:check ",
+            name: "  Changelog   fragments ",
+          },
+          { lesson, command: "echo second" },
+          { lesson: "A lesson the verdict didn't keep.", command: "true" },
+          { lesson, command: "rm -rf /\nexit 0" },
+        ],
+        [lesson],
+      ),
+    ).toEqual([{ lesson, command: "pnpm changelog:check", name: "Changelog fragments" }]);
+    expect(cleanLessonChecks([{ lesson, command: "line one\nline two" }], [lesson])).toEqual([]);
+    const masked = cleanLessonChecks(
+      [
+        {
+          lesson,
+          command: "curl -H 'Authorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789'",
+        },
+      ],
+      [lesson],
+    );
+    expect(masked[0]?.command).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789");
+  });
+
+  it("names a check after its lesson, cut to fit", () => {
+    expect(lessonCheckName({ text: "Short rule." })).toBe("Short rule.");
+    const long = lessonCheckName({ text: "x".repeat(200) });
+    expect(long).toHaveLength(LESSON_CHECK_NAME_MAX);
+    expect(long.endsWith("…")).toBe(true);
+  });
+
+  it("round-trips a lesson with a proposed check and a gate, and one stored before either", () => {
+    const base = {
+      id: "l1",
+      projectId: "p1",
+      text: lesson,
+      key: lessonKey(lesson),
+      itemId: "i1",
+      prNumber: null,
+      reviewerProvider: null,
+      times: 1,
+      createdAt: "2026-12-19T00:00:00.000Z",
+      lastSeenAt: "2026-12-19T00:00:00.000Z",
+      removedAt: null,
+    };
+    expect(FactoryLesson.parse(base)).toEqual(base);
+    const gated = {
+      ...base,
+      check: { command: "pnpm changelog:check" },
+      gate: { command: "pnpm changelog:check", name: "Changelog", stage: "pr", at: base.createdAt },
+    };
+    expect(FactoryLesson.parse(JSON.parse(JSON.stringify(gated)))).toEqual(gated);
+    expect(LessonGateRequest.parse({ command: " pnpm x " })).toEqual({ command: "pnpm x" });
+    expect(FactoryTuning.parse({}).lessonGates).toBe(false);
   });
 });

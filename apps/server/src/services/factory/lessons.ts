@@ -5,12 +5,15 @@ import {
   type FactoryLesson,
   isRetiredLesson,
   LESSONS_IN_BRIEF,
+  type LessonCheck,
+  type LessonCheckProposal,
   lessonInBriefsAt,
   lessonKey,
 } from "@codefactory/contracts";
 import { notFound } from "../errors";
 import { commentersText, untrustedCommenters } from "./comment-trust";
 import type { FactoryContext } from "./context";
+import { lessonGatesOn, proposedChecks, withProposedCheck } from "./lesson-gates";
 import { localDay } from "./policy";
 import type { BriefLessons } from "./prompts";
 
@@ -61,7 +64,13 @@ export async function briefLessons(ctx: FactoryContext, item: FactoryItem): Prom
   if (!learnsFromReviews(ctx, item.projectId)) {
     return { lessons: [], learn: false, untrusted, context };
   }
-  return { lessons: lessonsInBriefs(ctx, item.projectId), learn: true, untrusted, context };
+  return {
+    lessons: lessonsInBriefs(ctx, item.projectId),
+    learn: true,
+    gates: lessonGatesOn(ctx, item.projectId),
+    untrusted,
+    context,
+  };
 }
 
 /** The brief's `<context>` block; a library that can't be read never holds up a brief. */
@@ -91,6 +100,7 @@ export async function keepLessons(
   ctx: FactoryContext,
   item: FactoryItem,
   lessons: readonly string[],
+  checks?: readonly LessonCheckProposal[],
 ): Promise<KeptLessons> {
   if (lessons.length === 0 || item.trust !== "trusted") return { kept: 0, dropped: null };
   if (!learnsFromReviews(ctx, item.projectId)) return { kept: 0, dropped: null };
@@ -110,18 +120,21 @@ export async function keepLessons(
     ctx.log?.(`factory: ${item.id}: ${dropped}`);
     return { kept: 0, dropped };
   }
-  return { kept: recordLessons(ctx, item, lessons).length, dropped: null };
+  const proposed = proposedChecks(ctx, item.projectId, checks);
+  return { kept: recordLessons(ctx, item, lessons, proposed).length, dropped: null };
 }
 
 /**
  * Record lessons from trusted work (`keepLessons` checked their source). A lesson the project has
  * is recorded again (`times`, `lastSeenAt`); a forgotten one stays forgotten, and retired advice
- * (`isRetiredLesson`) is never recorded. Returns the lessons recorded.
+ * (`isRetiredLesson`) is never recorded. A check proposed for a lesson (`lesson-gates.ts`) is kept
+ * on it, unless a person already made it a gate. Returns the lessons recorded.
  */
 function recordLessons(
   ctx: FactoryContext,
   item: FactoryItem,
   lessons: readonly string[],
+  checks: ReadonlyMap<string, LessonCheck>,
 ): FactoryLesson[] {
   const at = ctx.now().toISOString();
   const recorded: FactoryLesson[] = [];
@@ -145,7 +158,7 @@ function recordLessons(
           lastSeenAt: at,
           removedAt: null,
         };
-    recorded.push(ctx.store.saveLesson(lesson));
+    recorded.push(ctx.store.saveLesson(withProposedCheck(lesson, checks.get(key))));
   }
   return recorded;
 }

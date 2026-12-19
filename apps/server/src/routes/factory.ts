@@ -17,6 +17,8 @@ import {
   FactorySpotCheckRequest,
   type FactorySpotCheckResponse,
   KillSwitchRequest,
+  LessonGateRequest,
+  type LessonGateResponse,
   PutVisionRequest,
   SetAutonomyModeRequest,
 } from "@codefactory/contracts";
@@ -34,6 +36,8 @@ import { jsonBody, queryOf } from "./validate";
  * toward today's daily budget (Usage and the digest still report the whole day); a loop paused
  * for the daily budget runs again. No agent tool calls it.
  * `DELETE factory/lessons/:lessonId` forgets a lesson (404 `lesson_not_found`).
+ * `POST factory/lessons/:lessonId/gate` makes one a check in `.codefactory/project.json`
+ * ("Lessons into gates"; 409 `lesson_gates_off` while it is off, `lesson_forgotten`).
  * `factory/held/:number/release` takes the hold off an issue (Accept on one of the scout's
  * proposals): the loop takes it in on its next tick.
  * `follow-ups/file` is "File issue" for one review follow-up of a merged item (and "File now" on
@@ -173,6 +177,11 @@ export function projectFactoryRoutes(s: AppServices) {
     .post("/:id/factory/items/:itemId/spot-check/file-issue", async (c) =>
       c.json<FactorySpotCheckResponse>(
         await f.fileSpotCheckIssue(c.req.param("id"), c.req.param("itemId")),
+      ),
+    )
+    .post("/:id/factory/lessons/:lessonId/gate", jsonBody(LessonGateRequest), (c) =>
+      c.json<LessonGateResponse>(
+        f.gateLesson(c.req.param("id"), c.req.param("lessonId"), c.req.valid("json")),
       ),
     )
     .delete("/:id/factory/lessons/:lessonId", (c) =>

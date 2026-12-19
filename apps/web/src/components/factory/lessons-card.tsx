@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
 import { factoryKeys } from "@/lib/factory";
 import { ago, until } from "@/lib/format";
+import { LessonGateControl } from "./lesson-gate";
 
 /**
  * The factory's lessons (§10.1): general rules its reviewers recorded with their verdicts, which
@@ -17,11 +18,14 @@ export function LessonsCard({
   projectId,
   lessons,
   learning,
+  gates = false,
 }: {
   projectId: string;
   lessons: FactoryLesson[];
   /** "Learn from reviews" is on: lessons are asked for, kept and briefed. */
   learning: boolean;
+  /** "Lessons into gates" is on: a lesson can be made one of the project's checks. */
+  gates?: boolean;
 }) {
   return (
     <details
@@ -46,7 +50,7 @@ export function LessonsCard({
       ) : (
         <ul className="space-y-0.5 border-t border-border p-1.5">
           {lessons.map((l) => (
-            <LessonRow key={l.id} projectId={projectId} lesson={l} />
+            <LessonRow key={l.id} projectId={projectId} lesson={l} gates={gates} />
           ))}
         </ul>
       )}
@@ -54,7 +58,15 @@ export function LessonsCard({
   );
 }
 
-function LessonRow({ projectId, lesson }: { projectId: string; lesson: FactoryLesson }) {
+function LessonRow({
+  projectId,
+  lesson,
+  gates,
+}: {
+  projectId: string;
+  lesson: FactoryLesson;
+  gates: boolean;
+}) {
   const forget = useForgetLesson(projectId);
   // A new lesson waits a day before it goes into briefs: time to read it and forget it.
   const inBriefs = lessonInBriefsAt(lesson);
@@ -86,6 +98,7 @@ function LessonRow({ projectId, lesson }: { projectId: string; lesson: FactoryLe
             </span>
           )}
         </span>
+        {(gates || lesson.gate) && <LessonGateControl projectId={projectId} lesson={lesson} />}
       </span>
       <Button
         variant="ghost"
