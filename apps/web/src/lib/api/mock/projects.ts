@@ -124,12 +124,19 @@ export function mockProjectApi(world: MockWorld): MockProjectApi {
         throw new ApiRequestError(400, "backend_unavailable", NOT_GITHUB);
       }
       const current = find(id);
-      const { tiers, ...rest } = patch;
+      const { tiers, execution, ...rest } = patch;
       const project = {
         ...current,
         ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)),
         updatedAt: new Date().toISOString(),
       } as Project;
+      // Execution merges as the server does: only the fields the patch names change.
+      if (execution) {
+        project.execution = {
+          ...current.execution,
+          ...Object.fromEntries(Object.entries(execution).filter(([, v]) => v !== undefined)),
+        };
+      }
       if (patch.jira === null) delete project.jira;
       if (patch.sonar === null) delete project.sonar;
       if (patch.security === null) delete project.security;

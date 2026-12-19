@@ -17,9 +17,79 @@ import { Id } from "./common";
 export const ProjectExecutionBackend = z.enum(["local", "docker"]);
 export type ProjectExecutionBackend = z.infer<typeof ProjectExecutionBackend>;
 
-/** A project's execution settings. Defaults to `local`, so projects from before it still parse. */
+/**
+ * What a Docker sandbox may reach on the network (`Project.execution.network`,
+ * `docs/remote-runners.md` §5.2 "Restricted network"):
+ * - `open`: the default bridge network, with the whole internet (as before this setting);
+ * - `restricted`: an internal network whose only way out is an egress proxy of its own, which
+ *   lets through only HTTPS (and plain HTTP) to the hosts on the allow-list
+ *   (`DEFAULT_SANDBOX_ALLOW_HOSTS` plus the project's `allowHosts`). Everything else is refused.
+ */
+export const SandboxNetwork = z.enum(["open", "restricted"]);
+export type SandboxNetwork = z.infer<typeof SandboxNetwork>;
+
+const HOST_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+const HOST_PATTERN = new RegExp(`^(\\*\\.)?${HOST_LABEL}(\\.${HOST_LABEL})+$`);
+
+/**
+ * One allow-list entry: a host name (`registry.npmjs.org`) or every subdomain of one
+ * (`*.example.com`, which doesn't match `example.com` itself). Lower case, at least two labels
+ * and a top-level label with a letter in it, so no scheme, port, path or IP address. Entered values are trimmed and lower-cased first.
+ */
+export const SandboxHostPattern = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .refine((value) => HOST_PATTERN.test(value) && /[a-z]/.test(value.split(".").at(-1) ?? ""), {
+    message: "Use a host name such as registry.example.com, or *.example.com for its subdomains",
+  });
+export type SandboxHostPattern = z.infer<typeof SandboxHostPattern>;
+
+/**
+ * The hosts a restricted sandbox always reaches: GitHub (clone, fetch, push and release
+ * downloads), the public npm registry, and the model APIs of the supported agents. A project adds
+ * its own (an internal registry mirror, for example) with `allowHosts`.
+ */
+export const DEFAULT_SANDBOX_ALLOW_HOSTS: readonly string[] = [
+  "github.com",
+  "api.github.com",
+  "codeload.github.com",
+  "objects.githubusercontent.com",
+  "registry.npmjs.org",
+  "api.anthropic.com",
+  "api.githubcopilot.com",
+  "*.githubcopilot.com",
+];
+
+/** The allow-list a project's restricted sandboxes get: the defaults, then its own hosts. */
+export function sandboxAllowList(execution: Pick<ProjectExecution, "allowHosts">): string[] {
+  return [...new Set([...DEFAULT_SANDBOX_ALLOW_HOSTS, ...(execution.allowHosts ?? [])])];
+}
+
+/** Whether `host` (any case, an optional trailing dot) is on `allow`. IP literals never are. */
+export function sandboxHostAllowed(host: string, allow: readonly string[]): boolean {
+  const name = host.trim().toLowerCase().replace(/\.$/, "");
+  if (!name || name.includes(":") || /^[0-9.]+$/.test(name)) return false;
+  return allow.some((entry) => {
+    const pattern = entry.trim().toLowerCase();
+    if (pattern.startsWith("*."))
+      return name.endsWith(pattern.slice(1)) && name !== pattern.slice(2);
+    return name === pattern;
+  });
+}
+
+/**
+ * A project's execution settings. Defaults to `local`, so projects from before it still parse.
+ * The network fields are absent until set, and absent means what it meant before them: an `open`
+ * network and no extra hosts.
+ */
 export const ProjectExecution = z.object({
   backend: ProjectExecutionBackend.default("local"),
+  /** What its Docker sandboxes may reach; ignored for `local`. Absent is `open`. */
+  network: SandboxNetwork.optional(),
+  /** Hosts a `restricted` sandbox may reach besides `DEFAULT_SANDBOX_ALLOW_HOSTS`. */
+  allowHosts: z.array(SandboxHostPattern).max(50).optional(),
 });
 export type ProjectExecution = z.infer<typeof ProjectExecution>;
 
@@ -74,6 +144,16 @@ export const SandboxSpec = z.object({
   memoryMb: z.int().positive(),
   /** Load the scripted Fake provider in the sandbox's runner (development and tests). */
   fake: z.boolean().default(false),
+  /** What the sandbox may reach; absent is `open`. */
+  network: SandboxNetwork.optional(),
+  /** The full allow-list of a `restricted` sandbox (defaults included); ignored when `open`. */
+  allowHosts: z.array(SandboxHostPattern).optional(),
+  /**
+   * An HTTP(S) proxy a `restricted` sandbox's egress proxy sends its traffic through (a
+   * corporate proxy), as `http://host:port`. Never holds credentials: the server refuses a proxy
+   * URL with a user name or password rather than put it in a container's command.
+   */
+  upstreamProxy: z.string().optional(),
 });
 export type SandboxSpec = z.infer<typeof SandboxSpec>;
 
@@ -94,6 +174,17 @@ export type SandboxRef = z.infer<typeof SandboxRef>;
 /** The named volume of a Docker sandbox, from its container's name. */
 export function sandboxVolumeName(container: string): string {
   return `${container}-data`;
+}
+
+/**
+ * A restricted sandbox's egress proxy container and internal network, from its container's name.
+ * An open sandbox has neither; removing one that isn't there is no error.
+ */
+export function sandboxEgressName(container: string): string {
+  return `${container}-egress`;
+}
+export function sandboxNetworkName(container: string): string {
+  return `${container}-net`;
 }
 
 /** A Docker sandbox's reference from the container name kept on its runner record. */

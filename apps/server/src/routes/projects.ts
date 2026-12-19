@@ -41,7 +41,7 @@ export function projectRoutes(s: AppServices) {
     .patch("/:id", jsonBody(UpdateProjectRequest), async (c) => {
       const patch = c.req.valid("json");
       // Docker must be there to switch a project to it (checked now, not cached).
-      if (patch.execution) {
+      if (patch.execution?.backend) {
         await s.sandboxes.assertUsable(s.projects.get(c.req.param("id")), patch.execution.backend);
       }
       return c.json(s.projects.update(c.req.param("id"), patch));

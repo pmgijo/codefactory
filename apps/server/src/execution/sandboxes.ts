@@ -9,6 +9,7 @@ import {
   type RunnerRecord,
   type SandboxRef,
   type Session,
+  sandboxAllowList,
   sandboxRefFor,
   type WorktreeCleanupOutcome,
 } from "@codefactory/contracts";
@@ -20,6 +21,7 @@ import type { RunnerPort } from "../services/runner-port";
 import { BackendError, type ExecutionBackend } from "./backend";
 import { checkClone, deletedMessage, keptOutcome } from "./clone-check";
 import { SANDBOX_HOME } from "./docker/args";
+import { sandboxUpstreamProxy } from "./egress";
 
 /** What sandboxes need of the runner hub: adding, finding and removing their runners. */
 export type SandboxHub = Pick<RunnerHub, "add" | "remove" | "client" | "forRunnerId">;
@@ -35,6 +37,13 @@ export interface SandboxServiceDeps {
   limits?: { cpus: number; memoryMb: number };
   /** How long a new sandbox's runner may take to answer (default 2 minutes). */
   connectTimeoutMs?: number;
+  /**
+   * The sandbox kill switch (`Settings.sandboxes.enabled`): off, every new session runs on this
+   * machine whatever its project says. Default: on.
+   */
+  enabled?: () => boolean;
+  /** The environment the upstream proxy of restricted sandboxes is read from (default: this process's). */
+  env?: NodeJS.ProcessEnv;
   log?: (message: string) => void;
 }
 
@@ -148,9 +157,17 @@ export class SandboxService {
     }
   }
 
-  /** Whether a session of `role` in `project` would run in a sandbox. */
+  /** Whether the kill switch lets projects use sandboxes at all. */
+  get enabled(): boolean {
+    return this.deps.enabled?.() ?? true;
+  }
+
+  /**
+   * Whether a session of `role` in `project` would run in a sandbox: never while the kill switch
+   * is off, so new sessions then start on this machine as if the project were `local`.
+   */
   private sandboxed(role: Role, project: Project | null): boolean {
-    return role === "agent" && project?.execution.backend === "docker";
+    return role === "agent" && project?.execution.backend === "docker" && this.enabled;
   }
 
   /**
@@ -195,6 +212,12 @@ export class SandboxService {
     if (home && !home.capabilities.credentialFree) {
       throw new ServiceError(400, "sandbox_credentials_unavailable", CREDENTIALS_UNAVAILABLE);
     }
+    // A restricted network reaches out only through an egress proxy; read its upstream (and
+    // refuse one it can't use) before anything is made.
+    const restricted = project.execution.network === "restricted";
+    const upstreamProxy = restricted
+      ? sandboxUpstreamProxy(this.deps.env ?? process.env)
+      : undefined;
     const { image } = await docker.prepare((line) => this.deps.log?.(`docker: ${line}`));
     const limits = this.deps.limits ?? DEFAULT_SANDBOX_LIMITS;
     const recordId = `${session.id.slice(0, 8)}-${randomBytes(3).toString("hex")}`;
@@ -206,6 +229,13 @@ export class SandboxService {
       cpus: limits.cpus,
       memoryMb: limits.memoryMb,
       fake: this.deps.fake,
+      ...(restricted
+        ? {
+            network: "restricted" as const,
+            allowHosts: sandboxAllowList(project.execution),
+            ...(upstreamProxy ? { upstreamProxy } : {}),
+          }
+        : {}),
     });
     try {
       const { runnerId, providers } = await this.connect(docker, recordId, ref, session, project);

@@ -131,6 +131,20 @@ export function GeneralSettings() {
           />
         </SettingRow>
         <SettingRow
+          label="Docker sandboxes"
+          help={
+            settings.sandboxes.enabled
+              ? "On: projects set to Docker start each new agent session in a container."
+              : "Off: every new session runs on this machine, whatever its project says. Sessions already in containers stay there until archived."
+          }
+        >
+          <Switch
+            aria-label="Docker sandboxes"
+            checked={settings.sandboxes.enabled}
+            onCheckedChange={(v) => update({ sandboxes: { enabled: v } })}
+          />
+        </SettingRow>
+        <SettingRow
           label="Global factory kill switch"
           help={
             settings.factory.killSwitch

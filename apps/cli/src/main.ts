@@ -5,8 +5,10 @@
  *   codefactory update [--rollback]
  *   codefactory stop
  *   codefactory runner-link [--home <dir>]
+ *   codefactory egress-proxy --listen <host:port> --allow <host>... [--upstream <url>]
  * Loaded by `cli.ts` once the launcher has picked the version to run. Kept light: the server
- * code (`commands.ts`) loads only for the commands that need it, never for `runner-link`.
+ * code (`commands.ts`) loads only for the commands that need it, never for `runner-link` or
+ * `egress-proxy` (which run inside sandboxes, `docs/remote-runners.md` §5.2).
  */
 import {
   CODEFACTORY_VERSION,
@@ -41,6 +43,11 @@ async function runnerLinkCommand(home: string, extraArgs: boolean): Promise<numb
 
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
+  // The sandbox egress proxy takes options of its own, so it is read before the CLI's.
+  if (args[0] === "egress-proxy") {
+    const { egressProxyCommand } = await import("./egress-proxy");
+    return egressProxyCommand(args.slice(1));
+  }
   let parsed: ParsedCli;
   try {
     parsed = parseCli(args);

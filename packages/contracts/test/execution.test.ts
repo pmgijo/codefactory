@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BackendStatus,
+  DEFAULT_SANDBOX_ALLOW_HOSTS,
   describeUnpushedWork,
   ExecutionBackendsResponse,
   hasUnpushedWork,
@@ -9,9 +10,15 @@ import {
   ProviderCapabilities,
   RunnerCommand,
   RunnerCommandResults,
+  SandboxHostPattern,
   SandboxRef,
   SandboxSpec,
   SandboxSummary,
+  Settings,
+  sandboxAllowList,
+  sandboxEgressName,
+  sandboxHostAllowed,
+  sandboxNetworkName,
   sandboxRefFor,
   UnpushedWork,
   UpdateProjectRequest,
@@ -32,6 +39,10 @@ describe("execution backends", () => {
     const { execution: _e, ...rest } = sampleProject;
     expect(Project.parse(rest).execution).toEqual({ backend: "local" });
     expect(Project.parse({ ...rest, execution: {} }).execution).toEqual({ backend: "local" });
+    // A docker project from before the network setting keeps the open network it had.
+    expect(
+      Project.parse({ ...rest, execution: { backend: "docker" } }).execution.network,
+    ).toBeUndefined();
   });
 
   it("round-trips a docker project and refuses unknown backends", () => {
@@ -164,5 +175,110 @@ describe("execution backends", () => {
     expect(roundTrip(ProviderCapabilities, { ...base, credentialFree: true }).credentialFree).toBe(
       true,
     );
+  });
+});
+
+// Restricted network for Docker sandboxes: an allow-list behind an egress proxy, off by default.
+describe("sandbox network", () => {
+  it("round-trips a restricted project with its own hosts, normalised", () => {
+    const project = roundTrip(Project, {
+      ...sampleProject,
+      execution: {
+        backend: "docker",
+        network: "restricted",
+        allowHosts: [" Npm.Corp.Example ", "*.mirror.example.com"],
+      },
+    });
+    expect(project.execution).toEqual({
+      backend: "docker",
+      network: "restricted",
+      allowHosts: ["npm.corp.example", "*.mirror.example.com"],
+    });
+  });
+
+  it("refuses hosts that aren't plain host names", () => {
+    for (const bad of [
+      "https://example.com",
+      "example.com:443",
+      "example.com/path",
+      "10.0.0.1",
+      "localhost",
+      "*",
+      "*.com.",
+      "exa mple.com",
+      "user@example.com",
+    ]) {
+      expect(SandboxHostPattern.safeParse(bad).success, bad).toBe(false);
+    }
+    expect(SandboxHostPattern.parse("*.example.com")).toBe("*.example.com");
+  });
+
+  it("matches hosts against the allow-list", () => {
+    const allow = ["registry.npmjs.org", "*.example.com"];
+    expect(sandboxHostAllowed("registry.npmjs.org", allow)).toBe(true);
+    expect(sandboxHostAllowed("REGISTRY.npmjs.org.", allow)).toBe(true);
+    expect(sandboxHostAllowed("a.b.example.com", allow)).toBe(true);
+    expect(sandboxHostAllowed("example.com", allow)).toBe(false);
+    expect(sandboxHostAllowed("evilexample.com", allow)).toBe(false);
+    expect(sandboxHostAllowed("registry.npmjs.org.evil.com", allow)).toBe(false);
+    expect(sandboxHostAllowed("140.82.112.3", ["140.82.112.3"])).toBe(false);
+    expect(sandboxHostAllowed("[::1]", allow)).toBe(false);
+    expect(sandboxHostAllowed("", allow)).toBe(false);
+  });
+
+  it("allows GitHub and the npm registry by default, and parses every default", () => {
+    expect(sandboxHostAllowed("github.com", DEFAULT_SANDBOX_ALLOW_HOSTS)).toBe(true);
+    expect(sandboxHostAllowed("registry.npmjs.org", DEFAULT_SANDBOX_ALLOW_HOSTS)).toBe(true);
+    expect(sandboxHostAllowed("example.com", DEFAULT_SANDBOX_ALLOW_HOSTS)).toBe(false);
+    for (const host of DEFAULT_SANDBOX_ALLOW_HOSTS)
+      expect(SandboxHostPattern.parse(host)).toBe(host);
+  });
+
+  it("puts the defaults first in a project's allow-list, without repeats", () => {
+    const list = sandboxAllowList({ allowHosts: ["npm.corp.example", "github.com"] });
+    expect(list.slice(0, DEFAULT_SANDBOX_ALLOW_HOSTS.length)).toEqual([
+      ...DEFAULT_SANDBOX_ALLOW_HOSTS,
+    ]);
+    expect(list.at(-1)).toBe("npm.corp.example");
+    expect(list.filter((h) => h === "github.com")).toHaveLength(1);
+    expect(sandboxAllowList({})).toEqual([...DEFAULT_SANDBOX_ALLOW_HOSTS]);
+  });
+
+  it("names a sandbox's egress proxy and network after its container", () => {
+    expect(sandboxEgressName("codefactory-abc")).toBe("codefactory-abc-egress");
+    expect(sandboxNetworkName("codefactory-abc")).toBe("codefactory-abc-net");
+  });
+
+  it("takes a partial execution patch", () => {
+    expect(UpdateProjectRequest.parse({ execution: { network: "restricted" } }).execution).toEqual({
+      network: "restricted",
+    });
+    expect(
+      UpdateProjectRequest.safeParse({ execution: { allowHosts: ["http://x.example"] } }).success,
+    ).toBe(false);
+  });
+
+  it("keeps a restricted spec's network fields and leaves old specs open", () => {
+    const base = {
+      recordId: "r1",
+      sessionId: "00000000-0000-4000-8000-000000000001",
+      projectId: "p-1",
+      image: "codefactory-runner:1.0.0",
+      cpus: 2,
+      memoryMb: 4096,
+    };
+    expect(SandboxSpec.parse(base).network).toBeUndefined();
+    const spec = roundTrip(SandboxSpec, {
+      ...base,
+      network: "restricted",
+      allowHosts: ["github.com"],
+      upstreamProxy: "http://proxy.corp.example:8080",
+    });
+    expect(spec.network).toBe("restricted");
+  });
+
+  it("has the sandbox kill switch on by default", () => {
+    expect(Settings.parse({}).sandboxes).toEqual({ enabled: true });
+    expect(Settings.parse({ sandboxes: { enabled: false } }).sandboxes.enabled).toBe(false);
   });
 });
