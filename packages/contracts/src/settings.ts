@@ -360,6 +360,13 @@ export const Settings = z.object({
   sandboxes: z
     .object({
       enabled: z.boolean().default(true),
+      /**
+       * The HTTP proxy restricted sandboxes reach out through, as this machine sees it
+       * (`http://127.0.0.1:3128`; loopback becomes `host.docker.internal` in containers). Null:
+       * this machine's `HTTPS_PROXY`, else on Windows `127.0.0.1:3128` when something listens
+       * there (`docs/remote-runners.md` §5.2 "Corporate proxy").
+       */
+      proxy: z.string().trim().max(500).nullable().default(null),
     })
     .prefault({}),
   /** Master switch; individual automations are still off by default (§10). */

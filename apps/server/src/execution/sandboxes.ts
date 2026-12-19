@@ -22,6 +22,7 @@ import { BackendError, type ExecutionBackend } from "./backend";
 import { checkClone, deletedMessage, keptOutcome } from "./clone-check";
 import { SANDBOX_HOME } from "./docker/args";
 import { sandboxUpstreamProxy } from "./egress";
+import type { SandboxTrustService } from "./trust/service";
 
 /** What sandboxes need of the runner hub: adding, finding and removing their runners. */
 export type SandboxHub = Pick<RunnerHub, "add" | "remove" | "client" | "forRunnerId">;
@@ -44,6 +45,11 @@ export interface SandboxServiceDeps {
   enabled?: () => boolean;
   /** The environment the upstream proxy of restricted sandboxes is read from (default: this process's). */
   env?: NodeJS.ProcessEnv;
+  /**
+   * Corporate proxy and certificates (`trust/service.ts`): the upstream proxy (with the setting)
+   * and the trusted certificates each new sandbox mounts. Absent: the environment's proxy, none.
+   */
+  trust?: SandboxTrustService;
   log?: (message: string) => void;
 }
 
@@ -98,6 +104,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
  * without a project stay on the home runner.
  */
 export class SandboxService {
+  /** Corporate proxy and certificates, when this server offers them. */
+  get trust(): SandboxTrustService | undefined {
+    return this.deps.trust;
+  }
+
   /** Settles once the sandboxes from before a server restart are linked again (`reattach`). */
   reattached: Promise<void> = Promise.resolve();
 
@@ -215,9 +226,12 @@ export class SandboxService {
     // A restricted network reaches out only through an egress proxy; read its upstream (and
     // refuse one it can't use) before anything is made.
     const restricted = project.execution.network === "restricted";
-    const upstreamProxy = restricted
-      ? sandboxUpstreamProxy(this.deps.env ?? process.env)
-      : undefined;
+    const upstreamProxy = !restricted
+      ? undefined
+      : this.deps.trust
+        ? (await this.deps.trust.proxy())?.container
+        : sandboxUpstreamProxy(this.deps.env ?? process.env);
+    const trustDir = this.deps.trust?.mountDir();
     const { image } = await docker.prepare((line) => this.deps.log?.(`docker: ${line}`));
     const limits = this.deps.limits ?? DEFAULT_SANDBOX_LIMITS;
     const recordId = `${session.id.slice(0, 8)}-${randomBytes(3).toString("hex")}`;
@@ -229,6 +243,7 @@ export class SandboxService {
       cpus: limits.cpus,
       memoryMb: limits.memoryMb,
       fake: this.deps.fake,
+      ...(trustDir ? { trustDir } : {}),
       ...(restricted
         ? {
             network: "restricted" as const,

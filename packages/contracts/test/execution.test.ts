@@ -14,6 +14,10 @@ import {
   SandboxRef,
   SandboxSpec,
   SandboxSummary,
+  SandboxTrust,
+  SandboxTrustCapture,
+  SandboxTrustRequest,
+  SandboxTrustResponse,
   Settings,
   sandboxAllowList,
   sandboxEgressName,
@@ -278,7 +282,38 @@ describe("sandbox network", () => {
   });
 
   it("has the sandbox kill switch on by default", () => {
-    expect(Settings.parse({}).sandboxes).toEqual({ enabled: true });
+    expect(Settings.parse({}).sandboxes).toEqual({ enabled: true, proxy: null });
     expect(Settings.parse({ sandboxes: { enabled: false } }).sandboxes.enabled).toBe(false);
+  });
+});
+
+describe("sandbox trust", () => {
+  it("round-trips a capture and the trust in force", () => {
+    const cert = {
+      subject: "CN=Example Root CA, O=Example",
+      issuer: "CN=Example Root CA, O=Example",
+      fingerprint256: "AA:BB",
+      validTo: "Jan  1 00:00:00 2040 GMT",
+      selfSigned: true,
+    };
+    const capture = {
+      host: "github.com",
+      proxy: null,
+      inspected: true,
+      certificates: [cert],
+      complete: true,
+    };
+    expect(SandboxTrustCapture.parse(JSON.parse(JSON.stringify(capture)))).toEqual(capture);
+    const trust = {
+      host: "github.com",
+      certificates: [cert],
+      trustedAt: "2026-12-19T00:00:00.000Z",
+    };
+    expect(SandboxTrustResponse.parse({ trust })).toEqual({ trust });
+    expect(() => SandboxTrust.parse({ ...trust, certificates: [] })).toThrow();
+    expect(() => SandboxTrustRequest.parse({ fingerprints: [] })).toThrow();
+    expect(
+      Settings.parse({ sandboxes: { proxy: " http://127.0.0.1:3128 " } }).sandboxes.proxy,
+    ).toBe("http://127.0.0.1:3128");
   });
 });

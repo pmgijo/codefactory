@@ -1,26 +1,61 @@
-import type { ExecutionBackendsResponse } from "@codefactory/contracts";
+import {
+  type ExecutionBackendsResponse,
+  type SandboxCheckResponse,
+  type SandboxTrustCapture,
+  SandboxTrustRequest,
+  type SandboxTrustResponse,
+} from "@codefactory/contracts";
 import { Hono } from "hono";
 import { z } from "zod";
+import type { SandboxTrustService } from "../execution/trust/service";
 import type { AppServices } from "../services/container";
-import { queryOf } from "./validate";
+import { ServiceError } from "../services/errors";
+import { jsonBody, queryOf } from "./validate";
 
 /**
  * `/api/execution`: where agent sessions can run (`docs/remote-runners.md` §5). `backends` says
  * whether each backend can be used now, with the reason and the fix when it can't; given a
  * project, also whether that project may use it. `refresh=true` checks again instead of using
  * the last result (kept 30 s).
+ *
+ * `sandbox-trust` is the corporate proxy's certificates (§5.2 "Corporate proxy"): `capture` reads
+ * the chain and shows who issued it; `PUT` trusts exactly that capture (its fingerprints, 409
+ * `sandbox_trust_mismatch` otherwise); `DELETE` stops trusting it. `sandbox-check` tests HTTPS
+ * from this machine and from a container. All but `GET` answer 409 `sandboxes_disabled` while the
+ * sandbox kill switch is off.
  */
 export function executionRoutes(s: AppServices) {
-  return new Hono().get(
-    "/backends",
-    queryOf(
-      z.object({ projectId: z.string().min(1).optional(), refresh: z.enum(["true"]).optional() }),
-    ),
-    async (c) => {
-      const { projectId, refresh } = c.req.valid("query");
-      const project = projectId ? s.projects.get(projectId) : undefined;
-      const backends = await s.sandboxes.statuses(project, { refresh: refresh === "true" });
-      return c.json<ExecutionBackendsResponse>({ backends });
-    },
-  );
+  const trust = (): SandboxTrustService => {
+    const service = s.sandboxes.trust;
+    if (!service)
+      throw new ServiceError(503, "backend_unavailable", "Docker sandboxes aren't offered here");
+    return service;
+  };
+  return new Hono()
+    .get(
+      "/backends",
+      queryOf(
+        z.object({ projectId: z.string().min(1).optional(), refresh: z.enum(["true"]).optional() }),
+      ),
+      async (c) => {
+        const { projectId, refresh } = c.req.valid("query");
+        const project = projectId ? s.projects.get(projectId) : undefined;
+        const backends = await s.sandboxes.statuses(project, { refresh: refresh === "true" });
+        return c.json<ExecutionBackendsResponse>({ backends });
+      },
+    )
+    .get("/sandbox-trust", (c) =>
+      c.json<SandboxTrustResponse>({ trust: s.sandboxes.trust?.current() ?? null }),
+    )
+    .post("/sandbox-trust/capture", async (c) =>
+      c.json<SandboxTrustCapture>(await trust().capture()),
+    )
+    .put("/sandbox-trust", jsonBody(SandboxTrustRequest), (c) =>
+      c.json<SandboxTrustResponse>({ trust: trust().trust(c.req.valid("json").fingerprints) }),
+    )
+    .delete("/sandbox-trust", (c) => {
+      trust().untrust();
+      return c.json<SandboxTrustResponse>({ trust: null });
+    })
+    .post("/sandbox-check", async (c) => c.json<SandboxCheckResponse>(await trust().check()));
 }

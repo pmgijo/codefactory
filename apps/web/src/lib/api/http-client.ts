@@ -31,6 +31,9 @@ import {
   RetryInboxResponse,
   ReviewSessionResponse,
   remoteImagePath,
+  SandboxCheckResponse,
+  SandboxTrustCapture,
+  SandboxTrustResponse,
   type SendMessageRequestInit,
   Session,
   SessionDetail,
@@ -207,6 +210,17 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
       if (refresh) params.set("refresh", "true");
       return get(`/execution/backends?${params}`, (v) => ExecutionBackendsResponse.parse(v));
     },
+    sandboxTrust: () => get("/execution/sandbox-trust", (v) => SandboxTrustResponse.parse(v)),
+    captureSandboxTrust: () =>
+      post("/execution/sandbox-trust/capture", {}, (v) => SandboxTrustCapture.parse(v)),
+    trustSandboxCertificates: (fingerprints) =>
+      call("PUT", "/execution/sandbox-trust", { fingerprints }, (v) =>
+        SandboxTrustResponse.parse(v),
+      ),
+    untrustSandboxCertificates: () =>
+      call("DELETE", "/execution/sandbox-trust", undefined, (v) => SandboxTrustResponse.parse(v)),
+    checkSandboxNetwork: () =>
+      post("/execution/sandbox-check", {}, (v) => SandboxCheckResponse.parse(v)),
     reorderProjects: (projectIds) =>
       call("PUT", "/projects/order", { projectIds }, (v) => ReorderProjectsResponse.parse(v)).then(
         (r) => r.projects,

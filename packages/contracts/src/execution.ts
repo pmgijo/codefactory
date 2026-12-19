@@ -154,6 +154,11 @@ export const SandboxSpec = z.object({
    * URL with a user name or password rather than put it in a container's command.
    */
   upstreamProxy: z.string().optional(),
+  /**
+   * This machine's folder of certificates a person chose to trust (`sandbox-trust.ts`), mounted
+   * read-only into the sandbox. Absent: none.
+   */
+  trustDir: z.string().optional(),
 });
 export type SandboxSpec = z.infer<typeof SandboxSpec>;
 
