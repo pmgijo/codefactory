@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { detectGateway, gatewayFromClaudeSettings } from "../src/execution/agents/detect";
 import { type AgentsDocker, SandboxAgentsService } from "../src/execution/agents/service";
+import { sandboxGateway } from "../src/execution/agents/session-gateway";
 import { agentsInstallArgs, agentsInstallScript } from "../src/execution/docker/agents-args";
 import { runArgs } from "../src/execution/docker/args";
 
@@ -161,5 +162,44 @@ describe("placing an agent session", () => {
     await expect(service({ agents: false, installed: false }).setup()).rejects.toMatchObject({
       code: "sandbox_agents_disabled",
     });
+  });
+});
+
+describe("which sessions get the gateway found on this machine", () => {
+  const found = { kind: "portkey" as const, url: "https://gw.example.com", apiKey: "k" };
+  const claude = [{ id: "claude", capabilities: { gateway: true } }] as unknown as Parameters<
+    typeof sandboxGateway
+  >[1];
+  function sandboxes(enabled: boolean, inSandbox: boolean) {
+    let reads = 0;
+    const s = {
+      agents: {
+        enabled: () => enabled,
+        gateway: async () => {
+          reads += 1;
+          return found;
+        },
+      },
+      recordFor: () => (inSandbox ? { runnerId: "r1" } : undefined),
+    } as unknown as Parameters<typeof sandboxGateway>[0];
+    return { s, reads: () => reads };
+  }
+  const session = { provider: "claude", runnerId: "r1" };
+
+  it("gives it to a sandbox session while Agents in sandboxes is on", async () => {
+    const { s } = sandboxes(true, true);
+    expect(await sandboxGateway(s, claude, session)).toEqual(found);
+  });
+
+  it("reads nothing while the switch is off", async () => {
+    const { s, reads } = sandboxes(false, true);
+    expect(await sandboxGateway(s, claude, session)).toBeUndefined();
+    expect(reads()).toBe(0);
+  });
+
+  it("leaves a session on this machine or another runner on its own sign-in", async () => {
+    const { s, reads } = sandboxes(true, false);
+    expect(await sandboxGateway(s, claude, session)).toBeUndefined();
+    expect(reads()).toBe(0);
   });
 });
