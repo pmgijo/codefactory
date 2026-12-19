@@ -1,5 +1,15 @@
 /** @codefactory/server public API. */
 
+export { DockerBackend } from "./execution/docker/backend";
+export {
+  parseProxy,
+  resolveSandboxProxy,
+  type SandboxProxy,
+  tcpListening,
+} from "./execution/egress";
+export { type CapturedTrust, captureTrust } from "./execution/trust/capture";
+export { SandboxTrustService } from "./execution/trust/service";
+export { readTrust, trustDir, writeTrust } from "./execution/trust/store";
 export { isLoopbackAddress } from "./loopback";
 export { ensureHome, type HomePaths, homePaths, resolveHome } from "./paths";
 export { RunnerClient, RunnerCommandError, type RunnerHostInfo } from "./runner/client";
