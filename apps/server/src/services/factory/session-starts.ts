@@ -136,6 +136,8 @@ export interface ReviewerStart {
   lessons: BriefLessons;
   /** The step's tier and where it ran (`UserInput.tier`), recorded on the first message. */
   tier?: TurnTier;
+  /** The holdout checks' instructions, while the project has them on (`prompts-holdout.ts`). */
+  holdout?: string;
 }
 
 /**
@@ -165,7 +167,16 @@ export function reviewerStart(
     issue: item.issue ?? undefined,
     workspace: place ? workspaceOf(place) : { mode: "worktree" },
     input: brief(
-      s.text ?? reviewerPrompt(item, s.vision, s.note, localBase, s.autoMerge, s.lessons),
+      s.text ??
+        reviewerPrompt(
+          item,
+          s.vision,
+          s.note,
+          localBase,
+          s.autoMerge,
+          s.lessons,
+          s.holdout ?? null,
+        ),
       s.tier,
     ),
   };

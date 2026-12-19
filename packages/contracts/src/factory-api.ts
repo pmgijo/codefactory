@@ -12,6 +12,7 @@ import {
   GateResult,
 } from "./factory-gates";
 import { FactoryHeldIssue, FactoryHold, FactoryStop } from "./factory-hold";
+import { ItemHoldout, ReviewHoldout } from "./factory-holdout";
 import { FactoryIntakeNote } from "./factory-intake";
 import { INTERVIEW_WAIT_HOURS_MAX, Interview, InterviewCounts } from "./factory-interview";
 import {
@@ -186,6 +187,14 @@ export const ReviewVerdict = z.object({
    */
   followUps: ReviewFollowUps.optional(),
   /**
+   * The reviewer's own acceptance tests and a result per criterion, while the project's holdout
+   * checks are on (`factory-holdout.ts`). Stored on the item's review without the files, which
+   * CodeFactory keeps apart (`FactoryItem.holdout`) and never shows the author.
+   */
+  holdout: ReviewHoldout.optional().describe(
+    "Only when your brief says holdout checks are on: a result per numbered criterion, the test files you wrote (paths relative to .codefactory-holdout/) and the command that ran them. Never quote these tests in `summary` or a note.",
+  ),
+  /**
    * What stops an approval, with `request_changes`. `pr` (the default, when absent): something
    * wrong with the pull request (a defect, a missing criterion, red CI). `environment`: only the
    * reviewer's own local environment (missing or corrupted dependencies, timeouts under load)
@@ -292,6 +301,11 @@ export const FactoryItem = z.object({
   /** Set when the reviewer had to run on the author's provider. */
   reviewerNote: z.string().nullable(),
   review: ReviewVerdict.nullable(),
+  /**
+   * The reviewers' holdout tests for this work (`factory-holdout.ts`), kept from the author and
+   * restored for every later review. Absent until a reviewer sends some.
+   */
+  holdout: ItemHoldout.optional(),
   /**
    * Why its review's lessons weren't kept: someone the project doesn't trust commented on its
    * issue or pull request, or GitHub couldn't be read to tell. Null when they were kept, or when
@@ -571,6 +585,13 @@ export const FactoryTuning = z.object({
    * spot-checks off. Nothing ever waits on a spot-check.
    */
   spotCheckPercent: SpotCheckPercent.nullable().default(null),
+  /**
+   * "Holdout checks" (`factory-holdout.ts`): the independent reviewer writes acceptance tests of
+   * its own, runs them, and reports a result per criterion; CodeFactory keeps the tests from the
+   * author and runs them again at every later review. An approval with a failed one is refused.
+   * Off (the default): reviews work as before; tests already kept stay for when it is on again.
+   */
+  holdoutChecks: z.boolean().default(false),
 });
 export type FactoryTuning = z.infer<typeof FactoryTuning>;
 

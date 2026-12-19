@@ -56,6 +56,17 @@ Without lessons, the same findings come back on item after item: a missing chang
 
 Lessons are the factory's own notes, kept in CodeFactory. Rules you want every agent to follow, inside the factory or not, still belong in your memory files (`AGENTS.md`, `CLAUDE.md`).
 
+### Holdout checks: tests the builder never sees
+
+A builder's own tests can pass while the feature is still wrong, because the same agent wrote both. Turn on **Holdout checks** in the settings (off by default) and the independent reviewer adds tests of its own:
+
+- **What the reviewer does.** Besides its usual review, it writes acceptance tests for each numbered criterion from the issue and the spec (not from the builder's tests), in a `.codefactory-holdout/` folder in its worktree, runs them, and deletes the folder before it submits. With its verdict it sends a result per criterion, the test files and the command that ran them. A criterion it can't test this way (one that needs a person's eye, say) is marked untested, with the reason.
+- **What is refused.** A verdict without a result for every criterion, or without the tests, isn't recorded: the reviewer is told what's missing. An approval with a failed holdout check isn't recorded either. A rejection, and a review only the reviewer's own environment blocked, need none.
+- **What the builder hears.** A failed check goes back as a revise round naming the criterion and what the test saw ("Holdout check failed for criterion 2 (Export includes a header row): the file has no header row"), never the test itself. The reviewer is asked not to quote it.
+- **Kept for every later review.** CodeFactory keeps the tests on the work item (up to 8 files and 40,000 characters) and gives them to the next review of the same work, a re-review after a revise round or a fresh reviewer, to run again first. So the builder can't make a holdout check pass except by getting the behaviour right.
+- **Where it applies.** Whole reviews of bugs, features and docs changes. Planned features' part reviews and Accept, and re-checks of a conflict resolution, work as before.
+- **Off again.** Turning it off stops asking for and requiring holdout checks at once. Tests already kept stay with their items for when it's on again.
+
 ### Approve specs before building
 
 A misunderstood request is cheapest to correct before anything is built. Turn on **Approve specs before building** in the settings (off by default, Automated Workflow only) and every feature stops after Analyze until you have read its spec:

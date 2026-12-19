@@ -29,6 +29,7 @@ export type TuningDraft = AgentsDraft &
     | "watchTimeoutMin"
     | "maxOpenPrs"
     | "learnFromReviews"
+    | "holdoutChecks"
     | "specApproval"
     | "spotCheckPercent"
   >;
@@ -44,6 +45,7 @@ export function tuningDraft(t: FactoryTuning): TuningDraft {
     maxFixAttempts: t.maxFixAttempts,
     watchTimeoutMin: t.watchTimeoutMin,
     learnFromReviews: t.learnFromReviews,
+    holdoutChecks: t.holdoutChecks,
     specApproval: t.specApproval,
     spotCheckPercent: t.spotCheckPercent,
     minBacklog: t.minBacklog,
@@ -400,6 +402,20 @@ export function LimitsEditor({
               <span className="block text-3xs text-muted-foreground">
                 Reviewers record general lessons, and new builders and reviewers get them in their
                 briefs. Off: none are asked for, kept or briefed.
+              </span>
+            </span>
+          </div>
+          <div className="flex items-start gap-2.5 text-xs">
+            <Switch
+              checked={tuning.holdoutChecks}
+              aria-label="Holdout checks"
+              onCheckedChange={(holdoutChecks) => onTuningChange({ ...tuning, holdoutChecks })}
+            />
+            <span>
+              Holdout checks
+              <span className="block text-3xs text-muted-foreground">
+                The reviewer writes acceptance tests of its own and runs them at every review; the
+                builder never sees them, only which criterion failed. Off: reviews as before.
               </span>
             </span>
           </div>
