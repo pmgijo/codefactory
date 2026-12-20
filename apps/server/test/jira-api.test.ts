@@ -144,6 +144,54 @@ describe("Jira", () => {
     expect((await api<JiraConnection>("/api/jira")).body.state).toBe("disconnected");
   });
 
+  it("gives agents in a linked, signed-in project the Jira tools, and takes them away on sign-out", async () => {
+    const { body: project } = await api<{ project: Project }>("/api/projects", {
+      method: "POST",
+      body: JSON.stringify({ source: { type: "local", path: folder() } }),
+    });
+    const id = project.project.id;
+    const tools = server.services.tools;
+    const jiraTools = () =>
+      tools
+        .list("agent", { projectId: id, sessionId: null })
+        .map((t) => t.name)
+        .filter((n) => n.startsWith("jira_"));
+    // Not linked: the agent's tool list is as before.
+    expect(jiraTools()).toEqual([]);
+
+    await api(`/api/projects/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ jira: { site: "acme.atlassian.net", projectKey: "PAY" } }),
+    });
+    expect(jiraTools()).toEqual([]);
+    const { body } = await api<JiraConnectResponse>("/api/jira/connect", { method: "POST" });
+    const state = new URL(body.authorizeUrl ?? "").searchParams.get("state");
+    await fetch(`${server.url}/api/jira/callback?code=good-code&state=${state}`);
+    await api(`/api/projects/${id}/jira/refresh`, { method: "POST" });
+    expect(jiraTools()).toEqual(["jira_read_task", "jira_comment", "jira_move_task"]);
+
+    const caller = {
+      role: "agent" as const,
+      sessionId: "s-1",
+      projectId: id,
+      caller: "mcp" as const,
+      signal: new AbortController().signal,
+    };
+    const done = await tools.call("jira_comment", { key: "pay-142", body: "PR is up" }, caller);
+    expect(done).toMatchObject({ isError: false, text: expect.stringContaining("PAY-142") });
+    expect(calls.at(-1)).toEqual({
+      tool: "addCommentToJiraIssue",
+      args: { cloudId: "cloud-1", issueIdOrKey: "PAY-142", commentBody: "PR is up" },
+    });
+    const outside = await tools.call("jira_comment", { key: "OPS-1", body: "x" }, caller);
+    expect(outside).toMatchObject({ isError: true, text: expect.stringContaining("PAY") });
+    expect(calls.at(-1)?.tool).toBe("addCommentToJiraIssue");
+    expect(calls.filter((c) => c.tool === "addCommentToJiraIssue")).toHaveLength(1);
+
+    await api("/api/jira/disconnect", { method: "POST" });
+    expect(jiraTools()).toEqual([]);
+  });
+
   it("reads a linked project's open tasks into its list", async () => {
     const { body: project } = await api<{ project: Project }>("/api/projects", {
       method: "POST",
