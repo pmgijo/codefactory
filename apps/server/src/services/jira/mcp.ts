@@ -58,7 +58,9 @@ export class AtlassianMcp implements JiraMcp {
   async call(tool: string, wanted: Record<string, unknown>): Promise<unknown> {
     const client = await this.connect();
     if (!this.schemas.has(tool)) {
-      throw new Error(`Atlassian's MCP server doesn't offer ${tool} to this account`);
+      throw new Error(
+        `Atlassian's MCP server doesn't offer ${tool} to this sign-in, which can use: ${[...this.schemas.keys()].sort().join(", ") || "nothing"}. Signing in to Atlassian again (Settings > Jira) and allowing what it asks may add it; if it doesn't, an Atlassian admin may have limited the Atlassian MCP server for your organisation.`,
+      );
     }
     try {
       const result = await client.callTool({

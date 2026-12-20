@@ -21,6 +21,8 @@ export interface JiraIssueDetail {
   task: JiraTask;
   comments: { author: string | null; created: string | null; text: string }[];
   transitions: JiraTransition[];
+  /** Why the moves couldn't be listed, when they couldn't: Jira's or Atlassian's own words. */
+  transitionsError: string | null;
 }
 
 /** A move Jira offers from the task's current status. */
@@ -122,8 +124,15 @@ export async function readIssue(
   if (!issue || !task) throw new Error(`Couldn't read Jira's answer for ${key}`);
   // A task moved to another project answers under its new key: still refused.
   keyInProject(ctx.link, task.key);
-  const transitions = await transitionsOf(mcp, ctx, key).catch(() => []);
-  return { task, comments: parseComments(issue), transitions };
+  // A read still answers when the moves can't be listed, and says why rather than "none".
+  let transitions: JiraTransition[] = [];
+  let transitionsError: string | null = null;
+  try {
+    transitions = await transitionsOf(mcp, ctx, key);
+  } catch (error) {
+    transitionsError = error instanceof Error ? error.message : String(error);
+  }
+  return { task, comments: parseComments(issue), transitions, transitionsError };
 }
 
 /** Add a comment to a task of the linked project. */

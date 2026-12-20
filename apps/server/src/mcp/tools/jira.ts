@@ -61,7 +61,7 @@ export const jiraReadTaskTool = defineTool({
   isAvailable: linked,
   input: z.object({ key: KEY }),
   handler: async ({ key }, { services, projectId }) => {
-    const { task, comments, transitions } = await plainly(() =>
+    const { task, comments, transitions, transitionsError } = await plainly(() =>
       services.jira.readIssue(projectId, key),
     );
     const lines = [
@@ -82,9 +82,11 @@ export const jiraReadTaskTool = defineTool({
     }
     lines.push(
       "",
-      transitions.length > 0
-        ? `Can move to: ${transitions.map((t) => t.to ?? t.name).join(", ")}`
-        : "Jira lists no moves for this task to this account.",
+      transitionsError
+        ? `Couldn't list the statuses it can move to: ${transitionsError}`
+        : transitions.length > 0
+          ? `Can move to: ${transitions.map((t) => t.to ?? t.name).join(", ")}`
+          : "Jira lists no moves for this task to this account.",
     );
     return lines.join("\n");
   },
