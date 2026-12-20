@@ -15,6 +15,7 @@ import { badRequest, conflict, notFound } from "../errors";
 import { reviewedHead, verdictHead, withVerdictHead } from "./approval";
 import { sessionsToArchive } from "./cleanup";
 import type { FactoryContext } from "./context";
+import { earlierWorkNudges } from "./earlier-work";
 import { findingsInvestigation } from "./findings-batch";
 import { announceType } from "./intake";
 import type { KeptLessons } from "./lessons";
@@ -184,7 +185,8 @@ export function retry(
     setAside: null,
     // Its PRs stay owned: the open one and any still to be closed are closed, with a link,
     // once the new attempt's PR is open.
-    nudges: ownershipAfterRetry(ctx, i),
+    // Without an open PR, the fresh builder is pointed to the earlier builder's work to reuse it.
+    nudges: { ...ownershipAfterRetry(ctx, i), ...(pr ? {} : earlierWorkNudges(ctx.repo, i)) },
     reason: null,
     failureKind: null,
     stop: null,

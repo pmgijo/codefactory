@@ -96,6 +96,7 @@ import { runTick } from "./loop";
 import { MainCiReads } from "./main-ci";
 import { prSectionsFor, setMechanical } from "./mechanical";
 import { PrFiles } from "./overlap";
+import { factoryItemFor, ownSessionRefusal } from "./own-session-guard";
 import { reportReproduction, submitAnalysis } from "./pipeline";
 import { submitPlan } from "./plan";
 import { requestPlanRevision } from "./plan-revision";
@@ -702,6 +703,15 @@ export class FactoryService {
     stop: { reason: string; by: FactoryHoldBy } | null,
   ): FactoryItem | null {
     return recordStop(this.ctx, projectId, sessionId, stop);
+  }
+
+  /**
+   * Why the PM shouldn't start a session of its own for this work, or null: it is a factory item's,
+   * which only its own builder and reviewer reach (`own-session-guard.ts`).
+   */
+  ownSessionRefusal(projectId: string, workKey: string | undefined, brief: string): string | null {
+    const item = factoryItemFor(this.ctx, projectId, workKey, brief);
+    return item ? ownSessionRefusal(item) : null;
   }
 
   /** Why the PM shouldn't stop this factory agent now (failover just moved its item), or null. */

@@ -1,6 +1,7 @@
 import {
   ConflictDecision,
   FACTORY_HOLD_REASON_MAX,
+  isFactoryMode,
   messageFrom,
   ProviderId,
   ReasoningEffort,
@@ -13,7 +14,7 @@ import { z } from "zod";
 import { defineTool, ToolError } from "../../define";
 import { agentSessionOf, compactSession, compactWork, projectFor } from "../shared/helpers";
 import { describeProviderParam, fallbackProvider } from "../shared/provider-choices";
-import { assertMayStartOnIssues, issuesNamed } from "./issue-trust";
+import { assertMayStartOnIssues, issuesNamed, userAskedThisTurn } from "./issue-trust";
 
 const ENDED = new Set(["completed", "failed", "stopped"]);
 
@@ -85,6 +86,15 @@ export const startSession = defineTool({
   handler: async (input, { services, projectId, sessionId, caller }) => {
     const project = projectFor(services, projectId);
     await assertMayStartOnIssues(services, { caller, sessionId }, project, issuesNamed(input));
+    // Factory work runs through the factory: a session of the PM's own never reaches its item.
+    const workKey = input.workKey ?? (input.issueNumber ? `issue:${input.issueNumber}` : undefined);
+    if (
+      isFactoryMode(project.autonomyMode) &&
+      !userAskedThisTurn(services, { caller, sessionId })
+    ) {
+      const refusal = services.factory.ownSessionRefusal(projectId, workKey, input.prompt);
+      if (refusal) throw new ToolError(refusal);
+    }
     // `auto` names none, as for the session service. Joining or skipping starts nothing, so it
     // needs no provider.
     const named = input.provider === "auto" ? undefined : input.provider;
@@ -106,7 +116,7 @@ export const startSession = defineTool({
       model: input.model,
       effort: input.effort,
       purpose: input.purpose,
-      workKey: input.workKey ?? (input.issueNumber ? `issue:${input.issueNumber}` : undefined),
+      workKey,
       scope: input.scope,
       title: input.title,
       issue,
