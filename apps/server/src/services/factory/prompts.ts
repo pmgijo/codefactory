@@ -10,6 +10,7 @@ import {
 } from "@codefactory/contracts";
 import { CODEFACTORY_HOME_RULE } from "../orchestration/prompts";
 import { commentersText, type UntrustedCommenter } from "./comment-trust";
+import { EARLIER_WORK_BRANCH, EARLIER_WORK_PATH } from "./earlier-work";
 import { isFindingsBatch } from "./findings-batch";
 import {
   answersBlock,
@@ -272,6 +273,23 @@ function featureStep(item: FactoryItem): string {
  * The first message of a builder: the issue, the vision, the project's lessons and its pipeline's
  * current step.
  */
+/**
+ * A retried item's earlier attempt (`EARLIER_WORK_BRANCH`, `decisions.ts`): its branch, and its
+ * worktree when that was kept, so the fresh builder reuses what was done instead of starting over.
+ */
+function earlierWorkLines(item: FactoryItem): string[] {
+  const branch = item.nudges?.[EARLIER_WORK_BRANCH];
+  if (!branch) return [];
+  const path = item.nudges?.[EARLIER_WORK_PATH];
+  const where = path
+    ? ` and its worktree \`${path}\`, which may also hold changes it never committed`
+    : "";
+  return [
+    "",
+    `**Earlier attempt**: this item was retried. Its earlier builder left its work on branch \`${branch}\`${where}. Look at that work first (\`git log\` and \`git diff\` against the default branch${path ? `, \`git -C ${path} status\` and \`git -C ${path} diff\`` : ""}) and carry over into this fresh worktree what is right for this item, checking it as you would your own; leave out changes that aren't this item's. Don't change that branch or worktree: they are kept as they are.`,
+  ];
+}
+
 export function builderPrompt(
   item: FactoryItem,
   vision: string,
@@ -302,6 +320,7 @@ export function builderPrompt(
           `**Rebuild**: pull request #${old.number} (${old.url}) did this work before, but it kept conflicting with the default branch after three requests to rebase it. Redo the work in this fresh worktree, which starts from the latest default branch: look at #${old.number} for what it did, but write the change against the current code and open a new pull request. The factory closes #${old.number} once yours is open.`,
         ]
       : []),
+    ...earlierWorkLines(item),
     "",
     visionBlock(vision),
     ...(lessons.context ? ["", lessons.context] : []),
