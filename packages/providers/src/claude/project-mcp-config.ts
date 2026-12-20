@@ -17,7 +17,8 @@ import { claudeMcpServers } from "./options";
  */
 
 /** Text Claude Code prints when managed settings turn the flag off. */
-const SIDELOAD_BLOCKED = /disableSideloadFlags|--mcp-config is disabled by your organization/i;
+const SIDELOAD_BLOCKED =
+  /disableSideloadFlags|--(mcp-config|settings) is disabled by your organization/i;
 
 /** Did Claude Code refuse to start because managed settings disable its sideload flags? */
 export function isSideloadBlocked(...texts: (string | undefined)[]): boolean {

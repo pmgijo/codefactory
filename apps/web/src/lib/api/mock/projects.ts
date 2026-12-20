@@ -26,6 +26,7 @@ type MockProjectApi = Pick<
   | "sandboxAgents"
   | "setupSandboxAgents"
   | "sandboxPool"
+  | "providerFailover"
   | "reorderProjects"
   | "refreshProject"
   | "disconnectGithub"
@@ -237,6 +238,9 @@ export function mockProjectApi(world: MockWorld): MockProjectApi {
 
     async sandboxAgents() {
       return later(mockAgents(), 80);
+    },
+    async providerFailover() {
+      return later({ enabled: true, down: [] }, 80);
     },
     async sandboxPool() {
       return later(

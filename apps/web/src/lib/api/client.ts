@@ -31,6 +31,7 @@ import type {
   Project,
   ProjectChecksResponse,
   ProjectModelsResponse,
+  ProviderFailoverStatus,
   ProviderHistoryResponse,
   RefreshModelsResponse,
   RefreshProjectResponse,
@@ -282,6 +283,8 @@ export interface CodeFactoryClient {
   setupSandboxAgents(): Promise<SandboxAgentsSetupResponse>;
   /** "Keep sandboxes ready": how many idle sandboxes are ready and starting. */
   sandboxPool(): Promise<SandboxPoolStatus>;
+  /** Providers that failover keeps new work away from, and why. */
+  providerFailover(): Promise<ProviderFailoverStatus>;
   /**
    * Save the manual project order (§13): every non-archived project id, exactly once.
    * Resolves with the projects in their new order.

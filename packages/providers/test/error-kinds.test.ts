@@ -71,6 +71,26 @@ describe("Claude turn failures", () => {
     expect(failure().retryAt).toBeUndefined();
   });
 
+  it("names a model gateway's exhausted budget a usage limit, though no window says so", () => {
+    // What Claude Code reports when Portkey refuses a request because the key's budget is spent.
+    const budget = claude();
+    budget.mapper.handle(failedAssistant("rate_limit"));
+    budget.mapper.handle(
+      errorResult({
+        api_error_status: 429,
+        result: "API Error: 429 Budget limit exceeded for this API key. Please contact your admin.",
+      }),
+    );
+    expect(budget.failure()).toMatchObject({ kind: "usage_limit", retryable: true });
+    expect(budget.failure().retryAt).toBeUndefined();
+
+    const precondition = claude();
+    precondition.mapper.handle(
+      errorResult({ api_error_status: 412, result: "API Error: 412 Budget exhausted" }),
+    );
+    expect(precondition.failure()).toMatchObject({ kind: "usage_limit" });
+  });
+
   it("names a full context, a login problem and a hard stop", () => {
     const full = claude();
     full.mapper.handle(

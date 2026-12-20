@@ -56,6 +56,8 @@ import { PrGateStore } from "./pr-gates/store";
 import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
+import { failoverCheck, RejectedKeys } from "./providers/failover-check";
+import { ProviderHealth } from "./providers/failover-health";
 import { ProviderHistoryService } from "./providers/history";
 import { BriefAnalystTools } from "./requirements/analyst-tools";
 import { BriefService } from "./requirements/brief-service";
@@ -76,6 +78,7 @@ import { DbSecurityReportStore } from "./security/store";
 import { ArchiveOnMerge } from "./sessions/archive-on-merge";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
 import { ChecksLoop } from "./sessions/checks-loop";
+import { AgentFailover } from "./sessions/failover";
 import { GeneratedImages } from "./sessions/generated-images";
 import { SessionLauncher } from "./sessions/launcher";
 import { SessionLifecycle } from "./sessions/lifecycle";
@@ -286,6 +289,10 @@ export interface AppServices {
   storage: StorageService;
   /** Continues agent sessions after transient failures and usage limits. */
   autoRetry: AutoRetry;
+  /** Provider failover for agent sessions: which providers are down, and the checks. */
+  providerHealth: ProviderHealth;
+  /** Reloads a rejected gateway key, and hands sessions off between Claude and Copilot. */
+  agentFailover: AgentFailover;
   /** "Keep going until checks pass": runs a session's frozen checks after each turn (§9). */
   checksLoop: ChecksLoop;
   /** Hides CodeFactory's conversations from providers' own apps (Settings → Providers). */
@@ -312,6 +319,24 @@ export function createServices(opts: ServicesOptions): AppServices {
           providers: () => opts.runner.providers(),
         }),
     });
+  const gatewayFor = (providerId: string) =>
+    resolveGateway(providerId, {
+      settings: () => opts.settings.get().gateway,
+      secrets: opts.secrets,
+      providers: () => opts.runner.providers(),
+    });
+  const rejectedKeys = new RejectedKeys(gatewayFor);
+  // Provider failover, under "Switch provider automatically when a limit is hit": nothing runs
+  // until a provider fails, and its checks send no prompt.
+  const providerHealth = new ProviderHealth({
+    enabled: () => opts.settings.get().providers.autoSwitchOnLimit,
+    check: failoverCheck({
+      gateway: gatewayFor,
+      rejectedKey: (provider) => rejectedKeys.get(provider),
+      runner: opts.runner,
+    }),
+    log: opts.log,
+  });
   const projects = new ProjectService({
     db: opts.db,
     store: opts.store,
@@ -398,8 +423,37 @@ export function createServices(opts: ServicesOptions): AppServices {
     utility,
     sandboxes,
     projectChecks: redetector,
+    failover: providerHealth,
     context,
   });
+  // Provider failover acts first on an agent session's failure; the automatic retry leaves a
+  // session it took alone, and gets back the ones it can't help.
+  let autoRetryRef: AutoRetry | undefined;
+  const agentFailover = new AgentFailover({
+    store: opts.store,
+    repo: sessionRepo,
+    health: providerHealth,
+    runnerFor: (id) => runners.forSession(id),
+    usesGateway: async (provider) => (await gatewayFor(provider)) !== undefined,
+    keyRejected: (provider) => rejectedKeys.remember(provider),
+    send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
+    handoff: (id, req) => sessions.handoff(id, req),
+    release: (id) => autoRetryRef?.evaluate(id),
+    log: opts.log,
+  });
+  const autoRetry = new AutoRetry({
+    db: opts.db,
+    store: opts.store,
+    repo: sessionRepo,
+    inbox,
+    settings: () => opts.settings.get(),
+    send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
+    skip: (id) => agentFailover.isTaken(id),
+    onGaveUp: (id, threadId, turnId, error) => agentFailover.onGaveUp(id, threadId, turnId, error),
+    ...opts.autoRetry,
+    log: opts.log,
+  });
+  autoRetryRef = autoRetry;
   const checksLoop = new ChecksLoop({
     db: opts.db,
     store: opts.store,
@@ -905,16 +959,9 @@ export function createServices(opts: ServicesOptions): AppServices {
     }),
     providerHistory,
     checksLoop,
-    autoRetry: new AutoRetry({
-      db: opts.db,
-      store: opts.store,
-      repo: sessionRepo,
-      inbox,
-      settings: () => opts.settings.get(),
-      send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
-      ...opts.autoRetry,
-      log: opts.log,
-    }),
+    autoRetry,
+    providerHealth,
+    agentFailover,
     configFiles: new ConfigFiles({
       projects,
       home: userHome,

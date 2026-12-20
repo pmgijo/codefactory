@@ -21,6 +21,7 @@ import {
   Project,
   ProjectChecksResponse,
   ProjectModelsResponse,
+  ProviderFailoverStatus,
   ProviderHistoryResponse,
   RefreshModelsResponse,
   RefreshProjectResponse,
@@ -228,6 +229,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     setupSandboxAgents: () =>
       post("/execution/sandbox-agents/setup", {}, (v) => SandboxAgentsSetupResponse.parse(v)),
     sandboxPool: () => get("/execution/sandbox-pool", (v) => SandboxPoolStatus.parse(v)),
+    providerFailover: () => get("/providers/failover", (v) => ProviderFailoverStatus.parse(v)),
     reorderProjects: (projectIds) =>
       call("PUT", "/projects/order", { projectIds }, (v) => ReorderProjectsResponse.parse(v)).then(
         (r) => r.projects,

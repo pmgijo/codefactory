@@ -21,6 +21,7 @@ import type { ResolvedCommand } from "../util/exec";
 import { interruptWithDeadline } from "../util/interrupt";
 import { explicitModel } from "../util/model";
 import { str, toJson } from "../util/text";
+import { ClaudeGatewaySettings } from "./gateway-settings";
 import { policyHook, type ShellState } from "./hook";
 import { ClaudeEventMapper } from "./mapper";
 import { ClaudeMcpConfig } from "./mcp-config";
@@ -107,6 +108,8 @@ export class ClaudeSession implements ProviderSession {
   private readonly planUsage = new PlanUsageReader();
   /** The session's MCP servers as a private file for `--mcp-config`, removed on close. */
   private readonly mcpConfig: ClaudeMcpConfig;
+  /** The gateway as private flag settings, so it wins over the user's own settings file. */
+  private readonly gatewaySettings: ClaudeGatewaySettings;
   /**
    * The same servers in the folder's `.mcp.json`, for a Claude Code whose managed settings refuse
    * `--mcp-config` (`disableSideloadFlags`). Used from the first refusal on, in every session.
@@ -152,6 +155,7 @@ export class ClaudeSession implements ProviderSession {
     this.planMode = opts.planMode;
     this.policy.setPlanning(opts.planMode);
     this.mcpConfig = new ClaudeMcpConfig(opts);
+    this.gatewaySettings = new ClaudeGatewaySettings(opts);
     this.projectMcp = new ClaudeProjectMcpConfig(opts);
     this.mapper.start(opts.resumeToken);
     this.ensureQuery();
@@ -304,6 +308,7 @@ export class ClaudeSession implements ProviderSession {
       this.abort?.abort();
     }
     this.mcpConfig.remove();
+    this.gatewaySettings.remove();
     this.projectMcp.remove();
     this.events.close();
   }
@@ -407,6 +412,9 @@ export class ClaudeSession implements ProviderSession {
           abortController: abort,
           resume,
           ...(projectMcpEnv ? { projectMcpEnv } : { mcpConfigFile: this.mcpConfig.file() }),
+          // Managed settings that refuse sideload flags refuse `--settings` too: the gateway then
+          // reaches the CLI through its environment only, as before.
+          ...(sideloadFallbackOn() ? {} : { gatewaySettingsFile: this.gatewaySettings.file() }),
           stderr: (data) => {
             this.stderrTail = (this.stderrTail + data).slice(-4000);
           },
@@ -414,6 +422,7 @@ export class ClaudeSession implements ProviderSession {
       });
     } catch (error) {
       this.mcpConfig.remove();
+      this.gatewaySettings.remove();
       this.projectMcp.remove();
       throw error;
     }
@@ -493,7 +502,9 @@ export class ClaudeSession implements ProviderSession {
    * the new way, so the person sees no failure. Only the first refusal retries.
    */
   private retryThroughProjectFile(failure: unknown): boolean {
-    if (this.opts.mcpServers.length === 0 || sideloadFallbackOn()) return false;
+    if ((this.opts.mcpServers.length === 0 && !this.opts.gateway) || sideloadFallbackOn()) {
+      return false;
+    }
     const said = failure instanceof Error ? failure.message : undefined;
     if (!isSideloadBlocked(said, this.stderrTail)) return false;
     enableSideloadFallback();

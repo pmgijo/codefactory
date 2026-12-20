@@ -338,7 +338,9 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   services.prFeedback.start();
   services.archiveOnMerge.start();
   services.prGates.start();
+  services.agentFailover.start();
   services.autoRetry.start();
+  settings.onChange(() => services.providerHealth.settingsChanged());
   services.checksLoop.start();
   // Settles failed runs whose work moved on, including those left from before a restart.
   services.inboxSettler.start();
@@ -492,6 +494,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.archiveOnMerge.stop();
       services.prGates.stop();
       services.autoRetry.stop();
+      services.agentFailover.stop();
+      services.providerHealth.stop();
       services.checksLoop.stop();
       services.inboxSettler.stop();
       services.updates.stop();
