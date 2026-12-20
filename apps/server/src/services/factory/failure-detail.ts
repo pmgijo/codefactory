@@ -18,14 +18,38 @@ export function lastTurnError(
 ): string | null {
   const last = repo.rootTurnIds(s).at(-1);
   const turn = last ? repo.turn(s.id, last) : null;
-  const message = turn?.status === "failed" ? turn.error?.message : s.startError?.message;
-  const line = message
-    ?.split("\n")
-    .find((l) => l.trim() !== "")
-    ?.trim();
+  const error = turn?.status === "failed" ? turn.error : s.startError;
+  const line = firstLine(error?.message);
   if (!line) return null;
-  const text = line.replace(/\.$/, "");
+  // An agent that exited says only that ("GitHub Copilot exited (code 1)"): what it printed last
+  // (the error's detail, its stderr) says why, such as a proxy or certificate error.
+  const said = /\bexited\b/.test(line) ? lastLine(error?.detail) : null;
+  const text = redact(said ? `${line.replace(/\.$/, "")}: ${said}` : line).replace(/\.$/, "");
   return text.length > MAX_ERROR_CHARS ? `${text.slice(0, MAX_ERROR_CHARS - 1)}…` : text;
+}
+
+function firstLine(text: string | undefined): string | null {
+  return (
+    text
+      ?.split("\n")
+      .find((l) => l.trim() !== "")
+      ?.trim() ?? null
+  );
+}
+
+function lastLine(text: string | undefined): string | null {
+  const lines = text?.split("\n").map((l) => l.trim()) ?? [];
+  return lines.filter((l) => l !== "").at(-1) ?? null;
+}
+
+/** What looks like a credential in what an agent printed: never kept on the item. */
+const TOKEN = /\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|sk-[\w-]{16,})/g;
+const ASSIGNED = /\b(bearer)\s+\S+|\b(token|key|password|secret)\s*[=:]\s*\S+/gi;
+
+function redact(text: string): string {
+  return text
+    .replace(TOKEN, "[redacted]")
+    .replace(ASSIGNED, (_m, bearer?: string, name?: string) => `${bearer ?? name} [redacted]`);
 }
 
 /**

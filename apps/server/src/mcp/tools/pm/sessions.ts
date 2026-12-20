@@ -183,11 +183,20 @@ export const stopSession = defineTool({
   input: z.object({
     sessionId: z.string().min(1),
     reason: z.string().max(FACTORY_HOLD_REASON_MAX).optional(),
+    force: z
+      .boolean()
+      .optional()
+      .describe(
+        "Only when the user asked for this stop: stop a factory agent CodeFactory just moved to another provider.",
+      ),
   }),
-  handler: async ({ sessionId, reason }, { services, projectId }) => {
+  handler: async ({ sessionId, reason, force }, { services, projectId }) => {
     const session = agentSessionOf(services, sessionId, projectId);
     if (ENDED.has(session.status))
       throw new ToolError(`Session ${session.id} already ${session.status}`);
+    // Failover just moved its factory item here: a provider error is no reason to stop it.
+    const refusal = force ? null : services.factory.movedStopRefusal(projectId, session.id);
+    if (refusal) throw new ToolError(refusal);
     // Recorded before the stop, so the loop never sees the stopped session without it.
     const why = reason?.trim();
     const item = why

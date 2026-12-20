@@ -120,7 +120,7 @@ import { SlotBoard } from "./slots";
 import { assertSpecAllowsPr, decideSpec } from "./spec-approval";
 import { decideSpotCheck, fileSpotCheckIssue } from "./spot-checks";
 import { buildStatus } from "./status";
-import { recordStop } from "./stops";
+import { movedStopRefusal, recordStop } from "./stops";
 import { FactoryStore } from "./store";
 import { escalateAtCap } from "./tier-apply";
 import { assertGatesAllowPr, gatesRunAfterTurn } from "./turn-gates";
@@ -702,6 +702,11 @@ export class FactoryService {
     stop: { reason: string; by: FactoryHoldBy } | null,
   ): FactoryItem | null {
     return recordStop(this.ctx, projectId, sessionId, stop);
+  }
+
+  /** Why the PM shouldn't stop this factory agent now (failover just moved its item), or null. */
+  movedStopRefusal(projectId: string, sessionId: string): string | null {
+    return movedStopRefusal(this.ctx, projectId, sessionId);
   }
 
   /**

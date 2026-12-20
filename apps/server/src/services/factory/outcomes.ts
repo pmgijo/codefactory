@@ -40,7 +40,7 @@ export function failItem(
       title: `Factory item failed: ${item.title}`,
       text:
         kind === "infrastructure"
-          ? `${reason}. This is outside its code: the factory puts it back by itself once the cause is gone.`
+          ? `${reason}. This is outside its code: the factory puts it back by itself once the cause is gone, on another provider when its own can't take work (with failover on). Don't stop or hold it for this.`
           : reason,
       itemIds: [item.id],
       wake: false,

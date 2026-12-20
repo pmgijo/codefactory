@@ -15,8 +15,9 @@ import { errorMessage } from "../errors";
  * is down and the switch is on: every minute for the first few, then every five minutes, never
  * before a limit's known reset. Two good checks in a row bring the provider back. A provider
  * that goes down again for the same reason soon after it came back waits longer before its
- * first check each time (up to an hour), so a limit no check can see (a gateway budget) is not
- * tried on every new session.
+ * first check each time (up to an hour). A limit that gave no reset time (a gateway budget,
+ * which no check can see) waits half an hour before its first check, and twice as long at each
+ * strike, up to eight hours, so it is not tried on every new session.
  */
 
 export const CHECK_FAST_MS = 60_000;
@@ -28,6 +29,13 @@ export const GOOD_CHECKS = 2;
 /** Back again and down for the same reason within this time: a strike. */
 export const STRIKE_WINDOW_MS = 60 * 60_000;
 export const MAX_FIRST_CHECK_MS = 60 * 60_000;
+/**
+ * A limit that gave no reset time (a model gateway's budget), which no check can see: the first
+ * check waits this long, twice as long at each strike (a strike counts within twice the last
+ * wait), up to `MAX_LIMIT_WAIT_MS`.
+ */
+export const LIMIT_FIRST_CHECK_MS = 30 * 60_000;
+export const MAX_LIMIT_WAIT_MS = 8 * 60 * 60_000;
 
 /** A zero-token check of a down provider: whether it works now. Throws count as "no". */
 export type ProviderCheck = (down: ProviderDown) => Promise<boolean>;
@@ -47,7 +55,10 @@ interface Entry extends ProviderDown {
 export class ProviderHealth {
   private readonly down = new Map<string, Entry>();
   /** When each provider last came back, and how many strikes it has, for the first-check wait. */
-  private readonly history = new Map<string, { upAt: number; reason: string; strikes: number }>();
+  private readonly history = new Map<
+    string,
+    { upAt: number; reason: string; strikes: number; wait: number }
+  >();
   /** Told when a provider works again (the factory lets new work use it at once). */
   private readonly upListeners = new Set<(provider: string) => void>();
   private timer: NodeJS.Timeout | undefined;
@@ -95,14 +106,24 @@ export class ProviderHealth {
   ): void {
     if (this.stopped) return;
     const now = this.now();
+    const existing = this.down.get(provider);
+    // Already down for this reason (more sessions failing on it): no new strike, same schedule.
+    if (existing && existing.reason === reason && existing.retryAt === retryAt) {
+      existing.message = message;
+      return;
+    }
     const past = this.history.get(provider);
+    // A limit with no reset time: no check sees it lift, so only waiting longer each time helps.
+    const blind = reason === "limit" && !retryAt;
+    const window = blind ? Math.max(STRIKE_WINDOW_MS, 2 * (past?.wait ?? 0)) : STRIKE_WINDOW_MS;
     const strikes =
-      past && past.reason === reason && now - past.upAt < STRIKE_WINDOW_MS ? past.strikes + 1 : 0;
-    this.history.set(provider, { upAt: past?.upAt ?? 0, reason, strikes });
-    const wait = Math.min(CHECK_FAST_MS * 2 ** strikes, MAX_FIRST_CHECK_MS);
+      past && past.reason === reason && now - past.upAt < window ? past.strikes + 1 : 0;
+    const wait = blind
+      ? Math.min(LIMIT_FIRST_CHECK_MS * 2 ** strikes, MAX_LIMIT_WAIT_MS)
+      : Math.min(CHECK_FAST_MS * 2 ** strikes, MAX_FIRST_CHECK_MS);
+    this.history.set(provider, { upAt: past?.upAt ?? 0, reason, strikes, wait });
     const reset = retryAt ? Date.parse(retryAt) : Number.NaN;
     const first = Number.isFinite(reset) ? Math.max(now + wait, reset) : now + wait;
-    const existing = this.down.get(provider);
     this.down.set(provider, {
       provider,
       reason,
@@ -127,6 +148,7 @@ export class ProviderHealth {
       upAt: this.now(),
       reason: entry.reason,
       strikes: past?.strikes ?? 0,
+      wait: past?.wait ?? 0,
     });
     this.deps.log?.(`failover: ${provider} works again (${why})`);
     this.schedule();
