@@ -4,7 +4,6 @@ export * from "./adapter";
 export { ApprovalBroker, type ItemCtx } from "./approvals";
 export * from "./async-queue";
 export * from "./claude";
-export * from "./cline";
 export * from "./copilot";
 export { FakeProvider, type FakeProviderOptions } from "./fake/adapter";
 export { FakeSession } from "./fake/session";

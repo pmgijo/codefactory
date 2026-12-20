@@ -34,7 +34,6 @@ export function execLocate(exec: Exec): Locate {
 export const LOGIN_COMMANDS = {
   claude: ["claude", "auth", "login"],
   copilot: ["copilot", "login"],
-  cline: ["cline", "auth"],
   gh: ["gh", "auth", "login", "--web", "--git-protocol", "https"],
 } as const satisfies Record<LoginToolId, readonly string[]>;
 

@@ -3,13 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GatewayConfig, SessionOptions } from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ClineAdapter } from "../src/cline";
 import { CopilotAdapter } from "../src/copilot";
 import type { ResolvedCommand } from "../src/util/exec";
 
 /**
  * The gateway has to reach the agent's process, not only be computed. This starts the real Copilot
- * and Cline adapters on a script that writes its environment to a file and exits, then reads it.
+ * adapter on a script that writes its environment to a file and exits, then reads it.
  */
 const KEY = "pk-live-0123456789abcdef";
 const gateway: GatewayConfig = {
@@ -86,12 +85,5 @@ describe("the gateway reaches the agent's process", () => {
     expect(env).not.toHaveProperty("COPILOT_PROVIDER_API_KEY");
     expect(env).not.toHaveProperty("COPILOT_MODEL");
     expect(new CopilotAdapter().capabilities().gateway).toBeUndefined();
-  });
-
-  it("Cline can't be pointed at a gateway, so it never gets the key", async () => {
-    const env = await envOf(ClineAdapter, session({ gateway }));
-    expect(JSON.stringify(env)).not.toContain(KEY);
-    expect(env).not.toHaveProperty("COPILOT_PROVIDER_BASE_URL");
-    expect(new ClineAdapter().capabilities().gateway).toBeUndefined();
   });
 });

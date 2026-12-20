@@ -9,7 +9,7 @@ Many companies send model calls through one gateway so that keys, budgets and lo
 | Utility model side jobs (session titles, follow-up suggestions, notice and handoff summaries, read-aloud summaries) | Yes, when the gateway is on |
 | Claude Code agent sessions | Only when `~/.claude/settings.json` sets no address of its own. They read `~/.claude/settings.json`, and its `env` block (for example `ANTHROPIC_BASE_URL`) takes priority over anything CodeFactory sets, so a file that already points at your gateway wins. Point that file at your gateway if your agent sessions should use it. |
 | GitHub Copilot | No. It uses its own GitHub sign-in. |
-| Cline and other providers | No. They use their own service. |
+| Other providers | No. They use their own service. |
 
 ## Set it up
 

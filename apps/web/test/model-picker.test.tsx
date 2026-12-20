@@ -211,9 +211,11 @@ describe("ModelPicker", () => {
       initial: { provider: "claude", model: "opus", effort: null },
     });
     const picker = await openPicker(trigger);
-    const cline = await within(picker).findByRole("button", { name: /^Cline: Not signed in/ });
-    fireEvent.click(cline);
-    expect(within(picker).getByText(/cline auth/)).toBeTruthy();
+    const copilot = await within(picker).findByRole("button", {
+      name: /^GitHub Copilot: Not signed in/,
+    });
+    fireEvent.click(copilot);
+    expect(within(picker).getByText(/copilot login/)).toBeTruthy();
     expect(within(picker).getByRole("button", { name: /Open setup/ })).toBeTruthy();
     // Models stay pickable: detection can lag behind a fresh login.
     expect(option("Default")).toBeTruthy();

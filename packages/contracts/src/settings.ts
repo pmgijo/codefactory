@@ -103,7 +103,7 @@ const CustomModelList = z
  * older files keep working as fields are added.
  */
 /**
- * How the runner keeps the agent processes (a Copilot, Cline or Claude Code CLI) of its sessions
+ * How the runner keeps the agent processes (a Copilot or Claude Code CLI) of its sessions
  * in check. Every session holds one while it is open, also when it only waits for the next
  * message, so a runner that has been up for days would otherwise hold one per session it ever
  * ran. Pushed to the runner when it connects. A time of `0` turns that check off.

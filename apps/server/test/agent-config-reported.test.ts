@@ -91,18 +91,6 @@ describe("another provider's own files", () => {
     expect(by("skill").map((s) => s.split(":").pop())).toEqual(["release", "deploy"]);
   });
 
-  it("finds Cline's rules as a file or a folder, and nothing for providers it has no rules for", () => {
-    const asFile = tree({ ".clinerules": "Be brief." });
-    expect(providerFiles("cline", asFile, asFile, asFile).map((f) => f.displayPath)).toEqual([
-      ".clinerules",
-    ]);
-    const asDir = tree({ ".clinerules/style.md": "x", ".clinerules/tests.md": "x" });
-    expect(providerFiles("cline", asDir, asDir, asDir).map((f) => portable(f.displayPath))).toEqual(
-      [".clinerules/style.md", ".clinerules/tests.md"],
-    );
-    expect(providerFiles("claude", asDir, asDir, asDir)).toEqual([]);
-  });
-
   it("reads a nested working folder's AGENTS.md beside the repository's", () => {
     const repo = tree({ "AGENTS.md": "root", "packages/api/AGENTS.md": "api" });
     const cwd = join(repo, "packages/api");

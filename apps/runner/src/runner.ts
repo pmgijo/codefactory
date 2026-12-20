@@ -49,7 +49,7 @@ export interface StartRunnerOptions {
   fakeDelayMs?: number;
   /** Extra adapters (tests). */
   adapters?: ProviderAdapter[];
-  /** Load the real Claude Code, GitHub Copilot and Cline adapters (the runner process does; tests opt in). */
+  /** Load the real Claude Code and GitHub Copilot adapters (the runner process does; tests opt in). */
   builtinProviders?: boolean;
   /**
    * Where on-demand dependencies live (the Claude Agent SDK); default `<home>/deps`. A sandbox

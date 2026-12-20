@@ -59,7 +59,7 @@ async function entry(id: string): Promise<HTMLElement> {
 
 describe("Run failed actions for a session outside the snapshot", () => {
   it("turns Retry off while its provider can't run, and offers the hand-off", async () => {
-    // `ib-failed` is a failed run of `s-deps`, a Cline session; Cline isn't signed in.
+    // `ib-failed` is a failed run of `s-deps`, a Copilot session; Copilot isn't signed in.
     const client = createMockClient();
     await withoutInSnapshot(client, ["s-deps"]);
     const retry = vi.spyOn(client, "retryInbox");
@@ -69,7 +69,7 @@ describe("Run failed actions for a session outside the snapshot", () => {
       expect(within(codex).getByRole("button", { name: /Retry/ })).toHaveProperty("disabled", true),
     );
     expect(within(codex).getByTestId("retry-blocked").textContent).toMatch(
-      /Cline is not signed in/,
+      /GitHub Copilot is not signed in/,
     );
     expect(
       within(codex).getByRole("button", { name: /Continue on another provider/ }),

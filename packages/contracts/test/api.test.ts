@@ -219,36 +219,36 @@ describe("api schemas", () => {
     ).toBe("copilot");
   });
 
-  it("round-trips Cline's setup check, sign-in command and provider info", () => {
-    expect(SetupToolId.options).toContain("cline");
-    expect(LoginToolId.options).toEqual(["claude", "copilot", "cline", "gh"]);
+  it("round-trips a signed-out ACP agent's setup check, sign-in command and provider info", () => {
+    expect(SetupToolId.options).not.toContain("cline");
+    expect(LoginToolId.options).toEqual(["claude", "copilot", "gh"]);
     const check = roundTrip(SetupCheck, {
-      id: "cline",
-      label: "Cline",
+      id: "copilot",
+      label: "GitHub Copilot",
       state: "missing",
       installed: true,
-      version: "3.0.76",
-      executablePath: "C:\\Users\\me\\AppData\\Roaming\\npm\\cline.cmd",
+      version: "0.0.394",
+      executablePath: "C:\\Users\\me\\AppData\\Roaming\\npm\\copilot.cmd",
       loggedIn: false,
       authMethod: null,
       account: null,
       loginExpiresAt: null,
-      message: "Not signed in to Cline",
-      fix: { kind: "login", command: "cline auth" },
+      message: "Not signed in to GitHub Copilot",
+      fix: { kind: "login", command: "copilot login" },
       durationMs: 400,
     });
     expect(check.fix?.kind).toBe("login");
     expect(
-      roundTrip(LoginCommandResponse, { tool: "cline", command: "cline", args: ["auth"] }).tool,
-    ).toBe("cline");
+      LoginCommandResponse.safeParse({ tool: "cline", command: "cline", args: ["auth"] }).success,
+    ).toBe(false);
     expect(LoginCommandResponse.safeParse({ tool: "rm", command: "rm", args: [] }).success).toBe(
       false,
     );
     const info = roundTrip(RefreshModelsResponse, {
       providers: [
         {
-          id: "cline",
-          displayName: "Cline",
+          id: "copilot",
+          displayName: "GitHub Copilot",
           capabilities: {
             resume: true,
             steer: false,

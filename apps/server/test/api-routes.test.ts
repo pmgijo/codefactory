@@ -165,10 +165,7 @@ describe("api routes", () => {
     expect((await call("POST", "/setup/login/copilot")).json()).toMatchObject({
       command: "copilot login",
     });
-    expect((await call("POST", "/setup/login/cline")).json()).toMatchObject({
-      tool: "cline",
-      command: "cline auth",
-    });
+    expect((await call("POST", "/setup/login/cline")).status).toBe(400);
     expect((await call("POST", "/setup/login/rm")).status).toBe(400);
     const seen: string[] = [];
     const off = server.services.store.subscribe((events) =>

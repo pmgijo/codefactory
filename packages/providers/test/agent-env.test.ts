@@ -5,7 +5,6 @@ import type { SessionOptions } from "@codefactory/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AcpCliAdapterOptions } from "../src/acp/cli-adapter";
 import { claudeEnv } from "../src/claude/options";
-import { ClineAdapter } from "../src/cline";
 import { CopilotAdapter } from "../src/copilot";
 import { builtinProviders } from "../src/registry";
 import { agentEnv } from "../src/util/agent-env";
@@ -109,7 +108,6 @@ type Env = Record<string, string | undefined>;
 const SPAWN_ENV: Record<string, () => Env | Promise<Env>> = {
   claude: () => claudeEnv(SESSION_EXTRAS),
   copilot: () => acpCliEnv(CopilotAdapter),
-  cline: () => acpCliEnv(ClineAdapter),
 };
 
 describe("agent session environment", () => {

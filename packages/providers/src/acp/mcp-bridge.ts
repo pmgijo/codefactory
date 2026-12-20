@@ -93,7 +93,7 @@ export function isLoopbackUrl(url: string): boolean {
 
 /**
  * An HTTP MCP server on 127.0.0.1 as a stdio one, for ACP agents that only take stdio servers (no
- * `mcpCapabilities.http`, as Cline): the agent starts the bridge, which forwards to `server`.
+ * `mcpCapabilities.http`): the agent starts the bridge, which forwards to `server`.
  */
 export function stdioBridge(server: HttpServer): Extract<AcpMcpServer, { command: string }> {
   const env = [

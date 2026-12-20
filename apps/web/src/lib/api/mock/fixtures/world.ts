@@ -513,11 +513,11 @@ export const providers: ProviderInfo[] = [
       { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", efforts: [] },
     ],
   },
-  // The ACP CLIs of the setup checks (`ops.ts`): Copilot signed in, Cline not.
-  ...(["copilot", "cline"] as const).map(
+  // The ACP CLI of the setup checks (`ops.ts`): Copilot, installed but not signed in.
+  ...(["copilot"] as const).map(
     (id): ProviderInfo => ({
       id,
-      displayName: id === "copilot" ? "GitHub Copilot" : "Cline",
+      displayName: "GitHub Copilot",
       capabilities: {
         ...caps,
         compact: false,

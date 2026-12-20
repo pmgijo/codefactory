@@ -1,7 +1,7 @@
 import { MIN_NODE_VERSION, meetsMinNodeVersion, type SetupToolId } from "@codefactory/contracts";
 import { CLAUDE_MIN_VERSION } from "@codefactory/providers";
 import { detectBrowser } from "./browsers";
-import { checkCline, checkCopilot } from "./check-acp-cli";
+import { checkCopilot } from "./check-acp-cli";
 import { base, type CheckEnv, type CheckResult, installFix } from "./check-base";
 import {
   expiresWithin,
@@ -224,7 +224,6 @@ export async function checkNode({ nodeVersion, platform }: CheckEnv): Promise<Ch
 export const CHECKS: Record<SetupToolId, (env: CheckEnv) => Promise<CheckResult>> = {
   claude: checkClaude,
   copilot: checkCopilot,
-  cline: checkCline,
   gh: checkGh,
   git: checkGit,
   browser: checkBrowser,

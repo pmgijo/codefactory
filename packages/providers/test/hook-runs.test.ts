@@ -16,7 +16,7 @@ const hookEvents = (events: AgentEvent[]) =>
 describe("hookRuns capability", () => {
   it("is on for Claude and absent for the providers that report no runs", () => {
     expect(getProvider("claude")?.capabilities().hookRuns).toBe(true);
-    for (const id of ["copilot", "cline"]) {
+    for (const id of ["copilot"]) {
       expect(getProvider(id)).toBeDefined();
       expect(getProvider(id)?.capabilities().hookRuns).toBeUndefined();
     }

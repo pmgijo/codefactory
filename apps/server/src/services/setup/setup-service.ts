@@ -23,7 +23,7 @@ export interface SetupServiceDeps {
   nodeVersion?: string;
   browserProbe?: Partial<BrowserProbe>;
   now?: () => number;
-  /** Finds claude, copilot, cline and gh (default: PATH, then their known install locations). */
+  /** Finds claude, copilot and gh (default: PATH, then their known install locations). */
   locate?: Locate;
   /**
    * The user's home folder, for known install locations and the CLIs' own settings (default:
@@ -46,9 +46,9 @@ export interface SetupServiceDeps {
   onChecked?: (status: SetupStatus) => void;
 }
 
-const ORDER: SetupToolId[] = ["claude", "copilot", "cline", "gh", "git", "browser", "node"];
+const ORDER: SetupToolId[] = ["claude", "copilot", "gh", "git", "browser", "node"];
 /** Agent providers: setup is ready when at least one is installed and signed in. */
-export const PROVIDER_CHECKS: readonly SetupToolId[] = ["claude", "copilot", "cline"];
+export const PROVIDER_CHECKS: readonly SetupToolId[] = ["claude", "copilot"];
 
 /**
  * First-run setup and re-checks on launch (§14). Runs every detection in parallel with a

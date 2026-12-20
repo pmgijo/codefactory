@@ -173,31 +173,32 @@ describe("availability", () => {
     const checks = [
       check({ id: "claude" }),
       check({
-        id: "cline",
+        id: "copilot",
         state: "missing",
         loggedIn: false,
         message: "Installed but not signed in",
-        fix: { kind: "login", command: "cline auth" },
+        fix: { kind: "login", command: "copilot login" },
       }),
     ];
     expect(providerAvailability("claude", checks).ready).toBe(true);
-    expect(providerAvailability("cline", checks)).toEqual({
+    expect(providerAvailability("copilot", checks)).toEqual({
       ready: false,
       reason: "Not signed in",
       detail: "Installed but not signed in",
-      command: "cline auth",
+      command: "copilot login",
     });
     expect(
-      providerAvailability("cline", [check({ id: "cline", state: "missing", installed: false })])
-        .reason,
+      providerAvailability("copilot", [
+        check({ id: "copilot", state: "missing", installed: false }),
+      ]).reason,
     ).toBe("Not installed");
     expect(
-      providerAvailability("cline", [
+      providerAvailability("copilot", [
         check({
-          id: "cline",
+          id: "copilot",
           state: "missing",
           installed: false,
-          broken: [{ path: "C:\\npm\\cline.cmd", reason: "points at a missing package" }],
+          broken: [{ path: "C:\\npm\\copilot.cmd", reason: "points at a missing package" }],
         }),
       ]).reason,
     ).toBe("Installed but broken");
@@ -230,28 +231,28 @@ describe("availability", () => {
 
   it("names a provider in a plain list with why it can't run (#255)", () => {
     const label = (c: SetupCheck | null) =>
-      providerOptionLabel("Cline", providerAvailability("cline", c ? [c] : undefined));
-    expect(label(null)).toBe("Cline");
-    expect(label(check({ id: "cline" }))).toBe("Cline");
-    expect(label(check({ id: "cline", state: "warning" }))).toBe("Cline");
-    expect(label(check({ id: "cline", state: "missing", loggedIn: false }))).toBe(
-      "Cline (not signed in)",
+      providerOptionLabel("GitHub Copilot", providerAvailability("copilot", c ? [c] : undefined));
+    expect(label(null)).toBe("GitHub Copilot");
+    expect(label(check({ id: "copilot" }))).toBe("GitHub Copilot");
+    expect(label(check({ id: "copilot", state: "warning" }))).toBe("GitHub Copilot");
+    expect(label(check({ id: "copilot", state: "missing", loggedIn: false }))).toBe(
+      "GitHub Copilot (not signed in)",
     );
-    expect(label(check({ id: "cline", state: "missing", installed: false }))).toBe(
-      "Cline (not installed)",
+    expect(label(check({ id: "copilot", state: "missing", installed: false }))).toBe(
+      "GitHub Copilot (not installed)",
     );
     expect(
       label(
         check({
-          id: "cline",
+          id: "copilot",
           state: "missing",
           installed: false,
-          broken: [{ path: "C:\\npm\\cline.cmd", reason: "points at a missing package" }],
+          broken: [{ path: "C:\\npm\\copilot.cmd", reason: "points at a missing package" }],
         }),
       ),
-    ).toBe("Cline (installed but broken)");
-    expect(label(check({ id: "cline", state: "missing", loggedIn: null }))).toBe(
-      "Cline (not ready)",
+    ).toBe("GitHub Copilot (installed but broken)");
+    expect(label(check({ id: "copilot", state: "missing", loggedIn: null }))).toBe(
+      "GitHub Copilot (not ready)",
     );
   });
 });
@@ -343,7 +344,6 @@ describe("favourites", () => {
       "cursor",
       "gemini",
       "copilot",
-      "cline",
     ]);
     expect(adjacentTab(tabs, "claude", -1)?.id).toBe(FAVORITES_TAB);
     expect(tabRows(tabs[0], providers, favorites).map((r) => r.model.id)).toEqual([
