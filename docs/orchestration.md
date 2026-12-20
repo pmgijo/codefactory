@@ -20,6 +20,8 @@ Only a change of that role setting moves them. Changing a project's **Default ag
 
 **When a provider runs out.** If the orchestrator's or a PM's provider reaches its usage limit in the middle of a turn, CodeFactory moves them to another provider that is installed and signed in, sends your message again there and tells you: "Switched from A to B: A hit its usage limit (until 14:30)" appears in the chat and in the inbox. The conversation starts over on the new provider, as with Start fresh; notes, wake-ups, inbox items and queued messages carry over. Once the limit has reset, their next turn moves back to the provider you chose, with the same notice. If the provider didn't say when it resets, they stay where they are until you pick a provider in **Settings → Models & providers → Defaults per role**. If no other provider is ready, nothing is switched and the chat says so. Turn this off with **Switch provider automatically when a limit is hit** in the same place.
 
+**When an agent's provider fails.** The same switch covers agent sessions between Claude and GitHub Copilot. If the model gateway rejects the key, CodeFactory reads the key again from the keychain and continues the session, with no restart. If it still fails, or the provider hits a usage limit or gateway budget, or keeps failing to answer, the work continues on the other provider in a new session on the same branch, with a brief of what was done, and the chat says so. New sessions start on the provider that works until the one you chose works again, which a check finds without sending a prompt; your choice in Settings stays as it is.
+
 ![A PM reporting on its project](images/pm-chat.png)
 
 ## How work flows

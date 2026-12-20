@@ -16,6 +16,7 @@ import { AgentEnvironmentSettings } from "./agent-environment";
 import { CustomModelSettings } from "./custom-models";
 import { GatewaySettings } from "./gateway";
 import { ModelVisibilitySettings } from "./model-visibility";
+import { ProviderFailoverSetting } from "./provider-failover";
 import { ProviderHistorySettings } from "./provider-history";
 import { useRecheckOnReturn } from "./recheck-on-return";
 import { RunnerRestart } from "./runner-restart";
@@ -329,15 +330,7 @@ export function ProviderSettings() {
             </SettingRow>
           );
         })}
-        <SettingRow
-          label="Switch provider automatically when a limit is hit"
-          help="When Chief's or an Assistant's provider reaches its usage limit, CodeFactory moves them to another ready provider, sends your message again and says so in their chat and the Inbox. They move back once the limit has reset. Off: the turn fails and waits for you."
-        >
-          <Switch
-            checked={settings.providers.autoSwitchOnLimit}
-            onCheckedChange={(v) => update({ providers: { autoSwitchOnLimit: v } })}
-          />
-        </SettingRow>
+        <ProviderFailoverSetting />
       </SettingsSection>
       <UtilitySettings />
       <GatewaySettings />

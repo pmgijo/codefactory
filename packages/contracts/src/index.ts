@@ -74,6 +74,7 @@ export * from "./pr-viewer";
 export * from "./project-config";
 export * from "./projects-api";
 export * from "./provider";
+export * from "./provider-failover";
 export * from "./provider-history";
 export * from "./redact";
 export * from "./requirements";

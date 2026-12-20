@@ -36,10 +36,12 @@ import type { ArtifactService } from "../artifacts";
 import { sessionContext, withContextBlock } from "../context/brief";
 import type { ContextService } from "../context/context-service";
 import { badRequest, conflict, ServiceError } from "../errors";
+import { isFactorySession } from "../factory/starter";
 import type { InboxService } from "../inbox-service";
 import { projectDefaultProvider } from "../projects/project-config";
 import type { ProjectService } from "../projects/project-service";
 import type { ProjectRedetector } from "../projects/redetector";
+import type { ProviderHealth } from "../providers/failover-health";
 import {
   type RunnerDeps,
   type RunnerPort,
@@ -94,6 +96,11 @@ export interface SessionServiceDeps extends RunnerDeps {
    * starts carries of it. Without it, a start sends the message as written.
    */
   context?: Pick<ContextService, "planForBrief">;
+  /**
+   * Provider failover (`provider-failover.ts`): a new agent session whose provider is down starts
+   * on its stand-in. The saved choice in Settings is not changed.
+   */
+  failover?: Pick<ProviderHealth, "substitute">;
 }
 
 /** What the session service needs from the checks loop (`ChecksLoop`). */
@@ -918,7 +925,15 @@ export class SessionService {
   ): Session {
     const settings = this.deps.settings.get();
     const now = new Date().toISOString();
-    const provider = this.resolveProvider(req, project ? projectDefaultProvider(project) : null);
+    const resolved = this.resolveProvider(req, project ? projectDefaultProvider(project) : null);
+    const provider =
+      // The factory picks its own providers by their availability (§10.1).
+      req.role === "agent" && this.deps.failover && !isFactorySession(req)
+        ? this.deps.failover.substitute(
+            resolved,
+            this.deps.runner.providers().map((p) => p.id),
+          )
+        : resolved;
     const defaults = roleModelDefaults(
       settings.providers[req.role],
       provider,

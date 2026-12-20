@@ -146,8 +146,12 @@ export const Settings = z.object({
       /**
        * "Switch provider automatically when a limit is hit" (§8.1): when the orchestrator's or a
        * PM's turn fails because its provider reached its usage limit, the role moves to another
-       * ready provider by itself, and back once the limit has reset. Off: the turn fails as any
-       * other. Agent sessions aren't moved; they wait for the reset (`sessions.autoRetry`).
+       * ready provider by itself, and back once the limit has reset. Agent sessions get provider
+       * failover (`provider-failover.ts`): a rejected gateway key is read again and the session
+       * continues; a limit, a gateway budget, a sign-in or a gateway that keeps failing hands the
+       * session off between Claude and Copilot, and new sessions start on the one that works,
+       * until the other works again. Off: the turn fails as any other, and agent sessions wait
+       * for a limit's reset (`sessions.autoRetry`).
        */
       autoSwitchOnLimit: z.boolean().default(true),
     })

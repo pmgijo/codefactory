@@ -112,6 +112,13 @@ export interface AutoRetryDeps {
   settings: () => Settings;
   /** Send a message from CodeFactory to an idle session. */
   send: (sessionId: string, input: UserInput) => Promise<unknown>;
+  /**
+   * Provider failover acts on this session (`failover.ts`): it is left alone until failover gives
+   * it back with `evaluate`.
+   */
+  skip?: (sessionId: string) => boolean;
+  /** It gave up on a transient failure after its retries (provider failover may take over). */
+  onGaveUp?: (sessionId: string, threadId: string, turnId: string, error: ErrorInfo) => void;
   now?: () => number;
   delaysMs?: readonly number[];
   usageMarginMs?: number;
@@ -180,6 +187,7 @@ export class AutoRetry {
 
   /** Decide about a session's last root turn now: schedule, give up, or nothing. */
   evaluate(sessionId: string): void {
+    if (this.deps.skip?.(sessionId)) return;
     try {
       const decision = this.decide(sessionId);
       if (decision.action === "retry") this.schedule(sessionId, decision);
@@ -229,7 +237,7 @@ export class AutoRetry {
 
   private async fire(sessionId: string, turnId: string): Promise<void> {
     this.timers.delete(sessionId);
-    if (this.stopped) return;
+    if (this.stopped || this.deps.skip?.(sessionId)) return;
     let decision: RetryDecision;
     try {
       decision = this.decide(sessionId);
@@ -257,6 +265,8 @@ export class AutoRetry {
     if (pending) clearTimeout(pending.timer);
     this.timers.delete(sessionId);
     if (decision.exhausted) {
+      this.deps.onGaveUp?.(sessionId, decision.turn.threadId, decision.turn.id, decision.error);
+      if (this.deps.skip?.(sessionId)) return;
       this.notice(sessionId, decision.turn, {
         message: `Stopped retrying after ${decision.attempt - 1} automatic ${decision.attempt === 2 ? "retry" : "retries"}.`,
         data: { attempt: decision.attempt },

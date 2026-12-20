@@ -108,6 +108,12 @@ export interface QueryOptionsInput {
    * `${VAR}` references stand for.
    */
   projectMcpEnv?: Record<string, string>;
+  /**
+   * The company gateway as a private settings file (`ClaudeGatewaySettings`), passed as flag
+   * settings so it wins over the user's own `~/.claude/settings.json`. Absent: none, or managed
+   * settings refuse `--settings`.
+   */
+  gatewaySettingsFile?: string;
 }
 
 /**
@@ -148,6 +154,7 @@ export function buildQueryOptions(input: QueryOptionsInput): Options {
     // Read-only sessions (orchestrator, PMs) never get the edit tools (§11.2).
     ...(session.readOnly ? { disallowedTools: [...EDIT_TOOLS] } : {}),
     ...mcpConfigArgs(input),
+    ...(input.gatewaySettingsFile ? { settings: input.gatewaySettingsFile } : {}),
     ...trustedMcpTools(session.mcpServers),
     systemPrompt: {
       type: "preset",

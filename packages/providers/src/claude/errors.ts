@@ -35,6 +35,14 @@ const FATAL_REASONS = new Set([
 /** Claude Code's usage limit cut the turn off. */
 const LIMIT_REASONS = new Set(["blocking_limit", "rapid_refill_breaker"]);
 
+/**
+ * A model gateway's own limit (a Portkey budget or rate limit on its key): it answers 429 or 412
+ * with text of its own and no usage window, so it is told apart from short throttling by what it
+ * says. Precondition Failed (412) is Portkey's status for an exhausted budget.
+ */
+const GATEWAY_LIMIT =
+  /budget|quota|usage limit|spend(ing)? limit|limit (has been )?(reached|exceeded|exhausted)|exceeded (the|your) (limit|budget)|credit balance/i;
+
 /** The reset time of a rejected usage window in a `rate_limit_event`, if it was rejected. */
 export function rejectedResetsAt(event: Raw): string | undefined {
   const info = event.rate_limit_info;
@@ -63,6 +71,9 @@ export function classifyResult(msg: Raw, signals: TurnErrorSignals): ErrorKind {
   }
   if ((error && AUTH_ERRORS.has(error)) || status === 401 || status === 403) return "auth";
   if (reason && LIMIT_REASONS.has(reason)) return "usage_limit";
+  if (status === 412 || ((status === 429 || error === "rate_limit") && GATEWAY_LIMIT.test(text))) {
+    return "usage_limit";
+  }
   if (error === "rate_limit" || status === 429) {
     // A rejected usage window is a usage limit; otherwise it is short-lived throttling.
     return signals.rejectedResetsAt ? "usage_limit" : "transient";

@@ -9,6 +9,7 @@ import {
   LoginToolId,
   ProjectModelsQuery,
   type ProjectModelsResponse,
+  type ProviderFailoverStatus,
   type ProviderHistoryResponse,
   type RefreshModelsResponse,
   SecretKey,
@@ -62,9 +63,11 @@ export function setupRoutes(s: AppServices) {
  * `/api/providers`: the runner's providers. Their model lists arrive with the runner status;
  * `models?projectId=` is one provider's list for a project, with the project's own config
  * (#643). `history` finds and hides CodeFactory's conversations in a provider's own apps.
+ * `failover` says which providers failover keeps new work away from, and why.
  */
 export function providerRoutes(s: AppServices) {
   return new Hono()
+    .get("/failover", (c) => c.json<ProviderFailoverStatus>(s.providerHealth.status()))
     .post("/:id/refresh-models", async (c) => {
       const body: RefreshModelsResponse = await refreshProviderModels(s.runner, c.req.param("id"));
       return c.json(body);
