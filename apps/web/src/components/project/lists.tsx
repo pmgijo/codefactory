@@ -1,5 +1,5 @@
 import type { Session } from "@codefactory/contracts";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArchiveRestore, Loader2 } from "lucide-react";
 import { IssueBadge, PrBadge, ProviderMark } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
@@ -80,7 +80,9 @@ export interface SessionSelection {
 
 /**
  * A project's agent sessions; archived ones get an Unarchive action. With `selection`, each row
- * starts with a checkbox; one that is working or waiting on you can't be picked.
+ * starts with a checkbox; one that is working or waiting on you can't be picked. While selecting,
+ * a click on a row picks it and a double click opens it, so a click beside the checkbox doesn't
+ * lose the selection; Enter and a modified click still open it.
  */
 export function SessionsList({
   sessions,
@@ -89,6 +91,10 @@ export function SessionsList({
   sessions: Session[];
   selection?: SessionSelection;
 }) {
+  const navigate = useNavigate();
+  const pick = (s: Session) => {
+    if (selection && canBulkArchive(s)) selection.toggle(s.id);
+  };
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       {sessions.map((s) => (
@@ -121,6 +127,17 @@ export function SessionsList({
               <Link
                 to="/sessions/$sessionId"
                 params={{ sessionId: s.id }}
+                onClick={(e) => {
+                  // Enter (detail 0) and a modified click open it as usual.
+                  if (!selection || e.detail === 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+                  e.preventDefault();
+                  if (e.detail === 1) pick(s);
+                }}
+                onDoubleClick={() => {
+                  if (!selection) return;
+                  pick(s); // undo the pick of the double click's first click
+                  void navigate({ to: "/sessions/$sessionId", params: { sessionId: s.id } });
+                }}
                 className="truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
               >
                 {s.title ?? s.purpose}
