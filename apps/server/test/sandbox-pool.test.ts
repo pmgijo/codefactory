@@ -59,14 +59,16 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 function pool(
   docker: ExecutionBackend,
-  settings: { warmPool: boolean; warmPoolSize?: number; enabled?: boolean },
+  settings: { warmPool: boolean; enabled?: boolean },
   taken: (id: string) => boolean = () => false,
+  size?: number,
 ) {
-  const s = { enabled: true, warmPoolSize: 2, ...settings };
+  const s = { enabled: true, ...settings };
   return {
     pool: new SandboxPool({
       docker,
       settings: () => s,
+      ...(size ? { size } : {}),
       shapeFile: join(dir, "sandbox-pool.json"),
       taken,
     }),
@@ -114,7 +116,7 @@ describe("keep sandboxes ready", () => {
 
   it("never hands a sandbox of another shape, and replaces the old shape's", async () => {
     const { docker, calls } = fakeDocker();
-    const { pool: p } = pool(docker, { warmPool: true, warmPoolSize: 1 });
+    const { pool: p } = pool(docker, { warmPool: true }, undefined, 1);
     p.want(OPEN);
     await flush();
     expect(await p.take(RESTRICTED)).toBeUndefined();
@@ -127,22 +129,19 @@ describe("keep sandboxes ready", () => {
 
   it("skips and removes a ready sandbox that stopped", async () => {
     const { docker, running } = fakeDocker();
-    const { pool: p } = pool(docker, { warmPool: true, warmPoolSize: 1 });
+    const { pool: p } = pool(docker, { warmPool: true }, undefined, 1);
     p.want(OPEN);
     await flush();
     running.clear();
     expect(await p.take(OPEN)).toBeUndefined();
   });
 
-  it("removes ready sandboxes when it is turned off or made smaller", async () => {
+  it("removes ready sandboxes when it is turned off", async () => {
     const { docker, calls } = fakeDocker();
     const { pool: p, s } = pool(docker, { warmPool: true });
     p.want(OPEN);
     await flush();
-    s.warmPoolSize = 1;
-    p.fill();
-    await flush();
-    expect(p.status().ready).toBe(1);
+    expect(p.status().ready).toBe(2);
     s.warmPool = false;
     p.fill();
     await flush();

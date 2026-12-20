@@ -9,10 +9,8 @@ import { z } from "zod";
  * certificates, agents), and a session takes one only when its own sandbox would be the same.
  */
 
-/** The idle sandboxes kept when nothing else is set: small, for a laptop. */
-export const SANDBOX_POOL_DEFAULT = 2;
-/** The most idle sandboxes CodeFactory keeps. */
-export const SANDBOX_POOL_MAX = 4;
+/** How many idle sandboxes it keeps: small, for a laptop. Fixed: the switch is on or off. */
+export const SANDBOX_POOL_SIZE = 2;
 /** The runner record id (and so container name, `codefactory-pool-…`) of an idle sandbox. */
 export const SANDBOX_POOL_PREFIX = "pool-";
 /** The session and project labels of an idle sandbox, which has neither. */

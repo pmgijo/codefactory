@@ -68,11 +68,6 @@ describe("Claude's builder hits the gateway's budget (LCO-1090)", () => {
     expect(providerOf(copilotBuilder)).toBe("copilot");
     expect(item(first.id).stage).toBe("building");
 
-    // The Assistant reads the earlier budget error and wants to stop it: refused.
-    expect(env.factory.movedStopRefusal(env.project.id, copilotBuilder as string)).toMatch(
-      /leave it running/,
-    );
-
     // Half an hour on, Claude is tried again for new work, and it is still out of budget.
     later(31 * MIN);
     const second = backlogItem("Add a timer", 8);
@@ -87,8 +82,5 @@ describe("Claude's builder hits the gateway's budget (LCO-1090)", () => {
     await tick();
     await tick();
     expect(providerOf(item(second.id).builderSessionId)).toBe("copilot");
-    // An hour after the move, the guard on stopping it is gone.
-    later(61 * MIN);
-    expect(env.factory.movedStopRefusal(env.project.id, copilotBuilder as string)).toBeNull();
   });
 });

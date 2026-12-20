@@ -1,60 +1,29 @@
 import type { SandboxCheckResponse, SandboxTrustCapture } from "@codefactory/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useClient } from "@/lib/api";
 import { SandboxAgentsSettings } from "./sandbox-agents";
 import { SandboxPoolSettings } from "./sandbox-pool";
-import { SettingRow, useSettings } from "./settings-ui";
+import { SettingRow } from "./settings-ui";
 
 const TRUST_KEY = ["sandbox-trust"] as const;
 
 /**
  * Docker sandboxes on a corporate network (`docs/remote-runners.md` §5.2 "Corporate proxy"): the
- * proxy containers go through, the certificates of a proxy that inspects HTTPS (captured, shown,
- * trusted only on the person's confirmation) and a check that a container can reach GitHub.
+ * certificates of a proxy that inspects HTTPS (captured, shown, trusted only on the person's
+ * confirmation) and a check that a container can reach GitHub. The proxy itself is found by itself.
  */
 export function SandboxNetworkSettings() {
   return (
     <>
-      <ProxyRow />
       <TrustRow />
       <CheckRow />
       <SandboxAgentsSettings />
       <SandboxPoolSettings />
     </>
-  );
-}
-
-function ProxyRow() {
-  const { settings, update } = useSettings();
-  const saved = settings.sandboxes.proxy ?? "";
-  const [value, setValue] = useState(saved);
-  useEffect(() => setValue(saved), [saved]);
-  const save = () => {
-    const next = value.trim();
-    if (next !== saved) update({ sandboxes: { proxy: next || null } });
-  };
-  return (
-    <SettingRow
-      label="Sandbox proxy"
-      help="Where restricted sandboxes reach out, as this machine sees it. Empty: this machine's HTTPS_PROXY, or on Windows a local proxy on 127.0.0.1:3128 when one is running."
-    >
-      <Input
-        aria-label="Sandbox proxy"
-        className="h-8 w-56 font-mono text-xs"
-        placeholder="http://127.0.0.1:3128"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") save();
-        }}
-      />
-    </SettingRow>
   );
 }
 

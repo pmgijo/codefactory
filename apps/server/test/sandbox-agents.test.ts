@@ -134,7 +134,6 @@ describe("placing an agent session", () => {
           proxy: null,
           agents: opts.agents,
           warmPool: false,
-          warmPoolSize: 2,
         },
         gateway: NO_GATEWAY,
       }),

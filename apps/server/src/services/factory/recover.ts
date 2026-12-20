@@ -29,7 +29,6 @@ import { isBusy, neverRanTurn } from "./sessions";
 import { toldSetAside, withSetAside } from "./set-aside";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
-import { PROVIDER_MOVED } from "./stops";
 import { ownsTurnRaceFailure } from "./turn-race";
 
 /**
@@ -212,8 +211,6 @@ async function recoverOne(
   // (`provider-wait.ts`): a fresh agent starts on a provider that can.
   const moved = builder !== undefined && movedOff(ctx, item, builder);
   const lost = builder !== undefined && (neverRanTurn(ctx.repo, builder) || moved);
-  // When the work moved off its provider: the next agent's stop isn't the PM's to make for it.
-  const movedNudge: Record<string, string> = moved ? { [PROVIDER_MOVED]: at } : {};
   if (pr) {
     // One its provider refused to open (signed out, a CLI too old) also keeps new work off that
     // provider, as a builder's refused start does (`progress.ts`), so its successor starts on
@@ -254,7 +251,6 @@ async function recoverOne(
         // again by the verify step (`ci-kick.ts`).
         nudges: {
           ...freshNudges(agent.nudges, at),
-          ...movedNudge,
           verifying: at,
           ...(noCi ? { [CI_KICK_NUDGE]: at } : {}),
         },
@@ -289,7 +285,7 @@ async function recoverOne(
       // The fresh builder makes its own worktree: the earlier one is no longer the work's.
       worktree: null,
       setAside: null,
-      nudges: { ...freshNudges(i.nudges, at), ...movedNudge },
+      nudges: freshNudges(i.nudges, at),
       earlierSessionIds: [...new Set([...earlierSessionIds, ...(builder ? [builder.id] : [])])],
     };
   });
