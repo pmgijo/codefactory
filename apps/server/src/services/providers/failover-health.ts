@@ -48,6 +48,8 @@ export class ProviderHealth {
   private readonly down = new Map<string, Entry>();
   /** When each provider last came back, and how many strikes it has, for the first-check wait. */
   private readonly history = new Map<string, { upAt: number; reason: string; strikes: number }>();
+  /** Told when a provider works again (the factory lets new work use it at once). */
+  private readonly upListeners = new Set<(provider: string) => void>();
   private timer: NodeJS.Timeout | undefined;
   private checking = false;
   private stopped = false;
@@ -128,6 +130,13 @@ export class ProviderHealth {
     });
     this.deps.log?.(`failover: ${provider} works again (${why})`);
     this.schedule();
+    for (const listener of this.upListeners) listener(provider);
+  }
+
+  /** Call `listener` each time a provider down works again. Returns the unsubscribe. */
+  onUp(listener: (provider: string) => void): () => void {
+    this.upListeners.add(listener);
+    return () => this.upListeners.delete(listener);
   }
 
   status(): ProviderFailoverStatus {

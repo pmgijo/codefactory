@@ -685,6 +685,18 @@ export function createServices(opts: ServicesOptions): AppServices {
     complete: (job, system, prompt) => utility.complete(job, system, prompt),
     archiveSession: (id) => worktreeCleanup.archive(id),
     checkRuns: checksLoop,
+    // Under the failover switch: a factory session's rejected key is reloaded once
+    // (`AgentFailover`), and work held by a provider that can't run moves to one that can.
+    failover: {
+      enabled: () => opts.settings.get().providers.autoSwitchOnLimit,
+      busy: (id) => agentFailover.isTaken(id),
+      signinFailed: (provider, message) => {
+        if (!providerHealth.enabled()) return;
+        void gatewayFor(provider)
+          .then((gateway) => providerHealth.markDown(provider, gateway ? "key" : "signin", message))
+          .catch(() => undefined);
+      },
+    },
     contextBlock: (item) => {
       const { plan, total } = context.planForBrief(item.projectId, {
         text: itemContextText(item),
@@ -696,6 +708,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     options: opts.factory,
     log: opts.log,
   });
+  // A provider failover found working again takes new factory work at once.
+  providerHealth.onUp((provider) => factory.ctx.sessions.providerWorks(provider));
   const unwatchedApprovals = new UnwatchedApprovals({
     store: opts.store,
     repo: sessionRepo,

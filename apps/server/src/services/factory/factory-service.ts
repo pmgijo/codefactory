@@ -109,6 +109,7 @@ import { buildScorecard } from "./scorecard";
 import { runScoutNow } from "./scout";
 import { fileIssue, planRound, reportFindings } from "./scout-reports";
 import {
+  type FactoryFailover,
   FactorySessions,
   isFactorySession,
   LENS_WORK_KEY_PREFIX,
@@ -174,6 +175,8 @@ export interface FactoryServiceDeps {
   contextSlugs?: (projectId: string) => string[];
   /** Whether a session's checks are running now (the checks loop, §9 Gates). */
   checkRuns?: { isRunning(sessionId: string): boolean };
+  /** Provider failover, under its switch (`FactoryFailover`). Absent: work waits for providers. */
+  failover?: FactoryFailover;
   options?: FactoryOptions;
   log?: (message: string) => void;
 }
@@ -229,6 +232,7 @@ export class FactoryService {
           backoffs: new ProviderBackoffStore(deps.db),
           log: deps.log,
         }),
+        failover: deps.failover,
         log: deps.log,
       }),
       projects: deps.projects,

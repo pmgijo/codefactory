@@ -213,6 +213,11 @@ export interface GateTrailInput {
    * for): the Review step then reads Skipped once the work is past it, not Passed.
    */
   reviewSkipped?: boolean;
+  /**
+   * Why stopped work stopped (a failed factory item's reason): the step it stopped at says it in
+   * place of "Stopped here", so a person sees what to fix without opening the session.
+   */
+  stoppedReason?: string | null;
   builderSessionId: string | null;
   reviewerSessionId: string | null;
   /** The session working on it right now. */
@@ -305,7 +310,7 @@ export function gateTrail(input: GateTrailInput): GateTrailStep[] {
       detail = "Waiting for a free agent";
     } else if (here && stopped) {
       state = "failed";
-      detail = input.reverted ? "Reverted" : "Stopped here";
+      detail = input.reverted ? "Reverted" : input.stoppedReason || "Stopped here";
     } else if (here && step.id === "analyze" && input.approvalPending) {
       state = "waiting_person";
       detail = "Waiting for you to approve the spec";

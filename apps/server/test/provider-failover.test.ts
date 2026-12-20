@@ -280,12 +280,29 @@ describe("an agent session whose provider fails", () => {
     expect(env.failover.isTaken("s1")).toBe(false);
   });
 
-  it("leaves factory sessions to the factory", async () => {
+  it("only reloads a factory session's rejected key; moving its work is the factory's", async () => {
     const env = failoverEnv({ factory: true, gateway: true });
-    env.fail("auth");
     env.fail("usage_limit");
     await env.failover.idle();
     expect(env.calls).toEqual([]);
+    expect(env.failover.isTaken("s1")).toBe(false);
+    env.fail("auth", "401 Invalid API key", "u2");
+    // The factory waits while the key is reloaded (`FactorySessions.failoverBusy`).
+    expect(env.failover.isTaken("s1")).toBe(true);
+    await env.failover.idle();
+    expect(env.calls).toEqual([
+      "session.stop",
+      "send: The previous turn stopped (the model gateway rejected the key); continue where you left off.",
+    ]);
+    // Rejected again: given back to the factory, which backs the provider off and moves the work.
+    env.fail("auth", "401 Invalid API key", "u3");
+    await env.failover.idle();
+    expect(env.calls.at(-1)).toBe("release s1");
+    expect(env.failover.isTaken("s1")).toBe(false);
+    expect(env.health.isDown("claude")).toBe(false);
+    env.failover.onGaveUp("s1", "t1", "u4", { kind: "transient", message: "502" });
+    await env.failover.idle();
+    expect(env.calls.at(-1)).toBe("release s1");
   });
 
   it("does nothing while the switch is off", async () => {

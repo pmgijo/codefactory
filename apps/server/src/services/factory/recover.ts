@@ -15,7 +15,12 @@ import type { FactoryContext } from "./context";
 import { waitsForGuard } from "./guard-state";
 import { markStuck } from "./outcomes";
 import { continuePrompt } from "./prompts-integration";
-import { awaitedProvider, noteProviderWaits, type ProviderWait } from "./provider-wait";
+import {
+  awaitedProvider,
+  movesOffProvider,
+  noteProviderWaits,
+  type ProviderWait,
+} from "./provider-wait";
 import { backOffRefused, letGoPrAgent, prAgent } from "./rebase";
 import { isRecheckObligation } from "./recheck";
 import { isReReviewRecord } from "./rereview";
@@ -161,6 +166,12 @@ export async function recoverInfraFailures(
   return next;
 }
 
+/** The builder's provider can't take work, and failover moves the work to one that can. */
+function movedOff(ctx: FactoryContext, item: FactoryItem, builder: Session): boolean {
+  if (ctx.sessions.providers().includes(builder.provider)) return false;
+  return movesOffProvider(ctx, item.projectId);
+}
+
 async function recoverOne(
   ctx: FactoryContext,
   project: Project,
@@ -196,7 +207,10 @@ async function recoverOne(
   } as const;
   // A PR agent (an integrator) whose start never reached its provider never got its brief: a
   // rebase or CI request would be its first and only instruction, so it counts as gone.
-  const lost = builder !== undefined && neverRanTurn(ctx.repo, builder);
+  // So does one on a provider that can't take work when failover moves the work off it
+  // (`provider-wait.ts`): a fresh agent starts on a provider that can.
+  const lost =
+    builder !== undefined && (neverRanTurn(ctx.repo, builder) || movedOff(ctx, item, builder));
   if (pr) {
     // One its provider refused to open (signed out, a CLI too old) also keeps new work off that
     // provider, as a builder's refused start does (`progress.ts`), so its successor starts on

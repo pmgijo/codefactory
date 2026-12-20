@@ -29,8 +29,10 @@ import type { SessionRepo } from "./repo";
  *   session is handed off (§9) to the other provider of the pair, on its branch with a brief of
  *   its work. The source stops, so nothing continues it twice.
  * A session failover takes is left alone by the automatic retry (`taken`); when failover can't
- * help (no stand-in, no branch), it gives the session back (`release`). Factory sessions are left
- * to the factory, which moves its builders and reviewers between providers itself.
+ * help (no stand-in, no branch), it gives the session back (`release`). Factory sessions get the
+ * key reload only: anything more is the factory's, which moves its builders and reviewers between
+ * providers itself (§10.1, Provider availability), and waits while a reload is under way
+ * (`isTaken`).
  */
 
 export interface AgentFailoverDeps {
@@ -100,8 +102,6 @@ export class AgentFailover {
     if (!this.deps.health.enabled()) return undefined;
     const session = this.deps.repo.find(sessionId)?.session;
     if (session?.role !== "agent" || session.archivedAt) return undefined;
-    // The factory moves its builders and reviewers itself (provider availability, §10.1).
-    if (isFactorySession(session)) return undefined;
     if (session.rootThreadId && session.rootThreadId !== threadId) return undefined;
     if (!(FAILOVER_PROVIDERS as readonly string[]).includes(session.provider)) return undefined;
     return session;
@@ -125,6 +125,8 @@ export class AgentFailover {
         const kind = event.error.kind;
         // Transient trouble is the automatic retry's until it gives up (`onGaveUp`).
         if (kind !== "auth" && kind !== "usage_limit") continue;
+        // The factory moves its own sessions; only a rejected key is reloaded for it.
+        if (isFactorySession(session) && kind !== "auth") continue;
         // Before the automatic retry looks at it (it decides in a microtask).
         this.taken.add(sessionId);
         this.queue(() => this.failed(session, event));
@@ -135,7 +137,7 @@ export class AgentFailover {
   /** The automatic retry gave up on a transient failure: the provider stays unreachable. */
   onGaveUp(sessionId: string, threadId: string, turnId: string, error: ErrorInfo): void {
     const session = this.eligible(sessionId, threadId);
-    if (!session || error.kind !== "transient") return;
+    if (!session || error.kind !== "transient" || isFactorySession(session)) return;
     this.taken.add(sessionId);
     this.queue(() =>
       this.failOver(session, { threadId, turnId }, "unreachable", error.message, null),
@@ -157,6 +159,8 @@ export class AgentFailover {
     if (reason === "key" && !this.reloaded.has(session.id)) {
       if (await this.reloadKey(session, at)) return;
     }
+    // The factory backs the provider off and moves the work (§10.1).
+    if (isFactorySession(session)) return this.giveBack(session.id);
     await this.failOver(session, at, reason, event.error.message, event.error.retryAt ?? null);
   }
 

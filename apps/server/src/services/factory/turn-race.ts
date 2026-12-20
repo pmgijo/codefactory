@@ -24,6 +24,11 @@ import { claimSlot } from "./slots";
 /** Why the building step failed an item whose builder session failed (`progress.ts`). */
 export const BUILDER_FAILED_REASON = "The builder session failed without a pull request";
 
+/** Whether the item failed that way; its reason may go on to say why (`failure-detail.ts`). */
+export function isBuilderFailed(reason: string | null | undefined): boolean {
+  return reason?.startsWith(BUILDER_FAILED_REASON) ?? false;
+}
+
 /** Nudge key prefix: one "carry on" per run failure (its inbox item id follows). */
 const TOLD_PREFIX = "turn_race:";
 /**
@@ -113,7 +118,7 @@ export async function recoverTurnRaceFailures(
 ): Promise<void> {
   const failed = ctx.store
     .items(project.id, ["failed"])
-    .filter((i) => i.reason === BUILDER_FAILED_REASON && i.builderSessionId)
+    .filter((i) => isBuilderFailed(i.reason) && i.builderSessionId)
     .filter((i) => !only || only.has(i.id))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   for (const item of failed) {
@@ -167,7 +172,7 @@ export async function recoverTurnRaceFailures(
  * such items to it.
  */
 export function ownsTurnRaceFailure(ctx: FactoryContext, item: FactoryItem): boolean {
-  if (item.reason !== BUILDER_FAILED_REASON || !item.builderSessionId) return false;
+  if (!isBuilderFailed(item.reason) || !item.builderSessionId) return false;
   const s = ctx.repo.find(item.builderSessionId)?.session;
   const failure = s ? turnRaceFailure(ctx, s) : undefined;
   return failure !== undefined && !item.nudges[TOLD_PREFIX + failure.id];

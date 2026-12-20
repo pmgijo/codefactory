@@ -14,7 +14,7 @@ import { markStuck } from "./outcomes";
 import { recoverable } from "./recover";
 import { isBusy } from "./sessions";
 import { unlinkedBuilderPr } from "./spec-early-pr";
-import { BUILDER_FAILED_REASON } from "./turn-race";
+import { isBuilderFailed } from "./turn-race";
 
 /**
  * The per-item spend cap (`FactoryLimits.itemBudget`, §10.1). The daily budget only stops new
@@ -124,9 +124,7 @@ export async function stopBeforeAgentTurn(
  * builder failed by a message racing its turn (`turn-race.ts`).
  */
 function putBackByItself(item: FactoryItem): boolean {
-  return (
-    recoverable(item) || (item.reason === BUILDER_FAILED_REASON && item.builderSessionId !== null)
-  );
+  return recoverable(item) || (isBuilderFailed(item.reason) && item.builderSessionId !== null);
 }
 
 /** Stop the item's builder and reviewer sessions that are at work. */
