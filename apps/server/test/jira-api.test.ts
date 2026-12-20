@@ -180,13 +180,17 @@ describe("Jira", () => {
     const done = await tools.call("jira_comment", { key: "pay-142", body: "PR is up" }, caller);
     expect(done).toMatchObject({ isError: false, text: expect.stringContaining("PAY-142") });
     expect(calls.at(-1)).toEqual({
-      tool: "addCommentToJiraIssue",
-      args: { cloudId: "cloud-1", issueIdOrKey: "PAY-142", commentBody: "PR is up" },
+      tool: "addOrEditJiraIssueComment",
+      args: {
+        cloudId: "cloud-1",
+        issueIdOrKey: "PAY-142",
+        commentBody: "PR is up",
+        body: "PR is up",
+      },
     });
     const outside = await tools.call("jira_comment", { key: "OPS-1", body: "x" }, caller);
     expect(outside).toMatchObject({ isError: true, text: expect.stringContaining("PAY") });
-    expect(calls.at(-1)?.tool).toBe("addCommentToJiraIssue");
-    expect(calls.filter((c) => c.tool === "addCommentToJiraIssue")).toHaveLength(1);
+    expect(calls.filter((c) => c.tool === "addOrEditJiraIssueComment")).toHaveLength(1);
 
     await api("/api/jira/disconnect", { method: "POST" });
     expect(jiraTools()).toEqual([]);

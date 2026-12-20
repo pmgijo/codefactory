@@ -153,7 +153,7 @@ export async function planHandoff(
     summary,
     note: req.note,
     unanswered: unansweredRequest(
-      repo.rootItems(now, ["user_message", "assistant_message"], UNANSWERED_LOOKBACK),
+      repo.rootItems(now, ["user_message", "assistant_message", "error"], UNANSWERED_LOOKBACK),
     ),
   });
   return handoffPlan(now, project, target, checkpoint, brief, req);
