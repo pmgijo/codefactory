@@ -87,6 +87,17 @@ describe("Jira tasks for agents", () => {
     });
   });
 
+  it("says why the moves couldn't be listed, rather than that there are none", async () => {
+    const mcp = scripted({ key: "PAY-142", fields: { summary: "Retry" } });
+    mcp.call = async (tool) => {
+      if (tool === "getJiraIssue") return { key: "PAY-142", fields: { summary: "Retry" } };
+      throw new Error("Atlassian's MCP server doesn't offer getTransitionsForJiraIssue");
+    };
+    const detail = await readIssue(mcp, ctx, "PAY-142");
+    expect(detail.transitions).toEqual([]);
+    expect(detail.transitionsError).toContain("doesn't offer getTransitionsForJiraIssue");
+  });
+
   it("refuses a task that answers under another project's key", async () => {
     const mcp = scripted({ key: "OPS-7", fields: { summary: "Moved away" } });
     await expect(readIssue(mcp, ctx, "PAY-142")).rejects.toThrow(JiraOutsideProject);
