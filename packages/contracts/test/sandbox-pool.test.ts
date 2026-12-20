@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { SANDBOX_POOL_MAX, SandboxPoolStatus, Settings } from "../src";
+import { SANDBOX_POOL_SIZE, SandboxPoolStatus, Settings } from "../src";
 
 describe("keep sandboxes ready", () => {
-  it("is off by default, with a small pool", () => {
+  it("is off by default, with a small fixed pool", () => {
     const s = Settings.parse({}).sandboxes;
     expect(s.warmPool).toBe(false);
-    expect(s.warmPoolSize).toBe(2);
+    expect(SANDBOX_POOL_SIZE).toBe(2);
   });
 
-  it("keeps the size between one and the most", () => {
-    expect(() => Settings.parse({ sandboxes: { warmPoolSize: 0 } })).toThrow();
-    expect(() => Settings.parse({ sandboxes: { warmPoolSize: SANDBOX_POOL_MAX + 1 } })).toThrow();
-    expect(Settings.parse({ sandboxes: { warmPoolSize: 4 } }).sandboxes.warmPoolSize).toBe(4);
+  it("still reads settings saved with a pool size from before", () => {
+    const s = Settings.parse({ sandboxes: { warmPool: true, warmPoolSize: 4 } }).sandboxes;
+    expect(s).toMatchObject({ warmPool: true });
+    expect("warmPoolSize" in s).toBe(false);
   });
 
   it("round-trips the status", () => {

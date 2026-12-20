@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import {
   SANDBOX_POOL_OWNER,
   SANDBOX_POOL_PREFIX,
+  SANDBOX_POOL_SIZE,
   type SandboxPoolStatus,
   type SandboxRef,
   SandboxSpec,
@@ -37,8 +38,10 @@ interface Idle {
 
 export interface SandboxPoolDeps {
   docker: ExecutionBackend;
-  /** The two switches and the size (`Settings.sandboxes`); read each time. */
-  settings: () => { enabled: boolean; warmPool: boolean; warmPoolSize: number };
+  /** The two switches (`Settings.sandboxes`); read each time. */
+  settings: () => { enabled: boolean; warmPool: boolean };
+  /** How many idle sandboxes to keep (default `SANDBOX_POOL_SIZE`; tests use another). */
+  size?: number;
   /** Where the last shape is kept, so the pool can fill again after a restart. */
   shapeFile: string;
   /** Whether a runner record took this sandbox (it is then a session's, never the pool's). */
@@ -76,7 +79,7 @@ export class SandboxPool {
   }
 
   private size(): number {
-    return this.enabled() ? this.deps.settings().warmPoolSize : 0;
+    return this.enabled() ? (this.deps.size ?? SANDBOX_POOL_SIZE) : 0;
   }
 
   status(): SandboxPoolStatus {

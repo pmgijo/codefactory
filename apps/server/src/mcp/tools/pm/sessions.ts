@@ -1,7 +1,6 @@
 import {
   ConflictDecision,
   FACTORY_HOLD_REASON_MAX,
-  isFactoryMode,
   messageFrom,
   ProviderId,
   ReasoningEffort,
@@ -14,7 +13,7 @@ import { z } from "zod";
 import { defineTool, ToolError } from "../../define";
 import { agentSessionOf, compactSession, compactWork, projectFor } from "../shared/helpers";
 import { describeProviderParam, fallbackProvider } from "../shared/provider-choices";
-import { assertMayStartOnIssues, issuesNamed, userAskedThisTurn } from "./issue-trust";
+import { assertMayStartOnIssues, issuesNamed } from "./issue-trust";
 
 const ENDED = new Set(["completed", "failed", "stopped"]);
 
@@ -86,15 +85,7 @@ export const startSession = defineTool({
   handler: async (input, { services, projectId, sessionId, caller }) => {
     const project = projectFor(services, projectId);
     await assertMayStartOnIssues(services, { caller, sessionId }, project, issuesNamed(input));
-    // Factory work runs through the factory: a session of the PM's own never reaches its item.
     const workKey = input.workKey ?? (input.issueNumber ? `issue:${input.issueNumber}` : undefined);
-    if (
-      isFactoryMode(project.autonomyMode) &&
-      !userAskedThisTurn(services, { caller, sessionId })
-    ) {
-      const refusal = services.factory.ownSessionRefusal(projectId, workKey, input.prompt);
-      if (refusal) throw new ToolError(refusal);
-    }
     // `auto` names none, as for the session service. Joining or skipping starts nothing, so it
     // needs no provider.
     const named = input.provider === "auto" ? undefined : input.provider;
@@ -193,20 +184,11 @@ export const stopSession = defineTool({
   input: z.object({
     sessionId: z.string().min(1),
     reason: z.string().max(FACTORY_HOLD_REASON_MAX).optional(),
-    force: z
-      .boolean()
-      .optional()
-      .describe(
-        "Only when the user asked for this stop: stop a factory agent CodeFactory just moved to another provider.",
-      ),
   }),
-  handler: async ({ sessionId, reason, force }, { services, projectId }) => {
+  handler: async ({ sessionId, reason }, { services, projectId }) => {
     const session = agentSessionOf(services, sessionId, projectId);
     if (ENDED.has(session.status))
       throw new ToolError(`Session ${session.id} already ${session.status}`);
-    // Failover just moved its factory item here: a provider error is no reason to stop it.
-    const refusal = force ? null : services.factory.movedStopRefusal(projectId, session.id);
-    if (refusal) throw new ToolError(refusal);
     // Recorded before the stop, so the loop never sees the stopped session without it.
     const why = reason?.trim();
     const item = why

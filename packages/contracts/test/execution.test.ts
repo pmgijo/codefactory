@@ -289,7 +289,6 @@ describe("sandbox network", () => {
       proxy: null,
       agents: false,
       warmPool: false,
-      warmPoolSize: 2,
     });
     expect(Settings.parse({ sandboxes: { enabled: false } }).sandboxes.enabled).toBe(false);
   });
