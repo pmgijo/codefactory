@@ -56,7 +56,7 @@ import { PrGateStore } from "./pr-gates/store";
 import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
-import { failoverCheck, RejectedKeys } from "./providers/failover-check";
+import { failoverCheck, limitProbe, RejectedKeys } from "./providers/failover-check";
 import { ProviderHealth } from "./providers/failover-health";
 import { ProviderHistoryService } from "./providers/history";
 import { BriefAnalystTools } from "./requirements/analyst-tools";
@@ -337,6 +337,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       rejectedKey: (provider) => rejectedKeys.get(provider),
       runner: opts.runner,
     }),
+    probe: limitProbe(gatewayFor),
     file: join(opts.paths.home, "provider-health.json"),
     log: opts.log,
   });

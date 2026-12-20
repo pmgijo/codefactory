@@ -10,8 +10,8 @@ import {
 } from "../src/services/factory/availability";
 import { lastTurnError } from "../src/services/factory/failure-detail";
 import {
-  LIMIT_FIRST_CHECK_MS,
-  MAX_LIMIT_WAIT_MS,
+  LIMIT_WAIT_MS,
+  type LimitProbe,
   ProviderHealth,
 } from "../src/services/providers/failover-health";
 import type { RunnerPort } from "../src/services/runner-port";
@@ -50,23 +50,16 @@ function availability(file?: string) {
 }
 
 describe("a usage limit with no reset time, in the factory", () => {
-  it("backs the provider off longer each time it comes back soon, up to 8 hours", () => {
+  it("backs the provider off for three hours, and more failures don't stretch it", () => {
     const { a, until, advance } = availability();
     a.markFailed("claude", AT_USAGE_LIMIT, null);
-    expect(until()).toBe(LIMIT_FIRST_CHECK_MS);
-    // More sessions failing while it is backed off don't stretch it.
+    expect(until()).toBe(LIMIT_WAIT_MS);
     advance(10 * MIN);
     a.markFailed("claude", AT_USAGE_LIMIT, null);
-    expect(until()).toBe(20 * MIN);
-    const lengths: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      advance(until() + 5 * MIN);
-      expect(a.unavailable("claude")).toBeNull();
-      a.markFailed("claude", AT_USAGE_LIMIT, null);
-      lengths.push(until());
-    }
-    expect(lengths).toEqual([60, 120, 240, 480, 480, 480].map((m) => m * MIN));
-    expect(MAX_LIMIT_WAIT_MS).toBe(480 * MIN);
+    expect(until()).toBe(LIMIT_WAIT_MS - 10 * MIN);
+    // With the switch off nothing probes: it ends on time.
+    advance(until() + MIN);
+    expect(a.unavailable("claude")).toBeNull();
   });
 
   it("keeps the pause across a restart", () => {
@@ -77,7 +70,7 @@ describe("a usage limit with no reset time, in the factory", () => {
     first.a.markFailed("claude", AT_USAGE_LIMIT, null);
     const restarted = availability(file);
     expect(restarted.a.unavailable("claude")).toMatchObject({ reason: AT_USAGE_LIMIT });
-    expect(restarted.until()).toBe(LIMIT_FIRST_CHECK_MS);
+    expect(restarted.until()).toBe(LIMIT_WAIT_MS);
   });
 
   it("keeps a known reset time, and other failures at the fixed while", () => {
@@ -104,30 +97,9 @@ describe("a usage limit with no reset time, in failover", () => {
     for (const h of live.splice(0)) h.stop();
   });
 
-  it("waits half an hour before its first check, and twice as long when it comes back soon", () => {
+  it("probes once every three hours: still limited waits three more, a working call ends it", async () => {
     let now = T0;
-    const h = new ProviderHealth({ enabled: () => true, check: async () => true, now: () => now });
-    live.push(h);
-    const firstCheck = () => Date.parse(h.status().down[0]?.nextCheckAt ?? "") - now;
-    h.markDown("claude", "limit", "412 Budget exhausted");
-    expect(firstCheck()).toBe(LIMIT_FIRST_CHECK_MS);
-    // Another session failing on it meanwhile: same schedule, no strike.
-    now += 5 * MIN;
-    h.markDown("claude", "limit", "412 Budget exhausted");
-    expect(firstCheck()).toBe(LIMIT_FIRST_CHECK_MS - 5 * MIN);
-    const waits: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      h.markUp("claude", "checks passed");
-      now += 10 * MIN;
-      h.markDown("claude", "limit", "412 Budget exhausted");
-      waits.push(firstCheck());
-    }
-    expect(waits).toEqual([60, 120, 240, 480, 480, 480].map((m) => m * MIN));
-    expect(MAX_LIMIT_WAIT_MS).toBe(480 * MIN);
-  });
-
-  it("never checks a limit (no check sees a budget): it comes back when its wait has passed", async () => {
-    let now = T0;
+    const answers: Awaited<ReturnType<LimitProbe>>[] = ["limited", "ok"];
     let checks = 0;
     const h = new ProviderHealth({
       enabled: () => true,
@@ -135,17 +107,38 @@ describe("a usage limit with no reset time, in failover", () => {
         checks += 1;
         return true;
       },
+      probe: async () => answers.shift() ?? "unknown",
       now: () => now,
     });
     live.push(h);
     h.markDown("claude", "limit", "412 Budget exhausted");
-    now += LIMIT_FIRST_CHECK_MS - MIN;
+    now += LIMIT_WAIT_MS - MIN;
+    await h.runChecks();
+    expect(answers).toHaveLength(2);
+    // Due, still out of budget: three hours more, and still kept off Claude meanwhile.
+    now += 2 * MIN;
     await h.runChecks();
     expect(h.isDown("claude")).toBe(true);
-    now += 2 * MIN;
+    expect(h.limitedUntil("claude")).toBe(new Date(now + LIMIT_WAIT_MS).toISOString());
+    now += LIMIT_WAIT_MS;
     await h.runChecks();
     expect(h.isDown("claude")).toBe(false);
     expect(checks).toBe(0);
+  });
+
+  it("ends the pause on time when the probe can't tell (no gateway, network)", async () => {
+    let now = T0;
+    const h = new ProviderHealth({
+      enabled: () => true,
+      check: async () => true,
+      probe: async () => "unknown",
+      now: () => now,
+    });
+    live.push(h);
+    h.markDown("claude", "limit", "412 Budget exhausted");
+    now += LIMIT_WAIT_MS + MIN;
+    await h.runChecks();
+    expect(h.isDown("claude")).toBe(false);
   });
 
   it("keeps the quick first check for a rejected key", () => {
