@@ -2,7 +2,12 @@ import type { FactoryItem, Session } from "@codefactory/contracts";
 import type { InboxService } from "../inbox-service";
 import type { SessionRepo } from "../sessions/repo";
 import { unansweredStartAt } from "../sessions/unanswered-start";
-import { PROVIDER_FAILURE_BACKOFF_MS, type ProviderCause, type Unavailable } from "./availability";
+import {
+  AT_USAGE_LIMIT,
+  PROVIDER_FAILURE_BACKOFF_MS,
+  type ProviderCause,
+  type Unavailable,
+} from "./availability";
 
 /**
  * A factory session that failed because of its provider rather than its work (§10.1, Provider
@@ -57,7 +62,7 @@ export function providerFailure(
   const turn = repo.turn(s.id, last);
   if (turn?.status !== "failed" || !turn.error) return null;
   if (turn.error.kind === "usage_limit") {
-    return { reason: "at its usage limit", until: turn.error.retryAt ?? null };
+    return { reason: AT_USAGE_LIMIT, until: turn.error.retryAt ?? null };
   }
   if (turn.error.kind === "auth") return NOT_SIGNED_IN;
   return null;

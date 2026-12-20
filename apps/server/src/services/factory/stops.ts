@@ -9,6 +9,12 @@ import {
 import type { FactoryContext } from "./context";
 import { failItem } from "./outcomes";
 
+/**
+ * When the loop last moved the item off a provider that couldn't take work (failover): the
+ * agent that took it over isn't stopped over the earlier provider's error (`stop_session`).
+ */
+export const PROVIDER_MOVED = "provider_moved";
+
 /** The steps that end an item as a stop made on purpose (`progress.ts`, `verify.ts`). */
 const STOPPABLE: FactoryItemStage[] = ["building", "verifying"];
 
@@ -82,4 +88,27 @@ export function endedByStop(item: FactoryItem): boolean {
   return (
     item.stage === "failed" && item.stop !== null && isFactoryStopReason(item.stop, item.reason)
   );
+}
+
+/** How long after the loop moved an item off its provider a PM's stop of its agent is refused. */
+export const MOVED_STOP_GUARD_MS = 60 * 60_000;
+
+/**
+ * Why the PM shouldn't stop `sessionId` now, or null: within an hour of the loop moving its item
+ * off a provider that couldn't take work (`PROVIDER_MOVED`, failover), the agent that took it over
+ * runs on purpose, and the earlier provider's error (a rejected key, a budget) is no reason to stop
+ * it. A person can still stop it, and the PM can when the user asks.
+ */
+export function movedStopRefusal(
+  ctx: FactoryContext,
+  projectId: string,
+  sessionId: string,
+): string | null {
+  const item = ctx.store.itemForSession(projectId, sessionId);
+  const at = item?.nudges[PROVIDER_MOVED];
+  if (!item || !at || item.stage === "failed") return null;
+  if (ctx.now().getTime() - Date.parse(at) > MOVED_STOP_GUARD_MS) return null;
+  const session = ctx.repo.find(sessionId)?.session;
+  const name = session ? ctx.sessions.displayName(session.provider) : "another provider";
+  return `CodeFactory moved "${item.title}" to ${name} because its earlier provider stopped working (a rejected key, a sign-in, or a usage limit or budget). It carries on by itself on ${name}, so leave it running. Stop it only if the user asks you to, with force set.`;
 }

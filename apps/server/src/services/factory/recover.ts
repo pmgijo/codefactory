@@ -29,6 +29,7 @@ import { isBusy, neverRanTurn } from "./sessions";
 import { toldSetAside, withSetAside } from "./set-aside";
 import { claimSlot } from "./slots";
 import { builderOpenPr, isEarlyPrRecord } from "./spec-early-pr";
+import { PROVIDER_MOVED } from "./stops";
 import { ownsTurnRaceFailure } from "./turn-race";
 
 /**
@@ -209,8 +210,10 @@ async function recoverOne(
   // rebase or CI request would be its first and only instruction, so it counts as gone.
   // So does one on a provider that can't take work when failover moves the work off it
   // (`provider-wait.ts`): a fresh agent starts on a provider that can.
-  const lost =
-    builder !== undefined && (neverRanTurn(ctx.repo, builder) || movedOff(ctx, item, builder));
+  const moved = builder !== undefined && movedOff(ctx, item, builder);
+  const lost = builder !== undefined && (neverRanTurn(ctx.repo, builder) || moved);
+  // When the work moved off its provider: the next agent's stop isn't the PM's to make for it.
+  const movedNudge: Record<string, string> = moved ? { [PROVIDER_MOVED]: at } : {};
   if (pr) {
     // One its provider refused to open (signed out, a CLI too old) also keeps new work off that
     // provider, as a builder's refused start does (`progress.ts`), so its successor starts on
@@ -251,6 +254,7 @@ async function recoverOne(
         // again by the verify step (`ci-kick.ts`).
         nudges: {
           ...freshNudges(agent.nudges, at),
+          ...movedNudge,
           verifying: at,
           ...(noCi ? { [CI_KICK_NUDGE]: at } : {}),
         },
@@ -278,11 +282,14 @@ async function recoverOne(
       reviewerSessionId,
       review: null,
       checks: [],
-      note: "Back in the queue after a failure outside its code: its builder is gone",
+      note:
+        moved && builder
+          ? `Back in the queue: ${ctx.sessions.displayName(builder.provider)} can't take work now, so another provider builds it`
+          : "Back in the queue after a failure outside its code: its builder is gone",
       // The fresh builder makes its own worktree: the earlier one is no longer the work's.
       worktree: null,
       setAside: null,
-      nudges: freshNudges(i.nudges, at),
+      nudges: { ...freshNudges(i.nudges, at), ...movedNudge },
       earlierSessionIds: [...new Set([...earlierSessionIds, ...(builder ? [builder.id] : [])])],
     };
   });

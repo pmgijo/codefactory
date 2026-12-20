@@ -111,6 +111,18 @@ export async function advanceBuilding(
     }));
     return loop;
   }
+  // Its provider's limit or sign-in stopped it, leaving it idle to retry after a reset: with
+  // failover on, the work moves to a provider that can take it now instead of waiting.
+  if (s.status === "idle" && !original && !revert && ctx.sessions.switchesProvider(project)) {
+    const cause = providerFailure(ctx.repo, ctx.inbox, s);
+    if (cause && providerWide(cause)) {
+      ctx.sessions.providerFailed(s.provider, cause);
+      await ctx.sessions.stop(s.id);
+      const name = ctx.sessions.displayName(s.provider);
+      const reason = withFailureDetail(BUILDER_FAILED_REASON, ctx.repo, s, { name, cause });
+      return failItem(ctx, loop, item, reason, infra);
+    }
+  }
   if (s.status === "failed" || s.status === "stopped") {
     // Failed only because a message raced its turn: told to carry on instead.
     if (await awaitTurnRaceResume(ctx, project, loop, item, s)) return loop;
