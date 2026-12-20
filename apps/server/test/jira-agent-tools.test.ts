@@ -98,6 +98,19 @@ describe("Jira tasks for agents", () => {
     expect(detail.transitionsError).toContain("doesn't offer getTransitionsForJiraIssue");
   });
 
+  it("reports an answer about moves it can't read, rather than no moves", async () => {
+    const mcp = scripted();
+    mcp.call = async (tool) => {
+      if (tool === "getJiraIssue") return { key: "PAY-142", fields: { summary: "Retry" } };
+      return { result: { values: [{ id: "1" }] } };
+    };
+    const detail = await readIssue(mcp, ctx, "PAY-142");
+    expect(detail.transitionsError).toMatch(/Couldn't read Jira's list of moves.*result/);
+    await expect(moveIssue(mcp, ctx, "PAY-142", "Done")).rejects.toThrow(/Couldn't read/);
+    mcp.call = async () => ({ transitions: [] });
+    await expect(moveIssue(mcp, ctx, "PAY-142", "Done")).rejects.toThrow(/offers no moves/);
+  });
+
   it("refuses a task that answers under another project's key", async () => {
     const mcp = scripted({ key: "OPS-7", fields: { summary: "Moved away" } });
     await expect(readIssue(mcp, ctx, "PAY-142")).rejects.toThrow(JiraOutsideProject);
