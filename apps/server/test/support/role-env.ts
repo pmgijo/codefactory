@@ -19,6 +19,7 @@ import { PmAsks } from "../../src/services/orchestration/asks";
 import { RoleLimitSwitch } from "../../src/services/orchestration/role-limit-switch";
 import { RoleSessions } from "../../src/services/orchestration/role-sessions";
 import type { ProjectService } from "../../src/services/projects/project-service";
+import { ProviderHealth } from "../../src/services/providers/failover-health";
 import { Outbox } from "../../src/services/sessions/outbox";
 import { SessionRepo } from "../../src/services/sessions/repo";
 import {
@@ -169,6 +170,7 @@ export function withRoles(run: (env: RoleEnv) => Promise<void>) {
         settings: settingsStore,
         runner,
         ready: async () => ready ?? loaded.map((p) => p.id),
+        providerLimits: new ProviderHealth({ enabled: () => false, check: async () => false }),
         timezone: () => "UTC",
         log: (message) => logged.push(message),
       });

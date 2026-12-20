@@ -337,6 +337,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       rejectedKey: (provider) => rejectedKeys.get(provider),
       runner: opts.runner,
     }),
+    file: join(opts.paths.home, "provider-health.json"),
     log: opts.log,
   });
   const projects = new ProjectService({
@@ -581,6 +582,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     automation: opts.orchestration?.automation ?? automations,
     timezone: () => usage.timezone(),
     // The factory is created below; a role's fallback and the digest ask it when needed.
+    providerLimits: providerHealth,
     readyProviders: async () =>
       (await factory.providerChoices()).flatMap((c) => (c.runnable ? [c.id] : [])),
     factoryLoop: (projectId) => factory.loopSummary(projectId),
@@ -707,6 +709,7 @@ export function createServices(opts: ServicesOptions): AppServices {
           .then((gateway) => providerHealth.markDown(provider, gateway ? "key" : "signin", message))
           .catch(() => undefined);
       },
+      limits: providerHealth,
     },
     contextBlock: (item) => {
       const { plan, total } = context.planForBrief(item.projectId, {

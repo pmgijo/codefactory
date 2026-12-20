@@ -12,8 +12,7 @@ import type { ProviderCheck } from "./failover-health";
  *   the keychain holds a different one;
  * - otherwise: the runner's provider detection without model lists (`provider.detect`,
  *   `refreshModels: false`), which asks the CLI whether it is installed and signed in.
- * Neither can see a gateway's budget: a provider down for a limit with no reset time comes back
- * on a good check, and if it is still limited the next session marks it down again for longer.
+ * A usage limit or budget is never checked: neither can see one (`failover-health.ts`).
  */
 
 /** A key's fingerprint, so a rejected key is recognised without keeping it. */
@@ -61,7 +60,6 @@ export interface FailoverCheckDeps {
 export function failoverCheck(deps: FailoverCheckDeps): ProviderCheck {
   return async (down: ProviderDown) => {
     const now = deps.now?.() ?? Date.now();
-    if (down.retryAt && Date.parse(down.retryAt) > now) return false;
     const gateway = await deps.gateway(down.provider);
     if (gateway) {
       const probe = await probeGateway(gateway, deps.fetch);

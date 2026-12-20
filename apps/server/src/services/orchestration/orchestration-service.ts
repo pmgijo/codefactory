@@ -57,7 +57,7 @@ import {
 import { Reminders } from "./reminders";
 import { readCarryOver } from "./role-carry";
 import { RoleContext } from "./role-compact";
-import { RoleLimitSwitch } from "./role-limit-switch";
+import { RoleLimitSwitch, type RoleLimitSwitchDeps } from "./role-limit-switch";
 import { type OrchestrationRole, RoleSessions } from "./role-sessions";
 import { type WakeResult, WakeScheduler, type WakeSchedulerOptions } from "./wake-scheduler";
 
@@ -91,6 +91,8 @@ export interface OrchestrationDeps {
   timezone?: () => string;
   /** Ids of the providers ready for new work (installed, signed in), for a role's fallback. */
   readyProviders?: () => Promise<string[]>;
+  /** Which providers are at a usage limit, for every session (`ProviderHealth`). */
+  providerLimits: RoleLimitSwitchDeps["providerLimits"];
   /** The factory loop of a project, for the status digest (null outside the factory modes). */
   factoryLoop?: (projectId: string) => ProjectStatus["factory"];
   options?: OrchestrationOptions;

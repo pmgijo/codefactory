@@ -2,6 +2,7 @@ import { type AgentEvent, agentEventToNewEvent } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import { AT_USAGE_LIMIT } from "../src/services/factory/availability";
 import type { FactoryFailover } from "../src/services/factory/sessions";
+import { ProviderHealth } from "../src/services/providers/failover-health";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
@@ -16,10 +17,17 @@ afterEach(() => env?.close());
 const { item, tick, later, enable, backlogItem } = factorySteps(() => env);
 const MIN = 60_000;
 
+const limits = new ProviderHealth({
+  enabled: () => true,
+  check: async () => true,
+  now: () => Date.now() + (env?.clock.offsetMs ?? 0),
+});
+afterEach(() => limits.stop());
 const failover: FactoryFailover = {
   enabled: () => true,
   busy: () => false,
   signinFailed: () => undefined,
+  limits,
 };
 
 /** The session's root turn fails at the gateway's budget, which gives no reset time. */
