@@ -69,9 +69,33 @@ export function toolText(state: AcpToolState): string {
   if (parts.length) return parts.join("\n");
   const raw = state.rawOutput;
   if (typeof raw === "string") return raw;
-  const out = str(raw, "output") ?? str(raw, "stdout") ?? str(raw, "content") ?? str(raw, "text");
-  const err = str(raw, "stderr");
+  const out =
+    str(raw, "output") ??
+    str(raw, "stdout") ??
+    str(raw, "content") ??
+    str(raw, "text") ??
+    mcpText(raw) ??
+    str(raw, "detailedContent");
+  const err = str(raw, "stderr") ?? (state.status === "failed" ? errorText(raw) : null);
   return [out, err].filter(Boolean).join("\n");
+}
+
+/** The text blocks of an MCP tool result carried as raw output (`{ content: [{ type: "text" }] }`). */
+function mcpText(raw: unknown): string | null {
+  const content = (raw as { content?: unknown } | null | undefined)?.content;
+  if (!Array.isArray(content)) return null;
+  const text = content
+    .map((c) => (c && c.type === "text" && typeof c.text === "string" ? c.text : ""))
+    .filter(Boolean)
+    .join("\n");
+  return text || null;
+}
+
+/** Why a failed call failed, where its raw output says: `message`, or `error` as text or `{ message }`. */
+function errorText(raw: unknown): string | null {
+  const error = (raw as { error?: unknown } | null | undefined)?.error;
+  if (typeof error === "string" && error) return error;
+  return str(error, "message") ?? str(raw, "message") ?? null;
 }
 
 /** The command an `execute` call runs: its raw input, else its title. */

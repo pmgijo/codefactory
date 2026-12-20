@@ -1,6 +1,6 @@
 import type { JiraLink, JiraTask } from "@codefactory/contracts";
 import type { JiraMcp } from "./mcp";
-import { descriptionText, parseTask, SEARCH_FIELDS } from "./parse";
+import { descriptionText, parseTask, payloadKeys, SEARCH_FIELDS } from "./parse";
 
 /**
  * What an agent session may do with a Jira task through CodeFactory's own connection to Atlassian
@@ -101,10 +101,30 @@ export function parseComments(issue: Record<string, Json>): JiraIssueDetail["com
   });
 }
 
+/** Whether an answer plainly says there are no moves: an empty list, or one under `transitions`. */
+function saysNone(payload: Json): boolean {
+  if (Array.isArray(payload)) return payload.length === 0;
+  if (!isObject(payload)) return false;
+  const inner = isObject(payload.data) ? payload.data : payload;
+  return Array.isArray(inner.transitions) && inner.transitions.length === 0;
+}
+
+/**
+ * The moves Jira offers a task. An answer this build can't read is an error naming its shape
+ * (keys only, never values), so it never reads as "no moves".
+ */
 async function transitionsOf(mcp: JiraMcp, ctx: JiraIssueContext, key: string) {
-  return parseTransitions(
-    await mcp.call("getTransitionsForJiraIssue", { cloudId: ctx.cloudId, issueIdOrKey: key }),
-  );
+  const payload = await mcp.call("getTransitionsForJiraIssue", {
+    cloudId: ctx.cloudId,
+    issueIdOrKey: key,
+  });
+  const offered = parseTransitions(payload);
+  if (offered.length === 0 && !saysNone(payload)) {
+    const shape =
+      typeof payload === "string" ? `text: ${payload.slice(0, 200)}` : payloadKeys(payload);
+    throw new Error(`Couldn't read Jira's list of moves for ${key} (answer: ${shape})`);
+  }
+  return offered;
 }
 
 /** Read a task of the linked project, with its latest comments and the moves it offers. */
