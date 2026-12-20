@@ -31,6 +31,7 @@ import {
   ReviewSessionResponse,
   SESSION_LOOKUP_MAX,
   SendMessageRequest,
+  SendMessageResponse,
   SessionSnapshot,
   SessionSnapshotQuery,
   SessionTranscriptExport,
@@ -450,6 +451,10 @@ describe("api schemas", () => {
     const tooMany = Array.from({ length: SESSION_LOOKUP_MAX + 1 }, (_, i) => `s-${i}`).join(",");
     expect(() => ListSessionsQuery.parse({ ids: tooMany })).toThrow();
     expect(SendMessageRequest.parse({ input: { text: "x" } }).whenBusy).toBe("queue");
+    // A session failover handed off passes a message on, and says where it went.
+    const passed = { status: "sent", sessionId: "s2" } as const;
+    expect(SendMessageResponse.parse(JSON.parse(JSON.stringify(passed)))).toEqual(passed);
+    expect(SendMessageResponse.parse({ status: "queued" })).toEqual({ status: "queued" });
   });
 
   it("extends the UI websocket protocol additively", () => {

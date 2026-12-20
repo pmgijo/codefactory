@@ -7,6 +7,7 @@ import {
   type HandoffSource,
   handoffTranscript,
   TRANSCRIPT_MAX,
+  unansweredRequest,
 } from "../src/services/sessions/handoff-brief";
 import type { FileEditCall } from "../src/services/sessions/repo";
 import { sampleSession } from "./helpers";
@@ -289,5 +290,42 @@ describe("the transcript the summary is written from", () => {
     expect(handoffTranscript([task, reply("On it.")], WT, task)).toBe(
       "User: Add a login page\nAgent: On it.",
     );
+  });
+});
+
+// A Claude turn failed at the model gateway's budget, and failover handed the session off to
+// Copilot. The brief summed up the earlier work but buried the message that turn never answered
+// ("verify every element of the worksheet"), so the new session decided the work was done.
+describe("a request that never got an answer", () => {
+  it("is the newest request with no reply after it, CodeFactory's own messages left out", () => {
+    const asked = user("Verify every element of the worksheet");
+    expect(unansweredRequest([user("Build the mock"), reply("Done"), asked])).toBe(asked);
+    expect(
+      unansweredRequest([asked, user("The previous turn stopped; continue", "codefactory")]),
+    ).toBe(asked);
+    expect(unansweredRequest([asked, reply("All covered")])).toBeNull();
+    expect(unansweredRequest([])).toBeNull();
+  });
+
+  it("comes whole in the closing, as the first thing to do, and not again under later requests", () => {
+    const asked = user(`Verify every element of the worksheet ${"x".repeat(900)}`);
+    const brief = buildHandoffBrief(
+      source({
+        requests: [user("Build the validator mock"), asked],
+        unanswered: asked,
+        note: "Claude stopped working, so CodeFactory moved the work to GitHub Copilot.",
+      }),
+    );
+    const still = brief.indexOf("## Still to answer");
+    expect(still).toBeGreaterThan(brief.indexOf("## Where it got to"));
+    expect(brief.slice(still)).toContain(asked.input.text);
+    expect(brief).toMatch(/Do it now, in full, before anything else/);
+    expect(brief).not.toContain("## Later requests");
+  });
+
+  it("says the task itself is still to do when its first turn never answered", () => {
+    const task = user("Add a login page");
+    const brief = buildHandoffBrief(source({ requests: [task], unanswered: task }));
+    expect(brief).toMatch(/The task above never got an answer.*Do it now/s);
   });
 });

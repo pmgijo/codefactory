@@ -178,7 +178,12 @@ export interface CodeFactoryClient {
    * (`output.truncated`): large outputs are fetched on demand, not pushed (§6).
    */
   getToolOutput(sessionId: string, itemId: string): Promise<ToolOutputResponse>;
-  sendMessage(sessionId: string, input: UserInputInit, mode: SendMode): Promise<void>;
+  /**
+   * Send a message to an agent session. Answers the session it went to when that isn't the one
+   * it was sent to (a session failover handed off passes it on, `SendMessageResponse.sessionId`).
+   */
+  // biome-ignore lint/suspicious/noConfusingVoidType: clients and test doubles that answer nothing stay valid.
+  sendMessage(sessionId: string, input: UserInputInit, mode: SendMode): Promise<string | void>;
   /**
    * Upload a file attached in the composer, streamed from disk as it is (no base64), before the
    * message that sends it names it by `uploadId`. Rejects with the server's message past the
