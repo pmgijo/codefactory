@@ -55,6 +55,7 @@ import { archivedRoleRefusal, isArchivedRoleSession } from "./archived-role";
 import { freezeChecks, loopByDefault, roundAfter, withRound } from "./checks";
 import { compactingRefusal, compactionRunning, compactRefusal, startCompaction } from "./compact";
 import { derivePurpose, deriveWorkKey, findConflicts } from "./conflicts";
+import { failoverContinuation } from "./failover-continuation";
 import { planFork } from "./fork";
 import { planHandoff } from "./handoff";
 import { type InputDecorator, mayHaveStarted } from "./input-decorator";
@@ -100,7 +101,7 @@ export interface SessionServiceDeps extends RunnerDeps {
    * Provider failover (`provider-failover.ts`): a new agent session whose provider is down starts
    * on its stand-in. The saved choice in Settings is not changed.
    */
-  failover?: Pick<ProviderHealth, "substitute">;
+  failover?: Pick<ProviderHealth, "substitute" | "isDown">;
 }
 
 /** What the session service needs from the checks loop (`ChecksLoop`). */
@@ -432,6 +433,13 @@ export class SessionService {
     assertProjectActive(this.deps.projects, session);
     // A newer session holds the role: this one stays archived (§8.1).
     if (isArchivedRoleSession(session)) throw archivedRoleRefusal(session);
+    // Failover moved its work on while its provider is down: a person's message goes there.
+    const health = this.deps.failover;
+    const next =
+      from === "user"
+        ? failoverContinuation(this.deps.repo, session, (p) => health?.isDown(p) ?? false)
+        : undefined;
+    if (next) return { ...(await this.send(next.id, req, from)), sessionId: next.id };
     if (NOT_STARTED.has(session.status)) return this.enqueue(id, req.input, from);
     // A turn on its way to the runner counts as running, though there is nothing to steer yet.
     // So does a session being retired: the message moves on with its queue (`stopKeepingQueue`).

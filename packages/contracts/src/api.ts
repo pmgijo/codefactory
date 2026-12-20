@@ -506,6 +506,12 @@ export type SendMessageRequestInit = z.input<typeof SendMessageRequest>;
 
 export const SendMessageResponse = z.object({
   status: z.enum(["sent", "queued", "steered"]),
+  /**
+   * The session the message went to, when it isn't the one it was sent to: a session provider
+   * failover handed off (§8.1) passes a person's message on to the session that continues its
+   * work while its own provider is down. Absent: it went where it was sent.
+   */
+  sessionId: Id.optional(),
 });
 export type SendMessageResponse = z.infer<typeof SendMessageResponse>;
 

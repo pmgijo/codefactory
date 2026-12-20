@@ -19,6 +19,7 @@ import { activeTurn } from "@/lib/transcript/reducer";
 import { latestFollowups } from "@/lib/transcript/timeline";
 import { useComposerStore } from "@/stores/composer";
 import { useNewSessionStore } from "@/stores/new-session";
+import { ContinuedInBanner } from "./failover-handoff";
 import { FirstMessage } from "./first-message";
 import { McpNotice } from "./mcp-notice";
 import { MergedCleanup } from "./merged-cleanup";
@@ -186,6 +187,7 @@ export function ThreadView({
           <SpecCard session={session} fitted />
           <MergedCleanup session={session} />
           <QueuedMessages session={session} running={running} />
+          <ContinuedInBanner session={session} />
           <SessionComposer session={session} running={running} checking={checking} />
         </>
       )}

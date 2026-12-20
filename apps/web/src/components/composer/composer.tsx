@@ -1,5 +1,6 @@
 import type { Session, UserInputInit } from "@codefactory/contracts";
 import { useMutation } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Archive, ArrowUp, ListPlus, Square, Zap } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -224,6 +225,7 @@ export function SessionComposer({
   checking?: boolean;
 }) {
   const client = useClient();
+  const navigate = useNavigate();
   const providers = useSnapshotData((s) => s.runner.providers, []);
   const archived = useProjectArchived(session.projectId);
   const { setText, clear } = useComposerStore.getState();
@@ -244,7 +246,14 @@ export function SessionComposer({
       });
       return { pendingId };
     },
-    onSuccess: (_d, { sendMode }, context) => {
+    onSuccess: (movedTo, { sendMode }, context) => {
+      // Passed on to the session that continues this one's work (provider failover): go there.
+      if (movedTo) {
+        if (context?.pendingId) usePendingSends.getState().clear(session.id, context.pendingId);
+        toast("Sent to the session that continues this work");
+        void navigate({ to: "/sessions/$sessionId", params: { sessionId: movedTo } });
+        return;
+      }
       // Queued messages show in the tray above the composer.
       if (sendMode === "steer") toast("Sent to the running turn");
       // The agent's copy normally replaces it at once; in case it never comes (queued after all).

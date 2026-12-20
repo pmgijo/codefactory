@@ -1,9 +1,11 @@
 import { existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import type { Session } from "@codefactory/contracts";
 import { forbidden, notFound } from "./errors";
 import { isInside, realPathOf } from "./files/path-guard";
 import { assertNotSecret } from "./secret-files";
+import type { SessionRepo } from "./sessions/repo";
 import { type WorkspaceFs, workspaceHttpError } from "./workspace-fs/workspace-fs";
 
 /**
@@ -21,6 +23,11 @@ export interface LocalOutgoingOptions {
   cwd: string;
   /** The session's own CodeFactory artifacts (screenshots, shared files). */
   artifactsDir: string;
+  /**
+   * Folders the session may also read from: the folder of the session it was handed off from
+   * (§9), whose files are the same work's (`handoffSourceFolder`).
+   */
+  alsoFrom?: readonly string[];
   /** CodeFactory's data folder, whose credential files are refused. */
   home?: string;
   use: OutgoingUse;
@@ -36,7 +43,9 @@ export function localOutgoingFile(path: string, opts: LocalOutgoingOptions): str
   const absolute = resolve(opts.cwd, path);
   const real = existsSync(absolute) && statSync(absolute).isFile() && realPathOf(absolute);
   if (!real) throw notFound(`File not found: ${path}`, "file_not_found");
-  const roots = [opts.cwd, tmpdir(), opts.artifactsDir].flatMap((p) => realPathOf(p) ?? []);
+  const roots = [opts.cwd, tmpdir(), opts.artifactsDir, ...(opts.alsoFrom ?? [])].flatMap(
+    (p) => realPathOf(p) ?? [],
+  );
   if (!roots.some((root) => isInside(root, real))) {
     throw forbidden(
       `Only files inside your working directory, the temp folder or your own CodeFactory artifacts can be ${opts.use}`,
@@ -74,4 +83,21 @@ export async function remoteOutgoingFile(
       not_found: { code: "file_not_found", message: `File not found: ${path}` },
     });
   }
+}
+
+/**
+ * The folder of the session `session` was handed off from (§9 Handoff, provider failover), while
+ * that session still has it: the new session continues the same work, so a file the earlier one
+ * made (a mock, a report) can be shared from it. Empty for any other session.
+ */
+export function handoffSourceFolder(
+  services: { sessionRepo: Pick<SessionRepo, "find"> },
+  session: Pick<Session, "forkedFrom">,
+): string[] {
+  const from = session.forkedFrom;
+  if (from?.kind !== "handoff") return [];
+  const source = services.sessionRepo.find(from.sessionId)?.session;
+  if (!source || source.worktreeRemovedAt) return [];
+  const folder = source.worktreePath ?? null;
+  return folder ? [folder] : [];
 }

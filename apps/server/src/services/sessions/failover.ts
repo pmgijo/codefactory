@@ -48,6 +48,10 @@ export interface AgentFailoverDeps {
   handoff: (sessionId: string, req: HandoffSessionRequest) => Promise<{ sessionId: string }>;
   /** The gateway rejected the key it holds now for this provider (its fingerprint is kept). */
   keyRejected?: (provider: string) => Promise<void>;
+  /** The session an earlier failover moved this one's work to, if any (`failoverContinuation`). */
+  continuation?: (session: Session) => Session | undefined;
+  /** The session's newest request that got no answer, to pass on (`unansweredRequest`). */
+  lastRequest?: (session: Session) => UserInput | null;
   /** Give a session back to the automatic retry, which decides about it as usual. */
   release: (sessionId: string) => void;
   log?: (message: string) => void;
@@ -203,6 +207,8 @@ export class AgentFailover {
   ): Promise<void> {
     const { health } = this.deps;
     health.markDown(session.provider, reason, message, retryAt);
+    // Already handed off before: the request goes to that session, not to another handoff.
+    if (await this.passOn(session, at, reason)) return;
     const loaded = this.deps
       .runnerFor(session.id)
       .providers()
@@ -219,7 +225,7 @@ export class AgentFailover {
     try {
       const { sessionId } = await this.deps.handoff(session.id, {
         provider: to,
-        note: `${from} stopped working (${REASON_TEXT[reason]}). Continue the work on ${nameOf(to)} from where it stopped.`,
+        note: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory moved the work to ${nameOf(to)}. Carry on from where it stopped; a request it never answered comes first.`,
       });
       this.deps.repo.update(session.id, (s) =>
         s.status === "idle" || s.status === "failed" ? { ...s, status: "stopped" } : s,
@@ -236,6 +242,44 @@ export class AgentFailover {
       });
       this.giveBack(session.id);
     }
+  }
+
+  /**
+   * When an earlier failover already moved this session's work to another one (a person reopened
+   * the stopped session, as before messages were passed on): send the request that just failed
+   * there, and stop this one again. False when there is none, or the request couldn't be sent.
+   */
+  private async passOn(
+    session: Session,
+    at: TurnRef,
+    reason: ProviderDownReason,
+  ): Promise<boolean> {
+    const next = this.deps.continuation?.(session);
+    const request = next ? this.deps.lastRequest?.(session) : null;
+    if (!next || !request) return false;
+    try {
+      await this.deps.send(next.id, request);
+    } catch (error) {
+      this.deps.log?.(`failover: ${session.id}: passing the request on: ${errorMessage(error)}`);
+      return false;
+    }
+    this.deps.repo.update(session.id, (s) =>
+      s.status === "idle" || s.status === "failed" ? { ...s, status: "stopped" } : s,
+    );
+    const from = nameOf(session.provider);
+    const to = nameOf(next.provider);
+    this.notice(session.id, at, "handed_off", {
+      message: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory sent this message to the ${to} session that continues this work.`,
+      data: {
+        action: "handed_off",
+        from: session.provider,
+        to: next.provider,
+        reason,
+        sessionId: next.id,
+      },
+    });
+    this.taken.delete(session.id);
+    return true;
   }
 
   private giveBack(sessionId: string): void {

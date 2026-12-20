@@ -174,7 +174,14 @@ describe("the checks send no prompt", () => {
 
 /** An agent session's failover, with a scripted store, runner and session service. */
 function failoverEnv(
-  opts: { gateway?: boolean; loaded?: string[]; on?: boolean; factory?: boolean } = {},
+  opts: {
+    gateway?: boolean;
+    loaded?: string[];
+    on?: boolean;
+    factory?: boolean;
+    /** An earlier failover already moved the work to this session. */
+    continuation?: string;
+  } = {},
 ) {
   const { h } = health({ on: opts.on ?? true });
   live.push(h);
@@ -227,6 +234,9 @@ function failoverEnv(
       return { sessionId: "s2" };
     },
     release: (id) => calls.push(`release ${id}`),
+    continuation: () =>
+      opts.continuation ? ({ id: opts.continuation, provider: "copilot" } as Session) : undefined,
+    lastRequest: () => ({ text: "Verify every element of the worksheet", attachments: [] }),
   });
   failover.start();
   const fail = (kind: string, message = "boom", turnId = "u1") =>
@@ -303,6 +313,16 @@ describe("an agent session whose provider fails", () => {
     env.failover.onGaveUp("s1", "t1", "u4", { kind: "transient", message: "502" });
     await env.failover.idle();
     expect(env.calls.at(-1)).toBe("release s1");
+  });
+
+  it("sends the failed request to the session an earlier failover moved the work to", async () => {
+    // The person reopened the stopped Claude session and asked again: no second hand-off.
+    const env = failoverEnv({ continuation: "s9" });
+    env.fail("usage_limit", "412 Portkey Usage Limits Policy exceeded");
+    await env.failover.idle();
+    expect(env.calls).toEqual(["send: Verify every element of the worksheet"]);
+    expect(env.notices()).toEqual(["handed_off"]);
+    expect(env.session().status).toBe("stopped");
   });
 
   it("does nothing while the switch is off", async () => {

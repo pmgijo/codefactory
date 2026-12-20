@@ -39,6 +39,7 @@ import {
   SandboxTrustCapture,
   SandboxTrustResponse,
   type SendMessageRequestInit,
+  SendMessageResponse,
   Session,
   SessionDetail,
   SessionFileContent,
@@ -149,7 +150,10 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
       get(`/sessions/${enc(id)}/items/${enc(itemId)}/output`, (v) => ToolOutputResponse.parse(v)),
     async sendMessage(id, input, mode) {
       const body: SendMessageRequestInit = { input, whenBusy: whenBusy[mode] };
-      await post(`/sessions/${enc(id)}/messages`, body);
+      const res = await post(`/sessions/${enc(id)}/messages`, body, (v) =>
+        SendMessageResponse.parse(v),
+      );
+      return res.sessionId && res.sessionId !== id ? res.sessionId : undefined;
     },
     async decideSpec(id, decision) {
       return post(`/sessions/${enc(id)}/spec`, decision);

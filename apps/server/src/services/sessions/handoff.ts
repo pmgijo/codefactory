@@ -12,7 +12,7 @@ import { type RunnerPort, toServiceError } from "../runner-port";
 import type { UtilityService } from "../utility";
 import { freezeChecks } from "./checks";
 import type { ForkStart } from "./fork";
-import { buildHandoffBrief, handoffTranscript } from "./handoff-brief";
+import { buildHandoffBrief, handoffTranscript, unansweredRequest } from "./handoff-brief";
 import { inheritedStarter } from "./origin";
 import { planModeUnsupported, readOnlyUnsupported } from "./permissions";
 import type { SessionRepo, StoredStartMeta } from "./repo";
@@ -25,6 +25,8 @@ const TITLE_MAX = 200;
 const SETTLE_TIMEOUT_MS = 120_000;
 /** Root-thread items the utility model's transcript is made from (the newest of them). */
 const TRANSCRIPT_ITEMS = 600;
+/** How far back the newest unanswered request is looked for (user and assistant messages). */
+const UNANSWERED_LOOKBACK = 20;
 
 /**
  * A new session that continues another one from a brief, ready to be created and launched. Its
@@ -150,6 +152,9 @@ export async function planHandoff(
     edits: repo.fileEdits(now.id),
     summary,
     note: req.note,
+    unanswered: unansweredRequest(
+      repo.rootItems(now, ["user_message", "assistant_message"], UNANSWERED_LOOKBACK),
+    ),
   });
   return handoffPlan(now, project, target, checkpoint, brief, req);
 }

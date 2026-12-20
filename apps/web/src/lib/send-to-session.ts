@@ -11,8 +11,10 @@ export async function sendToSession(
   session: Session,
   input: UserInputInit,
   mode: SendMode,
-): Promise<void> {
-  if (session.role === "agent") return client.sendMessage(session.id, input, mode);
+): Promise<string | undefined> {
+  // A session failover handed off may pass the message on: the session it went to.
+  if (session.role === "agent")
+    return (await client.sendMessage(session.id, input, mode)) ?? undefined;
   await client.orchestration.send(
     session.role,
     session.projectId,

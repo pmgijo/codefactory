@@ -79,7 +79,9 @@ import { ArchiveOnMerge } from "./sessions/archive-on-merge";
 import { AutoRetry, type AutoRetryDeps } from "./sessions/auto-retry";
 import { ChecksLoop } from "./sessions/checks-loop";
 import { AgentFailover } from "./sessions/failover";
+import { failoverContinuation } from "./sessions/failover-continuation";
 import { GeneratedImages } from "./sessions/generated-images";
+import { unansweredRequest } from "./sessions/handoff-brief";
 import { SessionLauncher } from "./sessions/launcher";
 import { SessionLifecycle } from "./sessions/lifecycle";
 import { Outbox } from "./sessions/outbox";
@@ -438,6 +440,14 @@ export function createServices(opts: ServicesOptions): AppServices {
     keyRejected: (provider) => rejectedKeys.remember(provider),
     send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
     handoff: (id, req) => sessions.handoff(id, req),
+    // Any status: a person may have reopened the stopped session before messages were passed on.
+    continuation: (session) =>
+      failoverContinuation(sessionRepo, { ...session, status: "stopped" }, (p) =>
+        providerHealth.isDown(p),
+      ),
+    lastRequest: (session) =>
+      unansweredRequest(sessionRepo.rootItems(session, ["user_message", "assistant_message"], 20))
+        ?.input ?? null,
     release: (id) => autoRetryRef?.evaluate(id),
     log: opts.log,
   });

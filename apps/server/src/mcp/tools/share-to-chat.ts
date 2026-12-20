@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { z } from "zod";
 import { MAX_ATTACHMENT_BYTES } from "../../services/artifacts";
-import { localOutgoingFile } from "../../services/outgoing-paths";
+import { handoffSourceFolder, localOutgoingFile } from "../../services/outgoing-paths";
 import { assertNotSecret } from "../../services/secret-files";
 import { readOutgoingFile } from "../../services/workspace-fs/outgoing";
 import { remoteWorkspaceFs } from "../../services/workspace-fs/workspace-fs";
@@ -63,6 +63,7 @@ export const shareToChat = defineTool({
       const real = localOutgoingFile(input.path, {
         cwd: session.cwd,
         artifactsDir: services.artifacts.sessionDir(session.id),
+        alsoFrom: handoffSourceFolder(services, session),
         home: services.paths.home,
         use: "shared",
       });

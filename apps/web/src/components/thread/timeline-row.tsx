@@ -11,6 +11,7 @@ import { QuestionCard } from "./cards/question-card";
 import { SharedArtifactCard, sharedArtifactOf } from "./cards/shared-artifact-card";
 import { ErrorCard, NoticeCard, PlanCard, TodoCard } from "./cards/simple-cards";
 import { SubagentCard } from "./cards/subagent-card";
+import { FailoverHandoffCard, failoverHandoffOf } from "./failover-handoff";
 import { ForkFromHere } from "./fork-from-here";
 import { AssistantMessage, UserMessage } from "./messages";
 import { HookRow } from "./work/hook-row";
@@ -134,6 +135,8 @@ export const TimelineRowView = memo(function TimelineRowView({
           if (notices) return <NoticeBatchCard notices={notices} />;
           const checks = checkRunOf(item);
           if (checks) return <CheckRunCard item={item} data={checks} sessionId={sessionId} />;
+          const next = failoverHandoffOf(item);
+          if (next) return <FailoverHandoffCard item={item} sessionId={next} />;
           return <NoticeCard item={item} />;
         }
         case "error":

@@ -65,6 +65,32 @@ export interface HandoffSource {
   summary: string | null;
   /** What the user wants done next. */
   note?: string;
+  /**
+   * The source's newest request that never got an answer (its turn failed or was cut off before
+   * the agent replied): the new session's first job, quoted whole (`unansweredRequest`).
+   */
+  unanswered?: ItemOf<"user_message"> | null;
+}
+
+/**
+ * The newest request in `items` (root-thread user and assistant messages, oldest first) that no
+ * assistant message follows: one whose turn failed or was cut off before any answer. CodeFactory's
+ * own messages (a retry's "continue") don't count as requests.
+ */
+export function unansweredRequest(
+  items: readonly { kind: string }[],
+): ItemOf<"user_message"> | null {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i] as ItemOf<"user_message"> | { kind: string };
+    if (item.kind === "assistant_message") return null;
+    if (
+      item.kind === "user_message" &&
+      (item as ItemOf<"user_message">).input.from !== "codefactory"
+    ) {
+      return item as ItemOf<"user_message">;
+    }
+  }
+  return null;
 }
 
 /**
@@ -134,8 +160,11 @@ export function task(src: Pick<HandoffSource, "session" | "requests">): string {
 }
 
 /** Later messages to the source, CodeFactory's own (retries, wake-ups, PR feedback) left out. */
-export function laterRequests(src: Pick<HandoffSource, "requests">): string | null {
-  const later = src.requests.slice(1).filter((m) => m.input.from !== "codefactory");
+export function laterRequests(src: Pick<HandoffSource, "requests" | "unanswered">): string | null {
+  // The unanswered one has its own section, whole, in the closing.
+  const later = src.requests
+    .slice(1)
+    .filter((m) => m.input.from !== "codefactory" && m.id !== src.unanswered?.id);
   if (later.length === 0) return null;
   const shown = later.slice(-REQUESTS_SHOWN);
   const omitted = later.length - shown.length;
@@ -187,7 +216,15 @@ function closing(src: HandoffSource): string {
   const next = src.note?.trim()
     ? `## What to do next (from the user)\n\n${src.note.trim()}`
     : "## What to do next\n\nContinue the work where it left off.";
-  return `${next}\n\nCheck the code's current state (\`git status\`, \`git diff ${base}\`) before relying on this brief.`;
+  const check = `Check the code's current state (\`git status\`, \`git diff ${base}\`) before relying on this brief.`;
+  const open = src.unanswered;
+  if (!open) return `${next}\n\n${check}`;
+  // Never answered: the new session's first job, not background to read (it is always whole here).
+  const first = open.id === src.requests[0]?.id;
+  const request = first
+    ? "## Still to answer\n\nThe task above never got an answer: its turn stopped before the agent replied, so nothing was done for it yet. Do it now."
+    : `## Still to answer\n\nThis request never got an answer: its turn stopped before the agent replied, so nothing was done for it yet. Do it now, in full, before anything else; the work above is only background to it.\n\n${message(open.input, TASK_MAX)}`;
+  return `${request}\n\n${next}\n\n${check}`;
 }
 
 /**
