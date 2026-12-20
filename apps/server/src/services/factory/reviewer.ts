@@ -336,6 +336,8 @@ export async function reviewerStalled(
       ctx.store.updateItem(item.id, (i) => ({ ...i, note }), { touch: false });
     return loop;
   }
+  // Failover is reloading its gateway key: it continues by itself (`AgentFailover`).
+  if (s.status === "failed" && ctx.sessions.failoverBusy(s.id)) return loop;
   const cause =
     providerRestarts(item) < MAX_PROVIDER_RESTARTS ? providerFailure(ctx.repo, ctx.inbox, s) : null;
   if (cause) return reviewerProviderFailed(ctx, loop, item, s, cause);

@@ -9,6 +9,7 @@ import {
 } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { type FactoryContext, factoryNotice, pauseLoop, raiseInbox } from "./context";
+import { lastTurnError, withFailureDetail } from "./failure-detail";
 import { stopAtCap } from "./guard-state";
 import { stoppedSinceNudge } from "./idle";
 import { advanceInterview } from "./interview-flow";
@@ -117,10 +118,14 @@ export async function advanceBuilding(
     // either; one a person stopped is their call. One its provider refused to open (a CLI too
     // old, signed out) also keeps new work off the provider, so the retry starts elsewhere.
     if (s.status === "failed") {
+      // Failover is reloading its gateway key: it continues by itself (`AgentFailover`).
+      if (ctx.sessions.failoverBusy(s.id)) return loop;
       const cause = providerFailure(ctx.repo, ctx.inbox, s);
       if (cause && providerWide(cause)) ctx.sessions.providerFailed(s.provider, cause);
       if (revert) return revertStartFailed(ctx, project, loop, item, revertSessionFailure(ctx, s));
-      return failItem(ctx, loop, item, BUILDER_FAILED_REASON, infra);
+      const name = ctx.sessions.displayName(s.provider);
+      const reason = withFailureDetail(BUILDER_FAILED_REASON, ctx.repo, s, { name, cause });
+      return failItem(ctx, loop, item, reason, infra);
     }
     return fail("The builder session stopped without a pull request");
   }
@@ -165,7 +170,8 @@ export async function advanceBuilding(
       return loop;
     }
     if (stoppedSinceNudge(s, asked, ctx.now(), loop.tuning)) {
-      return fail(`The builder ended without reporting its ${step}`);
+      const error = lastTurnError(ctx.repo, s);
+      return fail(`The builder ended without reporting its ${step}${error ? `: ${error}` : ""}`);
     }
     return loop;
   }

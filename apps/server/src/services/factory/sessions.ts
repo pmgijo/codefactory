@@ -3,6 +3,7 @@ import {
   type FactoryItem,
   isActiveSession,
   type ModelInfo,
+  type Project,
   type Session,
   StartSessionRequest,
   type StartSessionRequestInit,
@@ -84,7 +85,23 @@ export interface FactorySessionsDeps {
   repo: SessionRepo;
   runner: RunnerPort;
   availability: ProviderAvailability;
+  /** Provider failover (the switch "Switch provider automatically when a limit is hit"). */
+  failover?: FactoryFailover;
   log?: (message: string) => void;
+}
+
+/**
+ * What the factory uses of provider failover (`AgentFailover`, `ProviderHealth`): with the switch
+ * on, work held by a provider that can't run moves to one that can instead of waiting for it,
+ * and a provider backed off for its sign-in is checked (zero-token) so it comes back once fixed.
+ */
+export interface FactoryFailover {
+  /** Whether the switch is on. */
+  enabled(): boolean;
+  /** Failover is reloading this session's gateway key: the session continues by itself. */
+  busy(sessionId: string): boolean;
+  /** A factory session on `provider` failed to sign in: check it until it works again. */
+  signinFailed(provider: string, message: string): void;
 }
 
 /** Starts and stops the factory's agent sessions through the normal session service (§8.2). */
@@ -213,6 +230,26 @@ export class FactorySessions {
   providerFailed(provider: string, cause: ProviderCause, failedAt?: string): void {
     if (failedAt && this.deps.availability.changedSince(provider, failedAt)) return;
     this.deps.availability.markFailed(provider, cause.reason, cause.until, cause.signin);
+    if (cause.signin) this.deps.failover?.signinFailed(provider, cause.reason);
+  }
+
+  /**
+   * Whether work held by a provider that can't run moves to another one instead of waiting for
+   * it: with the failover switch on, outside projects whose sessions run in containers (only a
+   * provider that reaches its model through the gateway runs there, so another may not start).
+   */
+  switchesProvider(project: Pick<Project, "execution">): boolean {
+    return (this.deps.failover?.enabled() ?? false) && project.execution.backend !== "docker";
+  }
+
+  /** Failover is reloading the session's gateway key; it continues by itself. */
+  failoverBusy(sessionId: string): boolean {
+    return this.deps.failover?.busy(sessionId) ?? false;
+  }
+
+  /** `provider` works again (failover's checks passed): new work may use it at once. */
+  providerWorks(provider: string): void {
+    this.deps.availability.recheck(provider);
   }
 
   /**

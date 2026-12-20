@@ -6,7 +6,7 @@ import type { FactoryContext } from "./context";
 import { recheckOf } from "./recheck";
 import { isBusy, REVIEW_WORK_KEY_PREFIX } from "./sessions";
 import { ACTIVE_STAGES, OWNED_STAGES, WAITING_STAGES } from "./store";
-import { BUILDER_FAILED_REASON } from "./turn-race";
+import { isBuilderFailed } from "./turn-race";
 
 /**
  * Starts the runner left unanswered (§10.1, issue #492). Under load, `session.start` can time
@@ -64,7 +64,7 @@ export async function settleLateStarts(
   for (const i of items) {
     if (i.reviewerSessionId) inUse.add(i.reviewerSessionId);
     if (!i.builderSessionId) continue;
-    if (i.stage === "failed" && i.reason === BUILDER_FAILED_REASON) {
+    if (i.stage === "failed" && isBuilderFailed(i.reason)) {
       lostBuilders.set(i.builderSessionId, i);
     } else {
       inUse.add(i.builderSessionId);

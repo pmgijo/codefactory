@@ -46,6 +46,8 @@ export function itemTrailInput(
     plan: planStanding(item),
     mergeWaitsOnPerson: item.stage === "escalated" || prWaitsForYou,
     reverted: item.stage === "reverted",
+    // What stopped it, on the step it stopped at (its builder's provider rejecting the key…).
+    stoppedReason: item.stage === "failed" ? item.reason : null,
     // A bug that wasn't reproduced, or a feature that isn't to be built, stopped at its first step.
     prepared: ["reproduced", "implement", "plan"].includes(item.investigation?.outcome ?? ""),
     pr: item.pr,

@@ -333,6 +333,16 @@ describe("the gate trail (§10.1)", () => {
     }
   });
 
+  it("says on the step stopped work stopped at why it stopped, when that is known", () => {
+    const failed = (input: Partial<GateTrailInput>) =>
+      gateTrail(work({ type: "bug", step: "stopped", ...input })).find((s) => s.state === "failed");
+    expect(failed({})?.detail).toBe("Stopped here");
+    const reason =
+      "The builder session failed without a pull request: Claude Code is not signed in";
+    expect(failed({ stoppedReason: reason })).toMatchObject({ step: "reproduce", detail: reason });
+    expect(failed({ stoppedReason: reason, reverted: true })?.detail).toBe("Reverted");
+  });
+
   it("locks every step of work that was never taken on", () => {
     expect(marks({ step: "ignored" }).every((m) => m.endsWith(":locked"))).toBe(true);
   });

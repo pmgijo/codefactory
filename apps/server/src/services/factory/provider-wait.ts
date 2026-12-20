@@ -6,7 +6,8 @@ import { neverRanTurn } from "./sessions";
 
 /**
  * Work waiting on a provider (§10.1, Provider availability): an item that failed for a reason
- * outside its code goes back by itself only once its builder's provider can take work again.
+ * outside its code goes back by itself only once its builder's provider can take work again,
+ * unless failover moves it to another provider (`movesOffProvider`).
  * While that provider is signed out, at its usage limit or not installed, the item's open PR
  * doesn't count toward the work-in-progress limit (`wip.ts`), so a provider being out never
  * stops new work on the others. The status says which PRs wait on what, and the PM hears once
@@ -37,12 +38,26 @@ export function awaitedProvider(
   item: FactoryItem,
   available: readonly string[],
 ): string | null | undefined {
+  if (available.length === 0) return null;
   const builder = prAgent(ctx, item);
   // One that never ran a turn holds nothing there: a fresh builder starts anywhere (`recover.ts`).
   if (builder && !available.includes(builder.provider) && !neverRanTurn(ctx.repo, builder)) {
-    return builder.provider;
+    // With failover on, the work moves to a provider that can take it (`movesOffProvider`).
+    return movesOffProvider(ctx, item.projectId) ? undefined : builder.provider;
   }
-  return available.length === 0 ? null : undefined;
+  return undefined;
+}
+
+/**
+ * Whether work whose builder is on a provider that can't take work goes to a fresh agent on one
+ * that can, instead of waiting (`FactorySessions.switchesProvider`): the failover switch.
+ */
+export function movesOffProvider(ctx: FactoryContext, projectId: string): boolean {
+  try {
+    return ctx.sessions.switchesProvider(ctx.projects.get(projectId));
+  } catch {
+    return false;
+  }
 }
 
 /** "Codex (not signed in)", "Codex (at its usage limit until Tue 06:00)". */

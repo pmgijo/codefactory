@@ -24,6 +24,7 @@ import type { Exec, ExecResult } from "../../src/services/exec";
 import type { RateLimitReading } from "../../src/services/factory/availability";
 import { FactoryService } from "../../src/services/factory/factory-service";
 import type { LedgerTurn } from "../../src/services/factory/item-cost";
+import type { FactoryFailover } from "../../src/services/factory/sessions";
 import { VISION_TEMPLATE } from "../../src/services/factory/vision";
 import { InboxService } from "../../src/services/inbox-service";
 import type { NoticeDraft } from "../../src/services/orchestration/notices";
@@ -153,6 +154,8 @@ export function createFactoryEnv(
      * midnight. A test that already fakes `Date` (`vi.useFakeTimers`) keeps its own clock.
      */
     startAt?: Date;
+    /** Provider failover as the server wires it (`FactoryFailover`); absent: none. */
+    failover?: FactoryFailover;
   } = {},
 ): FactoryEnv {
   // Before anything is stamped: the project, its events and every session run on this clock.
@@ -404,6 +407,7 @@ export function createFactoryEnv(
       github: gh,
       complete: (_job, system, prompt) => env.model(system, prompt),
       contextSlugs: () => env.contextSlugs,
+      failover: opts.failover,
       archiveSession: async (sessionId) => {
         env.archived.push(sessionId);
         const at = new Date().toISOString();
