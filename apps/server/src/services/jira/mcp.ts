@@ -24,7 +24,7 @@ export class JiraSignInNeeded extends Error {
 export class JiraToolMissing extends Error {
   constructor(
     readonly tool: string,
-    offered: readonly string[],
+    readonly offered: readonly string[],
   ) {
     super(
       `Atlassian's MCP server doesn't offer ${tool} to this sign-in, which can use: ${[...offered].sort().join(", ") || "nothing"}. Signing in to Atlassian again (Settings > Jira) and allowing what it asks may add it; if it doesn't, an Atlassian admin may have limited the Atlassian MCP server for your organisation.`,
@@ -52,13 +52,21 @@ export class AtlassianMcp implements JiraMcp {
   private async connect(): Promise<Client> {
     if (this.client) return this.client;
     const client = new Client({ name: "codefactory", version: SOURCE_VERSION });
-    const transport = new StreamableHTTPClientTransport(new URL(this.url), {
-      authProvider: this.oauth,
-    });
+    // By default Atlassian lists only its few primary tools; `tools=all` lists every tool the
+    // sign-in may use (a task's moves are not primary). The sign-in itself is unchanged.
+    const url = new URL(this.url);
+    url.searchParams.set("tools", "all");
+    const transport = new StreamableHTTPClientTransport(url, { authProvider: this.oauth });
     try {
       await client.connect(transport);
-      const { tools } = await client.listTools();
-      this.schemas = new Map(tools.map((t) => [t.name, t.inputSchema]));
+      const schemas = new Map<string, { properties?: Record<string, unknown> }>();
+      let cursor: string | undefined;
+      do {
+        const page = await client.listTools(cursor ? { cursor } : undefined);
+        for (const t of page.tools) schemas.set(t.name, t.inputSchema);
+        cursor = page.nextCursor;
+      } while (cursor);
+      this.schemas = schemas;
     } catch (error) {
       await client.close().catch(() => undefined);
       if (error instanceof UnauthorizedError) throw new JiraSignInNeeded();

@@ -110,23 +110,22 @@ function saysNone(payload: Json): boolean {
 }
 
 /**
- * The moves Jira offers a task. An answer this build can't read is an error naming its shape
- * (keys only, never values), so it never reads as "no moves".
- */
-/**
  * The first of `tools` Atlassian offers, called with `args` (each fitted to its own schema).
  * Atlassian renames tools (`addCommentToJiraIssue` became `addOrEditJiraIssueComment`), so the
  * current name comes first and the earlier one after it.
  */
 async function callFirst(mcp: JiraMcp, tools: readonly string[], args: Record<string, unknown>) {
-  for (const [i, tool] of tools.entries()) {
+  let offered: readonly string[] = [];
+  for (const tool of tools) {
     try {
       return await mcp.call(tool, args);
     } catch (error) {
-      if (!(error instanceof JiraToolMissing) || i === tools.length - 1) throw error;
+      if (!(error instanceof JiraToolMissing)) throw error;
+      offered = error.offered;
     }
   }
-  return null;
+  // None is offered: say so once, naming every tool tried and what the sign-in can use.
+  throw new JiraToolMissing(tools.join(" or "), offered);
 }
 
 /** The moves in an answer, or null when it carries no list of moves at all. */
@@ -136,8 +135,8 @@ function movesIn(payload: Json): JiraTransition[] | null {
 }
 
 /**
- * The moves Jira offers a task. Read with the task itself (`expand: transitions` on
- * `getJiraIssue`, which Atlassian lists directly), else with the earlier transitions tool. An
+ * The moves Jira offers a task: from the task itself when Atlassian sent them with it, else from
+ * the transitions tool (`listJiraIssueTransitions`, earlier `getTransitionsForJiraIssue`). An
  * answer this build can't read is an error naming its shape (keys only), never "no moves".
  */
 async function transitionsOf(
@@ -146,17 +145,9 @@ async function transitionsOf(
   key: string,
   withIssue?: Json,
 ): Promise<JiraTransition[]> {
-  const issue =
-    withIssue ??
-    (await mcp.call("getJiraIssue", {
-      cloudId: ctx.cloudId,
-      issueIdOrKey: key,
-      fields: ["status"],
-      expand: "transitions",
-    }));
-  const inline = movesIn(issue);
+  const inline = withIssue === undefined ? null : movesIn(withIssue);
   if (inline) return inline;
-  const payload = await mcp.call("getTransitionsForJiraIssue", {
+  const payload = await callFirst(mcp, ["listJiraIssueTransitions", "getTransitionsForJiraIssue"], {
     cloudId: ctx.cloudId,
     issueIdOrKey: key,
   });

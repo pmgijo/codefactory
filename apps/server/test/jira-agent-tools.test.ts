@@ -36,7 +36,9 @@ function scripted(issue: unknown = null): JiraMcp & { calls: { tool: string; arg
     async call(tool, args) {
       calls.push({ tool, args });
       if (tool === "getJiraIssue") return issue;
-      if (tool === "getTransitionsForJiraIssue") return TRANSITIONS;
+      if (tool === "listJiraIssueTransitions" || tool === "getTransitionsForJiraIssue") {
+        return TRANSITIONS;
+      }
       return { ok: true };
     },
     close: async () => undefined,
@@ -113,7 +115,12 @@ describe("Jira tasks for agents", () => {
 
   it("uses Atlassian's current names: moves read with the task, the renamed comment tool", async () => {
     const calls: string[] = [];
-    const offered = new Set(["getJiraIssue", "addOrEditJiraIssueComment", "transitionJiraIssue"]);
+    const offered = new Set([
+      "getJiraIssue",
+      "listJiraIssueTransitions",
+      "addOrEditJiraIssueComment",
+      "transitionJiraIssue",
+    ]);
     const mcp: JiraMcp = {
       async call(tool, args) {
         if (!offered.has(tool)) throw new JiraToolMissing(tool, [...offered]);
@@ -122,6 +129,7 @@ describe("Jira tasks for agents", () => {
           expect(args).toMatchObject({ expand: "transitions" });
           return { key: "PAY-142", fields: { summary: "Retry" }, ...TRANSITIONS };
         }
+        if (tool === "listJiraIssueTransitions") return TRANSITIONS;
         return { ok: true };
       },
       close: async () => undefined,
@@ -133,10 +141,22 @@ describe("Jira tasks for agents", () => {
     await commentOnIssue(mcp, ctx, "PAY-142", "PR is up");
     expect(calls).toEqual([
       "getJiraIssue",
-      "getJiraIssue",
+      "listJiraIssueTransitions",
       "transitionJiraIssue",
       "addOrEditJiraIssueComment",
     ]);
+  });
+
+  it("names every tool tried and what the sign-in can use when none is offered", async () => {
+    const mcp: JiraMcp = {
+      async call(tool) {
+        throw new JiraToolMissing(tool, ["getJiraIssue", "searchJiraIssuesUsingJql"]);
+      },
+      close: async () => undefined,
+    };
+    await expect(moveIssue(mcp, ctx, "PAY-142", "Done")).rejects.toThrow(
+      /listJiraIssueTransitions or getTransitionsForJiraIssue.*can use: getJiraIssue, searchJiraIssuesUsingJql/,
+    );
   });
 
   it("falls back to the earlier comment tool where only it is offered", async () => {
