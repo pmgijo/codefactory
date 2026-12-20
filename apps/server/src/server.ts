@@ -1,5 +1,6 @@
 import { rmSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 import {
   CODEFACTORY_VERSION,
   HOME_RUNNER_ID,
@@ -12,11 +13,13 @@ import { Hono } from "hono";
 import { WebSocketServer } from "ws";
 import { contentSecurityPolicy } from "./content-security";
 import { type Database, openDatabase } from "./db/client";
+import { findRunnerRecord } from "./events/runner-projection";
 import { EventStore } from "./events/store";
 import { readClaudeSettings } from "./execution/agents/detect";
 import { SandboxAgentsService } from "./execution/agents/service";
 import type { ExecutionBackend } from "./execution/backend";
 import { DockerBackend } from "./execution/docker/backend";
+import { SandboxPool } from "./execution/pool";
 import { SandboxService } from "./execution/sandboxes";
 import { SandboxTrustService } from "./execution/trust/service";
 import { writeJsonFile } from "./json-file";
@@ -250,12 +253,25 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     ...(docker instanceof DockerBackend ? { docker } : {}),
     trust: sandboxTrust,
   });
+  // "Keep sandboxes ready": idle sandboxes for the next sessions; does nothing while it is off.
+  const sandboxPool = new SandboxPool({
+    docker,
+    settings: () => settings.get().sandboxes,
+    shapeFile: join(paths.home, "sandbox-pool.json"),
+    taken: (recordId) => {
+      const record = findRunnerRecord(database.db, recordId);
+      return record !== undefined && record.state !== "deleted";
+    },
+    log,
+  });
+  settings.onChange(() => sandboxPool.fill());
   const sandboxes = new SandboxService({
     db: database.db,
     hub: runners,
     docker,
     trust: sandboxTrust,
     agents: sandboxAgents,
+    pool: sandboxPool,
     // Sandboxes run only providers that need no credentials yet: Fake, when the server has it.
     fake: opts.enableFakeProvider === true,
     connectTimeoutMs: opts.sandboxConnectTimeoutMs,
@@ -451,6 +467,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   // Sessions in containers from before this start continue there, through new links.
   void sandboxes.reattach();
+  // Idle sandboxes left from before go; with "Keep sandboxes ready" on, the pool fills again.
+  void sandboxPool.start(async () => (await docker.prepare()).image);
 
   async function close(closeOpts: { stopRunner?: boolean } = {}): Promise<void> {
     closing ??= (async () => {
@@ -482,6 +500,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       await redetectorStopped;
       stopUpdateEvents();
       stopTerminalEvents();
+      // Idle sandboxes go with the server; a slow Docker never holds up the stop for long.
+      await Promise.race([sandboxPool.stop(), new Promise((r) => setTimeout(r, 15_000).unref())]);
       await runners.close({ stopHome: closeOpts.stopRunner });
       hub.close();
       wss.close();

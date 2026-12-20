@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AutonomyLevel, ProviderId, QuietHours, ReasoningEffort } from "./common";
 import { GatewaySettings } from "./gateway";
 import { DEFAULT_ATTACHMENT_LIMIT_MB, MAX_ATTACHMENT_LIMIT_MB } from "./input";
+import { SANDBOX_POOL_DEFAULT, SANDBOX_POOL_MAX } from "./sandbox-pool";
 import { SnykSettings, WizSettings } from "./security";
 import { SonarSettings } from "./sonar";
 import { StorageSettings } from "./storage";
@@ -373,6 +374,14 @@ export const Settings = z.object({
        * need no sign-in run in containers, as before.
        */
       agents: z.boolean().default(false),
+      /**
+       * "Keep sandboxes ready" (`sandbox-pool.ts`): CodeFactory keeps `warmPoolSize` sandboxes
+       * started and idle, shaped like the last one a session used, so the next session skips the
+       * container's start. Off (the default): every sandbox starts when its session does.
+       */
+      warmPool: z.boolean().default(false),
+      /** How many idle sandboxes "Keep sandboxes ready" keeps (`SANDBOX_POOL_MAX` at most). */
+      warmPoolSize: z.int().min(1).max(SANDBOX_POOL_MAX).default(SANDBOX_POOL_DEFAULT),
     })
     .prefault({}),
   /** Master switch; individual automations are still off by default (§10). */

@@ -471,6 +471,16 @@ If the user wants *all* model traffic to come from sandboxes (a self-hosted serv
 
 Pausing kills processes, so the runner journal (on the box's disk) and provider resume tokens carry sessions across. A session whose sandbox was deleted is restored in a new one from its pushed branch, or from its last checkpoint bundle.
 
+### 16.1 Keep sandboxes ready (built, `docker`)
+
+Most of a new sandbox's wait is the volume, the container and the runner's boot, none of which depends on the session. **Keep sandboxes ready** (`Settings.sandboxes.warmPool`, off by default, under Settings → General → Docker sandboxes) keeps a few of them started and idle (`warmPoolSize`, 2 by default, at most 4, for a laptop) so a session skips that wait.
+
+- **Shape.** A sandbox's spec without its owner: image, CPU and memory limits, network, allow-list, upstream proxy, certificates folder, agents volume. The pool keeps one shape, the last a session used, saved in `<home>/sandbox-pool.json` (no secret in it) so it can fill again after a restart on the new version's image. A session takes an idle sandbox only when its own would have exactly that shape; otherwise it starts its own as before, and the pool switches to the new shape, removing the old ones.
+- **Taking one.** `SandboxService.place` asks the pool first; an idle sandbox that stopped is removed and the next is tried. The taken sandbox's runner is then registered for the session and connected, exactly as a fresh one, and the pool starts a replacement in the background. If connecting fails for any reason but a missing provider, the session gets a fresh sandbox instead.
+- **Nothing in it.** An idle sandbox is a container of the runner image with its own empty volume (labels `session=pool`, runner record id `pool-…`). The clone, GitHub credentials and the model gateway key reach it over the runner link only after a session takes it.
+- **Bounded.** Never more than the size of one shape. Turning it off or lowering the size removes idle sandboxes at once; they are removed when the server stops, and any left from a crash when it starts (a sandbox a session took keeps its own record and is never touched). There is no retry loop: a failed start is shown in Settings and the next session tries again.
+- **Off.** No Docker command, timer or file read; a machine where it was never on doesn't even look for leftovers.
+
 ## 17. Open questions for the user
 
 1. **Network (§7).** Approve the exec link as the only remote transport for now, which leaves the 127.0.0.1 rule unchanged? The dial-out attach listener would come later and only on request.

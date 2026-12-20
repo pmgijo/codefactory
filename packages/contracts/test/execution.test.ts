@@ -284,7 +284,13 @@ describe("sandbox network", () => {
   });
 
   it("has the sandbox kill switch on by default", () => {
-    expect(Settings.parse({}).sandboxes).toEqual({ enabled: true, proxy: null, agents: false });
+    expect(Settings.parse({}).sandboxes).toEqual({
+      enabled: true,
+      proxy: null,
+      agents: false,
+      warmPool: false,
+      warmPoolSize: 2,
+    });
     expect(Settings.parse({ sandboxes: { enabled: false } }).sandboxes.enabled).toBe(false);
   });
 });

@@ -46,6 +46,7 @@ import type {
   SandboxAgentsSetupResponse,
   SandboxAgentsStatus,
   SandboxCheckResponse,
+  SandboxPoolStatus,
   SandboxTrustCapture,
   SandboxTrustResponse,
   Session,
@@ -279,6 +280,8 @@ export interface CodeFactoryClient {
   sandboxAgents(): Promise<SandboxAgentsStatus>;
   /** Install Claude Code for sandboxes and check the gateway from a container. */
   setupSandboxAgents(): Promise<SandboxAgentsSetupResponse>;
+  /** "Keep sandboxes ready": how many idle sandboxes are ready and starting. */
+  sandboxPool(): Promise<SandboxPoolStatus>;
   /**
    * Save the manual project order (§13): every non-archived project id, exactly once.
    * Resolves with the projects in their new order.

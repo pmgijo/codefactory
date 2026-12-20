@@ -23,6 +23,7 @@ import { BackendError, type ExecutionBackend } from "./backend";
 import { checkClone, deletedMessage, keptOutcome } from "./clone-check";
 import { SANDBOX_HOME } from "./docker/args";
 import { sandboxUpstreamProxy } from "./egress";
+import type { PoolShape, SandboxPool } from "./pool";
 import type { SandboxTrustService } from "./trust/service";
 
 /** What sandboxes need of the runner hub: adding, finding and removing their runners. */
@@ -56,6 +57,11 @@ export interface SandboxServiceDeps {
    * run in a container when "Agents in sandboxes" is on. Absent: only providers that need none.
    */
   agents?: SandboxAgentsService;
+  /**
+   * "Keep sandboxes ready" (`pool.ts`): idle sandboxes a new session takes when its own would be
+   * the same. Absent, or off: every sandbox starts with its session.
+   */
+  pool?: SandboxPool;
   log?: (message: string) => void;
 }
 
@@ -117,6 +123,11 @@ export class SandboxService {
   /** Corporate proxy and certificates, when this server offers them. */
   get trust(): SandboxTrustService | undefined {
     return this.deps.trust;
+  }
+
+  /** "Keep sandboxes ready", when this server offers it. */
+  get pool(): SandboxPool | undefined {
+    return this.deps.pool;
   }
 
   /** Agents through the model gateway, when this server offers them. */
@@ -255,11 +266,7 @@ export class SandboxService {
     const trustDir = this.deps.trust?.mountDir();
     const { image } = await docker.prepare((line) => this.deps.log?.(`docker: ${line}`));
     const limits = this.deps.limits ?? DEFAULT_SANDBOX_LIMITS;
-    const recordId = `${session.id.slice(0, 8)}-${randomBytes(3).toString("hex")}`;
-    const ref = await docker.provision({
-      recordId,
-      sessionId: session.id,
-      projectId: project.id,
+    const shape: PoolShape = {
       image,
       cpus: limits.cpus,
       memoryMb: limits.memoryMb,
@@ -275,7 +282,46 @@ export class SandboxService {
             ...(upstreamProxy ? { upstreamProxy } : {}),
           }
         : {}),
+    };
+    // A ready sandbox of the same shape when the pool has one. Once the session's sandbox is up,
+    // the pool starts its next ones (never alongside it, which would slow it down).
+    const pool = this.deps.pool;
+    const warm = await pool?.take(shape);
+    if (warm) {
+      try {
+        const runnerId = await this.connectFor(docker, warm.recordId, warm.ref, session, project);
+        pool?.want(shape);
+        return runnerId;
+      } catch (error) {
+        // Its runner lacks the provider: a fresh one would too.
+        if (error instanceof ServiceError) throw error;
+        // It went wrong in a way a fresh one may not: start the session's own, as without a pool.
+        this.deps.log?.(`sandboxes: ready ${warm.ref.container} failed: ${errorMessage(error)}`);
+      }
+    }
+    const recordId = `${session.id.slice(0, 8)}-${randomBytes(3).toString("hex")}`;
+    const ref = await docker.provision({
+      recordId,
+      sessionId: session.id,
+      projectId: project.id,
+      ...shape,
     });
+    const runnerId = await this.connectFor(docker, recordId, ref, session, project);
+    pool?.want(shape);
+    return runnerId;
+  }
+
+  /**
+   * Connect a new sandbox's runner for the session, removing the sandbox when that fails or its
+   * runner lacks the session's provider.
+   */
+  private async connectFor(
+    docker: ExecutionBackend,
+    recordId: string,
+    ref: SandboxRef,
+    session: Session,
+    project: Project,
+  ): Promise<string> {
     try {
       const { runnerId, providers } = await this.connect(docker, recordId, ref, session, project);
       // The sandbox's runner hosts providers that need no credentials, and with the agents volume
