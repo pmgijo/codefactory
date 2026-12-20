@@ -129,7 +129,13 @@ describe("placing an agent session", () => {
     } as unknown as AgentsDocker;
     return new SandboxAgentsService({
       settings: () => ({
-        sandboxes: { enabled: true, proxy: null, agents: opts.agents },
+        sandboxes: {
+          enabled: true,
+          proxy: null,
+          agents: opts.agents,
+          warmPool: false,
+          warmPoolSize: 2,
+        },
         gateway: NO_GATEWAY,
       }),
       gatewayKey: async () => null,

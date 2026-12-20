@@ -34,6 +34,7 @@ import {
   SandboxAgentsSetupResponse,
   SandboxAgentsStatus,
   SandboxCheckResponse,
+  SandboxPoolStatus,
   SandboxTrustCapture,
   SandboxTrustResponse,
   type SendMessageRequestInit,
@@ -226,6 +227,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     sandboxAgents: () => get("/execution/sandbox-agents", (v) => SandboxAgentsStatus.parse(v)),
     setupSandboxAgents: () =>
       post("/execution/sandbox-agents/setup", {}, (v) => SandboxAgentsSetupResponse.parse(v)),
+    sandboxPool: () => get("/execution/sandbox-pool", (v) => SandboxPoolStatus.parse(v)),
     reorderProjects: (projectIds) =>
       call("PUT", "/projects/order", { projectIds }, (v) => ReorderProjectsResponse.parse(v)).then(
         (r) => r.projects,

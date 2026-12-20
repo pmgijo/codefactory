@@ -3,6 +3,7 @@ import {
   type SandboxAgentsSetupResponse,
   type SandboxAgentsStatus,
   type SandboxCheckResponse,
+  type SandboxPoolStatus,
   type SandboxTrustCapture,
   SandboxTrustRequest,
   type SandboxTrustResponse,
@@ -29,6 +30,8 @@ import { jsonBody, queryOf } from "./validate";
  * `sandbox-agents` is agents through the model gateway (§14): what was found on this machine (no
  * secret), and `setup`, the one step that installs Claude Code for sandboxes and checks the gateway
  * from a container (409 `sandbox_agents_disabled` while "Agents in sandboxes" is off).
+ *
+ * `sandbox-pool` is "Keep sandboxes ready": how many idle sandboxes are ready and starting.
  */
 export function executionRoutes(s: AppServices) {
   const trust = (): SandboxTrustService => {
@@ -73,5 +76,11 @@ export function executionRoutes(s: AppServices) {
     .get("/sandbox-agents", async (c) => c.json<SandboxAgentsStatus>(await agents().status()))
     .post("/sandbox-agents/setup", async (c) =>
       c.json<SandboxAgentsSetupResponse>(await agents().setup()),
-    );
+    )
+    .get("/sandbox-pool", (c) => {
+      const pool = s.sandboxes.pool;
+      if (!pool)
+        throw new ServiceError(503, "backend_unavailable", "Docker sandboxes aren't offered here");
+      return c.json<SandboxPoolStatus>(pool.status());
+    });
 }

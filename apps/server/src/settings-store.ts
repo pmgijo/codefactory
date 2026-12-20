@@ -11,6 +11,7 @@ export class SettingsStore {
    * kept as `settings.json.invalid-<timestamp>` and CodeFactory started from defaults.
    */
   readonly reset: FileReset | null;
+  private readonly listeners: ((next: Settings) => void)[] = [];
 
   constructor(private readonly file: string) {
     const existed = existsSync(file);
@@ -36,7 +37,19 @@ export class SettingsStore {
     const next = Settings.parse(merged);
     writeJsonFile(this.file, next);
     this.current = next;
+    for (const listener of this.listeners) {
+      try {
+        listener(next);
+      } catch {
+        // A listener's failure never fails the save.
+      }
+    }
     return next;
+  }
+
+  /** Call `listener` after each successful `update` (e.g. to apply a switch at once). */
+  onChange(listener: (next: Settings) => void): void {
+    this.listeners.push(listener);
   }
 }
 
