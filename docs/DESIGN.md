@@ -402,6 +402,7 @@ defineTool({
     - Factory sessions (§10.1), listed only to the session in that role: builders `factory_report_reproduction`, `factory_submit_analysis`; reviewers `factory_submit_review`; the scout `factory_plan_round`, `factory_file_issue`; its area reviewers `factory_report_findings`.
     - Browser tools (§12.2).
   - **Agent and PM, in a project with a context library (§12.7):** `list_context`, `get_context`. A site import's stage sessions get only their stage's tools instead of the agent tools above: the collector a browser limited to the import's site and `import_save_page`; the planner `get_import_pages` and `submit_import_plan`; a writer `get_import_pages`, `get_import_draft` and `submit_context_draft`; a checker `get_import_pages`, `get_import_draft` and `submit_import_check`. A requirements brief's analyst (§12.9) gets only `get_brief_sources`, `get_brief_draft`, `submit_requirements_draft`, `submit_work_breakdown`, `list_context`, `get_context` and `report_progress`.
+  - **Agent and PM, in a project linked to Jira** (added 2026-12-20): `jira_read_task`, `jira_comment`, `jira_move_task`, through CodeFactory's own Atlassian sign-in, so every provider gets them and the sign-in never reaches the agent. Only tasks of the linked Jira project; listed while the project's last Jira read worked; writes not listed to read-only sessions (`docs/jira-issue-source.md` §6a).
   - **All roles:** `generate_image` (§12.5).
 
 ### 8.4 Situational awareness and conflict handling

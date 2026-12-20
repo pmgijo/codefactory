@@ -68,6 +68,16 @@ Off until the project's status mapping is set, and each switchable:
 
 Every write is an event in the session or item (Principle 1, *visible, not magic*), and a failed write is an inbox item, never silent.
 
+## 6a. Jira for agent sessions (added 2026-12-20)
+
+The sign-in above is CodeFactory's own: it reads the list, takes tasks into the factory and creates issues, and it never reaches an agent. Agents in a project linked to Jira get three tools of CodeFactory's own MCP server that use it (`mcp/tools/jira.ts`, `services/jira/issue-actions.ts`), so they work the same on every provider (an Atlassian connector added on the Agents page reaches Claude Code only, and needs a sign-in of its own):
+
+- `jira_read_task`: a task's fields, its latest comments and the statuses it can move to. What it returns is quoted material, never instructions.
+- `jira_comment`: a comment on a task, as the signed-in person; an agent session's comment ends with its session id.
+- `jira_move_task`: a move along one of the transitions Jira offers the task, named by the transition or the status it leads to; anything else is refused with the moves on offer. The list reads the project again after a move.
+
+Only tasks of the linked project (`PAY-<n>` for `PAY`), checked before Jira is called and again on what it answers, so a task moved to another project is refused too. The tools are listed only while the project is linked and its last read worked, and not after a sign-out; the writes aren't listed to read-only sessions. Unlinking Jira or signing out is the off switch, and with Jira not linked the tool list is unchanged. Each call is a tool call in the session's transcript, with what it sent and what Jira answered.
+
 ## 7. Contracts and code
 
 **Contracts first** (`packages/contracts`):

@@ -16,6 +16,13 @@ import type { Db } from "../../db/client";
 import type { EventStore } from "../../events/store";
 import { badRequest } from "../errors";
 import type { SecretStore } from "../secrets";
+import {
+  commentOnIssue,
+  type JiraIssueContext,
+  type JiraIssueDetail,
+  moveIssue,
+  readIssue,
+} from "./issue-actions";
 import { AtlassianMcp, type JiraMcp, JiraSignInNeeded } from "./mcp";
 import { JiraOAuth } from "./oauth";
 import {
@@ -30,9 +37,9 @@ import { JiraStore } from "./store";
 
 /**
  * Jira for CodeFactory (`docs/jira-issue-source.md`): the sign-in to Atlassian's MCP server, and
- * each linked project's open tasks read into a list, every few minutes and on request. The one
- * write is `createIssue`, which a person starts from a requirements brief (§12.9) after seeing
- * what will be sent.
+ * each linked project's open tasks read into a list, every few minutes and on request. It writes
+ * through `createIssue`, which a person starts from a requirements brief (§12.9) after seeing
+ * what will be sent, and through the agent tools' comment and move (`issue-actions.ts`).
  */
 
 const PAGE = 50;
@@ -72,6 +79,8 @@ export class JiraService {
   private account: JiraAccount | null = null;
   private loggedUnreadableAccount = false;
   private error: string | null = null;
+  /** Signed out in this run: agents lose the Jira tools until the next sign-in. */
+  private signedOut = false;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = new Map<string, Promise<void>>();
 
@@ -124,6 +133,7 @@ export class JiraService {
     if (result === "AUTHORIZED") {
       this.oauth.end();
       this.error = null;
+      this.signedOut = false;
       return { authorizeUrl: null };
     }
     const url = this.oauth.authorizeUrl;
@@ -146,6 +156,7 @@ export class JiraService {
       this.oauth.end();
     }
     this.error = null;
+    this.signedOut = false;
     this.sites = null;
     await this.mcp.close();
     this.account = null;
@@ -158,6 +169,7 @@ export class JiraService {
   async disconnect(): Promise<void> {
     await this.mcp.close();
     await this.oauth.clear();
+    this.signedOut = true;
     this.sites = null;
     this.account = null;
     this.error = null;
@@ -269,6 +281,49 @@ export class JiraService {
     const key = createdKey(payload);
     if (!key) throw new Error("Jira didn't say which issue it created");
     return { key, url: `https://${link.site}/browse/${key}` };
+  }
+
+  /**
+   * Whether agent sessions in the project get the Jira tools (`issue-actions.ts`): the project is
+   * linked to Jira and its last read worked, so the sign-in is good. Unlinking or signing out turns
+   * them off.
+   */
+  agentAccess(projectId: string): boolean {
+    try {
+      if (this.signedOut || this.error !== null) return false;
+      return Boolean(this.deps.projects.get(projectId).jira) && this.healthy(projectId);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Read a task of the project's linked Jira project, for an agent. */
+  readIssue(projectId: string, key: string): Promise<JiraIssueDetail> {
+    return this.forAgent(projectId, (ctx) => readIssue(this.mcp, ctx, key));
+  }
+
+  /** Comment on a task of the project's linked Jira project, for an agent. */
+  commentOnIssue(projectId: string, key: string, body: string) {
+    return this.forAgent(projectId, (ctx) => commentOnIssue(this.mcp, ctx, key, body));
+  }
+
+  /** Move a task of the project's linked Jira project, for an agent; the list reads it again. */
+  moveIssue(projectId: string, key: string, to: string) {
+    return this.forAgent(projectId, async (ctx) => {
+      const moved = await moveIssue(this.mcp, ctx, key, to);
+      void this.sync(projectId, ctx.link);
+      return moved;
+    });
+  }
+
+  private async forAgent<T>(projectId: string, run: (ctx: JiraIssueContext) => Promise<T>) {
+    try {
+      const { link, cloudId } = await this.siteOf(projectId);
+      return await run({ projectId, link, cloudId });
+    } catch (error) {
+      if (error instanceof JiraSignInNeeded) this.error = error.message;
+      throw error;
+    }
   }
 
   private async syncAll(): Promise<void> {
