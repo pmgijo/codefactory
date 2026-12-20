@@ -79,7 +79,7 @@ export const LoadedAgentConfig = z.object({
     .default({ skills: [], subagents: [] }),
   /**
    * Instruction, skill and agent files of providers whose native config CodeFactory doesn't edit
-   * (GitHub Copilot, Cline, Cursor, Gemini CLI, OpenCode), found by their documented locations.
+   * (GitHub Copilot, Cursor, Gemini CLI, OpenCode), found by their documented locations.
    * Read-only; empty for Claude Code and Codex, whose files are in `memory`, `skills` and
    * `subagents`.
    */

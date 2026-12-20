@@ -13,8 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderSession } from "../src/adapter";
 import { buildQueryOptions } from "../src/claude/options";
 import { ClaudeSession } from "../src/claude/session";
-import { ClineAdapter } from "../src/cline";
 import { CopilotAdapter } from "../src/copilot";
+import { TestAcpAdapter } from "./support/acp-test-adapter";
 
 /**
  * MCP bearer tokens never go on an agent CLI's command line (§15): any local process can read a
@@ -198,7 +198,7 @@ describe("MCP tokens stay off provider command lines", () => {
 
   it.each([
     ["GitHub Copilot", CopilotAdapter],
-    ["Cline", ClineAdapter],
+    ["Another ACP agent", TestAcpAdapter],
   ])("%s (ACP): the token goes over stdin (session/new)", async (_, Adapter) => {
     const log = join(dir, "acp.log");
     const script = join(dir, "script.json");
@@ -211,11 +211,11 @@ describe("MCP tokens stay off provider command lines", () => {
     expect(readFileSync(log, "utf8")).toContain(TOKEN);
   });
 
-  it("Cline without HTTP MCP (stdio bridge): the token goes in the bridge's environment", async () => {
+  it("An ACP agent without HTTP MCP (stdio bridge): the token goes in the bridge's environment", async () => {
     const log = join(dir, "acp.log");
     const script = join(dir, "script.json");
     writeFileSync(script, "[]");
-    const adapter = new ClineAdapter({ executable: fixture("fake-acp", "agent.mjs") });
+    const adapter = new TestAcpAdapter({ executable: fixture("fake-acp", "agent.mjs") });
     const env = { FAKE_ACP_LOG: log, FAKE_ACP_SCRIPT: script, FAKE_ACP_MCP_HTTP: "0" };
     sessions.push(await adapter.openSession(options({ env })));
     expectNoTokenIn(spawned);

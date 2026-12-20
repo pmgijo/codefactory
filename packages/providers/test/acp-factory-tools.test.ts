@@ -6,14 +6,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { acpMcpServers } from "../src/acp/config";
 import { stdioBridge } from "../src/acp/mcp-bridge";
 import type { ProviderSession } from "../src/adapter";
-import { ClineAdapter } from "../src/cline";
+import { TestAcpAdapter } from "./support/acp-test-adapter";
 import { fakeAcp, fakeAgent, Reader, type Step } from "./support/fake-acp";
 
 /**
- * Issue #15: factory sessions on Cline couldn't call CodeFactory's MCP tools (`finish`,
- * `factory_submit_analysis`, `factory_submit_review`). Cline 3.0.76 reports no
- * `mcpCapabilities.http`, and CodeFactory's own server is an HTTP one, so it was left out. It now
- * reaches such agents through a stdio bridge.
+ * Issue #15: factory sessions on an ACP agent that reports no `mcpCapabilities.http` couldn't
+ * call CodeFactory's MCP tools (`finish`, `factory_submit_analysis`, `factory_submit_review`):
+ * CodeFactory's own server is an HTTP one, so it was left out. It now reaches such agents through
+ * a stdio bridge.
  */
 
 const TOOLS = ["finish", "factory_submit_analysis", "factory_submit_review"];
@@ -67,7 +67,7 @@ afterEach(async () => {
   await Promise.all(sessions.splice(0).map((s) => s.close()));
 });
 
-describe("Cline without HTTP MCP support", () => {
+describe("An ACP agent without HTTP MCP support", () => {
   it("calls finish, factory_submit_analysis and factory_submit_review through CodeFactory's server", async () => {
     const codefactory: McpServerConfig = {
       transport: "http",
@@ -78,7 +78,7 @@ describe("Cline without HTTP MCP support", () => {
       trusted: true,
     };
     const steps: Step[] = TOOLS.map((tool) => ({ mcpCall: { server: "codefactory", tool } }));
-    const adapter = new ClineAdapter({ executable: fakeAgent });
+    const adapter = new TestAcpAdapter({ executable: fakeAgent });
     const session = await adapter.openSession(
       acp.options(steps, { mcpServers: [codefactory], env: { FAKE_ACP_MCP_HTTP: "0" } }),
     );

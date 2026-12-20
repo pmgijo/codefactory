@@ -29,11 +29,6 @@ const PROJECT: Record<string, Spot[]> = {
     { kind: "skill", skillsDir: ".github/skills" },
     { kind: "skill", skillsDir: ".claude/skills" },
   ],
-  cline: [
-    { kind: "rule", file: ".clinerules" },
-    { kind: "rule", dir: ".clinerules", ext: ".md", deep: true },
-    { kind: "memory", file: "AGENTS.md" },
-  ],
 };
 
 /** User spots, relative to the home folder. */

@@ -234,7 +234,7 @@ describe("PM system prompt", () => {
       \`.codefactory/project.json\` at the repository root is a JSON object; every key is optional:
       - \`setup\`: an array of shell commands run in order in every new worktree, e.g. \`["pnpm install"]\`.
       - \`devServer\`: how to start the app, a command string or \`{ "command": "pnpm dev", "port": 5173, "cwd": "web" }\`.
-      - \`defaultProvider\`: the provider new sessions use unless one is picked: \`"claude"\`, \`"copilot"\` or \`"cline"\`.
+      - \`defaultProvider\`: the provider new sessions use unless one is picked: \`"claude"\` or \`"copilot"\`.
       - \`checks\`: an array of at most 20 commands that pass when they exit 0, such as \`pnpm typecheck\` and \`pnpm test\`, each a string or \`{ "command": "pnpm test", "timeoutSec": 900 }\` (600 s by default, at most 3600). Sessions that keep going until checks pass run them after each turn.
       Example: \`{ "setup": ["pnpm install"], "checks": ["pnpm typecheck", "pnpm test"] }\`
       Other keys are ignored. A value of the wrong type (\`checks\` as a string, say) makes CodeFactory ignore the whole file, so none of its setup commands or checks run.

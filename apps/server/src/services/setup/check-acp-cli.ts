@@ -1,16 +1,11 @@
 import type { SetupToolId } from "@codefactory/contracts";
-import {
-  type CliLogin,
-  isCopilotInstallerShim,
-  readClineLogin,
-  readCopilotLogin,
-} from "@codefactory/providers";
+import { type CliLogin, isCopilotInstallerShim, readCopilotLogin } from "@codefactory/providers";
 import { base, type CheckEnv, type CheckResult, installFix } from "./check-base";
 import { loginFix, lookupTool } from "./tool-lookup";
 
 /** One agent CLI that serves ACP: what its setup row says in each state. */
 interface AcpCliCheck {
-  id: Extract<SetupToolId, "copilot" | "cline">;
+  id: Extract<SetupToolId, "copilot">;
   /** The program looked up on PATH and in the usual install folders. */
   binary: string;
   name: string;
@@ -85,18 +80,6 @@ export function checkCopilot(env: CheckEnv): Promise<CheckResult> {
       name: "GitHub Copilot",
       read: (e, home) => readCopilotLogin(e, home),
       ignoreBroken: isCopilotInstallerShim,
-    },
-    env,
-  );
-}
-
-export function checkCline(env: CheckEnv): Promise<CheckResult> {
-  return checkAcpCli(
-    {
-      id: "cline",
-      binary: "cline",
-      name: "Cline",
-      read: (e, home) => readClineLogin(e, home),
     },
     env,
   );

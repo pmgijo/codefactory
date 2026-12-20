@@ -4,7 +4,7 @@ import {
   type SetupCommand,
   type SetupToolId,
 } from "@codefactory/contracts";
-import { CLINE_INSTALL_COMMAND, COPILOT_INSTALL_COMMAND } from "@codefactory/providers";
+import { COPILOT_INSTALL_COMMAND } from "@codefactory/providers";
 import type { Exec } from "../exec";
 import type { BrowserProbe } from "./browsers";
 import type { Locate } from "./tool-lookup";
@@ -12,7 +12,6 @@ import type { Locate } from "./tool-lookup";
 const LABELS: Record<SetupToolId, string> = {
   claude: "Claude Code",
   copilot: "GitHub Copilot",
-  cline: "Cline",
   gh: "GitHub CLI",
   git: "git",
   browser: "Browser",
@@ -30,8 +29,6 @@ export function installFix(id: SetupToolId, platform: NodeJS.Platform): SetupCom
         command: COPILOT_INSTALL_COMMAND,
         url: "https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli",
       };
-    case "cline":
-      return { kind: "install", command: CLINE_INSTALL_COMMAND, url: "https://cline.bot" };
     case "gh":
       return {
         kind: "install",

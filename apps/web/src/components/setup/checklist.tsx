@@ -35,7 +35,6 @@ type RowState = SetupCheck["state"] | "checking";
 const PENDING: { id: string; label: string }[] = [
   { id: "claude", label: "Claude Code" },
   { id: "copilot", label: "GitHub Copilot" },
-  { id: "cline", label: "Cline" },
   { id: "gh", label: "GitHub CLI" },
   { id: "git", label: "git identity" },
   { id: "browser", label: "Browser for agents" },

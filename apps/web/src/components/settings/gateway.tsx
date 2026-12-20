@@ -65,7 +65,7 @@ export function GatewaySettings() {
   return (
     <SettingsSection
       title="Model gateway"
-      description="Send the utility model's side jobs (titles, follow-ups, summaries) through your company's Portkey gateway. Leave it off outside the company network. Claude Code agent sessions use it only when ~/.claude/settings.json sets no address of its own. Copilot and Cline use their own sign-in."
+      description="Send the utility model's side jobs (titles, follow-ups, summaries) through your company's Portkey gateway. Leave it off outside the company network. Claude Code agent sessions use it only when ~/.claude/settings.json sets no address of its own. Copilot uses its own sign-in."
     >
       <SettingRow label="Use a gateway" help={gatewayStatusText(gateway, hasKey)}>
         <Switch
@@ -122,7 +122,7 @@ export function GatewaySettings() {
           Claude Code agent sessions: only when your ~/.claude/settings.json sets no address of its
           own.
         </p>
-        <p>Uses its own sign-in: GitHub Copilot and Cline.</p>
+        <p>Uses its own sign-in: GitHub Copilot.</p>
       </div>
     </SettingsSection>
   );

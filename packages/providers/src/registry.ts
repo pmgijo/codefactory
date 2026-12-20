@@ -1,7 +1,6 @@
 import type { ProviderInfo } from "@codefactory/contracts";
 import { type ProviderAdapter, providerInfo, type RefreshModelsOptions } from "./adapter";
 import { ClaudeAdapter } from "./claude/adapter";
-import { ClineAdapter } from "./cline";
 import { CopilotAdapter } from "./copilot";
 
 /** The set of adapters a runner has loaded, keyed by id. */
@@ -59,9 +58,9 @@ export class ProviderRegistry {
   }
 }
 
-/** Fresh instances of the built-in real providers (Claude Code, GitHub Copilot, Cline). */
+/** Fresh instances of the built-in real providers (Claude Code, GitHub Copilot). */
 export function builtinProviders(): ProviderAdapter[] {
-  return [new ClaudeAdapter(), new CopilotAdapter(), new ClineAdapter()];
+  return [new ClaudeAdapter(), new CopilotAdapter()];
 }
 
 let defaultRegistry: ProviderRegistry | undefined;
@@ -72,7 +71,7 @@ export function defaultProviderRegistry(): ProviderRegistry {
   return defaultRegistry;
 }
 
-/** A built-in provider by id (`claude`, `copilot`, `cline`). */
+/** A built-in provider by id (`claude`, `copilot`). */
 export function getProvider(id: string): ProviderAdapter | undefined {
   return defaultProviderRegistry().get(id);
 }

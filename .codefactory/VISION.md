@@ -6,14 +6,14 @@ through Chief, and scale up to a software factory or an unattended dark factory.
 work is traceable, costed, reversible and stays inside the company's boundary.
 
 ## Goals
-- Be the daily driver for agentic coding with the three supported agents: Claude Code, GitHub Copilot and Cline. Use each one's real capabilities (models, plans, subagents, skills, MCP, approvals) and surface them honestly, so a user can switch agents for any session without losing traceability.
+- Be the daily driver for agentic coding with the two supported agents: Claude Code and GitHub Copilot. Use each one's real capabilities (models, plans, subagents, skills, MCP, approvals) and surface them honestly, so a user can switch agents for any session without losing traceability.
 - Full traceability: every session, subagent, tool call, approval, cost and decision can be seen and replayed from the event log.
 - Scale with the user: single sessions → Assistant per project → Chief across projects → software factory → dark factory, with the same UI and the same safety rules at each step.
 - Close the loop on delivery: GitHub issues and Jira tasks in, specs reviewed, pull requests out, CI, SonarQube and review feedback routed back to the agent that owns the work until it is green.
 - Automations that are easy to write, share and switch on, and that run safely in the background.
 - Support the modern agent toolkit: skills, memory files, MCP servers, context documents, integrated browser, desktop app.
 - Waste nothing: worktrees, disk and tokens are cleaned up or capped automatically.
-- Keep CodeFactory current. Each discovery round, compare CodeFactory with the publicly documented state of agentic coding tools, software factories and agent protocols, and the public changelogs of Claude Code, GitHub Copilot and Cline, and file the gaps that matter most to our users as small, shippable issues.
+- Keep CodeFactory current. Each discovery round, compare CodeFactory with the publicly documented state of agentic coding tools, software factories and agent protocols, and the public changelogs of Claude Code and GitHub Copilot, and file the gaps that matter most to our users as small, shippable issues.
 
 ## Target users
 - Developers in a corporate environment working in large monorepos (pnpm, .NET, Java), on macOS and Windows, behind proxies and internal registries.

@@ -18,7 +18,7 @@
 npx codefactory
 ```
 
-That's it. CodeFactory opens in your browser and uses the coding agents you already have installed and signed in: **Claude Code**, **GitHub Copilot** and **Cline**. There's no account to create, no license key, no cloud service and no tracking. Everything stays on your computer.
+That's it. CodeFactory opens in your browser and uses the coding agents you already have installed and signed in: **Claude Code** and **GitHub Copilot**. There's no account to create, no license key, no cloud service and no tracking. Everything stays on your computer.
 
 ---
 
@@ -98,7 +98,6 @@ CodeFactory runs the coding agents you already have, with the logins you already
 |---|---|
 | [Claude Code](https://docs.claude.com/en/docs/claude-code) | `claude`, signed in with a Claude subscription or an API key |
 | [GitHub Copilot](https://github.com/features/copilot) | The Copilot CLI (`npm install -g @github/copilot`), signed in with `copilot login` |
-| [Cline](https://cline.bot) | The Cline CLI (`npm install -g cline`), signed in with `cline auth` |
 
 Mix and match freely. Each session picks its own agent and model, and the factory can build with one agent and review with another. You need at least one of them. The setup screen tells you which are ready and how to fix the rest.
 
@@ -157,7 +156,7 @@ npx codefactory
 2. **Add a project.** Pick a folder on your computer, or paste a GitHub link to clone one.
 3. **Start a session** and tell the agent what to build.
 
-![The first-run setup checklist: Claude Code, GitHub Copilot and Cline, GitHub, git and a browser](docs/images/setup.png)
+![The first-run setup checklist: Claude Code, GitHub Copilot, GitHub, git and a browser](docs/images/setup.png)
 
 Something not working? Run `npx codefactory doctor` to check your setup from the terminal. For a full walkthrough, see [Getting started](docs/getting-started.md).
 

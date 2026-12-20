@@ -139,7 +139,7 @@ export const sessions: Session[] = [
     projectId: "p-storefront",
     role: "agent",
     status: "failed",
-    provider: "cline",
+    provider: "copilot",
     model: "default",
     purpose: "Dependency updates",
     workKey: "automation:dependency-updates",

@@ -4,11 +4,11 @@ import { getProvider, listProviders, providerInfo } from "../src";
 
 describe("provider registry", () => {
   it("lists the built-in providers with honest capabilities", () => {
-    expect(listProviders().map((p) => p.id)).toEqual(["claude", "copilot", "cline"]);
+    expect(listProviders().map((p) => p.id)).toEqual(["claude", "copilot"]);
     const claude = getProvider("claude");
     expect(claude?.capabilities()).toMatchObject({ subagents: true, planMode: true, steer: true });
     // The ACP CLIs: no steering, questions or subagents; approvals and read-only by policy.
-    for (const id of ["copilot", "cline"]) {
+    for (const id of ["copilot"]) {
       expect(getProvider(id)?.capabilities(), id).toMatchObject({
         steer: false,
         userQuestions: false,

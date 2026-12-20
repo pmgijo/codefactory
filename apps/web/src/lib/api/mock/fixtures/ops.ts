@@ -356,20 +356,11 @@ export const setupChecks: SetupCheck[] = [
   check({
     id: "copilot",
     label: "GitHub Copilot",
-    version: "0.0.394",
-    loggedIn: true,
-    authMethod: "github",
-    account: "pmgijo",
-    message: "Signed in",
-  }),
-  check({
-    id: "cline",
-    label: "Cline",
     state: "missing",
-    version: "3.0.76",
+    version: "0.0.394",
     loggedIn: false,
-    message: "Not signed in to Cline",
-    fix: { kind: "login", command: "cline auth" },
+    message: "Not signed in to GitHub Copilot",
+    fix: { kind: "login", command: "copilot login" },
   }),
   check({
     id: "gh",
