@@ -1,8 +1,10 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Session } from "@codefactory/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   AT_USAGE_LIMIT,
-  MAX_LIMIT_BACKOFF_MS,
   PROVIDER_FAILURE_BACKOFF_MS,
   ProviderAvailability,
 } from "../src/services/factory/availability";
@@ -16,15 +18,27 @@ import type { RunnerPort } from "../src/services/runner-port";
 
 // Factory item LCO-1090: a Portkey budget (412, no reset time) backed Claude off for a fixed
 // 30 minutes, after which new work went back to Claude and failed again. A limit no one can see
-// the end of now waits longer each time it comes back.
+// the end of now waits longer each time it comes back, in one place for agent sessions and the
+// factory, and a restart keeps it.
 
 const MIN = 60_000;
 const T0 = Date.parse("2026-12-20T04:00:00.000Z");
 
-function availability() {
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+function availability(file?: string) {
   let now = T0;
   const runner = { isConnected: () => false } as unknown as RunnerPort;
-  const a = new ProviderAvailability({ runner, now: () => new Date(now) });
+  const limits = new ProviderHealth({
+    enabled: () => false,
+    check: async () => true,
+    now: () => now,
+    ...(file ? { file } : {}),
+  });
+  const a = new ProviderAvailability({ runner, now: () => new Date(now), limits });
   const until = () => Date.parse(a.unavailable("claude")?.until ?? "") - now;
   return {
     a,
@@ -39,7 +53,7 @@ describe("a usage limit with no reset time, in the factory", () => {
   it("backs the provider off longer each time it comes back soon, up to 8 hours", () => {
     const { a, until, advance } = availability();
     a.markFailed("claude", AT_USAGE_LIMIT, null);
-    expect(until()).toBe(PROVIDER_FAILURE_BACKOFF_MS);
+    expect(until()).toBe(LIMIT_FIRST_CHECK_MS);
     // More sessions failing while it is backed off don't stretch it.
     advance(10 * MIN);
     a.markFailed("claude", AT_USAGE_LIMIT, null);
@@ -47,28 +61,23 @@ describe("a usage limit with no reset time, in the factory", () => {
     const lengths: number[] = [];
     for (let i = 0; i < 6; i++) {
       advance(until() + 5 * MIN);
+      expect(a.unavailable("claude")).toBeNull();
       a.markFailed("claude", AT_USAGE_LIMIT, null);
       lengths.push(until());
     }
-    expect(lengths).toEqual([
-      60 * MIN,
-      120 * MIN,
-      240 * MIN,
-      480 * MIN,
-      MAX_LIMIT_BACKOFF_MS,
-      MAX_LIMIT_BACKOFF_MS,
-    ]);
+    expect(lengths).toEqual([60, 120, 240, 480, 480, 480].map((m) => m * MIN));
+    expect(MAX_LIMIT_WAIT_MS).toBe(480 * MIN);
   });
 
-  it("starts at 30 minutes again once the provider worked for a while", () => {
-    const { a, until, advance } = availability();
-    a.markFailed("claude", AT_USAGE_LIMIT, null);
-    advance(until() + 5 * MIN);
-    a.markFailed("claude", AT_USAGE_LIMIT, null);
-    expect(until()).toBe(60 * MIN);
-    advance(until() + 3 * 60 * MIN);
-    a.markFailed("claude", AT_USAGE_LIMIT, null);
-    expect(until()).toBe(PROVIDER_FAILURE_BACKOFF_MS);
+  it("keeps the pause across a restart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cf-health-"));
+    dirs.push(dir);
+    const file = join(dir, "provider-health.json");
+    const first = availability(file);
+    first.a.markFailed("claude", AT_USAGE_LIMIT, null);
+    const restarted = availability(file);
+    expect(restarted.a.unavailable("claude")).toMatchObject({ reason: AT_USAGE_LIMIT });
+    expect(restarted.until()).toBe(LIMIT_FIRST_CHECK_MS);
   });
 
   it("keeps a known reset time, and other failures at the fixed while", () => {
@@ -117,7 +126,29 @@ describe("a usage limit with no reset time, in failover", () => {
     expect(MAX_LIMIT_WAIT_MS).toBe(480 * MIN);
   });
 
-  it("keeps the quick first check for a limit with a known reset or a rejected key", () => {
+  it("never checks a limit (no check sees a budget): it comes back when its wait has passed", async () => {
+    let now = T0;
+    let checks = 0;
+    const h = new ProviderHealth({
+      enabled: () => true,
+      check: async () => {
+        checks += 1;
+        return true;
+      },
+      now: () => now,
+    });
+    live.push(h);
+    h.markDown("claude", "limit", "412 Budget exhausted");
+    now += LIMIT_FIRST_CHECK_MS - MIN;
+    await h.runChecks();
+    expect(h.isDown("claude")).toBe(true);
+    now += 2 * MIN;
+    await h.runChecks();
+    expect(h.isDown("claude")).toBe(false);
+    expect(checks).toBe(0);
+  });
+
+  it("keeps the quick first check for a rejected key", () => {
     const now = T0;
     const h = new ProviderHealth({ enabled: () => true, check: async () => true, now: () => now });
     live.push(h);

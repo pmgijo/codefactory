@@ -15,6 +15,7 @@ import { errorMessage } from "../errors";
 import type { InboxService } from "../inbox-service";
 import { projectDefaultProvider } from "../projects/project-config";
 import type { ProjectService } from "../projects/project-service";
+import type { ProviderHealth } from "../providers/failover-health";
 import type { RunnerPort } from "../runner-port";
 import type { SessionRepo } from "../sessions/repo";
 import { afterLimit, pickFallback, roleName, switchText } from "./role-fallback";
@@ -34,6 +35,8 @@ export interface RoleLimitSwitchDeps {
    * when it fails, every loaded provider counts as ready.
    */
   ready?: () => Promise<string[]>;
+  /** Which providers are at a usage limit, for every session (`ProviderHealth`). */
+  providerLimits: Pick<ProviderHealth, "markDown" | "limitedUntil">;
   /** The user's IANA timezone, for the reset time in the notice. */
   timezone: () => string;
   now?: () => number;
@@ -108,10 +111,11 @@ export class RoleLimitSwitch {
   }
 
   private async switch(session: Session, event: AgentEventOf<"turn.failed">): Promise<void> {
-    const now = this.deps.now?.() ?? Date.now();
     const retryAt = event.error.retryAt ?? null;
     const earlier = this.deps.repo.find(session.id)?.startMeta?.fallback ?? null;
-    const fallback = afterLimit(earlier, session.provider, retryAt, now);
+    const fallback = afterLimit(earlier, session.provider, retryAt);
+    const limits = this.deps.providerLimits;
+    limits.markDown(session.provider, "limit", event.error.message, retryAt);
     const settings = this.deps.settings.get().providers;
     const project = session.projectId ? this.deps.projects.get(session.projectId) : null;
     const to = pickFallback({
@@ -122,8 +126,7 @@ export class RoleLimitSwitch {
       ],
       providers: this.deps.runner.providers(),
       ready: await this.readyProviders(),
-      limited: fallback.limited,
-      now,
+      limited: (id) => limits.limitedUntil(id) !== undefined,
     });
     const at = { threadId: event.threadId, turnId: event.turnId };
     if (!to) {

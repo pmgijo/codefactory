@@ -17,6 +17,7 @@ import type { SessionService } from "../sessions/session-service";
 import { type AgentChoice, supportedEffort } from "./agent-choice";
 import type {
   ProviderAvailability,
+  ProviderAvailabilityDeps,
   ProviderCause,
   ProviderRunnable,
   Unavailable,
@@ -102,6 +103,8 @@ export interface FactoryFailover {
   busy(sessionId: string): boolean;
   /** A factory session on `provider` failed to sign in: check it until it works again. */
   signinFailed(provider: string, message: string): void;
+  /** Where usage limits are kept, as for agent sessions, switch on or off. */
+  limits?: ProviderAvailabilityDeps["limits"];
 }
 
 /** Starts and stops the factory's agent sessions through the normal session service (§8.2). */

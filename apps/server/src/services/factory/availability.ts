@@ -1,5 +1,6 @@
 import type { ProviderIssue, ProviderStatus, RateLimitWindow } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
+import type { ProviderHealth } from "../providers/failover-health";
 import type { RunnerPort } from "../runner-port";
 import { providerLoginCommand } from "../setup/tool-lookup";
 import type { ProviderBackoff, ProviderBackoffStore } from "./provider-backoffs";
@@ -12,9 +13,9 @@ import type { ProviderBackoff, ProviderBackoffStore } from "./provider-backoffs"
  * because of the provider. Detection is cached and refreshed in the background every few
  * minutes; a tick never waits for it, and a provider not detected yet counts as available.
  *
- * After such a failure the provider is backed off, and the back-off survives a restart
- * (`provider_backoffs`). A usage limit lasts until its reset, a CLI too old or a failed start a
- * fixed while. A sign-in failure doesn't fix itself on a timer: it lasts until detection reports
+ * After such a failure the provider is backed off, and the back-off survives a restart. A usage
+ * limit or budget is kept where agent sessions keep theirs (`ProviderHealth`, `limits`), so both
+ * see one pause; a CLI too old or a failed start lasts a fixed while (`provider_backoffs`). A sign-in failure doesn't fix itself on a timer: it lasts until detection reports
  * a different login (signed out and in again, another account or method, a new expiry), until
  * a person asks to try again (Check now, Retry), or the safety re-try every few hours in case
  * detection can't see the change.
@@ -59,6 +60,8 @@ export interface ProviderAvailabilityDeps {
   detectEveryMs?: number;
   /** Where back-offs are kept across restarts (none: in memory only). */
   backoffs?: ProviderBackoffStore;
+  /** Where usage limits and budgets are kept (none: as any other failure, a fixed while). */
+  limits?: Pick<ProviderHealth, "limitedUntil" | "markDown">;
   log?: (message: string) => void;
 }
 
@@ -80,13 +83,6 @@ const LIMITED_WITHOUT_RESET_MS = 60 * 60_000;
 export const PROVIDER_FAILURE_BACKOFF_MS = 30 * 60_000;
 /** Why a provider at its usage limit can't take work (`providerFailure`, rate-limit windows). */
 export const AT_USAGE_LIMIT = "at its usage limit";
-/**
- * The longest back-off for a usage limit that gave no reset time (a model gateway's budget):
- * each time the provider fails at its limit again soon after a back-off ended, the next lasts
- * twice as long (30 minutes, 1 hour, 2, 4, then 8 hours), so work on the other providers doesn't
- * keep trying it every half hour.
- */
-export const MAX_LIMIT_BACKOFF_MS = 8 * 60 * 60_000;
 /**
  * A provider that failed to sign in is tried again after this long even when detection sees no
  * new login (some logins, such as an expired token in a credentials file, look the same).
@@ -220,7 +216,7 @@ export class ProviderAvailability {
   /**
    * A factory session failed because of its provider: skip it for new work until `until` (a
    * usage limit's reset), a fixed while when that isn't known, or, for a sign-in failure, until
-   * its login changes (see the class).
+   * its login changes (see the class). A usage limit goes to `limits`, which sets its wait.
    */
   markFailed(provider: string, reason: string, until: string | null, signin = false): void {
     const now = this.deps.now();
@@ -235,38 +231,17 @@ export class ProviderAvailability {
       });
       return;
     }
-    const end = until ?? new Date(this.backoffEnd(provider, reason, now.getTime())).toISOString();
-    const last = this.failures.get(provider);
-    // The same back-off going on: it keeps when it began, which sets how long the next lasts.
-    const same = !until && last && !last.signin && last.until === end;
+    if (reason === AT_USAGE_LIMIT && this.deps.limits) {
+      this.deps.limits.markDown(provider, "limit", reason, until);
+      return;
+    }
     this.setFailure(provider, {
       reason,
-      until: end,
+      until: until ?? new Date(now.getTime() + PROVIDER_FAILURE_BACKOFF_MS).toISOString(),
       signin: false,
       login: null,
-      failedAt: same ? last.failedAt : now.toISOString(),
+      failedAt: now.toISOString(),
     });
-  }
-
-  /**
-   * When to try `provider` again after a failure with no known end. A usage limit that gave no
-   * reset time and comes back soon after its last back-off ended (within as long as that
-   * back-off lasted) wasn't over: twice as long as the last, up to `MAX_LIMIT_BACKOFF_MS`. One
-   * while its back-off still runs (more sessions failing on it) keeps that back-off's end.
-   * Anything else: the fixed while.
-   */
-  private backoffEnd(provider: string, reason: string, now: number): number {
-    const fixed = now + PROVIDER_FAILURE_BACKOFF_MS;
-    const last = this.failures.get(provider);
-    if (reason !== AT_USAGE_LIMIT || !last || last.signin || last.reason !== reason) return fixed;
-    const lastEnd = Date.parse(last.until);
-    const lastLength = lastEnd - Date.parse(last.failedAt);
-    if (!(lastLength > 0)) return fixed;
-    if (lastEnd > now) return lastEnd;
-    if (now - lastEnd > lastLength) return fixed;
-    return (
-      now + Math.min(Math.max(lastLength * 2, PROVIDER_FAILURE_BACKOFF_MS), MAX_LIMIT_BACKOFF_MS)
-    );
   }
 
   /**
@@ -367,6 +342,8 @@ export class ProviderAvailability {
     const limited = this.limitedUntil(provider, now);
     if (limited !== undefined) return because(AT_USAGE_LIMIT, null, limited);
     if (ignoreFailures) return null;
+    const paused = this.deps.limits?.limitedUntil(provider);
+    if (paused) return because(AT_USAGE_LIMIT, null, paused);
     const failed = this.failures.get(provider);
     if (failed && Date.parse(failed.until) > now) {
       if (!failed.signin) return because(failed.reason, null, failed.until);

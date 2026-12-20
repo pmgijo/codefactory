@@ -145,7 +145,7 @@ describe("the checks send no prompt", () => {
     expect(await check(down({ reason: "limit" }))).toBe(false);
   });
 
-  it("never checks before a limit's reset, and asks the CLI without models otherwise", async () => {
+  it("asks the CLI without models when there is no gateway", async () => {
     const asked: unknown[] = [];
     const check = failoverCheck({
       gateway: async () => undefined,
@@ -162,9 +162,6 @@ describe("the checks send no prompt", () => {
       } as never,
       now: () => T0,
     });
-    const later = new Date(T0 + 60_000).toISOString();
-    expect(await check(down({ provider: "copilot", reason: "limit", retryAt: later }))).toBe(false);
-    expect(asked).toEqual([]);
     expect(await check(down({ provider: "copilot", reason: "signin" }))).toBe(true);
     expect(asked).toEqual([
       { name: "provider.detect", providerId: "copilot", refreshModels: false },

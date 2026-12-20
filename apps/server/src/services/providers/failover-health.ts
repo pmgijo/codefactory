@@ -4,20 +4,18 @@ import {
   type ProviderDownReason,
   type ProviderFailoverStatus,
 } from "@codefactory/contracts";
+import { readJsonFile, writeJsonFile } from "../../json-file";
 import { errorMessage } from "../errors";
 
 /**
- * Which failover providers are down, and the checks that bring them back
- * (`provider-failover.ts` in contracts). In memory only: after a restart every provider is tried
- * again, and the next failure marks it down again.
+ * Which providers are down, and when they are tried again (`provider-failover.ts` in contracts),
+ * for agent sessions, the Assistant and the factory alike, saved so a restart keeps it.
  *
- * A check sends no prompt and spends no tokens (`ProviderCheck`). It runs only while a provider
- * is down and the switch is on: every minute for the first few, then every five minutes, never
- * before a limit's known reset. Two good checks in a row bring the provider back. A provider
- * that goes down again for the same reason soon after it came back waits longer before its
- * first check each time (up to an hour). A limit that gave no reset time (a gateway budget,
- * which no check can see) waits half an hour before its first check, and twice as long at each
- * strike, up to eight hours, so it is not tried on every new session.
+ * A usage limit or budget is never checked (no zero-token check sees a budget): it lasts until
+ * its reset, else half an hour, twice as long at each strike, up to eight hours. Anything else is
+ * checked without a prompt while the switch is on: every minute for the first few, then every
+ * five; two good checks in a row bring it back, and a strike waits longer for the first check (up
+ * to an hour). A turn that works on a provider brings it back at once.
  */
 
 export const CHECK_FAST_MS = 60_000;
@@ -44,6 +42,8 @@ export interface ProviderHealthDeps {
   /** The switch (`settings.providers.autoSwitchOnLimit`). */
   enabled: () => boolean;
   check: ProviderCheck;
+  /** Where the state is saved (none: in memory only). */
+  file?: string;
   now?: () => number;
   log?: (message: string) => void;
 }
@@ -52,20 +52,33 @@ interface Entry extends ProviderDown {
   checks: number;
 }
 
+/** When a provider last came back, and its strikes, for the first-check wait. */
+type Past = { upAt: number; reason: string; strikes: number; wait: number };
+
 export class ProviderHealth {
   private readonly down = new Map<string, Entry>();
-  /** When each provider last came back, and how many strikes it has, for the first-check wait. */
-  private readonly history = new Map<
-    string,
-    { upAt: number; reason: string; strikes: number; wait: number }
-  >();
+  private readonly history = new Map<string, Past>();
   /** Told when a provider works again (the factory lets new work use it at once). */
   private readonly upListeners = new Set<(provider: string) => void>();
   private timer: NodeJS.Timeout | undefined;
   private checking = false;
   private stopped = false;
 
-  constructor(private readonly deps: ProviderHealthDeps) {}
+  constructor(private readonly deps: ProviderHealthDeps) {
+    const saved = deps.file ? readJsonFile(deps.file) : undefined;
+    const { down, history } = (saved ?? {}) as { down?: Entry[]; history?: [string, Past][] };
+    for (const entry of down ?? []) this.down.set(entry.provider, entry);
+    for (const [provider, past] of history ?? []) this.history.set(provider, past);
+  }
+
+  private save(): void {
+    const state = { down: [...this.down.values()], history: [...this.history] };
+    try {
+      if (this.deps.file) writeJsonFile(this.deps.file, state);
+    } catch (error) {
+      this.deps.log?.(`failover: saving provider state: ${errorMessage(error)}`);
+    }
+  }
 
   private now(): number {
     return this.deps.now?.() ?? Date.now();
@@ -78,6 +91,15 @@ export class ProviderHealth {
   /** Whether failover keeps new work away from this provider now. */
   isDown(provider: string): boolean {
     return this.enabled() && this.down.has(provider);
+  }
+
+  /** Until when `provider` is at a usage limit or budget (switch or not), else undefined. */
+  limitedUntil(provider: string): string | undefined {
+    const entry = this.down.get(provider);
+    if (entry?.reason !== "limit") return undefined;
+    if (Date.parse(entry.nextCheckAt) > this.now()) return entry.nextCheckAt;
+    this.markUp(provider, "its wait passed");
+    return undefined;
   }
 
   /**
@@ -113,7 +135,7 @@ export class ProviderHealth {
       return;
     }
     const past = this.history.get(provider);
-    // A limit with no reset time: no check sees it lift, so only waiting longer each time helps.
+    // A limit with no reset time: nothing sees it lift, so only waiting longer each time helps.
     const blind = reason === "limit" && !retryAt;
     const window = blind ? Math.max(STRIKE_WINDOW_MS, 2 * (past?.wait ?? 0)) : STRIKE_WINDOW_MS;
     const strikes =
@@ -135,6 +157,7 @@ export class ProviderHealth {
       checks: 0,
     });
     this.deps.log?.(`failover: ${provider} is down (${reason}): ${message}`);
+    this.save();
     this.schedule();
   }
 
@@ -151,6 +174,7 @@ export class ProviderHealth {
       wait: past?.wait ?? 0,
     });
     this.deps.log?.(`failover: ${provider} works again (${why})`);
+    this.save();
     this.schedule();
     for (const listener of this.upListeners) listener(provider);
   }
@@ -176,6 +200,10 @@ export class ProviderHealth {
       const now = this.now();
       for (const entry of [...this.down.values()]) {
         if (Date.parse(entry.nextCheckAt) > now) continue;
+        if (entry.reason === "limit") {
+          this.markUp(entry.provider, "its wait passed");
+          continue;
+        }
         const ok = await this.deps.check(entry).catch((error: unknown) => {
           this.deps.log?.(`failover: checking ${entry.provider}: ${errorMessage(error)}`);
           return false;
@@ -193,6 +221,7 @@ export class ProviderHealth {
       }
     } finally {
       this.checking = false;
+      this.save();
       this.schedule();
     }
   }

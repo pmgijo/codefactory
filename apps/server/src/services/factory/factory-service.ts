@@ -230,6 +230,7 @@ export class FactoryService {
           rateLimits: () => deps.usage.rateLimitWindows?.() ?? [],
           now: deps.options?.now ?? (() => new Date()),
           backoffs: new ProviderBackoffStore(deps.db),
+          limits: deps.failover?.limits,
           log: deps.log,
         }),
         failover: deps.failover,

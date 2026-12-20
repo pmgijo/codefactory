@@ -15,17 +15,10 @@ export interface RoleFallback {
    * until its provider setting is changed.
    */
   until: string | null;
-  /**
-   * Providers that hit their limit since the role left `home`, with the time each is skipped
-   * until, so a second limit never moves the role onto a provider still at its own.
-   */
-  limited: Record<string, string>;
 }
 
 /** How long after a usage limit resets the role goes back (as agent sessions' retries wait). */
 export const LIMIT_RESET_MARGIN_MS = 60_000;
-/** A limit without a reset time keeps its provider out of the fallbacks for this long. */
-const UNKNOWN_RESET_MS = 60 * 60_000;
 
 /** Whether the limit that moved the role away has reset, so its next turn goes back. */
 export function limitReset(fallback: RoleFallback, now: number): boolean {
@@ -36,24 +29,12 @@ export function limitReset(fallback: RoleFallback, now: number): boolean {
 
 /**
  * The fallback state after `provider` hit its limit (until `retryAt`, when it said), given the
- * state of the session it happened on (null when that one ran on the role's own provider). The
- * provider that just failed is always skipped for a while, also when the reset time it gave has
- * already passed (a stale one), so the role never "falls back" onto the provider at its limit.
+ * state of the session it happened on (null when that one ran on the role's own provider). Which
+ * providers are at a limit is kept in one place for every session (`ProviderHealth`).
  */
-export function afterLimit(
-  earlier: RoleFallback | null,
-  provider: string,
-  retryAt: string | null,
-  now: number,
-): RoleFallback {
+export function afterLimit(earlier: RoleFallback | null, provider: string, retryAt: string | null) {
   const known = retryAt && Number.isFinite(Date.parse(retryAt)) ? retryAt : null;
-  const limited: Record<string, string> = {};
-  for (const [id, until] of Object.entries(earlier?.limited ?? {})) {
-    if (Date.parse(until) > now) limited[id] = until;
-  }
-  const ahead = known && Date.parse(known) > now ? known : null;
-  limited[provider] = ahead ?? new Date(now + UNKNOWN_RESET_MS).toISOString();
-  return { home: earlier?.home ?? provider, until: earlier ? earlier.until : known, limited };
+  return { home: earlier?.home ?? provider, until: earlier ? earlier.until : known };
 }
 
 /**
@@ -69,13 +50,12 @@ export function pickFallback(opts: {
   providers: readonly ProviderInfo[];
   /** Ids of the providers that can run new work now; null: not known, so every loaded one. */
   ready: ReadonlySet<string> | null;
-  limited: Record<string, string>;
-  now: number;
+  /** Whether a provider is at a usage limit of its own now. */
+  limited: (id: string) => boolean;
 }): string | null {
   const loaded = new Map(opts.providers.map((p) => [p.id, p]));
   const usable = (id: string) => {
-    const until = opts.limited[id];
-    if (until && Date.parse(until) > opts.now) return false;
+    if (opts.limited(id)) return false;
     return loaded.get(id)?.capabilities.readOnly === true && (opts.ready?.has(id) ?? true);
   };
   const order = [
