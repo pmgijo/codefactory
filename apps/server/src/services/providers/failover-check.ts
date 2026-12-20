@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { GatewayConfig, ProviderDown } from "@codefactory/contracts";
 import type { RunnerPort } from "../runner-port";
-import type { ProviderCheck } from "./failover-health";
+import type { LimitProbe, ProviderCheck } from "./failover-health";
 
 /**
  * The zero-token checks failover runs on a down provider (`failover-health.ts`). None sends a
@@ -12,7 +12,7 @@ import type { ProviderCheck } from "./failover-health";
  *   the keychain holds a different one;
  * - otherwise: the runner's provider detection without model lists (`provider.detect`,
  *   `refreshModels: false`), which asks the CLI whether it is installed and signed in.
- * A usage limit or budget is never checked: neither can see one (`failover-health.ts`).
+ * Neither can see a budget, so a provider at a limit gets one tiny real call instead (`limitProbe`).
  */
 
 /** A key's fingerprint, so a rejected key is recognised without keeping it. */
@@ -76,6 +76,42 @@ export function failoverCheck(deps: FailoverCheckDeps): ProviderCheck {
     if (!status?.installed || status.loggedIn === false) return false;
     const expires = status.loginExpiresAt ? Date.parse(status.loginExpiresAt) : Number.NaN;
     return !(Number.isFinite(expires) && expires <= now);
+  };
+}
+
+/**
+ * One real call of one output token through CodeFactory's gateway, for a provider at a limit:
+ * 412 or 429 is still `limited`, 2xx `ok`; no gateway, or any other answer, `unknown`.
+ */
+export function limitProbe(
+  gateway: (provider: string) => Promise<GatewayConfig | undefined>,
+  fetchImpl: typeof fetch = fetch,
+): LimitProbe {
+  return async (down) => {
+    const g = await gateway(down.provider);
+    if (!g) return "unknown";
+    const headers: Record<string, string> = {
+      "content-type": "application/json",
+      "anthropic-version": "2023-06-01",
+      authorization: `Bearer ${g.apiKey}`,
+      "x-portkey-api-key": g.apiKey,
+    };
+    if (g.providerSlug) headers["x-portkey-provider"] = g.providerSlug;
+    const model = g.model ?? "claude-haiku-5-5";
+    const body = { model, max_tokens: 1, messages: [{ role: "user", content: "hi" }] };
+    try {
+      const res = await fetchImpl(`${gatewayRoot(g.url)}/v1/messages`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30_000),
+      });
+      await res.body?.cancel().catch(() => undefined);
+      if (res.ok) return "ok";
+      return res.status === 412 || res.status === 429 ? "limited" : "unknown";
+    } catch {
+      return "unknown";
+    }
   };
 }
 

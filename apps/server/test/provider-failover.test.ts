@@ -10,6 +10,7 @@ import { FACTORY_STARTER } from "../src/services/factory/starter";
 import {
   failoverCheck,
   keyFingerprint,
+  limitProbe,
   probeGateway,
   RejectedKeys,
 } from "../src/services/providers/failover-check";
@@ -81,11 +82,11 @@ describe("which provider failover uses", () => {
   it("waits longer before the first check when the same failure comes back soon", () => {
     const { h, advance } = health();
     live.push(h);
-    h.markDown("claude", "limit", "budget");
+    h.markDown("claude", "unreachable", "503");
     const first = Date.parse(h.status().down[0]?.nextCheckAt ?? "");
     h.markUp("claude", "checks passed");
     advance(10 * 60_000);
-    h.markDown("claude", "limit", "budget");
+    h.markDown("claude", "unreachable", "503");
     const second = Date.parse(h.status().down[0]?.nextCheckAt ?? "") - 10 * 60_000;
     expect(second - T0).toBeGreaterThan(first - T0);
   });
@@ -125,6 +126,23 @@ describe("the checks send no prompt", () => {
       throw new Error("ECONNREFUSED");
     }) as unknown as typeof fetch;
     expect(await probeGateway(gateway, offline)).toBeNull();
+  });
+
+  it("probes a limit with one real one-token call: 412 or 429 is still limited", async () => {
+    const seen: { url: string; body: string }[] = [];
+    const answer = (code: number) =>
+      (async (url: string, init: RequestInit) => {
+        seen.push({ url, body: String(init.body) });
+        return new Response("", { status: code });
+      }) as unknown as typeof fetch;
+    const probe = (code: number) => limitProbe(async () => gateway, answer(code))(down());
+    expect(await probe(200)).toBe("ok");
+    expect(await probe(412)).toBe("limited");
+    expect(await probe(429)).toBe("limited");
+    expect(await probe(401)).toBe("unknown");
+    expect(seen[0]?.url).toBe("https://gw.example.com/v1/messages");
+    expect(JSON.parse(seen[0]?.body ?? "{}")).toMatchObject({ max_tokens: 1 });
+    expect(await limitProbe(async () => undefined)(down())).toBe("unknown");
   });
 
   it("counts a new key as fixed when the gateway can't be reached from here", async () => {

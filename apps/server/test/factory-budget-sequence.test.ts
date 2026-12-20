@@ -10,7 +10,7 @@ import { factorySteps } from "./support/factory-steps";
 // no reset time). The item sat idle, then failed; the Assistant stopped the run that had moved to
 // Copilot; and after a fixed 30 minutes new work went back to Claude and failed again. With
 // failover on, the whole path now needs nobody: the work moves to Copilot at once, stays there,
-// and Claude is tried again later each time it is still out.
+// and Claude is tried again three hours later each time it is still out.
 
 let env: FactoryEnv;
 afterEach(() => env?.close());
@@ -76,17 +76,17 @@ describe("Claude's builder hits the gateway's budget (LCO-1090)", () => {
     expect(providerOf(copilotBuilder)).toBe("copilot");
     expect(item(first.id).stage).toBe("building");
 
-    // Half an hour on, Claude is tried again for new work, and it is still out of budget.
-    later(31 * MIN);
+    // Three hours on (no probe here), Claude is tried again for new work, still out of budget.
+    later(3 * 60 * MIN + MIN);
     const second = backlogItem("Add a timer", 8);
     await tick();
     const retried = item(second.id).builderSessionId as string;
     expect(providerOf(retried)).toBe("claude");
     budgetExhausted(retried);
     await tick();
-    // This time Claude waits an hour, and the work moves to Copilot again.
+    // Claude waits three hours again, and the work moves to Copilot again.
     const until = Date.parse(env.factory.providerRunnable("claude").until ?? "");
-    expect(until - Date.now()).toBeGreaterThan(55 * MIN);
+    expect(until - Date.now()).toBeGreaterThan(2 * 60 * MIN);
     await tick();
     await tick();
     expect(providerOf(item(second.id).builderSessionId)).toBe("copilot");
