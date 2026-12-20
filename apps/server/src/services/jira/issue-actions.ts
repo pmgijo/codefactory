@@ -1,5 +1,5 @@
 import type { JiraLink, JiraTask } from "@codefactory/contracts";
-import type { JiraMcp } from "./mcp";
+import { type JiraMcp, JiraToolMissing } from "./mcp";
 import { descriptionText, parseTask, payloadKeys, SEARCH_FIELDS } from "./parse";
 
 /**
@@ -113,13 +113,55 @@ function saysNone(payload: Json): boolean {
  * The moves Jira offers a task. An answer this build can't read is an error naming its shape
  * (keys only, never values), so it never reads as "no moves".
  */
-async function transitionsOf(mcp: JiraMcp, ctx: JiraIssueContext, key: string) {
+/**
+ * The first of `tools` Atlassian offers, called with `args` (each fitted to its own schema).
+ * Atlassian renames tools (`addCommentToJiraIssue` became `addOrEditJiraIssueComment`), so the
+ * current name comes first and the earlier one after it.
+ */
+async function callFirst(mcp: JiraMcp, tools: readonly string[], args: Record<string, unknown>) {
+  for (const [i, tool] of tools.entries()) {
+    try {
+      return await mcp.call(tool, args);
+    } catch (error) {
+      if (!(error instanceof JiraToolMissing) || i === tools.length - 1) throw error;
+    }
+  }
+  return null;
+}
+
+/** The moves in an answer, or null when it carries no list of moves at all. */
+function movesIn(payload: Json): JiraTransition[] | null {
+  const issue = issueIn(payload) ?? payload;
+  return saysNone(issue) || parseTransitions(issue).length > 0 ? parseTransitions(issue) : null;
+}
+
+/**
+ * The moves Jira offers a task. Read with the task itself (`expand: transitions` on
+ * `getJiraIssue`, which Atlassian lists directly), else with the earlier transitions tool. An
+ * answer this build can't read is an error naming its shape (keys only), never "no moves".
+ */
+async function transitionsOf(
+  mcp: JiraMcp,
+  ctx: JiraIssueContext,
+  key: string,
+  withIssue?: Json,
+): Promise<JiraTransition[]> {
+  const issue =
+    withIssue ??
+    (await mcp.call("getJiraIssue", {
+      cloudId: ctx.cloudId,
+      issueIdOrKey: key,
+      fields: ["status"],
+      expand: "transitions",
+    }));
+  const inline = movesIn(issue);
+  if (inline) return inline;
   const payload = await mcp.call("getTransitionsForJiraIssue", {
     cloudId: ctx.cloudId,
     issueIdOrKey: key,
   });
-  const offered = parseTransitions(payload);
-  if (offered.length === 0 && !saysNone(payload)) {
+  const offered = movesIn(payload);
+  if (!offered) {
     const shape =
       typeof payload === "string" ? `text: ${payload.slice(0, 200)}` : payloadKeys(payload);
     throw new Error(`Couldn't read Jira's list of moves for ${key} (answer: ${shape})`);
@@ -138,6 +180,7 @@ export async function readIssue(
     cloudId: ctx.cloudId,
     issueIdOrKey: key,
     fields: [...SEARCH_FIELDS, "comment"],
+    expand: "transitions",
   });
   const issue = issueIn(payload);
   const task = issue ? parseTask(ctx.projectId, ctx.link.site, issue) : null;
@@ -148,7 +191,7 @@ export async function readIssue(
   let transitions: JiraTransition[] = [];
   let transitionsError: string | null = null;
   try {
-    transitions = await transitionsOf(mcp, ctx, key);
+    transitions = await transitionsOf(mcp, ctx, key, payload);
   } catch (error) {
     transitionsError = error instanceof Error ? error.message : String(error);
   }
@@ -163,10 +206,12 @@ export async function commentOnIssue(
   body: string,
 ): Promise<{ key: string; url: string }> {
   const key = keyInProject(ctx.link, rawKey);
-  await mcp.call("addCommentToJiraIssue", {
+  // Each tool takes the parameter its schema lists; the others are dropped (`argsFor`).
+  await callFirst(mcp, ["addOrEditJiraIssueComment", "addCommentToJiraIssue"], {
     cloudId: ctx.cloudId,
     issueIdOrKey: key,
     commentBody: body,
+    body,
   });
   return { key, url: issueUrl(ctx.link, key) };
 }

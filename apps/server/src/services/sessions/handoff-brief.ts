@@ -80,9 +80,22 @@ export interface HandoffSource {
 export function unansweredRequest(
   items: readonly { kind: string }[],
 ): ItemOf<"user_message"> | null {
+  // A failed turn's error comes as Claude's own text too (an assistant message, then the error
+  // item with the same words): that text answers nothing, so it doesn't end the search.
+  let errorText: string | null = null;
   for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i] as ItemOf<"user_message"> | { kind: string };
-    if (item.kind === "assistant_message") return null;
+    const item = items[i] as { kind: string };
+    if (item.kind === "error") {
+      errorText = (item as ItemOf<"error">).error.message.trim();
+      continue;
+    }
+    if (item.kind === "assistant_message") {
+      if (errorText !== null && (item as ItemOf<"assistant_message">).text.trim() === errorText) {
+        errorText = null;
+        continue;
+      }
+      return null;
+    }
     if (
       item.kind === "user_message" &&
       (item as ItemOf<"user_message">).input.from !== "codefactory"

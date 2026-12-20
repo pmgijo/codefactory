@@ -9,7 +9,7 @@ import {
   moveIssue,
   readIssue,
 } from "../src/services/jira/issue-actions";
-import type { JiraMcp } from "../src/services/jira/mcp";
+import { type JiraMcp, JiraToolMissing } from "../src/services/jira/mcp";
 
 /**
  * Jira for agent sessions (`docs/jira-issue-source.md` §6a): only tasks of the linked project,
@@ -109,6 +109,48 @@ describe("Jira tasks for agents", () => {
     await expect(moveIssue(mcp, ctx, "PAY-142", "Done")).rejects.toThrow(/Couldn't read/);
     mcp.call = async () => ({ transitions: [] });
     await expect(moveIssue(mcp, ctx, "PAY-142", "Done")).rejects.toThrow(/offers no moves/);
+  });
+
+  it("uses Atlassian's current names: moves read with the task, the renamed comment tool", async () => {
+    const calls: string[] = [];
+    const offered = new Set(["getJiraIssue", "addOrEditJiraIssueComment", "transitionJiraIssue"]);
+    const mcp: JiraMcp = {
+      async call(tool, args) {
+        if (!offered.has(tool)) throw new JiraToolMissing(tool, [...offered]);
+        calls.push(tool);
+        if (tool === "getJiraIssue") {
+          expect(args).toMatchObject({ expand: "transitions" });
+          return { key: "PAY-142", fields: { summary: "Retry" }, ...TRANSITIONS };
+        }
+        return { ok: true };
+      },
+      close: async () => undefined,
+    };
+    const detail = await readIssue(mcp, ctx, "PAY-142");
+    expect(detail.transitions.map((t) => t.to)).toEqual(["In Progress", "In Review"]);
+    expect(detail.transitionsError).toBeNull();
+    expect((await moveIssue(mcp, ctx, "PAY-142", "In Review")).transition.id).toBe("21");
+    await commentOnIssue(mcp, ctx, "PAY-142", "PR is up");
+    expect(calls).toEqual([
+      "getJiraIssue",
+      "getJiraIssue",
+      "transitionJiraIssue",
+      "addOrEditJiraIssueComment",
+    ]);
+  });
+
+  it("falls back to the earlier comment tool where only it is offered", async () => {
+    const mcp: JiraMcp = {
+      async call(tool) {
+        if (tool !== "addCommentToJiraIssue")
+          throw new JiraToolMissing(tool, ["addCommentToJiraIssue"]);
+        return { ok: true };
+      },
+      close: async () => undefined,
+    };
+    await expect(commentOnIssue(mcp, ctx, "PAY-142", "hi")).resolves.toMatchObject({
+      key: "PAY-142",
+    });
   });
 
   it("refuses a task that answers under another project's key", async () => {

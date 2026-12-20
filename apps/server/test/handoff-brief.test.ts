@@ -307,6 +307,15 @@ describe("a request that never got an answer", () => {
     expect(unansweredRequest([])).toBeNull();
   });
 
+  it("isn't hidden by the failed turn's error, which Claude also sends as its own text", () => {
+    const asked = user("Move LCO-1090 to Review");
+    const said = reply("API Error: 412 budget exceeded");
+    const error = { kind: "error", error: { message: "API Error: 412 budget exceeded" } };
+    expect(unansweredRequest([asked, said, error])).toBe(asked);
+    // A real reply before the error still answers it.
+    expect(unansweredRequest([asked, reply("Moved it."), said, error])).toBeNull();
+  });
+
   it("comes whole in the closing, as the first thing to do, and not again under later requests", () => {
     const asked = user(`Verify every element of the worksheet ${"x".repeat(900)}`);
     const brief = buildHandoffBrief(

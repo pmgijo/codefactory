@@ -446,8 +446,9 @@ export function createServices(opts: ServicesOptions): AppServices {
         providerHealth.isDown(p),
       ),
     lastRequest: (session) =>
-      unansweredRequest(sessionRepo.rootItems(session, ["user_message", "assistant_message"], 20))
-        ?.input ?? null,
+      unansweredRequest(
+        sessionRepo.rootItems(session, ["user_message", "assistant_message", "error"], 20),
+      )?.input ?? null,
     release: (id) => autoRetryRef?.evaluate(id),
     log: opts.log,
   });
