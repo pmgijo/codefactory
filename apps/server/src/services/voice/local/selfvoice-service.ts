@@ -4,6 +4,7 @@ import type { SelfvoiceStatus, SttResponse } from "@codefactory/contracts";
 import { errorMessage, ServiceError } from "../../errors";
 import {
   currentPlatform,
+  fastRuntimeFile,
   findVoiceDir,
   MODEL_FILE,
   runtimeFile,
@@ -146,10 +147,22 @@ export class SelfvoiceService {
   private async model(): Promise<SelfvoiceModel> {
     clearTimeout(this.idleTimer);
     if (this.loaded) return this.loaded;
-    const addon = runtimeFile(this.voiceDir ?? "", this.platform);
-    const runtime = await (this.deps.loadRuntime ?? loadNativeRuntime)(addon);
+    const load = this.deps.loadRuntime ?? loadNativeRuntime;
+    const fast = fastRuntimeFile(this.voiceDir ?? "", this.platform);
+    if (existsSync(fast)) {
+      try {
+        this.loaded = await (await load(fast)).loadModel(this.modelPath);
+        this.deps.log?.("Selfvoice model loaded (Vulkan engine)");
+        return this.loaded;
+      } catch (error) {
+        this.deps.log?.(
+          `Selfvoice's Vulkan engine didn't load, using the standard one: ${errorMessage(error)}`,
+        );
+      }
+    }
+    const runtime = await load(runtimeFile(this.voiceDir ?? "", this.platform));
     this.loaded = await runtime.loadModel(this.modelPath);
-    this.deps.log?.("Selfvoice model loaded");
+    this.deps.log?.("Selfvoice model loaded (standard engine)");
     return this.loaded;
   }
 
