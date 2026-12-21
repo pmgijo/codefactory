@@ -819,6 +819,7 @@ Both sides sit behind provider interfaces, so engines can be swapped:
   - a segment ends after 600 ms of silence, keeping 200 ms before its first speech and 300 ms after its last;
   - a segment with under 250 ms of speech is dropped, so silence never reaches the speech engine;
   - continuous speech is cut at its quietest moment once a segment reaches 25 s, well under the local engine's 120 s.
+  - Selfvoice doesn't end a segment on a pause: whisper encodes a full 30 s window for every clip, however short, so a message split at each pause cost one full pass per phrase. Its recording goes as one clip on stop (still cut at 25 s), and its text appears then.
 - **Sending segments.** Each finished segment goes to the existing `POST /api/stt` as a 16 kHz mono WAV straight away, so the server API and its contracts are unchanged. Each piece of audio is transcribed once, so a cloud engine costs the same as before. Results may come back in any order:
   - the settled run from the first segment is appended to the draft, after whatever was typed before dictating;
   - segments that came back ahead of one still pending show as draft.

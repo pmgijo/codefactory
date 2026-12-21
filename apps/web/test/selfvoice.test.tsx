@@ -88,7 +88,7 @@ describe("Selfvoice settings", () => {
     expect(query).toEqual({ engine: "local", language: "en" });
   });
 
-  it("dictates through Selfvoice: each phrase goes as a 16 kHz WAV as soon as it ends", async () => {
+  it("dictates through Selfvoice: the recording goes as one 16 kHz WAV when dictation stops", async () => {
     const client = createMockClient();
     const stt = vi.spyOn(client.voice, "stt");
     const engine = createCloudStt(client, "local");
@@ -99,19 +99,17 @@ describe("Selfvoice settings", () => {
     const onError = vi.fn();
     engine.start({ language: "en-US", onText, onEnd, onError });
     liveMic.feed(spokenPhrase(), 16_000);
-    // Sent before stop, once.
-    await waitFor(() => expect(stt).toHaveBeenCalledTimes(1));
+    // A pause doesn't send anything: each clip costs Selfvoice a full pass.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(stt).not.toHaveBeenCalled();
+    engine.stop();
+    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(stt).toHaveBeenCalledTimes(1);
     const [audio, query] = stt.mock.calls[0] ?? [];
     expect((audio as Blob).type).toBe("audio/wav");
     expect(query).toEqual({ engine: "local", language: "en" });
-    await waitFor(() =>
-      expect(onText).toHaveBeenCalledWith({ final: "Run the checkout tests again", draft: "" }),
-    );
-    expect(onEnd).not.toHaveBeenCalled();
-    engine.stop();
-    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
+    expect(onText).toHaveBeenLastCalledWith({ final: "Run the checkout tests again", draft: "" });
     expect(onError).not.toHaveBeenCalled();
-    expect(stt).toHaveBeenCalledTimes(1);
   });
 
   it("shows why a test failed", async () => {
