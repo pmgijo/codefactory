@@ -65,7 +65,6 @@ describe("Selfvoice service", () => {
       platform,
       modelBytes,
       loadRuntime: fakeRuntime(calls),
-      idleUnloadMs: 60_000,
     });
 
   it("ships the model and a runtime for all six platforms in this repository", () => {
@@ -133,7 +132,7 @@ describe("Selfvoice service", () => {
       "transcribe:en",
       "transcribe:en",
     ]);
-    await svc.stop();
+    await svc.unload();
     expect(calls.at(-1)).toBe("release");
   });
 
@@ -151,7 +150,7 @@ describe("Selfvoice service", () => {
         log: (m) => logs.push(m),
       });
       await svc.transcribe(makeWav({ seconds: 1 }));
-      await svc.stop();
+      await svc.unload();
     };
 
     await run(fakeRuntime(calls));
@@ -176,10 +175,12 @@ describe("Selfvoice service", () => {
 
   it("warms up by loading the model once, and never throws when it can't", async () => {
     const svc = service(voiceFolder());
+    expect(svc.status().loaded).toBe(false);
     await svc.warmUp();
+    expect(svc.status().loaded).toBe(true);
     await svc.transcribe(makeWav({ seconds: 1 }));
     expect(calls.filter((c) => c.startsWith("load:"))).toHaveLength(1);
-    await svc.stop();
+    await svc.unload();
 
     const broken = new SelfvoiceService({
       voiceDir: voiceFolder(),
@@ -190,7 +191,7 @@ describe("Selfvoice service", () => {
       },
     });
     await expect(broken.warmUp()).resolves.toBeUndefined();
-    await broken.stop();
+    await broken.unload();
   });
 
   it("validates uploaded audio before transcribing", () => {

@@ -41,6 +41,7 @@ const status = (over: Partial<SelfvoiceStatus> = {}): SelfvoiceStatus => ({
   version: "1.1.3",
   language: "English",
   modelBytes: 32_166_155,
+  loaded: false,
   ...over,
 });
 

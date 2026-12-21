@@ -17,7 +17,7 @@ describe.skipIf(!REAL)("real Selfvoice", () => {
   const svc = new SelfvoiceService({ log: (m) => console.log(m) });
 
   afterAll(async () => {
-    await svc.stop();
+    await svc.unload();
   });
 
   it("is ready from the bundled files and transcribes a short clip", async () => {

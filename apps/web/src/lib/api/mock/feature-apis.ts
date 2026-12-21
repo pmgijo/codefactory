@@ -271,6 +271,17 @@ function mockVoice(): VoiceApi {
         version: "1.1.3",
         language: "English",
         modelBytes: 32_166_155,
+        loaded: false,
+      }),
+    selfvoiceUnload: () =>
+      delay({
+        supported: true,
+        platform: "darwin-arm64",
+        unsupportedReason: null,
+        version: "1.1.3",
+        language: "English",
+        modelBytes: 32_166_155,
+        loaded: false,
       }),
     voices: () =>
       delay({

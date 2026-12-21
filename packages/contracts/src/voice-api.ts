@@ -103,5 +103,7 @@ export const SelfvoiceStatus = z.object({
   language: z.string(),
   /** Size of the bundled speech model on disk, in bytes. */
   modelBytes: z.int().nonnegative(),
+  /** True while the model is loaded in memory; it stays until unloaded or another engine is chosen. */
+  loaded: z.boolean(),
 });
 export type SelfvoiceStatus = z.infer<typeof SelfvoiceStatus>;
