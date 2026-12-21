@@ -46,6 +46,15 @@ export function runtimeFile(voiceDir: string, platform: string): string {
 }
 
 /**
+ * A faster build that sits beside the standard one where there is one (Windows x64: a Vulkan
+ * build of `@fugood/node-whisper` 1.2.0-rc.3, which uses the graphics chip and the CPU's AVX). It
+ * needs Vulkan drivers, so the standard build stays as the fallback.
+ */
+export function fastRuntimeFile(voiceDir: string, platform: string): string {
+  return join(voiceDir, "runtime", platform, "selfvoice-vulkan.node");
+}
+
+/**
  * The `voice` folder in the repository (`apps/server/voice/`) or next to a bundle
  * (`dist/voice/`); null when the installation has none.
  */

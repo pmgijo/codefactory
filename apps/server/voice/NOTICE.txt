@@ -1,6 +1,8 @@
 Selfvoice bundles the following third-party components. All are MIT licensed.
 
 1. Speech runtime (runtime/*/selfvoice.node): @fugood/node-whisper 1.1.3, a Node-API build of whisper.cpp.
+   runtime/win32-x64/selfvoice-vulkan.node: @fugood/node-whisper-win32-x64-vulkan 1.2.0-rc.3, the same
+   binding built with Vulkan and AVX.
    https://github.com/mybigday/whisper.node
 
 MIT License

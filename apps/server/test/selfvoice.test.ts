@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ServiceError } from "../src/services/errors";
 import {
+  fastRuntimeFile,
   findVoiceDir,
   MODEL_FILE,
   runtimeFile,
@@ -134,6 +135,40 @@ describe("Selfvoice service", () => {
     ]);
     await svc.stop();
     expect(calls.at(-1)).toBe("release");
+  });
+
+  it("uses the Vulkan engine where it loads, and the standard one when it doesn't", async () => {
+    const voice = voiceFolder(["win32-x64"]);
+    writeFileSync(fastRuntimeFile(voice, "win32-x64"), "fake addon");
+    const logs: string[] = [];
+    const run = async (loadRuntime: LoadSelfvoiceRuntime) => {
+      logs.length = 0;
+      const svc = new SelfvoiceService({
+        voiceDir: voice,
+        platform: "win32-x64",
+        modelBytes: 1_000,
+        loadRuntime,
+        log: (m) => logs.push(m),
+      });
+      await svc.transcribe(makeWav({ seconds: 1 }));
+      await svc.stop();
+    };
+
+    await run(fakeRuntime(calls));
+    expect(calls[0]).toBe("runtime:win32-x64/selfvoice-vulkan.node");
+    expect(logs).toEqual(["Selfvoice model loaded (Vulkan engine)"]);
+
+    calls.length = 0;
+    const real = fakeRuntime(calls);
+    await run(async (path) => {
+      if (path.endsWith("selfvoice-vulkan.node")) throw new Error("vulkan-1.dll not found");
+      return real(path);
+    });
+    expect(calls[0]).toBe("runtime:win32-x64/selfvoice.node");
+    expect(logs).toEqual([
+      "Selfvoice's Vulkan engine didn't load, using the standard one: vulkan-1.dll not found",
+      "Selfvoice model loaded (standard engine)",
+    ]);
   });
 
   it("validates uploaded audio before transcribing", () => {
