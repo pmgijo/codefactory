@@ -469,6 +469,14 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   // Sessions in containers from before this start continue there, through new links.
   void sandboxes.reattach();
+  // Selfvoice loads its model ahead of the first clip when it is the dictation engine, or becomes it.
+  let dictationEngine = settings.get().voice.dictation.engine;
+  if (dictationEngine === "local") void services.selfvoice.warmUp();
+  settings.onChange((next) => {
+    const engine = next.voice.dictation.engine;
+    if (engine === "local" && dictationEngine !== "local") void services.selfvoice.warmUp();
+    dictationEngine = engine;
+  });
   // Idle sandboxes left from before go; with "Keep sandboxes ready" on, the pool fills again.
   void sandboxPool.start(async () => (await docker.prepare()).image);
 

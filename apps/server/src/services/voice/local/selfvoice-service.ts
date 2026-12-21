@@ -24,7 +24,7 @@ export interface SelfvoiceServiceDeps {
   /** Size the model file must have (tests use a tiny fixture). */
   modelBytes?: number;
   loadRuntime?: LoadSelfvoiceRuntime;
-  /** Unload the model after this long without use (default 10 minutes). */
+  /** Unload the model after this long without use (default an hour). */
   idleUnloadMs?: number;
   log?: (message: string) => void;
 }
@@ -114,19 +114,40 @@ export class SelfvoiceService {
     if (this.problem) throw new ServiceError(409, "unsupported_platform", this.problem);
     const { pcm } = parseWav(audio);
     return this.serially(async () => {
+      const queued = performance.now();
       const model = await this.model();
       const started = performance.now();
       try {
         const result = await model.transcribe(pcm, { language: "en", signal: opts.signal });
+        const elapsedMs = Math.round(performance.now() - started);
+        this.deps.log?.(
+          `Selfvoice: ${Math.round(pcm.byteLength / 32_000)} s of audio, ${elapsedMs} ms to transcribe, ${Math.round(started - queued)} ms loading the model`,
+        );
         return {
           text: cleanTranscript(result.text),
           language: "en",
           engine: "local" as const,
-          elapsedMs: Math.round(performance.now() - started),
+          elapsedMs,
         };
       } catch (error) {
         if (opts.signal?.aborted) throw new ServiceError(400, "aborted", "Cancelled");
         throw new ServiceError(500, "transcription_failed", errorMessage(error));
+      } finally {
+        this.armIdleUnload();
+      }
+    });
+  }
+
+  /** Load the model ahead of the first clip, so dictation doesn't pay for it. Never throws. */
+  async warmUp(): Promise<void> {
+    if (this.problem) return;
+    await this.serially(async () => {
+      const started = performance.now();
+      try {
+        await this.model();
+        this.deps.log?.(`Selfvoice warmed up in ${Math.round(performance.now() - started)} ms`);
+      } catch (error) {
+        this.deps.log?.(`Selfvoice warm-up failed: ${errorMessage(error)}`);
       } finally {
         this.armIdleUnload();
       }
@@ -170,7 +191,7 @@ export class SelfvoiceService {
     clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(
       () => void this.serially(() => this.unload()),
-      this.deps.idleUnloadMs ?? 10 * 60_000,
+      this.deps.idleUnloadMs ?? 60 * 60_000,
     );
     this.idleTimer.unref();
   }
