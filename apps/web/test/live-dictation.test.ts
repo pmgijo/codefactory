@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SELFVOICE_SEGMENTER } from "@/lib/voice/cloud-stt";
 import type { DictationText, SpeechToText } from "@/lib/voice/engines";
 import type { SamplesListener } from "@/lib/voice/mic-capture";
 import { createSegmentQueue, separator } from "@/lib/voice/segment-queue";
@@ -50,6 +51,14 @@ describe("dictation segmenter", () => {
     expect(rms(first.subarray(0, ms(200)))).toBeLessThan(0.01);
     expect(rms(first.subarray(ms(200), ms(400)))).toBeGreaterThan(0.1);
     expect(segmenter.flush()).toEqual([]);
+  });
+
+  it("keeps Selfvoice's recording in one clip across pauses, sent when dictation stops", () => {
+    const segmenter = createSegmenter({ ...SELFVOICE_SEGMENTER, sampleRate: RATE });
+    expect(
+      segmenter.push(audio(quiet(500), speech(800), quiet(1000), speech(600), quiet(1000))),
+    ).toEqual([]);
+    expect(segmenter.flush()).toHaveLength(1);
   });
 
   it("drops silence and short clicks, so they never reach the engine", () => {
