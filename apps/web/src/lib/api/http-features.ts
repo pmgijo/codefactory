@@ -151,6 +151,8 @@ export function httpVoiceApi(http: Fetcher): VoiceApi {
       return SttResponse.parse(await res.json());
     },
     selfvoiceStatus: () => http.get("/voice/local", (v) => SelfvoiceStatus.parse(v)),
+    selfvoiceUnload: () =>
+      http.post("/voice/local/unload", undefined, (v) => SelfvoiceStatus.parse(v)),
   };
 }
 

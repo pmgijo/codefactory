@@ -145,10 +145,7 @@ export interface ServicesOptions {
   /** Cloud voice API base URLs (tests point them at a local stub). */
   voice?: { elevenLabsBaseUrl?: string; openAiBaseUrl?: string };
   /** Selfvoice files and runtime (tests point at fixtures and inject a fake runtime). */
-  selfvoice?: Pick<
-    SelfvoiceServiceDeps,
-    "voiceDir" | "platform" | "modelBytes" | "loadRuntime" | "idleUnloadMs"
-  >;
+  selfvoice?: Pick<SelfvoiceServiceDeps, "voiceDir" | "platform" | "modelBytes" | "loadRuntime">;
   /** Orchestration seams and timings (§8): GitHub and automation ports, wake debounce. */
   orchestration?: OrchestrationOptions & { github?: GithubPort; automation?: AutomationPort };
   /** GitHub API transport and poll intervals (tests point them at a fake GitHub). */

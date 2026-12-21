@@ -43,6 +43,7 @@ describe("voice contracts", () => {
       version: "1.1.3",
       language: "English",
       modelBytes: 32_166_155,
+      loaded: true,
     };
     expect(SelfvoiceStatus.parse(status)).toEqual(status);
     const broken = { ...status, supported: false, unsupportedReason: "No runtime here" };

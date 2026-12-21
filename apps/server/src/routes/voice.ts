@@ -20,7 +20,7 @@ const AUDIO_EXTENSIONS: Array<[RegExp, string]> = [
 ];
 
 /**
- * `/api/voice/*` (§11.3): the ElevenLabs voice picker and Selfvoice's status.
+ * `/api/voice/*` (§11.3): the ElevenLabs voice picker, and Selfvoice's status and unload.
  */
 export function voiceRoutes(s: AppServices) {
   return new Hono()
@@ -28,7 +28,11 @@ export function voiceRoutes(s: AppServices) {
       const body: VoiceListResponse = { voices: await s.voice.voices() };
       return c.json(body);
     })
-    .get("/local", (c) => c.json<SelfvoiceStatus>(s.selfvoice.status()));
+    .get("/local", (c) => c.json<SelfvoiceStatus>(s.selfvoice.status()))
+    .post("/local/unload", async (c) => {
+      await s.selfvoice.unload();
+      return c.json<SelfvoiceStatus>(s.selfvoice.status());
+    });
 }
 
 /**

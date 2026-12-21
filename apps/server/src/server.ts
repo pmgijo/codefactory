@@ -469,6 +469,16 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   // Sessions in containers from before this start continue there, through new links.
   void sandboxes.reattach();
+  // Selfvoice loads its model ahead of the first clip when it is the dictation engine, or becomes it,
+  // and frees it when another engine is chosen.
+  let dictationEngine = settings.get().voice.dictation.engine;
+  if (dictationEngine === "local") void services.selfvoice.warmUp();
+  settings.onChange((next) => {
+    const engine = next.voice.dictation.engine;
+    if (engine === "local" && dictationEngine !== "local") void services.selfvoice.warmUp();
+    if (engine !== "local" && dictationEngine === "local") void services.selfvoice.unload();
+    dictationEngine = engine;
+  });
   // Idle sandboxes left from before go; with "Keep sandboxes ready" on, the pool fills again.
   void sandboxPool.start(async () => (await docker.prepare()).image);
 
@@ -500,7 +510,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.inboxSettler.stop();
       services.updates.stop();
       await searchBackfill.stop();
-      await services.selfvoice.stop();
+      await services.selfvoice.unload();
       await redetectorStopped;
       stopUpdateEvents();
       stopTerminalEvents();

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SelfvoiceStatus, SttResponse } from "@codefactory/contracts";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type RunningServer, startServer } from "../src";
 import { MODEL_FILE, runtimeFile } from "../src/services/voice/local/catalog";
 import { makeWav } from "./support/make-wav";
@@ -110,5 +110,16 @@ describe("Selfvoice routes", () => {
     expect(
       (await stt(server, "?engine=local", makeWav({ seconds: 125 }), "audio/wav")).status,
     ).toBe(413);
+
+    // The model stays loaded until unloaded, or until another engine is chosen.
+    const loaded = async () =>
+      SelfvoiceStatus.parse(await (await call(server, "GET", "/voice/local")).json()).loaded;
+    expect(await loaded()).toBe(true);
+    const unloaded = await call(server, "POST", "/voice/local/unload");
+    expect(SelfvoiceStatus.parse(await unloaded.json()).loaded).toBe(false);
+    await stt(server, "?engine=local", makeWav({ seconds: 1 }), "audio/wav");
+    expect(await loaded()).toBe(true);
+    await call(server, "PATCH", "/settings", { voice: { dictation: { engine: "browser" } } });
+    await vi.waitFor(async () => expect(await loaded()).toBe(false));
   });
 });

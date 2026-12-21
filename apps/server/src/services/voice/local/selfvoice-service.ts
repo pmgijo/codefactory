@@ -24,8 +24,6 @@ export interface SelfvoiceServiceDeps {
   /** Size the model file must have (tests use a tiny fixture). */
   modelBytes?: number;
   loadRuntime?: LoadSelfvoiceRuntime;
-  /** Unload the model after this long without use (default 10 minutes). */
-  idleUnloadMs?: number;
   log?: (message: string) => void;
 }
 
@@ -59,7 +57,7 @@ function linuxProblem(): string | null {
 /**
  * Selfvoice (§11.3): English dictation on this machine, with a speech runtime and model that
  * ship inside CodeFactory. Nothing is downloaded. Transcribes uploaded WAV audio in the server
- * process and unloads the model after a quiet spell.
+ * process and keeps the model loaded until it is unloaded (Settings, or another engine chosen).
  */
 export class SelfvoiceService {
   private readonly platform: string;
@@ -68,7 +66,6 @@ export class SelfvoiceService {
   private readonly problem: string | null;
   private loaded: SelfvoiceModel | null = null;
   private queue: Promise<unknown> = Promise.resolve();
-  private idleTimer: NodeJS.Timeout | undefined;
 
   constructor(private readonly deps: SelfvoiceServiceDeps = {}) {
     this.platform = deps.platform ?? currentPlatform();
@@ -106,6 +103,7 @@ export class SelfvoiceService {
       version: SELFVOICE_RUNTIME_VERSION,
       language: SELFVOICE_LANGUAGE,
       modelBytes: this.modelBytes,
+      loaded: this.loaded !== null,
     };
   }
 
@@ -114,28 +112,49 @@ export class SelfvoiceService {
     if (this.problem) throw new ServiceError(409, "unsupported_platform", this.problem);
     const { pcm } = parseWav(audio);
     return this.serially(async () => {
+      const queued = performance.now();
       const model = await this.model();
       const started = performance.now();
       try {
         const result = await model.transcribe(pcm, { language: "en", signal: opts.signal });
+        const elapsedMs = Math.round(performance.now() - started);
+        this.deps.log?.(
+          `Selfvoice: ${Math.round(pcm.byteLength / 32_000)} s of audio, ${elapsedMs} ms to transcribe, ${Math.round(started - queued)} ms loading the model`,
+        );
         return {
           text: cleanTranscript(result.text),
           language: "en",
           engine: "local" as const,
-          elapsedMs: Math.round(performance.now() - started),
+          elapsedMs,
         };
       } catch (error) {
         if (opts.signal?.aborted) throw new ServiceError(400, "aborted", "Cancelled");
         throw new ServiceError(500, "transcription_failed", errorMessage(error));
-      } finally {
-        this.armIdleUnload();
       }
     });
   }
 
-  /** Free the model (server shutdown). */
-  async stop(): Promise<void> {
-    await this.serially(() => this.unload());
+  /** Load the model ahead of the first clip, so dictation doesn't pay for it. Never throws. */
+  async warmUp(): Promise<void> {
+    if (this.problem) return;
+    await this.serially(async () => {
+      const started = performance.now();
+      try {
+        await this.model();
+        this.deps.log?.(`Selfvoice warmed up in ${Math.round(performance.now() - started)} ms`);
+      } catch (error) {
+        this.deps.log?.(`Selfvoice warm-up failed: ${errorMessage(error)}`);
+      }
+    });
+  }
+
+  /** Free the model (Settings, another engine chosen, server shutdown); the next clip loads it. */
+  async unload(): Promise<void> {
+    await this.serially(async () => {
+      const current = this.loaded;
+      this.loaded = null;
+      await current?.release().catch(() => {});
+    });
   }
 
   private serially<T>(fn: () => Promise<T>): Promise<T> {
@@ -145,7 +164,6 @@ export class SelfvoiceService {
   }
 
   private async model(): Promise<SelfvoiceModel> {
-    clearTimeout(this.idleTimer);
     if (this.loaded) return this.loaded;
     const load = this.deps.loadRuntime ?? loadNativeRuntime;
     const fast = fastRuntimeFile(this.voiceDir ?? "", this.platform);
@@ -164,21 +182,5 @@ export class SelfvoiceService {
     this.loaded = await runtime.loadModel(this.modelPath);
     this.deps.log?.("Selfvoice model loaded (standard engine)");
     return this.loaded;
-  }
-
-  private armIdleUnload(): void {
-    clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(
-      () => void this.serially(() => this.unload()),
-      this.deps.idleUnloadMs ?? 10 * 60_000,
-    );
-    this.idleTimer.unref();
-  }
-
-  private async unload(): Promise<void> {
-    clearTimeout(this.idleTimer);
-    const current = this.loaded;
-    this.loaded = null;
-    await current?.release().catch(() => {});
   }
 }

@@ -179,6 +179,8 @@ export interface VoiceApi {
   stt(audio: Blob, query: SttQuery): Promise<SttResponse>;
   /** Selfvoice on the server: ready, or why it is not. */
   selfvoiceStatus(): Promise<SelfvoiceStatus>;
+  /** Free Selfvoice's model from memory; the next clip loads it again. */
+  selfvoiceUnload(): Promise<SelfvoiceStatus>;
 }
 
 export interface SecretsApi {
