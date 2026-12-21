@@ -4,6 +4,7 @@
  *   codefactory doctor [--install]
  *   codefactory update [--rollback]
  *   codefactory stop
+ *   codefactory tray
  *   codefactory runner-link [--home <dir>]
  *   codefactory egress-proxy --listen <host:port> --allow <host>... [--upstream <url>]
  *   codefactory setup-machine [--distro <name>] [--clone <url>]... [--dry-run]

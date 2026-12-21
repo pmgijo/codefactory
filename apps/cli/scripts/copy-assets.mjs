@@ -1,6 +1,6 @@
 // Copies runtime assets next to the bundle: drizzle migrations, automation templates, the
-// context similarity model (shipped, never downloaded), the prebuilt web UI and the Dockerfile
-// the Docker backend builds the runner image from.
+// context similarity model (shipped, never downloaded), the prebuilt web UI, the Dockerfile
+// the Docker backend builds the runner image from and the Windows tray script.
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -12,6 +12,7 @@ const assets = [
   ["../server/voice", "dist/voice"],
   ["../web/dist", "dist/web"],
   ["docker", "dist/docker"],
+  ["../../scripts/windows/codefactory-tray.ps1", "dist/codefactory-tray.ps1"],
 ];
 for (const [from, to] of assets) {
   const src = resolve(root, from);

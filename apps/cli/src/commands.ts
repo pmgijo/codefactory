@@ -1,6 +1,6 @@
 /**
  * The commands that run on the server code: start CodeFactory (the default), `doctor`, `update`,
- * and `stop`. `main.ts` loads this module only for them, so
+ * `stop` and `tray`. `main.ts` loads this module only for them, so
  * `runner-link` never loads the server.
  */
 import { join } from "node:path";
@@ -19,6 +19,7 @@ import { openBrowser } from "./open-browser";
 import { handOver } from "./restart";
 import { findRunningServer } from "./running";
 import { stop } from "./stop";
+import { tray } from "./tray";
 import { updateCommand } from "./update-command";
 
 /** What the launcher recorded; a plain workspace run (tests) counts as a source checkout. */
@@ -47,6 +48,7 @@ export async function runCommand(args: string[], parsed: ParsedCli): Promise<num
   const command = positionals[0];
   if (command === "doctor") return doctor(home, { install: values.install, launch });
   if (command === "stop") return stop(home);
+  if (command === "tray") return tray(home, launch.binEntry);
   if (command === "update") return updateCommand(home, { rollback: values.rollback, launch });
   if (command) {
     console.error(`Unknown command "${command}".\n\n${HELP}`);

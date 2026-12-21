@@ -10,6 +10,7 @@ Usage:
   codefactory doctor         Check the installation (--install: add Claude Code support now)
   codefactory update         Install the latest version and switch to it (--rollback: go back)
   codefactory stop           Stop the server and the runner
+  codefactory tray           Put CodeFactory in the Windows tray (status, pop-ups, Start and Stop)
   codefactory setup-machine  Set up this Windows machine on a corporate network (WSL, proxy, certificates)
   codefactory runner-link    Connect stdin/stdout to the runner in --home (run by the server
                          inside a sandbox; stdout carries only protocol frames)

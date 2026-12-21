@@ -74,14 +74,12 @@ Desktop for the sandbox check. Git for Windows provides the Git Credential Manag
 
 ## Tray icon
 
-`scripts/windows/codefactory-tray.cmd` puts CodeFactory in the Windows tray while it runs with
-`pnpm dev` in WSL. It's Windows PowerShell with nothing to install and needs no admin rights.
-Start it from the repository's own folder through WSL's network path, so it knows where the
-repository is:
+The tray icon puts CodeFactory in the Windows tray. It's Windows PowerShell with nothing to install
+and needs no admin rights, and it stays after you close the terminal that started it.
 
-```bat
-\\wsl.localhost\Ubuntu\home\<you>\codefactory\scripts\windows\codefactory-tray.cmd
-```
+- **Installed app:** run `codefactory tray`.
+- **From the repository:** run `pnpm tray` in the repository's folder, in a terminal where
+  `pnpm dev` works.
 
 - **Icon colour:** grey when CodeFactory isn't running, green when idle, blue while sessions
   run, orange when something waits on you, red when a failure is in the inbox. The tooltip counts
@@ -89,11 +87,11 @@ repository is:
 - **Pop-ups:** an approval or a question always, other inbox items as Settings → Notifications
   chooses, a session that finished, and the factory picking up a new item (its Jira key or issue).
   Clicking one opens it.
-- **Menu:** double-click or **Open** opens CodeFactory in an Edge app window
-  (`msedge --app=http://localhost:5173`). **Start**, **Stop** and **Restart** run or end
-  `pnpm dev` in WSL (Stop asks the server to stop itself and its runner first). **Open logs**
-  opens `.codefactory-dev/logs`, where the tray's own `tray-dev.log` also goes. **Start with
-  Windows** adds or removes a line in your Startup folder. **Quit** closes the icon only.
+- **Menu:** double-click or **Open** opens CodeFactory in an Edge app window (`msedge --app`).
+  **Start**, **Stop** and **Restart** start or stop the installed app (as `codefactory` and
+  `codefactory stop` would), or `pnpm dev` in the repository. **Open logs** opens the logs folder
+  (`<home>\logs`, or `.codefactory-dev\logs` for `pnpm dev`), where the tray's own output goes too.
+  **Start with Windows** adds or removes a line in your Startup folder. **Quit** closes the icon only.
 
-It reads the app at `http://localhost:5173`, the address `pnpm dev` serves. Its Vite proxy
-signs requests in, so the tray needs no token.
+For the installed app the tray reads the server's port and install token from its home on every
+check. For `pnpm dev` it reads `http://localhost:5173`, where Vite's proxy signs requests in.

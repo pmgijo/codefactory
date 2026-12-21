@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node scripts/dev-system-ca.mjs",
+    "tray": "scripts\\windows\\codefactory-tray.cmd",
     "build": "pnpm -r --filter=!codefactory-monorepo run build",
     "typecheck": "pnpm -r run typecheck",
     "lint": "biome check .",

@@ -1,45 +1,71 @@
-# CodeFactory in the Windows tray: status, pop-ups and Start/Stop for `pnpm dev` running in WSL.
-# Windows PowerShell 5.1, nothing to install, no admin. Start it with codefactory-tray.cmd from
-# this folder, opened through \\wsl.localhost\<distro>\... so it knows where the repository is.
+# CodeFactory in the Windows tray: status, pop-ups, Start and Stop. Windows PowerShell 5.1,
+# nothing to install, no admin. `pnpm tray` starts it for `pnpm dev` in this repository;
+# `codefactory tray` starts it for the installed app, passing its home, Node and CLI.
 # See docs/windows-setup.md, "Tray icon".
-param([string]$Url = "http://localhost:5173")
+param([string]$CodeFactoryHome, [string]$Node, [string]$Cli)
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $ErrorActionPreference = "Stop"
 
-$scriptDir = $PSScriptRoot
-# The repository in WSL, from this script's own \\wsl.localhost\<distro>\<path> (or \\wsl$\...).
-$distro = $null; $repo = $null
-if ($PSScriptRoot -match '^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(\\.*)\\scripts\\windows$') {
-  $distro = $Matches[1]
-  $repo = $Matches[2] -replace '\\', '/'
+$installed = [bool]$CodeFactoryHome
+$script:base = "http://localhost:5173"  # pnpm dev: Vite's proxy signs requests in
+$script:headers = @{}
+if ($installed) {
+  $logDir = Join-Path $CodeFactoryHome "logs"
+  $script:base = "http://127.0.0.1:4317"
+  $relaunch = "-CodeFactoryHome `"$CodeFactoryHome`" -Node `"$Node`" -Cli `"$Cli`""
+} else {
+  $root = $PSScriptRoot -replace '\\scripts\\windows$', ''
+  $logDir = Join-Path $root ".codefactory-dev\logs"
+  $relaunch = ""
 }
-$devHome = if ($distro) { Join-Path ($PSScriptRoot -replace '\\scripts\\windows$', '') ".codefactory-dev" } else { $null }
 $startupFile = Join-Path ([Environment]::GetFolderPath("Startup")) "CodeFactory tray.cmd"
+$startupLine = "@start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" $relaunch"
+
+# The installed server's port and install token, read again on every poll (it may restart).
+function Find-Server {
+  if (-not $installed) { return }
+  $lock = Get-Content -Raw (Join-Path $CodeFactoryHome "server.json") | ConvertFrom-Json
+  $token = (Get-Content -Raw (Join-Path $CodeFactoryHome "install-token")).Trim()
+  $script:base = "http://127.0.0.1:$($lock.port)"
+  $script:headers = @{ Authorization = "Bearer $token" }
+  $script:token = $token
+}
 
 # Callers wrap it in ( ): Windows PowerShell 5.1 passes a JSON array down a pipe as one object.
 function Get-Json([string]$path) {
-  Invoke-RestMethod -Uri "$Url$path" -TimeoutSec 2 -UseBasicParsing
+  Invoke-RestMethod -Uri "$script:base$path" -Headers $script:headers -TimeoutSec 2 -UseBasicParsing
 }
 
-function Invoke-Wsl([string]$action) {
-  # codefactory-tray.sh in a bash login shell (the user's PATH has node and pnpm), hidden.
-  $wslArgs = "-d `"$distro`" --cd `"$repo`" -- bash -l scripts/windows/codefactory-tray.sh $action"
-  Start-Process wsl.exe -WindowStyle Hidden -ArgumentList $wslArgs
+function Start-CodeFactory {
+  New-Item -ItemType Directory -Force $logDir | Out-Null
+  if ($installed) {
+    $cliArgs = "`"$Cli`" --no-open --home `"$CodeFactoryHome`""
+    Start-Process $Node -ArgumentList $cliArgs -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logDir "tray-out.log") -RedirectStandardError (Join-Path $logDir "tray-err.log")
+    return
+  }
+  $pm = if (Get-Command pnpm -ErrorAction SilentlyContinue) { "pnpm" } else { "npx -y pnpm" }
+  $cmdArgs = "/c $pm dev > `".codefactory-dev\logs\tray-dev.log`" 2>&1"
+  Start-Process cmd.exe -WindowStyle Hidden -WorkingDirectory $root -ArgumentList $cmdArgs
 }
-
-function Start-CodeFactory { Invoke-Wsl "start" }
 
 function Stop-CodeFactory {
-  # The server stops itself and its runner; then the rest of `pnpm dev` (Vite) goes.
+  if ($installed) {
+    Start-Process $Node -ArgumentList "`"$Cli`" stop --home `"$CodeFactoryHome`"" -WindowStyle Hidden -Wait
+    return
+  }
+  # The server stops itself and its runner; then the rest of `pnpm dev` (Vite) goes with its tree.
   $body = '{"stopRunner":true}'
-  try { Invoke-RestMethod -Method Post -Uri "$Url/api/shutdown" -ContentType "application/json" -Body $body -TimeoutSec 5 -UseBasicParsing | Out-Null } catch {}
+  try { Invoke-RestMethod -Method Post -Uri "$script:base/api/shutdown" -ContentType "application/json" -Body $body -TimeoutSec 5 -UseBasicParsing | Out-Null } catch {}
   Start-Sleep -Seconds 3
-  Invoke-Wsl "stop"
+  $dev = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | Where-Object { $_.CommandLine -like "*dev-system-ca.mjs*" })
+  foreach ($p in $dev) { & taskkill.exe /PID $p.ProcessId /T /F 2>&1 | Out-Null }
 }
 
 function Open-CodeFactory([string]$path = "") {
-  try { Start-Process msedge.exe -ArgumentList "--app=$Url$path" } catch { Start-Process "$Url$path" }
+  $url = "$script:base$path"
+  if ($installed) { try { Find-Server } catch {}; $url = "$script:base$path`?token=$script:token" }
+  try { Start-Process msedge.exe -ArgumentList "--app=$url" } catch { Start-Process $url }
 }
 
 function New-DotIcon([System.Drawing.Color]$color) {
@@ -73,16 +99,15 @@ function Add-MenuItem([string]$text, [scriptblock]$action, [bool]$enabled = $tru
   $item.add_Click($action)
   $item
 }
-$inWsl = [bool]$distro
 Add-MenuItem "Open" { Open-CodeFactory } | Out-Null
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
-Add-MenuItem "Start" { Start-CodeFactory } $inWsl | Out-Null
-Add-MenuItem "Stop" { Stop-CodeFactory } $inWsl | Out-Null
-Add-MenuItem "Restart" { Stop-CodeFactory; Start-Sleep -Seconds 2; Start-CodeFactory } $inWsl | Out-Null
-Add-MenuItem "Open logs" { Start-Process explorer.exe (Join-Path $devHome "logs") } $inWsl | Out-Null
+Add-MenuItem "Start" { Start-CodeFactory } | Out-Null
+Add-MenuItem "Stop" { Stop-CodeFactory } | Out-Null
+Add-MenuItem "Restart" { Stop-CodeFactory; Start-Sleep -Seconds 2; Start-CodeFactory } | Out-Null
+Add-MenuItem "Open logs" { New-Item -ItemType Directory -Force $logDir | Out-Null; Start-Process explorer.exe $logDir } | Out-Null
 $startup = Add-MenuItem "Start with Windows" {
   if (Test-Path $startupFile) { Remove-Item $startupFile }
-  else { Set-Content $startupFile "@start `"`" `"$scriptDir\codefactory-tray.cmd`"" -Encoding ASCII }
+  else { Set-Content $startupFile $startupLine -Encoding ASCII }
   $startup.Checked = Test-Path $startupFile
 }
 $startup.Checked = Test-Path $startupFile
@@ -101,6 +126,7 @@ function Show-Pop([string]$title, [string]$text, [string]$path, [string]$kind = 
 
 function Update-Status {
   try {
+    Find-Server
     $inbox = @((Get-Json "/api/inbox?status=open") | Where-Object { $_ })
     $live = @((Get-Json "/api/sessions?role=agent&status=created,queued,starting,running,waiting") | Where-Object { $_ })
     $categories = (Get-Json "/api/settings").notifications.categories
