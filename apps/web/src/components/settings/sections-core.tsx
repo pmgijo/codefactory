@@ -93,6 +93,15 @@ export function GeneralSettings() {
           />
         </SettingRow>
         <SettingRow
+          label="Stop when a check fails the same way twice"
+          help="With Keep going until checks pass, ends the rounds early when the checks fail the same way two rounds in a row, instead of using the rounds left. You get what failed and what the agent last tried."
+        >
+          <Switch
+            checked={settings.sessions.stopOnRepeatedFailure}
+            onCheckedChange={(v) => update({ sessions: { stopOnRepeatedFailure: v } })}
+          />
+        </SettingRow>
+        <SettingRow
           label="Archive when the pull request merges"
           help="Archives a session once its pull request is merged, after any turn it's in. Uncommitted changes keep its worktree, and the branch and transcript stay. Unarchive it to carry on; it won't be archived again for that pull request."
         >

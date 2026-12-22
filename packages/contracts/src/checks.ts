@@ -52,6 +52,12 @@ export const LastCheckRun = z.object({
    * checkpoints off), and the checks then always run.
    */
   checkpoint: z.int().nonnegative().optional(),
+  /**
+   * A fingerprint of how the session's own gates failed: their names and the end of their output,
+   * with numbers, colours and spacing left out so a moved line or a new duration still matches.
+   * The same fingerprint two rounds in a row means the last round didn't change the failure.
+   */
+  signature: z.string().max(64).optional(),
 });
 export type LastCheckRun = z.infer<typeof LastCheckRun>;
 
@@ -80,6 +86,11 @@ export const SessionChecks = z.object({
    * checks after any turn until the count starts again.
    */
   capReached: z.boolean().optional(),
+  /**
+   * The loop stopped early because the checks failed the same way two rounds in a row
+   * (`CheckRunData.repeated`); set with `capReached` and cleared with it.
+   */
+  repeated: z.boolean().optional(),
   /**
    * A factory builder's one escalation (§15.4 rule 1) was used: at the round cap the loop sent
    * one more round on the next tier up. Set once, so the escalated round that still fails ends
@@ -175,5 +186,10 @@ export const CheckRunData = z.object({
    * when the checks last failed, so they would fail the same way. Nothing ran (§9 Gates).
    */
   unchanged: z.boolean().optional(),
+  /**
+   * With `cap_reached`: the rounds ended early because the checks failed the same way as after
+   * the round before (`LastCheckRun.signature`), so another round would likely repeat it.
+   */
+  repeated: z.boolean().optional(),
 });
 export type CheckRunData = z.infer<typeof CheckRunData>;

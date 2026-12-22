@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
+import { stripVTControlCharacters } from "node:util";
 import {
+  CHECK_MESSAGE_TAIL,
   type CheckResult,
   type CheckRunData,
   gateName,
@@ -74,6 +77,23 @@ function failureDetail(failed: readonly CheckResult[]): string {
 }
 
 /**
+ * A fingerprint of how `failed` failed: each gate's name, how it ended and the end of its output,
+ * without colours, numbers or spacing, so a line that moved or a new duration still matches.
+ */
+export function failureSignature(failed: readonly CheckResult[]): string {
+  const text = failed
+    .map((c) => {
+      const tail = stripVTControlCharacters((c.output ?? "").slice(-CHECK_MESSAGE_TAIL))
+        .replace(/\d+/g, "#")
+        .replace(/\s+/g, " ")
+        .trim();
+      return `${resultName(c)}|${c.status}|${tail}`;
+    })
+    .join("\n");
+  return createHash("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+/**
  * What the session keeps of a run in which every gate ran: which of its own gates failed, and
  * the checkpoint the run covered.
  */
@@ -87,6 +107,7 @@ export function lastRunOf(
   return {
     failing: failed.map(resultName),
     detail: failureDetail(failed),
+    signature: failureSignature(failed),
     ...(opts.unguarded ? { unguarded: true } : {}),
     ...covered,
   };

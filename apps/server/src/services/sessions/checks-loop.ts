@@ -13,6 +13,7 @@ import {
 } from "@codefactory/contracts";
 import type { Db } from "../../db/client";
 import type { EventStore } from "../../events/store";
+import { lastAssistantMessage } from "../../mcp/tools/shared/session-items";
 import { errorMessage } from "../errors";
 import type { InboxService } from "../inbox-service";
 import type { RunnerPort } from "../runner-port";
@@ -75,6 +76,11 @@ export interface ChecksLoopDeps {
    * session a person started, and every factory one with no tier above its own). Absent: none.
    */
   escalate?: (session: Session) => Promise<TurnTier | null>;
+  /**
+   * Whether checks that fail the same way two rounds in a row end the rounds early, as at the
+   * cap (`sessions.stopOnRepeatedFailure`). Absent: they don't.
+   */
+  stopOnRepeat?: () => boolean;
   log?: (message: string) => void;
 }
 
@@ -274,6 +280,7 @@ export class ChecksLoop {
     const unguarded = await this.readBaseline(sessionId, run);
     if (run.outcome) return;
     // Every gate ran: the session keeps how it ended, whatever happens next.
+    const before = this.deps.repo.find(sessionId)?.session.checks?.lastRun;
     const lastRun = lastRunOf(run.data, { checkpoint: run.checkpoint, unguarded });
     this.deps.repo.update(sessionId, (s) =>
       s.checks ? { ...s, checks: { ...s.checks, lastRun } } : s,
@@ -290,20 +297,32 @@ export class ChecksLoop {
     }
     const maxRounds = session.checks?.maxRounds ?? run.data.maxRounds;
     run.data.maxRounds = maxRounds;
+    // The round the loop sent changed nothing about the failure: another would likely repeat it,
+    // so it ends here as at the cap (a factory builder still gets its round on the next tier).
+    const repeated =
+      run.data.round > 0 &&
+      run.data.round < maxRounds &&
+      this.deps.stopOnRepeat?.() === true &&
+      !!lastRun.signature &&
+      before?.signature === lastRun.signature;
+    const atCap = run.data.round >= maxRounds || repeated;
     // At the cap, one more round on the next tier up, for a factory builder that has one (§15.4
     // rule 1). Once: the round after it that still fails ends at the cap as any other.
     let tier: TurnTier | null = null;
-    if (run.data.round >= maxRounds && !session.checks?.escalated && this.deps.escalate) {
+    if (atCap && !session.checks?.escalated && this.deps.escalate) {
       tier = await this.deps.escalate(session).catch((error: unknown) => {
         this.deps.log?.(`checks for ${sessionId}: escalation: ${errorMessage(error)}`);
         return null;
       });
       if (run.outcome) return;
     }
-    if (run.data.round >= maxRounds && !tier) {
+    if (atCap && !tier) {
+      if (repeated) run.data.repeated = true;
       // For good: no turn CodeFactory starts itself runs the checks again (#412).
       this.deps.repo.update(sessionId, (s) =>
-        s.checks ? { ...s, checks: { ...s.checks, capReached: true } } : s,
+        s.checks
+          ? { ...s, checks: { ...s.checks, capReached: true, ...(repeated ? { repeated } : {}) } }
+          : s,
       );
       return this.end(sessionId, run, "cap_reached");
     }
@@ -392,7 +411,8 @@ export class ChecksLoop {
     try {
       // `finish` noted on the session whether the default branch could be read for this run.
       const unguarded = session.checks?.lastRun?.unguarded === true;
-      raiseChecksStopped(this.deps.inbox, session, data, undefined, unguarded);
+      const said = lastAssistantMessage(this.deps.db, session);
+      raiseChecksStopped(this.deps.inbox, session, data, undefined, unguarded, said);
     } catch (error) {
       this.deps.log?.(`checks for ${sessionId}: inbox: ${errorMessage(error)}`);
     }

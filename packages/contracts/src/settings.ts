@@ -325,6 +325,13 @@ export const Settings = z.object({
        * archives its own sessions by its rules (§10.1).
        */
       archiveOnMerge: z.boolean().default(true),
+      /**
+       * End "keep going until checks pass" early when the checks fail the same way two rounds in
+       * a row, instead of using the rounds that are left (§9 Gates). A factory builder still gets
+       * its one round on the next tier up. Off: only the round cap and a round that changed
+       * nothing end the rounds.
+       */
+      stopOnRepeatedFailure: z.boolean().default(true),
     })
     .prefault({}),
   /**

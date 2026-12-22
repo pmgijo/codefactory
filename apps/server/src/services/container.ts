@@ -487,6 +487,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     afterPass: (session) => factory.recheckGateRed(session),
     // At the round cap a factory builder gets one more round on the next tier up (§15.4).
     escalate: (session) => factory.escalateAtCap(session),
+    // Checks that fail the same way two rounds in a row end the rounds early.
+    stopOnRepeat: () => opts.settings.get().sessions.stopOnRepeatedFailure,
     // A session that stops with checks still failing is reported there (never a factory one).
     inbox,
     log: opts.log,
