@@ -68,6 +68,7 @@ describe("what a session keeps of its last check run", () => {
       detail: "Lint failed (exit 1)",
       unguarded: true,
       checkpoint: 3,
+      signature: "3f2a9c01b7d4e865",
     };
     expect(roundTrip(LastCheckRun, lastRun)).toEqual(lastRun);
     const passed = { failing: [], checkpoint: 4 };

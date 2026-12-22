@@ -176,6 +176,7 @@ describe("what a run leaves on the session", () => {
     expect(lastRunOf(run, { checkpoint: 4, unguarded: true })).toEqual({
       failing: ["pnpm typecheck"],
       detail: "pnpm typecheck timed out",
+      signature: expect.stringMatching(/^[0-9a-f]{16}$/),
       unguarded: true,
       checkpoint: 4,
     });

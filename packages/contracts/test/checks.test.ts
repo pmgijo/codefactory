@@ -102,6 +102,8 @@ describe("project checks contracts", () => {
       outcome: "continuing",
     };
     expect(roundTrip(CheckRunData, data)).toEqual(data);
+    const repeated = { ...data, outcome: "cap_reached" as const, repeated: true };
+    expect(roundTrip(CheckRunData, repeated)).toEqual(repeated);
     const item = roundTrip(Item, {
       id: "checks-t1",
       kind: "notice",

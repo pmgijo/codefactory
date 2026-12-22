@@ -117,6 +117,7 @@ describe("Settings.sessions", () => {
       prFeedback: true,
       autoRetry: true,
       archiveOnMerge: true,
+      stopOnRepeatedFailure: true,
     });
     expect(Settings.parse({ worktrees: { cleanup: false } }).sessions.prFeedback).toBe(true);
     // Saved before automatic retries existed.

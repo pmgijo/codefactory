@@ -11,7 +11,8 @@ import { failingChecks } from "./checks";
 
 /**
  * A session that keeps going until checks pass stopped with checks still failing (§9 Gates):
- * its rounds ran out, or a round changed nothing. The person hears through one inbox item per
+ * its rounds ran out, a round changed nothing, or the checks failed the same way two rounds in a
+ * row. The person hears through one inbox item per
  * session, with the failing checks and the end of their output. When the only checks still
  * failing fail on the default branch too, the item says that and does not blame the session.
  * It is closed once the session's checks run again. There is no counter and nothing pauses:
@@ -26,6 +27,8 @@ export function checksStoppedInboxId(sessionId: string): string {
 
 /** Characters of failing output the item quotes, all checks together. */
 const BODY_LIMIT = 4_000;
+/** Characters of the agent's last message the item quotes, for what it was trying. */
+const TRIED_LIMIT = 500;
 
 /** A check's name as views show it, in code. */
 const named = (c: CheckResult) => `\`${gateName(c)}\``;
@@ -35,20 +38,39 @@ function ending(c: CheckResult): string {
   return c.status === "timed_out" ? "timed out" : `failed (exit ${c.exitCode ?? "?"})`;
 }
 
+/** Why the rounds ended, in one line. */
+function stopLine(data: CheckRunData): string {
+  if (data.unchanged) {
+    return "The last round changed nothing, so the checks would fail the same way. CodeFactory stopped sending them back.";
+  }
+  if (data.repeated) {
+    return "The checks failed the same way two rounds in a row, so another round would likely repeat it. CodeFactory stopped sending them back.";
+  }
+  return `The checks still fail after ${data.maxRounds} ${data.maxRounds === 1 ? "round" : "rounds"}. CodeFactory stopped sending them back.`;
+}
+
 /**
- * What the item says: each of the session's own failing checks, how it ended and the end of its
- * output. Checks that fail on the default branch too are named apart: they aren't the session's.
+ * What the item says: why the rounds ended, what the agent last said it did (`lastMessage`), and
+ * each of the session's own failing checks, how it ended and the end of its output. Checks that
+ * fail on the default branch too are named apart: they aren't the session's.
  */
-export function checksStoppedBody(data: CheckRunData, unguarded = false): string {
+export function checksStoppedBody(
+  data: CheckRunData,
+  unguarded = false,
+  lastMessage: string | null = null,
+): string {
   const own = failingChecks(data).filter((c) => !c.onBase);
   const inherited = failingChecks(data).filter((c) => c.onBase);
   if (own.length === 0 && inherited.length > 0) return onBaseOnlyBody(inherited);
   const lines: string[] = [
-    data.unchanged
-      ? "The last round changed nothing, so the checks would fail the same way. CodeFactory stopped sending them back."
-      : `The checks still fail after ${data.maxRounds} ${data.maxRounds === 1 ? "round" : "rounds"}. CodeFactory stopped sending them back.`,
+    stopLine(data),
     "Send the session a message to go on (that starts the rounds again), or fix it yourself.",
   ];
+  const tried = lastMessage?.replace(/\s+/g, " ").trim();
+  if (tried) {
+    const quote = tried.length > TRIED_LIMIT ? `${tried.slice(0, TRIED_LIMIT)}…` : tried;
+    lines.push("", `What the agent last said it did: ${quote}`);
+  }
   let budget = BODY_LIMIT;
   for (const c of own) {
     lines.push("", `${named(c)} ${ending(c)}.`);
@@ -120,6 +142,8 @@ export function raiseChecksStopped(
   now = new Date(),
   /** The default branch couldn't be checked (`LastCheckRun.unguarded`). */
   unguarded = false,
+  /** The agent's last message, for what it was trying. */
+  lastMessage: string | null = null,
 ): void {
   if (isFactorySession(session)) return;
   // Nothing failing: there is nothing to say. When every failing check fails on the default
@@ -134,7 +158,7 @@ export function raiseChecksStopped(
     priority: "normal",
     notify: "failure",
     title: checksStoppedTitle(session, data),
-    body: checksStoppedBody(data, unguarded),
+    body: checksStoppedBody(data, unguarded, lastMessage),
     projectId: session.projectId,
     sessionId: session.id,
     threadId: null,

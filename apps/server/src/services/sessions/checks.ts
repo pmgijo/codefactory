@@ -107,6 +107,7 @@ export function withRound(checks: SessionChecks, round: number | undefined): Ses
   const {
     round: _round,
     capReached: _capReached,
+    repeated: _repeated,
     escalationSkipped: _skipped,
     escalated,
     ...rest
@@ -212,6 +213,9 @@ export function cardMessage(data: CheckRunData, outcome?: CheckRunOutcome): stri
     case "cap_reached":
       if (data.unchanged) {
         return "Nothing changed since the checks last failed; CodeFactory stopped";
+      }
+      if (data.repeated) {
+        return `${failed} of ${total} ${noun} failed the same way as the round before; CodeFactory stopped`;
       }
       return `${failed} of ${total} ${noun} still fail after ${data.maxRounds} ${data.maxRounds === 1 ? "round" : "rounds"}; CodeFactory stopped`;
     case "stopped":
