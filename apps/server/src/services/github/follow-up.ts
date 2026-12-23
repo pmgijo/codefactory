@@ -44,6 +44,12 @@ export class PrFollowUp {
     const sessionId = pr.sessionId;
     const found = sessionId ? this.deps.repo.find(sessionId) : undefined;
     if (!found) return;
+    // A session that opened a newer PR keeps it: events on an earlier one don't take the link
+    // back, and its merge doesn't end the session (its issue still hears of it).
+    if (found.session.pr && pr.number < found.session.pr.number) {
+      if (type === "pr.merged") await this.linkBack(found.session, pr);
+      return;
+    }
     const ref = { number: pr.number, url: pr.url, state: pr.state, title: pr.title };
     const linkChanged = (s: Session) =>
       !s.pr || s.pr.number !== ref.number || s.pr.state !== ref.state || s.pr.title !== ref.title;

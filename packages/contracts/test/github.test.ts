@@ -12,6 +12,7 @@ import {
   MergePrRequest,
   parseGithubPrId,
   SecretKey,
+  SessionGithubResponse,
   TriageIssueRequest,
 } from "../src";
 
@@ -250,5 +251,14 @@ describe("github contracts", () => {
       close: false,
     });
     expect(SecretKey.options).toContain("github.token");
+  });
+  it("lists a session's earlier pull requests beside its newest, none by default", () => {
+    const connection = { connected: true, source: "gh", login: "me", message: null };
+    const base = { connection, issue: null, pr: null };
+    expect(SessionGithubResponse.parse(base).earlier).toEqual([]);
+    const earlier = [
+      { number: 9, url: "https://github.com/o/r/pull/9", state: "merged", title: "First" },
+    ];
+    expect(roundTrip(SessionGithubResponse, { ...base, earlier }).earlier).toEqual(earlier);
   });
 });

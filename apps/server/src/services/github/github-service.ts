@@ -398,10 +398,19 @@ export class GithubService {
   /** `/api/sessions/:id/github`: the session's issue and PR (projection, no network). */
   async sessionGithub(sessionId: string): Promise<SessionGithubResponse> {
     const session = this.deps.repo.get(sessionId);
-    const pr =
+    const linked = session.projectId ? this.data.sessionPrs(session.projectId, session.id) : [];
+    // The newest of the PRs linked to it, or the one on record (a link the sync hasn't made yet).
+    const recorded =
       session.projectId && session.pr
-        ? (this.data.pr(session.projectId, session.pr.number) ?? null)
-        : null;
+        ? this.data.pr(session.projectId, session.pr.number)
+        : undefined;
+    const pr = [linked[0], recorded].reduce<GithubPr | null>(
+      (best, p) => (p && (!best || p.number > best.number) ? p : best),
+      null,
+    );
+    const earlier = linked
+      .filter((p) => p.number !== pr?.number)
+      .map((p) => ({ number: p.number, url: p.url, state: p.state, title: p.title }));
     const local = !session.projectId || this.repoOrNull(session.projectId) === null;
     const connection: GithubConnection = local
       ? {
@@ -411,7 +420,7 @@ export class GithubService {
           message: "Local-only project: GitHub features are off",
         }
       : await this.connection();
-    return { connection, issue: session.issue, pr };
+    return { connection, issue: session.issue, pr, earlier };
   }
 
   // ------------------------------------------------------------ list responses for routes

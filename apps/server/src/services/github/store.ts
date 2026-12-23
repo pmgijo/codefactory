@@ -65,6 +65,17 @@ export class GithubStore {
       .map(rowToPr);
   }
 
+  /** The pull requests linked to a session, newest (highest number) first. */
+  sessionPrs(projectId: string, sessionId: string): GithubPr[] {
+    return this.db
+      .select()
+      .from(githubPrs)
+      .where(and(eq(githubPrs.projectId, projectId), eq(githubPrs.sessionId, sessionId)))
+      .orderBy(desc(githubPrs.number))
+      .all()
+      .map(rowToPr);
+  }
+
   pr(projectId: string, number: number): GithubPr | undefined {
     const row = this.db
       .select()
