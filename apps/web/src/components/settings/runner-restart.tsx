@@ -12,9 +12,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useClient } from "@/lib/api";
 import { useSnapshotData } from "@/lib/queries";
-import { SettingRow, SettingsSection } from "./settings-ui";
+import { SettingRow, SettingsSection, useSettings } from "./settings-ui";
 
 /** The runner restart and its confirmation, shared by Settings and the top bar's status dot. */
 export function useRunnerRestart() {
@@ -69,8 +70,18 @@ export function RunnerRestartDialog({
 
 export function RunnerRestart() {
   const { canRestart, confirming, setConfirming, restart } = useRunnerRestart();
+  const { settings, update } = useSettings();
   return (
     <SettingsSection title="Runner">
+      <SettingRow
+        label="Restart when idle"
+        help="Once the runner has been up 6 hours, restarts it the next time no session is working or queued and no terminal is open. Sessions carry on with your next message."
+      >
+        <Switch
+          checked={settings.providerProcesses.restartWhenIdle}
+          onCheckedChange={(v) => update({ providerProcesses: { restartWhenIdle: v } })}
+        />
+      </SettingRow>
       <SettingRow
         label="Restart local runner"
         help="Restarts the process that runs local agent sessions, terminals and the browser."

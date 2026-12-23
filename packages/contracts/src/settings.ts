@@ -121,6 +121,12 @@ export const ProviderProcessSettings = z.object({
   stuckTurnMinutes: z.int().min(0).max(10_080).default(30),
   /** How long a stuck turn gets to end after the interrupt before its agent process is killed. */
   killGraceSeconds: z.int().min(1).max(600).default(15),
+  /**
+   * Restart the local runner once it has been up 6 hours and nothing is running, queued or open
+   * in a terminal (`apps/server/src/runner/idle-restart.ts`), through the same drain and restart
+   * as Settings' Restart runner.
+   */
+  restartWhenIdle: z.boolean().default(true),
 });
 export type ProviderProcessSettings = z.infer<typeof ProviderProcessSettings>;
 

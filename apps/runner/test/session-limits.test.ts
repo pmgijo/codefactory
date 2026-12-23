@@ -105,6 +105,7 @@ describe("idle agents", () => {
       idleReapMinutes: 0,
       stuckTurnMinutes: 0,
       killGraceSeconds: 15,
+      restartWhenIdle: true,
     });
     await start();
     await send("hello");

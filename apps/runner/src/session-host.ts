@@ -64,6 +64,7 @@ const DEFAULT_LIMITS: ProviderProcessSettings = {
   idleReapMinutes: 30,
   stuckTurnMinutes: 30,
   killGraceSeconds: 15,
+  restartWhenIdle: true,
 };
 
 /**
