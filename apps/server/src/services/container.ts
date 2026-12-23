@@ -439,6 +439,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     keyRejected: (provider) => rejectedKeys.remember(provider),
     send: (id, input) => sessions.send(id, { input, whenBusy: "queue" }, "codefactory"),
     handoff: (id, req) => sessions.handoff(id, req),
+    review: (id, req) => sessions.review(id, req),
     // Any status: a person may have reopened the stopped session before messages were passed on.
     continuation: (session) =>
       failoverContinuation(sessionRepo, { ...session, status: "stopped" }, (p) =>

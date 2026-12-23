@@ -27,7 +27,8 @@ import type { SessionRepo } from "./repo";
  * - `auth` again (or without the gateway), `usage_limit` (a gateway budget included), or a
  *   transient failure the automatic retries gave up on: the provider is marked down, and the
  *   session is handed off (§9) to the other provider of the pair, on its branch with a brief of
- *   its work. The source stops, so nothing continues it twice.
+ *   its work. A review has no branch to hand off, so the same review starts again on the other
+ *   provider. The source stops, so nothing continues it twice.
  * A session failover takes is left alone by the automatic retry (`taken`); when failover can't
  * help (no stand-in, no branch), it gives the session back (`release`). Factory sessions get the
  * key reload only: anything more is the factory's, which moves its builders and reviewers between
@@ -46,6 +47,8 @@ export interface AgentFailoverDeps {
   /** Send a message from CodeFactory to a session (it reopens the session when needed). */
   send: (sessionId: string, input: UserInput) => Promise<unknown>;
   handoff: (sessionId: string, req: HandoffSessionRequest) => Promise<{ sessionId: string }>;
+  /** Review `sourceId`'s changes on `provider` (`SessionService.review`). */
+  review: (sourceId: string, req: { provider: string }) => Promise<{ sessionId: string }>;
   /** The gateway rejected the key it holds now for this provider (its fingerprint is kept). */
   keyRejected?: (provider: string) => Promise<void>;
   /** The session an earlier failover moved this one's work to, if any (`failoverContinuation`). */
@@ -222,16 +225,21 @@ export class AgentFailover {
       });
       return this.giveBack(session.id);
     }
+    // A review reads its source's folder and has no branch to hand off: review again on `to`.
+    const reviewOf = session.forkedFrom?.kind === "review" ? session.forkedFrom.sessionId : null;
     try {
-      const { sessionId } = await this.deps.handoff(session.id, {
-        provider: to,
-        note: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory moved the work to ${nameOf(to)}. Carry on from where it stopped; a request it never answered comes first.`,
-      });
+      const { sessionId } = reviewOf
+        ? await this.deps.review(reviewOf, { provider: to })
+        : await this.deps.handoff(session.id, {
+            provider: to,
+            note: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory moved the work to ${nameOf(to)}. Carry on from where it stopped; a request it never answered comes first.`,
+          });
       this.deps.repo.update(session.id, (s) =>
         s.status === "idle" || s.status === "failed" ? { ...s, status: "stopped" } : s,
       );
+      const moved = reviewOf ? "started the review again" : "continued this work";
       this.notice(session.id, at, "handed_off", {
-        message: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory continued this work on ${nameOf(to)} in a new session.`,
+        message: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory ${moved} on ${nameOf(to)} in a new session.`,
         data: { action: "handed_off", from: session.provider, to, reason, sessionId },
       });
       this.deps.log?.(`failover: ${session.id} handed off to ${to} as ${sessionId} (${reason})`);
