@@ -108,7 +108,7 @@ describe("security source filter", () => {
 
   it("explains the batch limit and permits fixing a filtered selection", async () => {
     const client = createMockClient();
-    const findings = Array.from({ length: 26 }, (_, index) => ({
+    const findings = Array.from({ length: 51 }, (_, index) => ({
       ...finding("snyk", "high"),
       id: `issue-${index}`,
       title: `Issue ${index}`,
@@ -141,19 +141,19 @@ describe("security source filter", () => {
     for (const checkbox of screen.getAllByRole<HTMLInputElement>("checkbox")) {
       if (!checkbox.checked) fireEvent.click(checkbox);
     }
-    expect(screen.getByText("Pick at most 25 visible issues for one session.")).toBeTruthy();
+    expect(screen.getByText("Pick at most 50 visible issues for one session.")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Fix 26 with a session" }).hasAttribute("disabled"),
+      screen.getByRole("button", { name: "Fix 51 with a session" }).hasAttribute("disabled"),
     ).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "Search security issues" }), {
       target: { value: "issue-0" },
     });
     expect(
-      screen.getByText("25 selected issues are hidden by filters and won't be sent."),
+      screen.getByText("50 selected issues are hidden by filters and won't be sent."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Select first 10" }));
     expect(
-      screen.getByText("25 selected issues are hidden by filters and won't be sent."),
+      screen.getByText("50 selected issues are hidden by filters and won't be sent."),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Fix 1 with a session" }));
     await waitFor(() =>
