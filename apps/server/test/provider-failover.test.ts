@@ -196,6 +196,8 @@ function failoverEnv(
     factory?: boolean;
     /** An earlier failover already moved the work to this session. */
     continuation?: string;
+    /** The session is a review of this source (no branch of its own). */
+    reviewOf?: string;
   } = {},
 ) {
   const { h } = health({ on: opts.on ?? true });
@@ -209,7 +211,12 @@ function failoverEnv(
     provider: "claude",
     rootThreadId: "t1",
     status: "failed",
-    branch: "work",
+    branch: opts.reviewOf ? null : "work",
+    ...(opts.reviewOf
+      ? {
+          forkedFrom: { sessionId: opts.reviewOf, checkpoint: null, kind: "review", inPlace: true },
+        }
+      : {}),
     ...(opts.factory ? { startedBy: FACTORY_STARTER } : {}),
   } as Session;
   const calls: string[] = [];
@@ -247,6 +254,10 @@ function failoverEnv(
     handoff: async (_id, req) => {
       calls.push(`handoff to ${req.provider}`);
       return { sessionId: "s2" };
+    },
+    review: async (sourceId, req) => {
+      calls.push(`review ${sourceId} on ${req.provider}`);
+      return { sessionId: "s3" };
     },
     release: (id) => calls.push(`release ${id}`),
     continuation: () =>
@@ -294,6 +305,15 @@ describe("an agent session whose provider fails", () => {
     await env.failover.idle();
     expect(env.calls).toEqual(["handoff to copilot"]);
     expect(env.failover.isTaken("s1")).toBe(true);
+  });
+
+  it("starts a review again on Copilot, since a review has no branch to hand off", async () => {
+    const env = failoverEnv({ gateway: true, reviewOf: "source" });
+    env.fail("usage_limit", "API Error: 412 Budget limit exceeded");
+    await env.failover.idle();
+    expect(env.calls).toEqual(["review source on copilot"]);
+    expect(env.notices()).toEqual(["handed_off"]);
+    expect(env.session().status).toBe("stopped");
   });
 
   it("gives the session back when the other provider isn't there", async () => {
