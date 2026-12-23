@@ -327,8 +327,17 @@ export class RunnerClient {
     while (pid !== undefined && isProcessAlive(pid) && Date.now() < deadline) await sleep(50);
   }
 
+  /**
+   * When the connected runner process started, if the server launches it (so a restart brings a
+   * new one); undefined otherwise.
+   */
+  runnerStartedAt(): string | undefined {
+    if (!this.opts.launch || this.current.state !== "connected") return undefined;
+    return this.runnerProcess?.startedAt;
+  }
+
   /** Drain this locally managed runner; the reconnect loop starts its replacement. */
-  async restartRunner(): Promise<void> {
+  async restartRunner(reason = "Restart requested from Settings"): Promise<void> {
     if (!this.opts.launch) {
       throw new RunnerCommandError("unsupported", "This runner cannot be restarted by the server");
     }
@@ -338,7 +347,7 @@ export class RunnerClient {
     try {
       await this.request({
         name: "runner.drain",
-        reason: "Restart requested from Settings",
+        reason,
         exitWhenDrained: true,
         timeoutMs: this.opts.drainTimeoutMs,
       });

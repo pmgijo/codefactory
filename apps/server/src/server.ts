@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
+  ACTIVE_SESSION_STATUSES,
   CODEFACTORY_VERSION,
   HOME_RUNNER_ID,
   type ServerLock,
@@ -32,6 +33,7 @@ import { createApi } from "./routes/api";
 import { findWebDir, mountWeb } from "./routes/static";
 import type { RunnerClient } from "./runner/client";
 import { RunnerHub } from "./runner/hub";
+import { RunnerIdleRestart } from "./runner/idle-restart";
 import {
   defaultRunnerLaunch,
   type RunnerLaunchConfig,
@@ -202,6 +204,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   const startedAt = Date.now();
   let port = opts.port;
   let runner: RunnerClient | undefined;
+  let idleRestart: RunnerIdleRestart | undefined;
   let closing: Promise<void> | undefined;
 
   // Runners call back into the terminal and browser bridges and session recovery, which exist
@@ -465,6 +468,13 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     const started = runner.start();
     if (opts.waitForRunner) await started;
     else started.catch((error: unknown) => log(`runner: ${String(error)}`));
+    idleRestart = new RunnerIdleRestart({
+      enabled: () => settings.get().providerProcesses.restartWhenIdle,
+      runner,
+      busy: () => services.sessionRepo.list({ status: [...ACTIVE_SESSION_STATUSES] }).length > 0,
+      log,
+    });
+    idleRestart.start();
   }
 
   // Sessions in containers from before this start continue there, through new links.
@@ -484,6 +494,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
 
   async function close(closeOpts: { stopRunner?: boolean } = {}): Promise<void> {
     closing ??= (async () => {
+      idleRestart?.stop();
       services.lifecycle.stop();
       services.orchestration.stop();
       services.github.stop();

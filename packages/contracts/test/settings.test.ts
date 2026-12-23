@@ -134,19 +134,25 @@ describe("Settings.sessions", () => {
 
 describe("Settings.providerProcesses", () => {
   it("defaults to a 30 minute idle and stuck limit, so older settings files still load", () => {
-    const expected = { idleReapMinutes: 30, stuckTurnMinutes: 30, killGraceSeconds: 15 };
+    const expected = {
+      idleReapMinutes: 30,
+      stuckTurnMinutes: 30,
+      killGraceSeconds: 15,
+      restartWhenIdle: true,
+    };
     expect(defaultSettings().providerProcesses).toEqual(expected);
     expect(Settings.parse({ sessions: { prFeedback: false } }).providerProcesses).toEqual(expected);
   });
 
   it("round-trips, accepts 0 to turn a check off and refuses a negative time", () => {
     const custom = Settings.parse({
-      providerProcesses: { idleReapMinutes: 0, killGraceSeconds: 5 },
+      providerProcesses: { idleReapMinutes: 0, killGraceSeconds: 5, restartWhenIdle: false },
     });
     expect(custom.providerProcesses).toEqual({
       idleReapMinutes: 0,
       stuckTurnMinutes: 30,
       killGraceSeconds: 5,
+      restartWhenIdle: false,
     });
     expect(Settings.parse(JSON.parse(JSON.stringify(custom)))).toEqual(custom);
     expect(Settings.safeParse({ providerProcesses: { idleReapMinutes: -1 } }).success).toBe(false);

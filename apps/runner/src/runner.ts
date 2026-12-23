@@ -30,7 +30,9 @@ import { Journal } from "./journal";
 import { assertSingleInstance, readLock, removeOwnLock } from "./lock";
 import { LinkMcpUpstream } from "./mcp/link-upstream";
 import { HttpMcpUpstream, handleMcpRequest, type McpUpstream } from "./mcp/proxy";
+import { countAgentProcesses } from "./process/agent-count";
 import { ProcessSupervisor } from "./process/supervisor";
+import { processTable } from "./process/table";
 import { reportedProviders } from "./provider-info";
 import { TerminalHost } from "./pty/terminal-host";
 import { SessionHost } from "./session-host";
@@ -340,6 +342,20 @@ export async function startRunner(opts: StartRunnerOptions): Promise<RunningRunn
   writeFileSync(tmp, `${JSON.stringify(lock, null, 2)}\n`, { mode: 0o600 });
   renameSync(tmp, lockFile);
   log(`runner ${journal.runnerId} listening on 127.0.0.1:${port}`);
+  // Memory and agent processes once an hour, so a runner that grows over a long uptime, or agents
+  // that were never closed, show in its log.
+  const memoryLog = setInterval(() => {
+    const { rss, heapUsed } = process.memoryUsage();
+    const mb = (bytes: number) => Math.round(bytes / 1_048_576);
+    void processTable()
+      .then((rows) => {
+        const n = countAgentProcesses(rows, process.pid);
+        return `; agent processes: ${n.claude} Claude, ${n.copilot} Copilot (${n.ours} started by this runner)`;
+      })
+      .catch(() => "")
+      .then((agents) => log(`memory: ${mb(rss)} MB in use, ${mb(heapUsed)} MB heap${agents}`));
+  }, 60 * 60_000);
+  memoryLog.unref();
   // Ask providers for their models now, so pickers are right before the first session.
   // Spawns provider CLIs, so it runs in the background; it never throws.
   void registry.refreshModels();
