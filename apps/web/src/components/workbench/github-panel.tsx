@@ -1,7 +1,7 @@
 import { githubPrId, type Session } from "@codefactory/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { CircleDot, ExternalLink, GitPullRequest, ScanSearch } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { SessionGateRail } from "@/components/gate-rail/session-rail";
 import { GithubUnavailable, LabelChip } from "@/components/github/github-bits";
@@ -15,6 +15,7 @@ import { platform } from "@/lib/platform";
 import { useProject, useSession } from "@/lib/queries";
 import { useSessionActions } from "@/lib/session-actions";
 import { carriesWork } from "@/lib/session-rail";
+import { cn } from "@/lib/utils";
 import { useAskForPullRequest, usePullRequestOffer } from "./open-pr";
 import { PrRequestedButton } from "./open-pr-controls";
 
@@ -118,6 +119,8 @@ export function GitHubPanel({ sessionId }: { sessionId: string }) {
   });
   const offer = usePullRequestOffer(sessionId);
   const askForPr = useAskForPullRequest(sessionId);
+  // The newest PR shows unless an earlier one of the session's is picked.
+  const [picked, setPicked] = useState<number | null>(null);
 
   if (project?.kind === "local") {
     return (
@@ -169,8 +172,36 @@ export function GitHubPanel({ sessionId }: { sessionId: string }) {
       {/* Before its pull request too: a session from an issue clarifies it first. */}
       {session && <RailSection session={session} />}
       {data.pr && (
-        <Section title="Pull request">
-          <PrDetailsView prId={githubPrId(data.pr.projectId, data.pr.number)} showSession={false} />
+        <Section title={data.earlier.length > 0 ? "Pull requests" : "Pull request"}>
+          {data.earlier.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-1.5" data-testid="session-pr-picker">
+              {[data.pr, ...data.earlier].map((p, i) => {
+                const current = (picked ?? data.pr?.number) === p.number;
+                return (
+                  <button
+                    key={p.number}
+                    type="button"
+                    onClick={() => setPicked(i === 0 ? null : p.number)}
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-2xs",
+                      current
+                        ? "border-primary bg-primary/10 text-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                    title={p.title}
+                    aria-pressed={current}
+                  >
+                    #{p.number}
+                    {i === 0 ? " (newest)" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <PrDetailsView
+            prId={githubPrId(data.pr.projectId, picked ?? data.pr.number)}
+            showSession={false}
+          />
           {session && <ReviewPrButton session={session} />}
         </Section>
       )}

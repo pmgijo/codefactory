@@ -427,6 +427,9 @@ export type TriageIssueResult = z.infer<typeof TriageIssueResult>;
 export const SessionGithubResponse = z.object({
   connection: GithubConnection,
   issue: GitHubIssueRef.nullable(),
+  /** The session's newest pull request. */
   pr: GithubPr.nullable(),
+  /** Its earlier pull requests, newest first (a session that opened more than one). */
+  earlier: z.array(GitHubPrRef).default([]),
 });
 export type SessionGithubResponse = z.infer<typeof SessionGithubResponse>;

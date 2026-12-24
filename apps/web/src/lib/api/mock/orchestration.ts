@@ -281,6 +281,7 @@ export function mockOrchestration(world: MockWorld, deps: Deps): OrchestrationPa
           connection,
           issue: session?.issue ?? null,
           pr: pr ? (prsFor(pr.projectId).find((p) => p.id === pr.id) ?? null) : null,
+          earlier: [],
         });
       },
       async triage(projectId, number, req) {
