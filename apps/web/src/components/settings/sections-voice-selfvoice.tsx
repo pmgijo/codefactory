@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { useClient } from "@/lib/api";
 import { SELFVOICE_KEY, SelfvoiceStatusLine, useSelfvoice } from "./selfvoice";
 import { SelfvoiceTest } from "./selfvoice-test";
@@ -8,7 +9,7 @@ import { SettingRow, useSettings } from "./settings-ui";
 
 /** Settings › Voice rows for Selfvoice (§11.3): what it is, whether it is ready, a test, and unload. */
 export function SelfvoiceRows() {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
   const selfvoice = useSelfvoice();
   const client = useClient();
   const queryClient = useQueryClient();
@@ -38,6 +39,15 @@ export function SelfvoiceRows() {
         <SelfvoiceTest
           disabled={!selfvoice.data?.supported}
           language={settings.voice.dictation.language}
+        />
+      </SettingRow>
+      <SettingRow
+        label="Project words"
+        help="Before each clip, gives Selfvoice the project's name, its package's dependencies and scripts, and common coding terms, so they come out spelled right. Applies when you dictate into a session or a new session."
+      >
+        <Switch
+          checked={settings.voice.dictation.projectWords}
+          onCheckedChange={(v) => update({ voice: { dictation: { projectWords: v } } })}
         />
       </SettingRow>
       <SettingRow

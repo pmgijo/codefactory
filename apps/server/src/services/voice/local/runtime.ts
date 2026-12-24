@@ -11,10 +11,13 @@ export interface SelfvoiceTranscription {
 
 /** A loaded model. One transcription runs at a time; the service queues them. */
 export interface SelfvoiceModel {
-  /** `pcm`: mono 16-bit little-endian samples at 16 kHz. `language`: a code or `auto`. */
+  /**
+   * `pcm`: mono 16-bit little-endian samples at 16 kHz. `language`: a code or `auto`. `prompt`:
+   * a hint the model reads before the audio, such as the project's words (`project-words.ts`).
+   */
   transcribe(
     pcm: ArrayBuffer,
-    opts: { language: string; signal?: AbortSignal },
+    opts: { language: string; prompt?: string; signal?: AbortSignal },
   ): Promise<SelfvoiceTranscription>;
   release(): Promise<void>;
 }
@@ -30,7 +33,7 @@ export type LoadSelfvoiceRuntime = (addonPath: string) => Promise<SelfvoiceRunti
 interface NativeContext {
   transcribeData(
     audio: ArrayBuffer,
-    options: { language: string },
+    options: { language: string; prompt?: string },
   ): {
     stop: () => Promise<void>;
     promise: Promise<{ result: string; language?: string; isAborted: boolean }>;
@@ -61,8 +64,8 @@ export const loadNativeRuntime: LoadSelfvoiceRuntime = async (addonPath) => {
       // Uses the GPU where the build has one (Metal on Apple silicon), else the CPU.
       const ctx = new Context({ filePath: modelPath, useGpu: true });
       return {
-        async transcribe(pcm, { language, signal }) {
-          const job = ctx.transcribeData(pcm, { language });
+        async transcribe(pcm, { language, prompt, signal }) {
+          const job = ctx.transcribeData(pcm, prompt ? { language, prompt } : { language });
           const stop = () => void job.stop();
           signal?.addEventListener("abort", stop, { once: true });
           try {

@@ -72,6 +72,8 @@ export function Composer({
   const activeItem = suggestions.items[suggestions.active];
 
   const canSend = canSendDraft(draft);
+  const dictationScope =
+    source.kind === "session" ? { sessionId: source.sessionId } : { projectId: source.projectId };
   const submit = (override?: SendMode) => {
     if (!canSend) return;
     onSend(draftInput(draft), override ?? (running ? (canSteer ? mode : "queue") : "send"));
@@ -127,6 +129,7 @@ export function Composer({
     <ComposerBox
       draftKey={draftKey}
       placeholder={placeholder}
+      dictationScope={dictationScope}
       onKeyDown={onKeyDown}
       onCaret={setCaret}
       textareaRef={ref}

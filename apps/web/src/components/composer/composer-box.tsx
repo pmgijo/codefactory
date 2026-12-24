@@ -21,6 +21,7 @@ import { useClient } from "@/lib/api";
 import { useSnapshotData } from "@/lib/queries";
 import { useComposerBounds } from "@/lib/toast-placement";
 import { cn } from "@/lib/utils";
+import type { DictationScope } from "@/lib/voice/cloud-stt";
 import type { SpeechToText } from "@/lib/voice/engines";
 import { type Draft, getDraft, useComposerStore } from "@/stores/composer";
 import { AttachmentStrip, filesToAttachments, toInputAttachments } from "./attachments";
@@ -68,6 +69,7 @@ export function ComposerBox({
   actions,
   children,
   dictationEngine,
+  dictationScope,
 }: {
   draftKey: string;
   placeholder: string;
@@ -92,6 +94,8 @@ export function ComposerBox({
   children: ReactNode;
   /** Overrides the dictation engine from Settings (tests). */
   dictationEngine?: SpeechToText;
+  /** The project or session dictated into, so Selfvoice gets that project's words. */
+  dictationScope?: DictationScope;
 }) {
   const draft = useComposerStore((s) => getDraft(s, draftKey));
   const focusToken = useComposerStore((s) => s.focusToken);
@@ -107,6 +111,7 @@ export function ComposerBox({
     onText: (t) => setText(draftKey, t),
     language: dictationLanguage,
     engine: dictationEngine,
+    scope: dictationScope,
   });
   const ownRef = useRef<HTMLTextAreaElement>(null);
   const ref = textareaRef ?? ownRef;

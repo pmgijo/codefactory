@@ -107,8 +107,14 @@ export class SelfvoiceService {
     };
   }
 
-  /** Transcribe a WAV upload. Selfvoice only understands English, so the language is fixed. */
-  async transcribe(audio: Uint8Array, opts: { signal?: AbortSignal } = {}): Promise<SttResponse> {
+  /**
+   * Transcribe a WAV upload. Selfvoice only understands English, so the language is fixed.
+   * `prompt` is a hint read before the audio (the project's words), when there is one.
+   */
+  async transcribe(
+    audio: Uint8Array,
+    opts: { signal?: AbortSignal; prompt?: string } = {},
+  ): Promise<SttResponse> {
     if (this.problem) throw new ServiceError(409, "unsupported_platform", this.problem);
     const { pcm } = parseWav(audio);
     return this.serially(async () => {
@@ -116,10 +122,14 @@ export class SelfvoiceService {
       const model = await this.model();
       const started = performance.now();
       try {
-        const result = await model.transcribe(pcm, { language: "en", signal: opts.signal });
+        const result = await model.transcribe(pcm, {
+          language: "en",
+          signal: opts.signal,
+          ...(opts.prompt ? { prompt: opts.prompt } : {}),
+        });
         const elapsedMs = Math.round(performance.now() - started);
         this.deps.log?.(
-          `Selfvoice: ${Math.round(pcm.byteLength / 32_000)} s of audio, ${elapsedMs} ms to transcribe, ${Math.round(started - queued)} ms loading the model`,
+          `Selfvoice: ${Math.round(pcm.byteLength / 32_000)} s of audio, ${elapsedMs} ms to transcribe, ${Math.round(started - queued)} ms loading the model${opts.prompt ? ", with project words" : ""}`,
         );
         return {
           text: cleanTranscript(result.text),

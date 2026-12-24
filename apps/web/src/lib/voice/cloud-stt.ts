@@ -32,17 +32,27 @@ export async function transcribeRecording(
  */
 export const SELFVOICE_SEGMENTER = { pauseMs: SEGMENTER_DEFAULTS.maxSegmentMs };
 
+/** The project dictated into, or a session of it: Selfvoice gets that project's words. */
+export interface DictationScope {
+  projectId?: string;
+  sessionId?: string;
+}
+
 /**
  * Server-side dictation (§11.3) with ElevenLabs Scribe, OpenAI or Selfvoice: the microphone
  * is split into segments on short pauses and each one goes to `/api/stt` as soon as it ends, so
  * text appears while the user speaks. Selfvoice sends one clip on stop instead.
  */
-export function createCloudStt(client: CodeFactoryClient, engine: SttEngine): SpeechToText {
+export function createCloudStt(
+  client: CodeFactoryClient,
+  engine: SttEngine,
+  scope: DictationScope = {},
+): SpeechToText {
   return createSegmentedStt({
     supported: canCapture(),
     capture: startMicCapture,
     segmenter: engine === "local" ? SELFVOICE_SEGMENTER : undefined,
     transcribe: async (wav, language) =>
-      (await client.voice.stt(wav, { engine, language: languageHint(language) })).text,
+      (await client.voice.stt(wav, { engine, language: languageHint(language), ...scope })).text,
   });
 }

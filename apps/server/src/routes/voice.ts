@@ -75,11 +75,11 @@ export function speechRoutes(s: AppServices) {
       }
       const ext = AUDIO_EXTENSIONS.find(([re]) => re.test(mediaType))?.[1] ?? "";
       if (!/\.[a-z0-9]+$/i.test(fileName)) fileName += ext;
-      const { engine, language } = c.req.valid("query");
+      const { engine, language, projectId, sessionId } = c.req.valid("query");
       return c.json(
         await s.voice.transcribe(
           { bytes, mediaType, fileName },
-          { engine, language, signal: c.req.raw.signal },
+          { engine, language, projectId, sessionId, signal: c.req.raw.signal },
         ),
       );
     });

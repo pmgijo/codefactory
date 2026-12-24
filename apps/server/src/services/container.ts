@@ -106,6 +106,7 @@ import { UploadStore } from "./uploads";
 import { billingFromSetup } from "./usage/billing";
 import { UsageService } from "./usage/usage-service";
 import { ProviderUtilityService, runnerOneShot, type UtilityService } from "./utility";
+import { projectPrompt } from "./voice/local/project-words";
 import { SelfvoiceService, type SelfvoiceServiceDeps } from "./voice/local/selfvoice-service";
 import { VoiceService } from "./voice/voice-service";
 import { WorkbenchService } from "./workbench/workbench-service";
@@ -900,6 +901,15 @@ export function createServices(opts: ServicesOptions): AppServices {
       secrets: opts.secrets,
       settings: opts.settings,
       local: selfvoice,
+      projectWords: ({ projectId, sessionId }) => {
+        const id = projectId ?? (sessionId ? sessionRepo.find(sessionId)?.session.projectId : null);
+        if (!id) return undefined;
+        try {
+          return projectPrompt(projects.get(id));
+        } catch {
+          return undefined;
+        }
+      },
       ...opts.voice,
     }),
     selfvoice,
