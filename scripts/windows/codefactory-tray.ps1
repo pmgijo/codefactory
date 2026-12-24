@@ -19,7 +19,10 @@ if ($installed) {
   $logDir = Join-Path $root ".codefactory-dev\logs"
   $relaunch = ""
 }
-$startupFile = Join-Path ([Environment]::GetFolderPath("Startup")) "CodeFactory tray.cmd"
+# A managed machine can report no Startup folder; the standard one under APPDATA is used then.
+$startupDir = [Environment]::GetFolderPath("Startup")
+if (-not $startupDir) { $startupDir = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup" }
+$startupFile = Join-Path $startupDir "CodeFactory tray.cmd"
 $startupLine = "@start `"`" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$PSCommandPath`" $relaunch"
 
 # The installed server's port and install token, read again on every poll (it may restart).
@@ -107,7 +110,7 @@ Add-MenuItem "Restart" { Stop-CodeFactory; Start-Sleep -Seconds 2; Start-CodeFac
 Add-MenuItem "Open logs" { New-Item -ItemType Directory -Force $logDir | Out-Null; Start-Process explorer.exe $logDir } | Out-Null
 $startup = Add-MenuItem "Start with Windows" {
   if (Test-Path $startupFile) { Remove-Item $startupFile }
-  else { Set-Content $startupFile $startupLine -Encoding ASCII }
+  else { New-Item -ItemType Directory -Force $startupDir | Out-Null; Set-Content $startupFile $startupLine -Encoding ASCII }
   $startup.Checked = Test-Path $startupFile
 }
 $startup.Checked = Test-Path $startupFile
