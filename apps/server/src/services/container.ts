@@ -274,8 +274,8 @@ export interface AppServices {
   generatedImages: GeneratedImages;
   /** CI failures, requested changes and conflicts sent to user-started sessions' agents (§9). */
   prFeedback: PrFeedbackService;
-  archiveOnMerge: ArchiveOnMerge;
   triageOnClose: TriageOnClose;
+  archiveOnMerge: ArchiveOnMerge;
   /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
   prGates: PrGatesService;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
@@ -941,18 +941,18 @@ export function createServices(opts: ServicesOptions): AppServices {
       sonarDetails: (pr) => sonar.feedbackText(pr),
       log: opts.log,
     }),
-    archiveOnMerge: new ArchiveOnMerge({
-      store: opts.store,
-      repo: sessionRepo,
-      settings: () => opts.settings.get(),
-      archive: (id) => worktreeCleanup.archive(id),
-      log: opts.log,
-    }),
     triageOnClose: new TriageOnClose({
       store: opts.store,
       inbox,
       settings: () => opts.settings.get(),
       issue: (projectId, number) => github.data.issue(projectId, number),
+      log: opts.log,
+    }),
+    archiveOnMerge: new ArchiveOnMerge({
+      store: opts.store,
+      repo: sessionRepo,
+      settings: () => opts.settings.get(),
+      archive: (id) => worktreeCleanup.archive(id),
       log: opts.log,
     }),
     jira,

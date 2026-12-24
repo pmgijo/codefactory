@@ -339,8 +339,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   // Also shows the images of tool calls stored while the server stopped mid-copy.
   void services.generatedImages.start();
   services.prFeedback.start();
-  services.archiveOnMerge.start();
   services.triageOnClose.start();
+  services.archiveOnMerge.start();
   services.prGates.start();
   services.agentFailover.start();
   services.autoRetry.start();
@@ -513,8 +513,8 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.unwatchedApprovals.stop();
       services.generatedImages.stop();
       services.prFeedback.stop();
-      services.archiveOnMerge.stop();
       services.triageOnClose.stop();
+      services.archiveOnMerge.stop();
       services.prGates.stop();
       services.autoRetry.stop();
       services.agentFailover.stop();
