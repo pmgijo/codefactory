@@ -340,6 +340,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   void services.generatedImages.start();
   services.prFeedback.start();
   services.archiveOnMerge.start();
+  services.mergeOverlap.start();
   services.prGates.start();
   services.agentFailover.start();
   services.autoRetry.start();
@@ -513,6 +514,7 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       services.generatedImages.stop();
       services.prFeedback.stop();
       services.archiveOnMerge.stop();
+      services.mergeOverlap.stop();
       services.prGates.stop();
       services.autoRetry.stop();
       services.agentFailover.stop();

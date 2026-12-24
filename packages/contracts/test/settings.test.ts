@@ -118,6 +118,7 @@ describe("Settings.sessions", () => {
       autoRetry: true,
       archiveOnMerge: true,
       stopOnRepeatedFailure: true,
+      mergeOverlap: true,
     });
     expect(Settings.parse({ worktrees: { cleanup: false } }).sessions.prFeedback).toBe(true);
     // Saved before automatic retries existed.

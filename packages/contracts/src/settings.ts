@@ -338,6 +338,13 @@ export const Settings = z.object({
        * nothing end the rounds.
        */
       stopOnRepeatedFailure: z.boolean().default(true),
+      /**
+       * Faster merges and overlap warnings: when a pull request of a project merges, an agent
+       * session of that project that is in a turn and has edited a file the PR changed is told
+       * so in that turn (never a new turn); and the factory reads its PRs under verification
+       * from GitHub a few at a time instead of one by one. Off: neither happens.
+       */
+      mergeOverlap: z.boolean().default(true),
     })
     .prefault({}),
   /**

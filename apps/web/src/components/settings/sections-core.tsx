@@ -102,6 +102,15 @@ export function GeneralSettings() {
           />
         </SettingRow>
         <SettingRow
+          label="Faster merges and overlap warnings"
+          help="When a pull request merges, a session that's working and has edited one of its files is told in its current turn, so it can check for conflicts before it pushes. The factory also reads its pull requests from GitHub a few at a time."
+        >
+          <Switch
+            checked={settings.sessions.mergeOverlap}
+            onCheckedChange={(v) => update({ sessions: { mergeOverlap: v } })}
+          />
+        </SettingRow>
+        <SettingRow
           label="Archive when the pull request merges"
           help="Archives a session once its pull request is merged, after any turn it's in. Uncommitted changes keep its worktree, and the branch and transcript stay. Unarchive it to carry on; it won't be archived again for that pull request."
         >

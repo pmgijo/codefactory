@@ -301,6 +301,16 @@ export class GithubService {
     return { headSha: info.headSha, changedFiles: info.changedFiles, files };
   }
 
+  /**
+   * Every path a synced PR touches, removed files and the old names of renames included, read at
+   * the head the sync recorded (`MergeOverlap`).
+   */
+  async prTouchedPaths(pr: GithubPr): Promise<string[]> {
+    const repo = this.githubRepo(pr.projectId);
+    const files = await this.prFiles.get(repo, pr.number, pr);
+    return files.flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
+  }
+
   /** The paths a PR changes at its current head (renamed files by their new path; not removed). */
   async prChangedPaths(projectId: string, number: number): Promise<string[]> {
     const repo = this.githubRepo(projectId);
