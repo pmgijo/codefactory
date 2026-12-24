@@ -17,6 +17,7 @@ import { reportedLoaded } from "./agent-config/reported-loaded";
 import { reportedCommands } from "./agent-config/slash-commands";
 import { ArtifactService } from "./artifacts";
 import { AutomationService, type AutomationServiceDeps } from "./automations/automation-service";
+import { TriageOnClose } from "./automations/triage-close";
 import { BrowserService } from "./browser/browser-service";
 import { contextBlock, contextNote, itemContextText } from "./context/brief";
 import { ContextService } from "./context/context-service";
@@ -274,6 +275,7 @@ export interface AppServices {
   /** CI failures, requested changes and conflicts sent to user-started sessions' agents (§9). */
   prFeedback: PrFeedbackService;
   archiveOnMerge: ArchiveOnMerge;
+  triageOnClose: TriageOnClose;
   /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
   prGates: PrGatesService;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
@@ -944,6 +946,13 @@ export function createServices(opts: ServicesOptions): AppServices {
       repo: sessionRepo,
       settings: () => opts.settings.get(),
       archive: (id) => worktreeCleanup.archive(id),
+      log: opts.log,
+    }),
+    triageOnClose: new TriageOnClose({
+      store: opts.store,
+      inbox,
+      settings: () => opts.settings.get(),
+      issue: (projectId, number) => github.data.issue(projectId, number),
       log: opts.log,
     }),
     jira,

@@ -142,6 +142,15 @@ export function GeneralSettings() {
           />
         </SettingRow>
         <SettingRow
+          label="Tidy the inbox"
+          help="Closes a Should I take this on? question once its issue is closed on GitHub, and lets each project's Assistant resolve stale triage questions and informational messages, with its reason. Resolved items stay in the inbox history."
+        >
+          <Switch
+            checked={settings.automations.tidyInbox}
+            onCheckedChange={(v) => update({ automations: { tidyInbox: v } })}
+          />
+        </SettingRow>
+        <SettingRow
           label="Docker sandboxes"
           help={
             settings.sandboxes.enabled

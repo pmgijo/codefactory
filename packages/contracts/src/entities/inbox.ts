@@ -128,7 +128,7 @@ export const InboxItem = z.object({
   resolvedAt: Timestamp.nullable(),
   /**
    * How it was resolved (decision, answers, note). Items CodeFactory settles by itself carry
-   * `{ by: "codefactory" | "factory", note }` (`InboxSettlement`).
+   * `{ by: "codefactory" | "factory" | "pm", note }` (`InboxSettlement`).
    */
   resolution: JsonValue.nullable(),
 });
@@ -181,7 +181,8 @@ export function inboxWaitsOnYou(item: Pick<InboxItem, "kind" | "priority" | "not
  * which, in a few words.
  */
 export const InboxSettlement = z.object({
-  by: z.enum(["codefactory", "factory"]),
+  /** `pm`: the project's Assistant resolved it as stale (`resolve_inbox_item`). */
+  by: z.enum(["codefactory", "factory", "pm"]),
   note: z.string(),
 });
 export type InboxSettlement = z.infer<typeof InboxSettlement>;
