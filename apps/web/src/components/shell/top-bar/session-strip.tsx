@@ -10,13 +10,14 @@ import { formatCombo, shortcut } from "@/lib/shortcuts";
 import { useOpenSessionsStore } from "@/stores/open-sessions";
 import { useJumpToWaiting } from "../use-jump-waiting";
 import { HomeTab } from "./home-tab";
+import { ProjectTab } from "./project-tab";
 import { SessionTab } from "./session-tab";
 import { TAB_LIST_FROM, TabListMenu } from "./tab-list-menu";
 import { useCurrentProject } from "./use-current-project";
 
 /**
  * Home and the sessions you have open, as tabs under the top bar (§13): Home first, pinned, then
- * the sessions you visited, plus every session that waits on you, wherever it is. The session on screen joins the strip. Closing a
+ * the project you are in (or were in last), then the sessions you visited, plus every session that waits on you, wherever it is. The session on screen joins the strip. Closing a
  * tab only takes it off the strip; the session lives on in its project.
  */
 export function SessionStrip() {
@@ -66,6 +67,7 @@ export function SessionStrip() {
       className="relative flex h-[38px] shrink-0 items-end gap-0.5 bg-sidebar px-3 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary"
     >
       <HomeTab />
+      <ProjectTab />
       {/* The session tabs share the room between Home and the controls, which never scroll away. */}
       <div className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden scroll-thin">
         {tabs.map((tab) => (
