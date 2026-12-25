@@ -58,6 +58,12 @@ export const SttQuery = z.object({
   engine: SttEngine.optional(),
   /** ISO 639-1 hint, e.g. `en`. */
   language: z.string().min(2).max(10).optional(),
+  /**
+   * The project dictated into, or a session of it, so Selfvoice can be given the project's words
+   * (`voice.dictation.projectWords`). Ignored by the cloud engines.
+   */
+  projectId: z.string().min(1).max(100).optional(),
+  sessionId: z.string().min(1).max(100).optional(),
 });
 export type SttQuery = z.infer<typeof SttQuery>;
 

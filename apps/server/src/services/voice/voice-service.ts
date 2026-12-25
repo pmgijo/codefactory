@@ -17,6 +17,11 @@ export interface VoiceServiceDeps {
   settings: SettingsStore;
   /** Selfvoice, for the `local` engine. */
   local?: SelfvoiceService;
+  /**
+   * Selfvoice's hint prompt for the project of the dictation (`project-words.ts`), given the
+   * project or a session of it; undefined when neither names a known project.
+   */
+  projectWords?: (scope: { projectId?: string; sessionId?: string }) => string | undefined;
   /** Overridable for tests. */
   elevenLabsBaseUrl?: string;
   openAiBaseUrl?: string;
@@ -86,7 +91,14 @@ export class VoiceService {
   /** Transcribe recorded audio with the chosen (or configured) engine. */
   async transcribe(
     audio: AudioUpload,
-    opts: { engine?: SttEngine; language?: string; signal?: AbortSignal },
+    opts: {
+      engine?: SttEngine;
+      language?: string;
+      signal?: AbortSignal;
+      /** Whose words Selfvoice gets as its hint (`voice.dictation.projectWords`). */
+      projectId?: string;
+      sessionId?: string;
+    },
   ): Promise<SttResponse> {
     if (audio.bytes.length === 0) throw new ServiceError(400, "empty_audio", "No audio was sent");
     if (audio.bytes.length > MAX_AUDIO_BYTES) {
@@ -103,7 +115,11 @@ export class VoiceService {
       if (!this.deps.local) {
         throw new ServiceError(503, "local_unavailable", "Selfvoice is not available");
       }
-      return this.deps.local.transcribe(audio.bytes, { signal: opts.signal });
+      const prompt =
+        configured.projectWords && (opts.projectId || opts.sessionId)
+          ? this.deps.projectWords?.({ projectId: opts.projectId, sessionId: opts.sessionId })
+          : undefined;
+      return this.deps.local.transcribe(audio.bytes, { signal: opts.signal, prompt });
     }
     const form = new FormData();
     form.append(

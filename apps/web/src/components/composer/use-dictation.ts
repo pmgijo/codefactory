@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { useSettings } from "@/components/settings/settings-ui";
 import { useClient } from "@/lib/api";
 import { isTyping, leavesTypingAlone, matchesCombo, shortcut } from "@/lib/shortcuts";
-import { createCloudStt } from "@/lib/voice/cloud-stt";
+import { createCloudStt, type DictationScope } from "@/lib/voice/cloud-stt";
 import { stt as browserStt, type SpeechToText } from "@/lib/voice/engines";
 import { separator } from "@/lib/voice/segment-queue";
 
@@ -57,15 +57,16 @@ export interface Dictation {
  * The dictation engine from Settings: the browser's, or a server engine (cloud or local
  * Selfvoice) through `/api/stt`.
  */
-function useDictationEngine(override?: SpeechToText): SpeechToText {
+function useDictationEngine(override?: SpeechToText, scope: DictationScope = {}): SpeechToText {
   const client = useClient();
   const { settings } = useSettings();
   const choice = settings.voice.dictation.engine;
+  const { projectId, sessionId } = scope;
   return useMemo(() => {
     if (override) return override;
     if (choice === "browser") return browserStt;
-    return createCloudStt(client, choice);
-  }, [override, choice, client]);
+    return createCloudStt(client, choice, { projectId, sessionId });
+  }, [override, choice, client, projectId, sessionId]);
 }
 
 /**
@@ -79,13 +80,16 @@ export function useDictation({
   onText,
   language,
   engine: override,
+  scope,
 }: {
   baseText: string;
   onText: (text: string) => void;
   language?: string | null;
   engine?: SpeechToText;
+  /** The project or session dictated into, for Selfvoice's project words. */
+  scope?: DictationScope;
 }): Dictation {
-  const engine = useDictationEngine(override);
+  const engine = useDictationEngine(override, scope);
   const { settings } = useSettings();
   const pushToTalk = settings.voice.dictation.pushToTalkShortcut ?? null;
   const combo = shortcut("dictate").combo;

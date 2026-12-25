@@ -29,6 +29,11 @@ describe("voice contracts", () => {
 
   it("accepts the local engine for transcription with its timing", () => {
     expect(SttQuery.parse({ engine: "local" })).toEqual({ engine: "local" });
+    expect(SttQuery.parse({ engine: "local", projectId: "p1", sessionId: "s1" })).toEqual({
+      engine: "local",
+      projectId: "p1",
+      sessionId: "s1",
+    });
     expect(SttQuery.safeParse({ engine: "browser" }).success).toBe(false);
     const res = { text: "run the tests", language: "en", engine: "local", elapsedMs: 412.5 };
     expect(SttResponse.parse(res)).toEqual(res);

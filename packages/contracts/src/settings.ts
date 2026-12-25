@@ -226,6 +226,12 @@ export const Settings = z.object({
            * language, the server engines detect it). Selfvoice is English only and ignores it.
            */
           language: z.string().nullable().default(null),
+          /**
+           * Give Selfvoice a short hint before each clip: the project's name, its package's
+           * dependencies and scripts, and everyday coding terms, so they come out spelled right.
+           * Applies when dictating into a session or a new session of a project. Off: no hint.
+           */
+          projectWords: z.boolean().default(true),
         })
         .prefault({}),
       readAloud: z
