@@ -77,6 +77,9 @@ function SourceState({ part }: { part: SecuritySourceReport }) {
   );
 }
 
+/** Rows the list shows at once: SonarQube alone can report thousands of issues. */
+const LISTED = 500;
+
 /**
  * Project page › Security (`docs/security-issues.md`): the open issues Snyk, Wiz and SonarQube
  * report for the repository, most severe first. Tick some and an agent session fixes them in one
@@ -278,17 +281,24 @@ export function ProjectSecurity({ project }: { project: Project }) {
       ) : findings.length === 0 ? (
         <p className="text-xs text-muted-foreground">No open issues match these filters.</p>
       ) : (
-        <ul className="overflow-hidden rounded-lg border border-border">
-          {findings.map((f) => (
-            <FindingRow
-              key={keyOf(f)}
-              f={f}
-              checked={picked.has(keyOf(f))}
-              onCheck={(on) => toggle(f, on)}
-              claims={claimsOf(f)}
-            />
-          ))}
-        </ul>
+        <>
+          <ul className="overflow-hidden rounded-lg border border-border">
+            {findings.slice(0, LISTED).map((f) => (
+              <FindingRow
+                key={keyOf(f)}
+                f={f}
+                checked={picked.has(keyOf(f))}
+                onCheck={(on) => toggle(f, on)}
+                claims={claimsOf(f)}
+              />
+            ))}
+          </ul>
+          {findings.length > LISTED && (
+            <p className="text-3xs text-muted-foreground">
+              Showing the {LISTED} most severe of {findings.length}. Search or filter to see others.
+            </p>
+          )}
+        </>
       )}
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-md">
         <div className="min-w-0 flex-1 text-3xs text-muted-foreground" aria-live="polite">

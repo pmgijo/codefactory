@@ -1,7 +1,7 @@
 import {
-  SECURITY_FINDINGS_MAX,
   type SecurityFinding,
   type SecuritySeverity,
+  SONAR_FINDINGS_MAX,
   type SonarKey,
 } from "@codefactory/contracts";
 import { type FetchLike, fileOf, type SonarTarget, sonarGet, sonarQuery } from "../sonar/client";
@@ -69,7 +69,14 @@ export function sonarFinding(
   };
 }
 
-/** The open issues of the Sonar projects on their main branch, most severe first per project. */
+/** Sonar's largest page of issues. */
+const PAGE = 500;
+
+/**
+ * The open issues of the Sonar projects on their main branch, most severe first per project,
+ * read page by page up to `SONAR_FINDINGS_MAX`, so the next ones to fix are there when the most
+ * severe are all being fixed.
+ */
 export async function sonarFindings(
   fetch: FetchLike,
   target: SonarTarget,
@@ -77,19 +84,27 @@ export async function sonarFindings(
 ): Promise<{ findings: SecurityFinding[]; more: boolean }> {
   const reads = await Promise.all(
     keys.map(async (link) => {
-      // No branch: Sonar answers for the main branch.
-      const query = sonarQuery(target, null, {
-        componentKeys: link.key,
-        resolved: "false",
-        ps: String(SECURITY_FINDINGS_MAX),
-        s: "SEVERITY",
-        asc: "false",
-      });
-      const body = obj(await sonarGet(fetch, target, `/api/issues/search?${query}`));
-      const findings = arr(body.issues).flatMap((i) => sonarFinding(i, link, target.url) ?? []);
-      const total = int(obj(body.paging).total) ?? int(body.total) ?? findings.length;
-      return { findings, more: total > findings.length };
+      const findings: SecurityFinding[] = [];
+      let total = 0;
+      for (let page = 1; findings.length < SONAR_FINDINGS_MAX; page++) {
+        // No branch: Sonar answers for the main branch.
+        const query = sonarQuery(target, null, {
+          componentKeys: link.key,
+          resolved: "false",
+          ps: String(PAGE),
+          p: String(page),
+          s: "SEVERITY",
+          asc: "false",
+        });
+        const body = obj(await sonarGet(fetch, target, `/api/issues/search?${query}`));
+        const got = arr(body.issues);
+        findings.push(...got.flatMap((i) => sonarFinding(i, link, target.url) ?? []));
+        total = int(obj(body.paging).total) ?? int(body.total) ?? findings.length;
+        if (got.length < PAGE || page * PAGE >= total) break;
+      }
+      return { findings: findings.slice(0, SONAR_FINDINGS_MAX), total };
     }),
   );
-  return { findings: reads.flatMap((r) => r.findings), more: reads.some((r) => r.more) };
+  const findings = reads.flatMap((r) => r.findings);
+  return { findings, more: reads.some((r) => r.total > r.findings.length) };
 }
