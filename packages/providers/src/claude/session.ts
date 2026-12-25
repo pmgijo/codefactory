@@ -482,16 +482,27 @@ export class ClaudeSession implements ProviderSession {
     if (this.mapper.turnId) {
       const message =
         failure instanceof Error ? failure.message : "Claude Code exited unexpectedly";
+      // The organization's managed settings refuse what CodeFactory starts Claude Code with:
+      // retrying won't help, and failover moves the work to another provider.
+      const blocked = isSideloadBlocked(message, this.stderrTail);
       this.mapper.endTurn({
         type: "failed",
-        error: {
-          code: "provider_exited",
-          message,
-          retryable: true,
-          // The next message starts Claude Code again and resumes the conversation.
-          kind: "transient",
-          ...(this.stderrTail ? { detail: this.stderrTail } : {}),
-        },
+        error: blocked
+          ? {
+              code: "provider_blocked",
+              message: `Your organization's settings block Claude Code here: ${message}`,
+              retryable: false,
+              kind: "setup",
+              ...(this.stderrTail ? { detail: this.stderrTail } : {}),
+            }
+          : {
+              code: "provider_exited",
+              message,
+              retryable: true,
+              // The next message starts Claude Code again and resumes the conversation.
+              kind: "transient",
+              ...(this.stderrTail ? { detail: this.stderrTail } : {}),
+            },
       });
     }
   }

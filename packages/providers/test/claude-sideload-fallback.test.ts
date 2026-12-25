@@ -23,10 +23,13 @@ interface Call {
   prompts: AsyncIterable<unknown>;
 }
 
-/** The SDK's `query()`: the first start is refused as under managed settings, later ones stay open. */
-function stubSdk(calls: Call[]) {
+/**
+ * The SDK's `query()`: the first start is refused as under managed settings, later ones stay
+ * open, or every start is refused (`always`).
+ */
+function stubSdk(calls: Call[], always = false) {
   return ((args: { prompt: AsyncIterable<unknown>; options: Options }) => {
-    const first = calls.length === 0;
+    const first = always || calls.length === 0;
     calls.push({ options: args.options, prompts: args.prompt });
     let finish = () => {};
     const done = new Promise<void>((resolve) => {
@@ -104,5 +107,33 @@ describe("a Claude Code that refuses --mcp-config", () => {
 
     await session.close();
     expect(existsSync(file)).toBe(false);
+  });
+
+  it("fails the turn as blocked when the project file is refused too, so failover moves on", async () => {
+    const calls: Call[] = [];
+    const session = new ClaudeSession(
+      {
+        sessionId: "s2",
+        role: "agent",
+        cwd: dir,
+        autonomy: "auto",
+        mcpServers: [codefactory],
+        additionalDirectories: [],
+        planMode: false,
+        codefactoryHome: join(dir, "home"),
+      },
+      { executable: { kind: "native", path: "/bin/claude" } as never, query: stubSdk(calls, true) },
+    );
+    const events: Array<{ type: string; error?: { kind?: string; retryable?: boolean } }> = [];
+    void (async () => {
+      for await (const e of session.events) events.push(e as (typeof events)[number]);
+    })();
+    await until(() => sideloadFallbackOn());
+    await session.send({ text: "hello", attachments: [] });
+    await until(() => events.some((e) => e.type === "turn.failed"));
+
+    const failed = events.find((e) => e.type === "turn.failed");
+    expect(failed?.error).toMatchObject({ kind: "setup", retryable: false });
+    await session.close();
   });
 });

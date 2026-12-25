@@ -316,6 +316,18 @@ describe("an agent session whose provider fails", () => {
     expect(env.session().status).toBe("stopped");
   });
 
+  it("moves to Copilot when the organization's settings block Claude here", async () => {
+    const env = failoverEnv();
+    env.fail(
+      "setup",
+      "Your organization's settings block Claude Code here: --mcp-config is disabled",
+    );
+    await env.failover.idle();
+    expect(env.calls).toEqual(["handoff to copilot"]);
+    expect(env.notices()).toEqual(["handed_off"]);
+    expect(env.health.substitute("claude", BOTH)).toBe("copilot");
+  });
+
   it("gives the session back when the other provider isn't there", async () => {
     const env = failoverEnv({ loaded: ["claude"] });
     env.fail("usage_limit");
