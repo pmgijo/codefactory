@@ -78,7 +78,7 @@ export function downReason(error: ErrorInfo, gateway: boolean): ProviderDownReas
 const BLOCKED_TEXT = "your organization's settings block it on this computer";
 
 const REASON_TEXT: Record<ProviderDownReason, string> = {
-  key: "the gateway rejected its key",
+  key: "the gateway says its key is invalid: update it in Settings, Model gateway",
   signin: "its sign-in failed",
   limit: "it reached a usage limit or budget",
   unreachable: "it kept failing to answer",

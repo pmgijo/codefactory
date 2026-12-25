@@ -10,7 +10,7 @@ const warnings: string[] = [];
 
 import { sampleSession } from "./helpers";
 
-function fakeOneShot(replies: Record<string, string | Error>, available = ["claude", "codex"]) {
+function fakeOneShot(replies: Record<string, string | Error>, available = ["claude", "copilot"]) {
   const calls: Array<{ providerId: string; model?: string }> = [];
   const port: OneShotPort = {
     available: () => available,
@@ -52,10 +52,10 @@ describe("ProviderUtilityService", () => {
     expect(calls).toEqual([{ providerId: "claude", model: undefined }]);
   });
 
-  it("falls back to Codex when Claude fails, and never throws", async () => {
+  it("falls back to GitHub Copilot when Claude fails, and never throws", async () => {
     const { port, calls } = fakeOneShot({
       claude: new Error("rate limited"),
-      codex: "- Add tests\n- Update the README\n3. Run the linter",
+      copilot: "- Add tests\n- Update the README\n3. Run the linter",
     });
     const followups = await service(port).suggestFollowups({
       session: sampleSession,
@@ -66,7 +66,7 @@ describe("ProviderUtilityService", () => {
       "Update the README",
       "Run the linter",
     ]);
-    expect(calls.map((c) => c.providerId)).toEqual(["claude", "codex"]);
+    expect(calls.map((c) => c.providerId)).toEqual(["claude", "copilot"]);
     const none = await service(fakeOneShot({}).port).suggestFollowups({
       session: sampleSession,
       finalMessage: "x",
@@ -74,14 +74,31 @@ describe("ProviderUtilityService", () => {
     expect(none).toBeNull();
   });
 
-  it("uses the configured provider and model first", async () => {
-    const { port, calls } = fakeOneShot({ codex: "Short title" });
-    await service(port, { utilityModel: { provider: "codex", model: "small" } }).sessionTitle({
+  it("goes to GitHub Copilot first while failover keeps Claude off", async () => {
+    const { port, calls } = fakeOneShot({ claude: "Claude title", copilot: "Copilot title" });
+    const svc = new ProviderUtilityService({
+      settings: () => Settings.parse({}),
+      oneShot: port,
+      warn: (m) => warnings.push(m),
+      isDown: (id) => id === "claude",
+    });
+    const title = await svc.sessionTitle({
       session: sampleSession,
       finalMessage: null,
       firstMessage: "hello",
     });
-    expect(calls[0]).toEqual({ providerId: "codex", model: "small" });
+    expect(title).toBe("Copilot title");
+    expect(calls.map((c) => c.providerId)).toEqual(["copilot"]);
+  });
+
+  it("uses the configured provider and model first", async () => {
+    const { port, calls } = fakeOneShot({ copilot: "Short title" });
+    await service(port, { utilityModel: { provider: "copilot", model: "small" } }).sessionTitle({
+      session: sampleSession,
+      finalMessage: null,
+      firstMessage: "hello",
+    });
+    expect(calls[0]).toEqual({ providerId: "copilot", model: "small" });
   });
 
   it("respects job toggles", async () => {
@@ -153,14 +170,17 @@ describe("ProviderUtilityService.speechSummary", () => {
 
   it("falls back to a short excerpt, never the report, and logs why", async () => {
     warnings.length = 0;
-    const port = fakeOneShot({ claude: new Error("timed out"), codex: new Error("not logged in") });
+    const port = fakeOneShot({
+      claude: new Error("timed out"),
+      copilot: new Error("not logged in"),
+    });
     const { text, source } = await service(port.port).speechSummary(REPORT);
     expect(source).toBe("plain");
     expect(text.length).toBeLessThanOrEqual(READ_ALOUD_SUMMARY_MAX_CHARS);
     expect(text.startsWith("Summary")).toBe(true);
     expect(warnings).toEqual([
       "utility: read-aloud TL;DR on claude failed: timed out",
-      "utility: read-aloud TL;DR on codex failed: not logged in",
+      "utility: read-aloud TL;DR on copilot failed: not logged in",
       "utility: read-aloud TL;DR unavailable, speaking the message's first sentences",
     ]);
   });

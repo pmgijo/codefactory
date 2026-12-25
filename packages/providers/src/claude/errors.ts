@@ -20,6 +20,13 @@ const AUTH_ERRORS = new Set([
   "cloud_credential_error",
 ]);
 
+/**
+ * What Claude Code says when its key or login is refused, also when no status comes with it
+ * ("Failed to authenticate. API Error: 401 Invalid bearer token").
+ */
+export const AUTH_TEXT =
+  /failed to authenticate|invalid bearer token|invalid api key|\b401\b.*unauthori[sz]ed/i;
+
 /** Assistant errors Claude Code reports for a request worth trying again. */
 const TRANSIENT_ERRORS = new Set(["overloaded", "server_error", "max_output_tokens"]);
 
@@ -75,6 +82,7 @@ export function classifyResult(msg: Raw, signals: TurnErrorSignals): ErrorKind {
     return "context_full";
   }
   if ((error && AUTH_ERRORS.has(error)) || status === 401 || status === 403) return "auth";
+  if (AUTH_TEXT.test(text)) return "auth";
   if (reason && LIMIT_REASONS.has(reason)) return "usage_limit";
   if (status === 412 || ((status === 429 || error === "rate_limit") && GATEWAY_LIMIT.test(text))) {
     return "usage_limit";

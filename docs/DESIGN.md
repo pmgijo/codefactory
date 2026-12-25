@@ -318,6 +318,7 @@ Small side jobs use one configurable **utility model**, so they never need a sep
 
 - **The jobs:** follow-up prompt suggestions (§13), compressing a final message for read-aloud (§11.3), session titles, short summaries in notices, and the "where it got to" summary in a handoff's brief (§9, `handoffSummaries`: at most 12 lines from a compact transcript, a 45 s timeout, the source's last reply when it's off or nothing answers).
 - **How it runs:** a one-shot call through an installed provider with no tools. The default is a small Claude model through the Agent SDK, or a small Codex model when only Codex is set up, or, when only OpenCode is, the cheapest model OpenCode lists from its default model's provider, by listed price (through its text generation endpoint; OpenCode's default model when no prices are known).
+- **GitHub Copilot as the stand-in** (decided 2026-12-26): GitHub Copilot runs one-shots through its ACP server in an empty scratch folder, with no MCP servers and every permission refused. When Claude fails, a job goes on on Copilot, and while provider failover keeps Claude off (a usage limit, a refused key, an organization's block) Copilot goes first.
 - **Controls:** the model is chosen in Settings, and each job can be switched off. The read-aloud TL;DR is controlled by `voice.readAloud.content` (§11.3), not by a job toggle.
 - **Failures are visible:** a failed or empty one-shot, and having no provider that can run one, are written to the server log (stderr) whatever the debug setting, and the job falls back as described for it.
 

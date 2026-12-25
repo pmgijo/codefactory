@@ -21,9 +21,11 @@ import { brokenInstallMessage, lookupForDetect } from "../util/detect-exe";
 import type { ResolvedCommand } from "../util/exec";
 import { findExecutable, type LocateOptions } from "../util/locate";
 import { DEFAULT_MODEL_ID } from "../util/model";
+import type { UtilityModel } from "../utility";
 import { modelsOf } from "./config";
 import { classifyAcpError } from "./errors";
 import type { AcpAgentSpec } from "./extensions";
+import { AcpUtilityModel } from "./one-shot";
 import { startAgent } from "./process";
 import type { AcpInitializeResult, AcpSessionSetup } from "./protocol";
 import { AcpRpcError, METHOD_NOT_FOUND } from "./rpc";
@@ -307,6 +309,17 @@ export class AcpCliAdapter implements ProviderAdapter {
     } finally {
       await started?.rpc.close().catch(() => undefined);
     }
+  }
+
+  /** One-shot calls for the utility model (§7.4), so side jobs go on when Claude can't run. */
+  utilityModel(): UtilityModel {
+    return new AcpUtilityModel({
+      providerId: this.config.id,
+      label: this.config.displayName,
+      args: this.config.acpArgs,
+      executable: () => this.executable(),
+      ...(this.config.gatewayEnv ? { gatewayEnv: this.config.gatewayEnv } : {}),
+    });
   }
 
   async openSession(opts: SessionOptions): Promise<ProviderSession> {
