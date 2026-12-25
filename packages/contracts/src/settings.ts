@@ -411,6 +411,12 @@ export const Settings = z.object({
   automations: z
     .object({
       enabled: z.boolean().default(true),
+      /**
+       * Tidy the inbox: a "Should I take this on?" decision closes once its issue is closed on
+       * GitHub, and each project's Assistant gets `list_inbox_items` and `resolve_inbox_item` to
+       * resolve stale triage decisions and informational messages of its project. Off: neither.
+       */
+      tidyInbox: z.boolean().default(true),
     })
     .prefault({}),
   /**

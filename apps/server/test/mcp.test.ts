@@ -131,6 +131,8 @@ describe("CodeFactory MCP endpoint", () => {
       "run_automation",
       "create_automation",
       "update_automation",
+      "list_inbox_items",
+      "resolve_inbox_item",
       "schedule_wakeup",
       "list_wakeups",
       "cancel_wakeup",
