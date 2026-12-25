@@ -60,11 +60,16 @@ export function rejectedResetsAt(event: Raw): string | undefined {
 export function classifyResult(msg: Raw, signals: TurnErrorSignals): ErrorKind {
   const subtype = str(msg, "subtype");
   const reason = str(msg, "terminal_reason");
-  const status = typeof msg.api_error_status === "number" ? msg.api_error_status : undefined;
   const error = signals.assistantError;
   const text = [str(msg, "result"), ...(Array.isArray(msg.errors) ? msg.errors : [])]
     .filter((t): t is string => typeof t === "string")
     .join("\n");
+  // Some results carry the HTTP status only in their text ("API Error: 412 Portkey Usage Limits
+  // Policy"), so a gateway's budget reads as a limit there too.
+  const status =
+    typeof msg.api_error_status === "number"
+      ? msg.api_error_status
+      : Number(/\bAPI Error: (\d{3})\b/.exec(text)?.[1]) || undefined;
 
   if (reason === "prompt_too_long" || /prompt is too long|context (window|length)/i.test(text)) {
     return "context_full";

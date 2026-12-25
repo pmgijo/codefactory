@@ -397,6 +397,8 @@ async function reviewerProviderFailed(
     ...i,
     // Archived once a fresh reviewer has started (`cleanup.ts`); until then the note says why.
     ...letGoReviewer(i),
+    // Shown again with the fresh reviewer's provider, not the one that failed.
+    reviewerProvider: null,
     note: `The reviewer stopped: ${unavailableText(name, cause)}. A fresh reviewer starts on an available provider.`,
     nudges: skipProvider(withoutRecheckRequest(i.nudges), s.provider, cause.until, ctx.now()),
   }));
@@ -421,6 +423,7 @@ function reviewerDied(ctx: FactoryContext, loop: FactoryLoop, item: FactoryItem)
     ...i,
     // Archived once a fresh reviewer has started (`cleanup.ts`).
     ...letGoReviewer(i),
+    reviewerProvider: null,
     nudges: { ...withoutRecheckRequest(i.nudges), [`reviewer_failed_${n + 1}`]: at },
   }));
   return loop;

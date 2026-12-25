@@ -369,8 +369,11 @@ export const FactoryItem = z.object({
   revertOf: Id.nullable(),
   /** When the PM was asked to triage it. */
   triageRequestedAt: Timestamp.nullable(),
-  /** Timestamps of nudges sent to the builder or reviewer (keyed by purpose). */
-  nudges: z.record(z.string(), Timestamp).default({}),
+  /**
+   * Timestamps of nudges sent to the builder or reviewer (keyed by purpose), and a few values a
+   * step leaves for the next, such as a retried item's earlier branch (`earlier_work_branch`).
+   */
+  nudges: z.record(z.string(), z.string()).default({}),
   /**
    * Why the PM let this item go over the size limit (an initial scaffold, a stack migration:
    * work that can't be split). The size check then passes; every other check still applies.

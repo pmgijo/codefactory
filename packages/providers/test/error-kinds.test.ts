@@ -89,6 +89,13 @@ describe("Claude turn failures", () => {
       errorResult({ api_error_status: 412, result: "API Error: 412 Budget exhausted" }),
     );
     expect(precondition.failure()).toMatchObject({ kind: "usage_limit" });
+
+    // The status only in the text: still the gateway's budget.
+    const textOnly = claude();
+    textOnly.mapper.handle(
+      errorResult({ result: "API Error: 412 Portkey Usage Limits Policy aad5c3ac-c351" }),
+    );
+    expect(textOnly.failure()).toMatchObject({ kind: "usage_limit" });
   });
 
   it("names a full context, a login problem and a hard stop", () => {
