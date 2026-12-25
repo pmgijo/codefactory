@@ -319,3 +319,48 @@ describe("starting beside a runner that does not answer (#588)", () => {
     expect(isAlive(other.pid ?? 0)).toBe(true);
   });
 });
+
+describe("stray runners for this home (a replaced runner that never stopped)", () => {
+  const started = Date.parse("2026-12-26T08:00:00.000Z");
+  const rowOf = (pid: number, commandLine: string, at = started): ProcessRow => ({
+    pid,
+    ppid: 1,
+    exe: null,
+    commandLine,
+    cwd: null,
+    startedAt: at,
+  });
+
+  it("stops an older runner for this home that no lock names, and nothing else", async () => {
+    const killed: number[] = [];
+    const ops: TreeOps = {
+      platform: "linux",
+      table: async () => [],
+      isAlive: () => false,
+      now: () => started + 60_000,
+      killTree: async (pid) => {
+        killed.push(pid);
+      },
+      killProcess: () => {},
+      killGroup: () => {},
+    };
+    const lockFile = runnerFile("runner.json");
+    await assertSingleInstance(lockFile, {
+      home,
+      startedAt: started + 3_600_000,
+      table: async () => [
+        // A replaced runner for this home: stopped.
+        rowOf(300, `node --import tsx /src/apps/runner/src/main.ts --home ${home}`),
+        // The bundled runner for another home, a server for this home, and an editor: left alone.
+        rowOf(301, `node /app/dist/runner.js --home ${join(home, "other")}`),
+        rowOf(302, `node /app/dist/cli.js --home ${home}`),
+        rowOf(303, `code ${home}`),
+        // A runner that started after this one (two starting at once): left alone.
+        rowOf(304, `node /app/dist/runner.js --home ${home}`, started + 7_200_000),
+      ],
+      ops,
+    });
+    removeOwnLock(lockFile);
+    expect(killed).toEqual([300]);
+  });
+});
