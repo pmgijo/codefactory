@@ -15,6 +15,7 @@ import {
   type SecuritySourceReport,
   type SnykSettings,
   type SnykTargetsResponse,
+  SONAR_FINDINGS_MAX,
   type SonarSettings,
   StartSessionRequest,
   type StartSessionResponse,
@@ -262,6 +263,7 @@ export class SecurityService {
         "ok",
         read.findings,
         read.more ? "Sonar has more issues than CodeFactory reads at once" : null,
+        SONAR_FINDINGS_MAX,
       );
     } catch (error) {
       return sourceReport("sonar", "error", [], readError(error));
@@ -366,6 +368,7 @@ function sourceReport(
   state: SecuritySourceReport["state"],
   findings: SecurityFinding[] = [],
   error: string | null = null,
+  max = SECURITY_FINDINGS_MAX,
 ): SecuritySourceReport {
   const sorted = [...findings].sort(
     (a, b) =>
@@ -376,7 +379,7 @@ function sourceReport(
     source,
     state,
     error,
-    findings: sorted.slice(0, SECURITY_FINDINGS_MAX),
+    findings: sorted.slice(0, max),
     total: findings.length,
   };
 }

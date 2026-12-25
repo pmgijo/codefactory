@@ -63,7 +63,7 @@ Snyk's REST API, version `2024-10-15`, with `Authorization: token <token>`. The 
 
 ## How it reads SonarQube
 
-`GET /api/issues/search?componentKeys=<key>&resolved=false&ps=500&s=SEVERITY&asc=false` for each Sonar project of the link, with no branch (Sonar answers for the main branch), plus `organization` on SonarCloud. The token goes as HTTP basic auth, as for pull request reports. The file is the component's path from the repository root, under the link's folder.
+`GET /api/issues/search?componentKeys=<key>&resolved=false&ps=500&p=<page>&s=SEVERITY&asc=false` for each Sonar project of the link, page by page up to 6,000 issues (`SONAR_FINDINGS_MAX`), so the next ones to fix are there when the most severe are all being fixed (the Security tab shows the 500 most severe that match its filters at a time), with no branch (Sonar answers for the main branch), plus `organization` on SonarCloud. The token goes as HTTP basic auth, as for pull request reports. The file is the component's path from the repository root, under the link's folder.
 
 ## Failure
 

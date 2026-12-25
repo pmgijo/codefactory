@@ -13,7 +13,7 @@ import { MemorySecretStore } from "../src/services/secrets";
 import type { FetchLike } from "../src/services/security/http";
 import { SecurityService } from "../src/services/security/service";
 import { snykFinding, snykUrl } from "../src/services/security/snyk";
-import { sonarFinding, sonarSeverity } from "../src/services/security/sonar";
+import { sonarFinding, sonarFindings, sonarSeverity } from "../src/services/security/sonar";
 import { DbSecurityReportStore, type SecurityReportStore } from "../src/services/security/store";
 import {
   forgetWizTokens,
@@ -465,5 +465,38 @@ describe("the security service", () => {
     const free = await service(undefined, [claim("failed")]);
     await free.svc.fix("p1", { findings: [{ source: "wiz", id: "w1" }] });
     expect(free.recorded).toEqual([{ sessionId: "s-9", findings: [{ source: "wiz", id: "w1" }] }]);
+  });
+});
+
+describe("reading SonarQube issues page by page", () => {
+  it("reads past Sonar's first page of 500, up to SONAR_FINDINGS_MAX", async () => {
+    const total = 1_200;
+    const pages: number[] = [];
+    const fetch = async (url: string) => {
+      const u = new URL(url);
+      const page = Number(u.searchParams.get("p"));
+      const size = Number(u.searchParams.get("ps"));
+      pages.push(page);
+      const from = (page - 1) * size;
+      const issues = Array.from({ length: Math.max(0, Math.min(size, total - from)) }, (_, i) => ({
+        key: `AX-${from + i}`,
+        rule: "ts:S1",
+        severity: "MAJOR",
+        message: `Issue ${from + i}`,
+        component: "acme_api:src/a.ts",
+      }));
+      return new Response(JSON.stringify({ issues, paging: { total } }), {
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const read = await sonarFindings(
+      fetch,
+      { url: "https://sonar.acme.com", organization: "", token: "t" },
+      [{ key: "acme_api", path: "" }],
+    );
+    expect(pages).toEqual([1, 2, 3]);
+    expect(read.findings).toHaveLength(total);
+    expect(read.findings.at(-1)?.id).toBe("AX-1199");
+    expect(read.more).toBe(false);
   });
 });

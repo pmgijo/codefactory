@@ -51,6 +51,11 @@ export function compareSeverity(a: SecuritySeverity, b: SecuritySeverity): numbe
 
 /** Most findings a report keeps per source; `total` counts them all. */
 export const SECURITY_FINDINGS_MAX = 500;
+/**
+ * Most issues a report keeps from SonarQube, read page by page, so the next ones to fix are
+ * there when the most severe are all being fixed. Sonar's search stops at 10,000 anyway.
+ */
+export const SONAR_FINDINGS_MAX = 6_000;
 /** Most findings one fix session takes on. */
 export const SECURITY_FIX_MAX = 100;
 /**
@@ -238,7 +243,7 @@ export const SecuritySourceReport = z.object({
   /** `unconfigured`: the connection isn't set up; `unlinked`: the project isn't linked to it. */
   state: z.enum(["ok", "error", "unlinked", "unconfigured"]),
   error: z.string().nullable(),
-  /** Open issues, most severe first, at most `SECURITY_FINDINGS_MAX`. */
+  /** Open issues, most severe first, at most `SECURITY_FINDINGS_MAX` (`SONAR_FINDINGS_MAX` for SonarQube). */
   findings: z.array(SecurityFinding),
   /** All open issues it reported. */
   total: z.number().int(),
