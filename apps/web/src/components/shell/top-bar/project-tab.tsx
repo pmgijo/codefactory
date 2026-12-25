@@ -14,6 +14,10 @@ function projectPage(pathname: string): { id: string; keep: boolean } | null {
   return { id: decodeURIComponent(m[1]), keep: m[2] !== "/new" };
 }
 
+/** The project tab apart from the session tabs: a soft accent fill and edge, light and dark. */
+const PROJECT_TAB_CLASS =
+  "border-primary/40 bg-primary/10 text-foreground hover:bg-primary/20 dark:border-primary/40 dark:bg-primary/15 dark:hover:bg-primary/25";
+
 /**
  * The project as a tab after Home (§13): the project of the page on screen, or the last one you
  * were in. It takes you back to the page you were on there (its Factory, say), so opening a
@@ -40,7 +44,7 @@ export function ProjectTab() {
   const target = places[project.id] ?? `/projects/${encodeURIComponent(project.id)}`;
   return (
     <div
-      className={cn(TAB_CLASS, "max-w-48 shrink-0", active && TAB_ACTIVE_CLASS)}
+      className={cn(TAB_CLASS, PROJECT_TAB_CLASS, "max-w-48 shrink-0", active && TAB_ACTIVE_CLASS)}
       data-testid="project-tab"
     >
       <a
