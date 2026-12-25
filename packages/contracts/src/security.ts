@@ -52,7 +52,7 @@ export function compareSeverity(a: SecuritySeverity, b: SecuritySeverity): numbe
 /** Most findings a report keeps per source; `total` counts them all. */
 export const SECURITY_FINDINGS_MAX = 500;
 /** Most findings one fix session takes on. */
-export const SECURITY_FIX_MAX = 50;
+export const SECURITY_FIX_MAX = 100;
 /**
  * How long a batch an automation handed to a session stays claimed: later runs pick other
  * findings meanwhile, since the sources mark a fix resolved only after the pull request is
