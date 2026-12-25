@@ -62,6 +62,23 @@ const evidenceCache = new Map<string, PrEvidence>();
 /** How often a PR that is ready for a person is read from GitHub again (new commits, CI). */
 export const READY_RECHECK_MS = 5 * 60_000;
 
+/** A read of an item's PR the loop started before its step (`loop.ts`), for that number only. */
+export interface PrReadAhead {
+  number: number;
+  read: Promise<FactoryPr>;
+}
+
+/**
+ * Whether the verification step reads the item's PR from GitHub now: not a PR that waits for a
+ * person and was read less than `READY_RECHECK_MS` ago (the step returns before reading it).
+ */
+export function readsPrNow(ctx: FactoryContext, project: Project, item: FactoryItem): boolean {
+  if (!item.pr) return false;
+  if (!item.nudges.ready || mayAutoMerge(item, project.factoryLimits)) return true;
+  const last = Date.parse(item.nudges.ready_checked ?? item.nudges.ready);
+  return ctx.now().getTime() - last >= READY_RECHECK_MS;
+}
+
 /**
  * One verification step for an item with a PR (§10.1, Review and Merge): gather the inputs,
  * record the merge checks, start or nudge the independent reviewer, then queue it to merge
@@ -73,6 +90,7 @@ export async function advanceVerifying(
   project: Project,
   loop: FactoryLoop,
   item: FactoryItem,
+  ahead?: PrReadAhead,
 ): Promise<FactoryLoop> {
   if (!item.pr) return failItem(ctx, loop, item, "The item has no pull request");
   item = adoptAgentPr(ctx, project, item);
@@ -95,7 +113,8 @@ export async function advanceVerifying(
   }
   let pr: FactoryPr;
   try {
-    pr = await ctx.github.prDetails(project.id, item.pr.number);
+    const own = ahead?.number === item.pr.number ? ahead : undefined;
+    pr = await (own?.read ?? ctx.github.prDetails(project.id, item.pr.number));
   } catch (error) {
     ctx.store.updateItem(item.id, (i) => ({
       ...i,

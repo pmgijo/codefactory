@@ -43,7 +43,7 @@ import { OWNED_STAGES } from "./store";
 import { builderStep, startedOn, tuningTiers, wantedForStep } from "./tier-choice";
 import { mayAutoMerge } from "./trust";
 import { recoverTurnRaceFailures } from "./turn-race";
-import { advanceVerifying } from "./verify";
+import { advanceVerifying, type PrReadAhead, readsPrNow } from "./verify";
 import { finishesOpenWork, unopenedBuilds, wipOf, wipText } from "./wip";
 
 export { FACTORY_LABEL } from "./intake";
@@ -133,10 +133,12 @@ export async function runTick(
   // items, which wait for a person, are kept free of conflicts.
   for (const stage of ["watching", "building", "verifying", ...OWNED_STAGES] as const) {
     const inStage = ctx.store.items(projectId, [stage]);
+    const readAhead = stage === "verifying" ? prReadsAhead(ctx, project, inStage) : undefined;
     for (const item of stage === "watching" ? inMergeOrder(inStage) : inStage) {
       loop = await step(ctx, item, loop, () => {
         if (stage === "building") return advanceBuilding(ctx, project, loop, item);
-        if (stage === "verifying") return advanceVerifying(ctx, project, loop, item);
+        if (stage === "verifying")
+          return advanceVerifying(ctx, project, loop, item, readAhead?.(item));
         if (stage === "watching") return advanceWatching(ctx, project, loop, item);
         return advanceOwned(ctx, project, loop, item);
       });
@@ -214,6 +216,41 @@ export async function runTick(
     loop = await advanceScout(ctx, project, loop);
   }
   return save(ctx, { ...loop, state: deriveState(ctx, projectId, loop) }, now);
+}
+
+/** PRs under verification read from GitHub at once, at most (`prReadsAhead`). */
+const READ_AHEAD = 4;
+
+/**
+ * With `sessions.mergeOverlap` on, the PRs under verification are read from GitHub a few at a
+ * time, each started up to `READ_AHEAD` items before its step, instead of one after another.
+ * Each step still uses only its own PR's read, in the same order as before, so no decision
+ * changes; a read that fails is reported by its own step as before. Off: undefined, one by one.
+ */
+function prReadsAhead(
+  ctx: FactoryContext,
+  project: Project,
+  items: readonly FactoryItem[],
+): ((item: FactoryItem) => PrReadAhead | undefined) | undefined {
+  if (ctx.settings.get().sessions?.mergeOverlap !== true) return undefined;
+  const reading = items.filter((i) => readsPrNow(ctx, project, i));
+  const started = new Map<string, PrReadAhead>();
+  let next = 0;
+  return (item) => {
+    const at = reading.indexOf(item);
+    if (at < 0) return undefined;
+    for (; next < reading.length && next < at + READ_AHEAD; next++) {
+      const ahead = reading[next];
+      if (!ahead?.pr) continue;
+      const read = ctx.github.prDetails(project.id, ahead.pr.number);
+      // Awaited by its own step; until then, or if that step reads afresh, it is never unhandled.
+      void read.catch(() => undefined);
+      started.set(ahead.id, { number: ahead.pr.number, read });
+    }
+    const own = started.get(item.id);
+    started.delete(item.id);
+    return own;
+  };
 }
 
 /** One item's step: an error is noted on the item and never stops the tick. */

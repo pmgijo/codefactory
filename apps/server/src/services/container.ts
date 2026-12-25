@@ -84,6 +84,7 @@ import { GeneratedImages } from "./sessions/generated-images";
 import { unansweredRequest } from "./sessions/handoff-brief";
 import { SessionLauncher } from "./sessions/launcher";
 import { SessionLifecycle } from "./sessions/lifecycle";
+import { MergeOverlap } from "./sessions/merge-overlap";
 import { Outbox } from "./sessions/outbox";
 import { PrFeedbackService } from "./sessions/pr-feedback";
 import { QuestionBroker } from "./sessions/questions";
@@ -274,6 +275,7 @@ export interface AppServices {
   /** CI failures, requested changes and conflicts sent to user-started sessions' agents (§9). */
   prFeedback: PrFeedbackService;
   archiveOnMerge: ArchiveOnMerge;
+  mergeOverlap: MergeOverlap;
   /** The `pr` gates, diff rules and allowances of sessions' pull requests (§9). */
   prGates: PrGatesService;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
@@ -944,6 +946,14 @@ export function createServices(opts: ServicesOptions): AppServices {
       repo: sessionRepo,
       settings: () => opts.settings.get(),
       archive: (id) => worktreeCleanup.archive(id),
+      log: opts.log,
+    }),
+    mergeOverlap: new MergeOverlap({
+      store: opts.store,
+      repo: sessionRepo,
+      settings: () => opts.settings.get(),
+      prPaths: (pr) => github.prTouchedPaths(pr),
+      steer: (id, input) => sessions.steer(id, input),
       log: opts.log,
     }),
     jira,
