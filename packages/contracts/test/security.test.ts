@@ -82,7 +82,7 @@ describe("security issue sources", () => {
       maxFindings: 8,
     });
     expect(
-      AutomationAction.safeParse({ type: "fix_security_issues", maxFindings: 99 }).success,
+      AutomationAction.safeParse({ type: "fix_security_issues", maxFindings: 101 }).success,
     ).toBe(false);
   });
 

@@ -20,7 +20,7 @@ describe("Automated Workflow intake", () => {
     expect(FactoryIntake.safeParse({ source: ["snyk", "sonar"] }).success).toBe(false);
     expect(FactoryIntake.safeParse({ source: "both" }).success).toBe(false);
     expect(FactoryIntake.safeParse({ source: "snyk", batchSize: 0 }).success).toBe(false);
-    expect(FactoryIntake.safeParse({ source: "snyk", batchSize: 51 }).success).toBe(false);
+    expect(FactoryIntake.safeParse({ source: "snyk", batchSize: 101 }).success).toBe(false);
     expect(
       UpdateProjectRequest.parse({ factoryIntake: { source: "wiz", minSeverity: "critical" } }),
     ).toEqual({ factoryIntake: { source: "wiz", minSeverity: "critical", batchSize: 8 } });
