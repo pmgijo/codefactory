@@ -29,6 +29,8 @@ export const MAX_PROVIDER_RESTARTS = 5;
 const FAILING_TO_START = "failing to start";
 /** A refused open the provider classified as `setup`: its CLI is older than CodeFactory runs. */
 const TOO_OLD = "too old to run (update it)";
+/** A turn refused by the organization's managed settings (`setup`): backed off for a while. */
+const BLOCKED = "blocked by your organization's settings";
 /** Its login needs the user (`auth`): backed off until the login changes, not for a while. */
 const NOT_SIGNED_IN: ProviderCause = { reason: "not signed in", until: null, signin: true };
 
@@ -65,6 +67,8 @@ export function providerFailure(
     return { reason: AT_USAGE_LIMIT, until: turn.error.retryAt ?? null };
   }
   if (turn.error.kind === "auth") return NOT_SIGNED_IN;
+  // The organization's managed settings refuse the provider on this computer.
+  if (turn.error.kind === "setup") return { reason: BLOCKED, until: null };
   return null;
 }
 

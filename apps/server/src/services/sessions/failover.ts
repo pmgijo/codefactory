@@ -68,8 +68,14 @@ export function downReason(error: ErrorInfo, gateway: boolean): ProviderDownReas
   if (error.kind === "auth") return gateway ? "key" : "signin";
   if (error.kind === "usage_limit") return "limit";
   if (error.kind === "transient") return "unreachable";
+  // The provider can't run here as set up (an organization's managed settings refuse it): kept
+  // off like a limit, which is checked again after hours rather than minutes.
+  if (error.kind === "setup") return "limit";
   return null;
 }
+
+/** Why a provider stopped when the organization's settings block it on this computer. */
+const BLOCKED_TEXT = "your organization's settings block it on this computer";
 
 const REASON_TEXT: Record<ProviderDownReason, string> = {
   key: "the gateway rejected its key",
@@ -131,7 +137,7 @@ export class AgentFailover {
         if (!session) continue;
         const kind = event.error.kind;
         // Transient trouble is the automatic retry's until it gives up (`onGaveUp`).
-        if (kind !== "auth" && kind !== "usage_limit") continue;
+        if (kind !== "auth" && kind !== "usage_limit" && kind !== "setup") continue;
         // The factory moves its own sessions; only a rejected key is reloaded for it.
         if (isFactorySession(session) && kind !== "auth") continue;
         // Before the automatic retry looks at it (it decides in a microtask).
@@ -168,7 +174,8 @@ export class AgentFailover {
     }
     // The factory backs the provider off and moves the work (§10.1).
     if (isFactorySession(session)) return this.giveBack(session.id);
-    await this.failOver(session, at, reason, event.error.message, event.error.retryAt ?? null);
+    const why = event.error.kind === "setup" ? BLOCKED_TEXT : undefined;
+    await this.failOver(session, at, reason, event.error.message, event.error.retryAt ?? null, why);
   }
 
   /**
@@ -207,6 +214,7 @@ export class AgentFailover {
     reason: ProviderDownReason,
     message: string,
     retryAt: string | null,
+    why: string = REASON_TEXT[reason],
   ): Promise<void> {
     const { health } = this.deps;
     health.markDown(session.provider, reason, message, retryAt);
@@ -220,7 +228,7 @@ export class AgentFailover {
     const from = nameOf(session.provider);
     if (!to) {
       this.notice(session.id, at, "no_fallback", {
-        message: `${from} stopped working (${REASON_TEXT[reason]}), and no other provider can take the session over now.`,
+        message: `${from} stopped working (${why}), and no other provider can take the session over now.`,
         data: { action: "no_fallback", from: session.provider, reason },
       });
       return this.giveBack(session.id);
@@ -232,20 +240,20 @@ export class AgentFailover {
         ? await this.deps.review(reviewOf, { provider: to })
         : await this.deps.handoff(session.id, {
             provider: to,
-            note: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory moved the work to ${nameOf(to)}. Carry on from where it stopped; a request it never answered comes first.`,
+            note: `${from} stopped working (${why}), so CodeFactory moved the work to ${nameOf(to)}. Carry on from where it stopped; a request it never answered comes first.`,
           });
       this.deps.repo.update(session.id, (s) =>
         s.status === "idle" || s.status === "failed" ? { ...s, status: "stopped" } : s,
       );
       const moved = reviewOf ? "started the review again" : "continued this work";
       this.notice(session.id, at, "handed_off", {
-        message: `${from} stopped working (${REASON_TEXT[reason]}), so CodeFactory ${moved} on ${nameOf(to)} in a new session.`,
+        message: `${from} stopped working (${why}), so CodeFactory ${moved} on ${nameOf(to)} in a new session.`,
         data: { action: "handed_off", from: session.provider, to, reason, sessionId },
       });
       this.deps.log?.(`failover: ${session.id} handed off to ${to} as ${sessionId} (${reason})`);
     } catch (error) {
       this.notice(session.id, at, "no_fallback", {
-        message: `${from} stopped working (${REASON_TEXT[reason]}), and the session couldn't move to ${nameOf(to)}: ${errorMessage(error)}`,
+        message: `${from} stopped working (${why}), and the session couldn't move to ${nameOf(to)}: ${errorMessage(error)}`,
         data: { action: "no_fallback", from: session.provider, to, reason },
       });
       this.giveBack(session.id);
