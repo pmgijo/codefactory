@@ -170,6 +170,16 @@ describe("factory API contracts (§10.1)", () => {
     };
     expect(FactoryItem.parse(JSON.parse(JSON.stringify(rebuilt)))).toEqual(rebuilt);
     expect(FactoryItem.safeParse({ ...item, failureKind: "flaky" }).success).toBe(false);
+    // A retry leaves the earlier attempt's branch and folder among the nudges.
+    const retried = {
+      ...item,
+      nudges: {
+        ...item.nudges,
+        earlier_work_branch: "codefactory/fix-1",
+        earlier_work_path: "C:\\wt\\x",
+      },
+    };
+    expect(FactoryItem.parse(JSON.parse(JSON.stringify(retried)))).toEqual(retried);
     const loop = FactoryLoop.parse({
       projectId: "p1",
       state: "building",
