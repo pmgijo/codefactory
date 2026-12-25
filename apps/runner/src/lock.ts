@@ -57,12 +57,33 @@ export function isLockOwner(row: ProcessRow | undefined, lock: RunnerLock, home:
   return row.startedAt <= written + START_SLACK_MS && passesHome(row.commandLine, home);
 }
 
+/** The runner's entry on a command line: the bundle's `runner.js` or the monorepo's source. */
+const RUNNER_ENTRY = /(?:^|[\s"'\\/])(?:runner\.js|runner[\\/]src[\\/]main\.ts)(?=[\s"']|$)/;
+
+/**
+ * True when `row` is another runner for `home` that the lock doesn't name: a runner that was
+ * replaced but never stopped (its lock check couldn't run, or its close hung). Servers find
+ * runners only through the lock, so nothing can reach it again. It must run CodeFactory's runner
+ * entry with `home` as an argument, so no other process is ever taken for one.
+ */
+export function isStrayRunner(
+  row: ProcessRow,
+  home: string,
+  self: number,
+  lockPid: number | undefined,
+): boolean {
+  if (row.pid === self || row.pid === lockPid || row.commandLine === null) return false;
+  return RUNNER_ENTRY.test(row.commandLine) && passesHome(row.commandLine, home);
+}
+
 export interface SingleInstanceOptions {
   /** The home the lock belongs to: a runner to stop must have it on its command line. */
   home: string;
   log?: (message: string) => void;
   /** Tests: whether the lock's runner answers (default: its `/health`, 10 s). */
   probe?: (lock: RunnerLock) => Promise<boolean>;
+  /** Tests: when this runner's process started (default: from its uptime). */
+  startedAt?: number;
   /** Tests: the process table (default: the system's). */
   table?: () => Promise<ProcessRow[]>;
   /** Tests: how processes are checked and ended (default: the system's). */
@@ -101,7 +122,27 @@ export async function assertSingleInstance(
       await waitForExit(lock.pid, 5_000, alive);
     }
   }
+  await stopStrayRunners(lock?.pid, opts);
   activeLocks.add(lockFile);
+}
+
+/** Stop the runners for this home that no lock names (`isStrayRunner`), with what they started. */
+async function stopStrayRunners(lockPid: number | undefined, opts: SingleInstanceOptions) {
+  const alive = opts.ops?.isAlive ?? isAlive;
+  const rows = await (opts.table ?? processTable)().catch(() => [] as ProcessRow[]);
+  // Only runners older than this one: two starting at once must not stop each other.
+  const startedAt = opts.startedAt ?? Date.now() - process.uptime() * 1000;
+  for (const row of rows) {
+    if (row.startedAt === null || row.startedAt >= startedAt) continue;
+    if (!isStrayRunner(row, opts.home, process.pid, lockPid)) continue;
+    opts.log?.(`runner pid ${row.pid} was replaced but still runs; stopping it`);
+    await killTreeAndOrphans(
+      row.pid,
+      { startedAt: row.startedAt },
+      { graceMs: 5_000, ops: opts.ops },
+    );
+    await waitForExit(row.pid, 5_000, alive);
+  }
 }
 
 /** Remove the lock file if it still belongs to this process. */

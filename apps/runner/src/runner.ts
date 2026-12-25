@@ -373,6 +373,12 @@ export async function startRunner(opts: StartRunnerOptions): Promise<RunningRunn
     log(`runner pid ${current.pid} took over this home; shutting down`);
     handOver();
     void finish();
+    // A replaced runner must not live on if closing hangs: the new one would find it as a stray.
+    setTimeout(() => {
+      if (exited) return;
+      log(`runner still closing after ${SHUTDOWN_BACKSTOP_MS / 1000} s; exiting`);
+      exit(1);
+    }, SHUTDOWN_BACKSTOP_MS).unref();
   }, opts.lockCheckMs ?? LOCK_CHECK_MS);
   lockWatch.unref();
 
