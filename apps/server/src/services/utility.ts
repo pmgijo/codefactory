@@ -115,7 +115,7 @@ export function runnerOneShot(runner: RunnerPort): OneShotPort {
   };
 }
 
-const PREFERENCE = ["claude", "codex", "opencode"];
+const PREFERENCE = ["claude", "copilot"];
 const TIMEOUT_MS = 60_000;
 /** Read-aloud waits on the summary, so it gets less time than the other jobs. */
 const SPEECH_TIMEOUT_MS = 30_000;
@@ -143,8 +143,10 @@ function defaultWarn(message: string): void {
 
 /**
  * The real `UtilityService`: a one-shot, tool-less call on a small model (§7.4). The provider
- * comes from settings (`auto` = Claude, then Codex, then OpenCode); when the chosen provider
- * fails, the others are tried. Each job can be switched off in settings.
+ * comes from settings (`auto` = Claude, then GitHub Copilot); when the chosen provider fails, the
+ * others are tried. A provider failover keeps off (a usage limit, a rejected key, an
+ * organization's block) goes last, so the jobs go on on the other one. Each job can be switched
+ * off in settings.
  */
 export class ProviderUtilityService implements UtilityService {
   constructor(
@@ -155,6 +157,8 @@ export class ProviderUtilityService implements UtilityService {
       gateway?: (providerId: string) => Promise<GatewayConfig | undefined>;
       /** Utility failures: always visible (the server log), since they change what users get. */
       warn?: (message: string) => void;
+      /** Whether provider failover keeps new work off a provider now (`ProviderHealth.isDown`). */
+      isDown?: (providerId: string) => boolean;
     },
   ) {}
 
@@ -240,9 +244,14 @@ export class ProviderUtilityService implements UtilityService {
     const { utilityModel } = this.deps.settings();
     const available = this.deps.oneShot.available();
     const chosen = utilityModel.provider === "auto" ? null : utilityModel.provider;
-    const order = [chosen, ...PREFERENCE].filter(
+    const isDown = this.deps.isDown ?? (() => false);
+    const candidates = [chosen, ...PREFERENCE].filter(
       (id, i, all): id is string => !!id && available.includes(id) && all.indexOf(id) === i,
     );
+    const order = [
+      ...candidates.filter((id) => !isDown(id)),
+      ...candidates.filter((id) => isDown(id)),
+    ];
     if (order.length === 0) {
       if (!this.reportedNoProvider) {
         this.warn(

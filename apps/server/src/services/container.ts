@@ -322,6 +322,7 @@ export function createServices(opts: ServicesOptions): AppServices {
           secrets: opts.secrets,
           providers: () => opts.runner.providers(),
         }),
+      isDown: (providerId) => providerHealth.isDown(providerId),
     });
   const gatewayFor = (providerId: string) =>
     resolveGateway(providerId, {

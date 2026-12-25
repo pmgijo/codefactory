@@ -122,6 +122,11 @@ export function GatewaySettings() {
         </p>
         <p>Its address and key win over any in your ~/.claude/settings.json.</p>
         <p>Uses its own sign-in: GitHub Copilot.</p>
+        <p>
+          When the gateway's budget runs out or it refuses the key, side jobs move to GitHub
+          Copilot, and so does Claude's work while "Switch provider automatically when a limit is
+          hit" is on.
+        </p>
       </div>
     </SettingsSection>
   );

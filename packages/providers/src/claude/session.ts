@@ -21,6 +21,7 @@ import type { ResolvedCommand } from "../util/exec";
 import { interruptWithDeadline } from "../util/interrupt";
 import { explicitModel } from "../util/model";
 import { str, toJson } from "../util/text";
+import { AUTH_TEXT } from "./errors";
 import { ClaudeGatewaySettings } from "./gateway-settings";
 import { policyHook, type ShellState } from "./hook";
 import { ClaudeEventMapper } from "./mapper";
@@ -485,24 +486,34 @@ export class ClaudeSession implements ProviderSession {
       // The organization's managed settings refuse what CodeFactory starts Claude Code with:
       // retrying won't help, and failover moves the work to another provider.
       const blocked = isSideloadBlocked(message, this.stderrTail);
+      // A refused key or login: failover moves the work to another provider, and says why.
+      const refused = !blocked && AUTH_TEXT.test(`${message}\n${this.stderrTail}`);
       this.mapper.endTurn({
         type: "failed",
-        error: blocked
+        error: refused
           ? {
-              code: "provider_blocked",
-              message: `Your organization's settings block Claude Code here: ${message}`,
+              code: "provider_auth",
+              message: `Claude Code's key or sign-in was refused: ${message}`,
               retryable: false,
-              kind: "setup",
+              kind: "auth",
               ...(this.stderrTail ? { detail: this.stderrTail } : {}),
             }
-          : {
-              code: "provider_exited",
-              message,
-              retryable: true,
-              // The next message starts Claude Code again and resumes the conversation.
-              kind: "transient",
-              ...(this.stderrTail ? { detail: this.stderrTail } : {}),
-            },
+          : blocked
+            ? {
+                code: "provider_blocked",
+                message: `Your organization's settings block Claude Code here: ${message}`,
+                retryable: false,
+                kind: "setup",
+                ...(this.stderrTail ? { detail: this.stderrTail } : {}),
+              }
+            : {
+                code: "provider_exited",
+                message,
+                retryable: true,
+                // The next message starts Claude Code again and resumes the conversation.
+                kind: "transient",
+                ...(this.stderrTail ? { detail: this.stderrTail } : {}),
+              },
       });
     }
   }

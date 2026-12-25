@@ -110,6 +110,13 @@ describe("Claude turn failures", () => {
     auth.mapper.handle(errorResult({ api_error_status: 401 }));
     expect(auth.failure()).toMatchObject({ kind: "auth", code: "authentication_failed" });
 
+    // A refused key in the text alone, as a gateway answers it.
+    const badKey = claude();
+    badKey.mapper.handle(
+      errorResult({ result: "Failed to authenticate. API Error: 401 Invalid bearer token" }),
+    );
+    expect(badKey.failure()).toMatchObject({ kind: "auth", retryable: false });
+
     const turns = claude();
     turns.mapper.handle(errorResult({ subtype: "error_max_turns", is_error: true }));
     expect(turns.failure()).toMatchObject({ kind: "fatal", code: "error_max_turns" });
