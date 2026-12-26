@@ -22,6 +22,15 @@ const server = await startServer({
 });
 console.log(`[codefactory] UI (vite): http://localhost:5173   API: ${server.url}`);
 
-const stop = () => void server.close().then(() => process.exit(0));
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+// Ctrl+C (SIGINT) in dev stops everything: the server, and the runner with what it started
+// (agents, shells, dev servers). SIGTERM, which `node --watch` sends to restart after an edit,
+// keeps the runner so sessions carry on. A second signal exits at once if stopping hangs.
+let stopping = false;
+const stop = (stopRunner: boolean) => {
+  if (stopping) process.exit(1);
+  stopping = true;
+  if (stopRunner) console.log("[codefactory] stopping (press Ctrl+C again to exit now)");
+  void server.close({ stopRunner }).then(() => process.exit(0));
+};
+process.on("SIGINT", () => stop(true));
+process.on("SIGTERM", () => stop(false));

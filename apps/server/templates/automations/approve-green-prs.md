@@ -20,6 +20,7 @@ Pull request for this run: "{{pr.number}}".
 - **Empty** (someone pressed Run now): catch up. List open pull requests with `gh pr list --state open --json number,headRefName,isDraft --limit 100`, keep those whose branch starts with `codefactory/`, and review each one in turn, oldest first. Call `report_progress` with how many you found.
 
 ## Never
+- Work only on this project's repository, the one your worktree is a clone of: never pass `--repo` to `gh` and never act on another repository.
 - Never merge, enable auto-merge, close, or request changes (`gh pr merge` and `gh pr review --request-changes` are off limits).
 - Never fix anything: no checkout, edits, commits or pushes, no re-running checks, no follow-up session or issue.
 - Never write a file outside your worktree, not even to the temp folder. Pass short text inline (`--body "..."`). If you need a file, such as a review body for `--body-file`, put it in your worktree under `.codefactory-tmp/`, never commit it, and delete it when you're done.
