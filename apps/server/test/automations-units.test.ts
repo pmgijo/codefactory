@@ -236,7 +236,7 @@ describe("templates and automation files", () => {
     });
   });
 
-  it("ships twelve built-in templates with work keys and a starter set", () => {
+  it("ships thirteen built-in templates with work keys and a starter set", () => {
     const dir = findTemplatesDir();
     expect(dir).not.toBeNull();
     const { files, errors } = readAutomationDir(dir ?? "");
@@ -249,6 +249,7 @@ describe("templates and automation files", () => {
       "fix-sonar-issues",
       "fix-wiz-issues",
       "issue-triage",
+      "merge-approved-prs",
       "refactor-sweep",
       "security-audit",
       "stale-pr-follow-up",
