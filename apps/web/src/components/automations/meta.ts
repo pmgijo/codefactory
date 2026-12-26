@@ -17,6 +17,7 @@ export const EVENT_LABEL: Record<AutomationEventName, string> = {
   "pr.opened": "A pull request is opened",
   "pr.merged": "A pull request is merged",
   "pr.checks_failed": "A pull request's checks fail",
+  "pr.checks_passed": "A pull request's checks all pass",
   "pr.review_requested": "A review is requested on a pull request",
   "issue.opened": "An issue is opened",
   "issue.labeled": "An issue is labelled",
