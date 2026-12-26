@@ -4,10 +4,11 @@ import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 import { factorySteps } from "./support/factory-steps";
 
 /**
- * The Security tab's Reset (`docs/security-issues.md`): findings batches left stuck, waiting or
- * failed, with no open pull request and no session at work, kept their findings marked "being
- * fixed" after their sessions were cleaned up. Reset rejects them all at once, so the findings
- * are free again; batches with an open PR, a session at work, or a merge keep theirs.
+ * The Security tab's Reset (`docs/security-issues.md`): findings batches with no open pull request
+ * and no session at work kept their findings marked "being fixed", or out of the next batch as
+ * rejected, settling after a merge or already tried. Reset clears every such batch's findings (and
+ * rejects the unfinished ones), so the factory takes them again; batches with an open PR or a
+ * session at work keep theirs.
  */
 
 let env: FactoryEnv;
@@ -19,7 +20,7 @@ beforeEach(() => {
 afterEach(() => env.close());
 
 describe("the Security tab's Reset", () => {
-  it("frees batches with no open PR and no session at work, and keeps the rest", async () => {
+  it("frees every batch with no open PR and no session at work, merged ones too", async () => {
     await enable();
     // A builder at work, to lend to one of the batches.
     const issue = env.gh.openIssue({ projectId: env.project.id, title: "Busy", author: "x" });
@@ -54,18 +55,27 @@ describe("the Security tab's Reset", () => {
     });
     const handedOver = batch("handed-over", { stage: "escalated", pr });
     const working = batch("working", { stage: "verifying", builderSessionId: atWork });
-    const merged = batch("merged", { stage: "merged" });
+    const merged = batch("merged", { stage: "merged", pr: { ...pr, state: "merged" } });
+    const rejected = batch("rejected", { stage: "rejected" });
 
-    expect(await env.factory.releaseFindings(env.project.id)).toEqual({ batches: 3, findings: 4 });
+    expect(await env.factory.releaseFindings(env.project.id)).toEqual({ batches: 5, findings: 6 });
     for (const id of [waiting, stuck, failed]) {
       expect(item(id)).toMatchObject({
         stage: "rejected",
         reason: "Reset from the Security tab: no open pull request or session at work",
       });
     }
-    expect(item(handedOver).stage).toBe("escalated");
-    expect(item(working).stage).toBe("verifying");
+    // A merged batch keeps its stage; it, and an earlier rejected one, only let go of findings.
     expect(item(merged).stage).toBe("merged");
+    expect(item(rejected).stage).toBe("rejected");
+    for (const id of [waiting, stuck, failed, merged, rejected]) {
+      expect(item(id)).toMatchObject({ findings: [], findingResults: [] });
+    }
+    expect(item(handedOver)).toMatchObject({
+      stage: "escalated",
+      findings: [{ id: "handed-over" }],
+    });
+    expect(item(working)).toMatchObject({ stage: "verifying", findings: [{ id: "working" }] });
     // The issue's own item holds no findings, so Reset leaves it alone.
     expect(item(busy.id).stage).not.toBe("rejected");
     // Nothing left to free the second time.

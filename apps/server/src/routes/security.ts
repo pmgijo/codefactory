@@ -14,8 +14,8 @@ export function securityRoutes(s: AppServices) {
 
 /**
  * `/api/projects/:id/security*`: a project's open issues, linking it, and fixing issues.
- * `POST security/reset` is the Security tab's **Reset**: it frees the findings of every factory
- * batch with no open pull request and no session at work.
+ * `POST security/reset` is the Security tab's **Reset**: every factory batch, automation run and
+ * fix session with no open pull request and no session at work lets go of its findings.
  */
 export function projectSecurityRoutes(s: AppServices) {
   return (
@@ -35,9 +35,7 @@ export function projectSecurityRoutes(s: AppServices) {
         c.json(await s.security.fix(c.req.param("id"), c.req.valid("json"))),
       )
       .post("/:id/security/reset", async (c) =>
-        c.json(
-          (await s.factory.releaseFindings(c.req.param("id"))) satisfies SecurityResetResponse,
-        ),
+        c.json((await s.security.reset(c.req.param("id"))) satisfies SecurityResetResponse),
       )
   );
 }

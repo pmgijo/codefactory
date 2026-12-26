@@ -26,7 +26,7 @@ export interface SecurityApi {
   claims(projectId: string): Promise<SecurityClaimsResponse>;
   /** Start a session that fixes the chosen issues. */
   fix(projectId: string, req: SecurityFixRequest): Promise<SecurityFixResponse>;
-  /** Free the findings of factory batches with no open PR and no session at work (Reset). */
+  /** Free the findings every fix holds with no open PR and no session at work (Reset). */
   reset(projectId: string): Promise<SecurityResetResponse>;
 }
 

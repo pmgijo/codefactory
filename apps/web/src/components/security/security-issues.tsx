@@ -143,7 +143,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
   const resetHeld = () => {
     if (
       window.confirm(
-        "Free every issue held by a factory batch that has no open pull request and no session at work? Those batches are marked rejected; open PRs and merged fixes keep theirs.",
+        "Free every issue held by a fix with no open pull request and no session at work, merged ones included, so the factory can take them again? Unfinished factory batches are marked rejected.",
       )
     )
       reset.mutate();
@@ -199,7 +199,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
             size="sm"
             disabled={reset.isPending}
             onClick={resetHeld}
-            title="Free the issues held by factory batches with no open pull request and no session at work"
+            title="Free every issue held by a fix with no open pull request and no session at work"
           >
             <RotateCcw /> Reset
           </Button>

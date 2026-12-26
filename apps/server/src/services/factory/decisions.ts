@@ -237,11 +237,11 @@ export function dismiss(
 }
 
 /**
- * Stages whose findings batch the Security tab's Reset lets go of when nothing works on it:
- * waiting, stuck partway, handed over or failed. Merged and watching batches keep theirs until the
- * tool's next scan resolves them.
+ * Stages of a findings batch that Reset rejects when nothing works on it: waiting, stuck partway,
+ * handed over or failed. A batch in any other stage (merged, watching, reverted, rejected) keeps
+ * its stage and only lets go of its findings.
  */
-const RELEASABLE: FactoryItem["stage"][] = [
+const UNFINISHED: FactoryItem["stage"][] = [
   "candidate",
   "backlog",
   "building",
@@ -252,8 +252,10 @@ const RELEASABLE: FactoryItem["stage"][] = [
 
 /**
  * The Security tab's **Reset** (`docs/security-issues.md`): every findings batch of the project
- * that has no open pull request and no session at work is rejected, so its findings are free to
- * fix again. Like **Dismiss**, for all of them at once.
+ * that has no open pull request and no session at work lets go of its findings, so the factory,
+ * the automations and fix sessions can take them again. An unfinished batch is also rejected, like
+ * **Dismiss** for all of them at once. Its findings list and what became of each are cleared, so
+ * nothing counts them as held, rejected, settling after a merge, or already tried.
  */
 export function releaseFindings(ctx: FactoryContext, projectId: string): SecurityResetResponse {
   const atWork = (id: string | null) => {
@@ -263,20 +265,27 @@ export function releaseFindings(ctx: FactoryContext, projectId: string): Securit
   const now = ctx.now().toISOString();
   let batches = 0;
   let findings = 0;
-  for (const item of ctx.store.items(projectId, RELEASABLE)) {
+  for (const item of ctx.store.items(projectId)) {
     if (item.findings.length === 0) continue;
     const prOpen = item.pr?.state === "open" || item.pr?.state === "draft";
     if (prOpen || ownedPr(ctx, item)) continue;
     if (atWork(item.builderSessionId) || atWork(item.reviewerSessionId)) continue;
+    const unfinished = UNFINISHED.includes(item.stage);
     ctx.store.updateItem(item.id, (i) => ({
       ...i,
-      stage: "rejected",
-      reason: "Reset from the Security tab: no open pull request or session at work",
-      failureKind: null,
-      note: null,
-      finishedAt: i.finishedAt ?? now,
+      findings: [],
+      findingResults: [],
+      ...(unfinished
+        ? {
+            stage: "rejected" as const,
+            reason: "Reset from the Security tab: no open pull request or session at work",
+            failureKind: null,
+            note: null,
+            finishedAt: i.finishedAt ?? now,
+          }
+        : {}),
     }));
-    closeInboxFor(ctx, item.id, "reset");
+    if (unfinished) closeInboxFor(ctx, item.id, "reset");
     batches += 1;
     findings += item.findings.length;
   }
