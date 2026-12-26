@@ -360,19 +360,29 @@ export function evaluateChecks(i: CheckInputs): { checks: MergeCheck[]; outcome:
     const c = out.get(n);
     return c ? [c] : [];
   });
-  const outcome: ChecksOutcome = checks.some((c) => c.escalate)
-    ? "escalate"
-    : checks.some((c) => c.state === "fail")
-      ? "fail"
-      : checks.some((c) => c.state === "pending")
-        ? "pending"
+  // A protected area makes the PR a person's to merge, but only once the rest is green: failing
+  // checks (Sonar's included) get their revise rounds first and CI is waited for, so nobody is
+  // handed a PR the factory could still fix. What waits on the review doesn't hold it: the
+  // person reviews it.
+  const escalating = checks.some((c) => c.escalate);
+  const others = checks.filter((c) => !c.escalate);
+  const waiting = others.filter((c) => c.state === "pending" && (!escalating || c.name === "ci"));
+  const outcome: ChecksOutcome = others.some((c) => c.state === "fail")
+    ? "fail"
+    : waiting.length > 0
+      ? "pending"
+      : escalating
+        ? "escalate"
         : "pass";
   return { checks, outcome };
 }
 
-/** Checks that failed (for fix prompts and reasons). */
+/**
+ * Checks that failed (for fix prompts and reasons). A protected area isn't one: no revise round
+ * undoes it, it only makes the PR a person's to merge once the rest is green.
+ */
 export function failedChecks(checks: MergeCheck[]): MergeCheck[] {
-  return checks.filter((c) => c.state === "fail");
+  return checks.filter((c) => c.state === "fail" && !c.escalate);
 }
 
 /** True when two check lists say the same (ignoring timestamps). */

@@ -1,6 +1,7 @@
 import type { FactoryItem, FactoryLoop, GitHubPrRef, Project } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import type { FactoryContext } from "./context";
+import { canRevise, MAX_SONAR_ROUNDS, SONAR_SENT, sonarKey } from "./failures";
 import type { FactoryPr } from "./github-port";
 import { restoreInherited } from "./inherited-ci";
 import { overBudgetNote, overItemBudget } from "./item-budget";
@@ -34,7 +35,8 @@ import { heldForPerson, heldNote } from "./stuck-hold";
  * requests, so nobody ever opens a factory PR that rotted into conflicts. A failed item whose PR
  * moved past its last review goes back to review by itself (`rereview.ts`); otherwise it waits
  * for a Retry. A rebuild that ended without its new PR leaves the PR it was replacing with the
- * item. The factory never merges these from here: escalated work is a person's to merge.
+ * item. New Sonar issues on one send it back to its builder (`backForSonar`). The factory never
+ * merges these from here: escalated work is a person's to merge.
  */
 
 /** How often an owned PR outside verification is read from GitHub (its mergeability). */
@@ -99,6 +101,7 @@ export async function advanceOwned(
     return loop;
   }
   if (pr.mergeable !== "conflicting") {
+    if (await backForSonar(ctx, project, loop, current, pr)) return loop;
     const resolved = rebaseAsks(item) > 0 && pr.mergeable === "mergeable";
     if (current.stage === "failed") {
       // Failed only on CI that was red on the default branch too: back once it is green.
@@ -132,6 +135,33 @@ export async function advanceOwned(
     return loop;
   }
   return advanceConflicting(ctx, project, loop, current, pr);
+}
+
+/**
+ * New Sonar issues on a PR that waits for a person (failed, or escalated for a protected area):
+ * the factory's own change brought them in, so it goes back to verification, whose failed CI
+ * sends the builder Sonar's report (`failures.ts`). Once per Sonar report, so a round that
+ * changed nothing isn't repeated; not while paused or draining, nor at the item's spend cap.
+ */
+async function backForSonar(
+  ctx: FactoryContext,
+  project: Project,
+  loop: FactoryLoop,
+  item: FactoryItem,
+  pr: FactoryPr,
+): Promise<boolean> {
+  if (pr.checks !== "failure" || !ctx.sonarDetails || holdsAgentTurns(loop)) return false;
+  if (item.attempts >= MAX_SONAR_ROUNDS || item.review?.verdict === "reject") return false;
+  const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : null;
+  if (!builder || !canRevise(builder)) return false;
+  if (overItemBudget(ctx, project, item)) return false;
+  const sonar = await ctx.sonarDetails(project.id, pr.ref.number).catch(() => null);
+  if (!sonar || item.nudges[SONAR_SENT] === sonarKey(sonar)) return false;
+  resumeReview(ctx, item, pr.ref, {
+    note: `Back in verification by itself: Sonar found new issues on #${pr.ref.number}`,
+  });
+  ctx.log?.(`factory: ${item.id}: #${pr.ref.number} back for new Sonar issues`);
+  return true;
 }
 
 /**
