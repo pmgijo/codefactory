@@ -534,8 +534,11 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
       await runners.close({ stopHome: closeOpts.stopRunner });
       hub.close();
       wss.close();
-      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
-      if ("closeAllConnections" in httpServer) httpServer.closeAllConnections();
+      // Close open connections (a browser tab, a proxy's keep-alive) too, or close() waits on them.
+      await new Promise<void>((resolve) => {
+        httpServer.close(() => resolve());
+        if ("closeAllConnections" in httpServer) httpServer.closeAllConnections();
+      });
       database.close();
       rmSync(paths.serverLock, { force: true });
     })();
