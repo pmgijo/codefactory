@@ -3,10 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRightLeft, GitFork, MessageSquareDashed, ScanSearch } from "lucide-react";
 import { useEffect } from "react";
 import { EmptyState } from "@/components/common/bits";
+import { SplitView } from "@/components/thread/split-view";
 import { ThreadView } from "@/components/thread/thread-view";
 import { forkOriginText, isHandoff, isReview } from "@/lib/fork-origin";
-import { useSession } from "@/lib/queries";
+import { useSession, useSnapshot } from "@/lib/queries";
+import { splitPanels, stripTabs } from "@/lib/session-tabs";
+import { useViewport } from "@/lib/viewport";
 import { useLayoutStore } from "@/stores/layout";
+import { useOpenSessionsStore } from "@/stores/open-sessions";
 
 /**
  * A new fork's empty transcript: where it came from and that the agent remembers it. A handoff
@@ -67,29 +71,11 @@ function ForkedEmpty({ origin }: { origin: ForkOrigin }) {
   );
 }
 
-/**
- * Any agent or PM session; `focusItemId` opens the transcript at that item, and `focusThread`
- * (a search hit inside a subagent's thread) also opens that thread beside it at the item.
- */
-export function SessionPage({
-  sessionId,
-  focusItemId,
-  focusThread,
-}: {
-  sessionId: string;
-  focusItemId?: string;
-  focusThread?: { threadId: string; itemId: string };
-}) {
+/** One session's centre column: header, transcript and composer, with its empty state. */
+function SessionThread({ sessionId, focusItemId }: { sessionId: string; focusItemId?: string }) {
   const forkedFrom = useSession(sessionId)?.forkedFrom;
-  const openChildThread = useLayoutStore((s) => s.openChildThread);
-  const childThreadId = focusThread?.threadId;
-  const childItemId = focusThread?.itemId;
-  useEffect(() => {
-    if (childThreadId && childItemId) openChildThread(sessionId, childThreadId, childItemId);
-  }, [sessionId, childThreadId, childItemId, openChildThread]);
   return (
     <ThreadView
-      key={sessionId}
       sessionId={sessionId}
       focusItemId={focusItemId}
       empty={
@@ -102,5 +88,52 @@ export function SessionPage({
         )
       }
     />
+  );
+}
+
+/**
+ * Any agent or PM session; `focusItemId` opens the transcript at that item, and `focusThread`
+ * (a search hit inside a subagent's thread) also opens that thread beside it at the item. With
+ * split view on, the session shows beside the newest other open tabs (§13).
+ */
+export function SessionPage({
+  sessionId,
+  focusItemId,
+  focusThread,
+}: {
+  sessionId: string;
+  focusItemId?: string;
+  focusThread?: { threadId: string; itemId: string };
+}) {
+  const openChildThread = useLayoutStore((s) => s.openChildThread);
+  const childThreadId = focusThread?.threadId;
+  const childItemId = focusThread?.itemId;
+  useEffect(() => {
+    if (childThreadId && childItemId) openChildThread(sessionId, childThreadId, childItemId);
+  }, [sessionId, childThreadId, childItemId, openChildThread]);
+  const panels = useSplitPanels(sessionId);
+  if (panels.length > 0) {
+    return (
+      <SplitView ids={panels} activeId={sessionId}>
+        {(id) => (
+          <SessionThread sessionId={id} focusItemId={id === sessionId ? focusItemId : undefined} />
+        )}
+      </SplitView>
+    );
+  }
+  return <SessionThread key={sessionId} sessionId={sessionId} focusItemId={focusItemId} />;
+}
+
+/** The sessions split view shows beside this one, or none when it's off or doesn't apply. */
+function useSplitPanels(sessionId: string): string[] {
+  const { data } = useSnapshot();
+  const { drawerNav } = useViewport();
+  const split = useOpenSessionsStore((s) => s.split);
+  const ids = useOpenSessionsStore((s) => s.ids);
+  if (!split || drawerNav) return [];
+  const tabs = stripTabs(data?.sessions ?? [], ids);
+  return splitPanels(
+    tabs.map((t) => t.session.id),
+    sessionId,
   );
 }

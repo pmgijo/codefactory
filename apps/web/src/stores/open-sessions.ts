@@ -13,6 +13,9 @@ interface OpenSessionsState {
   seen: Record<string, string>;
   /** You are looking at the session as it was at `updatedAt`. */
   markSeen: (id: string, updatedAt: string) => void;
+  /** Split view: the open session tabs side by side, as panels, instead of one at a time. */
+  split: boolean;
+  toggleSplit: () => void;
 }
 
 /** The tabs of the session strip (§13). Persisted per browser. */
@@ -36,6 +39,8 @@ export const useOpenSessionsStore = create<OpenSessionsState>()(
       seen: {},
       markSeen: (id, updatedAt) =>
         set((s) => (s.seen[id] === updatedAt ? s : { seen: { ...s.seen, [id]: updatedAt } })),
+      split: false,
+      toggleSplit: () => set((s) => ({ split: !s.split })),
     }),
     { name: "codefactory.open-sessions" },
   ),

@@ -5,6 +5,7 @@ import {
   MAX_OPEN_SESSIONS,
   nextWaiting,
   rememberSession,
+  splitPanels,
   stripTabs,
   tabAfterClose,
   tabNews,
@@ -150,5 +151,20 @@ describe("closing a tab", () => {
     expect(tabAfterClose(tabs, "b")).toBe("c");
     expect(tabAfterClose(tabs, "c")).toBe("b");
     expect(tabAfterClose(tabs.slice(0, 1), "a")).toBeNull();
+  });
+});
+
+describe("splitPanels", () => {
+  const tabs = ["a", "b", "c", "d", "e"];
+
+  it("shows the session on screen beside the newest other tabs, in strip order", () => {
+    expect(splitPanels(tabs, "e")).toEqual(["c", "d", "e"]);
+    expect(splitPanels(tabs, "a")).toEqual(["a", "d", "e"]);
+    expect(splitPanels(tabs, "b", 2)).toEqual(["b", "e"]);
+  });
+
+  it("shows nothing when the session isn't a tab or is the only one", () => {
+    expect(splitPanels(tabs, "x")).toEqual([]);
+    expect(splitPanels(["a"], "a")).toEqual([]);
   });
 });

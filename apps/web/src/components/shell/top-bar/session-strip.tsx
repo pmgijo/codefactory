@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Columns3, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { Hotkey } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useSnapshot } from "@/lib/queries";
 import { isStripSession, stripTabs, tabAfterClose, waitingCount } from "@/lib/session-tabs";
 import { formatCombo, shortcut } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { useOpenSessionsStore } from "@/stores/open-sessions";
 import { useJumpToWaiting } from "../use-jump-waiting";
 import { HomeTab } from "./home-tab";
@@ -30,6 +31,8 @@ export function SessionStrip() {
   const close = useOpenSessionsStore((s) => s.close);
   const seen = useOpenSessionsStore((s) => s.seen);
   const markSeen = useOpenSessionsStore((s) => s.markSeen);
+  const split = useOpenSessionsStore((s) => s.split);
+  const toggleSplit = useOpenSessionsStore((s) => s.toggleSplit);
   const jumpToWaiting = useJumpToWaiting();
   const sessions = data?.sessions;
 
@@ -84,6 +87,30 @@ export function SessionStrip() {
         <div className="mb-0.5 self-center">
           <TabListMenu tabs={tabs} activeId={sessionId} projectName={projectName} />
         </div>
+      )}
+      {/* Split view: the session on screen and the newest other tabs side by side (§13). */}
+      {sessionId && tabs.length >= 2 && tabs.some((t) => t.session.id === sessionId) && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={cn(
+                "mb-0.5 ml-1 shrink-0 self-center text-muted-foreground",
+                split && "bg-sidebar-accent text-foreground",
+              )}
+              onClick={toggleSplit}
+              aria-pressed={split}
+              aria-label="Split view"
+              data-testid="split-view"
+            >
+              <Columns3 />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {split ? "Back to tabs" : "Split view: open tabs side by side"}
+          </TooltipContent>
+        </Tooltip>
       )}
       {project && (
         <Tooltip>

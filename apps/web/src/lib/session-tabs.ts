@@ -117,3 +117,20 @@ export function tabAfterClose(tabs: readonly StripTab[], closedId: string): stri
   const rest = tabs.filter((t) => t.session.id !== closedId);
   return rest[Math.min(Math.max(at, 0), rest.length - 1)]?.session.id ?? null;
 }
+
+/** How many sessions split view shows side by side; the other tabs stay tabs. */
+export const MAX_SPLIT_PANELS = 3;
+
+/**
+ * The sessions split view shows (§13): the one on screen and the newest other tabs, up to `max`,
+ * in strip order. None when the session on screen isn't a tab or there is nothing beside it.
+ */
+export function splitPanels(
+  tabIds: readonly string[],
+  currentId: string,
+  max = MAX_SPLIT_PANELS,
+): string[] {
+  if (!tabIds.includes(currentId) || tabIds.length < 2) return [];
+  const others = tabIds.filter((id) => id !== currentId).slice(-(max - 1));
+  return tabIds.filter((id) => id === currentId || others.includes(id));
+}

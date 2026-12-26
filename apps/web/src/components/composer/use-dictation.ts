@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useSettings } from "@/components/settings/settings-ui";
 import { useClient } from "@/lib/api";
+import { usePanelActive } from "@/lib/panel-active";
 import { isTyping, leavesTypingAlone, matchesCombo, shortcut } from "@/lib/shortcuts";
 import { createCloudStt, type DictationScope } from "@/lib/voice/cloud-stt";
 import { stt as browserStt, type SpeechToText } from "@/lib/voice/engines";
@@ -149,7 +150,10 @@ export function useDictation({
 
   const handlers = useRef({ toggle, start, stop });
   handlers.current = { toggle, start, stop };
+  // In split view only the active session's composer answers the dictation shortcuts.
+  const active = usePanelActive();
   useEffect(() => {
+    if (!active) return;
     // A push-to-talk key without Ctrl/⌘ or Alt (saved before the recorder required one) would
     // swallow that key in the composer and every other text field; there it types instead.
     const typingWins = (e: KeyboardEvent) =>
@@ -183,7 +187,7 @@ export function useDictation({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [combo, pushToTalk, engine.supported]);
+  }, [active, combo, pushToTalk, engine.supported]);
 
   // Leaving the composer (or switching engines) releases the microphone; text still coming
   // goes into the draft dictation started in.
