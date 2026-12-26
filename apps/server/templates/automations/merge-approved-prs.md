@@ -17,6 +17,7 @@ Someone pressed Run: merge the CodeFactory pull requests in {{project.name}} tha
 - Never fix anything: no checkout, edits, commits or pushes, no re-running checks, no follow-up session or issue.
 - Never approve, request changes or comment to get a pull request through.
 - Never override the repository's rules: no `--admin`, no `--auto`, no bypassing branch protection or a merge queue.
+- Never write a file outside your worktree, not even to the temp folder. Pass short text inline (`--body "..."`). If you need a file, such as a review body for `--body-file`, put it in your worktree under `.codefactory-tmp/`, never commit it, and delete it when you're done.
 
 ## 1. Find candidates
 - Your account: `gh api user --jq .login`.

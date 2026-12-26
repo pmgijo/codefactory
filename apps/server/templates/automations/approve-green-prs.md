@@ -22,6 +22,7 @@ Pull request for this run: "{{pr.number}}".
 ## Never
 - Never merge, enable auto-merge, close, or request changes (`gh pr merge` and `gh pr review --request-changes` are off limits).
 - Never fix anything: no checkout, edits, commits or pushes, no re-running checks, no follow-up session or issue.
+- Never write a file outside your worktree, not even to the temp folder. Pass short text inline (`--body "..."`). If you need a file, such as a review body for `--body-file`, put it in your worktree under `.codefactory-tmp/`, never commit it, and delete it when you're done.
 
 For each pull request `<n>`:
 
