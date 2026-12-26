@@ -330,11 +330,12 @@ export const Settings = z.object({
        */
       autoRetry: z.boolean().default(true),
       /**
-       * Archive an agent session once its pull request merges (§9), when it isn't working or
-       * waiting on the user; one mid-turn is archived when the turn ends. The normal archive:
-       * uncommitted changes keep the worktree, and the branch, checkpoints and transcript stay.
-       * Each merged PR archives its session once, so one the user unarchives stays. The factory
-       * archives its own sessions by its rules (§10.1).
+       * Archive an agent session once its pull request merges or is closed (§9), when it isn't
+       * working or waiting on the user; one mid-turn is archived when the turn ends. An
+       * automation run's session that completes without a pull request is archived too. The
+       * normal archive: uncommitted changes keep the worktree, and the branch, checkpoints and
+       * transcript stay. Each PR archives its session once, so one the user unarchives stays.
+       * The factory archives its own sessions by its rules (§10.1).
        */
       archiveOnMerge: z.boolean().default(true),
       /**
