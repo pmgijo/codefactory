@@ -58,6 +58,8 @@ export interface FactoryEnv {
   starts: StartSessionRequest[];
   /** Messages sent to sessions. */
   messages: Array<{ sessionId: string; text: string }>;
+  /** What Sonar reports on a PR's failed Sonar check, by PR number (`sonarDetails`). */
+  sonarReports: Map<number, string>;
   /**
    * Messages queued behind a running turn, oldest first. Only with `queueWhenBusy`: then a
    * message to a session mid-turn waits here until `setStatus(id, "idle")` ends that turn and
@@ -218,6 +220,7 @@ export function createFactoryEnv(
     project,
     starts: [],
     messages: [],
+    sonarReports: new Map(),
     queued: [],
     queueWhenBusy: false,
     stopped: [],
@@ -408,6 +411,7 @@ export function createFactoryEnv(
       complete: (_job, system, prompt) => env.model(system, prompt),
       contextSlugs: () => env.contextSlugs,
       failover: opts.failover,
+      sonarDetails: async (_projectId, number) => env.sonarReports.get(number) ?? null,
       archiveSession: async (sessionId) => {
         env.archived.push(sessionId);
         const at = new Date().toISOString();

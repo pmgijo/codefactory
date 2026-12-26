@@ -85,7 +85,7 @@ describe("closing the PRs a newer one replaced", () => {
         sessionId: builder,
         title: "Add a counter",
         files,
-        checks: "pending",
+        checks: stage === "escalated" ? "success" : "pending",
       });
       await env.setStatus(builder, "idle");
       await tick();

@@ -137,13 +137,17 @@ describe("a protected-area escalation", () => {
     const created = backlogItem();
     await tick();
     const builder = item(created.id).builderSessionId as string;
-    env.gh.openPr({
+    const pr = env.gh.openPr({
       sessionId: builder,
       title: "Add a counter",
       files: ["src/auth/login.ts", "test/login.test.ts"],
       checks: "pending",
     });
     await env.setStatus(builder, "idle");
+    await tick();
+    // CI first: a person is handed the PR only once the factory has nothing left to fix.
+    expect(item(created.id).stage).toBe("verifying");
+    pr.checks = "success";
     await tick();
     expect(item(created.id)).toMatchObject({ stage: "escalated", failureKind: "stuck" });
   });

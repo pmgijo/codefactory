@@ -1,4 +1,5 @@
-import type { FactoryItem, FactoryLoop, Project } from "@codefactory/contracts";
+import { createHash } from "node:crypto";
+import type { FactoryItem, FactoryLoop, Project, Session } from "@codefactory/contracts";
 import { errorMessage } from "../errors";
 import { failedChecks, notAuthorFixable } from "./checks";
 import { type FactoryContext, factoryNotice } from "./context";
@@ -18,6 +19,48 @@ import { toldSetAside, withSetAside } from "./set-aside";
  * code problem: it is stuck when CI can never run on the repository, and an infrastructure
  * failure (recovered by itself) otherwise.
  */
+
+/** Nudge holding a key of the Sonar report the last revise round was sent. */
+export const SONAR_SENT = "sonar_sent";
+/**
+ * Revise rounds past which Sonar issues get no more, however the report changes: a
+ * backstop against fixes that keep bringing in new issues.
+ */
+export const MAX_SONAR_ROUNDS = 10;
+
+/** What Sonar reports on the item's PR when its failed CI includes the Sonar check, else null. */
+export async function sonarFindings(
+  ctx: FactoryContext,
+  project: Project,
+  item: FactoryItem,
+  failed: FactoryItem["checks"],
+): Promise<string | null> {
+  if (!item.pr || !ctx.sonarDetails || !failed.some((c) => c.name === "ci")) return null;
+  return ctx.sonarDetails(project.id, item.pr.number).catch(() => null);
+}
+
+/** A short key of a Sonar report, to tell whether the last round changed it. */
+export function sonarKey(report: string): string {
+  return createHash("sha256").update(report.trim()).digest("hex").slice(0, 16);
+}
+
+/**
+ * Whether Sonar issues get a revise round past the usual limit: the factory's own change
+ * brought them in, so it fixes them before anyone is handed the PR, until a round leaves
+ * Sonar's report as it was (another would likely repeat it) or the backstop is reached.
+ */
+export function sonarRoundDue(item: FactoryItem, sonar: string | null): boolean {
+  if (!sonar || item.attempts >= MAX_SONAR_ROUNDS) return false;
+  return item.nudges[SONAR_SENT] !== sonarKey(sonar);
+}
+
+/**
+ * Whether a builder can take a revise round: any but one a person stopped. Cleanup's archive
+ * stops a finished item's builder too, and a message brings an archived one back (`cleanup.ts`).
+ */
+export function canRevise(builder: Session): boolean {
+  return builder.status !== "stopped" || builder.archivedAt != null;
+}
 
 /** Fail the review check with `reason`, then handle it like any failed check. */
 export function failReview(
@@ -61,12 +104,17 @@ export async function handleFailure(
   // A revise round can't make work smaller without cutting scope: the PM splits or allows it.
   if (failed.some((c) => c.name === "size")) return tooLarge(ctx, project, loop, item);
   const builder = item.builderSessionId ? ctx.repo.find(item.builderSessionId)?.session : undefined;
+  // An automatic re-review of a stopped PR brings one more round (`rereview.ts`).
+  const withinLimit = item.attempts < reviseRoundsAllowed(item, loop.tuning.maxFixAttempts);
+  // A failed Sonar check: what Sonar found, so the builder needn't open the Sonar server. Past
+  // the usual limit, Sonar issues the factory's own change brought in still get rounds for as
+  // long as each one changes what Sonar reports (`sonarRoundDue`).
+  let sonar = withinLimit ? null : await sonarFindings(ctx, project, item, failed);
   const fixable =
     failed.some((c) => !notAuthorFixable(c)) &&
-    // An automatic re-review of a stopped PR brings one more round (`rereview.ts`).
-    item.attempts < reviseRoundsAllowed(item, loop.tuning.maxFixAttempts) &&
+    (withinLimit || sonarRoundDue(item, sonar)) &&
     builder !== undefined &&
-    builder.status !== "stopped" &&
+    canRevise(builder) &&
     item.review?.verdict !== "reject";
   if (fixable && builder) {
     // A revise round is an agent turn: an item over its spend cap stops before it.
@@ -87,6 +135,7 @@ export async function handleFailure(
       );
       return loop;
     }
+    if (withinLimit) sonar = await sonarFindings(ctx, project, item, failed);
     const at = ctx.now().toISOString();
     ctx.store.updateItem(item.id, (i) => {
       const { ready: _ready, [MERGE_QUEUED]: _queued, ...nudges } = i.nudges;
@@ -100,14 +149,10 @@ export async function handleFailure(
           ...nudges,
           [`fix_${i.attempts + 1}`]: at,
           ...(i.reviewerSessionId ? { rereview_pending: at } : {}),
+          ...(sonar ? { [SONAR_SENT]: sonarKey(sonar) } : {}),
         },
       };
     });
-    // A failed Sonar check: what Sonar found, so the builder needn't open the Sonar server.
-    const sonar =
-      item.pr && ctx.sonarDetails && failed.some((c) => c.name === "ci")
-        ? await ctx.sonarDetails(project.id, item.pr.number).catch(() => null)
-        : null;
     // A reset of its worktree since its last turn: the brief names the checkpoint its files
     // went to (`set-aside.ts`).
     await ctx.sessions.message(
