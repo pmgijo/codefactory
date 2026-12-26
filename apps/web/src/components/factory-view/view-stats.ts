@@ -3,7 +3,8 @@ import { compact, plural, usd } from "@/lib/format";
 
 /**
  * The Factory view's stats strip: six figures, each with an optional small bar. Where the
- * factory panel shows the same figure (spend, merges, agents), it is the same number.
+ * factory panel shows the same figure (spend, agents), it is the same number; merges here
+ * count every factory PR merged today, the panel's meter only the merge queue's own.
  */
 export interface StatTile {
   id: "spend" | "merges" | "agents" | "prs" | "failures" | "median";
@@ -69,22 +70,21 @@ export function viewStats(f: FactoryStatus): StatTile[] {
         warn: true,
       },
     },
-    f.limits.autoMerge
-      ? {
-          id: "merges",
-          label: "Merges today",
-          value: String(f.mergesToday),
-          detail: `of ${f.limits.maxMergesPerDay} a day`,
-          bar: { value: f.mergesToday, max: f.limits.maxMergesPerDay, warn: false },
-          ...(paths ? { note: paths } : {}),
-        }
-      : {
-          id: "merges",
-          label: "Merges today",
-          value: String(stats.mergedToday),
-          detail: "auto-merge off",
-          ...(paths ? { note: paths } : {}),
-        },
+    // Every factory PR merged today, whoever merged it: the merge queue, a person on GitHub
+    // or an automation. The daily limit counts only the merge queue's own merges, so with
+    // auto-merge on that count and its bar sit underneath.
+    {
+      id: "merges",
+      label: "Merges today",
+      value: String(stats.mergedToday),
+      detail: f.limits.autoMerge
+        ? `${f.mergesToday} of ${f.limits.maxMergesPerDay} by the factory`
+        : "auto-merge off",
+      ...(f.limits.autoMerge
+        ? { bar: { value: f.mergesToday, max: f.limits.maxMergesPerDay, warn: false } }
+        : {}),
+      ...(paths ? { note: paths } : {}),
+    },
     {
       id: "agents",
       label: "Agents working",

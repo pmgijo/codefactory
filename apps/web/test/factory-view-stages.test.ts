@@ -240,11 +240,35 @@ describe("the Factory view's figures (#181)", () => {
     const t = byId(f);
     expect(t.spend).toMatchObject({ value: "$12", detail: "of $20" });
     expect(t.spend?.bar).toEqual({ value: 12, max: 20, warn: true });
-    expect(t.merges).toMatchObject({ value: "2", detail: "of 5 a day" });
+    // No factory PR merged today in this status (`stats` left at its defaults).
+    expect(t.merges).toMatchObject({ value: "0", detail: "2 of 5 by the factory" });
+    expect(t.merges?.bar).toEqual({ value: 2, max: 5, warn: false });
     expect(t.agents).toMatchObject({ value: "2", detail: "of 2" });
     // Merged and superseded PRs aren't open.
     expect(openPrs(f)).toHaveLength(4);
     expect(t.prs).toMatchObject({ value: "4", detail: "2 for you" });
+  });
+
+  it("counts every factory PR merged today, with the merge queue's own share under it", () => {
+    // 1 merged by the factory, 40 more by a person or an automation on GitHub.
+    const t = byId(
+      status({
+        mergesToday: 1,
+        limits: FactoryLimits.parse({ autoMerge: true, maxMergesPerDay: 20 }),
+        stats: {
+          mergedToday: 41,
+          failedToday: 0,
+          revertedToday: 0,
+          medianMergeMs7d: null,
+          merged7d: 41,
+          fastMerges7d: 0,
+          retestedMerges7d: 0,
+          fastReverts7d: 0,
+        },
+      }),
+    );
+    expect(t.merges).toMatchObject({ value: "41", detail: "1 of 20 by the factory" });
+    expect(t.merges?.bar).toEqual({ value: 1, max: 20, warn: false });
   });
 
   it("counts merges without a cap when auto-merge is off, and spend in tokens without dollars", () => {
