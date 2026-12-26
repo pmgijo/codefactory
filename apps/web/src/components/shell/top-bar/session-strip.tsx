@@ -2,6 +2,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Columns3, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { Hotkey } from "@/components/common/bits";
+import { useSplitPanels } from "@/components/thread/split-view";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSnapshot } from "@/lib/queries";
@@ -13,6 +14,7 @@ import { useJumpToWaiting } from "../use-jump-waiting";
 import { HomeTab } from "./home-tab";
 import { ProjectTab } from "./project-tab";
 import { SessionTab } from "./session-tab";
+import { SplitTab } from "./split-tab";
 import { TAB_LIST_FROM, TabListMenu } from "./tab-list-menu";
 import { useCurrentProject } from "./use-current-project";
 
@@ -49,6 +51,9 @@ export function SessionStrip() {
   }, [currentId, currentAt, markSeen]);
 
   const tabs = stripTabs(sessions ?? [], ids, seen);
+  // In split view the sessions side by side show as one tab; each panel carries its own.
+  const panels = useSplitPanels(sessionId);
+  const inSplit = new Set(panels.map((t) => t.session.id));
   const waiting = waitingCount(sessions ?? []);
   const projectName = (id: string | null) => data?.projects.find((p) => p.id === id)?.name ?? "";
 
@@ -73,15 +78,18 @@ export function SessionStrip() {
       <ProjectTab />
       {/* The session tabs share the room between Home and the controls, which never scroll away. */}
       <div className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden scroll-thin">
-        {tabs.map((tab) => (
-          <SessionTab
-            key={tab.session.id}
-            tab={tab}
-            active={tab.session.id === sessionId}
-            projectName={projectName(tab.session.projectId)}
-            onClose={() => closeTab(tab.session.id)}
-          />
-        ))}
+        {panels.length > 0 && <SplitTab tabs={panels} />}
+        {tabs
+          .filter((tab) => !inSplit.has(tab.session.id))
+          .map((tab) => (
+            <SessionTab
+              key={tab.session.id}
+              tab={tab}
+              active={tab.session.id === sessionId}
+              projectName={projectName(tab.session.projectId)}
+              onClose={() => closeTab(tab.session.id)}
+            />
+          ))}
       </div>
       {tabs.length >= TAB_LIST_FROM && (
         <div className="mb-0.5 self-center">
