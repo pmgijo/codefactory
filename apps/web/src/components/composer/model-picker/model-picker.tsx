@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { usePanelActive } from "@/lib/panel-active";
 import { useSetupStatus } from "@/lib/queries";
 import { matchesCombo, shortcut } from "@/lib/shortcuts";
 import { isCustom, withCustomModels } from "./custom";
@@ -257,8 +258,10 @@ export function ModelPicker({
 
   // The picker shortcut toggles it (the composer's picker listens).
   const onShortcut = useEffectEvent(() => openPicker(!open));
+  // In split view only the active session's picker answers its shortcut.
+  const active = usePanelActive();
   useEffect(() => {
-    if (!listen || disabled) return;
+    if (!listen || disabled || !active) return;
     const combo = shortcut("modelPicker").combo;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (!matchesCombo(e, combo)) return;
@@ -267,7 +270,7 @@ export function ModelPicker({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [listen, disabled]);
+  }, [listen, disabled, active]);
 
   return (
     <Popover open={open} onOpenChange={openPicker}>

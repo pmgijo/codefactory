@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useClient } from "@/lib/api";
+import { usePanelActive } from "@/lib/panel-active";
 import { useSnapshotData } from "@/lib/queries";
 import { useComposerBounds } from "@/lib/toast-placement";
 import { cn } from "@/lib/utils";
@@ -121,8 +122,11 @@ export function ComposerBox({
   // Toasts are lifted clear of the box (its Send, Stop and pickers) wherever they would cover it.
   useComposerBounds(box);
 
+  // In split view only the active session's composer takes the focus asked for elsewhere.
+  const active = useRef(true);
+  active.current = usePanelActive();
   useEffect(() => {
-    if (focusToken > 0) {
+    if (focusToken > 0 && active.current) {
       ref.current?.focus();
       const end = ref.current?.value.length ?? 0;
       ref.current?.setSelectionRange(end, end);
