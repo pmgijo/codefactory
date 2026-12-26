@@ -11,7 +11,7 @@ import {
   severityAtLeast,
 } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { RefreshCw, ShieldAlert, Wrench } from "lucide-react";
+import { RefreshCw, RotateCcw, Search, ShieldAlert, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Segmented } from "@/components/settings/settings-ui";
@@ -22,6 +22,7 @@ import {
   useSecurityFix,
   useSecurityRefresh,
   useSecurityReport,
+  useSecurityReset,
 } from "@/lib/security";
 import { cn } from "@/lib/utils";
 import { blocksFix, claimsByKey } from "./claim-tag";
@@ -90,6 +91,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
   const linked = Boolean(project.security || project.sonar);
   const report = useSecurityReport(project.id, linked);
   const refresh = useSecurityRefresh(project.id);
+  const reset = useSecurityReset(project.id);
   const fix = useSecurityFix(project.id);
   const claimsQuery = useSecurityClaims(project.id, linked);
   const claims = useMemo(() => claimsByKey(claimsQuery.data?.claims ?? []), [claimsQuery.data]);
@@ -138,6 +140,14 @@ export function ProjectSecurity({ project }: { project: Project }) {
       for (const f of free.slice(0, count)) next.add(keyOf(f));
       return next;
     });
+  const resetHeld = () => {
+    if (
+      window.confirm(
+        "Free every issue held by a factory batch that has no open pull request and no session at work? Those batches are marked rejected; open PRs and merged fixes keep theirs.",
+      )
+    )
+      reset.mutate();
+  };
   const start = () =>
     fix.mutate(
       { findings: chosen.map((f) => ({ source: f.source, id: f.id })) },
@@ -173,17 +183,53 @@ export function ProjectSecurity({ project }: { project: Project }) {
 
   return (
     <section className="space-y-3" data-testid="project-security-issues">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-sm font-semibold">Open security issues</h2>
-        <div className="flex flex-wrap gap-3 text-3xs">
-          {report.data?.sources.map((part) => (
-            <SourceState key={part.source} part={part} />
-          ))}
-          {claimedCount > 0 && <span>{claimedCount} being fixed or recently fixed</span>}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-sm font-semibold">Open security issues</h2>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-3xs text-muted-foreground">
+            {report.data?.sources.map((part) => (
+              <SourceState key={part.source} part={part} />
+            ))}
+            {claimedCount > 0 && <span>{claimedCount} being fixed or recently fixed</span>}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={reset.isPending}
+            onClick={resetHeld}
+            title="Free the issues held by factory batches with no open pull request and no session at work"
+          >
+            <RotateCcw /> Reset
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={refresh.isPending || report.isFetching}
+            onClick={() => refresh.mutate()}
+            title="Read the issues again"
+          >
+            <RefreshCw
+              className={cn((refresh.isPending || report.isFetching) && "motion-safe:animate-spin")}
+            />
+            Refresh
+          </Button>
         </div>
       </div>
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scroll-thin">
-        <fieldset aria-label="Filter by source" className="shrink-0">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card/50 p-2">
+        <div className="relative min-w-48 flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Search security issues"
+            placeholder="Search issues"
+            title="Search title, package, file, ID or fix"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8"
+          />
+        </div>
+        <fieldset aria-label="Filter by source">
           <Segmented<SecuritySource | "all">
             value={source}
             onChange={setSource}
@@ -195,24 +241,18 @@ export function ProjectSecurity({ project }: { project: Project }) {
             ]}
           />
         </fieldset>
-        <Segmented<SecuritySeverity>
-          value={min}
-          onChange={setMin}
-          options={[
-            { value: "critical", label: "Critical" },
-            { value: "high", label: "High+" },
-            { value: "medium", label: "Medium+" },
-            { value: "info", label: "All" },
-          ]}
-        />
-        <Input
-          aria-label="Search security issues"
-          placeholder="Search issues"
-          title="Search title, package, file, ID or fix"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-40 shrink-0"
-        />
+        <fieldset aria-label="Filter by severity">
+          <Segmented<SecuritySeverity>
+            value={min}
+            onChange={setMin}
+            options={[
+              { value: "critical", label: "Critical" },
+              { value: "high", label: "High+" },
+              { value: "medium", label: "Medium+" },
+              { value: "info", label: "All" },
+            ]}
+          />
+        </fieldset>
         <select
           aria-label="Filter by category"
           value={kind}
@@ -221,7 +261,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
             if (value === "all") setKind(value);
             else setKind(SecurityFindingKind.parse(value));
           }}
-          className="h-8 shrink-0 rounded-lg border border-input bg-background px-2 text-sm"
+          className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
         >
           <option value="all">All categories</option>
           {SecurityFindingKind.options.map((value) => (
@@ -230,30 +270,7 @@ export function ProjectSecurity({ project }: { project: Project }) {
             </option>
           ))}
         </select>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={findings.length === 0 || fix.isPending}
-          onClick={() => selectFirst(10)}
-          aria-describedby="security-selection-help"
-          title="Replace visible selections with the first 10; hidden selections are kept."
-        >
-          Select first 10
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={findings.length === 0 || fix.isPending}
-          onClick={() => selectFirst(20)}
-          aria-describedby="security-selection-help"
-          title="Replace visible selections with the first 20; hidden selections are kept."
-        >
-          Select first 20
-        </Button>
-        <span id="security-selection-help" className="sr-only">
-          Replaces visible selections, most severe first. Hidden selections are kept.
-        </span>
-        <label className="flex shrink-0 items-center gap-1.5 text-xs">
+        <label className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
           <input
             type="checkbox"
             className="size-3.5 accent-primary"
@@ -262,17 +279,6 @@ export function ProjectSecurity({ project }: { project: Project }) {
           />
           Hide being fixed
         </label>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={refresh.isPending || report.isFetching}
-          onClick={() => refresh.mutate()}
-          aria-label="Read the issues again"
-        >
-          <RefreshCw
-            className={cn((refresh.isPending || report.isFetching) && "motion-safe:animate-spin")}
-          />
-        </Button>
       </div>
       {report.isLoading ? (
         <p className="text-xs text-muted-foreground">Reading the open issues…</p>
@@ -318,14 +324,38 @@ export function ProjectSecurity({ project }: { project: Project }) {
             </p>
           )}
         </div>
-        <Button
-          size="sm"
-          className="ml-auto"
-          disabled={chosen.length === 0 || chosen.length > SECURITY_FIX_MAX || fix.isPending}
-          onClick={start}
-        >
-          <Wrench /> Fix {chosen.length || ""} with a session
-        </Button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={findings.length === 0 || fix.isPending}
+            onClick={() => selectFirst(10)}
+            aria-describedby="security-selection-help"
+            title="Replace visible selections with the first 10; hidden selections are kept."
+          >
+            Select first 10
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={findings.length === 0 || fix.isPending}
+            onClick={() => selectFirst(20)}
+            aria-describedby="security-selection-help"
+            title="Replace visible selections with the first 20; hidden selections are kept."
+          >
+            Select first 20
+          </Button>
+          <span id="security-selection-help" className="sr-only">
+            Replaces visible selections, most severe first. Hidden selections are kept.
+          </span>
+          <Button
+            size="sm"
+            disabled={chosen.length === 0 || chosen.length > SECURITY_FIX_MAX || fix.isPending}
+            onClick={start}
+          >
+            <Wrench /> Fix {chosen.length || ""} with a session
+          </Button>
+        </div>
       </div>
     </section>
   );

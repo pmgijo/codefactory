@@ -47,6 +47,7 @@ import {
   type RawEventEnvelope,
   type ReviewVerdict,
   type ScorecardDays,
+  type SecurityResetResponse,
   type Session,
   type SetAutonomyModeRequest,
   type SetAutonomyModeResponse,
@@ -778,6 +779,15 @@ export class FactoryService {
     const item = decisions.dismiss(this.ctx, projectId, itemId, req, by);
     this.soon(projectId);
     return item;
+  }
+
+  /** The Security tab's Reset: free the findings of batches nothing works on any more. */
+  releaseFindings(projectId: string): Promise<SecurityResetResponse> {
+    return this.serialize(projectId, "reset findings", () => {
+      const freed = decisions.releaseFindings(this.ctx, projectId);
+      this.soon(projectId);
+      return freed;
+    });
   }
 
   /**

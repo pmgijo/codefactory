@@ -68,12 +68,11 @@ describe("finding claims", () => {
       "factory:building-f:working",
       "factory:failed-f:failed",
       "factory:merged-f:merged",
-      "factory:rejected-f:rejected",
       "factory:watching-f:pr_open",
     ]);
   });
 
-  it("shows a finding a builder left on purpose, and a rejected batch's, without blocking a fix", () => {
+  it("shows a finding a builder left on purpose, and lets a rejected batch's go at once", () => {
     const left = {
       ...ref("merged-left"),
       seen: "",
@@ -87,16 +86,23 @@ describe("finding claims", () => {
           findings: [ref("merged-f"), ref("merged-left")],
           findingResults: [left],
         }),
-        item("rejected", "rejected", { finishedAt: daysAgo(20) }),
+        item("rejected", "rejected", { finishedAt: daysAgo(1) }),
       ],
     });
     expect(keys(src)).toEqual(["factory:merged-f:merged", "factory:merged-left:left"]);
   });
 
-  it("holds an automation run's findings with its session's PR state", () => {
+  it("holds a run's findings while its session works or its PR is open or merged", () => {
     const merged = session("s-merged", {
       pr: { number: 3, url: "https://github.com/o/r/pull/3", state: "merged" },
     });
+    const live = session("s-live", { status: "running" });
+    const archived = session("s-archived", { status: "running", archivedAt: daysAgo(0) });
+    const byId: Record<string, Session> = {
+      "s-merged": merged,
+      "s-live": live,
+      "s-archived": archived,
+    };
     const src = sources({
       runs: () =>
         [
@@ -122,13 +128,34 @@ describe("finding claims", () => {
             findings: [ref("c")],
             startedAt: daysAgo(2),
           },
+          {
+            id: "r4",
+            status: "running",
+            sessionId: "s-live",
+            findings: [ref("d")],
+            startedAt: daysAgo(0),
+          },
+          {
+            id: "r5",
+            status: "running",
+            sessionId: "s-archived",
+            findings: [ref("e")],
+            startedAt: daysAgo(1),
+          },
+          {
+            id: "r6",
+            status: "running",
+            sessionId: "s-gone",
+            findings: [ref("f")],
+            startedAt: daysAgo(1),
+          },
         ] as unknown as AutomationRun[],
-      session: (id) => (id === "s-merged" ? merged : undefined),
+      session: (id) => byId[id],
     });
     expect(keys(src)).toEqual([
       "automation:a:working",
       "automation:b:merged",
-      "automation:c:finished",
+      "automation:d:working",
     ]);
   });
 

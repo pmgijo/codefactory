@@ -269,24 +269,12 @@ export const SecurityClaimHolder = z.enum(["factory", "automation", "session"]);
 export type SecurityClaimHolder = z.infer<typeof SecurityClaimHolder>;
 
 /**
- * Where the fix stands: `working` (being built), `pr_open`, `merged` (waiting for the tool's next
- * scan to resolve it), `failed`, or `finished` (an automation's session ended with no pull
- * request seen). Merged, failed and finished claims hold for `SECURITY_CLAIM_DAYS`.
+ * Where a fix of a finding stands: `working` (being built), `pr_open`, `merged` (waiting for the
+ * tool's next scan to resolve it), `failed`, or `left` (a factory batch's builder left it on
+ * purpose: a false positive, no fixed version yet; `FactoryItem.findingResults`). Merged and
+ * failed claims hold for `SECURITY_CLAIM_DAYS`. Left never stops a person fixing it.
  */
-/**
- * Where a fix of a finding stands. `left` and `rejected` are what became of a factory batch's
- * finding (`FactoryItem.findingResults`): its builder left it on purpose (a false positive, no
- * fixed version yet), or a person rejected the batch. Neither stops a person fixing it.
- */
-export const SecurityClaimState = z.enum([
-  "working",
-  "pr_open",
-  "merged",
-  "failed",
-  "finished",
-  "left",
-  "rejected",
-]);
+export const SecurityClaimState = z.enum(["working", "pr_open", "merged", "failed", "left"]);
 export type SecurityClaimState = z.infer<typeof SecurityClaimState>;
 
 /** One finding held by one fix; a finding can't be taken again while any claim holds it. */
@@ -323,6 +311,17 @@ export type SecurityFixRequest = z.infer<typeof SecurityFixRequest>;
 
 export const SecurityFixResponse = z.object({ sessionId: Id });
 export type SecurityFixResponse = z.infer<typeof SecurityFixResponse>;
+
+/**
+ * `POST /api/projects/:id/security/reset`, the Security tab's **Reset**: every factory batch that
+ * holds findings with no open pull request and no session at work is rejected, so its findings
+ * are free again. How many batches that let go, and how many findings they held.
+ */
+export const SecurityResetResponse = z.object({
+  batches: z.number().int().nonnegative(),
+  findings: z.number().int().nonnegative(),
+});
+export type SecurityResetResponse = z.infer<typeof SecurityResetResponse>;
 
 /**
  * The automation action that fixes open issues (`docs/security-issues.md`): on each run it reads

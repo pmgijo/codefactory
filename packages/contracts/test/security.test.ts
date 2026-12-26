@@ -8,6 +8,7 @@ import {
   SecurityFindingClaim,
   SecurityLink,
   SecurityReport,
+  SecurityResetResponse,
   Settings,
   securityFindingLine,
   securityFixBrief,
@@ -177,5 +178,11 @@ describe("finding claims", () => {
     const res = SecurityClaimsResponse.parse(JSON.parse(JSON.stringify({ claims: [claim] })));
     expect(res.claims).toEqual([claim]);
     expect(SecurityFindingClaim.safeParse({ ...claim, holder: "pm" }).success).toBe(false);
+  });
+
+  it("round-trips what Reset let go of, and refuses a negative count", () => {
+    const res = { batches: 3, findings: 240 };
+    expect(SecurityResetResponse.parse(JSON.parse(JSON.stringify(res)))).toEqual(res);
+    expect(SecurityResetResponse.safeParse({ batches: -1, findings: 0 }).success).toBe(false);
   });
 });
