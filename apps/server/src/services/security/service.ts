@@ -11,6 +11,7 @@ import {
   type SecurityFindingRef,
   type SecurityFixRequest,
   type SecurityReport,
+  type SecurityResetResponse,
   SecuritySource,
   type SecuritySourceReport,
   type SnykSettings,
@@ -67,6 +68,11 @@ export interface SecurityServiceDeps {
   reports?: SecurityReportStore;
   /** Record the findings a "Fix with a session" session fixes, on that session. */
   recordFixFindings?: (sessionId: string, findings: SecurityFindingRef[]) => void;
+  /**
+   * Reset: let go of the findings each holder keeps with no open pull request and no session at
+   * work (the factory's batches, automation runs, fix sessions). Default: nothing to free.
+   */
+  release?: Array<(projectId: string) => SecurityResetResponse | Promise<SecurityResetResponse>>;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -302,6 +308,18 @@ export class SecurityService {
     if (read.every((s) => s.state === "error"))
       throw new Error(read.map((s) => s.error).join("; "));
     return read.flatMap((s) => s.findings);
+  }
+
+  /** Reset (`release`): free every held finding with no open pull request or session at work. */
+  async reset(projectId: string): Promise<SecurityResetResponse> {
+    this.deps.projects.get(projectId);
+    const freed: SecurityResetResponse = { batches: 0, findings: 0 };
+    for (const release of this.deps.release ?? []) {
+      const r = await release(projectId);
+      freed.batches += r.batches;
+      freed.findings += r.findings;
+    }
+    return freed;
   }
 
   /** Every finding a fix holds in the project, newest first (`FindingClaims`). */

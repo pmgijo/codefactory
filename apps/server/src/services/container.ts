@@ -656,6 +656,12 @@ export function createServices(opts: ServicesOptions): AppServices {
         }),
         securityFindings: findings,
       })),
+    // Reset: the factory's batches (made below, used only once a person presses it), then the
+    // automation runs and fix sessions.
+    release: [
+      (projectId) => factory.releaseFindings(projectId),
+      (projectId) => findingClaims.release(projectId),
+    ],
     ...opts.security,
   });
   // Jira (`docs/jira-issue-source.md`): before the factory, which takes in the person's tasks.

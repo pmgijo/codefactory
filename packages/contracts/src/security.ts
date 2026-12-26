@@ -313,9 +313,10 @@ export const SecurityFixResponse = z.object({ sessionId: Id });
 export type SecurityFixResponse = z.infer<typeof SecurityFixResponse>;
 
 /**
- * `POST /api/projects/:id/security/reset`, the Security tab's **Reset**: every factory batch that
- * holds findings with no open pull request and no session at work is rejected, so its findings
- * are free again. How many batches that let go, and how many findings they held.
+ * `POST /api/projects/:id/security/reset`, the Security tab's **Reset**: every factory batch,
+ * automation run and fix session that holds findings with no open pull request and no session at
+ * work lets go of them, so they can be fixed again. How many of those let go (`batches`), and how
+ * many findings they held.
  */
 export const SecurityResetResponse = z.object({
   batches: z.number().int().nonnegative(),

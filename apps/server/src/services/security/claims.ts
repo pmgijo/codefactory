@@ -8,6 +8,7 @@ import {
   type SecurityClaimState,
   type SecurityFindingClaim,
   type SecurityFindingRef,
+  type SecurityResetResponse,
   type Session,
 } from "@codefactory/contracts";
 import type { Db } from "../../db/client";
@@ -172,6 +173,39 @@ export class FindingClaims {
   ) {
     this.factory = new FactoryStore(deps.db, deps.store);
     this.runs = new RunStore(deps.db, deps.store);
+  }
+
+  /**
+   * The Security tab's Reset outside the factory (`decisions.releaseFindings` frees the batches):
+   * automation runs and "Fix with a session" sessions with no open pull request and no session at
+   * work let go of their findings, merged ones included, so they can be fixed again.
+   */
+  release(projectId: string): SecurityResetResponse {
+    const now = this.deps.now?.() ?? new Date();
+    const since = now.getTime() - SECURITY_CLAIM_DAYS * DAY_MS;
+    const session = (id: string) => this.deps.repo.find(id)?.session;
+    let batches = 0;
+    let findings = 0;
+    for (const run of this.runs.findingRuns(projectId, new Date(since).toISOString())) {
+      const state = runState(run, run.sessionId ? session(run.sessionId) : undefined);
+      if (state === null || state === "working" || state === "pr_open") continue;
+      this.runs.save({ ...run, findings: null });
+      batches += 1;
+      findings += run.findings?.length ?? 0;
+    }
+    for (const fix of this.deps.repo.securityFixSessions(projectId)) {
+      // Only one that still holds its findings, and isn't open or at work.
+      if (sessionState(fix.session, since) === null) continue;
+      const open = prState(fix.session.pr) === "pr_open";
+      const atWork = !fix.session.archivedAt && isActiveSession(fix.session);
+      if (open || atWork) continue;
+      const meta = this.deps.repo.find(fix.session.id)?.startMeta;
+      if (!meta) continue;
+      this.deps.repo.setStartMeta(fix.session.id, () => ({ ...meta, securityFindings: [] }));
+      batches += 1;
+      findings += fix.findings.length;
+    }
+    return { batches, findings };
   }
 
   list(projectId: string): SecurityFindingClaim[] {

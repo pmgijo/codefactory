@@ -103,8 +103,8 @@ export function useSecurityLink(project: Project) {
 }
 
 /**
- * Free the findings of every factory batch with no open pull request and no session at work, so
- * they can be fixed again (Reset); the tags and the factory's status are read again.
+ * Free the findings every fix holds with no open pull request and no session at work, so they can
+ * be fixed again (Reset); the tags and the factory's status are read again.
  */
 export function useSecurityReset(projectId: string) {
   const client = useClient();
@@ -115,11 +115,11 @@ export function useSecurityReset(projectId: string) {
       void queryClient.invalidateQueries({ queryKey: claimsKey(projectId) });
       void queryClient.invalidateQueries({ queryKey: ["factory"] });
       const issues = `${findings} ${findings === 1 ? "issue" : "issues"}`;
-      const from = `${batches} ${batches === 1 ? "batch" : "batches"}`;
+      const from = `${batches} earlier ${batches === 1 ? "fix" : "fixes"}`;
       toast.success(
         batches === 0
-          ? "Nothing to reset: the held issues have an open PR, a session at work or a merge"
-          : `Freed ${issues} from ${from}`,
+          ? "Nothing to reset: every held issue has an open PR or a session at work"
+          : `Freed ${issues} held by ${from}`,
       );
     },
     onError: (error) => toast.error("Couldn't reset the issues", { description: message(error) }),
