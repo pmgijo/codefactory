@@ -32,12 +32,12 @@ const NOTICE_EVENTS: Partial<Record<Notice["type"], AutomationEventName>> = {
   "session.needs_input": "session.needs_input",
 };
 
-const PR_EVENTS = new Set(["pr.opened", "pr.merged", "pr.checks_failed"]);
+const PR_EVENTS = new Set(["pr.opened", "pr.merged", "pr.checks_failed", "pr.checks_passed"]);
 
 /**
  * Trigger events from a batch of committed events: GitHub sync events (`issue.opened`,
  * `issue.labeled`, `issue.commented`, `pr.opened`, `pr.review_requested`, `pr.merged`,
- * `pr.checks_failed`) and session notices
+ * `pr.checks_failed`, `pr.checks_passed`) and session notices
  * (`session.finished`, `session.failed`, `session.needs_input`), which already carry the
  * project and are de-duplicated by the notice store.
  */

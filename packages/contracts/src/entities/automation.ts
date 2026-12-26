@@ -19,6 +19,7 @@ export const AutomationEventName = z.enum([
   "pr.opened",
   "pr.merged",
   "pr.checks_failed",
+  "pr.checks_passed",
   "pr.review_requested",
   "issue.opened",
   "issue.labeled",

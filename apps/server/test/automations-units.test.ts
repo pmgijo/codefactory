@@ -236,12 +236,13 @@ describe("templates and automation files", () => {
     });
   });
 
-  it("ships eleven built-in templates with work keys and a starter set", () => {
+  it("ships twelve built-in templates with work keys and a starter set", () => {
     const dir = findTemplatesDir();
     expect(dir).not.toBeNull();
     const { files, errors } = readAutomationDir(dir ?? "");
     expect(errors).toEqual([]);
     expect(files.map((f) => f.parsed.id).sort()).toEqual([
+      "approve-green-prs",
       "context-review",
       "dependency-updates",
       "fix-snyk-issues",
@@ -397,6 +398,8 @@ describe("event triggers", () => {
       branch: "feat",
       vars: { "pr.reviewers": "lee, acme/core" },
     });
+    const [passed] = triggerEvents([envelope("pr.checks_passed", { pr }, 4)], () => undefined);
+    expect(passed).toMatchObject({ event: "pr.checks_passed", branch: "feat", author: pr.author });
   });
 });
 
