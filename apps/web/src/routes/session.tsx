@@ -3,14 +3,11 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRightLeft, GitFork, MessageSquareDashed, ScanSearch } from "lucide-react";
 import { useEffect } from "react";
 import { EmptyState } from "@/components/common/bits";
-import { SplitView } from "@/components/thread/split-view";
+import { SplitView, useSplitPanels } from "@/components/thread/split-view";
 import { ThreadView } from "@/components/thread/thread-view";
 import { forkOriginText, isHandoff, isReview } from "@/lib/fork-origin";
-import { useSession, useSnapshot } from "@/lib/queries";
-import { splitPanels, stripTabs } from "@/lib/session-tabs";
-import { useViewport } from "@/lib/viewport";
+import { useSession } from "@/lib/queries";
 import { useLayoutStore } from "@/stores/layout";
-import { useOpenSessionsStore } from "@/stores/open-sessions";
 
 /**
  * A new fork's empty transcript: where it came from and that the agent remembers it. A handoff
@@ -114,7 +111,7 @@ export function SessionPage({
   const panels = useSplitPanels(sessionId);
   if (panels.length > 0) {
     return (
-      <SplitView ids={panels} activeId={sessionId}>
+      <SplitView tabs={panels} activeId={sessionId}>
         {(id) => (
           <SessionThread sessionId={id} focusItemId={id === sessionId ? focusItemId : undefined} />
         )}
@@ -122,18 +119,4 @@ export function SessionPage({
     );
   }
   return <SessionThread key={sessionId} sessionId={sessionId} focusItemId={focusItemId} />;
-}
-
-/** The sessions split view shows beside this one, or none when it's off or doesn't apply. */
-function useSplitPanels(sessionId: string): string[] {
-  const { data } = useSnapshot();
-  const { drawerNav } = useViewport();
-  const split = useOpenSessionsStore((s) => s.split);
-  const ids = useOpenSessionsStore((s) => s.ids);
-  if (!split || drawerNav) return [];
-  const tabs = stripTabs(data?.sessions ?? [], ids);
-  return splitPanels(
-    tabs.map((t) => t.session.id),
-    sessionId,
-  );
 }
