@@ -93,11 +93,11 @@ describe("archive on merge", () => {
     expect(env.repo.get(s.id).archivedAt).toBeNull();
   });
 
-  it("leaves factory sessions and open or closed pull requests alone, and stops when off", async () => {
+  it("archives merged and closed PRs, leaves factory sessions and open ones, stops when off", async () => {
     const pr = { number: 1, url: "https://github.com/o/r/pull/1" } as const;
     const base = { ...sampleSession, status: "completed" as const };
     expect(archiveOnMergeDue({ ...base, pr: { ...pr, state: "merged" } }, null)).toBe(true);
-    expect(archiveOnMergeDue({ ...base, pr: { ...pr, state: "closed" } }, null)).toBe(false);
+    expect(archiveOnMergeDue({ ...base, pr: { ...pr, state: "closed" } }, null)).toBe(true);
     expect(archiveOnMergeDue({ ...base, pr: { ...pr, state: "open" } }, null)).toBe(false);
     expect(
       archiveOnMergeDue(

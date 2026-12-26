@@ -15,11 +15,12 @@ import type { SessionRepo, StoredStartMeta } from "./repo";
 const BUSY: ReadonlySet<SessionStatus> = new Set(ACTIVE_SESSION_STATUSES);
 
 /**
- * The merged pull request `session` would be archived for, or null: an agent session, not
- * archived, not the factory's (it archives its own, §10.1), whose PR is merged (`merged`, from a
- * `pr.merged` event the session's link may not show yet; a session that moved on to another PR
- * is left alone) and wasn't archived for that PR before (`archivedOnMerge`), so a session the
- * user unarchived stays. Busy or not: see `archiveOnMergeDue`. Pure.
+ * The merged or closed pull request `session` would be archived for, or null: an agent session,
+ * not archived, not the factory's (it archives its own, §10.1), whose PR is merged or closed
+ * (`merged`, from a `pr.merged` or `pr.closed` event the session's link may not show yet; a
+ * session that moved on to another PR is left alone) and wasn't archived for that PR before
+ * (`archivedOnMerge`), so a session the user unarchived stays. Busy or not: see
+ * `archiveOnMergeDue`. Pure.
  */
 export function mergedPrToArchive(
   session: Session,
@@ -31,7 +32,7 @@ export function mergedPrToArchive(
   const number =
     merged !== null && (!session.pr || session.pr.number === merged)
       ? merged
-      : session.pr?.state === "merged"
+      : session.pr?.state === "merged" || session.pr?.state === "closed"
         ? session.pr.number
         : null;
   if (number === null) return null;
@@ -61,11 +62,11 @@ export interface ArchiveOnMergeDeps {
 }
 
 /**
- * Archive on merge (§9, `sessions.archiveOnMerge`): when a session's pull request merges, the
- * session is archived through the normal archive path, which removes its worktree unless it has
- * uncommitted changes and keeps the branch, checkpoints and transcript. A session in a turn or
- * waiting on the user is archived once that is over. An hourly catch-up (and one shortly after
- * start) archives merged sessions an event missed, including those merged before this existed.
+ * Archive on merge (§9, `sessions.archiveOnMerge`): when a session's pull request merges or is
+ * closed without merging, the session is archived through the normal archive path, which removes
+ * its worktree unless it has uncommitted changes and keeps the branch, checkpoints and
+ * transcript. A session in a turn or waiting on the user is archived once that is over. An hourly
+ * catch-up (and one shortly after start) archives sessions an event missed.
  */
 export class ArchiveOnMerge {
   private unsubscribe: (() => void) | undefined;
@@ -125,7 +126,7 @@ export class ArchiveOnMerge {
       return;
     }
     for (const e of events) {
-      if (e.type !== "pr.merged") continue;
+      if (e.type !== "pr.merged" && e.type !== "pr.closed") continue;
       const { pr } = e.payload as { pr: GithubPr };
       if (pr.sessionId) this.waiting.set(pr.sessionId, pr.number);
     }
@@ -152,7 +153,7 @@ export class ArchiveOnMerge {
     this.deps.repo.setStartMeta(id, (meta) => withArchivedOnMerge(meta, number));
     try {
       await this.deps.archive(id);
-      this.deps.log?.(`archive on merge: archived ${id} (PR #${number} merged)`);
+      this.deps.log?.(`archive on merge: archived ${id} (PR #${number} merged or closed)`);
       return true;
     } catch (error) {
       this.deps.log?.(`archive on merge for session ${id}: ${errorMessage(error)}`);

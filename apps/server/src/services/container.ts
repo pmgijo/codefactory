@@ -563,6 +563,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     github: factoryGithub,
     security: () => services.security,
     home: opts.paths.home,
+    archiveSession: (id) => worktreeCleanup.archive(id),
     ...opts.automations,
     log: opts.log,
   });

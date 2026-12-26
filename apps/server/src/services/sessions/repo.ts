@@ -273,8 +273,8 @@ export class SessionRepo {
   }
 
   /**
-   * Agent sessions that aren't archived and whose pull request is merged, newest first: what
-   * `ArchiveOnMerge` catches up on. Not capped like `list`.
+   * Agent sessions that aren't archived and whose pull request is merged or closed, newest
+   * first: what `ArchiveOnMerge` catches up on. Not capped like `list`.
    */
   unarchivedMerged(): Session[] {
     return this.db
@@ -284,7 +284,7 @@ export class SessionRepo {
       .orderBy(desc(sessions.createdAt))
       .all()
       .map(rowToSession)
-      .filter((s) => s.pr?.state === "merged");
+      .filter((s) => s.pr?.state === "merged" || s.pr?.state === "closed");
   }
 
   /**

@@ -9,6 +9,7 @@ import type {
   RunAutomationRequest,
   RunAutomationResponse,
   ScheduledRun,
+  Session,
 } from "@codefactory/contracts";
 import type { Db } from "../../db/client";
 import type { EventStore } from "../../events/store";
@@ -63,6 +64,12 @@ export interface AutomationServiceDeps {
   rescanMs?: number;
   /** Downloads for imports from a link (tests script it); public addresses only otherwise. */
   fetch?: typeof fetch;
+  /**
+   * The normal session archive (`WorktreeCleanup.archive`). A run's session that completes
+   * without a pull request is archived with it (`sessions.archiveOnMerge`); one with a PR is
+   * archived when the PR merges or closes.
+   */
+  archiveSession?: (id: string) => Promise<unknown>;
   log?: (message: string) => void;
 }
 
@@ -457,6 +464,18 @@ export class AutomationService implements AutomationPort {
       }
       const next = this.executor.syncFromSession(run, session) ?? run;
       if (next.status !== "queued" && next.status !== "running") this.sessionRuns.delete(sessionId);
+      if (next !== run && next.status === "completed") void this.archiveWithoutPr(session);
+    }
+  }
+
+  /** Archive a run's finished session that opened no pull request (nothing left to follow). */
+  private async archiveWithoutPr(session: Session): Promise<void> {
+    if (!this.deps.archiveSession || session.pr || session.archivedAt) return;
+    if (!this.deps.settings.get().sessions.archiveOnMerge) return;
+    try {
+      await this.deps.archiveSession(session.id);
+    } catch (error) {
+      this.deps.log?.(`automations: archive ${session.id}: ${errorMessage(error)}`);
     }
   }
 
