@@ -1,4 +1,8 @@
-import { type SecurityClaimsResponse, SecurityFixRequest } from "@codefactory/contracts";
+import {
+  type SecurityClaimsResponse,
+  SecurityFixRequest,
+  type SecurityResetResponse,
+} from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
 import { jsonBody } from "./validate";
@@ -8,7 +12,11 @@ export function securityRoutes(s: AppServices) {
   return new Hono().get("/", async (c) => c.json({ connections: await s.security.status() }));
 }
 
-/** `/api/projects/:id/security*`: a project's open issues, linking it, and fixing issues. */
+/**
+ * `/api/projects/:id/security*`: a project's open issues, linking it, and fixing issues.
+ * `POST security/reset` is the Security tab's **Reset**: it frees the findings of every factory
+ * batch with no open pull request and no session at work.
+ */
 export function projectSecurityRoutes(s: AppServices) {
   return (
     new Hono()
@@ -25,6 +33,11 @@ export function projectSecurityRoutes(s: AppServices) {
       )
       .post("/:id/security/fix", jsonBody(SecurityFixRequest), async (c) =>
         c.json(await s.security.fix(c.req.param("id"), c.req.valid("json"))),
+      )
+      .post("/:id/security/reset", async (c) =>
+        c.json(
+          (await s.factory.releaseFindings(c.req.param("id"))) satisfies SecurityResetResponse,
+        ),
       )
   );
 }

@@ -3,6 +3,7 @@ import {
   type SecurityFixRequest,
   SecurityFixResponse,
   SecurityReport,
+  SecurityResetResponse,
   SecurityStatusResponse,
   SnykTargetsResponse,
 } from "@codefactory/contracts";
@@ -25,6 +26,8 @@ export interface SecurityApi {
   claims(projectId: string): Promise<SecurityClaimsResponse>;
   /** Start a session that fixes the chosen issues. */
   fix(projectId: string, req: SecurityFixRequest): Promise<SecurityFixResponse>;
+  /** Free the findings of factory batches with no open PR and no session at work (Reset). */
+  reset(projectId: string): Promise<SecurityResetResponse>;
 }
 
 const enc = encodeURIComponent;
@@ -43,5 +46,7 @@ export function httpSecurityApi(http: Fetcher): SecurityApi {
       get(`/projects/${enc(id)}/security/claims`, (v) => SecurityClaimsResponse.parse(v)),
     fix: (id, req) =>
       post(`/projects/${enc(id)}/security/fix`, req, (v) => SecurityFixResponse.parse(v)),
+    reset: (id) =>
+      post(`/projects/${enc(id)}/security/reset`, {}, (v) => SecurityResetResponse.parse(v)),
   };
 }

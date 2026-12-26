@@ -3,6 +3,7 @@ import {
   type FactoryItem,
   findingKey,
   type GitHubPrRef,
+  isActiveSession,
   SECURITY_CLAIM_DAYS,
   type SecurityClaimState,
   type SecurityFindingClaim,
@@ -37,23 +38,12 @@ function prState(pr: GitHubPrRef | null | undefined): SecurityClaimState | null 
 const recent = (at: string | null | undefined, since: number) => !(Date.parse(at ?? "") < since);
 
 /**
- * A factory batch's claim, as `claimedFindings` holds it, or null once it lets go. A batch a
- * person rejected shows as `rejected` for the claim window, so the Security tab says what became
- * of its findings.
+ * A factory batch's claim, as `claimedFindings` holds it, or null once it lets go. A rejected batch
+ * (declined, dismissed, or freed by the Security tab's Reset) lets go at once.
  */
 function factoryClaim(item: FactoryItem, since: number) {
-  const finished = recent(item.finishedAt ?? item.updatedAt, since);
-  if (item.stage === "rejected") {
-    return finished
-      ? {
-          state: "rejected" as const,
-          sessionId: item.builderSessionId ?? null,
-          pr: item.pr ?? null,
-        }
-      : null;
-  }
   const holding = HOLDING.includes(item.stage);
-  const done = RECENT.includes(item.stage) && finished;
+  const done = RECENT.includes(item.stage) && recent(item.finishedAt ?? item.updatedAt, since);
   if (!holding && !done) return null;
   const state: SecurityClaimState =
     item.stage === "merged"
@@ -62,6 +52,19 @@ function factoryClaim(item: FactoryItem, since: number) {
         ? "failed"
         : (prState(item.pr) ?? "working");
   return { state, sessionId: item.builderSessionId ?? null, pr: item.pr ?? null };
+}
+
+/**
+ * An automation run's claim from its session, or null once it lets go: its pull request is open
+ * or merged, or its session is still at work (or not started yet). A run whose session ended,
+ * stopped or was archived without a pull request holds nothing.
+ */
+function runState(run: AutomationRun, session: Session | undefined): SecurityClaimState | null {
+  const fromPr = prState(session?.pr);
+  if (fromPr) return fromPr;
+  if (run.status === "completed") return null;
+  if (!run.sessionId) return "working";
+  return session && !session.archivedAt && isActiveSession(session) ? "working" : null;
 }
 
 /** A session's claim from its status and PR, or null once it lets go (archived, or too old). */
@@ -78,10 +81,11 @@ function sessionState(session: Session, since: number): SecurityClaimState | nul
  * Every finding a fix holds in a project, newest first (`docs/security-issues.md`), from one
  * place for everyone who takes findings: the factory's findings intake, the "Fix security issues"
  * automations, and the Security tab's tags. A factory batch holds its findings while in flight and
- * for `SECURITY_CLAIM_DAYS` after it merged or failed; an automation run while queued, running or
- * completed within that window; a "Fix with a session" session until it's archived, or for that
- * window once its PR merged or it failed. A rejected batch, a failed or cancelled run and an
- * archived session without a merged PR let theirs go.
+ * for `SECURITY_CLAIM_DAYS` after it merged or failed; an automation run while its session is at
+ * work or its PR is open, and for that window once its PR merged; a "Fix with a session" session
+ * until it's archived, or for that window once its PR merged or it failed. A rejected batch, a
+ * failed or cancelled run, a run whose session ended without a PR and an archived session without
+ * a merged PR let theirs go.
  */
 export function findingClaims(
   src: ClaimSources,
@@ -122,8 +126,8 @@ export function findingClaims(
   }
   for (const run of src.runs(projectId, new Date(since).toISOString())) {
     const session = run.sessionId ? src.session(run.sessionId) : undefined;
-    const state: SecurityClaimState =
-      prState(session?.pr) ?? (run.status === "completed" ? "finished" : "working");
+    const state = runState(run, session);
+    if (!state) continue;
     add(run.findings ?? [], {
       holder: "automation",
       holderId: run.id,

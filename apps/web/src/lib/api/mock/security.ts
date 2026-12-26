@@ -64,8 +64,8 @@ const FINDINGS: SecurityFinding[] = [
 
 /**
  * The mock client's Snyk, Wiz and SonarQube (`docs/security-issues.md`): connected once set up (the mock's
- * keychain isn't consulted), a few open issues for each linked source, and a fix that starts no
- * real session.
+ * keychain isn't consulted), a few open issues for each linked source, and a fix and a Reset that
+ * change nothing real.
  */
 export function mockSecurityApi(world: MockWorld): SecurityApi {
   const project = (id: string) => world.snapshot.projects.find((p) => p.id === id);
@@ -157,6 +157,10 @@ export function mockSecurityApi(world: MockWorld): SecurityApi {
     },
     async fix() {
       return { sessionId: world.snapshot.sessions[0]?.id ?? "s-mock" };
+    },
+    async reset() {
+      // The mock's claims both have a pull request open or merged: nothing to free.
+      return { batches: 0, findings: 0 };
     },
   };
 }

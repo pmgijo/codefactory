@@ -54,7 +54,7 @@ describe("findings claimed by security fix runs", () => {
       error: status === "failed" ? { message: "boom" } : null,
     });
 
-  it("keeps a run's findings, and claims those of recent runs that didn't fail", () => {
+  it("keeps a run's findings, and lists the recent runs that didn't fail", () => {
     save("r1", "2026-12-01T06:00:00.000Z", "completed", [{ source: "snyk", id: "i1" }]);
     save("r2", "2026-12-02T06:00:00.000Z", "running", [{ source: "wiz", id: "w1" }]);
     save("r3", "2026-12-03T06:00:00.000Z", "failed", [{ source: "snyk", id: "i2" }]);
@@ -63,9 +63,9 @@ describe("findings claimed by security fix runs", () => {
     save("r6", "2026-12-04T06:00:00.000Z", "completed", null);
     expect(runs.get("r1").findings).toEqual([{ source: "snyk", id: "i1" }]);
     expect(runs.get("r6").findings).toBeNull();
-    expect([...runs.claimedFindings("p1", "2026-11-22T00:00:00.000Z")].sort()).toEqual([
-      "snyk:i1",
-      "wiz:w1",
-    ]);
+    const held = runs
+      .findingRuns("p1", "2026-11-22T00:00:00.000Z")
+      .flatMap((r) => (r.findings ?? []).map((f) => `${f.source}:${f.id}`));
+    expect(held.sort()).toEqual(["snyk:i1", "wiz:w1"]);
   });
 });
