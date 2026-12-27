@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist-mono";
 @import "./styles/markdown.css";
 
@@ -13,7 +13,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -126,7 +126,7 @@
 
   /* Session status colours (sidebar dots, badges). */
   --status-running: oklch(0.6 0.15 235);
-  --status-waiting: oklch(0.7 0.16 70);
+  --status-waiting: #7c5cd6;
   --status-done: oklch(0.62 0.15 155);
   --status-failed: oklch(0.6 0.21 25);
   --status-idle: #a4a8b0;
@@ -182,7 +182,7 @@
   --sidebar-ring: rgb(242 181 75 / 50%);
 
   --status-running: #5aa9e6;
-  --status-waiting: #f2b54b;
+  --status-waiting: #a78bfa;
   --status-done: #4cc38a;
   --status-failed: #e5534b;
   --status-idle: #6f747c;
@@ -201,6 +201,8 @@
   }
   html {
     @apply font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+    letter-spacing: -0.005em;
     color-scheme: light;
   }
   html.dark {

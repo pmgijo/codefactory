@@ -26,10 +26,7 @@ describe("the GitHub issues and Jira tabs", () => {
     renderWithClient(<ProjectPage projectId="p-storefront" tab="jira" />, client, {
       withRouter: true,
     });
-    const nav = within(await screen.findByRole("navigation", { name: "Project" }));
-    expect((await nav.findByRole("link", { name: "Jira" })).getAttribute("aria-current")).toBe(
-      "page",
-    );
+    expect(await screen.findByTestId("work-page")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "GitHub issues" })).toBeNull();
 
     // PAY-127's description arrives as HTML: it renders as a heading, not as tags.

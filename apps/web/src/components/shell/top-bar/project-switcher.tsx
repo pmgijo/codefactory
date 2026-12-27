@@ -61,7 +61,7 @@ function focusIn(root: HTMLElement) {
  * panel instead (it stays pinned in this browser); the switcher keeps working beside it as a
  * quick jump list. It closes when you go somewhere, and focus returns to the trigger.
  */
-export function ProjectSwitcher() {
+export function ProjectSwitcher({ className }: { className?: string } = {}) {
   const open = useUiStore((s) => s.projectsOpen);
   const setOpen = useUiStore((s) => s.setProjectsOpen);
   const openAddProject = useUiStore((s) => s.setAddProjectOpen);
@@ -100,7 +100,7 @@ export function ProjectSwitcher() {
         data-testid="project-switcher-trigger"
         aria-label={project ? `Project: ${project.name}. Switch project` : "Projects"}
         title={`Projects and sessions (${formatCombo(shortcut("projects").combo)})`}
-        className={cn(barItem, "max-w-[16rem]", project && barItemActive)}
+        className={cn(barItem, "max-w-[16rem]", project && barItemActive, className)}
       >
         {project ? <ProjectTile project={project} /> : null}
         <span className="truncate">{project ? project.name : "Projects"}</span>

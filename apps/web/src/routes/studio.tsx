@@ -10,6 +10,7 @@ import { StudioSettings } from "@/components/studio/studio-settings";
 import { VisionPage } from "@/components/studio/vision-page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudio, useStudioEnabled } from "@/lib/studio";
+import { useViewport } from "@/lib/viewport";
 
 /** Stories waiting for a decision, for the sidebar's count. */
 function toDecide(doc: StudioDoc): number {
@@ -62,6 +63,8 @@ export function StudioPage({
   mode?: BacklogMode;
 }) {
   const enabled = useStudioEnabled();
+  // On wider screens the app's sidebar lists the studio's pages; phones keep the studio's own.
+  const { drawerNav } = useViewport();
   const { data: view, isPending, error } = useStudio(projectId);
   // The landing page is chosen once, when the record first loads, so approving the vision
   // doesn't move you off the page you're on.
@@ -97,7 +100,7 @@ export function StudioPage({
   return (
     <ProjectFrame projectId={projectId} section="studio">
       <div className="flex min-h-0 flex-1">
-        {enabled && (
+        {enabled && drawerNav && (
           <StudioNav
             projectId={projectId}
             page={open}

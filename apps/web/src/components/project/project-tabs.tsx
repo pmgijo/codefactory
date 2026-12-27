@@ -47,6 +47,7 @@ export function ProjectTabs({
   jira = false,
   security,
   studio = false,
+  navHidden = false,
   actions,
 }: {
   projectId: string;
@@ -62,6 +63,8 @@ export function ProjectTabs({
   security?: boolean;
   /** Product Studio is switched on: a Product Studio tab, right after Sessions. */
   studio?: boolean;
+  /** The app's sidebar lists the project's pages (wider screens): only the actions show. */
+  navHidden?: boolean;
   actions?: ReactNode;
 }) {
   // The open tab is marked for assistive technology too, not just by its underline.
@@ -70,6 +73,17 @@ export function ProjectTabs({
     "aria-current": section === s ? ("page" as const) : undefined,
   });
   const params = { projectId };
+  if (navHidden) {
+    if (!actions) return null;
+    return (
+      <div
+        className="flex min-h-9 shrink-0 items-center justify-end gap-1.5 border-b border-border px-4 py-1 sm:px-6"
+        data-testid="project-actions"
+      >
+        {actions}
+      </div>
+    );
+  }
   return (
     <div
       className="flex min-h-9 shrink-0 items-center gap-4 border-b border-border px-4 sm:px-6"

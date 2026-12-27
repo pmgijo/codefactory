@@ -1,16 +1,23 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ProjectFrame } from "@/components/project/project-frame";
+import { ProjectNav } from "@/components/shell/sidebar/project-nav";
 import { createMockClient } from "@/lib/api/mock";
+import { useProject } from "@/lib/queries";
 import { ProjectPage } from "@/routes/project";
 import { useLayoutStore } from "@/stores/layout";
 import { renderWithClient } from "./utils";
 
 /**
- * A project as one tab bar (§13): Sessions (the landing page), GitHub issues, Jira (when linked),
- * Requirements, Factory (factory modes only), Pull requests, Automations, Context, Vision,
- * Settings.
+ * A project's pages (§13), listed in the app's sidebar on wider screens: Sessions (the landing
+ * page), GitHub issues, Jira (when linked), Requirements, Factory (factory modes only), Pull
+ * requests, Automations, Context, Vision, Assistant, Settings.
  */
+
+function SidebarNav({ projectId }: { projectId: string }) {
+  const project = useProject(projectId);
+  return project ? <ProjectNav project={project} /> : null;
+}
 
 const PROJECT = "p-storefront";
 const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "sessions") =>
@@ -21,29 +28,35 @@ const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "sessions") =>
 beforeEach(() => useLayoutStore.setState({ assistantOpen: false }));
 
 describe("project tab bar", () => {
-  it("lists every part of the project, with the open one marked", async () => {
+  it("lists every part of the project in the sidebar, not in a tab bar over the page", async () => {
     render();
-    const nav = within(await screen.findByRole("navigation", { name: "Project" }));
-    const links = nav.getAllByRole("link");
-    expect(links.map((l) => l.textContent?.replace(/\s+/g, " ").trim())).toEqual(
+    expect(await screen.findByTestId("project-spend-strip")).toBeTruthy();
+    // On wider screens the sidebar lists the pages: the page has no tab bar of its own.
+    expect(screen.queryByTestId("project-tabs")).toBeNull();
+    renderWithClient(<SidebarNav projectId={PROJECT} />, createMockClient(), { withRouter: true });
+    const nav = within(await screen.findByTestId("sidebar-project-nav"));
+    const links = nav.getAllByRole("link").map((l) => l.textContent?.replace(/\s+/g, " ").trim());
+    expect(links).toEqual(
       expect.arrayContaining(["GitHub issues", "Factory", "Pull requests", "Vision", "Settings"]),
     );
-    for (const name of ["Automations", "Context"]) {
+    for (const name of ["Sessions", "Requirements", "Automations", "Context", "Assistant"]) {
       expect(nav.getByRole("link", { name: new RegExp(name) })).toBeTruthy();
     }
-    // Sessions comes first and is where a project opens.
-    expect(links[0]?.textContent).toMatch(/^Sessions/);
-    expect(links[0]?.getAttribute("aria-current")).toBe("page");
-    // No Jira tab until the project is linked to Jira.
+    // Sessions leads the engineering pages, right after Product Studio's (on in the mock).
+    expect(links.findIndex((l) => l?.startsWith("Sessions"))).toBe(
+      links.indexOf("Studio settings") + 1,
+    );
+    // No Jira page until the project is linked to Jira.
     expect(nav.queryByRole("link", { name: "Jira" })).toBeNull();
   });
 
   it("has no Activity tab: an old Overview link opens the Factory tab of a factory project", async () => {
     render("activity");
-    const nav = within(await screen.findByRole("navigation", { name: "Project" }));
-    expect(nav.queryByRole("link", { name: "Activity" })).toBeNull();
-    expect(nav.getByRole("link", { name: "Factory" }).getAttribute("aria-current")).toBe("page");
     expect(await screen.findByTestId("factory-panel")).toBeTruthy();
+    renderWithClient(<SidebarNav projectId={PROJECT} />, createMockClient(), { withRouter: true });
+    const nav = within(await screen.findByTestId("sidebar-project-nav"));
+    expect(nav.queryByRole("link", { name: "Activity" })).toBeNull();
+    expect(nav.getByRole("link", { name: "Factory" })).toBeTruthy();
   });
 
   it("shows each session's spend on Sessions, with the project's totals above", async () => {

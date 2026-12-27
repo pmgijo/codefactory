@@ -107,6 +107,7 @@ export function ProjectFrame({
         jira={Boolean(project.jira)}
         security={Boolean(project.security || project.sonar)}
         studio={studio}
+        navHidden={!viewport.drawerNav}
         actions={actions}
       />
       <div className="flex min-h-0 flex-1">
