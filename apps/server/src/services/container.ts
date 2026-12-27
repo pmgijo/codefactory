@@ -865,6 +865,12 @@ export function createServices(opts: ServicesOptions): AppServices {
     store: new StudioStore(opts.db, opts.store),
     project: (projectId) => projects.get(projectId),
     complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
+    factory: {
+      createIssue: (projectId, req) => github.createIssue(projectId, req),
+      issues: (projectId) => github.data.issues(projectId, "all", 1_000),
+      prs: (projectId) => github.data.prs(projectId, "all", 500),
+      factoryItems: (projectId) => factory.data.items(projectId),
+    },
     log: opts.log,
   });
   const services: AppServices = {

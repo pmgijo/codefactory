@@ -36,7 +36,22 @@ export function mockStudioApi(): StudioApi {
       })),
     })),
   });
+  let issue = 300;
   return {
+    // The mock hands stories over at once, with made-up issue numbers.
+    handStories: async (projectId, storyIds) => {
+      const handed: { storyId: string; number: number; url: string }[] = [];
+      const v = change(projectId, (d) =>
+        eachStory(d, (s) => {
+          if (!storyIds.includes(s.id) || s.status !== "accepted") return s;
+          issue += 1;
+          const url = `https://github.com/example/loans/issues/${issue}`;
+          handed.push({ storyId: s.id, number: issue, url });
+          return { ...s, status: "handed", issue: { number: issue, url }, handedAt: now() };
+        }),
+      );
+      return { view: v, handed, failed: [] };
+    },
     updateStory: async (projectId, storyId, req) =>
       change(projectId, (d) => eachStory(d, (s) => (s.id === storyId ? { ...s, ...req } : s))),
     decideStories: async (projectId, req) =>

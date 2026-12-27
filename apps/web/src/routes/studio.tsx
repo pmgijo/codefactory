@@ -1,6 +1,6 @@
 import type { StudioDoc, StudioView } from "@codefactory/contracts";
 import { Compass } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { BacklogPage } from "@/components/studio/backlog-page";
@@ -20,9 +20,13 @@ function toDecide(doc: StudioDoc): number {
   return n;
 }
 
-/** Where a project's studio opens: the vision until one is approved, then the backlog. */
-export function landingPage(doc: StudioDoc | undefined): StudioPageKey {
-  return doc && doc.vision.versions.length > 0 ? "backlog" : "vision";
+/**
+ * Where a project's studio opens: the vision until one is approved, then the sources until a
+ * scan built a backlog, then the backlog.
+ */
+export function landingPage(doc: StudioDoc): StudioPageKey {
+  if (doc.vision.versions.length === 0) return "vision";
+  return doc.domains.length > 0 ? "backlog" : "sources";
 }
 
 function Body({
@@ -59,7 +63,13 @@ export function StudioPage({
 }) {
   const enabled = useStudioEnabled();
   const { data: view, isPending, error } = useStudio(projectId);
-  const open = page ?? landingPage(view?.doc);
+  // The landing page is chosen once, when the record first loads, so approving the vision
+  // doesn't move you off the page you're on.
+  const [landing, setLanding] = useState<StudioPageKey | null>(null);
+  useEffect(() => {
+    if (view && !landing) setLanding(landingPage(view.doc));
+  }, [view, landing]);
+  const open = page ?? landing ?? "vision";
   let body: ReactNode;
   if (!enabled) {
     body = (

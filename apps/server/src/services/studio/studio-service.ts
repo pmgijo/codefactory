@@ -7,6 +7,7 @@ import {
   type StudioView,
 } from "@codefactory/contracts";
 import { notFound } from "../errors";
+import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioScans } from "./scans";
 import type { StudioStore } from "./store";
 import { StudioStories } from "./stories";
@@ -29,6 +30,8 @@ export interface StudioDeps {
   store: StudioStore;
   /** The utility model, for drafting the vision and for scans. */
   complete: StudioComplete;
+  /** GitHub and the factory, for the hand-off; without it hand-off is unavailable. */
+  factory?: StudioFactoryPort;
   project: (projectId: string) => Project;
   /** Whether Product Studio is switched on; default: the environment variable. */
   enabled?: () => boolean;
@@ -51,9 +54,12 @@ export class StudioService {
   readonly scans: StudioScans = new StudioScans(this);
   /** The person's decisions on stories. */
   readonly stories: StudioStories = new StudioStories(this);
+  /** Accepted stories to the factory as GitHub issues, and where they got to. */
+  readonly handoffWork: StudioHandoffWork;
 
   constructor(readonly deps: StudioDeps) {
     this.now = deps.now ?? (() => new Date());
+    this.handoffWork = new StudioHandoffWork(this, deps.factory);
   }
 
   enabled(): boolean {
@@ -127,22 +133,13 @@ export class StudioService {
     return { doc, progress: this.progress(projectId, doc), handoff: this.handoff(projectId) };
   }
 
-  /** Where each handed story got to; filled in by the hand-off (none yet). */
-  protected progress(_projectId: string, _doc: StudioDoc): Record<string, StudioStoryProgress> {
-    return {};
+  /** Where each handed story got to, read from GitHub and the factory. */
+  private progress(projectId: string, doc: StudioDoc): Record<string, StudioStoryProgress> {
+    return this.handoffWork.progress(projectId, doc);
   }
 
   /** Whether accepted stories can be handed to the factory now. */
-  protected handoff(projectId: string): StudioHandoff {
-    const project = this.deps.project(projectId);
-    if (project.kind !== "github") {
-      return {
-        ready: false,
-        reason:
-          "Hand-off raises GitHub issues for the factory, and this project has no GitHub remote",
-        note: null,
-      };
-    }
-    return { ready: true, reason: null, note: null };
+  private handoff(projectId: string): StudioHandoff {
+    return this.handoffWork.status(this.deps.project(projectId));
   }
 }

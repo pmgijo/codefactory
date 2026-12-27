@@ -7,6 +7,7 @@ import { storyRows } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
 import { BacklogList } from "./backlog-list";
 import { BacklogMap } from "./backlog-map";
+import { HandToFactory } from "./hand-dialog";
 import { StudioHeader } from "./studio-header";
 import type { BacklogMode } from "./studio-nav";
 
@@ -21,12 +22,10 @@ export function BacklogPage({
   projectId,
   view,
   mode,
-  listActions,
 }: {
   projectId: string;
   view: StudioView;
   mode: BacklogMode;
-  listActions?: Parameters<typeof BacklogList>[0]["actions"];
 }) {
   const rows = storyRows(view.doc, view.progress);
   const toDecide = rows.filter((r) => r.stage === "proposed").length;
@@ -63,6 +62,12 @@ export function BacklogPage({
           </Link>
         </div>
       </StudioHeader>
+      {view.handoff.note &&
+        rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
+          <p className="border-b border-border px-5 py-1.5 text-xs text-status-waiting">
+            {view.handoff.note}
+          </p>
+        )}
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">
           Run a scan from Sources. It reads your vision, your sources and the code, and proposes the
@@ -76,7 +81,13 @@ export function BacklogPage({
           </div>
         </EmptyState>
       ) : mode === "list" ? (
-        <BacklogList projectId={projectId} view={view} actions={listActions} />
+        <BacklogList
+          projectId={projectId}
+          view={view}
+          actions={(selected, clear) => (
+            <HandToFactory projectId={projectId} view={view} rows={selected} onDone={clear} />
+          )}
+        />
       ) : (
         <BacklogMap projectId={projectId} view={view} />
       )}

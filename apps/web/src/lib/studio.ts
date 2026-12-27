@@ -9,8 +9,25 @@ export const studioKeys = {
   view: (projectId: string) => ["studio", projectId] as const,
 };
 
-/** A project's Product Studio record changed (`studio.doc.updated`): its view reads again. */
+/** Events that can move a handed story along (its issue, pull request or factory item). */
+const PROGRESS_EVENTS = new Set<string>([
+  "issue.updated",
+  "pr.opened",
+  "pr.updated",
+  "pr.merged",
+  "pr.closed",
+  "factory.item.updated",
+]);
+
+/**
+ * A project's Product Studio record changed (`studio.doc.updated`): its view reads again. GitHub
+ * and factory events re-read open views too, since a handed story's progress comes from them.
+ */
 export function invalidateStudio(queryClient: QueryClient, env: EventEnvelope): void {
+  if (PROGRESS_EVENTS.has(env.type)) {
+    void queryClient.invalidateQueries({ queryKey: ["studio"] });
+    return;
+  }
   if (env.type !== "studio.doc.updated") return;
   void queryClient.invalidateQueries({
     queryKey: studioKeys.view(env.payload.doc.projectId),

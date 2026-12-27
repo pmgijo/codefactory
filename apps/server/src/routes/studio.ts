@@ -2,6 +2,8 @@ import {
   AddStudioSourceRequest,
   DecideStudioStoriesRequest,
   DraftStudioVisionRequest,
+  HandStudioStoriesRequest,
+  type HandStudioStoriesResponse,
   RunStudioScanRequest,
   SaveStudioVisionRequest,
   type StudioView,
@@ -26,7 +28,9 @@ import { jsonBody } from "./validate";
  * removes one. `scans` starts a scan (409 `studio_scan_running`).
  *
  * Stories: PUT edits or decides on one (409 `studio_story_handed`), `stories/decide` accepts,
- * rejects or reopens several (handed ones are skipped).
+ * rejects or reopens several (handed ones are skipped). `stories/hand` raises a GitHub issue for
+ * each accepted story, for the factory (409 `studio_handoff_unavailable`); a story that couldn't
+ * be handed is listed in `failed` with the reason.
  */
 export function projectStudioRoutes(s: AppServices) {
   const id = (c: { req: { param: (k: "id") => string } }) => c.req.param("id");
@@ -57,5 +61,11 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/stories/decide", jsonBody(DecideStudioStoriesRequest), (c) =>
       c.json<StudioView>(s.studio.stories.decide(id(c), c.req.valid("json"))),
-    );
+    )
+    .post("/:id/studio/stories/hand", jsonBody(HandStudioStoriesRequest), async (c) => {
+      s.studio.assertOn();
+      return c.json<HandStudioStoriesResponse>(
+        await s.studio.handoffWork.hand(id(c), c.req.valid("json").storyIds),
+      );
+    });
 }

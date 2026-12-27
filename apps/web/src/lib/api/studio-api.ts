@@ -1,6 +1,7 @@
 import {
   type AddStudioSourceRequest,
   type DecideStudioStoriesRequest,
+  HandStudioStoriesResponse,
   type SaveStudioVisionRequest,
   StudioView,
   type UpdateStudioStoryRequest,
@@ -33,6 +34,8 @@ export interface StudioApi {
     req: UpdateStudioStoryRequest,
   ): Promise<StudioView>;
   decideStories(projectId: string, req: DecideStudioStoriesRequest): Promise<StudioView>;
+  /** One GitHub issue per accepted story, for the factory; 409 `studio_handoff_unavailable`. */
+  handStories(projectId: string, storyIds: string[]): Promise<HandStudioStoriesResponse>;
 }
 
 const enc = encodeURIComponent;
@@ -53,5 +56,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
     decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
+    handStories: (id, storyIds) =>
+      post(`${base(id)}/stories/hand`, { storyIds }, (v) => HandStudioStoriesResponse.parse(v)),
   };
 }
