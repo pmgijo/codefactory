@@ -172,8 +172,11 @@ export function FocusRing({
   unit,
   name,
   sub,
+  kind,
   size = 132,
 }: {
+  /** What it is, shown above its name. */
+  kind: Kind;
   x: number;
   y: number;
   fill: string;
@@ -235,9 +238,12 @@ export function FocusRing({
           <span style={{ fontSize: 11, color: C.muted }}>{unit}</span>
         </div>
       </div>
+      <div style={{ marginTop: 10 }}>
+        <KindTag kind={kind} />
+      </div>
       <div
         style={{
-          marginTop: 10,
+          marginTop: 4,
           fontSize: 14,
           fontWeight: 700,
           textAlign: "center",
@@ -287,4 +293,25 @@ export function cardStyle(opts: {
       ? "0 0 0 5px rgba(236,238,242,0.08), 0 20px 40px rgba(0,0,0,0.55)"
       : "0 10px 24px rgba(0,0,0,0.38)",
   };
+}
+
+/** What a node is: Domain, Capability, Epic or Story, as a small caption. */
+export type Kind = "Product" | "Domain" | "Capability" | "Epic" | "Story";
+
+export function KindTag({ kind, color = C.faint }: { kind: Kind; color?: string }) {
+  return (
+    <span
+      data-kind={kind}
+      style={{
+        fontSize: 10,
+        fontWeight: 600,
+        letterSpacing: "0.06em",
+        textTransform: "uppercase",
+        lineHeight: 1,
+        color,
+      }}
+    >
+      {kind}
+    </span>
+  );
 }

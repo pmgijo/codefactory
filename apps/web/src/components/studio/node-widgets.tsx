@@ -1,5 +1,5 @@
 import type { StudioDomain, StudioStory } from "@codefactory/contracts";
-import { C, type Mark, markStyle, rad } from "./node-parts";
+import { C, KindTag, type Mark, markStyle, rad } from "./node-parts";
 
 /** The node view's domains, story lanes, legend and mini map, in the Studio mockup's look. */
 
@@ -106,7 +106,7 @@ export function DomainRing({
         {domain.name}
       </span>
       <span style={{ fontSize: 11, color: C.muted }}>
-        {domain.capabilities.length} capabilities
+        Domain · {domain.capabilities.length} capabilities
       </span>
     </button>
   );
@@ -223,6 +223,9 @@ export function Lane({
         border: `1px solid ${C.line}`,
       }}
     >
+      <div style={{ padding: "0 2px 6px" }}>
+        <KindTag kind="Story" />
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "0 2px 8px" }}>
         <span style={markStyle(mark)} />
         <span style={{ fontSize: 12.5, fontWeight: 700 }}>{label}</span>

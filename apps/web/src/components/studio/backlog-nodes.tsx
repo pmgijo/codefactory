@@ -5,7 +5,18 @@ import { isGap, legacyFeatures } from "@/lib/studio-legacy";
 import { useCanvas } from "./backlog-map";
 import { CapabilityPanel } from "./capability-panel";
 import { CapabilityCard, EpicCard } from "./node-cards";
-import { C, Edge, FocusRing, type Mark, pctOf, rad, ring, STAGE } from "./node-parts";
+import {
+  C,
+  Edge,
+  FocusRing,
+  type Kind,
+  KindTag,
+  type Mark,
+  pctOf,
+  rad,
+  ring,
+  STAGE,
+} from "./node-parts";
 import { DomainRing, Lane, Legend, MiniMap, SmallDomain } from "./node-widgets";
 
 type Level =
@@ -267,6 +278,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           );
         })}
         <FocusRing
+          kind="Domain"
           x={f[0]}
           y={f[1]}
           fill={ring(k.d, k.p, k.n)}
@@ -333,6 +345,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           );
         })}
         <FocusRing
+          kind="Capability"
           x={cx}
           y={cy}
           fill={ring(k.d, k.p, k.n)}
@@ -391,6 +404,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           />
         ))}
         <FocusRing
+          kind="Epic"
           x={px(104)}
           y={py(320)}
           size={120}
@@ -418,17 +432,19 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
     );
   }
 
-  const crumbs: [string, Level][] = [];
-  if (domain) crumbs.push([domain.name, { at: "domain", domain: domain.id }]);
+  const crumbs: [string, Level, Kind][] = [];
+  if (domain) crumbs.push([domain.name, { at: "domain", domain: domain.id }, "Domain"]);
   if (domain && capability)
     crumbs.push([
       capability.name,
       { at: "capability", domain: domain.id, capability: capability.id },
+      "Capability",
     ]);
   if (domain && capability && epic)
     crumbs.push([
       epic.title,
       { at: "epic", domain: domain.id, capability: capability.id, epic: epic.id },
+      "Epic",
     ]);
   const crumb = (last: boolean) =>
     ({
@@ -452,12 +468,22 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             >
               Product
             </button>
-            {crumbs.map(([label, to], i) => (
+            {crumbs.map(([label, to, kind], i) => (
               <span key={label} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="text-muted-foreground/50">
                   /
                 </span>
-                <button type="button" onClick={() => go(to)} style={crumb(i === crumbs.length - 1)}>
+                <button
+                  type="button"
+                  onClick={() => go(to)}
+                  style={{
+                    ...crumb(i === crumbs.length - 1),
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                  }}
+                >
+                  <KindTag kind={kind} color="var(--muted-foreground)" />
                   {label}
                 </button>
               </span>

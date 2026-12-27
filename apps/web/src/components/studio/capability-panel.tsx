@@ -83,6 +83,9 @@ export function CapabilityPanel({
     <StudioSidePanel label={capability.name} testId="studio-capability-panel">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
         <LookMark look={sum.look} />
+        <span className="shrink-0 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
+          Capability
+        </span>
         <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</h3>
         {!brainstorm && (
           <Button
@@ -129,7 +132,12 @@ export function CapabilityPanel({
               <section key={epic.id} className="space-y-1">
                 <header className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-semibold">{epic.title}</h4>
+                    <h4 className="text-xs font-semibold">
+                      <span className="mr-1.5 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
+                        Epic
+                      </span>
+                      {epic.title}
+                    </h4>
                     <p className="text-2xs text-muted-foreground">Source: {sourceLabel(epic)}</p>
                   </div>
                   <Button
