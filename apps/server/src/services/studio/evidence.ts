@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import { notFound } from "../errors";
 import { askJson, eachLimited } from "./ask";
+import { someText, text } from "./lenient";
 import { codeOutline } from "./material";
 import type { StudioService } from "./studio-service";
 
@@ -31,13 +32,13 @@ const Answer = z.object({
   evidence: z
     .array(
       z.object({
-        location: z.string().trim().max(300).default(""),
-        claim: z.string().trim().min(1).max(1_000),
+        location: text(300).default(""),
+        claim: someText(1_000),
         kind: StudioEvidenceKind.catch("fact"),
         capabilityId: z.string().nullable().default(null),
       }),
     )
-    .max(80),
+    .transform((a) => a.slice(0, 80)),
 });
 
 /** Claims one source gives at most. */
@@ -109,12 +110,28 @@ export class StudioEvidenceWork {
       STUDIO_CODE_SOURCE,
     ];
     const lines: string[] = [];
+    const title = (id: string) =>
+      id === STUDIO_CODE_SOURCE
+        ? "the code"
+        : (doc.sources.find((s) => s.id === id)?.title ?? "a source");
+    const reading = new Set<string>();
     let done = 0;
+    // Says which sources are being read now and how far it got, so the step never just spins.
+    const say = () => {
+      const claims = this.studio.doc(projectId).evidence.length;
+      const now = [...reading].map(title);
+      onStep(
+        `Reading ${now.length ? now.join(", ") : "sources"} into evidence: ${done} of ${ids.length} done, ${claims} claims so far`,
+      );
+    };
     await eachLimited(ids, 3, async (id) => {
+      reading.add(id);
+      say();
       const line = await this.readOne(projectId, id, { force: false, onUsage });
+      reading.delete(id);
       lines.push(line);
       done++;
-      onStep(`Reading sources into evidence (${done} of ${ids.length})`);
+      say();
     });
     return lines;
   }

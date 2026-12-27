@@ -1,0 +1,115 @@
+import { randomUUID } from "node:crypto";
+import {
+  STUDIO_DECIDED_CHANGES_KEPT,
+  type StudioCapability,
+  StudioChange,
+  type StudioDoc,
+  type StudioDomain,
+  type StudioScan,
+} from "@codefactory/contracts";
+import { countBacklog, diffMap, tagEvidence } from "./changes";
+import type { StudioService } from "./studio-service";
+import type { MapAnswer } from "./synth-prompts";
+
+/** How a synthesis run ends: the map it settled, as a direct fill or as changes to review. */
+
+export type SettleContext = {
+  merges: Map<string, string[]>;
+  conflicts: MapAnswer["conflicts"];
+  turns: (id: string) => string[];
+  summary: string;
+  failed: number;
+  direct?: boolean;
+  disputes: NonNullable<StudioScan["checkpoint"]>["disputes"];
+};
+
+/** End the run: fill an empty map directly, or turn the proposal into changes to review. */
+export function settleRun(
+  studio: StudioService,
+  projectId: string,
+  runId: string,
+  doc: StudioDoc,
+  proposed: StudioDomain[],
+  ctx: SettleContext,
+): void {
+  const empty = doc.domains.length === 0;
+  const direct = empty || ctx.direct === true;
+  const changes: StudioChange[] = direct
+    ? []
+    : diffMap(doc.domains, proposed, {
+        runId,
+        merges: ctx.merges,
+        conflicts: ctx.conflicts,
+        turns: ctx.turns,
+      });
+  // What the panel couldn't settle waits for the person even when the map went straight in.
+  const disputes: StudioChange[] = ctx.disputes.map((x) =>
+    StudioChange.parse({
+      id: randomUUID(),
+      runId,
+      op: "dispute",
+      domain: proposed.find((d) => d.capabilities.some((c) => c.id === x.capabilityId))?.name ?? "",
+      capabilityId: x.capabilityId,
+      title: x.title,
+      why: `The panel couldn't settle this on ${x.about} after two rounds. Pick the position to go with; the next synthesis follows it.`,
+      positions: x.positions,
+      debate: x.turns.slice(0, 12),
+    }),
+  );
+  changes.push(...disputes);
+  const failedLine =
+    ctx.failed > 0
+      ? ` ${ctx.failed} capabilit${ctx.failed === 1 ? "y" : "ies"} couldn't be broken down; use Break down on ${ctx.failed === 1 ? "it" : "them"}.`
+      : "";
+  studio.update(projectId, (d) => {
+    const run = d.scans.find((s) => s.id === runId);
+    if (run?.status !== "running") return d;
+    const domains = direct ? proposed : d.domains;
+    const summary = direct
+      ? `${ctx.summary || "The map is in."}${disputes.length ? ` ${disputes.length} questions need your decision.` : ""}${failedLine}`
+      : changes.length > 0
+        ? `${changes.length} changes to review${disputes.length ? `, ${disputes.length} of them for your decision` : ""}.${failedLine}`
+        : `Nothing to change: the map already matches the evidence.${failedLine}`;
+    const decidedChanges = d.changes.filter((c) => c.status !== "pending");
+    return {
+      ...d,
+      domains,
+      evidence: direct ? tagEvidence(d.evidence, domains) : d.evidence,
+      changes: [
+        ...changes,
+        ...d.changes.filter((c) => c.status === "pending"),
+        ...decidedChanges.slice(0, STUDIO_DECIDED_CHANGES_KEPT),
+      ],
+      scans: d.scans.map((s) =>
+        s.id === runId
+          ? {
+              ...s,
+              status: "done" as const,
+              step: null,
+              stepAt: null,
+              checkpoint: null,
+              summary,
+              changes: changes.length,
+              counts: countBacklog(domains),
+              finishedAt: studio.now().toISOString(),
+            }
+          : s,
+      ),
+    };
+  });
+}
+
+export function findCap(domains: StudioDomain[], id: string) {
+  for (const d of domains) {
+    const c = d.capabilities.find((x) => x.id === id);
+    if (c) return { d, c };
+  }
+  return null;
+}
+
+export function replaceCap(domains: StudioDomain[], cap: StudioCapability): StudioDomain[] {
+  return domains.map((d) => ({
+    ...d,
+    capabilities: d.capabilities.map((c) => (c.id === cap.id ? cap : c)),
+  }));
+}

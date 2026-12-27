@@ -6,6 +6,7 @@ import type {
   StudioGoal,
 } from "@codefactory/contracts";
 import { z } from "zod";
+import { someText, text, upTo } from "./lenient";
 
 /** The prompts and answers of a synthesis: the map, then each capability's breakdown. */
 
@@ -14,12 +15,12 @@ export const SYNTH_SYSTEM = [
   "Answer with one JSON object and nothing else.",
 ].join(" ");
 
-const Ids = z.array(z.string()).max(200).default([]);
+const Ids = upTo(z.string(), 200).default([]);
 
 const Gap = z
   .object({
     impact: z.enum(["high", "medium", "low"]).catch("medium"),
-    line: z.string().trim().min(1).max(1_000),
+    line: someText(1_000),
     goalId: z.string().nullable().default(null),
   })
   .nullable()
@@ -27,41 +28,41 @@ const Gap = z
   .catch(null);
 
 export const MapAnswer = z.object({
-  summary: z.string().trim().max(2_000).default(""),
+  summary: text(2_000).default(""),
   domains: z
     .array(
       z.object({
-        name: z.string().trim().min(1).max(200),
-        summary: z.string().trim().max(2_000).default(""),
+        name: someText(200),
+        summary: text(2_000).default(""),
         capabilities: z
           .array(
             z.object({
               id: z.string().nullable().default(null),
-              name: z.string().trim().min(1).max(200),
-              summary: z.string().trim().max(2_000).default(""),
+              name: someText(200),
+              summary: text(2_000).default(""),
               state: z.enum(["built", "partial", "missing"]).catch("partial"),
               gap: Gap,
               evidence: Ids,
               mergeIds: Ids,
             }),
           )
-          .max(60)
+          .transform((a) => a.slice(0, 60))
           .default([]),
       }),
     )
-    .max(40),
+    .transform((a) => a.slice(0, 40)),
   conflicts: z
     .array(
       z.object({
         capabilityId: z.string().nullable().default(null),
-        title: z.string().trim().min(1).max(400),
+        title: someText(400),
         sides: z
-          .array(z.object({ evidenceId: z.string(), says: z.string().trim().min(1).max(1_000) }))
+          .array(z.object({ evidenceId: z.string(), says: someText(1_000) }))
           .min(2)
-          .max(6),
+          .transform((a) => a.slice(0, 6)),
       }),
     )
-    .max(30)
+    .transform((a) => a.slice(0, 30))
     .default([])
     .catch([]),
 });
@@ -69,9 +70,9 @@ export type MapAnswer = z.infer<typeof MapAnswer>;
 
 const Story = z.object({
   id: z.string().nullable().default(null),
-  title: z.string().trim().min(1).max(300),
-  summary: z.string().trim().max(4_000).default(""),
-  acceptanceCriteria: z.array(z.string().trim().min(1).max(1_000)).max(12).default([]),
+  title: someText(300),
+  summary: text(4_000).default(""),
+  acceptanceCriteria: upTo(someText(1_000), 12).default([]),
   evidence: Ids,
 });
 
@@ -80,20 +81,23 @@ export const BreakdownAnswer = z.object({
     .array(
       z.object({
         id: z.string().nullable().default(null),
-        title: z.string().trim().min(1).max(300),
-        summary: z.string().trim().max(4_000).default(""),
+        title: someText(300),
+        summary: text(4_000).default(""),
         source: z
           .object({
             kind: z.enum(["goal", "source", "code"]).catch("code"),
             ref: z.string().nullable().default(null),
-            label: z.string().trim().max(300).default(""),
+            label: text(300).default(""),
           })
           .default({ kind: "code", ref: null, label: "" }),
         evidence: Ids,
-        stories: z.array(Story).max(15).default([]),
+        stories: z
+          .array(Story)
+          .transform((a) => a.slice(0, 15))
+          .default([]),
       }),
     )
-    .max(12),
+    .transform((a) => a.slice(0, 12)),
 });
 export type BreakdownAnswer = z.infer<typeof BreakdownAnswer>;
 
@@ -124,7 +128,7 @@ function goals(vision: { text: string; goals: StudioGoal[] } | null): string {
 /** Conflicts the person already settled, so the panel doesn't raise them again. */
 function settled(changes: StudioChange[]): string {
   const done = changes.filter(
-    (c) => c.op === "conflict" && c.status === "accepted" && c.resolution,
+    (c) => (c.op === "conflict" || c.op === "dispute") && c.status === "accepted" && c.resolution,
   );
   return done.length ? done.map((c) => `- ${c.title}: ${c.resolution}`).join("\n") : "None.";
 }

@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import {
   addStudioUsage,
   STUDIO_DEBATE_TURNS_KEPT,
-  STUDIO_DECIDED_CHANGES_KEPT,
   STUDIO_NO_USAGE,
   STUDIO_SCANS_KEPT,
   type StudioCapability,
   type StudioDebateTurn,
+  type StudioDispute,
   type StudioDoc,
   type StudioDomain,
   type StudioScan,
@@ -15,14 +15,7 @@ import {
 } from "@codefactory/contracts";
 import { conflict, notFound } from "../errors";
 import { eachLimited } from "./ask";
-import {
-  breakdownEpics,
-  countBacklog,
-  diffMap,
-  mergesOf,
-  proposeMap,
-  tagEvidence,
-} from "./changes";
+import { breakdownEpics, mergesOf, proposeMap } from "./changes";
 import { type DebateLog, debate } from "./debate";
 import type { StudioService } from "./studio-service";
 import {
@@ -35,6 +28,7 @@ import {
   mapBrief,
   SYNTH_SYSTEM,
 } from "./synth-prompts";
+import { findCap, replaceCap, type SettleContext, settleRun } from "./synth-settle";
 import { visionForScan } from "./vision";
 
 /** Capabilities broken down at the same time. */
@@ -51,12 +45,31 @@ const BREAKDOWN_LANES = 3;
 export class StudioSynthesis {
   constructor(private readonly studio: StudioService) {}
 
-  /** Start a synthesis (or one capability's breakdown); 409 `studio_scan_running` while one runs. */
-  run(projectId: string, focus: string, capabilityId: string | null): StudioView {
-    if (this.studio.isRunning(projectId, "scan")) {
+  /** True while a run's background job is going. */
+  private active(projectId: string): boolean {
+    return this.studio.anyRunning(projectId, "scan:");
+  }
+
+  /**
+   * Start a synthesis (or one capability's breakdown), or resume a run that stopped from the last
+   * step it finished; 409 `studio_scan_running` while one runs.
+   */
+  run(
+    projectId: string,
+    focus: string,
+    capabilityId: string | null,
+    resume: string | null = null,
+  ): StudioView {
+    if (this.active(projectId)) {
       throw conflict("A synthesis is already running", "studio_scan_running");
     }
     const doc = this.studio.doc(projectId);
+    // Resuming starts a new run from the stopped run's checkpoint and debate, so the stopped run's
+    // own job, if it is still finishing a call, can never write into it.
+    const was = resume ? doc.scans.find((s) => s.id === resume) : null;
+    if (resume && was?.status !== "failed") {
+      throw notFound("No stopped run to resume", "studio_scan_not_found");
+    }
     const cap = capabilityId ? findCap(doc.domains, capabilityId) : null;
     if (capabilityId && !cap) {
       throw notFound(`No capability ${capabilityId}`, "studio_capability_not_found");
@@ -66,118 +79,205 @@ export class StudioSynthesis {
       status: "running",
       startedAt: this.at(),
       finishedAt: null,
-      read: [],
-      summary: cap ? `Breaking down ${cap.c.name}` : focus ? `Synthesizing ${focus}` : "",
+      read: was?.read ?? [],
+      summary: was
+        ? `Resumed: ${was.summary || "synthesis"}`
+        : cap
+          ? `Breaking down ${cap.c.name}`
+          : focus
+            ? `Synthesizing ${focus}`
+            : "",
       error: null,
-      step: "Reading new and changed sources into evidence",
+      step: was?.checkpoint
+        ? "Carrying on from the last step it finished"
+        : "Reading new and changed sources into evidence",
+      stepAt: this.at(),
       counts: null,
-      progress: null,
-      debate: [],
+      progress: was?.progress ?? null,
+      debate: was?.debate ?? [],
       usage: STUDIO_NO_USAGE,
       changes: 0,
-      focus: cap ? cap.c.name : focus,
+      focus: was ? was.focus : cap ? cap.c.name : focus,
+      checkpoint: was?.checkpoint ?? null,
     };
     this.studio.update(projectId, (d) => ({
       ...d,
       scans: [run, ...d.scans].slice(0, STUDIO_SCANS_KEPT),
     }));
-    this.studio.runInBackground(projectId, "scan", async () => {
+    this.start(projectId, run.id, run.focus, cap ? cap.c.id : null);
+    return this.studio.view(projectId);
+  }
+
+  /** Stop a running run; what it finished is kept, so it can be resumed. */
+  cancel(projectId: string, runId: string): StudioView {
+    const doc = this.studio.doc(projectId);
+    if (!doc.scans.some((s) => s.id === runId && s.status === "running")) {
+      throw notFound("No running run", "studio_scan_not_found");
+    }
+    this.fail(projectId, runId, "Cancelled. Resume carries on from the last step it finished.");
+    this.studio.cancelJob(projectId, `scan:${runId}`);
+    return this.studio.view(projectId);
+  }
+
+  private start(projectId: string, runId: string, focus: string, capabilityId: string | null) {
+    this.studio.runInBackground(projectId, `scan:${runId}`, async () => {
       try {
-        if (cap) await this.breakDownOne(projectId, run.id, capabilityId as string);
-        else await this.synthesize(projectId, run.id, focus);
+        if (capabilityId) await this.breakDownOne(projectId, runId, capabilityId);
+        else await this.synthesize(projectId, runId, focus);
       } catch (error) {
-        this.fail(projectId, run.id, String(error));
+        this.fail(projectId, runId, String(error));
       }
     });
-    return this.studio.view(projectId);
   }
 
   private async synthesize(projectId: string, runId: string, focus: string): Promise<void> {
     const log = this.log(projectId, runId);
-    const read = await this.studio.evidence.refresh(projectId, log.usage, (s) =>
-      this.step(projectId, runId, s),
-    );
-    this.patch(projectId, runId, { read });
-    const doc = this.studio.doc(projectId);
-    if (doc.evidence.length === 0) {
-      this.fail(
+    let cp = this.checkpoint(projectId, runId);
+    if (!cp) {
+      const read = await this.studio.evidence.refresh(projectId, log.usage, (s) =>
+        this.step(projectId, runId, s),
+      );
+      this.patch(projectId, runId, { read });
+      const doc = this.studio.doc(projectId);
+      if (doc.evidence.length === 0) {
+        this.fail(
+          projectId,
+          runId,
+          "There's no evidence to synthesize yet: add a source, or check that the code could be read.",
+        );
+        return;
+      }
+      const vision = visionForScan(this.studio.deps.project(projectId));
+      this.step(projectId, runId, "The panel is debating the map");
+      const mapped = await debate(this.studio, log, {
         projectId,
         runId,
-        "There's no evidence to synthesize yet: add a source, or check that the code could be read.",
+        about: focus ? `The map: ${focus}` : "The map",
+        capabilityId: null,
+        job: "studio.map",
+        system: SYNTH_SYSTEM,
+        brief: mapBrief(doc, vision, focus),
+        material: `## Evidence\n${evidenceLines(doc, doc.evidence)}`,
+        schema: MapAnswer,
+        describe: describeMap,
+      });
+      if ("error" in mapped) {
+        this.fail(projectId, runId, `The panel couldn't settle the map: ${mapped.error}`);
+        return;
+      }
+      const settled = new Set(
+        mapped.answer.domains.flatMap((x) => x.capabilities.map((y) => y.name)),
       );
-      return;
+      const proposed = proposeMap(doc.domains, mapped.answer, focus.length > 0).map((d) => ({
+        ...d,
+        capabilities: d.capabilities.map((c) =>
+          settled.has(c.name) ? { ...c, decision: c.decision ?? mapped.decision } : c,
+        ),
+      }));
+      // Break down each capability that is partly built or missing and has no epics, or new evidence.
+      const before = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
+      const targets = proposed.flatMap((d) =>
+        d.capabilities
+          .filter((c) => c.state !== "built" && (!focus || settled.has(c.name)))
+          .filter((c) => {
+            const was = before.get(c.id);
+            return (
+              !was || was.epics.length === 0 || c.evidence.some((e) => !was.evidence.includes(e))
+            );
+          })
+          .map((c) => c.id),
+      );
+      cp = {
+        proposed,
+        targets,
+        done: [],
+        turns: { map: mapped.turns },
+        merges: Object.fromEntries(mergesOf(doc.domains, mapped.answer, proposed)),
+        conflicts: mapped.answer.conflicts,
+        summary: mapped.answer.summary,
+        disputes: mapped.disputes.map((x) => ({
+          ...x,
+          about: "The map",
+          capabilityId: null,
+          turns: mapped.turns,
+        })),
+      };
+      this.patch(projectId, runId, { checkpoint: cp });
     }
-    const vision = visionForScan(this.studio.deps.project(projectId));
-    this.step(projectId, runId, "The panel is debating the map");
-    const mapped = await debate(this.studio, log, {
-      projectId,
-      runId,
-      about: focus ? `The map: ${focus}` : "The map",
-      capabilityId: null,
-      job: "studio.map",
-      system: SYNTH_SYSTEM,
-      brief: mapBrief(doc, vision, focus),
-      material: `## Evidence\n${evidenceLines(doc, doc.evidence)}`,
-      schema: MapAnswer,
-      describe: describeMap,
-    });
-    if ("error" in mapped) {
-      this.fail(projectId, runId, `The panel couldn't settle the map: ${mapped.error}`);
-      return;
-    }
-    const mapTurns = mapped.turns;
-    let proposed = proposeMap(doc.domains, mapped.answer, focus.length > 0);
-    const merges = mergesOf(doc.domains, mapped.answer, proposed);
-    // Capabilities the map settled carry the panel's decision.
-    proposed = proposed.map((d) => ({
-      ...d,
-      capabilities: d.capabilities.map((c) =>
-        mapped.answer.domains.some((x) => x.capabilities.some((y) => y.name === c.name))
-          ? { ...c, decision: c.decision ?? mapped.decision }
-          : c,
-      ),
-    }));
+    const plan = cp;
 
-    // Break down each capability that is partly built or missing and has no epics, or new evidence.
-    const before = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
-    const targets = proposed.flatMap((d) =>
-      d.capabilities
-        .filter((c) => c.state !== "built")
-        .filter((c) => {
-          const was = before.get(c.id);
-          return (
-            !was || was.epics.length === 0 || c.evidence.some((e) => !was.evidence.includes(e))
-          );
-        })
-        .filter(
-          (c) =>
-            !focus ||
-            mapped.answer.domains.some((x) => x.capabilities.some((y) => y.name === c.name)),
-        )
-        .map((c) => ({ domain: d.name, cap: c })),
-    );
-    const turnsByCap = new Map<string, string[]>();
-    let done = 0;
+    const vision = visionForScan(this.studio.deps.project(projectId));
+    const todo = plan.targets.filter((id) => !plan.done.includes(id));
+    let done = plan.done.length;
     let failed = 0;
-    this.patch(projectId, runId, { progress: { done: 0, total: targets.length } });
-    const withMap = { ...doc, domains: proposed };
-    await eachLimited(targets, BREAKDOWN_LANES, async ({ domain, cap }) => {
-      this.step(projectId, runId, `The panel is breaking down ${domain} › ${cap.name}`);
-      const result = await this.breakdown(projectId, runId, log, withMap, domain, cap, vision);
-      if (result) {
-        turnsByCap.set(cap.id, result.turns);
-        proposed = replaceCap(proposed, result.cap);
-      } else failed++;
+    const total = plan.targets.length;
+    this.patch(projectId, runId, { progress: { done, total } });
+    await eachLimited(todo, BREAKDOWN_LANES, async (id) => {
+      if (!this.stillRunning(projectId, runId)) return;
+      const current = this.checkpoint(projectId, runId);
+      if (!current) return;
+      const found = findCap(current.proposed, id);
+      if (!found) return;
+      this.step(projectId, runId, `The panel is breaking down ${found.d.name} › ${found.c.name}`);
+      const withMap = { ...this.studio.doc(projectId), domains: current.proposed };
+      const result = await this.breakdown(
+        projectId,
+        runId,
+        log,
+        withMap,
+        found.d.name,
+        found.c,
+        vision,
+      );
+      if (!result) {
+        failed++;
+        return;
+      }
       done++;
-      this.patch(projectId, runId, { progress: { done, total: targets.length } });
+      // Each finished breakdown is kept at once, so a stop never loses it.
+      this.edit(projectId, runId, (s) =>
+        s.checkpoint
+          ? {
+              ...s,
+              progress: { done, total },
+              checkpoint: {
+                ...s.checkpoint,
+                proposed: replaceCap(s.checkpoint.proposed, result.cap),
+                done: [...s.checkpoint.done, id],
+                turns: { ...s.checkpoint.turns, [id]: result.turns },
+                disputes: [
+                  ...s.checkpoint.disputes,
+                  ...result.disputes.map((x) => ({
+                    ...x,
+                    about: found.c.name,
+                    capabilityId: id,
+                    turns: result.turns,
+                  })),
+                ],
+              },
+            }
+          : s,
+      );
     });
-    this.settle(projectId, runId, doc, proposed, {
-      merges,
-      conflicts: mapped.answer.conflicts,
-      turns: (id) => [...mapTurns, ...(turnsByCap.get(id) ?? [])],
-      summary: mapped.answer.summary,
+    const final = this.checkpoint(projectId, runId);
+    if (!final) return;
+    const mapTurns = final.turns.map ?? [];
+    this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, {
+      merges: new Map(Object.entries(final.merges)),
+      conflicts: final.conflicts,
+      turns: (id) => [...mapTurns, ...(final.turns[id] ?? [])],
+      summary: final.summary,
       failed,
+      disputes: final.disputes,
     });
+  }
+
+  private stillRunning(projectId: string, runId: string): boolean {
+    return this.studio.doc(projectId).scans.some((s) => s.id === runId && s.status === "running");
+  }
+
+  private checkpoint(projectId: string, runId: string) {
+    return this.studio.doc(projectId).scans.find((s) => s.id === runId)?.checkpoint ?? null;
   }
 
   private async breakDownOne(projectId: string, runId: string, capabilityId: string) {
@@ -206,6 +306,12 @@ export class StudioSynthesis {
       turns: () => result.turns,
       summary: "",
       failed: 0,
+      disputes: result.disputes.map((x) => ({
+        ...x,
+        about: found.c.name,
+        capabilityId: found.c.id,
+        turns: result.turns,
+      })),
       // A capability with nothing under it yet takes the breakdown straight away.
       direct: found.c.epics.length === 0,
     });
@@ -220,7 +326,7 @@ export class StudioSynthesis {
     domain: string,
     cap: StudioCapability,
     vision: ReturnType<typeof visionForScan>,
-  ): Promise<{ cap: StudioCapability; turns: string[] } | null> {
+  ): Promise<{ cap: StudioCapability; turns: string[]; disputes: StudioDispute[] } | null> {
     const brief = breakdownBrief(doc, domain, cap, vision);
     const result = await debate(this.studio, log, {
       projectId,
@@ -241,6 +347,7 @@ export class StudioSynthesis {
     return {
       cap: { ...cap, epics, decision: cap.decision ?? result.decision },
       turns: result.turns,
+      disputes: result.disputes,
     };
   }
 
@@ -250,63 +357,9 @@ export class StudioSynthesis {
     runId: string,
     doc: StudioDoc,
     proposed: StudioDomain[],
-    ctx: {
-      merges: Map<string, string[]>;
-      conflicts: MapAnswer["conflicts"];
-      turns: (id: string) => string[];
-      summary: string;
-      failed: number;
-      direct?: boolean;
-    },
+    ctx: SettleContext,
   ) {
-    const empty = doc.domains.length === 0;
-    const direct = empty || ctx.direct === true;
-    const changes = direct
-      ? []
-      : diffMap(doc.domains, proposed, {
-          runId,
-          merges: ctx.merges,
-          conflicts: ctx.conflicts,
-          turns: ctx.turns,
-        });
-    const failedLine =
-      ctx.failed > 0
-        ? ` ${ctx.failed} capabilit${ctx.failed === 1 ? "y" : "ies"} couldn't be broken down; use Break down on ${ctx.failed === 1 ? "it" : "them"}.`
-        : "";
-    this.studio.update(projectId, (d) => {
-      const run = d.scans.find((s) => s.id === runId);
-      if (run?.status !== "running") return d;
-      const domains = direct ? proposed : d.domains;
-      const summary = direct
-        ? `${ctx.summary || "The map is in."}${failedLine}`
-        : changes.length > 0
-          ? `${changes.length} changes to review.${failedLine}`
-          : `Nothing to change: the map already matches the evidence.${failedLine}`;
-      const decidedChanges = d.changes.filter((c) => c.status !== "pending");
-      return {
-        ...d,
-        domains,
-        evidence: direct ? tagEvidence(d.evidence, domains) : d.evidence,
-        changes: [
-          ...changes,
-          ...d.changes.filter((c) => c.status === "pending"),
-          ...decidedChanges.slice(0, STUDIO_DECIDED_CHANGES_KEPT),
-        ],
-        scans: d.scans.map((s) =>
-          s.id === runId
-            ? {
-                ...s,
-                status: "done" as const,
-                step: null,
-                summary,
-                changes: changes.length,
-                counts: countBacklog(domains),
-                finishedAt: this.at(),
-              }
-            : s,
-        ),
-      };
-    });
+    settleRun(this.studio, projectId, runId, doc, proposed, ctx);
   }
 
   /** Where a run's debate turns and usage go. */
@@ -339,7 +392,7 @@ export class StudioSynthesis {
   }
 
   private step(projectId: string, runId: string, step: string) {
-    this.patch(projectId, runId, { step });
+    this.patch(projectId, runId, { step, stepAt: this.at() });
   }
 
   private fail(projectId: string, runId: string, error: string) {
@@ -349,19 +402,4 @@ export class StudioSynthesis {
   private at(): string {
     return this.studio.now().toISOString();
   }
-}
-
-function findCap(domains: StudioDomain[], id: string) {
-  for (const d of domains) {
-    const c = d.capabilities.find((x) => x.id === id);
-    if (c) return { d, c };
-  }
-  return null;
-}
-
-function replaceCap(domains: StudioDomain[], cap: StudioCapability): StudioDomain[] {
-  return domains.map((d) => ({
-    ...d,
-    capabilities: d.capabilities.map((c) => (c.id === cap.id ? cap : c)),
-  }));
 }

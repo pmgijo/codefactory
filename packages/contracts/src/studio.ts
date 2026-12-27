@@ -3,8 +3,10 @@ import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
 import {
   StudioConflictSide,
+  StudioDebater,
   StudioDebateTurn,
   StudioDecision,
+  StudioDispute,
   StudioEvidence,
   StudioEvidenceRead,
   StudioUsage,
@@ -134,6 +136,44 @@ export const StudioScan = z.object({
   /** Changes it proposed for review (0 when it filled an empty map directly). */
   changes: z.int().nonnegative().default(0),
   focus: z.string().default(""),
+  /** When the current step started, for its running time. */
+  stepAt: Timestamp.nullable().default(null),
+  /**
+   * What the run finished so far: the settled map, as each breakdown lands in it. A run that
+   * stopped (cancelled, failed, or the server restarted) resumes from here.
+   */
+  checkpoint: z
+    .object({
+      proposed: z.array(z.lazy(() => StudioDomain)),
+      /** Capabilities still to break down, and those done. */
+      targets: z.array(z.string()).default([]),
+      done: z.array(z.string()).default([]),
+      /** Debate turn ids by capability id, and the map's under `map`. */
+      turns: z.record(z.string(), z.array(z.string())).default({}),
+      merges: z.record(z.string(), z.array(z.string())).default({}),
+      conflicts: z
+        .array(
+          z.object({
+            capabilityId: z.string().nullable().default(null),
+            title: Text(400).min(1),
+            sides: z.array(StudioConflictSide).max(6),
+          }),
+        )
+        .default([]),
+      summary: z.string().default(""),
+      /** Questions the panel couldn't settle, by what was debated. */
+      disputes: z
+        .array(
+          StudioDispute.extend({
+            about: Text(300).default(""),
+            capabilityId: z.string().nullable().default(null),
+            turns: z.array(z.string()).default([]),
+          }),
+        )
+        .default([]),
+    })
+    .nullable()
+    .default(null),
 });
 export type StudioScan = z.infer<typeof StudioScan>;
 
@@ -260,6 +300,8 @@ export const StudioChangeOp = z.enum([
   "add-story",
   "edit-story",
   "conflict",
+  /** A question the panel couldn't settle, for the person to decide. */
+  "dispute",
 ]);
 export type StudioChangeOp = z.infer<typeof StudioChangeOp>;
 
@@ -300,6 +342,11 @@ export const StudioChange = z.object({
   mergeIds: z.array(z.string()).default([]),
   /** For a conflict: what each source says. */
   sides: z.array(StudioConflictSide).max(6).default([]),
+  /** For a dispute: each specialist's position. */
+  positions: z
+    .array(z.object({ who: StudioDebater, says: Text(1_000).min(1) }))
+    .max(6)
+    .default([]),
   evidence: z.array(z.string()).max(40).default([]),
   /** The debate turns behind it. */
   debate: z.array(z.string()).max(12).default([]),

@@ -105,6 +105,8 @@ export const RunStudioScanRequest = z.object({
   focus: z.string().trim().max(200).default(""),
   /** Break down one capability into epics and stories, instead of synthesizing the whole map. */
   capabilityId: z.string().nullable().default(null),
+  /** Resume a run that stopped, from the last step it finished. */
+  resume: z.string().nullable().default(null),
 });
 export type RunStudioScanRequest = z.infer<typeof RunStudioScanRequest>;
 

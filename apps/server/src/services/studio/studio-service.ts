@@ -145,10 +145,12 @@ export class StudioService {
     prompt: string,
     opts: StudioCompleteOptions = {},
   ): Promise<string | null> {
-    return this.deps.complete(job, system, prompt, {
+    let reported = false;
+    const answer = this.deps.complete(job, system, prompt, {
       timeoutMs: opts.timeoutMs,
       onFailure: opts.onFailure,
       onUsage: (u) => {
+        reported = true;
         try {
           this.deps.recordUsage?.(projectId, job, u);
         } catch (error) {
@@ -161,6 +163,13 @@ export class StudioService {
           costUsd: u.costUsd,
         });
       },
+    });
+    // A provider that reports no usage still made a call: count it, with no tokens or cost.
+    return answer.then((text) => {
+      if (text !== null && !reported) {
+        opts.onUsage?.({ calls: 1, inputTokens: 0, outputTokens: 0, costUsd: null });
+      }
+      return text;
     });
   }
 
@@ -177,6 +186,20 @@ export class StudioService {
 
   isRunning(projectId: string, job: string): boolean {
     return this.running.has(`${projectId}:${job}`);
+  }
+
+  /**
+   * Forget a background job, so a new one can start at once. The old one's later writes are
+   * dropped by its owner (a cancelled run no longer reads as running).
+   */
+  cancelJob(projectId: string, job: string): void {
+    this.running.delete(`${projectId}:${job}`);
+  }
+
+  /** True while any job whose name starts with `prefix` runs for the project. */
+  anyRunning(projectId: string, prefix: string): boolean {
+    for (const key of this.running) if (key.startsWith(`${projectId}:${prefix}`)) return true;
+    return false;
   }
 
   /**
@@ -243,15 +266,26 @@ export class StudioService {
         ),
       };
     }
-    if (doc.scans.some((s) => s.status === "running") && !this.isRunning(doc.projectId, "scan")) {
+    const stuckRun = (s: StudioDoc["scans"][number]) =>
+      s.status === "running" && !this.isRunning(doc.projectId, `scan:${s.id}`);
+    if (doc.scans.some(stuckRun)) {
       next = {
         ...next,
         scans: next.scans.map((s) =>
-          s.status === "running" ? { ...s, status: "failed", error: why, finishedAt: at } : s,
+          stuckRun(s)
+            ? {
+                ...s,
+                status: "failed",
+                error: `${why}${s.checkpoint ? " Resume carries on from the last step it finished." : ""}`,
+                step: null,
+                finishedAt: at,
+              }
+            : s,
         ),
       };
     }
-    const running = (job: string) => this.isRunning(doc.projectId, job);
+    const running = (job: string) =>
+      job === "scan" ? this.anyRunning(doc.projectId, "scan:") : this.isRunning(doc.projectId, job);
     return settleEvidence(settleSignals(next, running, why), running, why);
   }
 

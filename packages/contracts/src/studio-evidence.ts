@@ -64,10 +64,15 @@ export const STUDIO_NO_USAGE: StudioUsage = {
 export const StudioDebater = z.enum(["lead", "experience", "policy", "codebase", "users"]);
 export type StudioDebater = z.infer<typeof StudioDebater>;
 
-/** One turn of a synthesis debate: the draft, a specialist's critique, or what was agreed. */
+/**
+ * One turn of a synthesis debate: the lead's draft, a specialist's critique (round 1), the lead's
+ * revised draft, a specialist's response to it (round 2, only those with concerns left), or what
+ * was agreed.
+ */
 export const StudioDebateTurn = z.object({
   id: Id,
-  step: z.enum(["draft", "critique", "agree"]),
+  step: z.enum(["draft", "critique", "revise", "respond", "agree"]),
+  round: z.int().min(1).max(2).default(1),
   who: StudioDebater,
   /** What is being debated: "The map", or a capability's name. */
   about: Text(300).min(1),
@@ -79,6 +84,8 @@ export const StudioDebateTurn = z.object({
   /** Evidence ids the turn cites. */
   evidence: z.array(z.string()).max(40).default([]),
   usage: StudioUsage.nullable().default(null),
+  /** When a reply couldn't be read: what came back, cut short. */
+  raw: z.string().max(4_000).default(""),
   at: Timestamp,
 });
 export type StudioDebateTurn = z.infer<typeof StudioDebateTurn>;
@@ -98,6 +105,16 @@ export const StudioConflictSide = z.object({
   says: Text(1_000).min(1),
 });
 export type StudioConflictSide = z.infer<typeof StudioConflictSide>;
+
+/** A question the panel couldn't settle: each specialist's position, for the person to decide. */
+export const StudioDispute = z.object({
+  title: Text(400).min(1),
+  positions: z
+    .array(z.object({ who: StudioDebater, says: Text(1_000).min(1) }))
+    .min(1)
+    .max(6),
+});
+export type StudioDispute = z.infer<typeof StudioDispute>;
 
 /** Debate turns a run keeps. */
 export const STUDIO_DEBATE_TURNS_KEPT = 400;

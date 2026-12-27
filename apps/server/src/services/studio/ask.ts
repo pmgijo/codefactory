@@ -1,5 +1,6 @@
 import type { StudioUsage } from "@codefactory/contracts";
 import type { z } from "zod";
+import { parseIssue } from "./lenient";
 import { parseJsonObject } from "./prompts";
 import type { StudioService } from "./studio-service";
 
@@ -12,11 +13,20 @@ export const STEP_TIMEOUT_MS = 300_000;
  */
 export const STEP_DEADLINE_MS = STEP_TIMEOUT_MS + 60_000;
 
-export type Asked<T> = { ok: true; data: T } | { ok: false; error: string };
+export type Asked<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      error: string;
+      /** The reply that couldn't be read, cut short, so the person can see what came back. */
+      raw?: string;
+      /** Why it couldn't be read, for the repair prompt. */
+      issue?: string;
+    };
 
 /**
- * One agent call that answers JSON, parsed with `schema`. Gives up after `STEP_DEADLINE_MS`; the
- * error says why in words the person can act on.
+ * One agent call that answers JSON, parsed with `schema`, tried once more if it fails. Each try
+ * gives up after `STEP_DEADLINE_MS`; the error says why in words the person can act on.
  */
 export async function askJson<T>(
   studio: StudioService,
@@ -25,7 +35,33 @@ export async function askJson<T>(
   system: string,
   prompt: string,
   schema: z.ZodType<T>,
-  opts: { onUsage?: (u: StudioUsage) => void; onFailure?: (why: string) => void } = {},
+  opts: {
+    onUsage?: (u: StudioUsage) => void;
+    onFailure?: (why: string) => void;
+    /** Told that the first try failed and why, as the second starts. */
+    onRetry?: (why: string) => void;
+  } = {},
+): Promise<Asked<T>> {
+  const first = await askOnce(studio, projectId, job, system, prompt, schema, opts);
+  if (first.ok) return first;
+  opts.onRetry?.(first.error);
+  // A reply that couldn't be read is asked again with what was wrong with it.
+  const retry =
+    first.raw !== undefined
+      ? `${prompt}\n\n## Your last answer couldn't be read\nProblem: ${first.issue ?? "not valid JSON"}.\nAnswer again with only the JSON object in the shape asked for: no prose, no code fence.`
+      : prompt;
+  const second = await askOnce(studio, projectId, job, system, retry, schema, opts);
+  return second.ok ? second : { ...second, error: `${second.error} (tried twice)` };
+}
+
+async function askOnce<T>(
+  studio: StudioService,
+  projectId: string,
+  job: string,
+  system: string,
+  prompt: string,
+  schema: z.ZodType<T>,
+  opts: { onUsage?: (u: StudioUsage) => void; onFailure?: (why: string) => void },
 ): Promise<Asked<T>> {
   const failures: string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -56,10 +92,16 @@ export async function askJson<T>(
       error: `No agent answered${why}. Check that an agent is installed and signed in (Settings, Agents).`,
     };
   }
-  const parsed = schema.safeParse(parseJsonObject(text));
-  return parsed.success
-    ? { ok: true, data: parsed.data }
-    : { ok: false, error: "The agent's answer couldn't be read." };
+  const json = parseJsonObject(text);
+  const parsed = schema.safeParse(json);
+  if (parsed.success) return { ok: true, data: parsed.data };
+  const issue = json === null ? "no JSON object found in the reply" : parseIssue(parsed.error);
+  return {
+    ok: false,
+    error: `The agent's answer couldn't be read (${issue})`,
+    raw: text.slice(0, 4_000),
+    issue,
+  };
 }
 
 /** Run `work` on each item, at most `limit` at a time, in order of start. */

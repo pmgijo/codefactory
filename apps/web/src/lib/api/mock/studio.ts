@@ -203,6 +203,14 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         return { ...d, evidence, domains, changes, scans: [scan, ...d.scans] };
       }),
     readEvidence: async (projectId) => view(projectId),
+    resumeScan: async (projectId) => view(projectId),
+    cancelScan: async (projectId, runId) =>
+      change(projectId, (d) => ({
+        ...d,
+        scans: d.scans.map((s) =>
+          s.id === runId ? { ...s, status: "failed" as const, error: "Cancelled." } : s,
+        ),
+      })),
     // The mock applies an accepted new capability and notes the rest.
     decideChanges: async (projectId, req) =>
       change(projectId, (d) => {

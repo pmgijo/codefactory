@@ -31,6 +31,15 @@ export class StudioReviewWork {
           decided.set(change.id, { ...change, status: "rejected" });
           continue;
         }
+        if (change.op === "dispute") {
+          const side = change.positions.find((p) => p.who === req.pick);
+          decided.set(change.id, {
+            ...change,
+            status: "accepted",
+            resolution: side ? `Go with the ${WHO[side.who]}: ${side.says}` : "Noted",
+          });
+          continue;
+        }
         if (change.op === "conflict") {
           const side = change.sides.find((s) => s.evidenceId === req.pick);
           decided.set(change.id, {
@@ -62,6 +71,14 @@ export class StudioReviewWork {
     return this.studio.view(projectId);
   }
 }
+
+const WHO = {
+  lead: "lead analyst",
+  experience: "customer experience specialist",
+  policy: "policy and risk specialist",
+  codebase: "codebase analyst",
+  users: "users (SOP personas)",
+} as const;
 
 function sourceOf(
   doc: {

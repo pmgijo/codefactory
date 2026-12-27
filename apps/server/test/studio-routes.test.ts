@@ -249,7 +249,7 @@ describe("Product Studio routes", () => {
     };
     answers.set("studio.map", JSON.stringify(map));
     answers.set(
-      "studio.map.agree",
+      "studio.map.revise",
       JSON.stringify({ ...map, decision: { agreed: "Site visits are missing.", disagreed: "" } }),
     );
     const breakdown = {
@@ -266,7 +266,7 @@ describe("Product Studio routes", () => {
     };
     answers.set("studio.breakdown", JSON.stringify(breakdown));
     answers.set(
-      "studio.breakdown.agree",
+      "studio.breakdown.revise",
       JSON.stringify({ ...breakdown, decision: { agreed: "Two stories.", disagreed: "" } }),
     );
     await api("POST", `${base}/scans`, {});
@@ -314,7 +314,15 @@ describe("Product Studio routes", () => {
       ],
     };
     answers.set("studio.map", JSON.stringify(withSettlement));
-    answers.set("studio.map.agree", JSON.stringify(withSettlement));
+    // The policy specialist's concern isn't taken, goes back in round 2, and is still a concern:
+    // it waits for the person as a decision.
+    answers.set(
+      "studio.map.revise",
+      JSON.stringify({
+        ...withSettlement,
+        open: [{ who: "policy", concern: "Cite clause 4.2.1" }],
+      }),
+    );
     await api("POST", `${base}/scans`, {});
     const second = await waitFor(
       () => api("GET", base),
@@ -325,7 +333,12 @@ describe("Product Studio routes", () => {
     const pending = second.body.doc.changes.filter(
       (c: { status: string }) => c.status === "pending",
     );
-    expect(pending.map((c: { op: string }) => c.op)).toContain("add-capability");
+    expect(pending.map((c: { op: string }) => c.op)).toEqual(
+      expect.arrayContaining(["add-capability", "dispute"]),
+    );
+    expect(
+      second.body.doc.scans[0].debate.some((t: { step: string }) => t.step === "respond"),
+    ).toBe(true);
     const accepted = await api("POST", `${base}/changes/decide`, {
       ids: pending.map((c: { id: string }) => c.id),
       decision: "accept",

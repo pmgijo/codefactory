@@ -34,7 +34,8 @@ import { jsonBody } from "./validate";
  * `sources/read` reads a meeting, chat, email, document, public link or Teams meeting or chat,
  * with the same request and errors as a requirements brief's source; DELETE removes one. Adding a source reads it into evidence in the background; `sources/:id/evidence` reads it again.
  * `scans` starts a synthesis, or with `capabilityId` one capability's breakdown (409
- * `studio_scan_running`, 404 `studio_capability_not_found`); `changes/decide` accepts or rejects
+ * `studio_scan_running`, 404 `studio_capability_not_found`); with `resume` a stopped run carries on
+ * from its checkpoint as a new run (404 `studio_scan_not_found`); `scans/:runId/cancel` stops one; `changes/decide` accepts or rejects
  * the changes it proposed (400 `studio_change_not_found`).
  *
  * Legacy: `legacy/scan` scans one module of the legacy source (409 `studio_no_legacy`,
@@ -89,8 +90,16 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
       c.json<StudioView>(
-        s.studio.synthesis.run(id(c), c.req.valid("json").focus, c.req.valid("json").capabilityId),
+        s.studio.synthesis.run(
+          id(c),
+          c.req.valid("json").focus,
+          c.req.valid("json").capabilityId,
+          c.req.valid("json").resume,
+        ),
       ),
+    )
+    .post("/:id/studio/scans/:runId/cancel", (c) =>
+      c.json<StudioView>(s.studio.synthesis.cancel(id(c), c.req.param("runId"))),
     )
     .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
       c.json<StudioView>(s.studio.review.decide(id(c), c.req.valid("json"))),

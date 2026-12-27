@@ -216,6 +216,8 @@ export function sampleDebate(at: string, evidence: StudioEvidence[]): StudioDeba
   ): StudioDebateTurn => ({
     id,
     step,
+    round: 1,
+    raw: "",
     who,
     about,
     capabilityId: about === "The map" ? null : "c-site",

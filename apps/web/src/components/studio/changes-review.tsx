@@ -28,6 +28,7 @@ const OP_LABEL: Record<StudioChange["op"], string> = {
   "add-story": "New story",
   "edit-story": "Reword",
   conflict: "Conflict",
+  dispute: "Needs your decision",
 };
 
 function Before({ change }: { change: StudioChange }) {
@@ -101,7 +102,7 @@ function ChangeRow({
           <span
             className={cn(
               "shrink-0 rounded-[4px] border px-1.5 text-3xs font-medium",
-              change.op === "conflict"
+              change.op === "conflict" || change.op === "dispute"
                 ? "border-status-waiting/50 text-status-waiting"
                 : "border-border text-muted-foreground",
             )}
@@ -116,7 +117,7 @@ function ChangeRow({
           )}
         </button>
         {pending ? (
-          change.op === "conflict" ? (
+          change.op === "conflict" || change.op === "dispute" ? (
             <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
               Pick a side
             </Button>
@@ -155,7 +156,28 @@ function ChangeRow({
       </div>
       {open && (
         <div className="space-y-2.5 pr-5 pb-3 pl-10 text-xs">
-          {change.op === "conflict" ? (
+          {change.op === "dispute" ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {change.positions.map((p) => (
+                <div key={p.who} className="space-y-1.5 rounded-md border border-border px-3 py-2">
+                  <p className="text-2xs font-medium text-muted-foreground">
+                    {DEBATER_LABEL[p.who]}
+                  </p>
+                  <p>{p.says}</p>
+                  {pending && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={decide.isPending}
+                      onClick={() => decide.mutate({ decision: "accept", pick: p.who })}
+                    >
+                      Go with this
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : change.op === "conflict" ? (
             <div className="grid gap-2 sm:grid-cols-2">
               {change.sides.map((side) => {
                 const e = doc.evidence.find((x) => x.id === side.evidenceId);
@@ -222,6 +244,9 @@ function ChangeRow({
   );
 }
 
+/** A change that needs a side picked, not a plain accept. */
+const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
+
 export function ChangesReview({
   projectId,
   view,
@@ -237,8 +262,8 @@ export function ChangesReview({
     projectId,
     (c, id, decision: "accept" | "reject") =>
       c.studio.decideChanges(id, {
-        // Conflicts wait for a side to be picked; Accept all leaves them.
-        ids: pending.filter((x) => decision === "reject" || x.op !== "conflict").map((x) => x.id),
+        // Conflicts and disputes wait for a side to be picked; Accept all leaves them.
+        ids: pending.filter((x) => decision === "reject" || !sided(x)).map((x) => x.id),
         decision,
         pick: null,
       }),
@@ -272,7 +297,7 @@ export function ChangesReview({
           </Button>
           <Button
             size="xs"
-            disabled={decideAll.isPending || pending.every((c) => c.op === "conflict")}
+            disabled={decideAll.isPending || pending.every(sided)}
             onClick={() => decideAll.mutate("accept")}
           >
             <Check /> Accept all

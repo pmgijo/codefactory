@@ -1,12 +1,22 @@
 import type { StudioDebateTurn, StudioDoc, StudioScan } from "@codefactory/contracts";
-import { CircleAlert, CircleCheck, CircleX, Gavel, Loader2, PenLine } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Gavel,
+  Loader2,
+  PenLine,
+  RefreshCw,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DEBATER_LABEL, EvidenceChips, usageText } from "./synth-bits";
 
 /**
  * How the panel reached its outcome, topic by topic (the map, then each capability): the lead
- * analyst's draft, each specialist's critique side by side, and what they agreed, with where a
- * specialist still disagrees. Live while a synthesis runs; kept afterwards as that run's history.
+ * analyst's draft, round 1 (each specialist's critique side by side), the revised draft, round 2
+ * (concerns the lead didn't take go back to who raised them), and what they agreed, with anything
+ * still disputed sent to you. Live while a synthesis runs; kept afterwards as that run's history.
  */
 
 const VERDICT = {
@@ -26,6 +36,38 @@ function topics(turns: StudioDebateTurn[]): { about: string; turns: StudioDebate
   return out;
 }
 
+/** How long a running turn has been at it, ticking each second. */
+function Elapsed({ since }: { since: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(t);
+  }, []);
+  const secs = Math.max(0, Math.round((now - new Date(since).getTime()) / 1_000));
+  return (
+    <span className="tabular-nums">
+      {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+    </span>
+  );
+}
+
+/** A failed turn: why, and what the agent sent back when it couldn't be read. */
+function Failed({ turn }: { turn: StudioDebateTurn }) {
+  return (
+    <div className="space-y-0.5">
+      <p className="text-2xs text-status-failed">{turn.line || "No answer."}</p>
+      {turn.raw && (
+        <details className="text-3xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">What the agent sent back</summary>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded border border-border bg-muted/30 p-1.5 font-mono">
+            {turn.raw}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function Critique({ doc, turn }: { doc: StudioDoc; turn: StudioDebateTurn }) {
   const v = turn.verdict ? VERDICT[turn.verdict] : null;
   return (
@@ -36,18 +78,23 @@ function Critique({ doc, turn }: { doc: StudioDoc; turn: StudioDebateTurn }) {
       <div className="flex items-center gap-1.5 text-2xs">
         <span className="font-medium text-foreground">{DEBATER_LABEL[turn.who]}</span>
         {turn.status === "running" ? (
-          <span className="flex items-center gap-1 text-muted-foreground">
-            <Loader2 className="size-3 animate-spin" /> Reading the draft…
+          <span className="ml-auto flex items-center gap-1 text-muted-foreground">
+            <Loader2 className="size-3 animate-spin" />
+            {turn.line || "Reading the draft"} · <Elapsed since={turn.at} />
           </span>
         ) : v ? (
           <span className={cn("ml-auto flex items-center gap-1", v.tone)}>
             <v.icon className="size-3" /> {v.label}
           </span>
         ) : turn.status === "failed" ? (
-          <span className="ml-auto text-status-failed">Didn't answer</span>
+          <span className="ml-auto text-status-failed">Didn't answer; the debate went on</span>
         ) : null}
       </div>
-      {turn.line && <p className="text-xs">{turn.line}</p>}
+      {turn.status === "failed" ? (
+        <Failed turn={turn} />
+      ) : (
+        turn.status === "done" && turn.line && <p className="text-xs">{turn.line}</p>
+      )}
       {turn.points.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-4 text-2xs text-muted-foreground">
           {turn.points.map((p) => (
@@ -57,6 +104,68 @@ function Critique({ doc, turn }: { doc: StudioDoc; turn: StudioDebateTurn }) {
       )}
       <EvidenceChips doc={doc} ids={turn.evidence} max={4} />
     </div>
+  );
+}
+
+/** The lead's turn: drafting, revising or settling. */
+function LeadTurn({
+  turn,
+  label,
+  busy,
+  icon,
+}: {
+  turn: StudioDebateTurn;
+  label: string;
+  busy: string;
+  icon: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-2 text-xs">
+      <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
+      <div className="min-w-0 space-y-0.5">
+        <span className="text-2xs font-medium text-muted-foreground">{label}</span>
+        {turn.status === "running" ? (
+          <p className="flex items-center gap-1 text-muted-foreground">
+            <Loader2 className="size-3 animate-spin" /> {turn.line || busy} ·{" "}
+            <Elapsed since={turn.at} />
+          </p>
+        ) : turn.status === "failed" ? (
+          <Failed turn={turn} />
+        ) : (
+          <>
+            <p>{turn.line}</p>
+            {turn.points.map((p) => (
+              <p key={p} className="text-2xs text-status-waiting">
+                {p}
+              </p>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RoundLabel({ children }: { children: ReactNode }) {
+  return (
+    <p className="text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
+      {children}
+    </p>
+  );
+}
+
+function usageOf(turns: StudioDebateTurn[]) {
+  return turns.reduce(
+    (a, t) => ({
+      calls: a.calls + (t.usage?.calls ?? 0),
+      inputTokens: a.inputTokens + (t.usage?.inputTokens ?? 0),
+      outputTokens: a.outputTokens + (t.usage?.outputTokens ?? 0),
+      costUsd:
+        t.usage?.costUsd === null || t.usage?.costUsd === undefined
+          ? a.costUsd
+          : (a.costUsd ?? 0) + t.usage.costUsd,
+    }),
+    { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null as number | null },
   );
 }
 
@@ -72,13 +181,15 @@ function Topic({
   highlight: Set<string>;
 }) {
   const draft = turns.find((t) => t.step === "draft");
-  const critiques = turns.filter((t) => t.step === "critique");
+  const round1 = turns.filter((t) => t.step === "critique");
+  const revise = turns.find((t) => t.step === "revise");
+  const round2 = turns.filter((t) => t.step === "respond");
   const agree = turns.find((t) => t.step === "agree");
   const lit = turns.some((t) => highlight.has(t.id));
   return (
     <section
       className={cn(
-        "space-y-2 rounded-lg border border-border px-4 py-3",
+        "space-y-2.5 rounded-lg border border-border px-4 py-3",
         lit && "border-primary/60",
       )}
       id={`debate-${turns[0]?.id ?? about}`}
@@ -86,70 +197,60 @@ function Topic({
     >
       <h3 className="text-[13px] font-medium">{about}</h3>
       {draft && (
-        <div className="flex items-start gap-2 text-xs">
-          <PenLine className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <span className="text-2xs font-medium text-muted-foreground">
-              {DEBATER_LABEL.lead} drafted
-            </span>
-            {draft.status === "running" ? (
-              <p className="flex items-center gap-1 text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" /> Drafting from the evidence…
-              </p>
-            ) : (
-              <p className={cn(draft.status === "failed" && "text-status-failed")}>{draft.line}</p>
-            )}
+        <LeadTurn
+          turn={draft}
+          label={
+            draft.status === "running"
+              ? `${DEBATER_LABEL.lead} is drafting`
+              : `${DEBATER_LABEL.lead} drafted`
+          }
+          busy="Drafting from the evidence"
+          icon={<PenLine className="size-3.5" />}
+        />
+      )}
+      {round1.length > 0 && (
+        <div className="space-y-1.5">
+          <RoundLabel>
+            Round 1 · each specialist critiques the draft · {usageText(usageOf(round1))}
+          </RoundLabel>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {round1.map((t) => (
+              <Critique key={t.id} doc={doc} turn={t} />
+            ))}
           </div>
         </div>
       )}
-      {critiques.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {critiques.map((t) => (
-            <Critique key={t.id} doc={doc} turn={t} />
-          ))}
+      {revise && (
+        <LeadTurn
+          turn={revise}
+          label="Revised draft"
+          busy="Taking the panel's points"
+          icon={<RefreshCw className="size-3.5" />}
+        />
+      )}
+      {round2.length > 0 && (
+        <div className="space-y-1.5">
+          <RoundLabel>
+            Round 2 · concerns go back to who raised them · {usageText(usageOf(round2))}
+          </RoundLabel>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {round2.map((t) => (
+              <Critique key={t.id} doc={doc} turn={t} />
+            ))}
+          </div>
         </div>
       )}
       {agree && (
-        <div
-          className="flex items-start gap-2 rounded-md bg-accent/50 px-3 py-2 text-xs"
-          data-testid="studio-agreed"
-        >
-          <Gavel className="mt-0.5 size-3.5 shrink-0 text-primary" />
-          <div className="min-w-0 space-y-0.5">
-            <span className="text-2xs font-medium text-muted-foreground">The panel agreed</span>
-            {agree.status === "running" ? (
-              <p className="flex items-center gap-1 text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" /> Weighing the critiques…
-              </p>
-            ) : (
-              <>
-                <p>{agree.line}</p>
-                {agree.points.map((p) => (
-                  <p key={p} className="text-2xs text-status-waiting">
-                    {p}
-                  </p>
-                ))}
-              </>
-            )}
-          </div>
+        <div className="rounded-md bg-accent/50 px-3 py-2" data-testid="studio-agreed">
+          <LeadTurn
+            turn={agree}
+            label="The panel agreed"
+            busy="Weighing the critiques"
+            icon={<Gavel className="size-3.5 text-primary" />}
+          />
         </div>
       )}
-      <p className="text-3xs text-muted-foreground">
-        {usageText(
-          turns.reduce(
-            (a, t) => ({
-              calls: a.calls + (t.usage?.calls ?? 0),
-              inputTokens: a.inputTokens + (t.usage?.inputTokens ?? 0),
-              outputTokens: a.outputTokens + (t.usage?.outputTokens ?? 0),
-              costUsd:
-                t.usage?.costUsd === null || t.usage?.costUsd === undefined
-                  ? a.costUsd
-                  : (a.costUsd ?? 0) + t.usage.costUsd,
-            }),
-            { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null as number | null },
-          ),
-        )}
-      </p>
+      <p className="text-3xs text-muted-foreground">{usageText(usageOf(turns))}</p>
     </section>
   );
 }

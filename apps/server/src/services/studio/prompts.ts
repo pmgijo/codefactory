@@ -7,16 +7,23 @@
 /** The first JSON object in a model's answer, or null. */
 export function parseJsonObject(text: string | null): unknown {
   if (!text) return null;
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  const body = fenced?.[1] ?? text;
-  const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    return JSON.parse(body.slice(start, end + 1));
-  } catch {
-    return null;
+  // The answer may come fenced, or with prose (and braces) around it: try the fenced block, then
+  // each opening brace in turn up to the last closing one, and take the first that parses.
+  const fenced = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map((m) => m[1] ?? "");
+  for (const body of [...fenced, text]) {
+    const end = body.lastIndexOf("}");
+    let start = body.indexOf("{");
+    for (let tries = 0; start >= 0 && start < end && tries < 40; tries++) {
+      try {
+        const value: unknown = JSON.parse(body.slice(start, end + 1));
+        if (value && typeof value === "object" && !Array.isArray(value)) return value;
+      } catch {
+        // not this brace; try the next
+      }
+      start = body.indexOf("{", start + 1);
+    }
   }
+  return null;
 }
 
 export const VISION_SYSTEM = [

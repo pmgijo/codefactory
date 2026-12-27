@@ -171,6 +171,7 @@ export function diffMap(
     fields: null,
     mergeIds: [],
     sides: [],
+    positions: [],
     evidence: [],
     debate: [],
     status: "pending",
@@ -361,6 +362,7 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
       return next;
     }
     case "conflict":
+    case "dispute":
       return next;
   }
 }
