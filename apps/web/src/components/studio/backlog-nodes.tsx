@@ -35,21 +35,34 @@ const LANES: { label: string; stages: StoryStage[]; mark: Mark }[] = [
   { label: "Merged", stages: ["merged"], mark: "merged" },
 ];
 
-/** The stage scaled to fit its box (as far as 115%), times the person's own zoom. */
-function useFit() {
+/**
+ * The stage is the panel itself: the layout is drawn on a 1000 by 640 plan and stretched to the
+ * panel's width and height (never below three quarters of the plan, so cards don't pile up);
+ * nodes keep their size. It follows the panel as it resizes.
+ */
+function useStageSize() {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [fit, setFit] = useState(1);
+  const [size, setSize] = useState({ w: STAGE.w, h: STAGE.h });
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const measure = () =>
-      setFit(Math.max(0.4, Math.min(1.15, el.clientWidth / STAGE.w, el.clientHeight / STAGE.h)));
+    const measure = () => setSize({ w: el.clientWidth, h: el.clientHeight });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     return () => ro.disconnect();
   }, []);
-  return { ref, fit };
+  const sx = Math.max(0.75, size.w / STAGE.w);
+  const sy = Math.max(0.75, size.h / STAGE.h);
+  const at = (x: number, y: number): [number, number] => [x * sx, y * sy];
+  return {
+    ref,
+    w: STAGE.w * sx,
+    h: STAGE.h * sy,
+    at,
+    px: (x: number) => x * sx,
+    py: (y: number) => y * sy,
+  };
 }
 
 /**
@@ -64,7 +77,8 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
   const [picked, setPicked] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const canvas = useCanvas();
-  const box = useFit();
+  const box = useStageSize();
+  const { at, px, py } = box;
   const progress = view.progress;
 
   const capMark = (c: StudioCapability): Mark => {
@@ -124,10 +138,10 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
 
   let stage: ReactNode = null;
   if (!domain) {
-    const center: [number, number] = [500, 312];
+    const center = at(500, 312);
     const pos = domains.map((_, i): [number, number] => {
       const a = rad(-90 + (i * 360) / Math.max(1, domains.length));
-      return [center[0] + 345 * Math.cos(a), center[1] + 205 * Math.sin(a)];
+      return at(500 + 345 * Math.cos(a), 312 + 205 * Math.sin(a));
     });
     stage = (
       <>
@@ -201,21 +215,21 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
       </>
     );
   } else if (level.at === "domain") {
-    const f: [number, number] = [250, 318];
+    const f = at(250, 318);
     const others = domains.filter((d) => d.id !== domain.id);
     const oy = (i: number) =>
-      others.length === 1 ? f[1] : 46 + (i * 548) / Math.max(1, others.length - 1);
+      others.length === 1 ? f[1] : py(46 + (i * 548) / Math.max(1, others.length - 1));
     const n = domain.capabilities.length;
     const span = n > 5 ? 150 : 130;
     const capPos = domain.capabilities.map((_, j): [number, number] => {
       const a = rad(-span / 2 + (n === 1 ? span / 2 : (j * span) / (n - 1)));
-      return [f[0] + 395 * Math.cos(a), f[1] + 250 * Math.sin(a)];
+      return at(250 + 395 * Math.cos(a), 318 + 250 * Math.sin(a));
     });
     const k = counts(domain.capabilities.map(capMark));
     stage = (
       <>
         {others.map((d, i) => (
-          <Edge key={d.id} from={[48, oy(i)]} to={f} width={1} opacity={0.7} />
+          <Edge key={d.id} from={[px(48), oy(i)]} to={f} width={1} opacity={0.7} />
         ))}
         <span
           aria-hidden="true"
@@ -244,7 +258,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             <SmallDomain
               key={d.id}
               domain={d}
-              x={48}
+              x={px(48)}
               y={oy(i)}
               fill={ring(kk.d, kk.p, kk.n)}
               pct={pctOf(kk.d, kk.p, kk.n)}
@@ -287,14 +301,10 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
       </>
     );
   } else if (capability && level.at === "capability") {
-    const cx = 160;
-    const cy = 320;
+    const [cx, cy] = at(160, 320);
     const r = capability.epics.length;
     const gap = Math.min(80, 580 / Math.max(1, r));
-    const pos = capability.epics.map((_, i): [number, number] => [
-      480,
-      cy + (i - (r - 1) / 2) * gap,
-    ]);
+    const pos = capability.epics.map((_, i) => at(480, 320 + (i - (r - 1) / 2) * gap));
     const k = counts(capability.epics.map(epicMark));
     stage = (
       <>
@@ -374,15 +384,15 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
         {LANES.map((l, li) => (
           <Edge
             key={l.label}
-            from={[104, 320]}
-            to={[238 + li * 152 + 70, 64]}
+            from={at(104, 320)}
+            to={[px(238 + li * 152) + 70, 64]}
             color={C.edge}
             opacity={all.some((s) => l.stages.includes(s.stage)) ? 1 : 0.4}
           />
         ))}
         <FocusRing
-          x={104}
-          y={320}
+          x={px(104)}
+          y={py(320)}
           size={120}
           fill={ring(merged, 0, Math.max(1, counted))}
           value={`${merged} of ${counted}`}
@@ -395,7 +405,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           return (
             <Lane
               key={l.label}
-              x={238 + li * 152}
+              x={px(238 + li * 152)}
               label={l.label}
               mark={l.mark}
               stories={items.map((s) => s.story)}
@@ -469,9 +479,9 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
         </div>
         <div
           ref={box.ref}
-          className="relative mx-4 mb-4 min-h-[480px] flex-1 cursor-grab overflow-hidden rounded-lg active:cursor-grabbing"
+          className="relative min-h-[480px] flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
           style={{
-            border: "1px solid #1f2023",
+            borderTop: "1px solid #1f2023",
             backgroundColor: C.stage,
             backgroundImage: "radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px)",
             backgroundSize: "22px 22px",
@@ -483,11 +493,11 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           <div
             style={{
               position: "absolute",
-              left: "50%",
-              top: "50%",
-              width: STAGE.w,
-              height: STAGE.h,
-              transform: `translate(calc(-50% + ${canvas.pan.x}px), calc(-50% + ${canvas.pan.y}px)) scale(${box.fit * canvas.zoom})`,
+              left: 0,
+              top: 0,
+              width: box.w,
+              height: box.h,
+              transform: `translate(${canvas.pan.x}px, ${canvas.pan.y}px) scale(${canvas.zoom})`,
               transformOrigin: "50% 50%",
             }}
           >
