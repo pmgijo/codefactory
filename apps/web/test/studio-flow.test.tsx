@@ -30,8 +30,12 @@ describe("Product Studio", () => {
     expect(await screen.findByRole("button", { name: /Draft from a paragraph/ })).toBeTruthy();
     view.unmount();
 
-    // A scan proposes the backlog.
+    // A scan proposes the backlog. Sources offers every kind of source up front.
     view = show("sources");
+    const kinds = within(await screen.findByTestId("studio-source-kinds"));
+    for (const name of ["Paste", "File", "Link", "Teams", "Confluence", "SharePoint"]) {
+      expect(kinds.getByRole("button", { name: new RegExp(`^${name}$`) })).toBeTruthy();
+    }
     fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));
     view.unmount();
     view = show("backlog", "map");
