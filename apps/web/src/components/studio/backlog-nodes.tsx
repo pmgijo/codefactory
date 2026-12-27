@@ -1,7 +1,9 @@
 import type { StudioCapability, StudioEpic, StudioView } from "@codefactory/contracts";
+import { Maximize2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { capabilitySummary, type StoryStage, storyStage } from "@/lib/studio-backlog";
 import { isGap, legacyFeatures } from "@/lib/studio-legacy";
+import { useCanvas } from "./backlog-map";
 import { CapabilityPanel } from "./capability-panel";
 import { CapabilityCard, EpicCard } from "./node-cards";
 import {
@@ -82,6 +84,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
   const [picked, setPicked] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const panel = usePanelSize();
+  const canvas = useCanvas();
   const box = panel.size;
   // The stage's size: the panel's, or more where the nodes need it (the panel then scrolls).
   let stageW = box.w;
@@ -139,6 +142,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
   const go = (next: Level) => {
     setLevel(next);
     setPicked(null);
+    canvas.reset();
   };
   const all = domains.flatMap((d) => d.capabilities);
   const product = counts(all.map(capMark));
@@ -467,6 +471,9 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
       fontWeight: last ? 600 : 400,
     }) as const;
 
+  // Fitted to the panel so the whole graph shows, then the person's own zoom on top.
+  const fit = Math.min(1, box.w / stageW, box.h / stageH);
+  const scale = fit * canvas.zoom;
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -533,7 +540,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
         </div>
         <div
           ref={panel.ref}
-          className="relative min-h-[480px] flex-1 overflow-auto scroll-thin"
+          className="relative min-h-[480px] flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
           style={{
             borderTop: "1px solid #1f2023",
             backgroundColor: C.stage,
@@ -542,8 +549,54 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             color: C.text,
           }}
           data-testid="studio-nodes"
+          {...canvas.handlers}
         >
-          <div style={{ position: "relative", width: stageW, height: stageH }}>{stage}</div>
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              width: stageW,
+              height: stageH,
+              transformOrigin: "0 0",
+              transform: `translate(${(box.w - stageW * scale) / 2 + canvas.pan.x}px, ${(box.h - stageH * scale) / 2 + canvas.pan.y}px) scale(${scale})`,
+            }}
+          >
+            {stage}
+          </div>
+          <div
+            className="absolute right-3.5 bottom-3 flex flex-col overflow-hidden rounded-md"
+            style={{ background: "rgba(20,22,27,0.92)", border: `1px solid ${C.line}` }}
+          >
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => canvas.zoomBy(1.2)}
+              className="size-7 text-[15px]"
+              style={{ color: C.soft }}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => canvas.zoomBy(1 / 1.2)}
+              className="size-7 text-[15px]"
+              style={{ color: C.soft, borderTop: `1px solid ${C.line}` }}
+            >
+              −
+            </button>
+            <button
+              type="button"
+              aria-label="Fit to the panel"
+              title="Fit to the panel"
+              onClick={canvas.reset}
+              className="flex size-7 items-center justify-center"
+              style={{ color: C.soft, borderTop: `1px solid ${C.line}` }}
+            >
+              <Maximize2 className="size-3.5" />
+            </button>
+          </div>
         </div>
       </div>
       {panelCap && (
