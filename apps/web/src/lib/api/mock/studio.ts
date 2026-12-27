@@ -31,7 +31,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         goals: v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title })),
       },
       progress: {},
-      handoff: { ready: true, reason: null, note: null },
+      handoff: { ready: true, reason: null, note: null, jira: null },
     };
   };
   const change = (projectId: string, f: (d: StudioDoc) => StudioDoc): Promise<StudioView> => {
@@ -53,17 +53,17 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
   return {
     // The mock hands stories over at once, with made-up issue numbers.
     handStories: async (projectId, storyIds) => {
-      const handed: { storyId: string; number: number; url: string }[] = [];
+      const handed: { storyId: string; number: number; url: string; jiraKey: null }[] = [];
       const v = await change(projectId, (d) =>
         eachStory(d, (s) => {
           if (!storyIds.includes(s.id) || s.status !== "accepted") return s;
           issue += 1;
           const url = `https://github.com/example/loans/issues/${issue}`;
-          handed.push({ storyId: s.id, number: issue, url });
+          handed.push({ storyId: s.id, number: issue, url, jiraKey: null });
           return { ...s, status: "handed", issue: { number: issue, url }, handedAt: now() };
         }),
       );
-      return { view: v, handed, failed: [] };
+      return { view: v, handed, failed: [], jiraError: null };
     },
     updateStory: async (projectId, storyId, req) =>
       change(projectId, (d) => eachStory(d, (s) => (s.id === storyId ? { ...s, ...req } : s))),
@@ -197,6 +197,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
                   status: "proposed" as const,
                   issue: null,
                   handedAt: null,
+                  jira: null,
                   fromBrainstorm: true,
                 },
               ]
@@ -215,6 +216,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
                   summary: "",
                   source: { kind: "brainstorm" as const, ref: round.id, label: round.question },
                   stories,
+                  jira: null,
                 };
                 return { ...c, epics: [...c.epics, epic] };
               }

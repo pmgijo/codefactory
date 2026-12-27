@@ -54,6 +54,8 @@ export function HandToFactory({
         );
       }
       for (const f of res.failed) toast.error(f.message);
+      if (res.jiraError)
+        toast.error(res.jiraError, { description: "The GitHub issues were raised." });
       setOpen(false);
       onDone();
     },
@@ -81,6 +83,8 @@ export function HandToFactory({
               Each becomes a GitHub issue{repo ? ` in ${repo}` : ""}, labelled for the factory, with
               its acceptance criteria as a checklist. The factory builds it like any other issue,
               and the story follows its pull request until it merges.
+              {handoff.jira &&
+                ` It's raised in Jira too (${handoff.jira}), under an epic for its epic, with a link to the issue.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="max-h-48 space-y-1 overflow-y-auto text-xs scroll-thin">

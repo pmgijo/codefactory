@@ -32,6 +32,11 @@ export const StudioHandoff = z.object({
   reason: z.string().nullable(),
   /** Set when hand-off works but the factory won't pick the issues up yet. */
   note: z.string().nullable(),
+  /**
+   * The linked Jira project ("PAY on bank.atlassian.net") when the project is linked to Jira:
+   * each handed story is raised there too, under a Jira epic for its epic. Null otherwise.
+   */
+  jira: z.string().nullable().default(null),
 });
 export type StudioHandoff = z.infer<typeof StudioHandoff>;
 
@@ -100,8 +105,18 @@ export type HandStudioStoriesRequest = z.infer<typeof HandStudioStoriesRequest>;
 
 export const HandStudioStoriesResponse = z.object({
   view: StudioView,
-  handed: z.array(z.object({ storyId: Id, number: z.int().positive(), url: z.string() })),
+  handed: z.array(
+    z.object({
+      storyId: Id,
+      number: z.int().positive(),
+      url: z.string(),
+      /** The Jira story raised beside it, when the project is linked to Jira. */
+      jiraKey: z.string().nullable().default(null),
+    }),
+  ),
   failed: z.array(z.object({ storyId: Id, message: z.string() })),
+  /** What went wrong on the Jira side; the GitHub issues were raised all the same. */
+  jiraError: z.string().nullable().default(null),
 });
 export type HandStudioStoriesResponse = z.infer<typeof HandStudioStoriesResponse>;
 

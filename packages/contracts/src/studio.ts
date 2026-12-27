@@ -121,6 +121,8 @@ export const StudioStory = z.object({
   /** The issue raised for the factory, once handed. */
   issue: z.object({ number: z.int().positive(), url: z.string() }).nullable().default(null),
   handedAt: Timestamp.nullable().default(null),
+  /** The Jira story raised beside the issue, when the project is linked to Jira. */
+  jira: z.object({ key: z.string(), url: z.string() }).nullable().default(null),
   /** Added from a brainstorm: kept by later scans even while still proposed. */
   fromBrainstorm: z.boolean().default(false),
 });
@@ -145,6 +147,8 @@ export const StudioEpic = z.object({
   summary: Text(4_000).default(""),
   source: StudioEpicSource.default({ kind: "code", ref: null, label: "" }),
   stories: z.array(StudioStory).default([]),
+  /** The Jira epic its handed stories sit under, when the project is linked to Jira. */
+  jira: z.object({ key: z.string(), url: z.string() }).nullable().default(null),
 });
 export type StudioEpic = z.infer<typeof StudioEpic>;
 

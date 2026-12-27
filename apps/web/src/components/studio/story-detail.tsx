@@ -50,6 +50,16 @@ function FactoryLinks({ story, progress }: { story: StudioStory; progress?: Stud
       >
         Issue #{story.issue.number} <ExternalLink className="size-3" />
       </a>
+      {story.jira && (
+        <a
+          href={story.jira.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+        >
+          {story.jira.key} <ExternalLink className="size-3" />
+        </a>
+      )}
       {progress?.pr && (
         <a
           href={progress.pr.url}

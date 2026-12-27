@@ -10,6 +10,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
     status: "proposed" as const,
     issue: null,
     handedAt: null,
+    jira: null,
     fromBrainstorm: false,
   });
   return [
@@ -38,6 +39,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
               title: "Book site visits in the app",
               summary: "",
               source: { kind: "source", ref: null, label: "Credit policy 4.2.1" },
+              jira: null,
               stories: [
                 story("s-flag", "Flag loans that need a site visit", [
                   "A $2.1m loan is flagged for a site visit",
@@ -74,6 +76,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
               title: "Rental income buffer",
               summary: "",
               source: { kind: "goal", ref: goalId, label: "Same-day decisions" },
+              jira: null,
               stories: [
                 story("s-buffer", "Apply an 80% buffer to rental income", [
                   "Rental income of $1,000 counts as $800",

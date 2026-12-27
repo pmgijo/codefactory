@@ -52,6 +52,7 @@ function mergeStories(
         status: "proposed",
         issue: null,
         handedAt: null,
+        jira: null,
         fromBrainstorm: false,
       });
   }
@@ -78,6 +79,7 @@ function mergeEpics(
       summary: f.summary,
       source: f.source,
       stories: mergeStories(was?.stories ?? [], f.stories),
+      jira: was?.jira ?? null,
     });
   }
   for (const e of old) {

@@ -875,6 +875,13 @@ export function createServices(opts: ServicesOptions): AppServices {
       issues: (projectId) => github.data.issues(projectId, "all", 1_000),
       prs: (projectId) => github.data.prs(projectId, "all", 500),
       factoryItems: (projectId) => factory.data.items(projectId),
+      jira: {
+        linked: (projectId) => {
+          const link = projects.get(projectId).jira;
+          return link ? `${link.projectKey} on ${link.site}` : null;
+        },
+        createIssue: (projectId, issue) => jira.createIssue(projectId, issue),
+      },
     },
     log: opts.log,
   });

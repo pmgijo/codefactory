@@ -27,6 +27,18 @@ export interface StudioFactoryPort {
   prs(projectId: string): GithubPr[];
   /** The factory's work items, to link a story to the item and session that took it. */
   factoryItems(projectId: string): FactoryItem[];
+  /** The project's Jira link (Code Factory's Jira sign-in), to raise each story there too. */
+  jira?: StudioJiraPort;
+}
+
+/** What the hand-off needs from Jira: the linked project, and creating an issue in it. */
+export interface StudioJiraPort {
+  /** "PAY on bank.atlassian.net" when the project is linked to Jira, else null. */
+  linked(projectId: string): string | null;
+  createIssue(
+    projectId: string,
+    issue: { type: string; summary: string; description: string; parentKey?: string | null },
+  ): Promise<{ key: string; url: string }>;
 }
 
 type Row = ReturnType<typeof allStories>[number];
@@ -84,7 +96,8 @@ export function storyProgress(
 
 /**
  * Hand-off: each accepted story becomes a GitHub issue labelled for the factory, which takes it
- * in like any other labelled issue (nothing in the factory changes). Where a story got to after
+ * in like any other labelled issue (nothing in the factory changes). When the project is linked
+ * to Jira, the story is raised there too, under a Jira epic for its epic, with the issue's link. Where a story got to after
  * that is read from GitHub's synced state and the factory's items on every read, never stored.
  */
 export class StudioHandoffWork {
@@ -95,7 +108,12 @@ export class StudioHandoffWork {
 
   status(project: Project): StudioHandoff {
     if (!this.port) {
-      return { ready: false, reason: "Hand-off isn't available in this setup", note: null };
+      return {
+        ready: false,
+        reason: "Hand-off isn't available in this setup",
+        note: null,
+        jira: null,
+      };
     }
     if (project.kind !== "github") {
       return {
@@ -103,6 +121,7 @@ export class StudioHandoffWork {
         reason:
           "Hand-off raises GitHub issues for the factory, and this project has no GitHub remote",
         note: null,
+        jira: null,
       };
     }
     const intake = project.factoryIntake?.source;
@@ -111,7 +130,61 @@ export class StudioHandoffWork {
       : intake && intake !== "github"
         ? `This project's factory takes its work from ${FACTORY_INTAKE_SOURCE_NAMES[intake]}, so it won't pick these issues up until its intake is GitHub issues.`
         : null;
-    return { ready: true, reason: null, note };
+    return { ready: true, reason: null, note, jira: this.jiraLink(project.id) };
+  }
+
+  private jiraLink(projectId: string): string | null {
+    try {
+      return this.port?.jira?.linked(projectId) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Raise the story in the linked Jira project too, under a Jira epic for its epic (made on the
+   * first story handed from it). Answers the story's key; throws when Jira refuses.
+   */
+  private async raiseInJira(
+    projectId: string,
+    jira: StudioJiraPort,
+    row: Row,
+    issueUrl: string,
+  ): Promise<{ key: string; url: string }> {
+    const epicNow = allStories(this.studio.doc(projectId)).find(
+      (r) => r.epic.id === row.epic.id,
+    )?.epic;
+    let parent = epicNow?.jira ?? null;
+    if (!parent) {
+      parent = await jira.createIssue(projectId, {
+        type: "Epic",
+        summary: row.epic.title.slice(0, 250),
+        description: [
+          row.epic.summary,
+          `Capability: ${row.domain.name} › ${row.capability.name}`,
+          "Raised from Code Factory's Product Studio.",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      });
+      const epicJira = parent;
+      this.studio.update(projectId, (doc) => ({
+        ...doc,
+        domains: doc.domains.map((d) => ({
+          ...d,
+          capabilities: d.capabilities.map((c) => ({
+            ...c,
+            epics: c.epics.map((e) => (e.id === row.epic.id ? { ...e, jira: epicJira } : e)),
+          })),
+        })),
+      }));
+    }
+    return jira.createIssue(projectId, {
+      type: "Story",
+      summary: row.story.title.slice(0, 250),
+      description: `${issueBody(row)}\n\nGitHub issue for the factory: ${issueUrl}`,
+      parentKey: parent.key,
+    });
   }
 
   progress(projectId: string, doc: StudioDoc): Record<string, StudioStoryProgress> {
@@ -140,6 +213,9 @@ export class StudioHandoffWork {
     const rows = allStories(this.studio.doc(projectId)).filter((r) => wanted.has(r.story.id));
     const handed: HandStudioStoriesResponse["handed"] = [];
     const failed: HandStudioStoriesResponse["failed"] = [];
+    // Jira is a mirror: the first refusal stops it for this hand-off, and the issues still go.
+    let jira = this.jiraLink(projectId) ? this.port.jira : undefined;
+    let jiraError: string | null = null;
     for (const id of storyIds) {
       if (!rows.some((r) => r.story.id === id))
         failed.push({ storyId: id, message: "No such story" });
@@ -172,12 +248,28 @@ export class StudioHandoffWork {
               : s,
           ),
         );
-        handed.push({ storyId: row.story.id, number: issue.number, url: issue.url });
+        let jiraKey: string | null = null;
+        if (jira) {
+          try {
+            const raised = await this.raiseInJira(projectId, jira, row, issue.url);
+            jiraKey = raised.key;
+            this.studio.update(projectId, (doc) =>
+              mapStories(doc, (s) => (s.id === row.story.id ? { ...s, jira: raised } : s)),
+            );
+          } catch (error) {
+            jiraError = `Jira: ${errorMessage(error)}`;
+            jira = undefined;
+            this.studio.deps.log?.(
+              `studio: raising ${row.story.id} in Jira: ${errorMessage(error)}`,
+            );
+          }
+        }
+        handed.push({ storyId: row.story.id, number: issue.number, url: issue.url, jiraKey });
       } catch (error) {
         failed.push({ storyId: row.story.id, message: errorMessage(error) });
         this.studio.deps.log?.(`studio: handing ${row.story.id}: ${errorMessage(error)}`);
       }
     }
-    return { view: this.studio.view(projectId), handed, failed };
+    return { view: this.studio.view(projectId), handed, failed, jiraError };
   }
 }

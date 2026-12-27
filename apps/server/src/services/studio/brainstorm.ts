@@ -221,6 +221,7 @@ export class StudioBrainstorms {
         status: "proposed",
         issue: null,
         handedAt: null,
+        jira: null,
         fromBrainstorm: true,
       });
     });
@@ -247,6 +248,7 @@ export class StudioBrainstorms {
             summary: "",
             source: { kind: "brainstorm", ref: round.id, label: round.question.slice(0, 300) },
             stories,
+            jira: null,
           };
           return { ...c, epics: [...c.epics, epic] };
         }),

@@ -16,7 +16,7 @@ const story = (id: string, status: "proposed" | "accepted") => ({
   handedAt: null,
 });
 
-function setup(kind: "github" | "local" = "github") {
+function setup(kind: "github" | "local" = "github", jiraOn = false) {
   let saved: StudioDoc = StudioDocSchema.parse({
     projectId: "p1",
     createdAt: at,
@@ -52,6 +52,7 @@ function setup(kind: "github" | "local" = "github") {
     },
   } as unknown as StudioStore;
   const raised: { title: string; body: string; labels: string[] }[] = [];
+  const jiraRaised: { type: string; summary: string; parentKey?: string | null }[] = [];
   const port: StudioFactoryPort = {
     createIssue: async (_projectId, req) => {
       raised.push(req);
@@ -63,8 +64,22 @@ function setup(kind: "github" | "local" = "github") {
     issues: () => [],
     prs: () => [],
     factoryItems: () => [],
+    jira: {
+      linked: () => (jiraOn ? "PAY on bank.atlassian.net" : null),
+      createIssue: async (_projectId, issue) => {
+        jiraRaised.push(issue);
+        const key = `PAY-${jiraRaised.length}`;
+        return { key, url: `https://bank.atlassian.net/browse/${key}` };
+      },
+    },
   };
-  const project = { id: "p1", kind, path: "/tmp", autonomyMode: "assisted" } as unknown as Project;
+  const project = {
+    id: "p1",
+    kind,
+    path: "/tmp/codefactory-studio-handoff-none",
+    visionPath: ".codefactory/VISION.md",
+    autonomyMode: "assisted",
+  } as unknown as Project;
   const studio = new StudioService({
     store,
     project: () => project,
@@ -73,7 +88,7 @@ function setup(kind: "github" | "local" = "github") {
     enabled: () => true,
     now: () => new Date(at),
   });
-  return { studio, raised, port };
+  return { studio, raised, port, jiraRaised };
 }
 
 describe("Product Studio hand-off", () => {
@@ -81,7 +96,7 @@ describe("Product Studio hand-off", () => {
     const { studio, raised } = setup();
     const res = await studio.handoffWork.hand("p1", ["a", "b"]);
     expect(res.handed).toEqual([
-      { storyId: "a", number: 42, url: "https://github.com/o/r/issues/42" },
+      { storyId: "a", number: 42, url: "https://github.com/o/r/issues/42", jiraKey: null },
     ]);
     expect(res.failed).toEqual([{ storyId: "b", message: "Accept it first" }]);
     expect(raised[0]?.labels).toEqual(["codefactory-factory", "factory:feature"]);
@@ -94,6 +109,20 @@ describe("Product Studio hand-off", () => {
     expect(res.view.handoff.note).toMatch(/factory is off/);
     const again = await studio.handoffWork.hand("p1", ["a"]);
     expect(again.failed[0]?.message).toBe("Already handed to the factory");
+  });
+
+  it("raises the story in the linked Jira project too, under an epic", async () => {
+    const { studio, jiraRaised } = setup("github", true);
+    expect(studio.view("p1").handoff.jira).toBe("PAY on bank.atlassian.net");
+    const res = await studio.handoffWork.hand("p1", ["a"]);
+    expect(res.handed[0]?.jiraKey).toBe("PAY-2");
+    expect(jiraRaised.map((i) => [i.type, i.parentKey ?? null])).toEqual([
+      ["Epic", null],
+      ["Story", "PAY-1"],
+    ]);
+    const epic = res.view.doc.domains[0]?.capabilities[0]?.epics[0];
+    expect(epic?.jira?.key).toBe("PAY-1");
+    expect(epic?.stories[0]?.jira?.key).toBe("PAY-2");
   });
 
   it("isn't available on a local project", async () => {
