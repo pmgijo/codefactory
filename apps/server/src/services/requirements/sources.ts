@@ -15,7 +15,7 @@ export interface ReadSource {
   kind: BriefSourceKind;
   title: string;
   url: string | null;
-  origin: "pasted" | "fetched" | "teams";
+  origin: "pasted" | "fetched" | "teams" | "confluence" | "sharepoint";
   text: string;
 }
 
@@ -30,6 +30,10 @@ export interface SourceReaders {
   teams?: (joinUrl: string) => Promise<{ title: string; text: string }>;
   /** Reads a Teams chat's latest messages. */
   teamsChat?: (chatId: string, lastDays?: number) => Promise<{ title: string; text: string }>;
+  /** Reads a Confluence page through the Atlassian sign-in. */
+  confluence?: (url: string) => Promise<{ title: string; text: string }>;
+  /** Reads a SharePoint or OneDrive file or folder through the Microsoft sign-in. */
+  sharepoint?: (url: string) => Promise<{ title: string; text: string }>;
 }
 
 export async function readSource(
@@ -77,6 +81,23 @@ export async function readSource(
       url: null,
       origin: "teams",
       text: chat.text,
+    };
+  }
+  if (req.from === "confluence" || req.from === "sharepoint") {
+    const read = req.from === "confluence" ? readers.confluence : readers.sharepoint;
+    if (!read) {
+      throw badRequest(
+        req.from === "confluence" ? "Confluence isn't set up here" : "SharePoint isn't set up here",
+        `${req.from}_unconfigured`,
+      );
+    }
+    const doc = await read(req.url);
+    return {
+      kind: "document",
+      title: (req.title || doc.title).slice(0, 300),
+      url: req.url,
+      origin: req.from,
+      text: doc.text,
     };
   }
   const page = await fetchPage(req.url, readers.fetch ?? publicFetch);

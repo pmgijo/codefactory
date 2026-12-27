@@ -43,6 +43,10 @@ export interface StudioDeps {
   readers?: SourceReaders;
   /** Where read sources' text is kept, by project and source id. */
   sourceFiles?: BriefFiles;
+  /** Clone a legacy repository into `dest` (shallow, with the person's git sign-in). */
+  clone?: (url: string, dest: string) => Promise<void>;
+  /** Where legacy repositories are cloned, by project. */
+  legacyClones?: string;
   /** Whether Product Studio is switched on; default: the environment variable. */
   enabled?: () => boolean;
   now?: () => Date;

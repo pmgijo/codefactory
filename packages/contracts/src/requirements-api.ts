@@ -67,6 +67,18 @@ export const AddBriefSourceRequest = z.discriminatedUnion("from", [
     url: z.url().max(2_000),
     title: z.string().trim().max(300).optional(),
   }),
+  z.object({
+    /** A Confluence page, read through the Atlassian sign-in and its MCP server (as Jira is). */
+    from: z.literal("confluence"),
+    url: z.url().max(2_000),
+    title: z.string().trim().max(300).optional(),
+  }),
+  z.object({
+    /** A SharePoint or OneDrive file or folder, read through the Microsoft sign-in (as Teams is). */
+    from: z.literal("sharepoint"),
+    url: z.url().max(2_000),
+    title: z.string().trim().max(300).optional(),
+  }),
 ]);
 export type AddBriefSourceRequest = z.infer<typeof AddBriefSourceRequest>;
 

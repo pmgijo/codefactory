@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { realpathSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
 import {
   type AddBriefSourceRequest,
   type AddStudioSourceRequest,
@@ -11,6 +11,7 @@ import {
   type StudioView,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound } from "../errors";
+import { normalizeCloneUrl } from "../projects/detect";
 import { readSource } from "../requirements/sources";
 import { prepareSourceText } from "../requirements/text";
 import { legacyRoot } from "./legacy-files";
@@ -37,7 +38,7 @@ export class StudioScans {
     return this.studio.deps.project(projectId).path;
   }
 
-  addSource(projectId: string, req: AddStudioSourceRequest): StudioView {
+  async addSource(projectId: string, req: AddStudioSourceRequest): Promise<StudioView> {
     const doc = this.studio.doc(projectId);
     if (doc.sources.length >= STUDIO_SOURCES_MAX) {
       throw conflict(
@@ -48,12 +49,16 @@ export class StudioScans {
     if (req.kind === "legacy" && doc.sources.some((s) => s.kind === "legacy")) {
       throw conflict("The project already has a legacy source", "studio_legacy_exists");
     }
+    // A legacy app on GitHub (or any git URL) is cloned once into the data folder.
+    const repoUrl = req.kind === "legacy" && looksLikeRepo(req.path) ? req.path.trim() : null;
     const path =
       req.kind === "note"
         ? ""
-        : req.kind === "legacy"
-          ? legacySourcePath(this.root(projectId), req.path)
-          : checkSourcePath(this.root(projectId), req.kind, req.path);
+        : repoUrl
+          ? await this.cloneLegacy(projectId, repoUrl)
+          : req.kind === "legacy"
+            ? legacySourcePath(this.root(projectId), req.path)
+            : checkSourcePath(this.root(projectId), req.kind, req.path);
     if (path && doc.sources.some((s) => s.kind === req.kind && s.path === path)) {
       throw conflict(`${path} is already a source`, "studio_source_duplicate");
     }
@@ -69,7 +74,7 @@ export class StudioScans {
           text: req.kind === "note" ? req.text : "",
           readKind: null,
           origin: null,
-          url: null,
+          url: repoUrl,
           chars: 0,
           truncated: false,
           addedAt: this.studio.now().toISOString(),
@@ -77,6 +82,21 @@ export class StudioScans {
       ],
     }));
     return this.studio.view(projectId);
+  }
+
+  /** Clone a legacy repository (shallow, with the person's own git sign-in); answers its folder. */
+  private async cloneLegacy(projectId: string, input: string): Promise<string> {
+    const { clone, legacyClones } = this.studio.deps;
+    if (!clone || !legacyClones) {
+      throw conflict(
+        "Cloning isn't available here: clone it yourself and add its folder",
+        "studio_clone_unavailable",
+      );
+    }
+    const { url, name } = normalizeCloneUrl(input);
+    const dest = join(legacyClones, projectId, name.replace(/[^A-Za-z0-9._-]/g, "-"));
+    if (!existsSync(join(dest, ".git"))) await clone(url, dest);
+    return dest;
   }
 
   /**
@@ -262,4 +282,13 @@ function legacySourcePath(projectRoot: string, path: string): string {
   const abs = legacyRoot(projectRoot, path);
   const rel = relative(realpathSync(projectRoot), abs);
   return rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : abs;
+}
+
+/** True for a git URL or GitHub owner/repo, rather than a folder. */
+function looksLikeRepo(path: string): boolean {
+  const v = path.trim();
+  return (
+    /^(https?:\/\/|ssh:\/\/|git@[\w.-]+:)/i.test(v) ||
+    (/^[\w.-]+\/[\w.-]+$/.test(v) && !existsSync(v))
+  );
 }

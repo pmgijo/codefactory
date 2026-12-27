@@ -34,6 +34,8 @@ export function homePaths(home: string) {
     requirements: join(home, "requirements"),
     /** Text of Product Studio's read sources: meetings, chats, mail, documents, links. */
     studioSources: join(home, "studio-sources"),
+    /** Legacy repositories Product Studio cloned to map, by project. */
+    studioLegacy: join(home, "studio-legacy"),
     /** The orchestrator's working directory (§8.1). */
     orchestrator: join(home, "orchestrator"),
     /** Copies of config files taken before the editors overwrite them (§12.4). */

@@ -48,9 +48,17 @@ export type BriefSourceKind = z.infer<typeof BriefSourceKind>;
 
 /**
  * How a source's text arrived: typed or pasted, read by the server from a public link, or from a
- * Teams meeting through the person's Microsoft sign-in ("jira": an earlier version's).
+ * Teams meeting through the person's Microsoft sign-in, a Confluence page through the Atlassian
+ * sign-in, a SharePoint file through the Microsoft sign-in ("jira": an earlier version's).
  */
-export const BriefSourceOrigin = z.enum(["pasted", "fetched", "teams", "jira"]);
+export const BriefSourceOrigin = z.enum([
+  "pasted",
+  "fetched",
+  "teams",
+  "jira",
+  "confluence",
+  "sharepoint",
+]);
 export type BriefSourceOrigin = z.infer<typeof BriefSourceOrigin>;
 
 /** A source of a brief. Its text is kept in CodeFactory's data folder, never in the project. */

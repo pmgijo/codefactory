@@ -6,6 +6,7 @@ import {
   type JiraStatusCategory,
   type JiraTask,
 } from "@codefactory/contracts";
+import { htmlToText } from "../requirements/text";
 
 /**
  * Reading what Atlassian's MCP server answers (`docs/jira-issue-source.md`). Its tool results are
@@ -241,4 +242,28 @@ export function payloadKeys(payload: Json): string {
     )
     .join(",")
     .slice(0, 300);
+}
+
+/**
+ * A Confluence page `getConfluencePage` answers with, wherever its parts sit: the title at the
+ * top or under `data`, the body as Markdown text, or as storage or view HTML.
+ */
+export function confluencePage(payload: Json): { title: string; text: string } {
+  const root = isObject(payload) && isObject(payload.data) ? payload.data : payload;
+  if (typeof root === "string") return { title: "Confluence page", text: root.trim() };
+  if (!isObject(root)) return { title: "Confluence page", text: "" };
+  const title = str(root.title) ?? "Confluence page";
+  const body = root.body;
+  const html = (v: Json) => (typeof v === "string" ? htmlToText(v).text : "");
+  let text = "";
+  if (typeof body === "string") text = body.includes("<") ? html(body) : body;
+  else if (isObject(body)) {
+    const pick = (k: string) => {
+      const part = body[k];
+      return isObject(part) && typeof part.value === "string" ? part.value : null;
+    };
+    const md = pick("markdown") ?? (typeof body.value === "string" ? body.value : null);
+    text = md ?? html(pick("storage") ?? pick("view") ?? pick("export_view") ?? "");
+  }
+  return { title: title.slice(0, 300), text: text.trim() };
 }

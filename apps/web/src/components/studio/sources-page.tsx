@@ -9,6 +9,7 @@ import type {
 } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import {
+  BookOpen,
   CircleCheck,
   CircleX,
   File,
@@ -19,6 +20,7 @@ import {
   MessagesSquare,
   Plus,
   Radar,
+  Share2,
   StickyNote,
   Trash2,
   Upload,
@@ -61,7 +63,15 @@ const READ_LABEL: Record<BriefSourceKind, string> = {
 /** What a source row says on its right: its kind, and for a read source where it came from. */
 function kindLabel(source: StudioSource): string {
   if (source.kind !== "read" || !source.readKind) return KIND_LABEL[source.kind];
-  return `${READ_LABEL[source.readKind]}${source.origin === "teams" ? " · Teams" : ""}`;
+  const from =
+    source.origin === "teams"
+      ? " · Teams"
+      : source.origin === "confluence"
+        ? " · Confluence"
+        : source.origin === "sharepoint"
+          ? " · SharePoint"
+          : "";
+  return `${READ_LABEL[source.readKind]}${from}`;
 }
 
 /** The middle of a source row: the path, or how much text it holds. */
@@ -82,8 +92,18 @@ const time = (iso: string) =>
   });
 
 /** Add a file or folder from the project, or paste a note (a policy clause, an SOP). */
-function AddSource({ projectId, onDone }: { projectId: string; onDone: () => void }) {
-  const [kind, setKind] = useState<Exclude<StudioSourceKind, "read">>("file");
+type AddKind = Exclude<StudioSourceKind, "read">;
+
+function AddSource({
+  projectId,
+  start,
+  onDone,
+}: {
+  projectId: string;
+  start: AddKind;
+  onDone: () => void;
+}) {
+  const [kind, setKind] = useState<AddKind>(start);
   const [title, setTitle] = useState("");
   const [path, setPath] = useState("");
   const [text, setText] = useState("");
@@ -137,7 +157,7 @@ function AddSource({ projectId, onDone }: { projectId: string; onDone: () => voi
               kind === "file"
                 ? "docs/credit-policy.md"
                 : kind === "legacy"
-                  ? "/home/me/code/old-loans-app"
+                  ? "/home/me/code/old-loans-app or https://github.com/org/old-loans"
                   : "docs/sops"
             }
             value={path}
@@ -160,7 +180,7 @@ function AddSource({ projectId, onDone }: { projectId: string; onDone: () => voi
         {kind === "note"
           ? "The scan reads the note as written."
           : kind === "legacy"
-            ? "The legacy app's folder: inside the project, or another checkout on this computer. Its modules are scanned one at a time into features, business rules and contracts."
+            ? "The legacy app: a folder in the project, another checkout on this computer, or a GitHub repository link (cloned once into Code Factory's data folder with your git sign-in). Its modules are scanned one at a time into features, business rules and contracts."
             : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
       </p>
       <div className="flex gap-1.5">
@@ -262,7 +282,7 @@ export function SourcesPage({
   tab: "sources" | "scans";
 }) {
   const { sources, scans } = view.doc;
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<AddKind | null>(null);
   const [reading, setReading] = useState<SourceMode | null>(null);
   const [focus, setFocus] = useState("");
   const read = useStudioAction(
@@ -327,14 +347,30 @@ export function SourcesPage({
           <Button size="sm" variant="outline" onClick={() => setReading("teams")}>
             <Users /> Teams
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            <Folder /> From the project or a legacy app
+          <Button size="sm" variant="outline" onClick={() => setReading("confluence")}>
+            <BookOpen /> Confluence
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setReading("sharepoint")}>
+            <Share2 /> SharePoint
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setAdding("file")}>
+            <Folder /> Project file, folder or note
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setAdding("legacy")}>
+            <History /> Legacy app (folder or GitHub)
           </Button>
         </div>
       )}
       {tab === "sources" && (
         <>
-          {adding && <AddSource projectId={projectId} onDone={() => setAdding(false)} />}
+          {adding && (
+            <AddSource
+              key={adding}
+              projectId={projectId}
+              start={adding}
+              onDone={() => setAdding(null)}
+            />
+          )}
           {sources.length > 0 ? (
             <ul data-testid="studio-sources">
               {sources.map((s) => (

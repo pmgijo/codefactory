@@ -58,8 +58,8 @@ export function projectStudioRoutes(s: AppServices) {
       c.json<StudioView>(s.studio.vision.draft(id(c), c.req.valid("json").paragraph)),
     )
     .delete("/:id/studio/vision/draft", (c) => c.json<StudioView>(s.studio.vision.discard(id(c))))
-    .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), (c) =>
-      c.json<StudioView>(s.studio.scans.addSource(id(c), c.req.valid("json"))),
+    .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), async (c) =>
+      c.json<StudioView>(await s.studio.scans.addSource(id(c), c.req.valid("json"))),
     )
     .post("/:id/studio/sources/read", jsonBody(AddBriefSourceRequest), async (c) =>
       c.json<StudioView>(await s.studio.scans.addReadSource(id(c), c.req.valid("json"))),

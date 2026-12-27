@@ -22,6 +22,7 @@ import {
   transcriptsVtt,
 } from "./graph";
 import { type FetchLike, TeamsOAuth, TeamsSignInNeeded } from "./oauth";
+import { sharePointText } from "./sharepoint";
 import { TeamsWebAuth } from "./web-auth";
 import { TeamsWebChat } from "./web-chat";
 
@@ -38,6 +39,8 @@ export interface TeamsServiceDeps {
   /** Requests to Microsoft (tests script them). */
   fetch?: FetchLike;
   now?: () => Date;
+  /** Whether the sign-in asks for SharePoint and OneDrive files (while Product Studio is on). */
+  files?: () => boolean;
 }
 
 /** What a meeting reads as, for a brief's source. */
@@ -75,7 +78,7 @@ export class TeamsService {
   constructor(private readonly deps: TeamsServiceDeps) {
     this.fetch = deps.fetch ?? ((url, init) => fetch(url, init));
     const now = () => (deps.now?.() ?? new Date()).getTime();
-    this.oauth = new TeamsOAuth(deps.secrets, this.fetch, now);
+    this.oauth = new TeamsOAuth(deps.secrets, this.fetch, now, deps.files);
     this.graph = new Graph(this.fetch, () => this.oauth.accessToken(this.settings()));
     this.webAuth = new TeamsWebAuth(deps.secrets, this.fetch, now);
     this.webChat = new TeamsWebChat(this.webAuth, this.fetch);
@@ -269,6 +272,45 @@ export class TeamsService {
       } catch (error) {
         if (error instanceof GraphError && error.status !== 401) {
           throw badRequest(explain(error, "Couldn't read this chat"), "teams_unreadable");
+        }
+        throw error;
+      }
+    });
+  }
+
+  /**
+   * A SharePoint or OneDrive file, or the text files of a folder, read through the Microsoft
+   * sign-in (Graph, with Files.Read.All), as a source.
+   */
+  async readSharePoint(link: string): Promise<{ title: string; text: string }> {
+    if (this.settings().connection === "teams_web") {
+      throw badRequest(
+        "SharePoint needs the Microsoft sign-in (Settings, Teams), not the Teams web sign-in",
+        "teams_unreadable",
+      );
+    }
+    return this.read(async () => {
+      try {
+        return await sharePointText(this.graph, this.fetch, link);
+      } catch (error) {
+        if (error instanceof GraphError && error.status === 403) {
+          throw badRequest(
+            "Microsoft didn't allow reading this file. Sign in to Microsoft again (Settings, Teams) to allow reading SharePoint files; your organisation may need to approve that.",
+            "teams_unreadable",
+          );
+        }
+        if (error instanceof GraphError && error.status !== 401) {
+          throw badRequest(
+            explain(error, "Couldn't read this SharePoint link"),
+            "teams_unreadable",
+          );
+        }
+        if (
+          error instanceof Error &&
+          !(error instanceof GraphError) &&
+          !(error instanceof TeamsSignInNeeded)
+        ) {
+          throw badRequest(error.message, "teams_unreadable");
         }
         throw error;
       }

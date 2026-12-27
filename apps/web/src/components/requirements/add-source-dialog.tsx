@@ -33,7 +33,7 @@ const KINDS: { value: Exclude<BriefSourceKind, "link" | "jira">; label: string }
   { value: "notes", label: "My notes" },
 ];
 
-export type SourceMode = "text" | "file" | "link" | "teams";
+export type SourceMode = "text" | "file" | "link" | "teams" | "confluence" | "sharepoint";
 type Mode = SourceMode;
 
 const SELECT =
@@ -127,7 +127,11 @@ export function AddSourceDialog({
               ...(chatRange === "days" ? { lastDays: Number(chatDays) } : {}),
             };
     } else
-      req = { from: "link", url: url.trim(), ...(title.trim() ? { title: title.trim() } : {}) };
+      req = {
+        from: mode === "confluence" || mode === "sharepoint" ? mode : "link",
+        url: url.trim(),
+        ...(title.trim() ? { title: title.trim() } : {}),
+      };
     setPending(true);
     try {
       await onAdd(req);
@@ -140,7 +144,8 @@ export function AddSourceDialog({
   const ready =
     (mode === "text" && title.trim() && text.trim()) ||
     (mode === "file" && file) ||
-    (mode === "link" && /^https?:\/\//.test(url.trim())) ||
+    ((mode === "link" || mode === "confluence" || mode === "sharepoint") &&
+      /^https?:\/\//.test(url.trim())) ||
     (mode === "teams" &&
       teamsPickReady(teams) &&
       (teams.from !== "teams_chat" ||
@@ -161,6 +166,8 @@ export function AddSourceDialog({
               ["file", "File"],
               ["link", "Link"],
               ["teams", "Teams"],
+              ["confluence", "Confluence"],
+              ["sharepoint", "SharePoint"],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -313,6 +320,31 @@ export function AddSourceDialog({
                 CodeFactory reads public pages itself. For an intranet page or one that needs a
                 sign-in, open it, copy its text and use Paste with the link.
               </p>
+            </>
+          )}
+          {(mode === "confluence" || mode === "sharepoint") && (
+            <>
+              <Input
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder={
+                  mode === "confluence"
+                    ? "https://yourcompany.atlassian.net/wiki/spaces/…/pages/123456/…"
+                    : "https://yourcompany.sharepoint.com/…"
+                }
+                aria-label={mode === "confluence" ? "Confluence page" : "SharePoint link"}
+              />
+              <p className="text-2xs text-muted-foreground">
+                {mode === "confluence"
+                  ? "A Confluence page, read through your Atlassian sign-in (the one Jira uses, in Settings). Sign in there first."
+                  : "A SharePoint or OneDrive file (Word, text, HTML) or folder, read through your Microsoft sign-in (the one Teams uses, in Settings). Sign in there first; your organisation may need to allow reading files."}
+              </p>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Title (optional)"
+                aria-label="Title"
+              />
             </>
           )}
         </div>

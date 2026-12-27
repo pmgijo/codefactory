@@ -1,5 +1,6 @@
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { INTERNAL_BUILD, messageFrom, type Session } from "@codefactory/contracts";
 import { createImageEngineRegistry, type ImageEngineRegistry } from "@codefactory/providers";
 import type { Db } from "../db/client";
@@ -29,6 +30,7 @@ import { browserPageReader } from "./context/import/page-reader";
 import { ContextImportStore } from "./context/import/store";
 import { ContextStatsStore } from "./context/stats";
 import { DiskService } from "./disk/disk-service";
+import { ServiceError } from "./errors";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
@@ -54,6 +56,7 @@ import {
 import type { AutomationPort, GithubPort } from "./orchestration/ports";
 import { PrGatesService } from "./pr-gates/service";
 import { PrGateStore } from "./pr-gates/store";
+import { redactUrls } from "./projects/detect";
 import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
@@ -102,7 +105,7 @@ import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
 import { StudioStore } from "./studio/store";
-import { StudioService } from "./studio/studio-service";
+import { productStudioOn, StudioService } from "./studio/studio-service";
 import { TeamsService, type TeamsServiceDeps } from "./teams/service";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
@@ -821,6 +824,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     settings: () => opts.settings.get().teams,
     serverUrl: () => opts.teams?.serverUrl?.() ?? "http://localhost",
     fetch: opts.teams?.fetch,
+    // SharePoint files are read for Product Studio's sources, so the sign-in asks only then.
+    files: () => productStudioOn(),
   });
   const briefs = new BriefService({
     store: briefStore,
@@ -835,6 +840,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     readers: {
       teams: (joinUrl) => teams.readMeeting(joinUrl),
       teamsChat: (chatId, lastDays) => teams.readChat(chatId, lastDays),
+      confluence: (url) => jira.readConfluencePage(url),
+      sharepoint: (url) => teams.readSharePoint(url),
     },
     now: briefNow,
     log: opts.log,
@@ -868,8 +875,23 @@ export function createServices(opts: ServicesOptions): AppServices {
     readers: {
       teams: (joinUrl) => teams.readMeeting(joinUrl),
       teamsChat: (chatId, lastDays) => teams.readChat(chatId, lastDays),
+      confluence: (url) => jira.readConfluencePage(url),
+      sharepoint: (url) => teams.readSharePoint(url),
     },
     sourceFiles: new BriefFiles(opts.paths.studioSources),
+    legacyClones: opts.paths.studioLegacy,
+    clone: async (url, dest) => {
+      mkdirSync(dirname(dest), { recursive: true });
+      const result = await exec("git", ["clone", "--depth", "1", "--", url, dest], {
+        timeoutMs: 15 * 60_000,
+        cwd: dirname(dest),
+      });
+      if (result.notFound) throw new ServiceError(503, "git_missing", "git is not installed");
+      if (result.code !== 0) {
+        const detail = redactUrls(result.stderr.trim().split("\n").slice(-2).join("\n"));
+        throw new ServiceError(502, "clone_failed", detail || "git clone failed");
+      }
+    },
     factory: {
       createIssue: (projectId, req) => github.createIssue(projectId, req),
       issues: (projectId) => github.data.issues(projectId, "all", 1_000),
