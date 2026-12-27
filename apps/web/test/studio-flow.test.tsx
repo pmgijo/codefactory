@@ -10,7 +10,7 @@ describe("Product Studio", () => {
     const client = createMockClient();
     const projectId = "p-storefront";
     const show = (
-      page?: "vision" | "sources" | "backlog",
+      page?: "vision" | "sources" | "synthesize" | "backlog",
       mode?: "nodes" | "heatmap" | "map" | "list",
     ) =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
