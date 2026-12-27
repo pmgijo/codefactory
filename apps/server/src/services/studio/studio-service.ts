@@ -29,7 +29,11 @@ export type StudioComplete = (
   job: string,
   system: string,
   prompt: string,
-  opts?: { timeoutMs?: number },
+  opts?: {
+    timeoutMs?: number;
+    /** Told why each agent gave no answer, so the failure can say so. */
+    onFailure?: (reason: string) => void;
+  },
 ) => Promise<string | null>;
 
 export interface StudioDeps {

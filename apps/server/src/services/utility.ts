@@ -48,8 +48,14 @@ export interface UtilityService {
     job: string,
     system: string,
     prompt: string,
-    opts?: { timeoutMs?: number },
+    opts?: CompleteOptions,
   ): Promise<string | null>;
+}
+
+export interface CompleteOptions {
+  timeoutMs?: number;
+  /** Told why each provider gave no answer (none can run it, it failed, it answered nothing). */
+  onFailure?: (reason: string) => void;
 }
 
 /** A `UtilityService` that never calls a model (tests, no providers). */
@@ -239,7 +245,7 @@ export class ProviderUtilityService implements UtilityService {
     job: string,
     system: string,
     prompt: string,
-    opts: { timeoutMs?: number } = {},
+    opts: CompleteOptions = {},
   ): Promise<string | null> {
     return this.run(job, system, prompt, opts);
   }
@@ -249,7 +255,7 @@ export class ProviderUtilityService implements UtilityService {
     job: string,
     system: string,
     prompt: string,
-    opts: { timeoutMs?: number } = {},
+    opts: CompleteOptions = {},
   ): Promise<string | null> {
     const { utilityModel } = this.deps.settings();
     const available = this.deps.oneShot.available();
@@ -269,6 +275,7 @@ export class ProviderUtilityService implements UtilityService {
         );
       }
       this.reportedNoProvider = true;
+      opts.onFailure?.(`no agent can run it here (available: ${available.join(", ") || "none"})`);
       return null;
     }
     this.reportedNoProvider = false;
@@ -285,10 +292,11 @@ export class ProviderUtilityService implements UtilityService {
         });
         if (text.trim()) return text.trim();
         this.warn(`utility: ${job} on ${providerId} returned nothing`);
+        opts.onFailure?.(`${providerId} answered nothing`);
       } catch (error) {
-        this.warn(
-          `utility: ${job} on ${providerId} failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        const why = error instanceof Error ? error.message : String(error);
+        this.warn(`utility: ${job} on ${providerId} failed: ${why}`);
+        opts.onFailure?.(`${providerId}: ${why}`);
       }
     }
     return null;

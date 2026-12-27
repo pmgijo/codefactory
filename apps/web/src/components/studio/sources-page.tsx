@@ -161,6 +161,9 @@ export function SourcesPage({
     }
   };
   const lastScan = scans.find((s) => s.status === "done")?.finishedAt ?? null;
+  // The newest scan, shown above the list while it runs or when it failed, so Sources never
+  // just spins: it says what the scan is doing, or why it stopped.
+  const latest = scans[0];
   const option = picked ? sourceOption(picked) : null;
   return (
     <>
@@ -206,6 +209,11 @@ export function SourcesPage({
               <SourceCards onPick={pick} />
             ) : (
               <>
+                {latest && latest.status !== "done" && (
+                  <ul className="bg-accent/30" data-testid="studio-latest-scan">
+                    <ScanRow scan={latest} />
+                  </ul>
+                )}
                 <LegacyModules projectId={projectId} view={view} />
                 <ul data-testid="studio-sources">
                   {sources.map((s) => (

@@ -147,6 +147,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           startedAt: now(),
           finishedAt: now(),
           read: ["Sample scan in the mock"],
+          step: null,
           summary: focus
             ? `Scanned ${focus}`
             : "Valuation is partly built; site visits are missing.",

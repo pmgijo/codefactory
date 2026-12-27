@@ -96,6 +96,8 @@ export const StudioScan = z.object({
   read: z.array(z.string()).default([]),
   summary: z.string().default(""),
   error: z.string().nullable().default(null),
+  /** While running: what the scan is doing now, such as asking the agent; null once it ends. */
+  step: z.string().nullable().default(null),
   counts: z
     .object({
       domains: z.int().nonnegative(),

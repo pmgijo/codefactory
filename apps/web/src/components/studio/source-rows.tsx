@@ -145,6 +145,11 @@ export function ScanRow({ scan }: { scan: StudioScan }) {
           </span>
         )}
       </div>
+      {scan.status === "running" && scan.step && (
+        <p className="mt-1 pl-6 text-xs text-muted-foreground" data-testid="studio-scan-step">
+          {scan.step}
+        </p>
+      )}
       {scan.summary && <p className="mt-1 pl-6 text-xs text-muted-foreground">{scan.summary}</p>}
       {scan.error && <p className="mt-1 pl-6 text-xs text-status-failed">{scan.error}</p>}
       {scan.read.length > 0 && (

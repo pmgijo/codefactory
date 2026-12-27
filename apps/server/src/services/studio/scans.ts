@@ -23,6 +23,11 @@ import { visionForScan } from "./vision";
 
 /** How long the agent may take to scan. */
 const SCAN_TIMEOUT_MS = 300_000;
+/**
+ * The scan as a whole gives up after this, even while the agent call (or its fallback to the next
+ * agent) still waits, so the page never spins without an end.
+ */
+export const SCAN_DEADLINE_MS = SCAN_TIMEOUT_MS + 60_000;
 /** Sources one project keeps. */
 export const STUDIO_SOURCES_MAX = 40;
 
@@ -196,6 +201,7 @@ export class StudioScans {
       read: [],
       summary: focus ? `Scanning ${focus}` : "",
       error: null,
+      step: "Reading the vision file, the sources and the code",
       counts: null,
     };
     this.studio.update(projectId, (d) => ({
@@ -206,6 +212,7 @@ export class StudioScans {
     return this.studio.view(projectId);
   }
 
+  /** Change a scan that is still running; one that already ended (gave up) stays as it is. */
   private finish(
     projectId: string,
     scanId: string,
@@ -213,7 +220,7 @@ export class StudioScans {
   ) {
     this.studio.update(projectId, (doc) => {
       const scan = doc.scans.find((s) => s.id === scanId);
-      return scan ? change(doc, scan) : doc;
+      return scan?.status === "running" ? change(doc, scan) : doc;
     });
   }
 
@@ -241,17 +248,35 @@ export class StudioScans {
         capabilities: d.capabilities.map((c) => c.name),
       }));
       const prompt = scanPrompt({ vision, sources, outline, known, focus });
-      const text = await this.studio.deps.complete("studio.scan", SCAN_SYSTEM, prompt, {
-        timeoutMs: SCAN_TIMEOUT_MS,
+      const step = (text: string) =>
+        this.finish(projectId, scanId, (d, s) => replace(d, { ...s, read, step: text }));
+      step("Asking the agent to propose the backlog (this can take a few minutes)");
+      const failures: string[] = [];
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const gaveUp = new Promise<"timeout">((resolve) => {
+        timer = setTimeout(() => resolve("timeout"), SCAN_DEADLINE_MS);
       });
-      const answer = ScanAnswer.safeParse(parseJsonObject(text));
+      const text = await Promise.race([
+        this.studio.deps.complete("studio.scan", SCAN_SYSTEM, prompt, {
+          timeoutMs: SCAN_TIMEOUT_MS,
+          onFailure: (why) => {
+            failures.push(why);
+            step(`Asking the agent: ${why}; trying the next one`);
+          },
+        }),
+        gaveUp,
+      ]).finally(() => clearTimeout(timer));
+      const answer = ScanAnswer.safeParse(parseJsonObject(text === "timeout" ? null : text));
       if (!answer.success) {
+        const why = failures.length > 0 ? ` (${failures.join("; ")})` : "";
         const error =
-          text === null
-            ? "No agent answered. Check that an agent is installed and signed in (Settings, Agents)."
-            : "The agent's answer couldn't be read. Run the scan again.";
+          text === "timeout"
+            ? `No answer after ${Math.round(SCAN_DEADLINE_MS / 60_000)} minutes${why}. Check the agent in Settings, Agents, and the terminal running Code Factory.`
+            : text === null
+              ? `No agent answered${why}. Check that an agent is installed and signed in (Settings, Agents).`
+              : "The agent's answer couldn't be read. Run the scan again.";
         this.finish(projectId, scanId, (d, s) =>
-          replace(d, { ...s, status: "failed", read, error, finishedAt: at() }),
+          replace(d, { ...s, status: "failed", read, error, step: null, finishedAt: at() }),
         );
         return;
       }
@@ -263,6 +288,7 @@ export class StudioScans {
             status: "done",
             read,
             summary: answer.data.summary || s.summary,
+            step: null,
             counts: countBacklog(domains),
             finishedAt: at(),
           }),
@@ -271,7 +297,7 @@ export class StudioScans {
       });
     } catch (error) {
       this.finish(projectId, scanId, (d, s) =>
-        replace(d, { ...s, status: "failed", error: String(error), finishedAt: at() }),
+        replace(d, { ...s, status: "failed", error: String(error), step: null, finishedAt: at() }),
       );
     }
   }
