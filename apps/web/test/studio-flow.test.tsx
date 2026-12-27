@@ -36,6 +36,13 @@ describe("Product Studio", () => {
     for (const name of ["Paste", "File", "Link", "Teams", "Confluence", "SharePoint"]) {
       expect(kinds.getByRole("button", { name: new RegExp(`^${name}$`) })).toBeTruthy();
     }
+    // Each opens its input in the page itself: no dialog, and no second list of kinds.
+    fireEvent.click(kinds.getByRole("button", { name: /^Link$/ }));
+    const inline = within(await screen.findByTestId("add-source-inline"));
+    expect(inline.getByLabelText("Link")).toBeTruthy();
+    expect(inline.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(inline.getByRole("button", { name: "Cancel" }));
     fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));
     view.unmount();
     view = show("backlog", "map");

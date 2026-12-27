@@ -329,37 +329,110 @@ export function SourcesPage({
           Scans <span className="ml-1.5 text-2xs text-muted-foreground">{scans.length}</span>
         </Link>
       </div>
-      {tab === "sources" && !adding && (
+      {tab === "sources" && (
         <div
           className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-1.5"
           data-testid="studio-source-kinds"
         >
           <span className="mr-1 text-2xs text-muted-foreground">Add</span>
-          <Button size="sm" variant="outline" onClick={() => setReading("text")}>
+          <Button
+            size="sm"
+            variant={reading === "text" ? "secondary" : "outline"}
+            aria-pressed={reading === "text"}
+            onClick={() => {
+              setAdding(null);
+              setReading("text");
+            }}
+          >
             <StickyNote /> Paste
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setReading("file")}>
+          <Button
+            size="sm"
+            variant={reading === "file" ? "secondary" : "outline"}
+            aria-pressed={reading === "file"}
+            onClick={() => {
+              setAdding(null);
+              setReading("file");
+            }}
+          >
             <Upload /> File
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setReading("link")}>
+          <Button
+            size="sm"
+            variant={reading === "link" ? "secondary" : "outline"}
+            aria-pressed={reading === "link"}
+            onClick={() => {
+              setAdding(null);
+              setReading("link");
+            }}
+          >
             <Globe /> Link
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setReading("teams")}>
+          <Button
+            size="sm"
+            variant={reading === "teams" ? "secondary" : "outline"}
+            aria-pressed={reading === "teams"}
+            onClick={() => {
+              setAdding(null);
+              setReading("teams");
+            }}
+          >
             <Users /> Teams
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setReading("confluence")}>
+          <Button
+            size="sm"
+            variant={reading === "confluence" ? "secondary" : "outline"}
+            aria-pressed={reading === "confluence"}
+            onClick={() => {
+              setAdding(null);
+              setReading("confluence");
+            }}
+          >
             <BookOpen /> Confluence
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setReading("sharepoint")}>
+          <Button
+            size="sm"
+            variant={reading === "sharepoint" ? "secondary" : "outline"}
+            aria-pressed={reading === "sharepoint"}
+            onClick={() => {
+              setAdding(null);
+              setReading("sharepoint");
+            }}
+          >
             <Share2 /> SharePoint
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setAdding("file")}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setReading(null);
+              setAdding("file");
+            }}
+          >
             <Folder /> Project file, folder or note
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setAdding("legacy")}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setReading(null);
+              setAdding("legacy");
+            }}
+          >
             <History /> Legacy app (folder or GitHub)
           </Button>
         </div>
+      )}
+      {tab === "sources" && reading && (
+        <AddSourceDialog
+          key={reading}
+          open
+          variant="inline"
+          mode={reading}
+          onOpenChange={(o) => !o && setReading(null)}
+          onAdd={(req) => read.mutateAsync(req)}
+          description="What people said they need: a Teams meeting or chat, a transcript, a chat, an email, a document or a page. Secret-looking values are masked, and the text stays on this computer."
+        />
       )}
       {tab === "sources" && (
         <>
@@ -401,13 +474,6 @@ export function SourcesPage({
             Run scan reads the vision file, your sources and the code, and proposes the backlog.
           </EmptyState>
         ))}
-      <AddSourceDialog
-        open={reading !== null}
-        mode={reading ?? "text"}
-        onOpenChange={(o) => !o && setReading(null)}
-        onAdd={(req) => read.mutateAsync(req)}
-        description="A Teams meeting or chat, a transcript, a chat, an email, a document or a public page: what people said they need. Secret-looking values are masked, and the text stays on this computer."
-      />
     </>
   );
 }

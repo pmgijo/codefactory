@@ -95,7 +95,7 @@ export function BacklogList({
       </div>
       {selected.length > 0 && (
         <div
-          className="flex items-center gap-1.5 border-b border-border bg-accent/40 px-5 py-1.5"
+          className="flex flex-wrap items-center gap-1.5 border-b border-border bg-accent/40 px-5 py-1.5"
           data-testid="studio-selection"
         >
           <span className="text-xs font-medium">{selected.length} selected</span>
