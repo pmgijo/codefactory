@@ -10,6 +10,7 @@ import {
   type StudioPageKey,
 } from "@/components/studio/studio-nav";
 import { StudioSettings } from "@/components/studio/studio-settings";
+import { VisionPage } from "@/components/studio/vision-page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudio, useStudioEnabled } from "@/lib/studio";
 
@@ -27,8 +28,18 @@ export function landingPage(doc: StudioDoc | undefined): StudioPageKey {
   return doc && doc.vision.versions.length > 0 ? "backlog" : "vision";
 }
 
-function Body({ page, view }: { page: StudioPageKey; view: StudioView; mode: BacklogMode }) {
+function Body({
+  projectId,
+  page,
+  view,
+}: {
+  projectId: string;
+  page: StudioPageKey;
+  view: StudioView;
+  mode: BacklogMode;
+}) {
   if (page === "settings") return <StudioSettings view={view} />;
+  if (page === "vision") return <VisionPage projectId={projectId} view={view} />;
   return (
     <EmptyState icon={<Compass />} title={STUDIO_PAGE_TITLE[page]} className="flex-1">
       This page arrives in the next part of Product Studio.
@@ -73,7 +84,7 @@ export function StudioPage({
       </EmptyState>
     );
   } else {
-    body = <Body page={open} view={view} mode={mode} />;
+    body = <Body projectId={projectId} page={open} view={view} mode={mode} />;
   }
   const doc = view?.doc;
   return (

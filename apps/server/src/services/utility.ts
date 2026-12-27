@@ -44,7 +44,12 @@ export interface UtilityService {
    * A one-shot answer from the utility model for a server-side job, such as the software
    * factory's "Identify type" step; null when no model answered.
    */
-  complete(job: string, system: string, prompt: string): Promise<string | null>;
+  complete(
+    job: string,
+    system: string,
+    prompt: string,
+    opts?: { timeoutMs?: number },
+  ): Promise<string | null>;
 }
 
 /** A `UtilityService` that never calls a model (tests, no providers). */
@@ -230,8 +235,13 @@ export class ProviderUtilityService implements UtilityService {
     return out ? out.slice(0, 4_000) : null;
   }
 
-  complete(job: string, system: string, prompt: string): Promise<string | null> {
-    return this.run(job, system, prompt);
+  complete(
+    job: string,
+    system: string,
+    prompt: string,
+    opts: { timeoutMs?: number } = {},
+  ): Promise<string | null> {
+    return this.run(job, system, prompt, opts);
   }
 
   /** One-shot on the configured provider, falling back to the next; null on failure. */

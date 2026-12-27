@@ -8,14 +8,25 @@ import {
 } from "@codefactory/contracts";
 import { notFound } from "../errors";
 import type { StudioStore } from "./store";
+import { StudioVision } from "./vision";
 
 /** True when the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Read on every call. */
 export function productStudioOn(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[PRODUCT_STUDIO_ENV] === "1";
 }
 
+/** A one-shot utility-model call (`UtilityService.complete`); null when no model answered. */
+export type StudioComplete = (
+  job: string,
+  system: string,
+  prompt: string,
+  opts?: { timeoutMs?: number },
+) => Promise<string | null>;
+
 export interface StudioDeps {
   store: StudioStore;
+  /** The utility model, for drafting the vision and for scans. */
+  complete: StudioComplete;
   project: (projectId: string) => Project;
   /** Whether Product Studio is switched on; default: the environment variable. */
   enabled?: () => boolean;
@@ -30,6 +41,10 @@ export interface StudioDeps {
  */
 export class StudioService {
   readonly now: () => Date;
+  /** Background jobs running in this process, by `projectId:job`. */
+  private readonly running = new Set<string>();
+  /** The vision: drafted from a paragraph, edited, approved as versions. */
+  readonly vision: StudioVision = new StudioVision(this);
 
   constructor(readonly deps: StudioDeps) {
     this.now = deps.now ?? (() => new Date());
@@ -49,9 +64,50 @@ export class StudioService {
     this.assertOn();
     this.deps.project(projectId);
     const found = this.deps.store.find(projectId);
-    if (found) return found;
+    if (found) return this.settleInterrupted(found);
     const at = this.now().toISOString();
     return StudioDoc.parse({ projectId, createdAt: at, updatedAt: at });
+  }
+
+  /** Run `job` in the background, once per project at a time; false if it's already running. */
+  runInBackground(projectId: string, job: string, work: () => Promise<void>): boolean {
+    const key = `${projectId}:${job}`;
+    if (this.running.has(key)) return false;
+    this.running.add(key);
+    void work()
+      .catch((error) => this.deps.log?.(`studio: ${job} for ${projectId}: ${String(error)}`))
+      .finally(() => this.running.delete(key));
+    return true;
+  }
+
+  isRunning(projectId: string, job: string): boolean {
+    return this.running.has(`${projectId}:${job}`);
+  }
+
+  /**
+   * A draft or scan left running by a server that stopped reads as failed, so it can be started
+   * again (the record is corrected on its next save).
+   */
+  private settleInterrupted(doc: StudioDoc): StudioDoc {
+    const at = this.now().toISOString();
+    const why = "Code Factory stopped before this finished. Start it again.";
+    let next = doc;
+    const draft = doc.vision.draft;
+    if (draft?.status === "drafting" && !this.isRunning(doc.projectId, "vision")) {
+      next = {
+        ...next,
+        vision: { ...next.vision, draft: { ...draft, status: "failed", error: why } },
+      };
+    }
+    if (doc.scans.some((s) => s.status === "running") && !this.isRunning(doc.projectId, "scan")) {
+      next = {
+        ...next,
+        scans: next.scans.map((s) =>
+          s.status === "running" ? { ...s, status: "failed", error: why, finishedAt: at } : s,
+        ),
+      };
+    }
+    return next;
   }
 
   /** Change the record and save it whole; answers the saved record. */

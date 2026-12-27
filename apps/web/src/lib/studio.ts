@@ -1,7 +1,7 @@
-import type { EventEnvelope } from "@codefactory/contracts";
-import type { QueryClient } from "@tanstack/react-query";
-import { useQuery } from "@tanstack/react-query";
-import { useClient } from "./api";
+import type { EventEnvelope, StudioView } from "@codefactory/contracts";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { type CodeFactoryClient, useClient } from "./api";
 import { useSnapshotData } from "./queries";
 
 /** Query keys of Product Studio. */
@@ -23,10 +23,55 @@ export function useStudioEnabled(): boolean {
   return useSnapshotData((s) => s.features?.productStudio ?? false, false);
 }
 
+/** How often the view is read again while the agent drafts or scans. */
+export const STUDIO_WORKING_REFRESH_MS = 3_000;
+
+/** True while the agent drafts the vision or a scan runs. */
+export function studioWorking(view: StudioView | undefined): boolean {
+  if (!view) return false;
+  return (
+    view.doc.vision.draft?.status === "drafting" ||
+    view.doc.scans.some((s) => s.status === "running")
+  );
+}
+
 export function useStudio(projectId: string) {
   const client = useClient();
   return useQuery({
     queryKey: studioKeys.view(projectId),
     queryFn: () => client.studio.view(projectId),
+    // The live event refreshes it too; this covers a dropped connection while the agent works.
+    refetchInterval: (q) => (studioWorking(q.state.data) ? STUDIO_WORKING_REFRESH_MS : false),
   });
+}
+
+/**
+ * A change to the studio: the server answers the whole view, which replaces the cached one. A
+ * failure is shown as a toast with the server's reason.
+ */
+export function useStudioAction<A>(
+  projectId: string,
+  run: (client: CodeFactoryClient, projectId: string, arg: A) => Promise<StudioView>,
+  opts: { success?: string } = {},
+) {
+  const client = useClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (arg: A) => run(client, projectId, arg),
+    onSuccess: (view) => {
+      queryClient.setQueryData(studioKeys.view(projectId), view);
+      if (opts.success) toast.success(opts.success);
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : String(error)),
+  });
+}
+
+/** A change that takes no argument (`mutate()`), otherwise like `useStudioAction`. */
+export function useStudioCommand(
+  projectId: string,
+  run: (client: CodeFactoryClient, projectId: string) => Promise<StudioView>,
+  opts: { success?: string } = {},
+) {
+  const action = useStudioAction<null>(projectId, (c, id) => run(c, id), opts);
+  return { isPending: action.isPending, mutate: () => action.mutate(null) };
 }

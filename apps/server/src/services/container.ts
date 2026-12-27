@@ -864,6 +864,7 @@ export function createServices(opts: ServicesOptions): AppServices {
   const studio = new StudioService({
     store: new StudioStore(opts.db, opts.store),
     project: (projectId) => projects.get(projectId),
+    complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
     log: opts.log,
   });
   const services: AppServices = {
