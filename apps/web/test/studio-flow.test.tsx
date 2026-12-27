@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createMockClient } from "@/lib/api/mock";
 import { StudioPage } from "@/routes/studio";
@@ -30,19 +30,29 @@ describe("Product Studio", () => {
     expect(await screen.findByRole("button", { name: /Draft from a paragraph/ })).toBeTruthy();
     view.unmount();
 
-    // A scan proposes the backlog. Sources offers every kind of source up front.
+    // A scan proposes the backlog. One Add source menu lists every kind of source.
     view = show("sources");
-    const kinds = within(await screen.findByTestId("studio-source-kinds"));
-    for (const name of ["Paste", "File", "Link", "Teams", "Confluence", "SharePoint"]) {
-      expect(kinds.getByRole("button", { name: new RegExp(`^${name}$`) })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /Add source/ }));
+    const menu = within(await screen.findByTestId("studio-add-menu"));
+    for (const name of [
+      "Paste text",
+      "Upload a file",
+      "Public link",
+      "Teams",
+      "Confluence",
+      "SharePoint",
+      "Legacy app",
+    ]) {
+      expect(menu.getByRole("option", { name: new RegExp(name) })).toBeTruthy();
     }
-    // Each opens its input in the page itself: no dialog, and no second list of kinds.
-    fireEvent.click(kinds.getByRole("button", { name: /^Link$/ }));
-    const inline = within(await screen.findByTestId("add-source-inline"));
-    expect(inline.getByLabelText("Link")).toBeTruthy();
-    expect(inline.queryByRole("tablist")).toBeNull();
+    // Picking one opens its form in a side panel: no dialog, and no second list of kinds.
+    fireEvent.click(menu.getByRole("option", { name: /Public link/ }));
+    const side = within(await screen.findByTestId("studio-source-panel"));
+    expect(side.getByLabelText("Link")).toBeTruthy();
+    expect(side.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(inline.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(side.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));
     view.unmount();
     view = show("backlog", "map");
