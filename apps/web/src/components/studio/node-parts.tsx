@@ -1,210 +1,290 @@
-import type { StudioCapability, StudioDomain, StudioView } from "@codefactory/contracts";
-import { History } from "lucide-react";
-import { type CapabilityLook, capabilitySummary } from "@/lib/studio-backlog";
-import { cn } from "@/lib/utils";
-import { ImpactBars, LOOK_LABEL, LookMark } from "./capability-panel";
+import type { CSSProperties } from "react";
 
-/** The stage the nodes are laid out on, in px; the view zooms and pans over it. */
+/**
+ * The node view's look, as the approved Studio mockup draws it: a dark stage with a dot grid,
+ * rings that fill as things are built, round status marks and thin edges. The stage stays dark
+ * in either theme, like a canvas.
+ */
+
+/** The stage the nodes are laid out on, in px; it is scaled to fit the box and centred. */
 export const STAGE = { w: 1000, h: 640 };
-export const CENTER = { x: 500, y: 320 };
 export const rad = (deg: number) => (deg * Math.PI) / 180;
 
-type Look = CapabilityLook;
-
-/** How much of a domain is built: built counts whole, partly built half. */
-export function builtShare(looks: Look[]) {
-  const n = looks.length || 1;
-  const built = looks.filter((l) => l === "built").length / n;
-  const partial = looks.filter((l) => l === "partial").length / n;
-  return { built, partial, pct: Math.round((built + partial / 2) * 100) };
-}
-
-/** A ring filled green for built, grey for partly built, the rest empty. */
-export function ringFill(looks: Look[]): string {
-  const { built, partial } = builtShare(looks);
-  const a = built * 100;
-  const b = a + partial * 100;
-  return `conic-gradient(var(--status-done) 0 ${a}%, var(--muted-foreground) ${a}% ${b}%, var(--border) ${b}% 100%)`;
-}
-
-const LOOK_DOT: Record<Look, string> = {
-  built: "bg-status-done",
-  partial: "bg-muted-foreground",
-  missing: "bg-border",
+export const C = {
+  stage: "#0b0c0d",
+  card: "#16171a",
+  cardOn: "#1c1d20",
+  core: "#121315",
+  line: "#232428",
+  edge: "#2e3034",
+  text: "#e3e4e6",
+  soft: "#b4b8bf",
+  muted: "#8a8f98",
+  faint: "#6f747c",
+  done: "#4cc38a",
+  partial: "#f2b54b",
+  missing: "#62666d",
+  factory: "#5aa9e6",
+  yes: "#a78bfa",
+  ring: "#c9ccd1",
+  ringBack: "#26282c",
 };
 
-/** A domain as a ring showing how much is built, its capabilities as dots around it. */
-export function DomainNode({
-  domain,
-  looks,
-  x,
-  y,
-  small,
-  onOpen,
-}: {
-  domain: StudioDomain;
-  looks: Look[];
-  x: number;
-  y: number;
-  small?: boolean;
-  onOpen: () => void;
-}) {
-  const { pct } = builtShare(looks);
-  const size = small ? 40 : 92;
-  const core = small ? 26 : 76;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`Open ${domain.name}, ${pct} percent built`}
-      className="absolute flex flex-col items-center"
-      style={{
-        left: x,
-        top: y,
-        width: small ? 96 : 160,
-        transform: `translate(-50%, -${size / 2}px)`,
-      }}
-    >
-      <span
-        className="relative flex items-center justify-center rounded-full shadow-lg"
-        style={{ width: size, height: size, background: ringFill(looks) }}
-      >
-        <span
-          className={cn(
-            "flex items-center justify-center rounded-full bg-card font-semibold",
-            small ? "text-3xs text-muted-foreground" : "text-[15px]",
-          )}
-          style={{ width: core, height: core }}
-        >
-          {pct}%
-        </span>
-        {!small &&
-          looks.map((look, i) => {
-            const a = rad(-90 + (i / looks.length) * 360);
-            return (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: dots follow the capabilities' order.
-                key={i}
-                aria-hidden="true"
-                className={cn("absolute size-2 rounded-full", LOOK_DOT[look])}
-                style={{
-                  left: size / 2 + 66 * Math.cos(a) - 4,
-                  top: size / 2 + 66 * Math.sin(a) - 4,
-                }}
-              />
-            );
-          })}
-      </span>
-      <span
-        className={cn(
-          "max-w-full truncate rounded px-2 py-0.5",
-          small
-            ? "mt-1 text-3xs text-muted-foreground"
-            : "mt-7 bg-background/85 text-[13px] font-medium",
-        )}
-      >
-        {domain.name}
-      </span>
-      {!small && (
-        <span className="text-2xs text-muted-foreground">
-          {domain.capabilities.length} capabilities
-        </span>
-      )}
-    </button>
-  );
+/** done, partial, missing for capabilities and epics; the story stages for stories. */
+export type Mark =
+  | "done"
+  | "partial"
+  | "missing"
+  | "proposed"
+  | "approved"
+  | "infactory"
+  | "propen"
+  | "merged"
+  | "rejected";
+
+const ICON: CSSProperties = {
+  display: "inline-block",
+  width: 12,
+  height: 12,
+  borderRadius: "50%",
+  boxSizing: "border-box",
+  flexShrink: 0,
+};
+
+/** The round status mark: filled when done, a part filled for how far along, dashed when not started. */
+export function markStyle(mark: Mark): CSSProperties {
+  const fill = (c: string, pct: number): CSSProperties => ({
+    border: `1.5px solid ${c}`,
+    background: `conic-gradient(${c} 0 ${pct}%, transparent ${pct}% 100%)`,
+  });
+  switch (mark) {
+    case "done":
+    case "merged":
+      return {
+        ...ICON,
+        background: C.done,
+        border: `1.5px solid ${C.done}`,
+        boxShadow: "inset 0 0 0 2px #0f1011",
+      };
+    case "partial":
+      return { ...ICON, ...fill(C.partial, 50) };
+    case "propen":
+      return { ...ICON, ...fill(C.partial, 75) };
+    case "infactory":
+      return { ...ICON, ...fill(C.factory, 50) };
+    case "approved":
+      return { ...ICON, ...fill(C.yes, 25) };
+    case "proposed":
+      return { ...ICON, border: `1.5px dotted ${C.yes}` };
+    case "rejected":
+      return { ...ICON, background: "#34363a", border: "1.5px solid #34363a" };
+    default:
+      return { ...ICON, border: `1.5px dashed ${C.missing}` };
+  }
 }
 
-/** A capability as a card: its state, its epics as bars, the gap's impact, a legacy badge. */
-export function CapabilityNode({
-  capability,
-  view,
-  legacy,
-  x,
-  y,
-  selected,
-  onSelect,
-}: {
-  capability: StudioCapability;
-  view: StudioView;
-  legacy: { features: number; gaps: number } | undefined;
-  x: number;
-  y: number;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const sum = capabilitySummary(capability, view.progress);
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      data-look={sum.look}
-      className={cn(
-        "absolute flex w-[218px] flex-col gap-2 rounded-lg border bg-card px-3 py-2.5 text-left shadow-lg transition-colors hover:bg-accent",
-        selected ? "border-primary ring-1 ring-primary" : "border-border",
-      )}
-      style={{ left: x, top: y, transform: "translate(-50%, -50%)" }}
-    >
-      <span className="flex w-full items-center gap-2">
-        <LookMark look={sum.look} />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{capability.name}</span>
-        {legacy && (
-          <span
-            className="flex items-center gap-0.5 rounded-sm border border-border px-1 text-3xs text-muted-foreground"
-            title={`${legacy.features} legacy features, ${legacy.gaps} not yet carried over or retired`}
-          >
-            <History className="size-2.5" /> Legacy
-          </span>
-        )}
-      </span>
-      <span className="flex w-full items-center gap-[3px] pl-4.5">
-        {capability.epics.slice(0, 8).map((e) => {
-          const s = capabilitySummary({ ...capability, epics: [e] }, view.progress);
-          return (
-            <span
-              key={e.id}
-              className={cn("h-1 w-3 rounded-sm", LOOK_DOT[s.look])}
-              title={e.title}
-            />
-          );
-        })}
-        <span className="ml-auto text-3xs text-muted-foreground">
-          {capability.epics.length} epics
-        </span>
-      </span>
-      <span className="flex w-full items-center gap-2 pl-4.5 text-3xs text-muted-foreground">
-        <span>{LOOK_LABEL[sum.look]}</span>
-        {sum.toDecide > 0 && <span className="text-violet-400">{sum.toDecide} to decide</span>}
-        <span className="ml-auto">
-          <ImpactBars gap={sum.look === "built" ? null : capability.gap} />
-        </span>
-      </span>
-    </button>
-  );
+export function StatusMark({ mark }: { mark: Mark }) {
+  return <span aria-hidden="true" style={markStyle(mark)} />;
 }
 
-/** A straight line between two points on the stage. */
+/** A ring filled light grey for how much is built (partly built counts half). */
+export function ring(done: number, partial: number, total: number): string {
+  const a = ((done + partial / 2) / Math.max(1, total)) * 100;
+  return `conic-gradient(${C.ring} 0 ${a}%, ${C.ringBack} ${a}% 100%)`;
+}
+
+export const pctOf = (done: number, partial: number, total: number) =>
+  Math.round(((done + partial / 2) / Math.max(1, total)) * 100);
+
+/** A thin line between two points of the stage. */
 export function Edge({
   from,
   to,
+  color = C.ringBack,
+  width = 1.5,
   dashed,
+  opacity = 1,
 }: {
   from: [number, number];
   to: [number, number];
+  color?: string;
+  width?: number;
   dashed?: boolean;
+  opacity?: number;
 }) {
   const dx = to[0] - from[0];
   const dy = to[1] - from[1];
   return (
     <span
       aria-hidden="true"
-      className={cn("absolute origin-left border-t border-border", dashed && "border-dashed")}
       style={{
+        position: "absolute",
         left: from[0],
         top: from[1],
         width: Math.hypot(dx, dy),
+        height: 0,
+        borderTop: `${width}px ${dashed ? "dashed" : "solid"} ${color}`,
         transform: `rotate(${Math.atan2(dy, dx)}rad)`,
+        transformOrigin: "0 0",
+        pointerEvents: "none",
+        opacity,
       }}
     />
   );
+}
+
+/** The gap's impact as three bars, brightest for high. */
+export function Impact({ level, label }: { level: number; label: string }) {
+  return (
+    <span style={{ display: "flex", alignItems: "flex-end", gap: 2 }}>
+      {[1, 2, 3].map((i) => (
+        <span
+          key={i}
+          style={{
+            display: "inline-block",
+            width: 3,
+            height: 3 + i * 3,
+            borderRadius: 1,
+            background: i <= level ? (level === 3 ? C.text : C.muted) : C.edge,
+          }}
+        />
+      ))}
+      <span
+        style={{
+          marginLeft: 5,
+          lineHeight: 1,
+          fontSize: 11,
+          color: level === 3 ? C.soft : C.faint,
+        }}
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
+/** A big ring with a number in it, for the domain, capability or epic in focus. */
+export function FocusRing({
+  x,
+  y,
+  fill,
+  value,
+  unit,
+  name,
+  sub,
+  size = 132,
+}: {
+  x: number;
+  y: number;
+  fill: string;
+  value: string;
+  unit: string;
+  name: string;
+  sub: string;
+  size?: number;
+}) {
+  const core = size - 16;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: x,
+        top: y,
+        transform: `translate(-50%, -${size / 2}px)`,
+        width: 220,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+      }}
+    >
+      <div
+        style={{
+          width: size,
+          height: size,
+          borderRadius: "50%",
+          background: fill,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          boxShadow: "0 18px 44px rgba(0,0,0,0.55)",
+        }}
+      >
+        <div
+          style={{
+            width: core,
+            height: core,
+            borderRadius: "50%",
+            background: C.core,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 2,
+          }}
+        >
+          <span
+            style={{
+              fontSize: size > 120 ? 20 : 18,
+              fontWeight: 700,
+              lineHeight: 1,
+              color: C.text,
+            }}
+          >
+            {value}
+          </span>
+          <span style={{ fontSize: 11, color: C.muted }}>{unit}</span>
+        </div>
+      </div>
+      <div
+        style={{
+          marginTop: 10,
+          fontSize: 14,
+          fontWeight: 700,
+          textAlign: "center",
+          lineHeight: 1.2,
+          color: C.text,
+        }}
+      >
+        {name}
+      </div>
+      <div style={{ fontSize: 12, color: C.muted, textAlign: "center" }}>{sub}</div>
+    </div>
+  );
+}
+
+/** A card node: the look of capabilities and epics on the stage. */
+export function cardStyle(opts: {
+  x: number;
+  y: number;
+  width: number;
+  selected: boolean;
+  proposed?: boolean;
+  opacity?: number;
+}): CSSProperties {
+  return {
+    position: "absolute",
+    left: opts.x,
+    top: opts.y,
+    transform: "translate(-50%, -50%)",
+    width: opts.width,
+    minHeight: 46,
+    padding: "10px 12px",
+    boxSizing: "border-box",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+    borderRadius: 8,
+    textAlign: "left",
+    color: C.text,
+    opacity: opts.opacity ?? 1,
+    background: opts.selected ? C.cardOn : C.card,
+    border: opts.selected
+      ? `1px solid ${C.partial}`
+      : opts.proposed
+        ? "1.5px dashed rgba(167,139,250,0.8)"
+        : `1px solid ${C.line}`,
+    boxShadow: opts.selected
+      ? "0 0 0 5px rgba(236,238,242,0.08), 0 20px 40px rgba(0,0,0,0.55)"
+      : "0 10px 24px rgba(0,0,0,0.38)",
+  };
 }
