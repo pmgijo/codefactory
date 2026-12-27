@@ -9,6 +9,7 @@ import {
 import { notFound } from "../errors";
 import { StudioScans } from "./scans";
 import type { StudioStore } from "./store";
+import { StudioStories } from "./stories";
 import { StudioVision } from "./vision";
 
 /** True when the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Read on every call. */
@@ -48,6 +49,8 @@ export class StudioService {
   readonly vision: StudioVision = new StudioVision(this);
   /** Sources and scans: what a scan reads, and the scans that build the backlog. */
   readonly scans: StudioScans = new StudioScans(this);
+  /** The person's decisions on stories. */
+  readonly stories: StudioStories = new StudioStories(this);
 
   constructor(readonly deps: StudioDeps) {
     this.now = deps.now ?? (() => new Date());

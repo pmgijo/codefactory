@@ -1,7 +1,9 @@
 import {
   type AddStudioSourceRequest,
+  type DecideStudioStoriesRequest,
   type SaveStudioVisionRequest,
   StudioView,
+  type UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
 import type { Fetcher } from "./http";
 
@@ -24,6 +26,13 @@ export interface StudioApi {
   removeSource(projectId: string, sourceId: string): Promise<StudioView>;
   /** Start a scan (`focus` empty for the whole product); 409 `studio_scan_running`. */
   runScan(projectId: string, focus: string): Promise<StudioView>;
+  /** Edit or decide on a story; 409 `studio_story_handed`. */
+  updateStory(
+    projectId: string,
+    storyId: string,
+    req: UpdateStudioStoryRequest,
+  ): Promise<StudioView>;
+  decideStories(projectId: string, req: DecideStudioStoriesRequest): Promise<StudioView>;
 }
 
 const enc = encodeURIComponent;
@@ -42,5 +51,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
     removeSource: (id, s) => call("DELETE", `${base(id)}/sources/${enc(s)}`, undefined, asView),
     runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
+    updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
+    decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
   };
 }

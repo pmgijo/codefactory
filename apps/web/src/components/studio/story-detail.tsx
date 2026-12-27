@@ -1,0 +1,199 @@
+import type {
+  StudioEpic,
+  StudioStory,
+  StudioStoryProgress,
+  UpdateStudioStoryRequest,
+} from "@codefactory/contracts";
+import { Link } from "@tanstack/react-router";
+import { Check, ExternalLink, RotateCcw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useStudioAction } from "@/lib/studio";
+import { STAGE_DOT, STAGE_LABEL, type StoryStage, storyStage } from "@/lib/studio-backlog";
+import { cn } from "@/lib/utils";
+
+/** A story's stage as a dot and a word. */
+export function StageChip({ stage, className }: { stage: StoryStage; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-2xs whitespace-nowrap text-muted-foreground",
+        className,
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", STAGE_DOT[stage])} aria-hidden="true" />
+      {STAGE_LABEL[stage]}
+    </span>
+  );
+}
+
+/** Where an epic comes from, in a few words. */
+export function sourceLabel(epic: StudioEpic): string {
+  const { kind, label } = epic.source;
+  if (label) return label;
+  return kind === "goal" ? "A vision goal" : kind === "source" ? "A source" : "The code";
+}
+
+/** The story's issue, pull request and factory session, once handed. */
+function FactoryLinks({ story, progress }: { story: StudioStory; progress?: StudioStoryProgress }) {
+  if (!story.issue) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <a
+        href={story.issue.url}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+      >
+        Issue #{story.issue.number} <ExternalLink className="size-3" />
+      </a>
+      {progress?.pr && (
+        <a
+          href={progress.pr.url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+        >
+          PR #{progress.pr.number} <ExternalLink className="size-3" />
+        </a>
+      )}
+      {progress?.sessionId && (
+        <Link
+          to="/sessions/$sessionId"
+          params={{ sessionId: progress.sessionId }}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          Factory session
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One story: its title, summary and acceptance criteria (editable until it's handed to the
+ * factory), and the decision on it.
+ */
+export function StoryDetail({
+  projectId,
+  epic,
+  story,
+  progress,
+}: {
+  projectId: string;
+  epic: StudioEpic;
+  story: StudioStory;
+  progress?: StudioStoryProgress;
+}) {
+  const [title, setTitle] = useState(story.title);
+  const [summary, setSummary] = useState(story.summary);
+  const [criteria, setCriteria] = useState(story.acceptanceCriteria.join("\n"));
+  useEffect(() => {
+    setTitle(story.title);
+    setSummary(story.summary);
+    setCriteria(story.acceptanceCriteria.join("\n"));
+  }, [story.title, story.summary, story.acceptanceCriteria]);
+  const update = useStudioAction(projectId, (c, id, req: UpdateStudioStoryRequest) =>
+    c.studio.updateStory(id, story.id, req),
+  );
+  const handed = story.status === "handed";
+  const lines = criteria
+    .split("\n")
+    .map((l) => l.replace(/^[-*]\s*/, "").trim())
+    .filter(Boolean);
+  const dirty =
+    title.trim() !== story.title ||
+    summary.trim() !== story.summary ||
+    lines.join("\n") !== story.acceptanceCriteria.join("\n");
+  const save = (status?: UpdateStudioStoryRequest["status"]) =>
+    update.mutate({
+      ...(dirty ? { title: title.trim(), summary: summary.trim(), acceptanceCriteria: lines } : {}),
+      ...(status ? { status } : {}),
+    });
+  const stage = storyStage(story, progress);
+  return (
+    <div className="space-y-3" data-testid="studio-story">
+      <div className="flex items-center gap-2">
+        <StageChip stage={stage} />
+        <span className="truncate text-2xs text-muted-foreground">Source: {sourceLabel(epic)}</span>
+      </div>
+      {handed ? (
+        <>
+          <p className="text-[13px] font-medium">{story.title}</p>
+          {story.summary && <p className="text-xs text-muted-foreground">{story.summary}</p>}
+          <ul className="space-y-1">
+            {story.acceptanceCriteria.map((c) => (
+              <li key={c} className="flex gap-2 text-xs">
+                <span className="text-muted-foreground">•</span>
+                {c}
+              </li>
+            ))}
+          </ul>
+          <FactoryLinks story={story} progress={progress} />
+        </>
+      ) : (
+        <>
+          <Input
+            aria-label="Story title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <Textarea
+            aria-label="Story summary"
+            placeholder="What it is and why"
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            rows={2}
+            className="text-xs"
+          />
+          <div className="space-y-1">
+            <p className="text-2xs font-medium text-muted-foreground">
+              Acceptance criteria, one per line
+            </p>
+            <Textarea
+              aria-label="Acceptance criteria"
+              value={criteria}
+              onChange={(e) => setCriteria(e.target.value)}
+              rows={Math.max(3, lines.length + 1)}
+              className="text-xs"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {story.status !== "accepted" && (
+              <Button size="sm" disabled={update.isPending} onClick={() => save("accepted")}>
+                <Check /> Accept
+              </Button>
+            )}
+            {story.status !== "rejected" && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={update.isPending}
+                onClick={() => save("rejected")}
+              >
+                <X /> Reject
+              </Button>
+            )}
+            {story.status !== "proposed" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={update.isPending}
+                onClick={() => save("proposed")}
+              >
+                <RotateCcw /> Back to decide
+              </Button>
+            )}
+            {dirty && (
+              <Button size="sm" variant="ghost" disabled={update.isPending} onClick={() => save()}>
+                Save changes
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

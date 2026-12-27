@@ -235,4 +235,30 @@ describe("Product Studio routes", () => {
     const removed = await api("DELETE", `${base}/sources/${listed[2].id}`);
     expect(removed.body.doc.sources).toHaveLength(2);
   });
+
+  it("takes decisions on stories", async () => {
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    const base = `/projects/${projectId}/studio`;
+    const stories = (await api("GET", base)).body.doc.domains[0].capabilities[1].epics[0].stories;
+    const [flag, slots] = stories;
+    const edited = await api("PUT", `${base}/stories/${flag.id}`, {
+      acceptanceCriteria: ["A $2.1m loan is flagged", "A $1.9m loan is not"],
+      status: "accepted",
+    });
+    const after = edited.body.doc.domains[0].capabilities[1].epics[0].stories;
+    expect(after[0]).toMatchObject({
+      status: "accepted",
+      acceptanceCriteria: [expect.any(String), "A $1.9m loan is not"],
+    });
+    const decided = await api("POST", `${base}/stories/decide`, {
+      storyIds: [flag.id, slots.id],
+      status: "rejected",
+    });
+    expect(
+      decided.body.doc.domains[0].capabilities[1].epics[0].stories.map(
+        (s: { status: string }) => s.status,
+      ),
+    ).toEqual(["rejected", "rejected"]);
+    expect((await api("PUT", `${base}/stories/nope`, { status: "accepted" })).status).toBe(404);
+  });
 });

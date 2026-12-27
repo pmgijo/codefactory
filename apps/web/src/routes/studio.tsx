@@ -3,13 +3,9 @@ import { Compass } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { ProjectFrame } from "@/components/project/project-frame";
+import { BacklogPage } from "@/components/studio/backlog-page";
 import { SourcesPage } from "@/components/studio/sources-page";
-import {
-  type BacklogMode,
-  STUDIO_PAGE_TITLE,
-  StudioNav,
-  type StudioPageKey,
-} from "@/components/studio/studio-nav";
+import { type BacklogMode, StudioNav, type StudioPageKey } from "@/components/studio/studio-nav";
 import { StudioSettings } from "@/components/studio/studio-settings";
 import { VisionPage } from "@/components/studio/vision-page";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,6 +29,7 @@ function Body({
   projectId,
   page,
   view,
+  mode,
 }: {
   projectId: string;
   page: StudioPageKey;
@@ -44,11 +41,7 @@ function Body({
   if (page === "sources" || page === "scans") {
     return <SourcesPage projectId={projectId} view={view} tab={page} />;
   }
-  return (
-    <EmptyState icon={<Compass />} title={STUDIO_PAGE_TITLE[page]} className="flex-1">
-      This page arrives in the next part of Product Studio.
-    </EmptyState>
-  );
+  return <BacklogPage projectId={projectId} view={view} mode={mode} />;
 }
 
 /**

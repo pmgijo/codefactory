@@ -1,4 +1,4 @@
-import { StudioDoc, type StudioView } from "@codefactory/contracts";
+import { StudioDoc, type StudioStory, type StudioView } from "@codefactory/contracts";
 import type { StudioApi } from "../studio-api";
 import { sampleBacklog } from "./studio-sample";
 
@@ -26,7 +26,25 @@ export function mockStudioApi(): StudioApi {
     return view(projectId);
   };
   const now = () => new Date().toISOString();
+  const eachStory = (d: StudioDoc, f: (s: StudioStory) => StudioStory): StudioDoc => ({
+    ...d,
+    domains: d.domains.map((dm) => ({
+      ...dm,
+      capabilities: dm.capabilities.map((c) => ({
+        ...c,
+        epics: c.epics.map((e) => ({ ...e, stories: e.stories.map(f) })),
+      })),
+    })),
+  });
   return {
+    updateStory: async (projectId, storyId, req) =>
+      change(projectId, (d) => eachStory(d, (s) => (s.id === storyId ? { ...s, ...req } : s))),
+    decideStories: async (projectId, req) =>
+      change(projectId, (d) =>
+        eachStory(d, (s) =>
+          req.storyIds.includes(s.id) && s.status !== "handed" ? { ...s, status: req.status } : s,
+        ),
+      ),
     addSource: async (projectId, req) =>
       change(projectId, (d) => ({
         ...d,

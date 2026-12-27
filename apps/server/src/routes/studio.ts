@@ -1,9 +1,11 @@
 import {
   AddStudioSourceRequest,
+  DecideStudioStoriesRequest,
   DraftStudioVisionRequest,
   RunStudioScanRequest,
   SaveStudioVisionRequest,
   type StudioView,
+  UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
@@ -22,6 +24,9 @@ import { jsonBody } from "./validate";
  * Sources: POST adds a file, folder (inside the project folder; 400 `studio_source_outside`,
  * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note; DELETE
  * removes one. `scans` starts a scan (409 `studio_scan_running`).
+ *
+ * Stories: PUT edits or decides on one (409 `studio_story_handed`), `stories/decide` accepts,
+ * rejects or reopens several (handed ones are skipped).
  */
 export function projectStudioRoutes(s: AppServices) {
   const id = (c: { req: { param: (k: "id") => string } }) => c.req.param("id");
@@ -44,5 +49,13 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
       c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),
+    )
+    .put("/:id/studio/stories/:storyId", jsonBody(UpdateStudioStoryRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.stories.update(id(c), c.req.param("storyId"), c.req.valid("json")),
+      ),
+    )
+    .post("/:id/studio/stories/decide", jsonBody(DecideStudioStoriesRequest), (c) =>
+      c.json<StudioView>(s.studio.stories.decide(id(c), c.req.valid("json"))),
     );
 }
