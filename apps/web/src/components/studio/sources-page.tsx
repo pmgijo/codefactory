@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { LegacyModules } from "./legacy-modules";
+import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
 import { KIND_LABEL, ScanRow, SourceRow } from "./source-rows";
 import { StudioHeader } from "./studio-header";
@@ -232,11 +233,7 @@ export function SourcesPage({
             ))}
         </div>
         {tab === "sources" && picked && option && (
-          <aside
-            aria-label={option.label}
-            className="flex w-[400px] shrink-0 flex-col border-l border-border bg-panel"
-            data-testid="studio-source-panel"
-          >
+          <StudioSidePanel label={option.label} testId="studio-source-panel">
             <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
               <option.icon className="size-3.5 text-muted-foreground" />
               <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{option.label}</h3>
@@ -269,7 +266,7 @@ export function SourcesPage({
                 />
               )}
             </div>
-          </aside>
+          </StudioSidePanel>
         )}
       </div>
     </>

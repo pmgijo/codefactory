@@ -51,6 +51,10 @@ describe("Product Studio", () => {
     expect(side.getByLabelText("Link")).toBeTruthy();
     expect(side.queryByRole("tablist")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+    // A splitter on its left edge widens the panel.
+    const splitter = screen.getByRole("separator", { name: "Resize panel" });
+    fireEvent.keyDown(splitter, { key: "ArrowLeft" });
+    expect(splitter.getAttribute("aria-valuenow")).toBe("424");
     fireEvent.click(side.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));

@@ -6,6 +6,7 @@ import { type CapabilityLook, capabilitySummary, storyStage } from "@/lib/studio
 import { cn } from "@/lib/utils";
 import { BrainstormPanel, type BrainstormTarget } from "./brainstorm-panel";
 import { LegacyPanel } from "./legacy-panel";
+import { StudioSidePanel } from "./side-panel";
 import { SpecialistReview } from "./specialist-review";
 import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
 
@@ -79,11 +80,7 @@ export function CapabilityPanel({
   const [brainstorm, setBrainstorm] = useState<BrainstormTarget | null>(null);
   const sum = capabilitySummary(capability, progress);
   return (
-    <aside
-      aria-label={capability.name}
-      className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel"
-      data-testid="studio-capability-panel"
-    >
+    <StudioSidePanel label={capability.name} testId="studio-capability-panel">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
         <LookMark look={sum.look} />
         <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</h3>
@@ -184,6 +181,6 @@ export function CapabilityPanel({
           </>
         )}
       </div>
-    </aside>
+    </StudioSidePanel>
   );
 }
