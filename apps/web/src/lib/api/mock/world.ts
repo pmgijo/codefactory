@@ -67,6 +67,7 @@ export class MockWorld {
     this.snapshot = {
       seq: this.seq,
       serverVersion: "0.1.0",
+      features: { productStudio: true },
       generatedAt: new Date().toISOString(),
       settings: structuredClone(settings),
       projects: structuredClone(projects),

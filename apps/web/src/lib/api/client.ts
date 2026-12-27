@@ -95,6 +95,7 @@ import type { RequirementsApi } from "./requirements-api";
 import type { SecurityApi } from "./security-api";
 import type { SonarApi } from "./sonar-api";
 import type { StorageApi } from "./storage-api";
+import type { StudioApi } from "./studio-api";
 import type { TeamsApi } from "./teams-api";
 import type { MentionCandidate, OpenTerminalOptions, TerminalChannel } from "./types";
 import type { UpdatesApi } from "./updates-api";
@@ -319,6 +320,8 @@ export interface CodeFactoryClient {
   readonly groundTruth: GroundTruthApi;
   /** Requirements briefs: sources, the analyst's draft, approval, issues and progress (§12.9). */
   readonly requirements: RequirementsApi;
+  /** Product Studio: vision, sources, scans and the backlog handed to the factory. */
+  readonly studio: StudioApi;
   /** Jira: the sign-in to Atlassian and linked projects' tasks (`docs/jira-issue-source.md`). */
   readonly jira: JiraApi;
   /** Teams: the Microsoft sign-in and recent meetings, for briefs (`docs/teams-meeting-source.md`). */

@@ -35,6 +35,7 @@ import { sessionFileRoutes } from "./session-files";
 import { sessionRoutes } from "./sessions";
 import { projectSonarRoutes, sonarRoutes } from "./sonar";
 import { storageRoutes } from "./storage";
+import { projectStudioRoutes } from "./studio";
 import { artifactRoutes, fileRoutes, providerRoutes, secretRoutes, setupRoutes } from "./system";
 import { teamsRoutes } from "./teams";
 import { updateRoutes } from "./updates";
@@ -113,6 +114,7 @@ export function createApi(ctx: ApiContext) {
       .route("/projects", projectFactoryRoutes(s))
       .route("/projects", projectContextRoutes(s))
       .route("/projects", projectRequirementsRoutes(s))
+      .route("/projects", projectStudioRoutes(s))
       .route("/projects", projectGroundTruthRoutes(s))
       .route("/factory", factoryRoutes(s))
       .route("/prs", prRoutes(s))
@@ -204,5 +206,6 @@ function buildSnapshot(ctx: ApiContext): Snapshot {
     scheduled: s.orchestration.automation.listScheduledRuns(null, 20),
     roleSessions: s.orchestration.roles.refs(),
     ...ctx.runnerStatus(),
+    features: { productStudio: s.studio.enabled() },
   };
 }

@@ -22,6 +22,7 @@ import { applyOrchestrationProjection } from "../services/orchestration/projecti
 import { applyPrGatesProjection } from "../services/pr-gates/store";
 import { applyBriefProjection } from "../services/requirements/projection";
 import { indexUnfinishedItems } from "../services/search/index-writer";
+import { applyStudioProjection } from "../services/studio/store";
 import { applyUsageReport } from "../services/usage/ledger";
 import { applyMutations, DbProjectionReader, derivedEvents, type Tx } from "./projection-db";
 import { reduceAgentEvent } from "./reducer/agent";
@@ -142,6 +143,9 @@ export function applyProjection(tx: Tx, e: EventEnvelope): NewEvent[] {
       return [];
     case "requirements.brief.updated":
       applyBriefProjection(tx, e);
+      return [];
+    case "studio.doc.updated":
+      applyStudioProjection(tx, e);
       return [];
     case "pr_gates.updated":
       applyPrGatesProjection(tx, e);

@@ -75,6 +75,7 @@ const SessionPage = lazyRouteComponent(() => import("@/routes/session"), "Sessio
 const SettingsPage = lazyRouteComponent(() => import("@/routes/settings"), "SettingsPage");
 const SetupPage = lazyRouteComponent(() => import("@/routes/setup"), "SetupPage");
 const VisionPage = lazyRouteComponent(() => import("@/routes/vision"), "VisionPage");
+const StudioPage = lazyRouteComponent(() => import("@/routes/studio"), "StudioPage");
 
 /**
  * A route component that renders the lazy `page` with the route's params. Passing on the page's
@@ -338,6 +339,26 @@ const contextRoute = createRoute({
   }),
 });
 
+const STUDIO_PAGES = ["vision", "sources", "scans", "backlog", "settings"] as const;
+
+/** A project's Product Studio: `?page=` opens one of its pages, `?mode=` the backlog's map or list. */
+const studioRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/studio",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { page?: (typeof STUDIO_PAGES)[number]; mode?: "map" | "list" } => {
+    const page = STUDIO_PAGES.find((p) => p === s.page);
+    const mode = s.mode === "list" || s.mode === "map" ? s.mode : undefined;
+    return { ...(page ? { page } : {}), ...(mode ? { mode } : {}) };
+  },
+  component: withPage(StudioPage, function Studio() {
+    const { projectId } = studioRoute.useParams();
+    const { page, mode } = studioRoute.useSearch();
+    return <StudioPage key={projectId} projectId={projectId} page={page} mode={mode} />;
+  }),
+});
+
 /** A project's requirements briefs (§12.9). */
 const requirementsRoute = createRoute({
   getParentRoute: () => shell,
@@ -466,6 +487,7 @@ const routeTree = rootRoute.addChildren([
     contextImportRoute,
     requirementsRoute,
     briefRoute,
+    studioRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

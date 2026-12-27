@@ -102,6 +102,8 @@ export * from "./settings";
 export * from "./slash-commands";
 export * from "./sonar";
 export * from "./storage";
+export * from "./studio";
+export * from "./studio-api";
 export * from "./teams";
 export * from "./token-saver";
 export * from "./tool-output";

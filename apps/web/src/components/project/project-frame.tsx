@@ -12,6 +12,7 @@ import { useAutomations } from "@/lib/automations";
 import { useContextDrafts } from "@/lib/context";
 import { useProject, useSnapshotData } from "@/lib/queries";
 import { activeSessions } from "@/lib/session-filter";
+import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 import { CHIEF, useLayoutStore } from "@/stores/layout";
@@ -45,9 +46,11 @@ export function ProjectFrame({
   const sessions = useSnapshotData((s) => activeSessions(s.sessions, projectId).length, 0);
   const automations = useAutomations(projectId).data?.automations;
   const toReview = useContextDrafts(projectId).data?.drafts.length ?? 0;
+  const studio = useStudioEnabled();
   if (!project) return null;
   const on = automations?.filter((a) => a.states[0]?.enabled).length ?? 0;
-  const showAssistant = section !== "requirements";
+  // Requirements and Product Studio have their own side panels and agents.
+  const showAssistant = section !== "requirements" && section !== "studio";
   // On the Assistant's own page the chat is the page: nothing docks beside it.
   const docked = showAssistant && assistantOpen && !viewport.sheetPanels && section !== "assistant";
 
@@ -103,6 +106,7 @@ export function ProjectFrame({
         github={project.kind === "github"}
         jira={Boolean(project.jira)}
         security={Boolean(project.security || project.sonar)}
+        studio={studio}
         actions={actions}
       />
       <div className="flex min-h-0 flex-1">

@@ -1,0 +1,99 @@
+import type { StudioDoc, StudioView } from "@codefactory/contracts";
+import { Compass } from "lucide-react";
+import type { ReactNode } from "react";
+import { EmptyState } from "@/components/common/bits";
+import { ProjectFrame } from "@/components/project/project-frame";
+import {
+  type BacklogMode,
+  STUDIO_PAGE_TITLE,
+  StudioNav,
+  type StudioPageKey,
+} from "@/components/studio/studio-nav";
+import { StudioSettings } from "@/components/studio/studio-settings";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useStudio, useStudioEnabled } from "@/lib/studio";
+
+/** Stories waiting for a decision, for the sidebar's count. */
+function toDecide(doc: StudioDoc): number {
+  let n = 0;
+  for (const d of doc.domains)
+    for (const c of d.capabilities)
+      for (const e of c.epics) for (const s of e.stories) if (s.status === "proposed") n++;
+  return n;
+}
+
+/** Where a project's studio opens: the vision until one is approved, then the backlog. */
+export function landingPage(doc: StudioDoc | undefined): StudioPageKey {
+  return doc && doc.vision.versions.length > 0 ? "backlog" : "vision";
+}
+
+function Body({ page, view }: { page: StudioPageKey; view: StudioView; mode: BacklogMode }) {
+  if (page === "settings") return <StudioSettings view={view} />;
+  return (
+    <EmptyState icon={<Compass />} title={STUDIO_PAGE_TITLE[page]} className="flex-1">
+      This page arrives in the next part of Product Studio.
+    </EmptyState>
+  );
+}
+
+/**
+ * Product Studio for one project (off unless the server runs with
+ * `CODEFACTORY_PRODUCT_STUDIO=1`): its own sidebar beside the page it shows.
+ */
+export function StudioPage({
+  projectId,
+  page,
+  mode = "map",
+}: {
+  projectId: string;
+  page?: StudioPageKey;
+  mode?: BacklogMode;
+}) {
+  const enabled = useStudioEnabled();
+  const { data: view, isPending, error } = useStudio(projectId);
+  const open = page ?? landingPage(view?.doc);
+  let body: ReactNode;
+  if (!enabled) {
+    body = (
+      <EmptyState icon={<Compass />} title="Product Studio is switched off" className="flex-1">
+        Start the server with CODEFACTORY_PRODUCT_STUDIO=1 to use it.
+      </EmptyState>
+    );
+  } else if (isPending) {
+    body = (
+      <div className="space-y-2 p-6">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-24 w-full max-w-2xl" />
+      </div>
+    );
+  } else if (error || !view) {
+    body = (
+      <EmptyState icon={<Compass />} title="Couldn't load Product Studio" className="flex-1">
+        {error instanceof Error ? error.message : "Try again in a moment."}
+      </EmptyState>
+    );
+  } else {
+    body = <Body page={open} view={view} mode={mode} />;
+  }
+  const doc = view?.doc;
+  return (
+    <ProjectFrame projectId={projectId} section="studio">
+      <div className="flex min-h-0 flex-1">
+        {enabled && (
+          <StudioNav
+            projectId={projectId}
+            page={open}
+            counts={{
+              goals: doc?.vision.versions.at(-1)?.goals.length ?? 0,
+              sources: doc?.sources.length ?? 0,
+              toDecide: doc ? toDecide(doc) : 0,
+            }}
+          />
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
+          {body}
+        </div>
+      </div>
+    </ProjectFrame>
+  );
+}

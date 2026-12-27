@@ -9,6 +9,8 @@ export type ProjectSection =
   /** GitHub issues. */
   | "issues"
   | "requirements"
+  /** Product Studio, when the server switched it on. */
+  | "studio"
   | "factory"
   | "sessions"
   | "github"
@@ -44,6 +46,7 @@ export function ProjectTabs({
   github = false,
   jira = false,
   security,
+  studio = false,
   actions,
 }: {
   projectId: string;
@@ -57,6 +60,8 @@ export function ProjectTabs({
   jira?: boolean;
   /** The project is linked to Snyk, Wiz or Sonar: a Security tab lists their open issues. */
   security?: boolean;
+  /** Product Studio is switched on: a Product Studio tab, first. */
+  studio?: boolean;
   actions?: ReactNode;
 }) {
   // The open tab is marked for assistive technology too, not just by its underline.
@@ -75,6 +80,11 @@ export function ProjectTabs({
         className="flex min-w-0 items-end gap-4 overflow-x-auto scroll-thin"
         aria-label="Project"
       >
+        {studio && (
+          <Link to="/projects/$projectId/studio" params={params} {...mark("studio")}>
+            Product Studio
+          </Link>
+        )}
         {/* Sessions is the landing page. */}
         <Link to="/projects/$projectId" params={params} search={{}} {...mark("sessions")}>
           Sessions {counts.sessions > 0 && <Count>{counts.sessions}</Count>}

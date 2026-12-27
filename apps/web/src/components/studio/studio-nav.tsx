@@ -1,0 +1,108 @@
+import { Link } from "@tanstack/react-router";
+import { Compass, FolderSearch, LayoutList, Settings2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/** The pages of Product Studio, in the order of its sidebar. */
+export type StudioPageKey = "vision" | "sources" | "scans" | "backlog" | "settings";
+/** The two ways to look at the backlog. */
+export type BacklogMode = "map" | "list";
+
+export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
+  vision: "Vision",
+  sources: "Sources",
+  scans: "Scans",
+  backlog: "Backlog",
+  settings: "Settings",
+};
+
+const ROW =
+  "flex h-7 w-full min-w-0 items-center gap-2 rounded-[5px] px-2 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";
+const ACTIVE = "bg-accent font-medium text-foreground";
+
+function Row({
+  projectId,
+  page,
+  active,
+  icon,
+  count,
+}: {
+  projectId: string;
+  page: StudioPageKey;
+  active: boolean;
+  icon: ReactNode;
+  count?: number | string | null;
+}) {
+  return (
+    <Link
+      to="/projects/$projectId/studio"
+      params={{ projectId }}
+      search={{ page }}
+      aria-current={active ? "page" : undefined}
+      className={cn(ROW, active && ACTIVE)}
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{STUDIO_PAGE_TITLE[page]}</span>
+      {count !== undefined && count !== null && count !== 0 && (
+        <span className="text-2xs text-muted-foreground tabular-nums">{count}</span>
+      )}
+    </Link>
+  );
+}
+
+/**
+ * Product Studio's sidebar: Vision, Sources (with its scans), Backlog, then Settings. The product
+ * loop reads top to bottom: write the vision, point it at sources and scan, review the backlog.
+ */
+export function StudioNav({
+  projectId,
+  page,
+  counts,
+}: {
+  projectId: string;
+  page: StudioPageKey;
+  counts: { goals: number; sources: number; toDecide: number };
+}) {
+  return (
+    <nav
+      aria-label="Product Studio"
+      className="flex w-48 shrink-0 flex-col gap-px border-r border-border bg-sidebar px-2 py-3"
+      data-testid="studio-nav"
+    >
+      <div className="flex items-center gap-1.5 px-2 pb-2 text-2xs font-medium text-muted-foreground">
+        <span className="size-1.5 rounded-[2px] bg-primary" aria-hidden="true" />
+        Product Studio
+      </div>
+      <Row
+        projectId={projectId}
+        page="vision"
+        active={page === "vision"}
+        icon={<Compass />}
+        count={counts.goals ? `${counts.goals} goals` : null}
+      />
+      <Row
+        projectId={projectId}
+        page="sources"
+        active={page === "sources" || page === "scans"}
+        icon={<FolderSearch />}
+        count={counts.sources}
+      />
+      <Row
+        projectId={projectId}
+        page="backlog"
+        active={page === "backlog"}
+        icon={<LayoutList />}
+        count={counts.toDecide ? `${counts.toDecide} to decide` : null}
+      />
+      <div className="my-2 border-t border-border" />
+      <Row
+        projectId={projectId}
+        page="settings"
+        active={page === "settings"}
+        icon={<Settings2 />}
+      />
+    </nav>
+  );
+}

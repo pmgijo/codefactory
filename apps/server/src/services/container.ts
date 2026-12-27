@@ -101,6 +101,8 @@ import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
+import { StudioStore } from "./studio/store";
+import { StudioService } from "./studio/studio-service";
 import { TeamsService, type TeamsServiceDeps } from "./teams/service";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
@@ -264,6 +266,8 @@ export interface AppServices {
   briefAnalyst: BriefAnalystTools;
   /** A brief's work breakdown, its issues on GitHub or in Jira, and progress. */
   briefWork: BriefWork;
+  /** Product Studio (off unless `CODEFACTORY_PRODUCT_STUDIO=1`): vision, sources, scans, backlog. */
+  studio: StudioService;
   groundTruth: GroundTruthService;
   groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
@@ -857,6 +861,11 @@ export function createServices(opts: ServicesOptions): AppServices {
     now: briefNow,
     log: opts.log,
   });
+  const studio = new StudioService({
+    store: new StudioStore(opts.db, opts.store),
+    project: (projectId) => projects.get(projectId),
+    log: opts.log,
+  });
   const services: AppServices = {
     db: opts.db,
     store: opts.store,
@@ -895,6 +904,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     briefs,
     briefAnalyst,
     briefWork,
+    studio,
     browser,
     updates: createUpdates(opts),
     images: new ImageService({

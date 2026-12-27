@@ -1,0 +1,194 @@
+import { z } from "zod";
+import { Id, Timestamp } from "./common";
+
+/**
+ * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
+ * vision, the sources it reads, its scans and the backlog they produce (domain > capability >
+ * epic > story), and the hand-off of accepted stories to the factory. Off unless the server runs
+ * with `CODEFACTORY_PRODUCT_STUDIO=1`; one document per project, written whole after each change.
+ */
+
+/** The environment variable that switches Product Studio on (`1`); anything else leaves it off. */
+export const PRODUCT_STUDIO_ENV = "CODEFACTORY_PRODUCT_STUDIO";
+
+/** Features the server switched on, for the UI to show or hide (`Snapshot.features`). */
+export const ServerFeatures = z.object({
+  productStudio: z.boolean().default(false),
+});
+export type ServerFeatures = z.infer<typeof ServerFeatures>;
+
+const Text = (max: number) => z.string().trim().max(max);
+
+/** One goal of the vision: a short title and the outcome that shows it was met. */
+export const StudioGoal = z.object({
+  id: Id,
+  title: Text(200).min(1),
+  outcome: Text(1_000).default(""),
+  /** The sentence of the paragraph the goal came from, when the agent drafted it. */
+  fromSentence: Text(1_000).nullable().default(null),
+});
+export type StudioGoal = z.infer<typeof StudioGoal>;
+
+/** An approved vision, kept as a numbered version. */
+export const StudioVisionVersion = z.object({
+  version: z.int().min(1),
+  statement: Text(4_000).min(1),
+  goals: z.array(StudioGoal).max(20),
+  paragraph: Text(8_000).default(""),
+  approvedAt: Timestamp,
+});
+export type StudioVisionVersion = z.infer<typeof StudioVisionVersion>;
+
+/**
+ * The draft being worked on: the person's paragraph, then the agent's statement and goals, which
+ * they edit before approving. `drafting` while the agent writes; `failed` with `error` if it
+ * couldn't.
+ */
+export const StudioVisionDraft = z.object({
+  paragraph: Text(8_000),
+  statement: Text(4_000).default(""),
+  goals: z.array(StudioGoal).max(20).default([]),
+  status: z.enum(["drafting", "ready", "failed"]),
+  error: z.string().nullable().default(null),
+  updatedAt: Timestamp,
+});
+export type StudioVisionDraft = z.infer<typeof StudioVisionDraft>;
+
+export const StudioVision = z.object({
+  draft: StudioVisionDraft.nullable().default(null),
+  /** Oldest first; the last one is the vision in force. */
+  versions: z.array(StudioVisionVersion).default([]),
+});
+export type StudioVision = z.infer<typeof StudioVision>;
+
+/**
+ * Something a scan reads beside the code. `file` and `folder` are paths inside the project's
+ * folder (Markdown, text, docs); `note` is text pasted in, such as a policy clause or an SOP.
+ */
+export const StudioSourceKind = z.enum(["file", "folder", "note"]);
+export type StudioSourceKind = z.infer<typeof StudioSourceKind>;
+
+export const StudioSource = z.object({
+  id: Id,
+  kind: StudioSourceKind,
+  title: Text(200).min(1),
+  /** The path, relative to the project folder; empty for a note. */
+  path: Text(1_000).default(""),
+  /** The note's text; empty for files and folders. */
+  text: Text(40_000).default(""),
+  addedAt: Timestamp,
+});
+export type StudioSource = z.infer<typeof StudioSource>;
+
+/** One scan: running, or what it found (or why it failed). */
+export const StudioScan = z.object({
+  id: Id,
+  status: z.enum(["running", "done", "failed"]),
+  startedAt: Timestamp,
+  finishedAt: Timestamp.nullable().default(null),
+  /** Short lines on what was read, for the Scans list. */
+  read: z.array(z.string()).default([]),
+  summary: z.string().default(""),
+  error: z.string().nullable().default(null),
+  counts: z
+    .object({
+      domains: z.int().nonnegative(),
+      capabilities: z.int().nonnegative(),
+      epics: z.int().nonnegative(),
+      stories: z.int().nonnegative(),
+    })
+    .nullable()
+    .default(null),
+});
+export type StudioScan = z.infer<typeof StudioScan>;
+
+/**
+ * A story's life: proposed by a scan, then accepted or rejected by the person; `handed` once an
+ * issue was raised for the factory. Where the factory got to (PR open, merged) is read live from
+ * GitHub, not stored (`StudioStoryProgress`).
+ */
+export const StudioStoryStatus = z.enum(["proposed", "accepted", "rejected", "handed"]);
+export type StudioStoryStatus = z.infer<typeof StudioStoryStatus>;
+
+export const StudioStory = z.object({
+  id: Id,
+  title: Text(300).min(1),
+  summary: Text(4_000).default(""),
+  acceptanceCriteria: z.array(Text(1_000).min(1)).max(30).default([]),
+  status: StudioStoryStatus.default("proposed"),
+  /** The issue raised for the factory, once handed. */
+  issue: z.object({ number: z.int().positive(), url: z.string() }).nullable().default(null),
+  handedAt: Timestamp.nullable().default(null),
+});
+export type StudioStory = z.infer<typeof StudioStory>;
+
+/** Where an epic comes from: a vision goal, a source (a policy clause, an SOP), or the code. */
+export const StudioEpicSource = z.object({
+  kind: z.enum(["goal", "source", "code"]),
+  /** The goal's or source's id, when there is one. */
+  ref: z.string().nullable().default(null),
+  /** What to show, such as "Credit policy 4.2.1" or the goal's title. */
+  label: Text(300).default(""),
+});
+export type StudioEpicSource = z.infer<typeof StudioEpicSource>;
+
+export const StudioEpic = z.object({
+  id: Id,
+  title: Text(300).min(1),
+  summary: Text(4_000).default(""),
+  source: StudioEpicSource.default({ kind: "code", ref: null, label: "" }),
+  stories: z.array(StudioStory).default([]),
+});
+export type StudioEpic = z.infer<typeof StudioEpic>;
+
+/** How far the code already does a capability, as the scan judged it. */
+export const StudioCapabilityState = z.enum(["built", "partial", "missing"]);
+export type StudioCapabilityState = z.infer<typeof StudioCapabilityState>;
+
+/** A gap: what the missing part holds back, and how much (`high` first in lists). */
+export const StudioGap = z.object({
+  impact: z.enum(["high", "medium", "low"]),
+  line: Text(1_000).min(1),
+  /** The goal it holds back, when one. */
+  goalId: z.string().nullable().default(null),
+});
+export type StudioGap = z.infer<typeof StudioGap>;
+
+export const StudioCapability = z.object({
+  id: Id,
+  name: Text(200).min(1),
+  summary: Text(2_000).default(""),
+  state: StudioCapabilityState.default("missing"),
+  gap: StudioGap.nullable().default(null),
+  epics: z.array(StudioEpic).default([]),
+});
+export type StudioCapability = z.infer<typeof StudioCapability>;
+
+export const StudioDomain = z.object({
+  id: Id,
+  name: Text(200).min(1),
+  summary: Text(2_000).default(""),
+  capabilities: z.array(StudioCapability).default([]),
+});
+export type StudioDomain = z.infer<typeof StudioDomain>;
+
+/** A project's whole Product Studio record (one row, `studio.doc.updated` after each change). */
+export const StudioDoc = z.object({
+  projectId: Id,
+  vision: StudioVision.default({ draft: null, versions: [] }),
+  sources: z.array(StudioSource).default([]),
+  /** Newest first, at most `STUDIO_SCANS_KEPT`. */
+  scans: z.array(StudioScan).default([]),
+  domains: z.array(StudioDomain).default([]),
+  createdAt: Timestamp,
+  updatedAt: Timestamp,
+});
+export type StudioDoc = z.infer<typeof StudioDoc>;
+
+/** Scans kept in the history. */
+export const STUDIO_SCANS_KEPT = 20;
+
+/** Persisted events of Product Studio: the whole record after every change. */
+export const STUDIO_EVENT_PAYLOADS = {
+  "studio.doc.updated": z.object({ doc: StudioDoc }),
+} as const;

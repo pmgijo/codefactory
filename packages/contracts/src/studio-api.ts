@@ -1,0 +1,104 @@
+import { z } from "zod";
+import { Id } from "./common";
+import { StudioDoc, StudioGoal, StudioSourceKind } from "./studio";
+
+/**
+ * `/api/projects/:id/studio/...` (Product Studio). Every change answers with the whole
+ * `StudioView`. While Product Studio is off every route answers 404 `studio_off`.
+ */
+
+/**
+ * Where a handed story got to, worked out from GitHub's synced state every time the view is
+ * read (nothing about it is stored): `waiting` (the issue is open with no pull request yet),
+ * `pr_open`, `merged`, or `closed` (the issue was closed without a merged pull request).
+ */
+export const StudioStoryProgress = z.object({
+  stage: z.enum(["waiting", "pr_open", "merged", "closed"]),
+  pr: z
+    .object({ number: z.int().positive(), url: z.string(), state: z.string() })
+    .nullable()
+    .default(null),
+  /** The factory work item that took the issue in, when there is one. */
+  factoryItemId: z.string().nullable().default(null),
+  /** The factory's builder session, for a link to it. */
+  sessionId: z.string().nullable().default(null),
+});
+export type StudioStoryProgress = z.infer<typeof StudioStoryProgress>;
+
+/** Whether accepted stories can be handed to the factory now, and why not. */
+export const StudioHandoff = z.object({
+  ready: z.boolean(),
+  /** Why hand-off can't happen (not a GitHub project), or null. */
+  reason: z.string().nullable(),
+  /** Set when hand-off works but the factory won't pick the issues up yet. */
+  note: z.string().nullable(),
+});
+export type StudioHandoff = z.infer<typeof StudioHandoff>;
+
+export const StudioView = z.object({
+  doc: StudioDoc,
+  /** By story id, for handed stories only. */
+  progress: z.record(z.string(), StudioStoryProgress),
+  handoff: StudioHandoff,
+});
+export type StudioView = z.infer<typeof StudioView>;
+
+/** Ask the agent to draft a vision statement and goals from a paragraph. */
+export const DraftStudioVisionRequest = z.object({
+  paragraph: z.string().trim().min(20).max(8_000),
+});
+export type DraftStudioVisionRequest = z.infer<typeof DraftStudioVisionRequest>;
+
+/** The person's edits to the draft (statement and goals, in order). */
+export const SaveStudioVisionRequest = z.object({
+  statement: z.string().trim().max(4_000),
+  goals: z.array(StudioGoal).max(20),
+});
+export type SaveStudioVisionRequest = z.infer<typeof SaveStudioVisionRequest>;
+
+export const AddStudioSourceRequest = z
+  .object({
+    kind: StudioSourceKind,
+    title: z.string().trim().min(1).max(200),
+    path: z.string().trim().max(1_000).default(""),
+    text: z.string().trim().max(40_000).default(""),
+  })
+  .refine((r) => (r.kind === "note" ? r.text.length > 0 : r.path.length > 0), {
+    message: "A note needs its text; a file or folder needs its path",
+  });
+export type AddStudioSourceRequest = z.infer<typeof AddStudioSourceRequest>;
+
+/** Start a scan; `focus` names one domain or area to scan, empty for the whole product. */
+export const RunStudioScanRequest = z.object({
+  focus: z.string().trim().max(200).default(""),
+});
+export type RunStudioScanRequest = z.infer<typeof RunStudioScanRequest>;
+
+/** Edit a story, or decide on it. A handed story can't change. */
+export const UpdateStudioStoryRequest = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  summary: z.string().trim().max(4_000).optional(),
+  acceptanceCriteria: z.array(z.string().trim().min(1).max(1_000)).max(30).optional(),
+  status: z.enum(["proposed", "accepted", "rejected"]).optional(),
+});
+export type UpdateStudioStoryRequest = z.infer<typeof UpdateStudioStoryRequest>;
+
+/** Accept, reject or reopen several stories at once (handed ones are skipped). */
+export const DecideStudioStoriesRequest = z.object({
+  storyIds: z.array(Id).min(1).max(500),
+  status: z.enum(["proposed", "accepted", "rejected"]),
+});
+export type DecideStudioStoriesRequest = z.infer<typeof DecideStudioStoriesRequest>;
+
+/** Hand accepted stories to the factory: one issue each. */
+export const HandStudioStoriesRequest = z.object({
+  storyIds: z.array(Id).min(1).max(100),
+});
+export type HandStudioStoriesRequest = z.infer<typeof HandStudioStoriesRequest>;
+
+export const HandStudioStoriesResponse = z.object({
+  view: StudioView,
+  handed: z.array(z.object({ storyId: Id, number: z.int().positive(), url: z.string() })),
+  failed: z.array(z.object({ storyId: Id, message: z.string() })),
+});
+export type HandStudioStoriesResponse = z.infer<typeof HandStudioStoriesResponse>;
