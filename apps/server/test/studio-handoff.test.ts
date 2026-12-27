@@ -1,7 +1,8 @@
 import { type Project, type StudioDoc, StudioDoc as StudioDocSchema } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { type StudioFactoryPort, storyProgress } from "../src/services/studio/handoff";
+import { issueBody, type StudioFactoryPort, storyProgress } from "../src/services/studio/handoff";
 import type { StudioStore } from "../src/services/studio/store";
+import { allStories } from "../src/services/studio/stories";
 import { StudioService } from "../src/services/studio/studio-service";
 
 const at = "2026-12-27T10:00:00.000Z";
@@ -102,6 +103,8 @@ describe("Product Studio hand-off", () => {
     expect(raised[0]?.labels).toEqual(["codefactory-factory", "factory:feature"]);
     expect(raised[0]?.body).toContain("- [ ] It works");
     expect(raised[0]?.body).toContain("Source: Credit policy 4.2.1");
+    // No vision file here, so no quality bar is added.
+    expect(raised[0]?.body).not.toContain("Applies to every story");
     const handed = res.view.doc.domains[0]?.capabilities[0]?.epics[0]?.stories[0];
     expect(handed).toMatchObject({ status: "handed", issue: { number: 42 } });
     // The factory is off for this project: hand-off works, with a note.
@@ -123,6 +126,16 @@ describe("Product Studio hand-off", () => {
     const epic = res.view.doc.domains[0]?.capabilities[0]?.epics[0];
     expect(epic?.jira?.key).toBe("PAY-1");
     expect(epic?.stories[0]?.jira?.key).toBe("PAY-2");
+  });
+
+  it("adds the vision's quality bar to every story's acceptance criteria", () => {
+    const { studio } = setup();
+    const row = allStories(studio.doc("p1"))[0];
+    if (!row) throw new Error("no story");
+    const body = issueBody(row, ["Every change has tests", "WCAG AA"]);
+    expect(body).toMatch(
+      /Applies to every story[^\n]*\n- \[ \] Every change has tests\n- \[ \] WCAG AA/,
+    );
   });
 
   it("isn't available on a local project", async () => {

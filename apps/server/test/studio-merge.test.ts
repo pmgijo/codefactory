@@ -33,6 +33,8 @@ const backlog: StudioDomain[] = [
             title: "Book site visits",
             summary: "",
             source: { kind: "code", ref: null, label: "" },
+            jira: null,
+            review: null,
             stories: [story("Offer slots", "accepted"), story("Flag big loans"), story("Old idea")],
           },
         ],

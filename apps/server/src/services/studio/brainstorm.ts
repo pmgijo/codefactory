@@ -20,8 +20,9 @@ import { visionForScan } from "./vision";
 /** How long the agent may take on one round. */
 const BRAINSTORM_TIMEOUT_MS = 180_000;
 
+/** The product strategist (`docs/product-studio.md`) runs every brainstorm. */
 const SYSTEM = [
-  "You are a product lead brainstorming with the person who owns this product.",
+  "You are the product strategist for this product, brainstorming with the person who owns it: the vision, which capabilities matter most, and what to build first.",
   "Answer with one JSON object and nothing else.",
 ].join(" ");
 
@@ -249,6 +250,7 @@ export class StudioBrainstorms {
             source: { kind: "brainstorm", ref: round.id, label: round.question.slice(0, 300) },
             stories,
             jira: null,
+            review: null,
           };
           return { ...c, epics: [...c.epics, epic] };
         }),

@@ -1,6 +1,7 @@
 import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { Radar } from "lucide-react";
+import { ChevronRight, Radar } from "lucide-react";
+import { useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { storyRows } from "@/lib/studio-backlog";
@@ -13,6 +14,56 @@ import type { BacklogMode } from "./studio-nav";
 
 const TOGGLE =
   "flex h-6 items-center rounded-[4px] px-2 text-xs text-muted-foreground hover:text-foreground";
+
+/**
+ * The app-wide requirements (the vision file's quality bar): they belong to no one capability,
+ * so they sit above the backlog, and each handed story carries them as acceptance criteria.
+ */
+function QualityBar({ items, projectId }: { items: string[]; projectId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      className="shrink-0 border-b border-border px-5 py-1.5 text-xs"
+      data-testid="studio-quality-bar"
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-2 text-left"
+      >
+        <ChevronRight
+          className={cn("size-3 text-muted-foreground transition-transform", open && "rotate-90")}
+        />
+        <span className="font-medium">Applies to every story</span>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+          {items.length} app-wide {items.length === 1 ? "requirement" : "requirements"} from the
+          vision's quality bar, added to every story handed to the factory
+        </span>
+      </button>
+      {open && (
+        <div className="mt-1.5 space-y-1 pl-5">
+          <ul className="space-y-0.5">
+            {items.map((q) => (
+              <li key={q} className="flex gap-2">
+                <span className="text-muted-foreground">•</span>
+                {q}
+              </li>
+            ))}
+          </ul>
+          <Link
+            to="/projects/$projectId/studio"
+            params={{ projectId }}
+            search={{ page: "vision" }}
+            className="text-2xs text-muted-foreground hover:text-foreground"
+          >
+            Change them in the vision
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Product Studio's Backlog: domain › capability › epic › story, as a map (where the gaps are)
@@ -68,6 +119,9 @@ export function BacklogPage({
             {view.handoff.note}
           </p>
         )}
+      {view.vision.qualityBar.length > 0 && view.doc.domains.length > 0 && (
+        <QualityBar items={view.vision.qualityBar} projectId={projectId} />
+      )}
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">
           Run a scan from Sources. It reads your vision, your sources and the code, and proposes the

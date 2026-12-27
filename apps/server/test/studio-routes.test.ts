@@ -322,4 +322,35 @@ describe("Product Studio routes", () => {
     const cleared = await api("DELETE", `${base}/brainstorm/${site.id}`);
     expect(cleared.body.doc.brainstorms).toEqual([]);
   });
+
+  it("has the specialists review an epic, each from their angle", async () => {
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    const base = `/projects/${projectId}/studio`;
+    const epic = (await api("GET", base)).body.doc.domains[0].capabilities[1].epics[0];
+    const say = (verdict: string, line: string) => JSON.stringify({ verdict, line, points: [] });
+    answers.set("studio.review.experience", say("agree", "Brokers can follow this."));
+    answers.set(
+      "studio.review.policy",
+      say("object", "Credit policy 4.2.1 also needs a valuer's sign-off."),
+    );
+    answers.set("studio.review.codebase", say("concern", "Story 2 repeats the booking module."));
+    answers.delete("studio.review.users");
+    const started = await api("POST", `${base}/epics/${epic.id}/review`);
+    expect(started.status).toBe(200);
+    const done = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.domains[0].capabilities[1].epics[0].review?.status !== "reviewing",
+    );
+    const review = done.body.doc.domains[0].capabilities[1].epics[0].review;
+    expect(review.status).toBe("done");
+    expect(
+      review.notes.map((n: { specialist: string; verdict: string }) => [n.specialist, n.verdict]),
+    ).toEqual([
+      ["experience", "agree"],
+      ["policy", "object"],
+      ["codebase", "concern"],
+    ]);
+    expect(review.missing).toEqual(["users"]);
+    expect((await api("POST", `${base}/epics/nope/review`)).status).toBe(404);
+  });
 });

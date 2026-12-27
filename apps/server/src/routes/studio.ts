@@ -29,6 +29,10 @@ import { jsonBody } from "./validate";
  * `sources/read` reads a meeting, chat, email, document, public link or Teams meeting or chat,
  * with the same request and errors as a requirements brief's source; DELETE removes one. `scans` starts a scan (409 `studio_scan_running`).
  *
+ * Specialists: `epics/:epicId/review` asks the experience, policy and risk, codebase and
+ * synthetic-user specialists to review an epic (404 `studio_epic_not_found`; 409
+ * `studio_review_running`); each note lands on the epic's `review`.
+ *
  * Brainstorm: POST asks the agent about a capability or epic (404 `studio_brainstorm_target`;
  * 409 `studio_brainstorm_busy` while it answers); `brainstorm/adopt` adds a round's ideas as
  * proposed stories; DELETE clears a brainstorm (its stories stay).
@@ -57,6 +61,9 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
       c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),
+    )
+    .post("/:id/studio/epics/:epicId/review", (c) =>
+      c.json<StudioView>(s.studio.specialists.review(id(c), c.req.param("epicId"))),
     )
     .post("/:id/studio/brainstorm", jsonBody(StudioBrainstormRequest), (c) =>
       c.json<StudioView>(s.studio.brainstorms.ask(id(c), c.req.valid("json"))),

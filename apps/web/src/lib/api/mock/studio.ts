@@ -29,6 +29,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         path: v.path,
         exists: v.exists,
         goals: v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title })),
+        qualityBar: v.exists ? v.parsed.qualityBar : [],
       },
       progress: {},
       handoff: { ready: true, reason: null, note: null, jira: null },
@@ -143,6 +144,56 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         return { ...d, domains, scans: [scan, ...d.scans] };
       }),
     view: (projectId) => view(projectId),
+    // The mock's specialists answer at once, one of them with an objection.
+    reviewEpic: async (projectId, epicId) =>
+      change(projectId, (d) => ({
+        ...d,
+        domains: d.domains.map((dm) => ({
+          ...dm,
+          capabilities: dm.capabilities.map((c) => ({
+            ...c,
+            epics: c.epics.map((e) =>
+              e.id !== epicId
+                ? e
+                : {
+                    ...e,
+                    review: {
+                      status: "done" as const,
+                      startedAt: now(),
+                      notes: [
+                        {
+                          specialist: "experience" as const,
+                          verdict: "agree" as const,
+                          line: "Brokers can follow these steps.",
+                          points: [],
+                        },
+                        {
+                          specialist: "policy" as const,
+                          verdict: "object" as const,
+                          line: "Credit policy 4.2.1 also needs the valuer's sign-off.",
+                          points: ["Story 1 has no criterion for the sign-off."],
+                        },
+                        {
+                          specialist: "codebase" as const,
+                          verdict: "concern" as const,
+                          line: "Story 2 may repeat the booking module.",
+                          points: [],
+                        },
+                        {
+                          specialist: "users" as const,
+                          verdict: "agree" as const,
+                          line: "The loan officer saves a day per big loan.",
+                          points: [],
+                        },
+                      ],
+                      missing: [],
+                      error: null,
+                    },
+                  },
+            ),
+          })),
+        })),
+      })),
     // The mock answers at once with two ideas.
     brainstorm: async (projectId, req) =>
       change(projectId, (d) => {
@@ -217,6 +268,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
                   source: { kind: "brainstorm" as const, ref: round.id, label: round.question },
                   stories,
                   jira: null,
+                  review: null,
                 };
                 return { ...c, epics: [...c.epics, epic] };
               }

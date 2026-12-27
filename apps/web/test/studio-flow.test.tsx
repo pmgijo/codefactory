@@ -50,6 +50,13 @@ describe("Product Studio", () => {
     fireEvent.click(panel.getByRole("button", { name: /Add 1 as stories/ }));
     fireEvent.click(await panel.findByRole("button", { name: "Back to the epics" }));
     expect(await panel.findByText("Brokers do it themselves")).toBeTruthy();
+
+    // The specialists review an epic; an objection shows first.
+    fireEvent.click(
+      panel.getAllByRole("button", { name: /Ask the specialists/ })[0] as HTMLElement,
+    );
+    const review = await panel.findByText("Objects");
+    expect(review.closest("li")?.textContent).toContain("Policy and risk");
     view.unmount();
 
     // Review in the list: accept a story, then hand it over.

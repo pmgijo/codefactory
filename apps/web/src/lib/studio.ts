@@ -43,13 +43,16 @@ export function useStudioEnabled(): boolean {
 /** How often the view is read again while the agent drafts or scans. */
 export const STUDIO_WORKING_REFRESH_MS = 3_000;
 
-/** True while the agent drafts the vision, a scan runs or a brainstorm question waits. */
+/** True while the agent drafts the vision, a scan runs, or a brainstorm or review waits. */
 export function studioWorking(view: StudioView | undefined): boolean {
   if (!view) return false;
   return (
     view.doc.vision.draft?.status === "drafting" ||
     view.doc.scans.some((s) => s.status === "running") ||
-    view.doc.brainstorms.some((b) => b.rounds.some((r) => r.status === "thinking"))
+    view.doc.brainstorms.some((b) => b.rounds.some((r) => r.status === "thinking")) ||
+    view.doc.domains.some((d) =>
+      d.capabilities.some((c) => c.epics.some((e) => e.review?.status === "reviewing")),
+    )
   );
 }
 

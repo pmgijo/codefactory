@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { type CapabilityLook, capabilitySummary, storyStage } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
 import { BrainstormPanel, type BrainstormTarget } from "./brainstorm-panel";
+import { SpecialistReview } from "./specialist-review";
 import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
 
 export const LOOK_LABEL: Record<CapabilityLook, string> = {
@@ -175,6 +176,7 @@ export function CapabilityPanel({
                     );
                   })}
                 </ul>
+                <SpecialistReview projectId={projectId} epic={epic} />
               </section>
             ))}
           </>

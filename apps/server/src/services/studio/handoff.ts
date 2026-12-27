@@ -15,6 +15,7 @@ import { TYPE_LABEL } from "../factory/classify";
 import { FACTORY_LABEL } from "../factory/intake";
 import { allStories, mapStories } from "./stories";
 import type { StudioService } from "./studio-service";
+import { visionFile } from "./vision";
 
 /** What the hand-off needs from GitHub and the factory. */
 export interface StudioFactoryPort {
@@ -43,8 +44,11 @@ export interface StudioJiraPort {
 
 type Row = ReturnType<typeof allStories>[number];
 
-/** The issue body: the story, its acceptance criteria as a checklist, and where it came from. */
-export function issueBody(row: Row): string {
+/**
+ * The issue body: the story, its acceptance criteria as a checklist (then the vision's quality
+ * bar, which every story must meet), and where it came from.
+ */
+export function issueBody(row: Row, qualityBar: string[] = []): string {
   const { domain, capability, epic, story } = row;
   return [
     story.summary,
@@ -53,6 +57,13 @@ export function issueBody(row: Row): string {
     ...(story.acceptanceCriteria.length > 0
       ? story.acceptanceCriteria.map((c) => `- [ ] ${c}`)
       : ["- [ ] (none written yet)"]),
+    ...(qualityBar.length > 0
+      ? [
+          "",
+          "Applies to every story (the vision's quality bar):",
+          ...qualityBar.map((q) => `- [ ] ${q}`),
+        ]
+      : []),
     "",
     "## Context",
     `- Capability: ${domain.name} › ${capability.name}`,
@@ -150,6 +161,7 @@ export class StudioHandoffWork {
     jira: StudioJiraPort,
     row: Row,
     issueUrl: string,
+    qualityBar: string[],
   ): Promise<{ key: string; url: string }> {
     const epicNow = allStories(this.studio.doc(projectId)).find(
       (r) => r.epic.id === row.epic.id,
@@ -182,7 +194,7 @@ export class StudioHandoffWork {
     return jira.createIssue(projectId, {
       type: "Story",
       summary: row.story.title.slice(0, 250),
-      description: `${issueBody(row)}\n\nGitHub issue for the factory: ${issueUrl}`,
+      description: `${issueBody(row, qualityBar)}\n\nGitHub issue for the factory: ${issueUrl}`,
       parentKey: parent.key,
     });
   }
@@ -209,6 +221,7 @@ export class StudioHandoffWork {
     if (!status.ready || !this.port) {
       throw conflict(status.reason ?? "Hand-off isn't available", "studio_handoff_unavailable");
     }
+    const qualityBar = visionFile(project).qualityBar;
     const wanted = new Set(storyIds);
     const rows = allStories(this.studio.doc(projectId)).filter((r) => wanted.has(r.story.id));
     const handed: HandStudioStoriesResponse["handed"] = [];
@@ -232,7 +245,7 @@ export class StudioHandoffWork {
       try {
         const issue = await this.port.createIssue(projectId, {
           title: row.story.title.slice(0, 256),
-          body: issueBody(row),
+          body: issueBody(row, qualityBar),
           labels: [FACTORY_LABEL, TYPE_LABEL.feature],
         });
         const at = this.studio.now().toISOString();
@@ -251,7 +264,7 @@ export class StudioHandoffWork {
         let jiraKey: string | null = null;
         if (jira) {
           try {
-            const raised = await this.raiseInJira(projectId, jira, row, issue.url);
+            const raised = await this.raiseInJira(projectId, jira, row, issue.url, qualityBar);
             jiraKey = raised.key;
             this.studio.update(projectId, (doc) =>
               mapStories(doc, (s) => (s.id === row.story.id ? { ...s, jira: raised } : s)),

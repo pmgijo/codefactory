@@ -39,6 +39,8 @@ export interface StudioApi {
     req: UpdateStudioStoryRequest,
   ): Promise<StudioView>;
   decideStories(projectId: string, req: DecideStudioStoriesRequest): Promise<StudioView>;
+  /** Ask the specialists to review an epic; 409 `studio_review_running` while they do. */
+  reviewEpic(projectId: string, epicId: string): Promise<StudioView>;
   /** Ask about a capability or epic; 409 `studio_brainstorm_busy` while the agent answers. */
   brainstorm(projectId: string, req: StudioBrainstormRequest): Promise<StudioView>;
   /** Add a round's ideas as proposed stories. */
@@ -64,6 +66,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
     decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
+    reviewEpic: (id, epicId) => post(`${base(id)}/epics/${enc(epicId)}/review`, {}, asView),
     brainstorm: (id, req) => post(`${base(id)}/brainstorm`, req, asView),
     adoptIdeas: (id, req) => post(`${base(id)}/brainstorm/adopt`, req, asView),
     clearBrainstorm: (id, t) =>

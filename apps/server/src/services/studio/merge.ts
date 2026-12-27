@@ -80,6 +80,7 @@ function mergeEpics(
       source: f.source,
       stories: mergeStories(was?.stories ?? [], f.stories),
       jira: was?.jira ?? null,
+      review: was?.review ?? null,
     });
   }
   for (const e of old) {

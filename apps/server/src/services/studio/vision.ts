@@ -15,6 +15,7 @@ export function visionFile(project: Project): {
   exists: boolean;
   contents: string;
   goals: StudioGoal[];
+  qualityBar: string[];
 } {
   const v = readVision(project);
   return {
@@ -25,6 +26,7 @@ export function visionFile(project: Project): {
     goals: v.exists
       ? v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title: title.slice(0, 1_000) }))
       : [],
+    qualityBar: v.exists ? v.parsed.qualityBar : [],
   };
 }
 

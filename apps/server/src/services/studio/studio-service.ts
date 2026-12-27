@@ -2,6 +2,7 @@ import {
   PRODUCT_STUDIO_ENV,
   type Project,
   StudioDoc,
+  type StudioEpic,
   type StudioHandoff,
   type StudioStoryProgress,
   type StudioView,
@@ -12,6 +13,7 @@ import type { SourceReaders } from "../requirements/sources";
 import { StudioBrainstorms } from "./brainstorm";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioScans } from "./scans";
+import { StudioSpecialists } from "./specialists";
 import type { StudioStore } from "./store";
 import { StudioStories } from "./stories";
 import { StudioVision, visionFile } from "./vision";
@@ -63,6 +65,8 @@ export class StudioService {
   readonly stories: StudioStories = new StudioStories(this);
   /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
   readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
+  /** The specialists' reviews of epics. */
+  readonly specialists: StudioSpecialists = new StudioSpecialists(this);
   /** Accepted stories to the factory as GitHub issues, and where they got to. */
   readonly handoffWork: StudioHandoffWork;
 
@@ -140,6 +144,24 @@ export class StudioService {
         ),
       };
     }
+    const reviewing = (e: StudioEpic) =>
+      e.review?.status === "reviewing" && !this.isRunning(doc.projectId, `review:${e.id}`);
+    if (next.domains.some((d) => d.capabilities.some((c) => c.epics.some(reviewing)))) {
+      next = {
+        ...next,
+        domains: next.domains.map((d) => ({
+          ...d,
+          capabilities: d.capabilities.map((c) => ({
+            ...c,
+            epics: c.epics.map((e) =>
+              reviewing(e) && e.review
+                ? { ...e, review: { ...e.review, status: "failed", error: why } }
+                : e,
+            ),
+          })),
+        })),
+      };
+    }
     if (doc.scans.some((s) => s.status === "running") && !this.isRunning(doc.projectId, "scan")) {
       next = {
         ...next,
@@ -159,10 +181,10 @@ export class StudioService {
 
   view(projectId: string): StudioView {
     const doc = this.doc(projectId);
-    const { path, exists, goals } = visionFile(this.deps.project(projectId));
+    const { path, exists, goals, qualityBar } = visionFile(this.deps.project(projectId));
     return {
       doc,
-      vision: { path, exists, goals },
+      vision: { path, exists, goals, qualityBar },
       progress: this.progress(projectId, doc),
       handoff: this.handoff(projectId),
     };

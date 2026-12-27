@@ -141,6 +141,32 @@ export const StudioEpicSource = z.object({
 });
 export type StudioEpicSource = z.infer<typeof StudioEpicSource>;
 
+/**
+ * Studio's specialists (`docs/product-studio.md`): each reviews an epic from one angle. The
+ * product strategist runs Brainstorm; these four review what it and the scans propose.
+ */
+export const StudioSpecialist = z.enum(["experience", "policy", "codebase", "users"]);
+export type StudioSpecialist = z.infer<typeof StudioSpecialist>;
+
+/** One specialist's view of an epic: agrees, has a concern, or objects, and why. */
+export const StudioSpecialistNote = z.object({
+  specialist: StudioSpecialist,
+  verdict: z.enum(["agree", "concern", "object"]),
+  line: Text(500).min(1),
+  points: z.array(Text(1_000).min(1)).max(8).default([]),
+});
+export type StudioSpecialistNote = z.infer<typeof StudioSpecialistNote>;
+
+/** The specialists' review of an epic; a specialist that couldn't answer is listed in `missing`. */
+export const StudioReview = z.object({
+  status: z.enum(["reviewing", "done", "failed"]),
+  startedAt: Timestamp,
+  notes: z.array(StudioSpecialistNote).default([]),
+  missing: z.array(StudioSpecialist).default([]),
+  error: z.string().nullable().default(null),
+});
+export type StudioReview = z.infer<typeof StudioReview>;
+
 export const StudioEpic = z.object({
   id: Id,
   title: Text(300).min(1),
@@ -149,6 +175,8 @@ export const StudioEpic = z.object({
   stories: z.array(StudioStory).default([]),
   /** The Jira epic its handed stories sit under, when the project is linked to Jira. */
   jira: z.object({ key: z.string(), url: z.string() }).nullable().default(null),
+  /** The specialists' latest review, when asked for. */
+  review: StudioReview.nullable().default(null),
 });
 export type StudioEpic = z.infer<typeof StudioEpic>;
 

@@ -115,6 +115,16 @@ export class StudioScans {
     return this.studio.view(projectId);
   }
 
+  /** Every source as the agent reads it: id, title and text (empty when it can't be read). */
+  readSources(projectId: string, doc: StudioDoc): { id: string; title: string; text: string }[] {
+    const root = this.root(projectId);
+    return doc.sources.map((s) => ({
+      id: s.id,
+      title: s.title,
+      text: this.text(projectId, root, s),
+    }));
+  }
+
   /** The text a scan reads from a source. */
   private text(projectId: string, root: string, source: StudioSource): string {
     if (source.kind !== "read") return sourceText(root, source);
@@ -184,11 +194,7 @@ export class StudioScans {
       const doc = this.studio.doc(projectId);
       const root = this.root(projectId);
       const vision = visionForScan(this.studio.deps.project(projectId));
-      const sources = doc.sources.map((s) => ({
-        id: s.id,
-        title: s.title,
-        text: this.text(projectId, root, s),
-      }));
+      const sources = this.readSources(projectId, doc);
       const outline = codeOutline(root);
       const read = [
         vision ? `Vision file, ${vision.goals.length} goals` : "No vision file",

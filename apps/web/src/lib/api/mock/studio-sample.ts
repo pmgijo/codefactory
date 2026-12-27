@@ -40,6 +40,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
               summary: "",
               source: { kind: "source", ref: null, label: "Credit policy 4.2.1" },
               jira: null,
+              review: null,
               stories: [
                 story("s-flag", "Flag loans that need a site visit", [
                   "A $2.1m loan is flagged for a site visit",
@@ -77,6 +78,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
               summary: "",
               source: { kind: "goal", ref: goalId, label: "Same-day decisions" },
               jira: null,
+              review: null,
               stories: [
                 story("s-buffer", "Apply an 80% buffer to rental income", [
                   "Rental income of $1,000 counts as $800",

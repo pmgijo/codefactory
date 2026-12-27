@@ -40,11 +40,16 @@ export const StudioHandoff = z.object({
 });
 export type StudioHandoff = z.infer<typeof StudioHandoff>;
 
-/** The project's vision file as a scan reads it: where it is, and its goals. */
+/**
+ * The project's vision file as Studio reads it: where it is, its goals, and its quality bar,
+ * the app-wide requirements that apply to every story (shown at the top of the backlog and
+ * added to every handed story's acceptance criteria).
+ */
 export const StudioVisionFile = z.object({
   path: z.string(),
   exists: z.boolean(),
   goals: z.array(StudioGoal),
+  qualityBar: z.array(z.string()).default([]),
 });
 export type StudioVisionFile = z.infer<typeof StudioVisionFile>;
 
