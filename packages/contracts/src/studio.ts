@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
+import { StudioLegacyScan } from "./studio-legacy";
 
 /**
  * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
@@ -57,8 +58,11 @@ export type StudioVision = z.infer<typeof StudioVision>;
  * `read` was read in the way Requirements reads its sources (§12.9): a meeting transcript, chat,
  * email or document (pasted or from a file), a public link, or a Teams meeting or chat. A read
  * source's text is kept in Code Factory's data folder, never in the project or the record.
+ * `legacy` is the folder of a legacy app's code (inside the project or another folder on this
+ * computer), scanned module by module into features, business rules and contracts
+ * (`studio-legacy.ts`).
  */
-export const StudioSourceKind = z.enum(["file", "folder", "note", "read"]);
+export const StudioSourceKind = z.enum(["file", "folder", "note", "read", "legacy"]);
 export type StudioSourceKind = z.infer<typeof StudioSourceKind>;
 
 export const StudioSource = z.object({
@@ -259,6 +263,8 @@ export const StudioDoc = z.object({
   scans: z.array(StudioScan).default([]),
   domains: z.array(StudioDomain).default([]),
   brainstorms: z.array(StudioBrainstorm).default([]),
+  /** Scans of the legacy source's modules, newest first per module (the inventory is in files). */
+  legacyScans: z.array(StudioLegacyScan).default([]),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

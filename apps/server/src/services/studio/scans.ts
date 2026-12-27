@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { isAbsolute, relative } from "node:path";
 import {
   type AddBriefSourceRequest,
   type AddStudioSourceRequest,
@@ -11,6 +13,7 @@ import {
 import { badRequest, conflict, notFound } from "../errors";
 import { readSource } from "../requirements/sources";
 import { prepareSourceText } from "../requirements/text";
+import { legacyRoot } from "./legacy-files";
 import { checkSourcePath, codeOutline, SOURCE_FILE_MAX, sourceText } from "./material";
 import { countBacklog, mergeScan } from "./merge";
 import { parseJsonObject, SCAN_SYSTEM, ScanAnswer, scanPrompt } from "./prompts";
@@ -42,8 +45,15 @@ export class StudioScans {
         "studio_sources_full",
       );
     }
+    if (req.kind === "legacy" && doc.sources.some((s) => s.kind === "legacy")) {
+      throw conflict("The project already has a legacy source", "studio_legacy_exists");
+    }
     const path =
-      req.kind === "note" ? "" : checkSourcePath(this.root(projectId), req.kind, req.path);
+      req.kind === "note"
+        ? ""
+        : req.kind === "legacy"
+          ? legacySourcePath(this.root(projectId), req.path)
+          : checkSourcePath(this.root(projectId), req.kind, req.path);
     if (path && doc.sources.some((s) => s.kind === req.kind && s.path === path)) {
       throw conflict(`${path} is already a source`, "studio_source_duplicate");
     }
@@ -118,11 +128,14 @@ export class StudioScans {
   /** Every source as the agent reads it: id, title and text (empty when it can't be read). */
   readSources(projectId: string, doc: StudioDoc): { id: string; title: string; text: string }[] {
     const root = this.root(projectId);
-    return doc.sources.map((s) => ({
-      id: s.id,
-      title: s.title,
-      text: this.text(projectId, root, s),
-    }));
+    // The legacy app is read module by module (`legacy.ts`), not whole.
+    return doc.sources
+      .filter((s) => s.kind !== "legacy")
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        text: this.text(projectId, root, s),
+      }));
   }
 
   /** The text a scan reads from a source. */
@@ -242,4 +255,11 @@ export class StudioScans {
       );
     }
   }
+}
+
+/** The legacy source's path as stored: relative inside the project, absolute outside it. */
+function legacySourcePath(projectRoot: string, path: string): string {
+  const abs = legacyRoot(projectRoot, path);
+  const rel = relative(realpathSync(projectRoot), abs);
+  return rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : abs;
 }

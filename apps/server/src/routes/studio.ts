@@ -7,8 +7,11 @@ import {
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
   RunStudioScanRequest,
+  ScanLegacyModuleRequest,
   StudioBrainstormRequest,
   type StudioView,
+  UpdateLegacyFeatureRequest,
+  UpdateLegacyRuleRequest,
   UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
@@ -28,6 +31,11 @@ import { jsonBody } from "./validate";
  * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note;
  * `sources/read` reads a meeting, chat, email, document, public link or Teams meeting or chat,
  * with the same request and errors as a requirements brief's source; DELETE removes one. `scans` starts a scan (409 `studio_scan_running`).
+ *
+ * Legacy: `legacy/scan` scans one module of the legacy source (409 `studio_no_legacy`,
+ * `studio_legacy_scanning`; 400 `studio_legacy_module`, `studio_legacy_empty`) into its file in
+ * `.codefactory/studio/legacy/`; `legacy/features/:id` sets a feature's treatment, epic or
+ * capability; `legacy/rules/:id` keeps, changes or retires a rule (404 `studio_legacy_not_found`).
  *
  * Specialists: `epics/:epicId/review` asks the experience, policy and risk, codebase and
  * synthetic-user specialists to review an epic (404 `studio_epic_not_found`; 409
@@ -61,6 +69,19 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
       c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),
+    )
+    .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
+      c.json<StudioView>(s.studio.legacy.scan(id(c), c.req.valid("json").module)),
+    )
+    .put("/:id/studio/legacy/features/:featureId", jsonBody(UpdateLegacyFeatureRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.legacy.updateFeature(id(c), c.req.param("featureId"), c.req.valid("json")),
+      ),
+    )
+    .put("/:id/studio/legacy/rules/:ruleId", jsonBody(UpdateLegacyRuleRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.legacy.updateRule(id(c), c.req.param("ruleId"), c.req.valid("json")),
+      ),
     )
     .post("/:id/studio/epics/:epicId/review", (c) =>
       c.json<StudioView>(s.studio.specialists.review(id(c), c.req.param("epicId"))),

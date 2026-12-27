@@ -1,0 +1,144 @@
+import { z } from "zod";
+import { Timestamp } from "./common";
+
+/**
+ * Product Studio's legacy mapping (`docs/product-studio.md`): a legacy app's code, scanned module
+ * by module, as features with their business rules and downstream calls. Each module's inventory
+ * is one JSON file in the project (`.codefactory/studio/legacy/<module>.json`), so it is
+ * reviewed and versioned like code; the Studio record keeps only which modules were scanned.
+ */
+
+const Text = (max: number) => z.string().trim().max(max);
+
+/** Where in the legacy code something is: a path in the legacy folder and, when known, a line. */
+export const StudioCodeRef = z.object({
+  path: Text(1_000).min(1),
+  line: z.int().positive().nullable().default(null),
+});
+export type StudioCodeRef = z.infer<typeof StudioCodeRef>;
+
+/**
+ * A business rule of a legacy feature, with a stable id (`BR-<MODULE>-001`). It becomes an
+ * acceptance criterion, carrying the id, of the stories that carry the feature over. A changed
+ * rule keeps the old statement beside the new; a retired one carries the reason.
+ */
+export const StudioLegacyRule = z.object({
+  id: Text(60).min(1),
+  statement: Text(1_000).min(1),
+  code: StudioCodeRef.nullable().default(null),
+  status: z.enum(["keep", "changed", "retired"]).default("keep"),
+  /** For a changed rule: what it says in the new product. */
+  newStatement: Text(1_000).nullable().default(null),
+  /** For a retired rule: why it goes. */
+  reason: Text(1_000).nullable().default(null),
+});
+export type StudioLegacyRule = z.infer<typeof StudioLegacyRule>;
+
+/**
+ * A call the legacy code makes to another system, kept as a contract: its payload's fields
+ * (with enums and where each maps from). Stories that touch it point at it, and its test checks
+ * that the new code sends the same payload as the legacy code did.
+ */
+export const StudioContract = z.object({
+  id: Text(60).min(1),
+  name: Text(300).min(1),
+  /** The system or endpoint called, such as "Valuation service POST /orders". */
+  target: Text(500).default(""),
+  code: StudioCodeRef.nullable().default(null),
+  fields: z
+    .array(
+      z.object({
+        name: Text(200).min(1),
+        type: Text(100).default(""),
+        /** The allowed values, for an enum. */
+        values: z.array(Text(200)).max(50).default([]),
+        /** Where its value comes from in the legacy code. */
+        mapsFrom: Text(300).default(""),
+      }),
+    )
+    .max(80)
+    .default([]),
+});
+export type StudioContract = z.infer<typeof StudioContract>;
+
+/**
+ * A feature of the legacy app, mapped to a capability on the map. Its treatment is the person's
+ * call: carry it over (linked one-to-one to a target epic) or retire it. A feature carried over
+ * with no epic linked is a gap.
+ */
+export const StudioLegacyFeature = z.object({
+  id: Text(60).min(1),
+  name: Text(300).min(1),
+  summary: Text(2_000).default(""),
+  /** The capability on the map it belongs to, or null when none fits yet. */
+  capabilityId: z.string().nullable().default(null),
+  /** The capability the scan suggested by name, when none on the map fitted. */
+  capabilityName: Text(200).default(""),
+  code: z.array(StudioCodeRef).max(20).default([]),
+  treatment: z.enum(["carry", "retire"]).nullable().default(null),
+  /** For a feature carried over: the target epic that builds it. */
+  epicId: z.string().nullable().default(null),
+  rules: z.array(StudioLegacyRule).max(200).default([]),
+  /** Ids of the contracts (in the same module) it calls. */
+  contractIds: z.array(z.string()).max(40).default([]),
+});
+export type StudioLegacyFeature = z.infer<typeof StudioLegacyFeature>;
+
+/** One module's inventory: the file `.codefactory/studio/legacy/<slug>.json`. */
+export const StudioLegacyModule = z.object({
+  /** The module's folder, relative to the legacy source. */
+  module: Text(1_000).min(1),
+  /** Short upper-case code used in ids, such as LOANS. */
+  code: Text(20).min(1),
+  scannedAt: Timestamp,
+  features: z.array(StudioLegacyFeature).max(200).default([]),
+  contracts: z.array(StudioContract).max(200).default([]),
+});
+export type StudioLegacyModule = z.infer<typeof StudioLegacyModule>;
+
+/** A module's scan, as the Studio record keeps it. */
+export const StudioLegacyScan = z.object({
+  module: Text(1_000).min(1),
+  status: z.enum(["scanning", "done", "failed"]),
+  startedAt: Timestamp,
+  error: z.string().nullable().default(null),
+});
+export type StudioLegacyScan = z.infer<typeof StudioLegacyScan>;
+
+/** The legacy side of the view: the modules there are, their scans and inventories. */
+export const StudioLegacyView = z.object({
+  /** The legacy source's id, or null when there's none. */
+  sourceId: z.string().nullable(),
+  /** Modules found in the legacy folder (its top folders, or apps/*, packages/* and the like). */
+  modules: z.array(z.string()),
+  scans: z.array(StudioLegacyScan),
+  inventory: z.array(StudioLegacyModule),
+});
+export type StudioLegacyView = z.infer<typeof StudioLegacyView>;
+
+/** Scan one legacy module. */
+export const ScanLegacyModuleRequest = z.object({ module: z.string().trim().min(1).max(1_000) });
+export type ScanLegacyModuleRequest = z.infer<typeof ScanLegacyModuleRequest>;
+
+/** The person's call on a legacy feature: its treatment and the epic that builds it. */
+export const UpdateLegacyFeatureRequest = z.object({
+  treatment: z.enum(["carry", "retire"]).nullable().optional(),
+  epicId: z.string().nullable().optional(),
+  capabilityId: z.string().nullable().optional(),
+});
+export type UpdateLegacyFeatureRequest = z.infer<typeof UpdateLegacyFeatureRequest>;
+
+/** Change a business rule: keep it, change it (new statement), or retire it (reason). */
+export const UpdateLegacyRuleRequest = z
+  .object({
+    status: z.enum(["keep", "changed", "retired"]),
+    newStatement: z.string().trim().max(1_000).optional(),
+    reason: z.string().trim().max(1_000).optional(),
+  })
+  .refine((r) => r.status !== "changed" || Boolean(r.newStatement), {
+    message: "A changed rule needs its new statement",
+  })
+  .refine((r) => r.status !== "retired" || Boolean(r.reason), {
+    message: "A retired rule needs a reason",
+  });
+export type UpdateLegacyRuleRequest = z.infer<typeof UpdateLegacyRuleRequest>;

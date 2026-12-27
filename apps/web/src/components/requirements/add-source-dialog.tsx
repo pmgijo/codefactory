@@ -1,6 +1,6 @@
 import type { AddBriefSourceRequest, BriefSourceKind } from "@codefactory/contracts";
 import { FileText, Globe, Mail, MessagesSquare, Mic, NotebookPen, Ticket } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,7 +33,8 @@ const KINDS: { value: Exclude<BriefSourceKind, "link" | "jira">; label: string }
   { value: "notes", label: "My notes" },
 ];
 
-type Mode = "text" | "file" | "link" | "teams";
+export type SourceMode = "text" | "file" | "link" | "teams";
+type Mode = SourceMode;
 
 const SELECT =
   "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -64,15 +65,21 @@ export function AddSourceDialog({
   open,
   onOpenChange,
   onAdd,
+  mode: startMode = "text",
   description = "Anything that says what's needed: a Teams meeting or chat, a transcript, a chat, an email, a document or a page. Secret-looking values are masked, and the text stays on this computer.",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdd: (req: AddBriefSourceRequest) => Promise<unknown>;
+  /** The tab it opens on: Paste, File, Link or Teams. */
+  mode?: SourceMode;
   description?: string;
 }) {
   const [pending, setPending] = useState(false);
-  const [mode, setMode] = useState<Mode>("text");
+  const [mode, setMode] = useState<Mode>(startMode);
+  useEffect(() => {
+    if (open) setMode(startMode);
+  }, [open, startMode]);
   const [kind, setKind] = useState<Exclude<BriefSourceKind, "link" | "jira">>("transcript");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");

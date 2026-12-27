@@ -104,6 +104,7 @@ export * from "./sonar";
 export * from "./storage";
 export * from "./studio";
 export * from "./studio-api";
+export * from "./studio-legacy";
 export * from "./teams";
 export * from "./token-saver";
 export * from "./tool-output";

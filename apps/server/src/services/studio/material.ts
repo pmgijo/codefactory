@@ -32,7 +32,7 @@ const TEXT_EXT = new Set([
   ".xml",
 ]);
 /** Folders an outline and a folder source never enter. */
-const SKIP_DIRS = new Set([
+export const SKIP_DIRS = new Set([
   ".git",
   "node_modules",
   "dist",
@@ -96,7 +96,7 @@ export function checkSourcePath(root: string, kind: "file" | "folder", rel: stri
   return relative(realpathSync(root), abs) || ".";
 }
 
-function readText(abs: string, max: number): string {
+export function readText(abs: string, max: number): string {
   const buf = readFileSync(abs);
   // A NUL byte in the start means binary: skip it.
   if (buf.subarray(0, 4_096).includes(0)) return "";
@@ -104,7 +104,11 @@ function readText(abs: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}\n[… cut at ${max} characters]` : text;
 }
 
-function walk(dir: string, depth: number, visit: (abs: string, entry: Dirent) => boolean): void {
+export function walk(
+  dir: string,
+  depth: number,
+  visit: (abs: string, entry: Dirent) => boolean,
+): void {
   let entries: Dirent[];
   try {
     entries = readdirSync(dir, { withFileTypes: true });

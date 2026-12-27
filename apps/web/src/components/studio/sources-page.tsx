@@ -13,16 +13,20 @@ import {
   CircleX,
   File,
   Folder,
+  Globe,
+  History,
   Loader2,
   MessagesSquare,
   Plus,
   Radar,
   StickyNote,
   Trash2,
+  Upload,
+  Users,
 } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/bits";
-import { AddSourceDialog } from "@/components/requirements/add-source-dialog";
+import { AddSourceDialog, type SourceMode } from "@/components/requirements/add-source-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,12 +39,14 @@ const KIND_ICON: Record<StudioSourceKind, typeof File> = {
   folder: Folder,
   note: StickyNote,
   read: MessagesSquare,
+  legacy: History,
 };
 const KIND_LABEL: Record<StudioSourceKind, string> = {
   file: "File",
   folder: "Folder",
   note: "Note",
   read: "Read",
+  legacy: "Legacy app",
 };
 const READ_LABEL: Record<BriefSourceKind, string> = {
   transcript: "Transcript",
@@ -100,7 +106,7 @@ function AddSource({ projectId, onDone }: { projectId: string; onDone: () => voi
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <fieldset className="m-0 flex rounded-md border border-input p-0.5" aria-label="Kind">
-          {(["file", "folder", "note"] as const).map((k) => (
+          {(["file", "folder", "note", "legacy"] as const).map((k) => (
             <button
               key={k}
               type="button"
@@ -127,7 +133,13 @@ function AddSource({ projectId, onDone }: { projectId: string; onDone: () => voi
         {kind !== "note" && (
           <Input
             aria-label="Path"
-            placeholder={kind === "file" ? "docs/credit-policy.md" : "docs/sops"}
+            placeholder={
+              kind === "file"
+                ? "docs/credit-policy.md"
+                : kind === "legacy"
+                  ? "/home/me/code/old-loans-app"
+                  : "docs/sops"
+            }
             value={path}
             onChange={(e) => setPath(e.target.value)}
             className="w-72 font-mono text-xs"
@@ -147,7 +159,9 @@ function AddSource({ projectId, onDone }: { projectId: string; onDone: () => voi
       <p className="text-2xs text-muted-foreground">
         {kind === "note"
           ? "The scan reads the note as written."
-          : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
+          : kind === "legacy"
+            ? "The legacy app's folder: inside the project, or another checkout on this computer. Its modules are scanned one at a time into features, business rules and contracts."
+            : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
       </p>
       <div className="flex gap-1.5">
         <Button type="submit" size="sm" disabled={!ready || add.isPending}>
@@ -249,7 +263,7 @@ export function SourcesPage({
 }) {
   const { sources, scans } = view.doc;
   const [adding, setAdding] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState<SourceMode | null>(null);
   const [focus, setFocus] = useState("");
   const read = useStudioAction(
     projectId,
@@ -294,17 +308,30 @@ export function SourcesPage({
         >
           Scans <span className="ml-1.5 text-2xs text-muted-foreground">{scans.length}</span>
         </Link>
-        {tab === "sources" && !adding && (
-          <div className="ml-auto flex gap-1">
-            <Button size="sm" variant="ghost" onClick={() => setReading(true)}>
-              <MessagesSquare /> Meeting, chat, document or link
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-              <Plus /> File, folder or note
-            </Button>
-          </div>
-        )}
       </div>
+      {tab === "sources" && !adding && (
+        <div
+          className="flex flex-wrap items-center gap-1 border-b border-border px-4 py-1.5"
+          data-testid="studio-source-kinds"
+        >
+          <span className="mr-1 text-2xs text-muted-foreground">Add</span>
+          <Button size="sm" variant="outline" onClick={() => setReading("text")}>
+            <StickyNote /> Paste
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setReading("file")}>
+            <Upload /> File
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setReading("link")}>
+            <Globe /> Link
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setReading("teams")}>
+            <Users /> Teams
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            <Folder /> From the project or a legacy app
+          </Button>
+        </div>
+      )}
       {tab === "sources" && (
         <>
           {adding && <AddSource projectId={projectId} onDone={() => setAdding(false)} />}
@@ -338,8 +365,9 @@ export function SourcesPage({
           </EmptyState>
         ))}
       <AddSourceDialog
-        open={reading}
-        onOpenChange={setReading}
+        open={reading !== null}
+        mode={reading ?? "text"}
+        onOpenChange={(o) => !o && setReading(null)}
         onAdd={(req) => read.mutateAsync(req)}
         description="A Teams meeting or chat, a transcript, a chat, an email, a document or a public page: what people said they need. Secret-looking values are masked, and the text stays on this computer."
       />

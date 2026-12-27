@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id } from "./common";
 import { StudioDoc, StudioGoal, StudioSourceKind } from "./studio";
+import { StudioLegacyView } from "./studio-legacy";
 
 /**
  * `/api/projects/:id/studio/...` (Product Studio). Every change answers with the whole
@@ -56,6 +57,8 @@ export type StudioVisionFile = z.infer<typeof StudioVisionFile>;
 export const StudioView = z.object({
   doc: StudioDoc,
   vision: StudioVisionFile,
+  /** The legacy mapping; empty while the project has no legacy source. */
+  legacy: StudioLegacyView.default({ sourceId: null, modules: [], scans: [], inventory: [] }),
   /** By story id, for handed stories only. */
   progress: z.record(z.string(), StudioStoryProgress),
   handoff: StudioHandoff,
@@ -71,6 +74,7 @@ export type DraftStudioVisionRequest = z.infer<typeof DraftStudioVisionRequest>;
 export const AddStudioSourceRequest = z
   .object({
     kind: StudioSourceKind.exclude(["read"]),
+    // A legacy source's path may be any folder on this computer (another checkout).
     title: z.string().trim().min(1).max(200),
     path: z.string().trim().max(1_000).default(""),
     text: z.string().trim().max(40_000).default(""),

@@ -31,6 +31,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         goals: v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title })),
         qualityBar: v.exists ? v.parsed.qualityBar : [],
       },
+      legacy: { sourceId: null, modules: [], scans: [], inventory: [] },
       progress: {},
       handoff: { ready: true, reason: null, note: null, jira: null },
     };
@@ -145,6 +146,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       }),
     view: (projectId) => view(projectId),
     // The mock's specialists answer at once, one of them with an objection.
+    // The mock keeps no legacy inventory: scans and changes leave the view as it is.
+    scanLegacy: (projectId) => view(projectId),
+    updateLegacyFeature: (projectId) => view(projectId),
+    updateLegacyRule: (projectId) => view(projectId),
     reviewEpic: async (projectId, epicId) =>
       change(projectId, (d) => ({
         ...d,

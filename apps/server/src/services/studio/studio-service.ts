@@ -12,6 +12,7 @@ import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
 import { StudioBrainstorms } from "./brainstorm";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
+import { StudioLegacy } from "./legacy";
 import { StudioScans } from "./scans";
 import { StudioSpecialists } from "./specialists";
 import type { StudioStore } from "./store";
@@ -65,6 +66,8 @@ export class StudioService {
   readonly stories: StudioStories = new StudioStories(this);
   /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
   readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
+  /** The legacy app's modules, features, business rules and contracts. */
+  readonly legacy: StudioLegacy = new StudioLegacy(this);
   /** The specialists' reviews of epics. */
   readonly specialists: StudioSpecialists = new StudioSpecialists(this);
   /** Accepted stories to the factory as GitHub issues, and where they got to. */
@@ -162,6 +165,17 @@ export class StudioService {
         })),
       };
     }
+    const legacyStuck = (m: string) => !this.isRunning(doc.projectId, `legacy:${m}`);
+    if (next.legacyScans.some((s) => s.status === "scanning" && legacyStuck(s.module))) {
+      next = {
+        ...next,
+        legacyScans: next.legacyScans.map((s) =>
+          s.status === "scanning" && legacyStuck(s.module)
+            ? { ...s, status: "failed", error: why }
+            : s,
+        ),
+      };
+    }
     if (doc.scans.some((s) => s.status === "running") && !this.isRunning(doc.projectId, "scan")) {
       next = {
         ...next,
@@ -185,6 +199,7 @@ export class StudioService {
     return {
       doc,
       vision: { path, exists, goals, qualityBar },
+      legacy: this.legacy.view(projectId, doc),
       progress: this.progress(projectId, doc),
       handoff: this.handoff(projectId),
     };

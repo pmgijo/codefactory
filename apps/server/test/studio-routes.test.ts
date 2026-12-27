@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CreateProjectResponse, PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
@@ -352,5 +352,93 @@ describe("Product Studio routes", () => {
     ]);
     expect(review.missing).toEqual(["users"]);
     expect((await api("POST", `${base}/epics/nope/review`)).status).toBe(404);
+  });
+
+  it("maps a legacy app module by module into features, rules and contracts", async () => {
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    const base = `/projects/${projectId}/studio`;
+    const legacyDir = join(home, "old-loans");
+    mkdirSync(join(legacyDir, "apps", "valuation"), { recursive: true });
+    writeFileSync(
+      join(legacyDir, "apps", "valuation", "Rules.java"),
+      "class Rules {\n  boolean visit(long amount) { return amount > 2000000; }\n}\n",
+    );
+    const added = await api("POST", `${base}/sources`, {
+      kind: "legacy",
+      title: "Old loans app",
+      path: legacyDir,
+    });
+    expect(added.status).toBe(200);
+    expect(added.body.legacy.modules).toEqual(["apps/valuation"]);
+    const site = added.body.doc.domains[0].capabilities[1];
+    answers.set(
+      "studio.legacy",
+      JSON.stringify({
+        features: [
+          {
+            name: "Site visit check",
+            capabilityId: site.id,
+            code: [{ path: "apps/valuation/Rules.java", line: 2 }],
+            rules: [
+              {
+                statement: "Loans over $2,000,000 need a site visit",
+                code: { path: "apps/valuation/Rules.java", line: 2 },
+              },
+            ],
+            calls: ["Order valuation"],
+          },
+        ],
+        contracts: [
+          {
+            name: "Order valuation",
+            target: "Valuer API POST /orders",
+            fields: [{ name: "type", type: "string", values: ["DESKTOP", "VISIT"] }],
+          },
+        ],
+      }),
+    );
+    await api("POST", `${base}/legacy/scan`, { module: "apps/valuation" });
+    const done = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.legacyScans[0]?.status !== "scanning",
+    );
+    expect(done.body.doc.legacyScans[0].status).toBe("done");
+    const mod = done.body.legacy.inventory[0];
+    expect(mod.features[0]).toMatchObject({
+      id: "LF-VALUATION-01",
+      capabilityId: site.id,
+      rules: [{ id: "BR-VALUATION-001", status: "keep" }],
+      contractIds: ["CT-VALUATION-01"],
+    });
+    // The inventory is a file in the project, reviewed like code.
+    expect(
+      existsSync(join(projectDir, ".codefactory", "studio", "legacy", "apps-valuation.json")),
+    ).toBe(true);
+
+    const epic = site.epics[0];
+    await api("PUT", `${base}/legacy/features/LF-VALUATION-01`, {
+      treatment: "carry",
+      epicId: epic.id,
+    });
+    const changed = await api("PUT", `${base}/legacy/rules/BR-VALUATION-001`, {
+      status: "changed",
+      newStatement: "Loans over $2,500,000 need a site visit",
+    });
+    expect(changed.body.legacy.inventory[0].features[0]).toMatchObject({
+      treatment: "carry",
+      epicId: epic.id,
+      rules: [{ status: "changed", newStatement: "Loans over $2,500,000 need a site visit" }],
+    });
+    // A rescan keeps the ids and the decisions.
+    await api("POST", `${base}/legacy/scan`, { module: "apps/valuation" });
+    const again = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.legacyScans[0]?.status !== "scanning",
+    );
+    expect(again.body.legacy.inventory[0].features[0]).toMatchObject({
+      id: "LF-VALUATION-01",
+      treatment: "carry",
+      rules: [{ id: "BR-VALUATION-001", status: "changed" }],
+    });
   });
 });
