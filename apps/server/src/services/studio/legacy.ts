@@ -91,7 +91,7 @@ export class StudioLegacy {
   private async run(projectId: string, module: string, prompt: string, capabilityIds: Set<string>) {
     let error: string | null = null;
     try {
-      const text = await this.studio.deps.complete("studio.legacy", LEGACY_SYSTEM, prompt, {
+      const text = await this.studio.complete(projectId, "studio.legacy", LEGACY_SYSTEM, prompt, {
         timeoutMs: LEGACY_TIMEOUT_MS,
       });
       const answer = LegacyAnswer.safeParse(parseJsonObject(text));

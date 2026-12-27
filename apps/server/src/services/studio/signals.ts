@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   type AddStudioSignalRequest,
   STUDIO_SIGNALS_KEPT,
+  StudioChange,
   type StudioDoc,
   type StudioEpic,
   type StudioSignal,
@@ -201,7 +202,8 @@ export class StudioSignals {
     const signal = doc.signals.find((g) => g.id === signalId);
     if (!signal) return;
     try {
-      const text = await this.studio.deps.complete(
+      const text = await this.studio.complete(
+        projectId,
         "studio.signal",
         SYSTEM,
         prompt(doc, signal, visionText(this.studio, projectId)),
@@ -246,18 +248,33 @@ export class StudioSignals {
           handedAt: null,
           jira: null,
           fromBrainstorm: false,
+          evidence: [],
         })),
         jira: null,
         review: null,
+        decision: null,
       };
+      // Like a synthesis, a signal only proposes: the epic waits in Review changes.
+      const domain = this.studio
+        .doc(projectId)
+        .domains.find((dm) => dm.capabilities.some((c) => c.id === cap.id));
+      const change: StudioChange = StudioChange.parse({
+        id: randomUUID(),
+        runId: `signal:${signal.id}`,
+        op: "add-epic",
+        domain: domain?.name ?? "",
+        capabilityId: cap.id,
+        epicId: epic.id,
+        title: `Add epic ${epic.title} to ${cap.name}`,
+        after: [epic.title, epic.summary, ...epic.stories.map((s) => `- ${s.title}`)]
+          .filter(Boolean)
+          .join("\n"),
+        why: a.why,
+        epic,
+      });
       this.studio.update(projectId, (d) => ({
         ...d,
-        domains: d.domains.map((dm) => ({
-          ...dm,
-          capabilities: dm.capabilities.map((c) =>
-            c.id === cap.id ? { ...c, epics: [...c.epics, epic] } : c,
-          ),
-        })),
+        changes: [change, ...d.changes],
         signals: d.signals.map((g) =>
           g.id === signalId
             ? {

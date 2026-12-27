@@ -7,6 +7,7 @@ import type {
 } from "@codefactory/contracts";
 import {
   FORK_POINT_MISSING,
+  type OneShotUsage,
   type ProviderRegistry,
   refreshProcessPath,
 } from "@codefactory/providers";
@@ -132,7 +133,11 @@ export async function executeCommand(core: RunnerCore, command: RunnerCommand): 
         );
       }
       const model = command.model ?? utility.defaultModel;
+      let usage: OneShotUsage | undefined;
       const text = await utility.runOneShot({
+        onUsage: (u) => {
+          usage = u;
+        },
         prompt: command.prompt,
         system: command.system,
         model,
@@ -140,7 +145,7 @@ export async function executeCommand(core: RunnerCore, command: RunnerCommand): 
         // Only a provider that can use a gateway gets it (`capabilities.gateway`).
         ...(command.gateway && adapter?.capabilities().gateway ? { gateway: command.gateway } : {}),
       });
-      return { text, model };
+      return { text, model, ...(usage ? { usage } : {}) };
     }
     case "provider.fork": {
       const adapter = registry.get(command.providerId);

@@ -21,7 +21,15 @@ export const BillingMode = z.enum(["api", "subscription", "unknown"]);
 export type BillingMode = z.infer<typeof BillingMode>;
 
 /** Who started the work a ledger row belongs to. `factory`: software- and dark-factory work. */
-export const UsageSource = z.enum(["user", "orchestrator", "pm", "automation", "factory"]);
+export const UsageSource = z.enum([
+  "user",
+  "orchestrator",
+  "pm",
+  "automation",
+  "factory",
+  /** Product Studio's agent calls (evidence, synthesis, debates, reviews). */
+  "studio",
+]);
 export type UsageSource = z.infer<typeof UsageSource>;
 
 /** Token counts in the four billed categories, plus reasoning (a subset of output). */
@@ -200,6 +208,8 @@ export const UsageReport = z.object({
     manualCostUsd: z.number().nonnegative(),
     automationCostUsd: z.number().nonnegative(),
     factoryCostUsd: z.number().nonnegative(),
+    /** Product Studio's agent calls. */
+    studioCostUsd: z.number().nonnegative().default(0),
     byAutomation: z.array(AutomationSpend),
   }),
   averages: z.object({

@@ -17,25 +17,14 @@ import { prepareSourceText } from "../requirements/text";
 import { clausesOf } from "./clauses";
 import { legacyRoot } from "./legacy-files";
 import { checkSourcePath, codeOutline, readText, SOURCE_FILE_MAX, sourceText } from "./material";
-import { countBacklog, mergeScan } from "./merge";
-import { parseJsonObject, SCAN_SYSTEM, ScanAnswer, scanPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
-import { visionForScan } from "./vision";
 
-/** How long the agent may take to scan. */
-const SCAN_TIMEOUT_MS = 300_000;
-/**
- * The scan as a whole gives up after this, even while the agent call (or its fallback to the next
- * agent) still waits, so the page never spins without an end.
- */
-export const SCAN_DEADLINE_MS = SCAN_TIMEOUT_MS + 60_000;
 /** Sources one project keeps. */
 export const STUDIO_SOURCES_MAX = 40;
 
 /**
- * Sources and scans: what a scan reads beside the code, and the scans themselves. A scan reads
- * the vision file, the sources and the code's outline, asks the utility model for the map
- * and the missing work, and merges the answer into the backlog (`merge.ts`).
+ * Sources: what Studio reads beside the code. Adding one reads it into evidence in the background
+ * (`evidence.ts`); a synthesis (`synthesis.ts`) turns the evidence into the map.
  */
 export class StudioScans {
   constructor(private readonly studio: StudioService) {}
@@ -68,12 +57,13 @@ export class StudioScans {
     if (path && doc.sources.some((s) => s.kind === req.kind && s.path === path)) {
       throw conflict(`${path} is already a source`, "studio_source_duplicate");
     }
+    const sourceId = randomUUID();
     this.studio.update(projectId, (d) => ({
       ...d,
       sources: [
         ...d.sources,
         {
-          id: randomUUID(),
+          id: sourceId,
           kind: req.kind,
           title: req.title,
           path,
@@ -89,11 +79,15 @@ export class StudioScans {
               ? clausesOf(req.kind === "note" ? req.text : sourceTextAt(this.root(projectId), path))
               : [],
           checkedAt: null,
+          evidence: null,
           addedAt: this.studio.now().toISOString(),
         },
       ],
     }));
-    return this.studio.view(projectId);
+    // A legacy app is read module by module (`legacy.ts`); every other source into evidence.
+    return req.kind === "legacy"
+      ? this.studio.view(projectId)
+      : this.studio.evidence.read(projectId, sourceId);
   }
 
   /** Clone a legacy repository (shallow, with the person's own git sign-in); answers its folder. */
@@ -152,11 +146,12 @@ export class StudioScans {
           truncated: stored.truncated,
           clauses: clausesOf(stored.text),
           checkedAt: null,
+          evidence: null,
           addedAt: this.studio.now().toISOString(),
         },
       ],
     }));
-    return this.studio.view(projectId);
+    return this.studio.evidence.read(projectId, id);
   }
 
   /** Every source as the agent reads it: id, title and text (empty when it can't be read). */
@@ -195,120 +190,6 @@ export class StudioScans {
       sources: d.sources.filter((s) => s.id !== sourceId),
     }));
     return this.studio.view(projectId);
-  }
-
-  /** Start a scan in the background; 409 `studio_scan_running` while one runs. */
-  run(projectId: string, focus: string): StudioView {
-    if (this.studio.isRunning(projectId, "scan")) {
-      throw conflict("A scan is already running", "studio_scan_running");
-    }
-    const scan: StudioScan = {
-      id: randomUUID(),
-      status: "running",
-      startedAt: this.studio.now().toISOString(),
-      finishedAt: null,
-      read: [],
-      summary: focus ? `Scanning ${focus}` : "",
-      error: null,
-      step: "Reading the vision file, the sources and the code",
-      counts: null,
-    };
-    this.studio.update(projectId, (d) => ({
-      ...d,
-      scans: [scan, ...d.scans].slice(0, STUDIO_SCANS_KEPT),
-    }));
-    this.studio.runInBackground(projectId, "scan", () => this.scan(projectId, scan.id, focus));
-    return this.studio.view(projectId);
-  }
-
-  /** Change a scan that is still running; one that already ended (gave up) stays as it is. */
-  private finish(
-    projectId: string,
-    scanId: string,
-    change: (doc: StudioDoc, s: StudioScan) => StudioDoc,
-  ) {
-    this.studio.update(projectId, (doc) => {
-      const scan = doc.scans.find((s) => s.id === scanId);
-      return scan?.status === "running" ? change(doc, scan) : doc;
-    });
-  }
-
-  private async scan(projectId: string, scanId: string, focus: string): Promise<void> {
-    const at = () => this.studio.now().toISOString();
-    const replace = (doc: StudioDoc, next: StudioScan) => ({
-      ...doc,
-      scans: doc.scans.map((s) => (s.id === scanId ? next : s)),
-    });
-    try {
-      const doc = this.studio.doc(projectId);
-      const root = this.root(projectId);
-      const vision = visionForScan(this.studio.deps.project(projectId));
-      const sources = this.readSources(projectId, doc);
-      const outline = codeOutline(root);
-      const read = [
-        vision ? `Vision file, ${vision.goals.length} goals` : "No vision file",
-        ...sources.map((s) =>
-          s.text ? `Source: ${s.title}` : `Source: ${s.title} (couldn't be read)`,
-        ),
-        `Code outline: ${outline.paths.length} paths${outline.truncated ? " (first part)" : ""}${outline.readme ? ", README" : ""}`,
-      ];
-      const known = doc.domains.map((d) => ({
-        domain: d.name,
-        capabilities: d.capabilities.map((c) => c.name),
-      }));
-      const prompt = scanPrompt({ vision, sources, outline, known, focus });
-      const step = (text: string) =>
-        this.finish(projectId, scanId, (d, s) => replace(d, { ...s, read, step: text }));
-      step("Asking the agent to propose the backlog (this can take a few minutes)");
-      const failures: string[] = [];
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const gaveUp = new Promise<"timeout">((resolve) => {
-        timer = setTimeout(() => resolve("timeout"), SCAN_DEADLINE_MS);
-      });
-      const text = await Promise.race([
-        this.studio.deps.complete("studio.scan", SCAN_SYSTEM, prompt, {
-          timeoutMs: SCAN_TIMEOUT_MS,
-          onFailure: (why) => {
-            failures.push(why);
-            step(`Asking the agent: ${why}; trying the next one`);
-          },
-        }),
-        gaveUp,
-      ]).finally(() => clearTimeout(timer));
-      const answer = ScanAnswer.safeParse(parseJsonObject(text === "timeout" ? null : text));
-      if (!answer.success) {
-        const why = failures.length > 0 ? ` (${failures.join("; ")})` : "";
-        const error =
-          text === "timeout"
-            ? `No answer after ${Math.round(SCAN_DEADLINE_MS / 60_000)} minutes${why}. Check the agent in Settings, Agents, and the terminal running Code Factory.`
-            : text === null
-              ? `No agent answered${why}. Check that an agent is installed and signed in (Settings, Agents).`
-              : "The agent's answer couldn't be read. Run the scan again.";
-        this.finish(projectId, scanId, (d, s) =>
-          replace(d, { ...s, status: "failed", read, error, step: null, finishedAt: at() }),
-        );
-        return;
-      }
-      this.finish(projectId, scanId, (d, s) => {
-        const domains = mergeScan(d.domains, answer.data, { focus: focus.length > 0 });
-        return {
-          ...replace(d, {
-            ...s,
-            status: "done",
-            read,
-            summary: answer.data.summary || s.summary,
-            step: null,
-            counts: countBacklog(domains),
-            finishedAt: at(),
-          }),
-          domains,
-        };
-      });
-    } catch (error) {
-      this.finish(projectId, scanId, (d, s) =>
-        replace(d, { ...s, status: "failed", error: String(error), step: null, finishedAt: at() }),
-      );
-    }
   }
 }
 

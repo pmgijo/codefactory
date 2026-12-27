@@ -1,0 +1,120 @@
+import { z } from "zod";
+import { Id, Timestamp } from "./common";
+
+/**
+ * Product Studio's evidence layer and synthesis (`docs/product-studio.md`, "Evidence and
+ * synthesis"). Adding or changing a source only reads it into evidence: short claims, each with
+ * where it came from and the capability it backs. The map changes only in a synthesis, where a
+ * panel of specialists weighs all the evidence and the code, debates, and proposes one set of
+ * changes for the person to review.
+ */
+
+const Text = (max: number) => z.string().trim().max(max);
+
+/** The id the code stands under as a source of evidence. */
+export const STUDIO_CODE_SOURCE = "code";
+
+export const StudioEvidenceKind = z.enum(["requirement", "rule", "pain", "goal", "fact", "code"]);
+export type StudioEvidenceKind = z.infer<typeof StudioEvidenceKind>;
+
+/** One claim read from a source, with where it came from and what it backs. */
+export const StudioEvidence = z.object({
+  id: Id,
+  /** The source's id, or `code` for the code outline. */
+  sourceId: z.string().min(1),
+  /** Where in the source: a clause, section, heading or path. */
+  location: Text(300).default(""),
+  claim: Text(1_000).min(1),
+  kind: StudioEvidenceKind.catch("fact"),
+  /** The capability it backs; null while it backs none on the map ("unmapped"). */
+  capabilityId: z.string().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioEvidence = z.infer<typeof StudioEvidence>;
+
+/** How a source's evidence was last read. */
+export const StudioEvidenceRead = z.object({
+  status: z.enum(["reading", "done", "failed"]),
+  /** Hash of the text that was read: an unchanged source isn't read again. */
+  hash: z.string().nullable().default(null),
+  count: z.int().nonnegative().default(0),
+  error: z.string().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioEvidenceRead = z.infer<typeof StudioEvidenceRead>;
+
+/** Tokens and cost of agent calls, as the providers report them. */
+export const StudioUsage = z.object({
+  calls: z.int().nonnegative().default(0),
+  inputTokens: z.int().nonnegative().default(0),
+  outputTokens: z.int().nonnegative().default(0),
+  /** USD the providers reported; null when none reported a cost. */
+  costUsd: z.number().nonnegative().nullable().default(null),
+});
+export type StudioUsage = z.infer<typeof StudioUsage>;
+
+export const STUDIO_NO_USAGE: StudioUsage = {
+  calls: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  costUsd: null,
+};
+
+/** Who speaks in a debate: the lead analyst who drafts and settles, or a specialist. */
+export const StudioDebater = z.enum(["lead", "experience", "policy", "codebase", "users"]);
+export type StudioDebater = z.infer<typeof StudioDebater>;
+
+/** One turn of a synthesis debate: the draft, a specialist's critique, or what was agreed. */
+export const StudioDebateTurn = z.object({
+  id: Id,
+  step: z.enum(["draft", "critique", "agree"]),
+  who: StudioDebater,
+  /** What is being debated: "The map", or a capability's name. */
+  about: Text(300).min(1),
+  capabilityId: z.string().nullable().default(null),
+  status: z.enum(["running", "done", "failed"]),
+  verdict: z.enum(["agree", "concern", "object"]).nullable().default(null),
+  line: Text(1_000).default(""),
+  points: z.array(Text(1_000).min(1)).max(10).default([]),
+  /** Evidence ids the turn cites. */
+  evidence: z.array(z.string()).max(40).default([]),
+  usage: StudioUsage.nullable().default(null),
+  at: Timestamp,
+});
+export type StudioDebateTurn = z.infer<typeof StudioDebateTurn>;
+
+/** What the panel settled on for a capability or epic, and where they still disagreed. */
+export const StudioDecision = z.object({
+  agreed: Text(2_000).default(""),
+  disagreed: Text(2_000).default(""),
+  /** The synthesis run that settled it. */
+  runId: z.string().nullable().default(null),
+});
+export type StudioDecision = z.infer<typeof StudioDecision>;
+
+/** One side of a conflict between sources. */
+export const StudioConflictSide = z.object({
+  evidenceId: z.string(),
+  says: Text(1_000).min(1),
+});
+export type StudioConflictSide = z.infer<typeof StudioConflictSide>;
+
+/** Debate turns a run keeps. */
+export const STUDIO_DEBATE_TURNS_KEPT = 400;
+/** Evidence a project keeps. */
+export const STUDIO_EVIDENCE_KEPT = 3_000;
+/** Decided changes kept after review (pending ones always stay). */
+export const STUDIO_DECIDED_CHANGES_KEPT = 200;
+
+/** Add one call's usage to a total. */
+export function addStudioUsage(a: StudioUsage, b: StudioUsage): StudioUsage {
+  return {
+    calls: a.calls + b.calls,
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    costUsd:
+      a.costUsd === null && b.costUsd === null
+        ? null
+        : Math.round(((a.costUsd ?? 0) + (b.costUsd ?? 0)) * 1e6) / 1e6,
+  };
+}

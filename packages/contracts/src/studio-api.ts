@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id } from "./common";
 import { StudioDoc, StudioGoal, StudioSourceKind } from "./studio";
+import { STUDIO_NO_USAGE, StudioUsage } from "./studio-evidence";
 import { StudioLegacyView } from "./studio-legacy";
 
 /**
@@ -62,6 +63,10 @@ export const StudioView = z.object({
   /** By story id, for handed stories only. */
   progress: z.record(z.string(), StudioStoryProgress),
   handoff: StudioHandoff,
+  /** Tokens and cost of every Studio agent call on this project, all time and this month. */
+  usage: z
+    .object({ total: StudioUsage, month: StudioUsage })
+    .default({ total: STUDIO_NO_USAGE, month: STUDIO_NO_USAGE }),
 });
 export type StudioView = z.infer<typeof StudioView>;
 
@@ -84,9 +89,22 @@ export const AddStudioSourceRequest = z
   });
 export type AddStudioSourceRequest = z.infer<typeof AddStudioSourceRequest>;
 
-/** Start a scan; `focus` names one domain or area to scan, empty for the whole product. */
+/**
+ * Accept or reject changes a synthesis proposed. For a conflict, `pick` is the evidence id of the
+ * side the person goes with (accepting without one only notes it).
+ */
+export const DecideStudioChangesRequest = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(1_000),
+  decision: z.enum(["accept", "reject"]),
+  pick: z.string().nullable().default(null),
+});
+export type DecideStudioChangesRequest = z.infer<typeof DecideStudioChangesRequest>;
+
+/** Start a synthesis; `focus` names one domain or area to scan, empty for the whole product. */
 export const RunStudioScanRequest = z.object({
   focus: z.string().trim().max(200).default(""),
+  /** Break down one capability into epics and stories, instead of synthesizing the whole map. */
+  capabilityId: z.string().nullable().default(null),
 });
 export type RunStudioScanRequest = z.infer<typeof RunStudioScanRequest>;
 

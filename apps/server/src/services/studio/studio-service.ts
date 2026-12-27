@@ -1,23 +1,29 @@
 import {
   PRODUCT_STUDIO_ENV,
   type Project,
+  STUDIO_NO_USAGE,
   StudioDoc,
   type StudioEpic,
   type StudioHandoff,
   type StudioStoryProgress,
+  type StudioUsage,
   type StudioView,
 } from "@codefactory/contracts";
 import { notFound } from "../errors";
 import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
+import type { CompleteUsage } from "../utility";
 import { StudioBrainstorms } from "./brainstorm";
+import { StudioEvidenceWork, settleEvidence } from "./evidence";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
+import { StudioReviewWork } from "./review";
 import { StudioScans } from "./scans";
 import { StudioSignals, settleSignals } from "./signals";
 import { StudioSpecialists } from "./specialists";
 import type { StudioStore } from "./store";
 import { StudioStories } from "./stories";
+import { StudioSynthesis } from "./synthesis";
 import { StudioVision, visionFile } from "./vision";
 
 /** True when the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Read on every call. */
@@ -34,8 +40,18 @@ export type StudioComplete = (
     timeoutMs?: number;
     /** Told why each agent gave no answer, so the failure can say so. */
     onFailure?: (reason: string) => void;
+    /** Told the answering call's tokens and cost, when the provider reports them. */
+    onUsage?: (usage: CompleteUsage) => void;
   },
 ) => Promise<string | null>;
+
+/** Options of `StudioService.complete`. */
+export interface StudioCompleteOptions {
+  timeoutMs?: number;
+  onFailure?: (reason: string) => void;
+  /** Told the call's tokens and cost (after they are recorded as Studio's usage). */
+  onUsage?: (usage: StudioUsage) => void;
+}
 
 export interface StudioDeps {
   store: StudioStore;
@@ -52,6 +68,10 @@ export interface StudioDeps {
   clone?: (url: string, dest: string) => Promise<void>;
   /** Where legacy repositories are cloned, by project. */
   legacyClones?: string;
+  /** Record a Studio agent call's tokens and cost in the usage ledger (source `studio`). */
+  recordUsage?: (projectId: string, job: string, usage: CompleteUsage) => void;
+  /** Studio's tokens and cost on a project, all time and this month, from the usage ledger. */
+  usageTotals?: (projectId: string) => { total: StudioUsage; month: StudioUsage };
   /** Whether Product Studio is switched on; default: the environment variable. */
   enabled?: () => boolean;
   now?: () => Date;
@@ -69,8 +89,14 @@ export class StudioService {
   private readonly running = new Set<string>();
   /** The vision file, drafted from a paragraph. */
   readonly vision: StudioVision = new StudioVision(this);
-  /** Sources and scans: what a scan reads, and the scans that build the backlog. */
+  /** Sources: what Studio reads beside the code. */
   readonly scans: StudioScans = new StudioScans(this);
+  /** The evidence layer: sources read into claims, each backing a capability. */
+  readonly evidence: StudioEvidenceWork = new StudioEvidenceWork(this);
+  /** Synthesis: the specialist panel turns the evidence into the map, as changes to review. */
+  readonly synthesis: StudioSynthesis = new StudioSynthesis(this);
+  /** The person's accept or reject of a synthesis's changes. */
+  readonly review: StudioReviewWork = new StudioReviewWork(this);
   /** The person's decisions on stories. */
   readonly stories: StudioStories = new StudioStories(this);
   /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
@@ -106,6 +132,36 @@ export class StudioService {
     if (found) return this.settleInterrupted(found);
     const at = this.now().toISOString();
     return StudioDoc.parse({ projectId, createdAt: at, updatedAt: at });
+  }
+
+  /**
+   * A utility-model call for a project. Its tokens and cost go into the usage ledger as Studio's,
+   * so Usage shows them, and to `onUsage` for the run that made it.
+   */
+  complete(
+    projectId: string,
+    job: string,
+    system: string,
+    prompt: string,
+    opts: StudioCompleteOptions = {},
+  ): Promise<string | null> {
+    return this.deps.complete(job, system, prompt, {
+      timeoutMs: opts.timeoutMs,
+      onFailure: opts.onFailure,
+      onUsage: (u) => {
+        try {
+          this.deps.recordUsage?.(projectId, job, u);
+        } catch (error) {
+          this.deps.log?.(`studio: recording usage of ${job}: ${String(error)}`);
+        }
+        opts.onUsage?.({
+          calls: 1,
+          inputTokens: u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens,
+          outputTokens: u.outputTokens,
+          costUsd: u.costUsd,
+        });
+      },
+    });
   }
 
   /** Run `job` in the background, once per project at a time; false if it's already running. */
@@ -195,7 +251,8 @@ export class StudioService {
         ),
       };
     }
-    return settleSignals(next, (job) => this.isRunning(doc.projectId, job), why);
+    const running = (job: string) => this.isRunning(doc.projectId, job);
+    return settleEvidence(settleSignals(next, running, why), running, why);
   }
 
   /** Change the record and save it whole; answers the saved record. */
@@ -213,6 +270,10 @@ export class StudioService {
       legacy: this.legacy.view(projectId, doc),
       progress: this.progress(projectId, doc),
       handoff: this.handoff(projectId),
+      usage: this.deps.usageTotals?.(projectId) ?? {
+        total: STUDIO_NO_USAGE,
+        month: STUDIO_NO_USAGE,
+      },
     };
   }
 

@@ -106,6 +106,7 @@ import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
 import { StudioStore } from "./studio/store";
 import { productStudioOn, StudioService } from "./studio/studio-service";
+import { recordStudioUsage, studioUsageTotals } from "./studio/usage-ledger";
 import { TeamsService, type TeamsServiceDeps } from "./teams/service";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
@@ -872,6 +873,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     store: new StudioStore(opts.db, opts.store),
     project: (projectId) => projects.get(projectId),
     complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
+    recordUsage: (projectId, job, u) => recordStudioUsage(opts.db, projectId, job, u, new Date()),
+    usageTotals: (projectId) => studioUsageTotals(opts.db, projectId, new Date()),
     readers: {
       teams: (joinUrl) => teams.readMeeting(joinUrl),
       teamsChat: (chatId, lastDays) => teams.readChat(chatId, lastDays),

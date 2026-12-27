@@ -1,0 +1,266 @@
+import { createHash, randomUUID } from "node:crypto";
+import {
+  STUDIO_CODE_SOURCE,
+  STUDIO_EVIDENCE_KEPT,
+  type StudioDoc,
+  type StudioEvidence,
+  StudioEvidenceKind,
+  type StudioEvidenceRead,
+  type StudioUsage,
+  type StudioView,
+} from "@codefactory/contracts";
+import { z } from "zod";
+import { notFound } from "../errors";
+import { askJson, eachLimited } from "./ask";
+import { codeOutline } from "./material";
+import type { StudioService } from "./studio-service";
+
+/**
+ * The evidence layer: adding or changing a source only reads it into evidence, short claims each
+ * with where it came from and the capability on the map it backs. The map itself changes only in
+ * a synthesis (`synthesis.ts`). A source whose text hasn't changed since it was read isn't read
+ * again; the code counts as one more source (`code`), read from its outline.
+ */
+
+const SYSTEM = [
+  "You read one source for a product team and list what it says as short, separate claims.",
+  "Answer with one JSON object and nothing else.",
+].join(" ");
+
+const Answer = z.object({
+  evidence: z
+    .array(
+      z.object({
+        location: z.string().trim().max(300).default(""),
+        claim: z.string().trim().min(1).max(1_000),
+        kind: StudioEvidenceKind.catch("fact"),
+        capabilityId: z.string().nullable().default(null),
+      }),
+    )
+    .max(80),
+});
+
+/** Claims one source gives at most. */
+const PER_SOURCE = 80;
+
+export const textHash = (text: string) =>
+  createHash("sha256").update(text).digest("hex").slice(0, 16);
+
+const claimKey = (e: { location: string; claim: string }) =>
+  `${e.location.trim().toLowerCase()}|${e.claim.trim().toLowerCase().replace(/\s+/g, " ")}`;
+
+/** The capabilities on the map, one per line with its id, for tagging. */
+export function mapLines(doc: StudioDoc): string[] {
+  return doc.domains.flatMap((d) =>
+    d.capabilities.map((c) => `- ${c.id}: ${d.name} › ${c.name} (${c.state})`),
+  );
+}
+
+function prompt(title: string, text: string, map: string[], code: boolean): string {
+  return [
+    code
+      ? "List what this code already does for its users, as separate claims: one per feature or area, with the path it lives in as the location."
+      : "List what this source says that matters for building the product: requirements, business rules (with their clause or section), users' pain points, goals and facts.",
+    "",
+    "Rules:",
+    "- One claim per item, in a sentence of your own, short and specific. Don't merge two rules into one claim.",
+    `- "location": the clause number, section heading or path it comes from.`,
+    `- "kind": "requirement", "rule", "pain", "goal", "fact"${code ? ', or "code" for what the code does' : ""}.`,
+    `- "capabilityId": the id of the capability below that it backs, or null when none fits.`,
+    `- At most ${PER_SOURCE} claims; the ones that matter most first.`,
+    "",
+    'Answer as {"evidence": [{"location", "claim", "kind", "capabilityId"}]}.',
+    "",
+    "## Capabilities on the map",
+    map.length > 0 ? map.join("\n") : "None yet.",
+    "",
+    `## ${title}`,
+    text,
+  ].join("\n");
+}
+
+export class StudioEvidenceWork {
+  constructor(private readonly studio: StudioService) {}
+
+  /** Read one source into evidence in the background (again, even when unchanged). */
+  read(projectId: string, sourceId: string): StudioView {
+    const doc = this.studio.doc(projectId);
+    if (!doc.sources.some((s) => s.id === sourceId)) {
+      throw notFound(`No source ${sourceId}`, "studio_source_not_found");
+    }
+    this.studio.runInBackground(projectId, `evidence:${sourceId}`, async () => {
+      await this.readOne(projectId, sourceId, { force: true });
+    });
+    return this.studio.view(projectId);
+  }
+
+  /**
+   * Read every source whose text changed since it was last read, and the code; the rest are kept.
+   * Answers a line for each, for the run's list of what it read.
+   */
+  async refresh(
+    projectId: string,
+    onUsage: (u: StudioUsage) => void,
+    onStep: (line: string) => void,
+  ): Promise<string[]> {
+    const doc = this.studio.doc(projectId);
+    const ids = [
+      ...doc.sources.filter((s) => s.kind !== "legacy").map((s) => s.id),
+      STUDIO_CODE_SOURCE,
+    ];
+    const lines: string[] = [];
+    let done = 0;
+    await eachLimited(ids, 3, async (id) => {
+      const line = await this.readOne(projectId, id, { force: false, onUsage });
+      lines.push(line);
+      done++;
+      onStep(`Reading sources into evidence (${done} of ${ids.length})`);
+    });
+    return lines;
+  }
+
+  /** Read one source (or the code) unless its text is unchanged; answers a line on what happened. */
+  private async readOne(
+    projectId: string,
+    sourceId: string,
+    opts: { force: boolean; onUsage?: (u: StudioUsage) => void },
+  ): Promise<string> {
+    const doc = this.studio.doc(projectId);
+    const code = sourceId === STUDIO_CODE_SOURCE;
+    const source = doc.sources.find((s) => s.id === sourceId);
+    if (!code && !source) return "";
+    const title = code ? "Code" : (source?.title ?? "");
+    const text = code
+      ? codeText(this.studio.deps.project(projectId).path)
+      : this.sourceText(projectId, doc, sourceId);
+    const was = code ? doc.codeEvidence : (source?.evidence ?? null);
+    const hash = textHash(text);
+    const count = doc.evidence.filter((e) => e.sourceId === sourceId).length;
+    if (!opts.force && was?.status === "done" && was.hash === hash) {
+      return `${title}: unchanged, ${count} pieces of evidence kept`;
+    }
+    if (!text.trim()) {
+      this.mark(projectId, sourceId, {
+        status: "failed",
+        hash: null,
+        count,
+        error: "Nothing could be read from it",
+        at: this.at(),
+      });
+      return `${title}: nothing could be read`;
+    }
+    this.mark(projectId, sourceId, {
+      status: "reading",
+      hash: was?.hash ?? null,
+      count,
+      error: null,
+      at: this.at(),
+    });
+    const asked = await askJson(
+      this.studio,
+      projectId,
+      "studio.evidence",
+      SYSTEM,
+      prompt(title, text, mapLines(doc), code),
+      Answer,
+      { onUsage: opts.onUsage },
+    );
+    if (!asked.ok) {
+      this.mark(projectId, sourceId, {
+        status: "failed",
+        hash: was?.hash ?? null,
+        count,
+        error: asked.error,
+        at: this.at(),
+      });
+      return `${title}: couldn't be read (${asked.error})`;
+    }
+    const at = this.at();
+    let kept = 0;
+    this.studio.update(projectId, (d) => {
+      const capIds = new Set(d.domains.flatMap((x) => x.capabilities.map((c) => c.id)));
+      // A claim read again keeps its id, so what cites it still does.
+      const old = new Map(
+        d.evidence.filter((e) => e.sourceId === sourceId).map((e) => [claimKey(e), e]),
+      );
+      const fresh: StudioEvidence[] = [];
+      const seen = new Set<string>();
+      for (const e of asked.data.evidence.slice(0, PER_SOURCE)) {
+        const k = claimKey(e);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const prev = old.get(k);
+        fresh.push({
+          id: prev?.id ?? randomUUID(),
+          sourceId,
+          location: e.location,
+          claim: e.claim,
+          kind: code ? "code" : e.kind,
+          capabilityId:
+            prev?.capabilityId ??
+            (e.capabilityId && capIds.has(e.capabilityId) ? e.capabilityId : null),
+          at: prev?.at ?? at,
+        });
+      }
+      kept = fresh.length;
+      const read: StudioEvidenceRead = { status: "done", hash, count: kept, error: null, at };
+      const evidence = [...d.evidence.filter((e) => e.sourceId !== sourceId), ...fresh].slice(
+        -STUDIO_EVIDENCE_KEPT,
+      );
+      return code
+        ? { ...d, evidence, codeEvidence: read }
+        : {
+            ...d,
+            evidence,
+            sources: d.sources.map((s) => (s.id === sourceId ? { ...s, evidence: read } : s)),
+          };
+    });
+    return `${title}: ${kept} pieces of evidence`;
+  }
+
+  private sourceText(projectId: string, doc: StudioDoc, sourceId: string): string {
+    return this.studio.scans.readSources(projectId, doc).find((s) => s.id === sourceId)?.text ?? "";
+  }
+
+  private mark(projectId: string, sourceId: string, read: StudioEvidenceRead) {
+    this.studio.update(projectId, (d) =>
+      sourceId === STUDIO_CODE_SOURCE
+        ? { ...d, codeEvidence: read }
+        : {
+            ...d,
+            sources: d.sources.map((s) => (s.id === sourceId ? { ...s, evidence: read } : s)),
+          },
+    );
+  }
+
+  private at(): string {
+    return this.studio.now().toISOString();
+  }
+}
+
+/** The code's outline as one text: the README's start, then its paths. */
+function codeText(root: string): string {
+  const outline = codeOutline(root);
+  return [
+    outline.readme ? `README:\n${outline.readme}\n` : "",
+    `Paths${outline.truncated ? " (first part only)" : ""}:`,
+    outline.paths.join("\n"),
+  ].join("\n");
+}
+
+/** Mark evidence that was being read when the server stopped as failed. */
+export function settleEvidence(
+  doc: StudioDoc,
+  running: (job: string) => boolean,
+  why: string,
+): StudioDoc {
+  const settle = (id: string, r: StudioEvidenceRead | null) =>
+    r?.status === "reading" && !running(`evidence:${id}`) && !running("scan")
+      ? { ...r, status: "failed" as const, error: why }
+      : r;
+  return {
+    ...doc,
+    codeEvidence: settle(STUDIO_CODE_SOURCE, doc.codeEvidence),
+    sources: doc.sources.map((s) => ({ ...s, evidence: settle(s.id, s.evidence) })),
+  };
+}

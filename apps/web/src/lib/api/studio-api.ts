@@ -1,7 +1,9 @@
 import {
   type AddBriefSourceRequest,
+  type AddStudioSignalRequest,
   type AddStudioSourceRequest,
   type AdoptStudioIdeasRequest,
+  type DecideStudioChangesRequest,
   type DecideStudioStoriesRequest,
   HandStudioStoriesResponse,
   type StudioBrainstormRequest,
@@ -32,8 +34,22 @@ export interface StudioApi {
    */
   addReadSource(projectId: string, req: AddBriefSourceRequest): Promise<StudioView>;
   removeSource(projectId: string, sourceId: string): Promise<StudioView>;
-  /** Start a scan (`focus` empty for the whole product); 409 `studio_scan_running`. */
-  runScan(projectId: string, focus: string): Promise<StudioView>;
+  /**
+   * Start a synthesis (`focus` empty for the whole product), or with `capabilityId` break one
+   * capability down; 409 `studio_scan_running`.
+   */
+  runScan(projectId: string, focus: string, capabilityId?: string | null): Promise<StudioView>;
+  /** Read a source into evidence again. */
+  readEvidence(projectId: string, sourceId: string): Promise<StudioView>;
+  /** Accept or reject changes a synthesis proposed; 400 `studio_change_not_found`. */
+  decideChanges(projectId: string, req: DecideStudioChangesRequest): Promise<StudioView>;
+  /** Add an audit finding, incident, feedback or metric as a change signal. */
+  addSignal(projectId: string, req: AddStudioSignalRequest): Promise<StudioView>;
+  /** Read the sources again for changed clauses; 409 `studio_watch_running`. */
+  checkSignals(projectId: string): Promise<StudioView>;
+  /** Draft a change proposal from a signal. */
+  draftSignal(projectId: string, signalId: string): Promise<StudioView>;
+  dismissSignal(projectId: string, signalId: string): Promise<StudioView>;
   /** Edit or decide on a story; 409 `studio_story_handed`. */
   updateStory(
     projectId: string,
@@ -77,7 +93,14 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
     addReadSource: (id, req) => post(`${base(id)}/sources/read`, req, asView),
     removeSource: (id, s) => call("DELETE", `${base(id)}/sources/${enc(s)}`, undefined, asView),
-    runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
+    runScan: (id, focus, capabilityId = null) =>
+      post(`${base(id)}/scans`, { focus, capabilityId }, asView),
+    readEvidence: (id, s) => post(`${base(id)}/sources/${enc(s)}/evidence`, {}, asView),
+    decideChanges: (id, req) => post(`${base(id)}/changes/decide`, req, asView),
+    addSignal: (id, req) => post(`${base(id)}/signals`, req, asView),
+    checkSignals: (id) => post(`${base(id)}/signals/check`, {}, asView),
+    draftSignal: (id, g) => post(`${base(id)}/signals/${enc(g)}/draft`, {}, asView),
+    dismissSignal: (id, g) => call("DELETE", `${base(id)}/signals/${enc(g)}`, undefined, asView),
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
     decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),

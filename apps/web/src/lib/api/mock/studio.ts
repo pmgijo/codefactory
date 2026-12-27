@@ -5,8 +5,9 @@ import {
   type StudioView,
   type VisionResponse,
 } from "@codefactory/contracts";
+import type { z } from "zod";
 import type { StudioApi } from "../studio-api";
-import { sampleBacklog, sampleLegacy } from "./studio-sample";
+import { sampleBacklog, sampleDebate, sampleEvidence, sampleLegacy } from "./studio-sample";
 
 /**
  * Product Studio in the mock: one in-memory record per project, so the pages can be tried
@@ -40,10 +41,17 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       },
       progress: {},
       handoff: { ready: true, reason: null, note: null, jira: null },
+      usage: {
+        total: { calls: 42, inputTokens: 312_000, outputTokens: 41_000, costUsd: 0.62 },
+        month: { calls: 42, inputTokens: 312_000, outputTokens: 41_000, costUsd: 0.62 },
+      },
     };
   };
-  const change = (projectId: string, f: (d: StudioDoc) => StudioDoc): Promise<StudioView> => {
-    docs.set(projectId, { ...f(doc(projectId)), updatedAt: new Date().toISOString() });
+  const change = (
+    projectId: string,
+    f: (d: StudioDoc) => z.input<typeof StudioDoc>,
+  ): Promise<StudioView> => {
+    docs.set(projectId, StudioDoc.parse({ ...f(doc(projectId)), updatedAt: now() }));
     return view(projectId);
   };
   const now = () => new Date().toISOString();
@@ -101,6 +109,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
             truncated: false,
             clauses: [],
             checkedAt: null,
+            evidence: { status: "done", hash: "mock", count: 2, error: null, at: now() },
             addedAt: now(),
           },
         ],
@@ -141,25 +150,103 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       })),
     removeSource: async (projectId, sourceId) =>
       change(projectId, (d) => ({ ...d, sources: d.sources.filter((s) => s.id !== sourceId) })),
-    // The mock's scan finishes at once with a sample backlog.
-    runScan: async (projectId, focus) =>
+    // The mock's synthesis finishes at once: the sample backlog on an empty map, else one change.
+    runScan: async (projectId, focus, capabilityId = null) =>
       change(projectId, (d) => {
-        const domains = d.domains.length > 0 ? d.domains : sampleBacklog("g1");
+        const empty = d.domains.length === 0;
+        const runId = crypto.randomUUID();
+        const evidence = d.evidence.length > 0 ? d.evidence : sampleEvidence(d, now());
+        const domains = empty ? sampleBacklog("g1", evidence) : d.domains;
         const scan = {
-          id: crypto.randomUUID(),
+          id: runId,
           status: "done" as const,
           startedAt: now(),
           finishedAt: now(),
-          read: ["Sample scan in the mock"],
-          step: null,
-          summary: focus
-            ? `Scanned ${focus}`
-            : "Valuation is partly built; site visits are missing.",
-          error: null,
+          read: d.sources.map((s) => `${s.title}: 2 pieces of evidence`),
+          summary: empty
+            ? "Valuation is partly built; site visits are missing."
+            : "1 change to review.",
+          focus: capabilityId ? "Site visit" : focus,
           counts: { domains: 2, capabilities: 3, epics: 2, stories: 3 },
+          debate: sampleDebate(now(), evidence),
+          usage: { calls: 12, inputTokens: 84_000, outputTokens: 9_600, costUsd: 0.14 },
+          changes: empty ? 0 : 1,
         };
-        return { ...d, domains, scans: [scan, ...d.scans] };
+        const changes = empty
+          ? d.changes
+          : [
+              {
+                id: crypto.randomUUID(),
+                runId,
+                op: "add-capability" as const,
+                domain: domains[0]?.name ?? "Valuation",
+                capabilityId: "c-panel",
+                title: "Add capability Valuer panel to Valuation",
+                after: "Valuer panel (missing)\nKeep a panel of approved valuers per region.",
+                why: "The credit policy names approved valuers; nothing on the map holds them.",
+                capability: {
+                  id: "c-panel",
+                  name: "Valuer panel",
+                  summary: "Keep a panel of approved valuers per region.",
+                  state: "missing" as const,
+                  gap: {
+                    impact: "medium" as const,
+                    line: "Valuers are picked by hand",
+                    goalId: null,
+                  },
+                },
+                evidence: evidence.slice(0, 1).map((e) => e.id),
+                debate: scan.debate.slice(0, 3).map((t) => t.id),
+              },
+              ...d.changes,
+            ];
+        return { ...d, evidence, domains, changes, scans: [scan, ...d.scans] };
       }),
+    readEvidence: async (projectId) => view(projectId),
+    // The mock applies an accepted new capability and notes the rest.
+    decideChanges: async (projectId, req) =>
+      change(projectId, (d) => {
+        let domains = d.domains;
+        const changes = d.changes.map((c) => {
+          if (!req.ids.includes(c.id) || c.status !== "pending") return c;
+          if (req.decision === "accept" && c.op === "add-capability" && c.capability) {
+            const cap = c.capability;
+            domains = domains.map((dm, i) =>
+              i === 0 ? { ...dm, capabilities: [...dm.capabilities, cap] } : dm,
+            );
+          }
+          return {
+            ...c,
+            status: req.decision === "accept" ? ("accepted" as const) : ("rejected" as const),
+          };
+        });
+        return { ...d, domains, changes };
+      }),
+    addSignal: async (projectId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        signals: [
+          { id: crypto.randomUUID(), ...req, sourceId: null, status: "new" as const, at: now() },
+          ...d.signals,
+        ],
+      })),
+    checkSignals: async (projectId) => view(projectId),
+    draftSignal: async (projectId, signalId) =>
+      change(projectId, (d) => ({
+        ...d,
+        signals: d.signals.map((g) =>
+          g.id === signalId
+            ? { ...g, status: "proposed" as const, why: "Drafted in the mock." }
+            : g,
+        ),
+      })),
+    dismissSignal: async (projectId, signalId) =>
+      change(projectId, (d) => ({
+        ...d,
+        signals: d.signals.map((g) =>
+          g.id === signalId ? { ...g, status: "dismissed" as const } : g,
+        ),
+      })),
     view: (projectId) => view(projectId),
     // The mock's specialists answer at once, one of them with an objection.
     // The mock's legacy scan finishes at once with one feature on the site visit capability.

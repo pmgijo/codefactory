@@ -1,0 +1,80 @@
+import {
+  type DecideStudioChangesRequest,
+  STUDIO_CODE_SOURCE,
+  type StudioChange,
+  type StudioView,
+} from "@codefactory/contracts";
+import { badRequest } from "../errors";
+import { applyChange, tagEvidence } from "./changes";
+import type { StudioService } from "./studio-service";
+
+/**
+ * The person's review of a synthesis's changes: accept applies each to the map in order, reject
+ * drops it. A change whose target is no longer on the map is closed with a note. For a conflict,
+ * accepting with a pick records the side they went with, which the next synthesis follows.
+ */
+export class StudioReviewWork {
+  constructor(private readonly studio: StudioService) {}
+
+  decide(projectId: string, req: DecideStudioChangesRequest): StudioView {
+    const doc = this.studio.doc(projectId);
+    const wanted = new Set(req.ids);
+    const pending = doc.changes.filter((c) => wanted.has(c.id) && c.status === "pending");
+    if (pending.length === 0)
+      throw badRequest("No pending change matches", "studio_change_not_found");
+    this.studio.update(projectId, (d) => {
+      let domains = d.domains;
+      const decided = new Map<string, StudioChange>();
+      for (const change of d.changes) {
+        if (!wanted.has(change.id) || change.status !== "pending") continue;
+        if (req.decision === "reject") {
+          decided.set(change.id, { ...change, status: "rejected" });
+          continue;
+        }
+        if (change.op === "conflict") {
+          const side = change.sides.find((s) => s.evidenceId === req.pick);
+          decided.set(change.id, {
+            ...change,
+            status: "accepted",
+            resolution: side ? `Go with ${sourceOf(d, side.evidenceId)}: ${side.says}` : "Noted",
+          });
+          continue;
+        }
+        const next = applyChange(domains, change);
+        if (next) {
+          domains = next;
+          decided.set(change.id, { ...change, status: "accepted" });
+        } else {
+          decided.set(change.id, {
+            ...change,
+            status: "rejected",
+            resolution: "What it changes is no longer on the map.",
+          });
+        }
+      }
+      return {
+        ...d,
+        domains,
+        evidence: tagEvidence(d.evidence, domains),
+        changes: d.changes.map((c) => decided.get(c.id) ?? c),
+      };
+    });
+    return this.studio.view(projectId);
+  }
+}
+
+function sourceOf(
+  doc: {
+    evidence: { id: string; sourceId: string; location: string }[];
+    sources: { id: string; title: string }[];
+  },
+  evidenceId: string,
+) {
+  const e = doc.evidence.find((x) => x.id === evidenceId);
+  if (!e) return "this side";
+  const title =
+    e.sourceId === STUDIO_CODE_SOURCE
+      ? "the code"
+      : (doc.sources.find((s) => s.id === e.sourceId)?.title ?? "the source");
+  return e.location ? `${title} (${e.location})` : title;
+}

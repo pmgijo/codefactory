@@ -16,13 +16,36 @@ let projectId: string;
 let projectDir: string;
 const before = process.env[PRODUCT_STUDIO_ENV];
 
-/** Scripted utility model: answers each Product Studio job from `answers`, by job name. */
+/**
+ * Scripted utility model: answers each Product Studio job from `answers`, by job name, and
+ * reports a small usage for each call it answers.
+ */
 const answers = new Map<string, string | null>();
 class ScriptedUtility extends NoopUtilityService {
   override async complete(...args: unknown[]): Promise<string | null> {
-    return answers.get(String(args[0])) ?? null;
+    const answer = answers.get(String(args[0])) ?? null;
+    const opts = args[3] as { onUsage?: (u: unknown) => void } | undefined;
+    if (answer)
+      opts?.onUsage?.({
+        provider: "claude",
+        model: "haiku",
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        costUsd: 0.001,
+      });
+    return answer;
   }
 }
+
+const critique = JSON.stringify({
+  verdict: "concern",
+  line: "Site visits need a booking step.",
+  points: ["Add slot booking"],
+});
+for (const who of ["experience", "policy", "codebase", "users"])
+  answers.set(`studio.debate.${who}`, critique);
 
 const waitFor = async <T>(read: () => Promise<T>, done: (v: T) => boolean): Promise<T> => {
   const until = Date.now() + 10_000;
@@ -201,55 +224,117 @@ describe("Product Studio routes", () => {
     const policyId = listed[0].id;
 
     answers.set(
-      "studio.scan",
+      "studio.evidence",
       JSON.stringify({
-        summary: "Valuation is partly built.",
-        domains: [
-          {
-            name: "Valuation",
-            capabilities: [
-              { name: "Desktop valuation", state: "built" },
-              {
-                name: "Site visit",
-                state: "missing",
-                gap: { impact: "high", line: "Big loans wait on email bookings", goalId: "g1" },
-                epics: [
-                  {
-                    title: "Book site visits",
-                    source: { kind: "source", ref: policyId, label: "Credit policy 4.2.1" },
-                    stories: [
-                      {
-                        title: "Flag loans over $2m",
-                        acceptanceCriteria: ["A $2.1m loan is flagged"],
-                      },
-                      {
-                        title: "Offer visit slots",
-                        acceptanceCriteria: ["Three slots are offered"],
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
+        evidence: [
+          { location: "4.2.1", claim: "Valuations over $2m need a site visit.", kind: "rule" },
         ],
       }),
+    );
+    const map = {
+      summary: "Valuation is partly built.",
+      domains: [
+        {
+          name: "Valuation",
+          capabilities: [
+            { name: "Desktop valuation", state: "built" },
+            {
+              name: "Site visit",
+              state: "missing",
+              gap: { impact: "high", line: "Big loans wait on email bookings", goalId: "g1" },
+            },
+          ],
+        },
+      ],
+    };
+    answers.set("studio.map", JSON.stringify(map));
+    answers.set(
+      "studio.map.agree",
+      JSON.stringify({ ...map, decision: { agreed: "Site visits are missing.", disagreed: "" } }),
+    );
+    const breakdown = {
+      epics: [
+        {
+          title: "Book site visits",
+          source: { kind: "source", ref: policyId, label: "Credit policy 4.2.1" },
+          stories: [
+            { title: "Flag loans over $2m", acceptanceCriteria: ["A $2.1m loan is flagged"] },
+            { title: "Offer visit slots", acceptanceCriteria: ["Three slots are offered"] },
+          ],
+        },
+      ],
+    };
+    answers.set("studio.breakdown", JSON.stringify(breakdown));
+    answers.set(
+      "studio.breakdown.agree",
+      JSON.stringify({ ...breakdown, decision: { agreed: "Two stories.", disagreed: "" } }),
     );
     await api("POST", `${base}/scans`, {});
     const done = await waitFor(
       () => api("GET", base),
       (r) => r.body.doc.scans[0]?.status !== "running",
     );
+    // The first synthesis fills the empty map directly, after the panel's debate.
     const scan = done.body.doc.scans[0];
     expect(scan).toMatchObject({
       status: "done",
+      changes: 0,
       counts: { domains: 1, capabilities: 2, epics: 1, stories: 2 },
     });
-    expect(scan.read.join(" ")).toMatch(/Credit policy/);
-    expect(scan.read).toContain("Source: Broker call");
+    expect(scan.read.join(" ")).toMatch(/Credit policy: 1 pieces of evidence/);
+    expect(scan.debate.map((t: { step: string; who: string }) => `${t.step}:${t.who}`)).toContain(
+      "critique:policy",
+    );
+    expect(scan.usage.calls).toBeGreaterThan(8);
+    expect(done.body.usage.total.costUsd).toBeGreaterThan(0);
+    expect(done.body.doc.evidence.length).toBeGreaterThan(0);
     const site = done.body.doc.domains[0].capabilities[1];
     expect(site).toMatchObject({ name: "Site visit", state: "missing", gap: { impact: "high" } });
+    expect(site.decision.agreed).toBe("Site visits are missing.");
     expect(site.epics[0].source).toMatchObject({ kind: "source", label: "Credit policy 4.2.1" });
+
+    // A second synthesis only proposes: a new capability waits for review, the map stays.
+    const withSettlement = {
+      ...map,
+      domains: [
+        {
+          ...map.domains[0],
+          capabilities: [
+            ...(map.domains[0]?.capabilities ?? []).map((c, i) => ({
+              ...c,
+              id: done.body.doc.domains[0].capabilities[i].id,
+            })),
+            {
+              name: "Settlement booking",
+              state: "missing",
+              gap: { impact: "low", line: "Manual" },
+            },
+          ],
+        },
+      ],
+    };
+    answers.set("studio.map", JSON.stringify(withSettlement));
+    answers.set("studio.map.agree", JSON.stringify(withSettlement));
+    await api("POST", `${base}/scans`, {});
+    const second = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.scans[0]?.status !== "running",
+    );
+    expect(second.body.doc.scans[0].read.join(" ")).toMatch(/Credit policy: unchanged/);
+    expect(second.body.doc.domains[0].capabilities).toHaveLength(2);
+    const pending = second.body.doc.changes.filter(
+      (c: { status: string }) => c.status === "pending",
+    );
+    expect(pending.map((c: { op: string }) => c.op)).toContain("add-capability");
+    const accepted = await api("POST", `${base}/changes/decide`, {
+      ids: pending.map((c: { id: string }) => c.id),
+      decision: "accept",
+    });
+    expect(accepted.body.doc.domains[0].capabilities.map((c: { name: string }) => c.name)).toEqual([
+      "Desktop valuation",
+      "Site visit",
+      "Settlement booking",
+    ]);
 
     const removed = await api("DELETE", `${base}/sources/${listed[2].id}`);
     expect(removed.body.doc.sources).toHaveLength(3);
@@ -364,7 +449,16 @@ describe("Product Studio routes", () => {
     );
     const after = drafted.body.doc.signals.find((g: { id: string }) => g.id === signal.id);
     expect(after.status).toBe("proposed");
-    const epic = drafted.body.doc.domains[0].capabilities[1].epics.find(
+    // The epic waits in Review changes until the person accepts it.
+    const change = drafted.body.doc.changes.find(
+      (c: { runId: string }) => c.runId === `signal:${signal.id}`,
+    );
+    expect(change).toMatchObject({ op: "add-epic", status: "pending" });
+    const taken = await api("POST", `${base}/changes/decide`, {
+      ids: [change.id],
+      decision: "accept",
+    });
+    const epic = taken.body.doc.domains[0].capabilities[1].epics.find(
       (e: { id: string }) => e.id === after.epicId,
     );
     expect(epic.source).toMatchObject({ kind: "signal", ref: signal.id });

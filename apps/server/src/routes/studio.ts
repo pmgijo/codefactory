@@ -3,6 +3,7 @@ import {
   AddStudioSignalRequest,
   AddStudioSourceRequest,
   AdoptStudioIdeasRequest,
+  DecideStudioChangesRequest,
   DecideStudioStoriesRequest,
   DraftStudioVisionRequest,
   HandStudioStoriesRequest,
@@ -31,7 +32,10 @@ import { jsonBody } from "./validate";
  * Sources: POST adds a file, folder (inside the project folder; 400 `studio_source_outside`,
  * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note;
  * `sources/read` reads a meeting, chat, email, document, public link or Teams meeting or chat,
- * with the same request and errors as a requirements brief's source; DELETE removes one. `scans` starts a scan (409 `studio_scan_running`).
+ * with the same request and errors as a requirements brief's source; DELETE removes one. Adding a source reads it into evidence in the background; `sources/:id/evidence` reads it again.
+ * `scans` starts a synthesis, or with `capabilityId` one capability's breakdown (409
+ * `studio_scan_running`, 404 `studio_capability_not_found`); `changes/decide` accepts or rejects
+ * the changes it proposed (400 `studio_change_not_found`).
  *
  * Legacy: `legacy/scan` scans one module of the legacy source (409 `studio_no_legacy`,
  * `studio_legacy_scanning`; 400 `studio_legacy_module`, `studio_legacy_empty`) into its file in
@@ -84,7 +88,15 @@ export function projectStudioRoutes(s: AppServices) {
       c.json<StudioView>(s.studio.signals.dismiss(id(c), c.req.param("signalId"))),
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
-      c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),
+      c.json<StudioView>(
+        s.studio.synthesis.run(id(c), c.req.valid("json").focus, c.req.valid("json").capabilityId),
+      ),
+    )
+    .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
+      c.json<StudioView>(s.studio.review.decide(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/sources/:sourceId/evidence", (c) =>
+      c.json<StudioView>(s.studio.evidence.read(id(c), c.req.param("sourceId"))),
     )
     .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
       c.json<StudioView>(s.studio.legacy.scan(id(c), c.req.valid("json").module)),

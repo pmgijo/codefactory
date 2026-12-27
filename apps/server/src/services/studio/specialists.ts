@@ -19,7 +19,7 @@ const REVIEW_TIMEOUT_MS = 180_000;
 const SOURCES_MAX = 60_000;
 
 /** Who each specialist is, and what they read beside the epic. */
-const SPECIALISTS: Record<
+export const SPECIALISTS: Record<
   StudioSpecialist,
   { who: string; lens: string; reads: "sources" | "code" | "none" }
 > = {
@@ -159,7 +159,8 @@ export class StudioSpecialists {
           ...(s.reads === "code" ? ["", "## Code outline", context.code] : []),
         ].join("\n");
         try {
-          const text = await this.studio.deps.complete(
+          const text = await this.studio.complete(
+            projectId,
             `studio.review.${name}`,
             "Answer with one JSON object and nothing else.",
             prompt,

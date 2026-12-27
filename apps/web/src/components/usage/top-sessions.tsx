@@ -19,6 +19,7 @@ const SOURCE_LABELS: Record<UsageSessionRow["source"], string> = {
   pm: "Assistant",
   automation: "Automation",
   factory: "Factory",
+  studio: "Product Studio",
 };
 
 /** Sessions ranked by cost, each linking to its transcript. */
@@ -50,13 +51,18 @@ export function TopSessionsTable({
         {sessions.slice(0, limit).map((s) => (
           <TableRow key={s.sessionId}>
             <TableCell className="max-w-80 py-2">
-              <Link
-                to="/sessions/$sessionId"
-                params={{ sessionId: s.sessionId }}
-                className="block truncate font-medium hover:underline"
-              >
-                {s.title}
-              </Link>
+              {s.source === "studio" ? (
+                // Studio's calls have no transcript: they are kept in Studio's runs.
+                <span className="block truncate font-medium">{s.title}</span>
+              ) : (
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: s.sessionId }}
+                  className="block truncate font-medium hover:underline"
+                >
+                  {s.title}
+                </Link>
+              )}
               <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
                 {s.projectName ?? (s.role === "orchestrator" ? "Chief" : "No project")}
                 <span className="text-muted-foreground/50">·</span>

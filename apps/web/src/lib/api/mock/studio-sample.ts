@@ -1,7 +1,16 @@
-import type { StudioDomain, StudioLegacyModule } from "@codefactory/contracts";
+import {
+  type StudioDebateTurn,
+  type StudioDoc,
+  StudioDomain,
+  type StudioEvidence,
+  type StudioLegacyModule,
+} from "@codefactory/contracts";
 
 /** A sample backlog the mock's scan answers with, so the Backlog can be tried without a model. */
-export function sampleBacklog(goalId: string | null): StudioDomain[] {
+export function sampleBacklog(
+  goalId: string | null,
+  evidence: StudioEvidence[] = [],
+): StudioDomain[] {
   const story = (id: string, title: string, criteria: string[]) => ({
     id,
     title,
@@ -12,8 +21,9 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
     handedAt: null,
     jira: null,
     fromBrainstorm: false,
+    evidence: [],
   });
-  return [
+  return StudioDomain.array().parse([
     {
       id: "d-valuation",
       name: "Valuation",
@@ -33,6 +43,14 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
           summary: "Booking a valuer to visit the property.",
           state: "missing",
           gap: { impact: "high", line: "Loans over $2m wait days for an emailed booking", goalId },
+          evidence: evidence.map((e) => e.id),
+          decision: {
+            agreed:
+              "Site visits are missing: the policy asks for one over $2m and the code has no booking. The panel split the work into flagging loans and booking slots.",
+            disagreed:
+              "The codebase analyst would reuse the desktop valuation queue instead of a new one.",
+            runId: null,
+          },
           epics: [
             {
               id: "e-book",
@@ -89,7 +107,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
         },
       ],
     },
-  ];
+  ]);
 }
 
 /** A sample legacy module the mock's legacy scan answers with. */
@@ -148,5 +166,119 @@ export function sampleLegacy(module: string, at: string): StudioLegacyModule[] {
         },
       ],
     },
+  ];
+}
+
+/** Sample evidence for the mock: two claims from the first source, one from the code. */
+export function sampleEvidence(doc: StudioDoc, at: string): StudioEvidence[] {
+  const source = doc.sources[0]?.id ?? "code";
+  return [
+    {
+      id: "ev-1",
+      sourceId: source,
+      location: "4.2.1",
+      claim: "Valuations over $2m need a site visit.",
+      kind: "rule",
+      capabilityId: "c-site",
+      at,
+    },
+    {
+      id: "ev-2",
+      sourceId: source,
+      location: "Brokers",
+      claim: "Brokers book visits by email and wait days.",
+      kind: "pain",
+      capabilityId: "c-site",
+      at,
+    },
+    {
+      id: "ev-3",
+      sourceId: "code",
+      location: "src/valuation.ts",
+      claim: "Desktop valuations are ordered from the app.",
+      kind: "code",
+      capabilityId: "c-desktop",
+      at,
+    },
+  ];
+}
+
+/** A sample debate for the mock's synthesis: the map, then the site visit breakdown. */
+export function sampleDebate(at: string, evidence: StudioEvidence[]): StudioDebateTurn[] {
+  const ids = evidence.map((e) => e.id);
+  const turn = (
+    id: string,
+    step: StudioDebateTurn["step"],
+    who: StudioDebateTurn["who"],
+    about: string,
+    line: string,
+    extra: Partial<StudioDebateTurn> = {},
+  ): StudioDebateTurn => ({
+    id,
+    step,
+    who,
+    about,
+    capabilityId: about === "The map" ? null : "c-site",
+    status: "done",
+    verdict: null,
+    line,
+    points: [],
+    evidence: [],
+    usage: { calls: 1, inputTokens: 7_000, outputTokens: 800, costUsd: 0.012 },
+    at,
+    ...extra,
+  });
+  return [
+    turn(
+      "t1",
+      "draft",
+      "lead",
+      "The map",
+      "Two domains: Valuation (desktop built, site visit missing) and Serviceability (rental income partial).",
+    ),
+    turn(
+      "t2",
+      "critique",
+      "experience",
+      "The map",
+      "Brokers need to see the visit booked, not only the loan flagged.",
+      {
+        verdict: "concern",
+        points: ["Add broker status to site visits"],
+        evidence: ids.slice(1, 2),
+      },
+    ),
+    turn(
+      "t3",
+      "critique",
+      "policy",
+      "The map",
+      "The $2m threshold is clause 4.2.1; the map should cite it.",
+      { verdict: "agree", evidence: ids.slice(0, 1) },
+    ),
+    turn(
+      "t4",
+      "critique",
+      "codebase",
+      "The map",
+      "Desktop valuation already has a queue that site visits can reuse.",
+      { verdict: "concern", points: ["Reuse the desktop queue"], evidence: ids.slice(2, 3) },
+    ),
+    turn(
+      "t5",
+      "critique",
+      "users",
+      "The map",
+      "As a loan officer I chase valuers by phone today.",
+      { verdict: "agree" },
+    ),
+    turn(
+      "t6",
+      "agree",
+      "lead",
+      "The map",
+      "Site visits stay a missing capability backed by 4.2.1; broker status goes into its breakdown.",
+      { points: ["Still disputed: reusing the desktop queue."] },
+    ),
   ];
 }

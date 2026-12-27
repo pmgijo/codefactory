@@ -52,8 +52,21 @@ export interface UtilityService {
   ): Promise<string | null>;
 }
 
+/** Tokens and cost of one utility-model call, with who answered it. */
+export interface CompleteUsage {
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number | null;
+}
+
 export interface CompleteOptions {
   timeoutMs?: number;
+  /** Told the answering call's tokens and cost, when the provider reports them. */
+  onUsage?: (usage: CompleteUsage) => void;
   /** Told why each provider gave no answer (none can run it, it failed, it answered nothing). */
   onFailure?: (reason: string) => void;
 }
@@ -107,6 +120,8 @@ export interface OneShotPort {
       timeoutMs?: number;
       /** The company model gateway (§7.6), when one is on. */
       gateway?: GatewayConfig;
+      /** Told the call's tokens and cost, when the provider reports them. */
+      onUsage?: (usage: CompleteUsage) => void;
     },
   ): Promise<string>;
   /** Providers that can run one-shots, in preference order. */
@@ -115,13 +130,14 @@ export interface OneShotPort {
 
 export function runnerOneShot(runner: RunnerPort): OneShotPort {
   return {
-    oneShot: async (providerId, req) =>
-      (
-        await runner.request(
-          { name: "provider.oneShot", providerId, ...req },
-          (req.timeoutMs ?? 60_000) + 5_000,
-        )
-      ).text,
+    oneShot: async (providerId, { onUsage, ...req }) => {
+      const out = await runner.request(
+        { name: "provider.oneShot", providerId, ...req },
+        (req.timeoutMs ?? 60_000) + 5_000,
+      );
+      if (out.usage) onUsage?.({ provider: providerId, model: out.model, ...out.usage });
+      return out.text;
+    },
     available: () => runner.providers().map((p) => p.id),
   };
 }
@@ -289,6 +305,7 @@ export class ProviderUtilityService implements UtilityService {
           model,
           timeoutMs: opts.timeoutMs ?? TIMEOUT_MS,
           ...(gateway ? { gateway } : {}),
+          ...(opts.onUsage ? { onUsage: opts.onUsage } : {}),
         });
         if (text.trim()) return text.trim();
         this.warn(`utility: ${job} on ${providerId} returned nothing`);

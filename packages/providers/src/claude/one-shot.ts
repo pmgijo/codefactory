@@ -2,7 +2,12 @@ import { tmpdir } from "node:os";
 import type { ResolvedCommand } from "../util/exec";
 import { explicitModel } from "../util/model";
 import { str } from "../util/text";
-import { type OneShotRequest, oneShotSignal, type UtilityModel } from "../utility";
+import {
+  type OneShotRequest,
+  type OneShotUsage,
+  oneShotSignal,
+  type UtilityModel,
+} from "../utility";
 import { resultError } from "./errors";
 import { claudeEnv, executableOptions } from "./options";
 import { loadClaudeSdk } from "./sdk";
@@ -18,6 +23,21 @@ export const CLAUDE_UTILITY_MODEL = "haiku";
 export function oneShotFailure(message: Record<string, unknown>): string | undefined {
   if (message.subtype === "success" && message.is_error !== true) return undefined;
   return resultError(message, {}).message;
+}
+
+/** The tokens and cost a one-shot's `result` message reports. */
+export function oneShotUsage(message: Record<string, unknown>): OneShotUsage {
+  const u = (message.usage ?? {}) as Record<string, unknown>;
+  const n = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+  const cost = message.total_cost_usd;
+  return {
+    inputTokens: n(u.input_tokens),
+    outputTokens: n(u.output_tokens),
+    cacheReadTokens: n(u.cache_read_input_tokens),
+    cacheWriteTokens: n(u.cache_creation_input_tokens),
+    costUsd: typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : null,
+  };
 }
 
 /**
@@ -65,6 +85,7 @@ export class ClaudeUtilityModel implements UtilityModel {
           }
         }
         if (message.type === "result") {
+          request.onUsage?.(oneShotUsage(message as Record<string, unknown>));
           const failure = oneShotFailure(message as Record<string, unknown>);
           if (failure) throw new Error(`Utility model failed: ${failure}`);
           return (str(message, "result") ?? text).trim();

@@ -12,6 +12,18 @@ export interface OneShotRequest {
   signal?: AbortSignal;
   /** The company model gateway (§7.6), for a provider that can use one. */
   gateway?: GatewayConfig;
+  /** Told the call's tokens and cost, when the provider reports them. */
+  onUsage?: (usage: OneShotUsage) => void;
+}
+
+/** Tokens and cost of one utility-model call. */
+export interface OneShotUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /** USD the provider reported; null when it reports none. */
+  costUsd: number | null;
 }
 
 /**

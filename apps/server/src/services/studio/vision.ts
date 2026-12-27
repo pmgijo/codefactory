@@ -78,7 +78,8 @@ export class StudioVision {
     let draft: StudioVisionDraft;
     try {
       const current = visionFile(this.studio.deps.project(projectId));
-      const text = await this.studio.deps.complete(
+      const text = await this.studio.complete(
+        projectId,
         "studio.vision",
         VISION_SYSTEM,
         visionPrompt(paragraph, current),

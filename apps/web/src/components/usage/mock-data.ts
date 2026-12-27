@@ -130,6 +130,7 @@ export function mockReport(q: UsageQuery): UsageReport {
       manualCostUsd: cost * 0.7,
       automationCostUsd: cost * 0.18,
       factoryCostUsd: cost * 0.12,
+      studioCostUsd: 0,
       byAutomation: [
         { automationId: "a1", name: "Security audit", costUsd: cost * 0.11, sessions: 6 },
         { automationId: "a2", name: "Dependency updates", costUsd: cost * 0.07, sessions: 9 },

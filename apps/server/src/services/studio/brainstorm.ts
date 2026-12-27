@@ -173,7 +173,7 @@ export class StudioBrainstorms {
   private async answer(projectId: string, targetId: string, roundId: string, text: string) {
     let next: Partial<StudioBrainstormRound>;
     try {
-      const reply = await this.studio.deps.complete("studio.brainstorm", SYSTEM, text, {
+      const reply = await this.studio.complete(projectId, "studio.brainstorm", SYSTEM, text, {
         timeoutMs: BRAINSTORM_TIMEOUT_MS,
       });
       const parsed = Answer.safeParse(parseJsonObject(reply));
@@ -224,6 +224,7 @@ export class StudioBrainstorms {
         handedAt: null,
         jira: null,
         fromBrainstorm: true,
+        evidence: [],
       });
     });
     if (added.size === 0) return this.studio.view(projectId);
@@ -251,6 +252,7 @@ export class StudioBrainstorms {
             stories,
             jira: null,
             review: null,
+            decision: null,
           };
           return { ...c, epics: [...c.epics, epic] };
         }),

@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
+import {
+  StudioConflictSide,
+  StudioDebateTurn,
+  StudioDecision,
+  StudioEvidence,
+  StudioEvidenceRead,
+  StudioUsage,
+} from "./studio-evidence";
 import { StudioLegacyScan } from "./studio-legacy";
 import { StudioClause, StudioSignal } from "./studio-signals";
 
@@ -87,6 +95,8 @@ export const StudioSource = z.object({
   clauses: z.array(StudioClause).max(2_000).default([]),
   /** When the watcher last read it again. */
   checkedAt: Timestamp.nullable().default(null),
+  /** How its evidence was last read (`studio-evidence.ts`); null until it is read. */
+  evidence: StudioEvidenceRead.nullable().default(null),
   addedAt: Timestamp,
 });
 export type StudioSource = z.infer<typeof StudioSource>;
@@ -112,6 +122,18 @@ export const StudioScan = z.object({
     })
     .nullable()
     .default(null),
+  /** While breaking capabilities down: how many are done of how many. */
+  progress: z
+    .object({ done: z.int().nonnegative(), total: z.int().nonnegative() })
+    .nullable()
+    .default(null),
+  /** The panel's debate, turn by turn, kept as the run's history. */
+  debate: z.array(StudioDebateTurn).default([]),
+  /** Tokens and cost of every agent call in the run. */
+  usage: StudioUsage.default({ calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null }),
+  /** Changes it proposed for review (0 when it filled an empty map directly). */
+  changes: z.int().nonnegative().default(0),
+  focus: z.string().default(""),
 });
 export type StudioScan = z.infer<typeof StudioScan>;
 
@@ -136,6 +158,8 @@ export const StudioStory = z.object({
   jira: z.object({ key: z.string(), url: z.string() }).nullable().default(null),
   /** Added from a brainstorm: kept by later scans even while still proposed. */
   fromBrainstorm: z.boolean().default(false),
+  /** Evidence ids it rests on. */
+  evidence: z.array(z.string()).max(40).default([]),
 });
 export type StudioStory = z.infer<typeof StudioStory>;
 
@@ -188,6 +212,8 @@ export const StudioEpic = z.object({
   jira: z.object({ key: z.string(), url: z.string() }).nullable().default(null),
   /** The specialists' latest review, when asked for. */
   review: StudioReview.nullable().default(null),
+  /** What the synthesis panel agreed on for it. */
+  decision: StudioDecision.nullable().default(null),
 });
 export type StudioEpic = z.infer<typeof StudioEpic>;
 
@@ -211,6 +237,10 @@ export const StudioCapability = z.object({
   state: StudioCapabilityState.default("missing"),
   gap: StudioGap.nullable().default(null),
   epics: z.array(StudioEpic).default([]),
+  /** What the synthesis panel agreed on for it, and where they disagreed. */
+  decision: StudioDecision.nullable().default(null),
+  /** Evidence ids that back it. */
+  evidence: z.array(z.string()).max(200).default([]),
 });
 export type StudioCapability = z.infer<typeof StudioCapability>;
 
@@ -221,6 +251,63 @@ export const StudioDomain = z.object({
   capabilities: z.array(StudioCapability).default([]),
 });
 export type StudioDomain = z.infer<typeof StudioDomain>;
+
+export const StudioChangeOp = z.enum([
+  "add-capability",
+  "edit-capability",
+  "merge-capabilities",
+  "add-epic",
+  "add-story",
+  "edit-story",
+  "conflict",
+]);
+export type StudioChangeOp = z.infer<typeof StudioChangeOp>;
+
+/**
+ * One change a synthesis proposes to the map, waiting on the person's accept or reject. Nothing on
+ * the map changes until they accept; an item they decided on is only ever proposed an edit.
+ */
+export const StudioChange = z.object({
+  id: Id,
+  runId: z.string(),
+  op: StudioChangeOp,
+  /** The domain it lands in, by name. */
+  domain: Text(200).default(""),
+  capabilityId: z.string().nullable().default(null),
+  epicId: z.string().nullable().default(null),
+  storyId: z.string().nullable().default(null),
+  /** One line on the change, such as "Add capability Site visit booking". */
+  title: Text(400).min(1),
+  /** What it was and what it becomes, for an edit. */
+  before: Text(4_000).nullable().default(null),
+  after: Text(4_000).nullable().default(null),
+  why: Text(2_000).default(""),
+  /** What gets added: a whole capability, epic or story. */
+  capability: StudioCapability.nullable().default(null),
+  epic: StudioEpic.nullable().default(null),
+  story: StudioStory.nullable().default(null),
+  /** For an edit to a capability: the fields that change. */
+  fields: z
+    .object({
+      name: Text(200).optional(),
+      summary: Text(2_000).optional(),
+      state: StudioCapabilityState.optional(),
+      gap: StudioGap.nullable().optional(),
+    })
+    .nullable()
+    .default(null),
+  /** For a merge: the capabilities folded into `capabilityId`. */
+  mergeIds: z.array(z.string()).default([]),
+  /** For a conflict: what each source says. */
+  sides: z.array(StudioConflictSide).max(6).default([]),
+  evidence: z.array(z.string()).max(40).default([]),
+  /** The debate turns behind it. */
+  debate: z.array(z.string()).max(12).default([]),
+  status: z.enum(["pending", "accepted", "rejected"]).default("pending"),
+  /** For a conflict the person settled: what they went with. */
+  resolution: Text(1_000).nullable().default(null),
+});
+export type StudioChange = z.infer<typeof StudioChange>;
 
 /** An idea from a brainstorm, shaped as a story the person can add to the backlog. */
 export const StudioBrainstormIdea = z.object({
@@ -274,6 +361,12 @@ export const StudioDoc = z.object({
   legacyScans: z.array(StudioLegacyScan).default([]),
   /** Change signals, newest first (`studio-signals.ts`). */
   signals: z.array(StudioSignal).default([]),
+  /** The evidence layer: claims read from the sources and the code (`studio-evidence.ts`). */
+  evidence: z.array(StudioEvidence).default([]),
+  /** How the code's evidence was last read; null until it is. */
+  codeEvidence: StudioEvidenceRead.nullable().default(null),
+  /** Changes syntheses proposed: pending ones first to review, then the decided ones. */
+  changes: z.array(StudioChange).default([]),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

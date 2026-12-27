@@ -520,7 +520,20 @@ export const RunnerCommandResults = {
     providers: z.array(ProviderInfo).optional(),
   }),
   "provider.models": ProjectModels,
-  "provider.oneShot": z.object({ text: z.string(), model: z.string() }),
+  "provider.oneShot": z.object({
+    text: z.string(),
+    model: z.string(),
+    /** Tokens and cost the provider reported for the call, when it reports them. */
+    usage: z
+      .object({
+        inputTokens: z.int().nonnegative(),
+        outputTokens: z.int().nonnegative(),
+        cacheReadTokens: z.int().nonnegative(),
+        cacheWriteTokens: z.int().nonnegative(),
+        costUsd: z.number().nonnegative().nullable(),
+      })
+      .optional(),
+  }),
   "provider.fork": z.object({ resumeToken: z.string().min(1) }),
   ...ProviderHistoryCommandResults,
   "workspace.prepare": z.object({
