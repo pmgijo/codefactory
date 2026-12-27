@@ -186,7 +186,8 @@ export function FocusRing({
   sub: string;
   size?: number;
 }) {
-  const core = size - 16;
+  // A thin ring, a hairline heavier than the cards' borders, so it reads as progress.
+  const core = size - 6;
   return (
     <div
       style={{

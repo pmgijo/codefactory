@@ -75,7 +75,7 @@ function sessionsFor(item: WorkItem, sessions: readonly Session[]): Session[] {
       !s.archivedAt &&
       (s.workKey === item.workKey ||
         (item.github !== undefined && s.issue?.number === item.github.number) ||
-        (item.github !== undefined && item.github.sessionIds.includes(s.id))),
+        item.github?.sessionIds.includes(s.id)),
   );
 }
 

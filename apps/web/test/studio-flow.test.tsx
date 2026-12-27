@@ -9,7 +9,10 @@ describe("Product Studio", () => {
   it("goes from a paragraph to stories handed to the factory", async () => {
     const client = createMockClient();
     const projectId = "p-storefront";
-    const show = (page?: "vision" | "sources" | "backlog", mode?: "nodes" | "map" | "list") =>
+    const show = (
+      page?: "vision" | "sources" | "backlog",
+      mode?: "nodes" | "heatmap" | "map" | "list",
+    ) =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
         withRouter: true,
       });
@@ -69,6 +72,12 @@ describe("Product Studio", () => {
     const nodes = within(await screen.findByTestId("studio-nodes"));
     fireEvent.click(nodes.getByRole("button", { name: /Open Valuation/ }));
     fireEvent.click(await nodes.findByRole("button", { name: /Site visit/ }));
+    expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();
+    view.unmount();
+    // The heatmap: a tile per capability, under its domain; a tile opens its panel.
+    view = show("backlog", "heatmap");
+    const heat = within(await screen.findByTestId("studio-heatmap"));
+    fireEvent.click(heat.getByRole("button", { name: /Site visit/ }));
     expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();
     view.unmount();
     view = show("backlog", "map");

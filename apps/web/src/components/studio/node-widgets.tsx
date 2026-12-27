@@ -56,8 +56,8 @@ export function DomainRing({
       >
         <span
           style={{
-            width: 76,
-            height: 76,
+            width: 86,
+            height: 86,
             borderRadius: "50%",
             background: C.card,
             display: "flex",
@@ -161,8 +161,8 @@ export function SmallDomain({
       >
         <span
           style={{
-            width: 24,
-            height: 24,
+            width: 34,
+            height: 34,
             borderRadius: "50%",
             background: C.card,
             display: "flex",
@@ -196,6 +196,7 @@ export function SmallDomain({
 /** One column of an epic's stories, for one stage. */
 export function Lane({
   x,
+  width = 140,
   label,
   mark,
   stories,
@@ -203,6 +204,7 @@ export function Lane({
   onOpen,
 }: {
   x: number;
+  width?: number;
   label: string;
   mark: Mark;
   stories: StudioStory[];
@@ -215,7 +217,7 @@ export function Lane({
         position: "absolute",
         left: x,
         top: 50,
-        width: 140,
+        width,
         padding: 8,
         boxSizing: "border-box",
         borderRadius: 6,
@@ -288,14 +290,11 @@ export function Legend() {
   return (
     <div
       style={{
-        position: "absolute",
-        left: 16,
-        bottom: 14,
         display: "flex",
         flexWrap: "wrap",
         gap: 10,
         fontSize: 12,
-        color: C.muted,
+        color: "var(--muted-foreground)",
       }}
     >
       {item("done", "Done")}
@@ -306,51 +305,44 @@ export function Legend() {
   );
 }
 
-/** Every domain as a dot, coloured by how much is built; the open one ringed. */
-export function MiniMap({
-  domains,
-  current,
-  pct,
+/**
+ * What needs the person, as two buttons that filter the view: stories waiting on their yes and
+ * high-impact gaps. Shows "Nothing waits on you" when both are zero.
+ */
+export function NeedsYou({
+  toDecide,
+  highGaps,
+  onDecide,
+  onGaps,
 }: {
-  domains: StudioDomain[];
-  current: string | null;
-  pct: (d: StudioDomain) => number;
+  toDecide: number;
+  highGaps: number;
+  onDecide?: () => void;
+  onGaps?: () => void;
 }) {
+  if (toDecide === 0 && highGaps === 0) {
+    return <span className="text-xs text-muted-foreground">Nothing waits on you</span>;
+  }
+  const chip =
+    "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors hover:bg-accent";
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        position: "relative",
-        width: 132,
-        height: 86,
-        borderRadius: 6,
-        background: "rgba(20,22,27,0.92)",
-        border: `1px solid ${C.line}`,
-      }}
-    >
-      {domains.map((d, i) => {
-        const a = rad(-90 + (i * 360) / Math.max(1, domains.length));
-        const x = 66 + 46 * Math.cos(a);
-        const y = 43 + 28 * Math.sin(a);
-        const p = pct(d);
-        const on = d.id === current;
-        const size = on ? 12 : 8;
-        return (
-          <span
-            key={d.id}
-            style={{
-              position: "absolute",
-              left: x - size / 2,
-              top: y - size / 2,
-              width: size,
-              height: size,
-              borderRadius: "50%",
-              background: p >= 75 ? C.done : p >= 40 ? C.partial : "#62666d",
-              boxShadow: on ? `0 0 0 3px ${C.text}` : "none",
-            }}
-          />
-        );
-      })}
-    </div>
+    <span className="flex flex-wrap items-center gap-1.5" data-testid="studio-needs-you">
+      {toDecide > 0 && (
+        <button
+          type="button"
+          onClick={onDecide}
+          className={chip}
+          style={{ borderColor: "rgba(167,139,250,0.45)", color: "#c4b1ff" }}
+        >
+          <span className="size-1.5 rounded-full" style={{ background: C.yes }} />
+          {toDecide} {toDecide === 1 ? "story waits" : "stories wait"} on your yes
+        </button>
+      )}
+      {highGaps > 0 && (
+        <button type="button" onClick={onGaps} className={`${chip} border-input text-foreground`}>
+          {highGaps} high impact {highGaps === 1 ? "gap" : "gaps"}
+        </button>
+      )}
+    </span>
   );
 }

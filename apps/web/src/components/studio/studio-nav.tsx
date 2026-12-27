@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export type StudioPageKey = "vision" | "sources" | "scans" | "backlog" | "settings";
 /** The two ways to look at the backlog. */
 /** The backlog's views: the node graph (the default), the domain map, the list. */
-export type BacklogMode = "nodes" | "map" | "list";
+export type BacklogMode = "nodes" | "heatmap" | "map" | "list";
 
 export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
   vision: "Vision",

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { storyRows } from "@/lib/studio-backlog";
 import { download, ruleInventoryCsv } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
+import { BacklogHeatmap } from "./backlog-heatmap";
 import { BacklogList } from "./backlog-list";
 import { BacklogMap } from "./backlog-map";
 import { BacklogNodes } from "./backlog-nodes";
@@ -117,6 +118,15 @@ export function BacklogPage({
           <Link
             to="/projects/$projectId/studio"
             params={params}
+            search={{ page: "backlog", mode: "heatmap" }}
+            aria-current={mode === "heatmap" ? "page" : undefined}
+            className={cn(TOGGLE, mode === "heatmap" && "bg-accent font-medium text-foreground")}
+          >
+            Heatmap
+          </Link>
+          <Link
+            to="/projects/$projectId/studio"
+            params={params}
             search={{ page: "backlog", mode: "map" }}
             aria-current={mode === "map" ? "page" : undefined}
             className={cn(TOGGLE, mode === "map" && "bg-accent font-medium text-foreground")}
@@ -164,6 +174,8 @@ export function BacklogPage({
             <HandToFactory projectId={projectId} view={view} rows={selected} onDone={clear} />
           )}
         />
+      ) : mode === "heatmap" ? (
+        <BacklogHeatmap projectId={projectId} view={view} />
       ) : mode === "map" ? (
         <BacklogMap projectId={projectId} view={view} />
       ) : (

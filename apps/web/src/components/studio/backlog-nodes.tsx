@@ -2,22 +2,21 @@ import type { StudioCapability, StudioEpic, StudioView } from "@codefactory/cont
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { capabilitySummary, type StoryStage, storyStage } from "@/lib/studio-backlog";
 import { isGap, legacyFeatures } from "@/lib/studio-legacy";
-import { useCanvas } from "./backlog-map";
 import { CapabilityPanel } from "./capability-panel";
 import { CapabilityCard, EpicCard } from "./node-cards";
 import {
-  C,
-  Edge,
-  FocusRing,
-  type Kind,
-  KindTag,
-  type Mark,
-  pctOf,
-  rad,
-  ring,
-  STAGE,
-} from "./node-parts";
-import { DomainRing, Lane, Legend, MiniMap, SmallDomain } from "./node-widgets";
+  CAP_CARD,
+  cardColumns,
+  EPIC_CARD,
+  laneLayout,
+  PAD,
+  type Point,
+  productLayout,
+  SIDE,
+  sideColumn,
+} from "./node-layout";
+import { C, Edge, FocusRing, type Kind, KindTag, type Mark, pctOf, ring } from "./node-parts";
+import { DomainRing, Lane, Legend, NeedsYou, SmallDomain } from "./node-widgets";
 
 type Level =
   | { at: "product" }
@@ -25,7 +24,7 @@ type Level =
   | { at: "capability"; domain: string; capability: string }
   | { at: "epic"; domain: string; capability: string; epic: string };
 
-type Filter = "all" | "impact" | "partial" | "missing";
+type Filter = "all" | "impact" | "partial" | "missing" | "decide";
 
 const STAGE_MARK: Record<StoryStage, Mark> = {
   proposed: "proposed",
@@ -46,14 +45,19 @@ const LANES: { label: string; stages: StoryStage[]; mark: Mark }[] = [
   { label: "Merged", stages: ["merged"], mark: "merged" },
 ];
 
-/**
- * The stage is the panel itself: the layout is drawn on a 1000 by 640 plan and stretched to the
- * panel's width and height (never below three quarters of the plan, so cards don't pile up);
- * nodes keep their size. It follows the panel as it resizes.
- */
-function useStageSize() {
+/** One line under the breadcrumb on what this level shows and what a click does. */
+const HINT: Record<Level["at"], string> = {
+  product: "Each ring is a domain, filled as far as it is built. Open one to see its capabilities.",
+  domain:
+    "Each card is a capability. Click once for its details beside the map, again to open its epics.",
+  capability: "Each card is an epic. Click once to pick it, again to see its stories.",
+  epic: "The epic's stories by stage, from waiting on your yes to merged. Click one to open it.",
+};
+
+/** The panel's size in pixels, following it as it resizes. */
+function usePanelSize() {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState({ w: STAGE.w, h: STAGE.h });
+  const [size, setSize] = useState({ w: 860, h: 560 });
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -63,17 +67,7 @@ function useStageSize() {
     measure();
     return () => ro.disconnect();
   }, []);
-  const sx = Math.max(0.75, size.w / STAGE.w);
-  const sy = Math.max(0.75, size.h / STAGE.h);
-  const at = (x: number, y: number): [number, number] => [x * sx, y * sy];
-  return {
-    ref,
-    w: STAGE.w * sx,
-    h: STAGE.h * sy,
-    at,
-    px: (x: number) => x * sx,
-    py: (y: number) => y * sy,
-  };
+  return { ref, size };
 }
 
 /**
@@ -87,9 +81,11 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
   const [level, setLevel] = useState<Level>({ at: "product" });
   const [picked, setPicked] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const canvas = useCanvas();
-  const box = useStageSize();
-  const { at, px, py } = box;
+  const panel = usePanelSize();
+  const box = panel.size;
+  // The stage's size: the panel's, or more where the nodes need it (the panel then scrolls).
+  let stageW = box.w;
+  let stageH = box.h;
   const progress = view.progress;
 
   const capMark = (c: StudioCapability): Mark => {
@@ -116,6 +112,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
     const m = capMark(c);
     if (filter === "all") return true;
     if (filter === "impact") return m !== "done" && c.gap?.impact === "high";
+    if (filter === "decide") return capabilitySummary(c, progress).toDecide > 0;
     return filter === m;
   };
   const legacy = new Map<string, number>();
@@ -142,18 +139,18 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
   const go = (next: Level) => {
     setLevel(next);
     setPicked(null);
-    canvas.reset();
   };
   const all = domains.flatMap((d) => d.capabilities);
   const product = counts(all.map(capMark));
+  // What the "needs you" counts cover: the whole product, or the open domain or capability.
+  const scope = capability ? [capability] : domain ? domain.capabilities : all;
 
   let stage: ReactNode = null;
   if (!domain) {
-    const center = at(500, 312);
-    const pos = domains.map((_, i): [number, number] => {
-      const a = rad(-90 + (i * 360) / Math.max(1, domains.length));
-      return at(500 + 345 * Math.cos(a), 312 + 205 * Math.sin(a));
-    });
+    const lay = productLayout(box, domains.length);
+    stageW = lay.w;
+    stageH = lay.h;
+    const { center, pos } = lay;
     stage = (
       <>
         {pos.map((p, i) => (
@@ -226,21 +223,27 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
       </>
     );
   } else if (level.at === "domain") {
-    const f = at(250, 318);
     const others = domains.filter((d) => d.id !== domain.id);
-    const oy = (i: number) =>
-      others.length === 1 ? f[1] : py(46 + (i * 548) / Math.max(1, others.length - 1));
     const n = domain.capabilities.length;
-    const span = n > 5 ? 150 : 130;
-    const capPos = domain.capabilities.map((_, j): [number, number] => {
-      const a = rad(-span / 2 + (n === 1 ? span / 2 : (j * span) / (n - 1)));
-      return at(250 + 395 * Math.cos(a), 318 + 250 * Math.sin(a));
-    });
+    const side = sideColumn(box, others.length);
+    const fx = others.length > 0 ? SIDE.x + 72 + 110 : PAD + 110;
+    const cards = cardColumns(box, n, fx + 66 + 48, CAP_CARD, side.h);
+    stageW = cards.w;
+    stageH = Math.max(side.h, cards.h);
+    const f: Point = [fx, stageH / 2];
+    const oy = (i: number) => side.ys[i] ?? f[1];
+    const capPos = cards.pos;
     const k = counts(domain.capabilities.map(capMark));
     stage = (
       <>
         {others.map((d, i) => (
-          <Edge key={d.id} from={[px(48), oy(i)]} to={f} width={1} opacity={0.7} />
+          <Edge
+            key={d.id}
+            from={[SIDE.x + 22, oy(i)]}
+            to={[f[0] - 66, f[1]]}
+            width={1}
+            opacity={0.5}
+          />
         ))}
         <span
           aria-hidden="true"
@@ -269,7 +272,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             <SmallDomain
               key={d.id}
               domain={d}
-              x={px(48)}
+              x={SIDE.x}
               y={oy(i)}
               fill={ring(kk.d, kk.p, kk.n)}
               pct={pctOf(kk.d, kk.p, kk.n)}
@@ -313,10 +316,13 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
       </>
     );
   } else if (capability && level.at === "capability") {
-    const [cx, cy] = at(160, 320);
     const r = capability.epics.length;
-    const gap = Math.min(80, 580 / Math.max(1, r));
-    const pos = capability.epics.map((_, i) => at(480, 320 + (i - (r - 1) / 2) * gap));
+    const cols = cardColumns(box, r, PAD + 110 + 66 + 48, EPIC_CARD);
+    stageW = cols.w;
+    stageH = cols.h;
+    const cx = PAD + 110;
+    const cy = stageH / 2;
+    const pos = cols.pos;
     const k = counts(capability.epics.map(epicMark));
     stage = (
       <>
@@ -392,21 +398,25 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
     const all = epic.stories.map((s) => ({ story: s, stage: storyStage(s, progress[s.id]) }));
     const merged = all.filter((s) => s.stage === "merged").length;
     const counted = all.filter((s) => s.stage !== "rejected" && s.stage !== "closed").length;
+    const lanes = laneLayout(box, LANES.length, PAD + 100 + 70);
+    stageW = lanes.w;
+    stageH = Math.max(box.h, 420);
+    const ex = PAD + 100;
     stage = (
       <>
         {LANES.map((l, li) => (
           <Edge
             key={l.label}
-            from={at(104, 320)}
-            to={[px(238 + li * 152) + 70, 64]}
+            from={[ex + 60, stageH / 2]}
+            to={[(lanes.x[li] ?? 0) + lanes.width / 2, 64]}
             color={C.edge}
             opacity={all.some((s) => l.stages.includes(s.stage)) ? 1 : 0.4}
           />
         ))}
         <FocusRing
           kind="Epic"
-          x={px(104)}
-          y={py(320)}
+          x={ex}
+          y={stageH / 2}
           size={120}
           fill={ring(merged, 0, Math.max(1, counted))}
           value={`${merged} of ${counted}`}
@@ -419,7 +429,8 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           return (
             <Lane
               key={l.label}
-              x={px(238 + li * 152)}
+              x={lanes.x[li] ?? 0}
+              width={lanes.width}
               label={l.label}
               mark={l.mark}
               stories={items.map((s) => s.story)}
@@ -489,7 +500,10 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
               </span>
             ))}
           </nav>
-          <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="ml-auto">
+            <Legend />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Show
             <select
               value={filter}
@@ -498,14 +512,28 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             >
               <option value="all">Everything</option>
               <option value="impact">High impact gaps</option>
+              <option value="decide">Waiting on your yes</option>
               <option value="partial">Partial only</option>
               <option value="missing">Not started only</option>
             </select>
           </label>
         </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3.5 pb-2.5">
+          <span className="text-xs text-muted-foreground">{HINT[level.at]}</span>
+          <span className="ml-auto">
+            <NeedsYou
+              toDecide={scope.reduce((a, c) => a + capabilitySummary(c, progress).toDecide, 0)}
+              highGaps={
+                scope.filter((c) => capMark(c) !== "done" && c.gap?.impact === "high").length
+              }
+              onDecide={() => setFilter("decide")}
+              onGaps={() => setFilter("impact")}
+            />
+          </span>
+        </div>
         <div
-          ref={box.ref}
-          className="relative min-h-[480px] flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
+          ref={panel.ref}
+          className="relative min-h-[480px] flex-1 overflow-auto scroll-thin"
           style={{
             borderTop: "1px solid #1f2023",
             backgroundColor: C.stage,
@@ -514,55 +542,8 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             color: C.text,
           }}
           data-testid="studio-nodes"
-          {...canvas.handlers}
         >
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              width: box.w,
-              height: box.h,
-              transform: `translate(${canvas.pan.x}px, ${canvas.pan.y}px) scale(${canvas.zoom})`,
-              transformOrigin: "50% 50%",
-            }}
-          >
-            {stage}
-          </div>
-          <Legend />
-          <div className="absolute right-3.5 bottom-3 flex items-end gap-2.5">
-            <MiniMap
-              domains={domains}
-              current={domain?.id ?? null}
-              pct={(d) => {
-                const k = counts(d.capabilities.map(capMark));
-                return pctOf(k.d, k.p, k.n);
-              }}
-            />
-            <div
-              className="flex flex-col overflow-hidden rounded-md"
-              style={{ background: "rgba(20,22,27,0.92)", border: `1px solid ${C.line}` }}
-            >
-              <button
-                type="button"
-                aria-label="Zoom in"
-                onClick={() => canvas.zoomBy(1.2)}
-                className="size-7 text-[15px]"
-                style={{ color: C.soft }}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                aria-label="Zoom out"
-                onClick={() => canvas.zoomBy(1 / 1.2)}
-                className="size-7 text-[15px]"
-                style={{ color: C.soft, borderTop: `1px solid ${C.line}` }}
-              >
-                −
-              </button>
-            </div>
-          </div>
+          <div style={{ position: "relative", width: stageW, height: stageH }}>{stage}</div>
         </div>
       </div>
       {panelCap && (

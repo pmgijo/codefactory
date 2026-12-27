@@ -185,8 +185,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     },
     async decideSpec(sessionId, decision) {
       const spec = world.snapshot.sessions.find((x) => x.id === sessionId)?.spec;
-      if (!spec || spec.state !== "proposed")
-        throw new Error("There is no spec waiting for a decision");
+      if (spec?.state !== "proposed") throw new Error("There is no spec waiting for a decision");
       const at = new Date().toISOString();
       const next =
         decision.decision === "approve"
