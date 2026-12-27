@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { SourceMode } from "@/components/requirements/add-source-dialog";
+import { isSignedSource, SignInTag } from "@/components/requirements/sign-in-status";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -126,7 +127,11 @@ export function AddSourceMenu({ onPick }: { onPick: (key: SourceOptionKey) => vo
                   >
                     <o.icon />
                     <span className="flex-1">{o.label}</span>
-                    <span className="truncate text-2xs text-muted-foreground">{o.hint}</span>
+                    {isSignedSource(o.key) ? (
+                      <SignInTag kind={o.key} />
+                    ) : (
+                      <span className="truncate text-2xs text-muted-foreground">{o.hint}</span>
+                    )}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -164,8 +169,11 @@ export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void
                 className="flex items-start gap-2.5 rounded-md border border-border bg-card p-3 text-left transition-colors hover:border-input hover:bg-accent/50"
               >
                 <o.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <span className="space-y-0.5">
-                  <span className="block text-[13px] font-medium">{o.label}</span>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="flex items-center gap-1.5 text-[13px] font-medium">
+                    {o.label}
+                    {isSignedSource(o.key) && <SignInTag kind={o.key} className="ml-auto" />}
+                  </span>
                   <span className="block text-2xs text-muted-foreground">{o.hint}</span>
                 </span>
               </button>

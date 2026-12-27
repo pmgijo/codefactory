@@ -45,6 +45,10 @@ describe("Product Studio", () => {
     ]) {
       expect(menu.getByRole("option", { name: new RegExp(name) })).toBeTruthy();
     }
+    // The kinds read through a sign-in say where it stands.
+    for (const kind of ["teams", "confluence", "sharepoint"]) {
+      expect(await menu.findByTestId(`sign-in-${kind}`)).toBeTruthy();
+    }
     // Picking one opens its form in a side panel: no dialog, and no second list of kinds.
     fireEvent.click(menu.getByRole("option", { name: /Public link/ }));
     const side = within(await screen.findByTestId("studio-source-panel"));

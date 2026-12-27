@@ -13,6 +13,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { SignInLine } from "./sign-in-status";
 import { TeamsMeetingPicker, type TeamsPick, teamsPickReady } from "./teams-source";
 
 export const ICONS: Record<BriefSourceKind, ReactNode> = {
@@ -332,6 +333,7 @@ export function AddSourceDialog({
       )}
       {(mode === "confluence" || mode === "sharepoint") && (
         <>
+          <SignInLine kind={mode} />
           <Input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -344,8 +346,8 @@ export function AddSourceDialog({
           />
           <p className="text-2xs text-muted-foreground">
             {mode === "confluence"
-              ? "A Confluence page, read through your Atlassian sign-in (the one Jira uses, in Settings). Sign in there first."
-              : "A SharePoint or OneDrive file (Word, text, HTML) or folder, read through your Microsoft sign-in (the one Teams uses, in Settings). Sign in there first; your organisation may need to allow reading files."}
+              ? "A Confluence page, read through your Atlassian sign-in (the one Jira uses)."
+              : "A SharePoint or OneDrive file (Word, text, HTML) or folder, read through your Microsoft sign-in (the one Teams uses). Your organisation may need to allow reading files."}
           </p>
           <Input
             value={title}
