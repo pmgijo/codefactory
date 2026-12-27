@@ -124,9 +124,11 @@ export function ProjectTabs({
             Jira
           </Link>
         )}
-        <Link to="/projects/$projectId/requirements" params={params} {...mark("requirements")}>
-          Requirements
-        </Link>
+        {!studio && (
+          <Link to="/projects/$projectId/requirements" params={params} {...mark("requirements")}>
+            Requirements
+          </Link>
+        )}
         {factory && (
           <Link
             to="/projects/$projectId"
@@ -161,9 +163,11 @@ export function ProjectTabs({
         <Link to="/projects/$projectId/context" params={params} {...mark("context")}>
           Context {counts.context > 0 && <Count>{counts.context} to review</Count>}
         </Link>
-        <Link to="/projects/$projectId/vision" params={params} {...mark("vision")}>
-          Vision
-        </Link>
+        {!studio && (
+          <Link to="/projects/$projectId/vision" params={params} {...mark("vision")}>
+            Vision
+          </Link>
+        )}
         <Link
           to="/projects/$projectId"
           params={params}

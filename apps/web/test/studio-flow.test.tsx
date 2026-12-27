@@ -4,7 +4,7 @@ import { createMockClient } from "@/lib/api/mock";
 import { StudioPage } from "@/routes/studio";
 import { renderWithClient } from "./utils";
 
-/** One pass through Product Studio on the mock: vision, scan, review, hand to the factory. */
+/** One pass through Product Studio on the mock: vision draft, scan, review, hand to the factory. */
 describe("Product Studio", () => {
   it("goes from a paragraph to stories handed to the factory", async () => {
     const client = createMockClient();
@@ -14,22 +14,20 @@ describe("Product Studio", () => {
         withRouter: true,
       });
 
-    // A new studio opens on the vision.
-    let view = show();
-    fireEvent.change(await screen.findByLabelText("Product paragraph"), {
+    // The vision is the project's vision file (the mock has one); the agent drafts a new one
+    // from a paragraph into the editor, to check and save there.
+    let view = show("vision");
+    fireEvent.click(await screen.findByRole("button", { name: /Draft from a paragraph/ }));
+    fireEvent.change(screen.getByLabelText("Product paragraph"), {
       target: {
         value:
           "We help brokers get home loans approved. Most loans should be decided the same day. Valuations should not hold loans up.",
       },
     });
     fireEvent.click(screen.getByRole("button", { name: /Draft with agent/ }));
-    const statement = (await screen.findByLabelText("Vision statement")) as HTMLTextAreaElement;
-    expect(statement.value).toBe("We help brokers get home loans approved.");
-    expect((screen.getByLabelText("Goal 1") as HTMLInputElement).value).toBe(
-      "Most loans should be decided the same day",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Approve vision" }));
-    expect((await screen.findByTestId("studio-vision-approved")).textContent).toContain("v1");
+    expect(await screen.findByTestId("studio-vision-ready")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+    expect(await screen.findByRole("button", { name: /Draft from a paragraph/ })).toBeTruthy();
     view.unmount();
 
     // A scan proposes the backlog.

@@ -19,45 +19,34 @@ export type ServerFeatures = z.infer<typeof ServerFeatures>;
 
 const Text = (max: number) => z.string().trim().max(max);
 
-/** One goal of the vision: a short title and the outcome that shows it was met. */
+/**
+ * One goal of the project's vision file (`.codefactory/VISION.md`, §10.1), numbered `g1`, `g2`, …
+ * in the order of its Goals section. Read from the file every time; a scan's gaps name them.
+ */
 export const StudioGoal = z.object({
   id: Id,
-  title: Text(200).min(1),
-  outcome: Text(1_000).default(""),
-  /** The sentence of the paragraph the goal came from, when the agent drafted it. */
-  fromSentence: Text(1_000).nullable().default(null),
+  title: Text(1_000).min(1),
 });
 export type StudioGoal = z.infer<typeof StudioGoal>;
 
-/** An approved vision, kept as a numbered version. */
-export const StudioVisionVersion = z.object({
-  version: z.int().min(1),
-  statement: Text(4_000).min(1),
-  goals: z.array(StudioGoal).max(20),
-  paragraph: Text(8_000).default(""),
-  approvedAt: Timestamp,
-});
-export type StudioVisionVersion = z.infer<typeof StudioVisionVersion>;
-
 /**
- * The draft being worked on: the person's paragraph, then the agent's statement and goals, which
- * they edit before approving. `drafting` while the agent writes; `failed` with `error` if it
- * couldn't.
+ * The agent's draft of the vision file, from the person's paragraph and the file as it stands:
+ * the whole Markdown, for them to review and save in the vision editor. `drafting` while the
+ * agent writes; `failed` with `error` if it couldn't. Saving the file is the approval; the draft
+ * is then discarded.
  */
 export const StudioVisionDraft = z.object({
   paragraph: Text(8_000),
-  statement: Text(4_000).default(""),
-  goals: z.array(StudioGoal).max(20).default([]),
+  contents: z.string().max(200_000).default(""),
   status: z.enum(["drafting", "ready", "failed"]),
   error: z.string().nullable().default(null),
   updatedAt: Timestamp,
 });
 export type StudioVisionDraft = z.infer<typeof StudioVisionDraft>;
 
+/** The vision itself is the project's vision file; the record keeps only a draft of it. */
 export const StudioVision = z.object({
   draft: StudioVisionDraft.nullable().default(null),
-  /** Oldest first; the last one is the vision in force. */
-  versions: z.array(StudioVisionVersion).default([]),
 });
 export type StudioVision = z.infer<typeof StudioVision>;
 
@@ -175,7 +164,7 @@ export type StudioDomain = z.infer<typeof StudioDomain>;
 /** A project's whole Product Studio record (one row, `studio.doc.updated` after each change). */
 export const StudioDoc = z.object({
   projectId: Id,
-  vision: StudioVision.default({ draft: null, versions: [] }),
+  vision: StudioVision.default({ draft: null }),
   sources: z.array(StudioSource).default([]),
   /** Newest first, at most `STUDIO_SCANS_KEPT`. */
   scans: z.array(StudioScan).default([]),

@@ -22,12 +22,12 @@ function toDecide(doc: StudioDoc): number {
 }
 
 /**
- * Where a project's studio opens: the vision until one is approved, then the sources until a
- * scan built a backlog, then the backlog.
+ * Where a project's studio opens: the vision until the vision file has goals, then the sources
+ * until a scan built a backlog, then the backlog.
  */
-export function landingPage(doc: StudioDoc): StudioPageKey {
-  if (doc.vision.versions.length === 0) return "vision";
-  return doc.domains.length > 0 ? "backlog" : "sources";
+export function landingPage(view: StudioView): StudioPageKey {
+  if (view.vision.goals.length === 0) return "vision";
+  return view.doc.domains.length > 0 ? "backlog" : "sources";
 }
 
 function Body({
@@ -66,11 +66,11 @@ export function StudioPage({
   // On wider screens the app's sidebar lists the studio's pages; phones keep the studio's own.
   const { drawerNav } = useViewport();
   const { data: view, isPending, error } = useStudio(projectId);
-  // The landing page is chosen once, when the record first loads, so approving the vision
+  // The landing page is chosen once, when the record first loads, so saving the vision
   // doesn't move you off the page you're on.
   const [landing, setLanding] = useState<StudioPageKey | null>(null);
   useEffect(() => {
-    if (view && !landing) setLanding(landingPage(view.doc));
+    if (view && !landing) setLanding(landingPage(view));
   }, [view, landing]);
   const open = page ?? landing ?? "vision";
   let body: ReactNode;
@@ -105,7 +105,7 @@ export function StudioPage({
             projectId={projectId}
             page={open}
             counts={{
-              goals: doc?.vision.versions.at(-1)?.goals.length ?? 0,
+              goals: view?.vision.goals.length ?? 0,
               sources: doc?.sources.length ?? 0,
               toDecide: doc ? toDecide(doc) : 0,
             }}

@@ -75,7 +75,8 @@ const Count = ({ children }: { children: ReactNode }) => (
 /**
  * Every page of a project, in the sidebar (§13): Product Studio's first when it's switched on,
  * then the project's own tabs (Sessions, issues, Requirements, Factory, Pull requests, Security,
- * Automations, Context, Vision, Assistant, Settings), with the counts worth a look.
+ * Automations, Context, Vision, Assistant, Settings), with the counts worth a look. With Studio
+ * on, Requirements and Vision are left out: Studio's Sources, Backlog and vision cover them.
  */
 export function ProjectNav({ project }: { project: Project }) {
   const location = useRouterState({ select: (s) => s.location });
@@ -157,13 +158,16 @@ export function ProjectNav({ project }: { project: Project }) {
             Jira
           </SideLink>
         )}
-        <SideLink
-          link={{ to: "/projects/$projectId/requirements", params }}
-          active={path.startsWith(`${base}/requirements`)}
-          icon={<ListChecks />}
-        >
-          Requirements
-        </SideLink>
+        {/* With Product Studio on, its Sources and Backlog take the place of Requirements. */}
+        {!studio && (
+          <SideLink
+            link={{ to: "/projects/$projectId/requirements", params }}
+            active={path.startsWith(`${base}/requirements`)}
+            icon={<ListChecks />}
+          >
+            Requirements
+          </SideLink>
+        )}
         {factory && (
           <SideLink
             link={{ to: "/projects/$projectId", params, search: { tab: "factory" } }}
@@ -205,13 +209,16 @@ export function ProjectNav({ project }: { project: Project }) {
         >
           Context
         </SideLink>
-        <SideLink
-          link={{ to: "/projects/$projectId/vision", params }}
-          active={path === `${base}/vision`}
-          icon={<Target />}
-        >
-          Vision
-        </SideLink>
+        {/* Product vision is the same file, so the Vision link shows only without Studio. */}
+        {!studio && (
+          <SideLink
+            link={{ to: "/projects/$projectId/vision", params }}
+            active={path === `${base}/vision`}
+            icon={<Target />}
+          >
+            Vision
+          </SideLink>
+        )}
         <SideLink
           link={{ to: "/projects/$projectId/pm", params }}
           active={path === `${base}/pm`}

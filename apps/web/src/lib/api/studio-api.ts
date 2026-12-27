@@ -2,7 +2,6 @@ import {
   type AddStudioSourceRequest,
   type DecideStudioStoriesRequest,
   HandStudioStoriesResponse,
-  type SaveStudioVisionRequest,
   StudioView,
   type UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
@@ -14,14 +13,12 @@ import type { Fetcher } from "./http";
  */
 export interface StudioApi {
   view(projectId: string): Promise<StudioView>;
-  /** Start the agent's draft from a paragraph; 409 `studio_vision_drafting` while one runs. */
+  /**
+   * Start the agent's draft of the vision file from a paragraph; 409 `studio_vision_drafting`
+   * while one runs. The file is saved with `factory.saveVision`, then the draft discarded.
+   */
   draftVision(projectId: string, paragraph: string): Promise<StudioView>;
-  saveVision(projectId: string, req: SaveStudioVisionRequest): Promise<StudioView>;
   discardVision(projectId: string): Promise<StudioView>;
-  /** A new draft from the vision in force. */
-  editVision(projectId: string): Promise<StudioView>;
-  /** 409 `studio_no_draft`, `studio_vision_incomplete`. */
-  approveVision(projectId: string): Promise<StudioView>;
   /** 400 `studio_source_outside`, `studio_source_missing`, `studio_source_kind`; 409 duplicate. */
   addSource(projectId: string, req: AddStudioSourceRequest): Promise<StudioView>;
   removeSource(projectId: string, sourceId: string): Promise<StudioView>;
@@ -47,10 +44,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
   return {
     view: (id) => get(base(id), asView),
     draftVision: (id, paragraph) => post(`${base(id)}/vision/draft`, { paragraph }, asView),
-    saveVision: (id, req) => call("PUT", `${base(id)}/vision/draft`, req, asView),
     discardVision: (id) => call("DELETE", `${base(id)}/vision/draft`, undefined, asView),
-    editVision: (id) => post(`${base(id)}/vision/edit`, {}, asView),
-    approveVision: (id) => post(`${base(id)}/vision/approve`, {}, asView),
     addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
     removeSource: (id, s) => call("DELETE", `${base(id)}/sources/${enc(s)}`, undefined, asView),
     runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),

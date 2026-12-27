@@ -11,6 +11,7 @@ import { checkSourcePath, codeOutline, sourceText } from "./material";
 import { countBacklog, mergeScan } from "./merge";
 import { parseJsonObject, SCAN_SYSTEM, ScanAnswer, scanPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
+import { visionForScan } from "./vision";
 
 /** How long the agent may take to scan. */
 const SCAN_TIMEOUT_MS = 300_000;
@@ -19,7 +20,7 @@ export const STUDIO_SOURCES_MAX = 40;
 
 /**
  * Sources and scans: what a scan reads beside the code, and the scans themselves. A scan reads
- * the approved vision, the sources and the code's outline, asks the utility model for the map
+ * the vision file, the sources and the code's outline, asks the utility model for the map
  * and the missing work, and merges the answer into the backlog (`merge.ts`).
  */
 export class StudioScans {
@@ -114,7 +115,7 @@ export class StudioScans {
     try {
       const doc = this.studio.doc(projectId);
       const root = this.root(projectId);
-      const vision = doc.vision.versions.at(-1) ?? null;
+      const vision = visionForScan(this.studio.deps.project(projectId));
       const sources = doc.sources.map((s) => ({
         id: s.id,
         title: s.title,
@@ -122,7 +123,7 @@ export class StudioScans {
       }));
       const outline = codeOutline(root);
       const read = [
-        vision ? `Vision v${vision.version}, ${vision.goals.length} goals` : "No approved vision",
+        vision ? `Vision file, ${vision.goals.length} goals` : "No vision file",
         ...sources.map((s) =>
           s.text ? `Source: ${s.title}` : `Source: ${s.title} (couldn't be read)`,
         ),

@@ -95,12 +95,13 @@ describe("Product Studio routes", () => {
     expect(res.body.handoff.ready).toBe(false);
   });
 
-  it("drafts a vision from a paragraph, takes edits and approves versions", async () => {
+  it("drafts the vision file from a paragraph, saved through the vision route", async () => {
     process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
+    expect((await api("GET", base)).body.vision).toMatchObject({ exists: false, goals: [] });
     answers.set(
       "studio.vision",
-      'Here it is:\n```json\n{"statement": "Home loans decided in a day.", "goals": [{"title": "Same-day decisions", "outcome": "80% decided within 24 hours", "fromSentence": "Most loans should be decided the same day."}, {"title": "Fewer manual valuations"}]}\n```',
+      "Here it is:\n```markdown\n# Vision\n\nBrokers get home loans decided in a day.\n\n## Goals\n- Same-day decisions: 80% within 24 hours\n- Fewer manual valuations\n\n## Protected areas\n- `**/auth/**`\n```",
     );
     const paragraph =
       "We help brokers get home loans approved. Most loans should be decided the same day.";
@@ -111,28 +112,22 @@ describe("Product Studio routes", () => {
       (r) => r.body.doc.vision.draft?.status !== "drafting",
     );
     const draft = ready.body.doc.vision.draft;
-    expect(draft).toMatchObject({ status: "ready", statement: "Home loans decided in a day." });
-    expect(draft.goals.map((g: { id: string }) => g.id)).toEqual(["g1", "g2"]);
+    expect(draft.status).toBe("ready");
+    expect(draft.contents).toMatch(/^# Vision\n/);
+    expect(draft.contents).not.toMatch(/```/);
 
-    const saved = await api("PUT", `${base}/vision/draft`, {
-      statement: draft.statement,
-      goals: [draft.goals[0]],
+    // Saving the file is the approval: the scan and the factory read the same file.
+    const saved = await api("PUT", `/projects/${projectId}/vision`, { contents: draft.contents });
+    expect(saved.status).toBe(200);
+    const after = await api("DELETE", `${base}/vision/draft`);
+    expect(after.body.doc.vision.draft).toBeNull();
+    expect(after.body.vision).toMatchObject({
+      exists: true,
+      goals: [
+        { id: "g1", title: "Same-day decisions: 80% within 24 hours" },
+        { id: "g2", title: "Fewer manual valuations" },
+      ],
     });
-    expect(saved.body.doc.vision.draft.goals).toHaveLength(1);
-    const approved = await api("POST", `${base}/vision/approve`);
-    expect(approved.body.doc.vision.draft).toBeNull();
-    expect(approved.body.doc.vision.versions).toMatchObject([{ version: 1, paragraph }]);
-
-    const edited = await api("POST", `${base}/vision/edit`);
-    expect(edited.body.doc.vision.draft).toMatchObject({ status: "ready", paragraph });
-    await api("PUT", `${base}/vision/draft`, {
-      statement: "Home loans decided in an hour.",
-      goals: [draft.goals[0]],
-    });
-    const second = await api("POST", `${base}/vision/approve`);
-    expect(second.body.doc.vision.versions.map((v: { version: number }) => v.version)).toEqual([
-      1, 2,
-    ]);
 
     // No model answering: the draft fails with a reason and can be written by hand.
     answers.delete("studio.vision");
@@ -143,6 +138,14 @@ describe("Product Studio routes", () => {
     );
     expect(failed.body.doc.vision.draft).toMatchObject({ status: "failed" });
     expect(failed.body.doc.vision.draft.error).toMatch(/No agent answered/);
+    answers.set("studio.vision", "Sure, sounds good.");
+    await api("POST", `${base}/vision/draft`, { paragraph });
+    const unreadable = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.vision.draft?.status !== "drafting",
+    );
+    expect(unreadable.body.doc.vision.draft.error).toMatch(/wasn't a vision file/);
+    answers.delete("studio.vision");
     const discarded = await api("DELETE", `${base}/vision/draft`);
     expect(discarded.body.doc.vision.draft).toBeNull();
   });

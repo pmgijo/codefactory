@@ -22,40 +22,45 @@ export function parseJsonObject(text: string | null): unknown {
 }
 
 export const VISION_SYSTEM = [
-  "You are a product lead helping write a product vision.",
-  "Answer with one JSON object and nothing else.",
+  "You are a product lead writing a project's vision file.",
+  "Answer with the file's Markdown and nothing else.",
 ].join(" ");
 
-/** What the vision job answers. */
-export const VisionAnswer = z.object({
-  statement: z.string().trim().min(1).max(4_000),
-  goals: z
-    .array(
-      z.object({
-        title: z.string().trim().min(1).max(200),
-        outcome: z.string().trim().max(1_000).default(""),
-        fromSentence: z.string().trim().max(1_000).nullable().default(null),
-      }),
-    )
-    .min(1)
-    .max(12),
-});
-export type VisionAnswer = z.infer<typeof VisionAnswer>;
+/** The Markdown of a vision answer, without a code fence around it; null when there is none. */
+export function visionMarkdown(text: string | null): string | null {
+  if (!text) return null;
+  const fenced = /```(?:markdown|md)?\s*\n([\s\S]*?)```/i.exec(text);
+  const body = (fenced?.[1] ?? text).trim();
+  const start = body.search(/^#\s/m);
+  return start < 0 ? null : `${body.slice(start).trim()}\n`;
+}
 
-export function visionPrompt(paragraph: string): string {
+/** The prompt that turns the person's paragraph into the vision file. */
+export function visionPrompt(
+  paragraph: string,
+  current: { exists: boolean; contents: string },
+): string {
   return [
-    "Turn this paragraph into a product vision.",
+    "Rewrite this project's vision file from the person's paragraph below.",
     "",
-    "Write:",
-    '- "statement": one or two plain sentences on who the product is for and what it does for them.',
-    '- "goals": three to six goals. Each has a short "title" (a few words), an "outcome" that says how anyone would know it was met (measurable where the paragraph allows), and "fromSentence", the sentence of the paragraph it comes from, copied exactly (null if it comes from several).',
-    "Don't invent facts the paragraph doesn't support. Keep two goals apart only when they differ.",
+    "Keep the file's shape: a `# Vision` heading, one or two plain sentences on who the product is for and what it does for them, then these `##` sections with `-` bullets:",
+    "- Goals: three to six goals, each a short phrase with how anyone would know it was met (measurable where the paragraph allows).",
+    "- Target users: who uses it and what they need.",
+    "- Principles: how the work should be done.",
+    "- Out of scope: what must never be proposed.",
+    "- Quality bar: what every change must meet.",
+    "- Protected areas: paths (globs in backticks) and topics that always need a person.",
     "",
-    'Answer as {"statement": "...", "goals": [{"title": "...", "outcome": "...", "fromSentence": "..."}]}.',
+    "Take goals, users and scope from the paragraph. Keep what the current file says where the paragraph doesn't change it, and keep its protected areas, principles and quality bar unless the paragraph says otherwise. Don't invent facts the paragraph doesn't support.",
     "",
     "Paragraph:",
     '"""',
     paragraph,
+    '"""',
+    "",
+    current.exists ? "The current file:" : "There's no vision file yet. This is the template:",
+    '"""',
+    current.contents.slice(0, 20_000),
     '"""',
   ].join("\n");
 }
@@ -114,7 +119,8 @@ export const ScanAnswer = z.object({
 export type ScanAnswer = z.infer<typeof ScanAnswer>;
 
 export interface ScanPromptInput {
-  vision: { statement: string; goals: { id: string; title: string; outcome: string }[] } | null;
+  /** The vision file's text (capped) and its goals, numbered. */
+  vision: { text: string; goals: { id: string; title: string }[] } | null;
   sources: { id: string; title: string; text: string }[];
   outline: { paths: string[]; readme: string; truncated: boolean };
   /** Domain and capability names already on the map, to keep them stable. */
@@ -143,13 +149,10 @@ export function scanPrompt(input: ScanPromptInput): string {
     "",
     "## Vision",
     vision
-      ? [
-          vision.statement,
-          ...vision.goals.map(
-            (g) => `- ${g.id}: ${g.title}${g.outcome ? ` (outcome: ${g.outcome})` : ""}`,
-          ),
-        ].join("\n")
-      : "No vision approved yet: judge from the code and sources.",
+      ? [vision.text, "", "Goal ids:", ...vision.goals.map((g) => `- ${g.id}: ${g.title}`)].join(
+          "\n",
+        )
+      : "No vision file yet: judge from the code and sources.",
     "",
     "## Sources",
     sources.length > 0

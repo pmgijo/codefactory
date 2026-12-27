@@ -37,15 +37,18 @@ describe("project tab bar", () => {
     const nav = within(await screen.findByTestId("sidebar-project-nav"));
     const links = nav.getAllByRole("link").map((l) => l.textContent?.replace(/\s+/g, " ").trim());
     expect(links).toEqual(
-      expect.arrayContaining(["GitHub issues", "Factory", "Pull requests", "Vision", "Settings"]),
+      expect.arrayContaining(["GitHub issues", "Factory", "Pull requests", "Settings"]),
     );
-    for (const name of ["Sessions", "Requirements", "Automations", "Context", "Assistant"]) {
+    for (const name of ["Sessions", "Automations", "Context", "Assistant"]) {
       expect(nav.getByRole("link", { name: new RegExp(name) })).toBeTruthy();
     }
     // Sessions leads the engineering pages, right after Product Studio's (on in the mock).
     expect(links.findIndex((l) => l?.startsWith("Sessions"))).toBe(
       links.indexOf("Studio settings") + 1,
     );
+    // With Studio on (as in the mock), its vision and Sources take Vision's and Requirements' place.
+    expect(links).not.toContain("Vision");
+    expect(links).not.toContain("Requirements");
     // No Jira page until the project is linked to Jira.
     expect(nav.queryByRole("link", { name: "Jira" })).toBeNull();
   });

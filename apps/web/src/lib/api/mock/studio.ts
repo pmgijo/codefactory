@@ -1,12 +1,17 @@
-import { StudioDoc, type StudioStory, type StudioView } from "@codefactory/contracts";
+import {
+  StudioDoc,
+  type StudioStory,
+  type StudioView,
+  type VisionResponse,
+} from "@codefactory/contracts";
 import type { StudioApi } from "../studio-api";
 import { sampleBacklog } from "./studio-sample";
 
 /**
  * Product Studio in the mock: one in-memory record per project, so the pages can be tried
- * without a server.
+ * without a server. The vision is the mock factory's vision file.
  */
-export function mockStudioApi(): StudioApi {
+export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionResponse>): StudioApi {
   const docs = new Map<string, StudioDoc>();
   const doc = (projectId: string): StudioDoc => {
     const found = docs.get(projectId);
@@ -16,12 +21,20 @@ export function mockStudioApi(): StudioApi {
     docs.set(projectId, fresh);
     return fresh;
   };
-  const view = (projectId: string): StudioView => ({
-    doc: doc(projectId),
-    progress: {},
-    handoff: { ready: true, reason: null, note: null },
-  });
-  const change = (projectId: string, f: (d: StudioDoc) => StudioDoc): StudioView => {
+  const view = async (projectId: string): Promise<StudioView> => {
+    const v = await visionOf(projectId);
+    return {
+      doc: doc(projectId),
+      vision: {
+        path: v.path,
+        exists: v.exists,
+        goals: v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title })),
+      },
+      progress: {},
+      handoff: { ready: true, reason: null, note: null },
+    };
+  };
+  const change = (projectId: string, f: (d: StudioDoc) => StudioDoc): Promise<StudioView> => {
     docs.set(projectId, { ...f(doc(projectId)), updatedAt: new Date().toISOString() });
     return view(projectId);
   };
@@ -41,7 +54,7 @@ export function mockStudioApi(): StudioApi {
     // The mock hands stories over at once, with made-up issue numbers.
     handStories: async (projectId, storyIds) => {
       const handed: { storyId: string; number: number; url: string }[] = [];
-      const v = change(projectId, (d) =>
+      const v = await change(projectId, (d) =>
         eachStory(d, (s) => {
           if (!storyIds.includes(s.id) || s.status !== "accepted") return s;
           issue += 1;
@@ -70,10 +83,7 @@ export function mockStudioApi(): StudioApi {
     // The mock's scan finishes at once with a sample backlog.
     runScan: async (projectId, focus) =>
       change(projectId, (d) => {
-        const domains =
-          d.domains.length > 0
-            ? d.domains
-            : sampleBacklog(d.vision.versions.at(-1)?.goals[0]?.id ?? null);
+        const domains = d.domains.length > 0 ? d.domains : sampleBacklog("g1");
         const scan = {
           id: crypto.randomUUID(),
           status: "done" as const,
@@ -88,71 +98,30 @@ export function mockStudioApi(): StudioApi {
         };
         return { ...d, domains, scans: [scan, ...d.scans] };
       }),
-    view: async (projectId) => view(projectId),
-    // The mock drafts at once, from the paragraph's sentences.
+    view: (projectId) => view(projectId),
+    // The mock drafts at once: the paragraph's first sentence, then one goal per sentence.
     draftVision: async (projectId, paragraph) => {
       const sentences = paragraph.split(/(?<=[.!?])\s+/).filter(Boolean);
+      const contents = [
+        "# Vision",
+        "",
+        sentences[0] ?? paragraph,
+        "",
+        "## Goals",
+        ...sentences.slice(1, 5).map((s) => `- ${s.replace(/[.!?]$/, "")}`),
+        "",
+        "## Protected areas",
+        "- `**/auth/**`",
+        "",
+      ].join("\n");
       return change(projectId, (d) => ({
         ...d,
         vision: {
-          ...d.vision,
-          draft: {
-            paragraph,
-            statement: sentences[0] ?? paragraph,
-            goals: sentences.slice(1, 5).map((s, i) => ({
-              id: `g${i + 1}`,
-              title: s.replace(/[.!?]$/, "").slice(0, 60),
-              outcome: "",
-              fromSentence: s,
-            })),
-            status: "ready",
-            error: null,
-            updatedAt: now(),
-          },
+          draft: { paragraph, contents, status: "ready", error: null, updatedAt: now() },
         },
       }));
     },
-    saveVision: async (projectId, req) =>
-      change(projectId, (d) => ({
-        ...d,
-        vision: {
-          ...d.vision,
-          draft: d.vision.draft && { ...d.vision.draft, ...req, status: "ready", error: null },
-        },
-      })),
     discardVision: async (projectId) =>
-      change(projectId, (d) => ({ ...d, vision: { ...d.vision, draft: null } })),
-    editVision: async (projectId) =>
-      change(projectId, (d) => {
-        const v = d.vision.versions.at(-1);
-        if (!v) return d;
-        const { paragraph, statement, goals } = v;
-        const draft = {
-          paragraph,
-          statement,
-          goals,
-          status: "ready" as const,
-          error: null,
-          updatedAt: now(),
-        };
-        return { ...d, vision: { ...d.vision, draft } };
-      }),
-    approveVision: async (projectId) =>
-      change(projectId, (d) => {
-        const draft = d.vision.draft;
-        if (!draft) return d;
-        const version = (d.vision.versions.at(-1)?.version ?? 0) + 1;
-        const { paragraph, statement, goals } = draft;
-        return {
-          ...d,
-          vision: {
-            draft: null,
-            versions: [
-              ...d.vision.versions,
-              { version, paragraph, statement, goals, approvedAt: now() },
-            ],
-          },
-        };
-      }),
+      change(projectId, (d) => ({ ...d, vision: { draft: null } })),
   };
 }

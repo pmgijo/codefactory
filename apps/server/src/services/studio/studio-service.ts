@@ -11,7 +11,7 @@ import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioScans } from "./scans";
 import type { StudioStore } from "./store";
 import { StudioStories } from "./stories";
-import { StudioVision } from "./vision";
+import { StudioVision, visionFile } from "./vision";
 
 /** True when the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Read on every call. */
 export function productStudioOn(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -48,7 +48,7 @@ export class StudioService {
   readonly now: () => Date;
   /** Background jobs running in this process, by `projectId:job`. */
   private readonly running = new Set<string>();
-  /** The vision: drafted from a paragraph, edited, approved as versions. */
+  /** The vision file, drafted from a paragraph. */
   readonly vision: StudioVision = new StudioVision(this);
   /** Sources and scans: what a scan reads, and the scans that build the backlog. */
   readonly scans: StudioScans = new StudioScans(this);
@@ -130,7 +130,13 @@ export class StudioService {
 
   view(projectId: string): StudioView {
     const doc = this.doc(projectId);
-    return { doc, progress: this.progress(projectId, doc), handoff: this.handoff(projectId) };
+    const { path, exists, goals } = visionFile(this.deps.project(projectId));
+    return {
+      doc,
+      vision: { path, exists, goals },
+      progress: this.progress(projectId, doc),
+      handoff: this.handoff(projectId),
+    };
   }
 
   /** Where each handed story got to, read from GitHub and the factory. */

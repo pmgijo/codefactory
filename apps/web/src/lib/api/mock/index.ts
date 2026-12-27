@@ -502,7 +502,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     context,
     groundTruth: mockGroundTruthApi(context),
     requirements: mockRequirementsApi(world, createSession),
-    studio: mockStudioApi(),
+    studio: mockStudioApi((projectId) => client.factory.vision(projectId)),
     jira: mockJiraApi(world),
     teams: mockTeamsApi(world),
     sonar: mockSonarApi(world),

@@ -35,26 +35,28 @@ export const StudioHandoff = z.object({
 });
 export type StudioHandoff = z.infer<typeof StudioHandoff>;
 
+/** The project's vision file as a scan reads it: where it is, and its goals. */
+export const StudioVisionFile = z.object({
+  path: z.string(),
+  exists: z.boolean(),
+  goals: z.array(StudioGoal),
+});
+export type StudioVisionFile = z.infer<typeof StudioVisionFile>;
+
 export const StudioView = z.object({
   doc: StudioDoc,
+  vision: StudioVisionFile,
   /** By story id, for handed stories only. */
   progress: z.record(z.string(), StudioStoryProgress),
   handoff: StudioHandoff,
 });
 export type StudioView = z.infer<typeof StudioView>;
 
-/** Ask the agent to draft a vision statement and goals from a paragraph. */
+/** Ask the agent to draft the vision file from a paragraph (and the file as it stands). */
 export const DraftStudioVisionRequest = z.object({
   paragraph: z.string().trim().min(20).max(8_000),
 });
 export type DraftStudioVisionRequest = z.infer<typeof DraftStudioVisionRequest>;
-
-/** The person's edits to the draft (statement and goals, in order). */
-export const SaveStudioVisionRequest = z.object({
-  statement: z.string().trim().max(4_000),
-  goals: z.array(StudioGoal).max(20),
-});
-export type SaveStudioVisionRequest = z.infer<typeof SaveStudioVisionRequest>;
 
 export const AddStudioSourceRequest = z
   .object({

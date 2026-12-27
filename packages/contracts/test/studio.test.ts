@@ -7,7 +7,7 @@ describe("Product Studio contracts", () => {
   it("fills an empty record and round-trips a full one", () => {
     const empty = StudioDoc.parse({ projectId: "p1", createdAt: at, updatedAt: at });
     expect(empty).toMatchObject({
-      vision: { draft: null, versions: [] },
+      vision: { draft: null },
       sources: [],
       domains: [],
     });
@@ -17,14 +17,12 @@ describe("Product Studio contracts", () => {
       createdAt: at,
       updatedAt: at,
       vision: {
-        versions: [
-          {
-            version: 1,
-            statement: "Approve home loans in a day",
-            goals: [{ id: "g1", title: "Same-day decisions" }],
-            approvedAt: at,
-          },
-        ],
+        draft: {
+          paragraph: "Brokers should get a home loan decision the same day they apply.",
+          contents: "# Vision\n\n## Goals\n- Same-day decisions\n",
+          status: "ready",
+          updatedAt: at,
+        },
       },
       domains: [
         {
@@ -55,6 +53,11 @@ describe("Product Studio contracts", () => {
     expect(doc.domains[0]?.capabilities[0]?.epics[0]?.stories[0]?.status).toBe("proposed");
     const view = StudioView.parse({
       doc,
+      vision: {
+        path: ".codefactory/VISION.md",
+        exists: true,
+        goals: [{ id: "g1", title: "Same-day decisions" }],
+      },
       progress: {},
       handoff: { ready: true, reason: null, note: null },
     });
