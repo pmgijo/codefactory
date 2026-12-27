@@ -24,7 +24,7 @@ export function NewSessionHeader({
 }) {
   const key = workKey.trim();
   return (
-    <header className="@container flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+    <header className="@container flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
       <MobileNavButton />
       <ProjectTile project={project} />
       <div className="flex min-w-0 shrink items-baseline gap-2 overflow-hidden">

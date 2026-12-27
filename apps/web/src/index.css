@@ -70,35 +70,43 @@
   --text-2xs--line-height: 1rem;
   --text-3xs: 0.625rem;
   --text-3xs--line-height: 0.875rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+}
+
+@theme {
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
 }
 
 /*
- * CodeFactory design tokens. Dark is the primary theme; light mirrors it.
- * Neutrals are a cool slate; the accent is a warm ember amber.
+ * CodeFactory design tokens: a compact, list-first look. 13 px base type, 28 px buttons, 6 px
+ * corners, hairline borders and flat surfaces (no resting shadows on small controls).
  */
 :root {
-  --radius: 0.625rem;
+  --radius: 0.375rem;
 
-  --background: oklch(0.985 0.002 260);
-  --foreground: oklch(0.21 0.012 262);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.012 262);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.012 262);
+  /* Light mirrors the dark theme: near-neutral greys, hairline borders, one amber accent. */
+  --background: #fbfbfc;
+  --foreground: #1b1c1f;
+  --card: #ffffff;
+  --card-foreground: #1b1c1f;
+  --popover: #ffffff;
+  --popover-foreground: #1b1c1f;
   --primary: oklch(0.66 0.165 58);
   --primary-foreground: oklch(0.99 0.01 80);
-  --secondary: oklch(0.955 0.004 260);
-  --secondary-foreground: oklch(0.27 0.012 262);
-  --muted: oklch(0.955 0.004 260);
-  --muted-foreground: oklch(0.52 0.014 262);
-  --accent: oklch(0.945 0.006 260);
-  --accent-foreground: oklch(0.21 0.012 262);
+  --secondary: #f3f3f5;
+  --secondary-foreground: #26272b;
+  --muted: #f3f3f5;
+  --muted-foreground: #63666d;
+  --accent: #eeeef0;
+  --accent-foreground: #1b1c1f;
   --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.905 0.006 260);
-  --input: oklch(0.89 0.006 260);
+  --border: #e7e7ea;
+  --input: #dcdde1;
   /* Buttons need to be seen against a page; --border is for quiet dividers. 3:1 or better. */
-  --button-edge: oklch(0.64 0.012 260);
-  --secondary-fill: oklch(0.915 0.006 260);
+  --button-edge: #8c8f96;
+  --secondary-fill: #ececef;
   --ring: oklch(0.66 0.165 58 / 55%);
 
   --chart-1: oklch(0.66 0.165 58);
@@ -107,13 +115,13 @@
   --chart-4: oklch(0.6 0.17 300);
   --chart-5: oklch(0.6 0.19 25);
 
-  --sidebar: oklch(0.97 0.003 260);
-  --sidebar-foreground: oklch(0.27 0.012 262);
+  --sidebar: #f6f6f7;
+  --sidebar-foreground: #3a3c41;
   --sidebar-primary: oklch(0.66 0.165 58);
   --sidebar-primary-foreground: oklch(0.99 0.01 80);
-  --sidebar-accent: oklch(0.93 0.006 260);
-  --sidebar-accent-foreground: oklch(0.21 0.012 262);
-  --sidebar-border: oklch(0.91 0.006 260);
+  --sidebar-accent: #ebebee;
+  --sidebar-accent-foreground: #1b1c1f;
+  --sidebar-border: #e7e7ea;
   --sidebar-ring: oklch(0.66 0.165 58 / 55%);
 
   /* Session status colours (sidebar dots, badges). */
@@ -121,66 +129,70 @@
   --status-waiting: oklch(0.7 0.16 70);
   --status-done: oklch(0.62 0.15 155);
   --status-failed: oklch(0.6 0.21 25);
-  --status-idle: oklch(0.7 0.01 260);
+  --status-idle: #a4a8b0;
 
   /* Surfaces used by the shell. */
-  --panel: oklch(0.99 0.002 260);
-  --glow: oklch(0.75 0.16 65 / 18%);
-  --message: oklch(0.955 0.005 260);
-  --surface: oklch(0.975 0.003 260);
+  --panel: #fdfdfd;
+  --glow: oklch(0.75 0.16 65 / 12%);
+  --message: #f1f1f3;
+  --surface: #f7f7f8;
   --diff-add: oklch(0.6 0.15 150);
   --diff-del: oklch(0.6 0.2 25);
 }
 
+/*
+ * Dark is the primary theme: a near-black page, panels one step up, hairline borders, muted grey
+ * text, and amber as the single accent for the main action, focus and selection.
+ */
 .dark {
-  --background: oklch(0.165 0.008 264);
-  --foreground: oklch(0.94 0.006 264);
-  --card: oklch(0.195 0.009 264);
-  --card-foreground: oklch(0.94 0.006 264);
-  --popover: oklch(0.21 0.01 264);
-  --popover-foreground: oklch(0.94 0.006 264);
-  --primary: oklch(0.8 0.15 70);
-  --primary-foreground: oklch(0.21 0.04 60);
-  --secondary: oklch(0.235 0.01 264);
-  --secondary-foreground: oklch(0.9 0.006 264);
-  --muted: oklch(0.225 0.009 264);
-  --muted-foreground: oklch(0.66 0.014 264);
-  --accent: oklch(0.255 0.011 264);
-  --accent-foreground: oklch(0.96 0.006 264);
-  --destructive: oklch(0.68 0.19 24);
-  --border: oklch(1 0 0 / 7.5%);
-  --input: oklch(1 0 0 / 11%);
-  --button-edge: oklch(1 0 0 / 34%);
-  --secondary-fill: oklch(0.285 0.011 264);
-  --ring: oklch(0.8 0.15 70 / 50%);
+  --background: #0f1011;
+  --foreground: #e3e4e6;
+  --card: #121315;
+  --card-foreground: #e3e4e6;
+  --popover: #141518;
+  --popover-foreground: #e3e4e6;
+  --primary: #f2b54b;
+  --primary-foreground: #1f1400;
+  --secondary: #17181b;
+  --secondary-foreground: #e3e4e6;
+  --muted: #17181b;
+  --muted-foreground: #8a8f98;
+  --accent: #1c1d20;
+  --accent-foreground: #e3e4e6;
+  --destructive: #e5534b;
+  --border: #1f2023;
+  --input: #2a2c30;
+  --button-edge: #62666d;
+  --secondary-fill: #1f2023;
+  --ring: rgb(242 181 75 / 50%);
 
-  --chart-1: oklch(0.8 0.15 70);
-  --chart-2: oklch(0.7 0.12 230);
-  --chart-3: oklch(0.72 0.14 155);
-  --chart-4: oklch(0.7 0.15 300);
-  --chart-5: oklch(0.7 0.17 25);
+  --chart-1: #f2b54b;
+  --chart-2: #5aa9e6;
+  --chart-3: #4cc38a;
+  --chart-4: #a78bfa;
+  --chart-5: #e5534b;
 
-  --sidebar: oklch(0.145 0.007 264);
-  --sidebar-foreground: oklch(0.86 0.008 264);
-  --sidebar-primary: oklch(0.8 0.15 70);
-  --sidebar-primary-foreground: oklch(0.21 0.04 60);
-  --sidebar-accent: oklch(0.215 0.01 264);
-  --sidebar-accent-foreground: oklch(0.96 0.006 264);
-  --sidebar-border: oklch(1 0 0 / 6%);
-  --sidebar-ring: oklch(0.8 0.15 70 / 50%);
+  --sidebar: #0b0c0d;
+  --sidebar-foreground: #b4b8bf;
+  --sidebar-primary: #f2b54b;
+  --sidebar-primary-foreground: #1f1400;
+  --sidebar-accent: #1c1d20;
+  --sidebar-accent-foreground: #e3e4e6;
+  --sidebar-border: #1f2023;
+  --sidebar-ring: rgb(242 181 75 / 50%);
 
-  --status-running: oklch(0.72 0.13 235);
-  --status-waiting: oklch(0.8 0.15 75);
-  --status-done: oklch(0.74 0.14 155);
-  --status-failed: oklch(0.68 0.19 24);
-  --status-idle: oklch(0.55 0.012 264);
+  --status-running: #5aa9e6;
+  --status-waiting: #f2b54b;
+  --status-done: #4cc38a;
+  --status-failed: #e5534b;
+  --status-idle: #6f747c;
 
-  --panel: oklch(0.155 0.008 264);
-  --glow: oklch(0.8 0.15 70 / 10%);
-  --message: oklch(0.235 0.01 264);
-  --surface: oklch(0.185 0.009 264);
-  --diff-add: oklch(0.74 0.15 150);
-  --diff-del: oklch(0.7 0.18 25);
+  --panel: #0b0c0d;
+  --glow: rgb(242 181 75 / 8%);
+  --message: #17181b;
+  --surface: #121315;
+  --diff-add: #4cc38a;
+  --diff-del: #e5534b;
 }
 
 @layer base {
@@ -195,10 +207,10 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-sm text-foreground;
   }
   ::selection {
-    background: oklch(0.8 0.15 70 / 30%);
+    background: rgb(242 181 75 / 28%);
   }
 }
 

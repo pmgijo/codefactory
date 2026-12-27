@@ -117,7 +117,7 @@ export function ThreadView({
     if (firstMessage) {
       return (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="h-12 shrink-0 border-b border-border" />
+          <div className="h-11 shrink-0 border-b border-border" />
           <FirstMessage input={firstMessage} status="starting" />
         </div>
       );
@@ -125,7 +125,7 @@ export function ThreadView({
     if (loading) {
       return (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="h-12 shrink-0 border-b border-border" />
+          <div className="h-11 shrink-0 border-b border-border" />
           <TranscriptSkeleton />
         </div>
       );

@@ -126,7 +126,7 @@ export function RoleChat({
   if (session) return <ThreadView sessionId={session.id} empty={empty(session.id)} />;
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="role-chat-start">
-      <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
         <MobileNavButton />
         <RoleBadge role={role} />
         <h1 className="truncate text-[14px] font-medium">

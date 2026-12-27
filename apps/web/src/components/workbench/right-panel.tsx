@@ -46,7 +46,7 @@ export function RightPanel({ sessionId, width }: { sessionId: string; width: num
 
   return (
     <aside style={{ width }} className="flex h-full shrink-0 flex-col bg-panel">
-      <div className="flex h-12 shrink-0 items-center gap-0.5 border-b border-border px-2">
+      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border px-2">
         <div
           className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scroll-thin"
           role="tablist"

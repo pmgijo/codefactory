@@ -53,7 +53,7 @@ export function ProjectFrame({
 
   return (
     <>
-      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:px-5 sm:py-0">
+      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border px-4 py-1.5 sm:h-11 sm:flex-nowrap sm:px-5 sm:py-0">
         <MobileNavButton />
         <ProjectTile project={project} className="size-5 text-2xs" />
         <h1 className="min-w-[5rem] truncate text-[14px] font-medium">{project.name}</h1>

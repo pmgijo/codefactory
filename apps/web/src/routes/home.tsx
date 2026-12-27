@@ -72,7 +72,7 @@ export function HomePage() {
         for the menu button and Chief's button where Chief opens over the page.
       */}
       {sheet && (
-        <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4 sm:px-5">
+        <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4 sm:px-5">
           <MobileNavButton />
           <h1 className="text-[14px] font-medium">Home</h1>
           <div className="ml-auto flex items-center gap-1.5">
