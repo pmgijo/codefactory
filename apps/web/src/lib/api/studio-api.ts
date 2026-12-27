@@ -1,4 +1,8 @@
-import { type SaveStudioVisionRequest, StudioView } from "@codefactory/contracts";
+import {
+  type AddStudioSourceRequest,
+  type SaveStudioVisionRequest,
+  StudioView,
+} from "@codefactory/contracts";
 import type { Fetcher } from "./http";
 
 /**
@@ -15,6 +19,11 @@ export interface StudioApi {
   editVision(projectId: string): Promise<StudioView>;
   /** 409 `studio_no_draft`, `studio_vision_incomplete`. */
   approveVision(projectId: string): Promise<StudioView>;
+  /** 400 `studio_source_outside`, `studio_source_missing`, `studio_source_kind`; 409 duplicate. */
+  addSource(projectId: string, req: AddStudioSourceRequest): Promise<StudioView>;
+  removeSource(projectId: string, sourceId: string): Promise<StudioView>;
+  /** Start a scan (`focus` empty for the whole product); 409 `studio_scan_running`. */
+  runScan(projectId: string, focus: string): Promise<StudioView>;
 }
 
 const enc = encodeURIComponent;
@@ -30,5 +39,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     discardVision: (id) => call("DELETE", `${base(id)}/vision/draft`, undefined, asView),
     editVision: (id) => post(`${base(id)}/vision/edit`, {}, asView),
     approveVision: (id) => post(`${base(id)}/vision/approve`, {}, asView),
+    addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
+    removeSource: (id, s) => call("DELETE", `${base(id)}/sources/${enc(s)}`, undefined, asView),
+    runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
   };
 }

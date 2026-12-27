@@ -1,5 +1,6 @@
 import { StudioDoc, type StudioView } from "@codefactory/contracts";
 import type { StudioApi } from "../studio-api";
+import { sampleBacklog } from "./studio-sample";
 
 /**
  * Product Studio in the mock: one in-memory record per project, so the pages can be tried
@@ -26,6 +27,34 @@ export function mockStudioApi(): StudioApi {
   };
   const now = () => new Date().toISOString();
   return {
+    addSource: async (projectId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        sources: [...d.sources, { ...req, id: crypto.randomUUID(), addedAt: now() }],
+      })),
+    removeSource: async (projectId, sourceId) =>
+      change(projectId, (d) => ({ ...d, sources: d.sources.filter((s) => s.id !== sourceId) })),
+    // The mock's scan finishes at once with a sample backlog.
+    runScan: async (projectId, focus) =>
+      change(projectId, (d) => {
+        const domains =
+          d.domains.length > 0
+            ? d.domains
+            : sampleBacklog(d.vision.versions.at(-1)?.goals[0]?.id ?? null);
+        const scan = {
+          id: crypto.randomUUID(),
+          status: "done" as const,
+          startedAt: now(),
+          finishedAt: now(),
+          read: ["Sample scan in the mock"],
+          summary: focus
+            ? `Scanned ${focus}`
+            : "Valuation is partly built; site visits are missing.",
+          error: null,
+          counts: { domains: 2, capabilities: 3, epics: 2, stories: 3 },
+        };
+        return { ...d, domains, scans: [scan, ...d.scans] };
+      }),
     view: async (projectId) => view(projectId),
     // The mock drafts at once, from the paragraph's sentences.
     draftVision: async (projectId, paragraph) => {

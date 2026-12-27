@@ -1,0 +1,297 @@
+import type {
+  AddStudioSourceRequest,
+  StudioScan,
+  StudioSource,
+  StudioSourceKind,
+  StudioView,
+} from "@codefactory/contracts";
+import { Link } from "@tanstack/react-router";
+import {
+  CircleCheck,
+  CircleX,
+  File,
+  Folder,
+  Loader2,
+  Plus,
+  Radar,
+  StickyNote,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
+import { EmptyState } from "@/components/common/bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useStudioAction } from "@/lib/studio";
+import { cn } from "@/lib/utils";
+import { StudioHeader } from "./studio-header";
+
+const KIND_ICON: Record<StudioSourceKind, typeof File> = {
+  file: File,
+  folder: Folder,
+  note: StickyNote,
+};
+const KIND_LABEL: Record<StudioSourceKind, string> = {
+  file: "File",
+  folder: "Folder",
+  note: "Note",
+};
+
+const time = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+/** Add a file or folder from the project, or paste a note (a policy clause, an SOP). */
+function AddSource({ projectId, onDone }: { projectId: string; onDone: () => void }) {
+  const [kind, setKind] = useState<StudioSourceKind>("file");
+  const [title, setTitle] = useState("");
+  const [path, setPath] = useState("");
+  const [text, setText] = useState("");
+  const add = useStudioAction(projectId, (c, id, req: AddStudioSourceRequest) =>
+    c.studio.addSource(id, req),
+  );
+  const ready = title.trim() && (kind === "note" ? text.trim() : path.trim());
+  return (
+    <form
+      className="space-y-2 border-b border-border px-5 py-3"
+      data-testid="studio-add-source"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        add.mutate(
+          { kind, title: title.trim(), path: path.trim(), text: text.trim() },
+          { onSuccess: onDone },
+        );
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <fieldset className="m-0 flex rounded-md border border-input p-0.5" aria-label="Kind">
+          {(["file", "folder", "note"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              onClick={() => setKind(k)}
+              className={cn(
+                "h-6 rounded-[4px] px-2 text-xs text-muted-foreground",
+                kind === k && "bg-accent font-medium text-foreground",
+              )}
+            >
+              {KIND_LABEL[k]}
+            </button>
+          ))}
+        </fieldset>
+        <Input
+          aria-label="Title"
+          placeholder={
+            kind === "note" ? "Title, such as Broker FAQ" : "Title, such as Credit policy"
+          }
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="w-56"
+        />
+        {kind !== "note" && (
+          <Input
+            aria-label="Path"
+            placeholder={kind === "file" ? "docs/credit-policy.md" : "docs/sops"}
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+            className="w-72 font-mono text-xs"
+          />
+        )}
+      </div>
+      {kind === "note" && (
+        <Textarea
+          aria-label="Note"
+          placeholder="Paste the clause, SOP or notes the scan should read"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={4}
+          className="text-xs"
+        />
+      )}
+      <p className="text-2xs text-muted-foreground">
+        {kind === "note"
+          ? "The scan reads the note as written."
+          : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
+      </p>
+      <div className="flex gap-1.5">
+        <Button type="submit" size="sm" disabled={!ready || add.isPending}>
+          Add source
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SourceRow({ projectId, source }: { projectId: string; source: StudioSource }) {
+  const remove = useStudioAction(projectId, (c, id, s: string) => c.studio.removeSource(id, s));
+  const Icon = KIND_ICON[source.kind];
+  return (
+    <li className="group flex h-9 items-center gap-2.5 border-b border-border px-5 text-[13px]">
+      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+      <span className="min-w-0 truncate font-medium">{source.title}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
+        {source.kind === "note" ? `${source.text.length.toLocaleString()} characters` : source.path}
+      </span>
+      <span className="shrink-0 text-2xs text-muted-foreground">{KIND_LABEL[source.kind]}</span>
+      <Button
+        size="icon-xs"
+        variant="ghost"
+        aria-label={`Remove ${source.title}`}
+        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
+        onClick={() => remove.mutate(source.id)}
+      >
+        <Trash2 />
+      </Button>
+    </li>
+  );
+}
+
+function ScanRow({ scan }: { scan: StudioScan }) {
+  const icon =
+    scan.status === "running" ? (
+      <Loader2 className="size-3.5 animate-spin text-status-running" />
+    ) : scan.status === "done" ? (
+      <CircleCheck className="size-3.5 text-status-done" />
+    ) : (
+      <CircleX className="size-3.5 text-status-failed" />
+    );
+  const c = scan.counts;
+  return (
+    <li className="border-b border-border px-5 py-2.5">
+      <div className="flex items-center gap-2.5 text-[13px]">
+        {icon}
+        <span className="font-medium">
+          {scan.status === "running"
+            ? "Scanning…"
+            : scan.status === "done"
+              ? "Scan finished"
+              : "Scan failed"}
+        </span>
+        <span className="text-2xs text-muted-foreground">{time(scan.startedAt)}</span>
+        {c && (
+          <span className="ml-auto text-2xs text-muted-foreground tabular-nums">
+            {c.domains} domains · {c.capabilities} capabilities · {c.epics} epics · {c.stories}{" "}
+            stories
+          </span>
+        )}
+      </div>
+      {scan.summary && <p className="mt-1 pl-6 text-xs text-muted-foreground">{scan.summary}</p>}
+      {scan.error && <p className="mt-1 pl-6 text-xs text-status-failed">{scan.error}</p>}
+      {scan.read.length > 0 && (
+        <details className="mt-1 pl-6 text-2xs text-muted-foreground">
+          <summary className="cursor-pointer select-none">What it read</summary>
+          <ul className="mt-1 space-y-0.5">
+            {scan.read.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+const TAB =
+  "flex h-7 items-center rounded-[5px] px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground";
+
+/**
+ * Product Studio's Sources: what scans read beside the code (files and folders in the project,
+ * pasted notes), the Run scan button, and the Scans history.
+ */
+export function SourcesPage({
+  projectId,
+  view,
+  tab,
+}: {
+  projectId: string;
+  view: StudioView;
+  tab: "sources" | "scans";
+}) {
+  const { sources, scans } = view.doc;
+  const [adding, setAdding] = useState(false);
+  const [focus, setFocus] = useState("");
+  const running = scans.some((s) => s.status === "running");
+  const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
+  const params = { projectId };
+  return (
+    <>
+      <StudioHeader title={tab === "scans" ? "Scans" : "Sources"}>
+        <Input
+          aria-label="Scan focus"
+          placeholder="Focus (optional), such as Valuation"
+          value={focus}
+          onChange={(e) => setFocus(e.target.value)}
+          className="h-7 w-56 text-xs"
+        />
+        <Button
+          size="sm"
+          disabled={running || run.isPending}
+          onClick={() => run.mutate(focus.trim(), { onSuccess: () => setFocus("") })}
+        >
+          {running ? <Loader2 className="animate-spin" /> : <Radar />} Run scan
+        </Button>
+      </StudioHeader>
+      <div className="flex items-center gap-1 border-b border-border px-4 py-1">
+        <Link
+          to="/projects/$projectId/studio"
+          params={params}
+          search={{ page: "sources" }}
+          className={cn(TAB, tab === "sources" && "bg-accent font-medium text-foreground")}
+        >
+          Sources <span className="ml-1.5 text-2xs text-muted-foreground">{sources.length}</span>
+        </Link>
+        <Link
+          to="/projects/$projectId/studio"
+          params={params}
+          search={{ page: "scans" }}
+          className={cn(TAB, tab === "scans" && "bg-accent font-medium text-foreground")}
+        >
+          Scans <span className="ml-1.5 text-2xs text-muted-foreground">{scans.length}</span>
+        </Link>
+        {tab === "sources" && !adding && (
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setAdding(true)}>
+            <Plus /> Add source
+          </Button>
+        )}
+      </div>
+      {tab === "sources" ? (
+        <>
+          {adding && <AddSource projectId={projectId} onDone={() => setAdding(false)} />}
+          {sources.length > 0 ? (
+            <ul data-testid="studio-sources">
+              {sources.map((s) => (
+                <SourceRow key={s.id} projectId={projectId} source={s} />
+              ))}
+            </ul>
+          ) : (
+            !adding && (
+              <EmptyState icon={<Folder />} title="No sources yet" className="flex-1">
+                Scans always read the code. Add the policies, SOPs and docs the product has to
+                follow, so the backlog can point to them.
+              </EmptyState>
+            )
+          )}
+        </>
+      ) : scans.length > 0 ? (
+        <ul data-testid="studio-scans">
+          {scans.map((s) => (
+            <ScanRow key={s.id} scan={s} />
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={<Radar />} title="No scans yet" className="flex-1">
+          Run scan reads the approved vision, your sources and the code, and proposes the backlog.
+        </EmptyState>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,170 @@
+import { randomUUID } from "node:crypto";
+import {
+  type AddStudioSourceRequest,
+  STUDIO_SCANS_KEPT,
+  type StudioDoc,
+  type StudioScan,
+  type StudioView,
+} from "@codefactory/contracts";
+import { conflict, notFound } from "../errors";
+import { checkSourcePath, codeOutline, sourceText } from "./material";
+import { countBacklog, mergeScan } from "./merge";
+import { parseJsonObject, SCAN_SYSTEM, ScanAnswer, scanPrompt } from "./prompts";
+import type { StudioService } from "./studio-service";
+
+/** How long the agent may take to scan. */
+const SCAN_TIMEOUT_MS = 300_000;
+/** Sources one project keeps. */
+export const STUDIO_SOURCES_MAX = 40;
+
+/**
+ * Sources and scans: what a scan reads beside the code, and the scans themselves. A scan reads
+ * the approved vision, the sources and the code's outline, asks the utility model for the map
+ * and the missing work, and merges the answer into the backlog (`merge.ts`).
+ */
+export class StudioScans {
+  constructor(private readonly studio: StudioService) {}
+
+  private root(projectId: string): string {
+    return this.studio.deps.project(projectId).path;
+  }
+
+  addSource(projectId: string, req: AddStudioSourceRequest): StudioView {
+    const doc = this.studio.doc(projectId);
+    if (doc.sources.length >= STUDIO_SOURCES_MAX) {
+      throw conflict(
+        `A project keeps at most ${STUDIO_SOURCES_MAX} sources`,
+        "studio_sources_full",
+      );
+    }
+    const path =
+      req.kind === "note" ? "" : checkSourcePath(this.root(projectId), req.kind, req.path);
+    if (path && doc.sources.some((s) => s.kind === req.kind && s.path === path)) {
+      throw conflict(`${path} is already a source`, "studio_source_duplicate");
+    }
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      sources: [
+        ...d.sources,
+        {
+          id: randomUUID(),
+          kind: req.kind,
+          title: req.title,
+          path,
+          text: req.kind === "note" ? req.text : "",
+          addedAt: this.studio.now().toISOString(),
+        },
+      ],
+    }));
+    return this.studio.view(projectId);
+  }
+
+  removeSource(projectId: string, sourceId: string): StudioView {
+    const doc = this.studio.doc(projectId);
+    if (!doc.sources.some((s) => s.id === sourceId)) {
+      throw notFound(`No source ${sourceId}`, "studio_source_not_found");
+    }
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      sources: d.sources.filter((s) => s.id !== sourceId),
+    }));
+    return this.studio.view(projectId);
+  }
+
+  /** Start a scan in the background; 409 `studio_scan_running` while one runs. */
+  run(projectId: string, focus: string): StudioView {
+    if (this.studio.isRunning(projectId, "scan")) {
+      throw conflict("A scan is already running", "studio_scan_running");
+    }
+    const scan: StudioScan = {
+      id: randomUUID(),
+      status: "running",
+      startedAt: this.studio.now().toISOString(),
+      finishedAt: null,
+      read: [],
+      summary: focus ? `Scanning ${focus}` : "",
+      error: null,
+      counts: null,
+    };
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      scans: [scan, ...d.scans].slice(0, STUDIO_SCANS_KEPT),
+    }));
+    this.studio.runInBackground(projectId, "scan", () => this.scan(projectId, scan.id, focus));
+    return this.studio.view(projectId);
+  }
+
+  private finish(
+    projectId: string,
+    scanId: string,
+    change: (doc: StudioDoc, s: StudioScan) => StudioDoc,
+  ) {
+    this.studio.update(projectId, (doc) => {
+      const scan = doc.scans.find((s) => s.id === scanId);
+      return scan ? change(doc, scan) : doc;
+    });
+  }
+
+  private async scan(projectId: string, scanId: string, focus: string): Promise<void> {
+    const at = () => this.studio.now().toISOString();
+    const replace = (doc: StudioDoc, next: StudioScan) => ({
+      ...doc,
+      scans: doc.scans.map((s) => (s.id === scanId ? next : s)),
+    });
+    try {
+      const doc = this.studio.doc(projectId);
+      const root = this.root(projectId);
+      const vision = doc.vision.versions.at(-1) ?? null;
+      const sources = doc.sources.map((s) => ({
+        id: s.id,
+        title: s.title,
+        text: sourceText(root, s),
+      }));
+      const outline = codeOutline(root);
+      const read = [
+        vision ? `Vision v${vision.version}, ${vision.goals.length} goals` : "No approved vision",
+        ...sources.map((s) =>
+          s.text ? `Source: ${s.title}` : `Source: ${s.title} (couldn't be read)`,
+        ),
+        `Code outline: ${outline.paths.length} paths${outline.truncated ? " (first part)" : ""}${outline.readme ? ", README" : ""}`,
+      ];
+      const known = doc.domains.map((d) => ({
+        domain: d.name,
+        capabilities: d.capabilities.map((c) => c.name),
+      }));
+      const prompt = scanPrompt({ vision, sources, outline, known, focus });
+      const text = await this.studio.deps.complete("studio.scan", SCAN_SYSTEM, prompt, {
+        timeoutMs: SCAN_TIMEOUT_MS,
+      });
+      const answer = ScanAnswer.safeParse(parseJsonObject(text));
+      if (!answer.success) {
+        const error =
+          text === null
+            ? "No agent answered. Check that an agent is installed and signed in (Settings, Agents)."
+            : "The agent's answer couldn't be read. Run the scan again.";
+        this.finish(projectId, scanId, (d, s) =>
+          replace(d, { ...s, status: "failed", read, error, finishedAt: at() }),
+        );
+        return;
+      }
+      this.finish(projectId, scanId, (d, s) => {
+        const domains = mergeScan(d.domains, answer.data, { focus: focus.length > 0 });
+        return {
+          ...replace(d, {
+            ...s,
+            status: "done",
+            read,
+            summary: answer.data.summary || s.summary,
+            counts: countBacklog(domains),
+            finishedAt: at(),
+          }),
+          domains,
+        };
+      });
+    } catch (error) {
+      this.finish(projectId, scanId, (d, s) =>
+        replace(d, { ...s, status: "failed", error: String(error), finishedAt: at() }),
+      );
+    }
+  }
+}

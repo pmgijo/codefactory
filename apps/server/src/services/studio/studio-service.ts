@@ -7,6 +7,7 @@ import {
   type StudioView,
 } from "@codefactory/contracts";
 import { notFound } from "../errors";
+import { StudioScans } from "./scans";
 import type { StudioStore } from "./store";
 import { StudioVision } from "./vision";
 
@@ -45,6 +46,8 @@ export class StudioService {
   private readonly running = new Set<string>();
   /** The vision: drafted from a paragraph, edited, approved as versions. */
   readonly vision: StudioVision = new StudioVision(this);
+  /** Sources and scans: what a scan reads, and the scans that build the backlog. */
+  readonly scans: StudioScans = new StudioScans(this);
 
   constructor(readonly deps: StudioDeps) {
     this.now = deps.now ?? (() => new Date());

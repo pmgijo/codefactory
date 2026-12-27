@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CreateProjectResponse, PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
@@ -13,6 +13,7 @@ const TOKEN = "s".repeat(64);
 let home: string;
 let server: RunningServer;
 let projectId: string;
+let projectDir: string;
 const before = process.env[PRODUCT_STUDIO_ENV];
 
 /** Scripted utility model: answers each Product Studio job from `answers`, by job name. */
@@ -44,8 +45,16 @@ const api = async (method: string, path: string, body?: unknown) => {
 
 beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "codefactory-studio-"));
-  const projectDir = join(home, "loans");
-  mkdirSync(projectDir);
+  projectDir = join(home, "loans");
+  mkdirSync(join(projectDir, "docs", "sops"), { recursive: true });
+  mkdirSync(join(projectDir, "src"), { recursive: true });
+  writeFileSync(join(projectDir, "README.md"), "# Loans\nHome loan origination.");
+  writeFileSync(
+    join(projectDir, "docs", "credit-policy.md"),
+    "4.2.1 Valuations over $2m need a site visit.",
+  );
+  writeFileSync(join(projectDir, "docs", "sops", "settlement.md"), "Settlement happens on day 5.");
+  writeFileSync(join(projectDir, "src", "valuation.ts"), "export const x = 1;");
   server = await startServer({
     port: 0,
     dataDir: join(home, "data"),
@@ -136,5 +145,94 @@ describe("Product Studio routes", () => {
     expect(failed.body.doc.vision.draft.error).toMatch(/No agent answered/);
     const discarded = await api("DELETE", `${base}/vision/draft`);
     expect(discarded.body.doc.vision.draft).toBeNull();
+  });
+
+  it("adds sources inside the project and scans them into the backlog", async () => {
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    const base = `/projects/${projectId}/studio`;
+    const file = await api("POST", `${base}/sources`, {
+      kind: "file",
+      title: "Credit policy",
+      path: "docs/credit-policy.md",
+    });
+    expect(file.status).toBe(200);
+    await api("POST", `${base}/sources`, { kind: "folder", title: "SOPs", path: "docs/sops" });
+    await api("POST", `${base}/sources`, {
+      kind: "note",
+      title: "Broker FAQ",
+      text: "Brokers ask for status daily.",
+    });
+    const outside = await api("POST", `${base}/sources`, {
+      kind: "file",
+      title: "x",
+      path: "../x.md",
+    });
+    expect(outside.status).toBe(400);
+    const dup = await api("POST", `${base}/sources`, {
+      kind: "folder",
+      title: "again",
+      path: "docs/sops/",
+    });
+    expect(dup.body.error.code).toBe("studio_source_duplicate");
+    const listed = (await api("GET", base)).body.doc.sources;
+    expect(listed.map((x: { title: string }) => x.title)).toEqual([
+      "Credit policy",
+      "SOPs",
+      "Broker FAQ",
+    ]);
+    const policyId = listed[0].id;
+
+    answers.set(
+      "studio.scan",
+      JSON.stringify({
+        summary: "Valuation is partly built.",
+        domains: [
+          {
+            name: "Valuation",
+            capabilities: [
+              { name: "Desktop valuation", state: "built" },
+              {
+                name: "Site visit",
+                state: "missing",
+                gap: { impact: "high", line: "Big loans wait on email bookings", goalId: "g1" },
+                epics: [
+                  {
+                    title: "Book site visits",
+                    source: { kind: "source", ref: policyId, label: "Credit policy 4.2.1" },
+                    stories: [
+                      {
+                        title: "Flag loans over $2m",
+                        acceptanceCriteria: ["A $2.1m loan is flagged"],
+                      },
+                      {
+                        title: "Offer visit slots",
+                        acceptanceCriteria: ["Three slots are offered"],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    await api("POST", `${base}/scans`, {});
+    const done = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.scans[0]?.status !== "running",
+    );
+    const scan = done.body.doc.scans[0];
+    expect(scan).toMatchObject({
+      status: "done",
+      counts: { domains: 1, capabilities: 2, epics: 1, stories: 2 },
+    });
+    expect(scan.read.join(" ")).toMatch(/Credit policy/);
+    const site = done.body.doc.domains[0].capabilities[1];
+    expect(site).toMatchObject({ name: "Site visit", state: "missing", gap: { impact: "high" } });
+    expect(site.epics[0].source).toMatchObject({ kind: "source", label: "Credit policy 4.2.1" });
+
+    const removed = await api("DELETE", `${base}/sources/${listed[2].id}`);
+    expect(removed.body.doc.sources).toHaveLength(2);
   });
 });

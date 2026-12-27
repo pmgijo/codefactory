@@ -1,5 +1,7 @@
 import {
+  AddStudioSourceRequest,
   DraftStudioVisionRequest,
+  RunStudioScanRequest,
   SaveStudioVisionRequest,
   type StudioView,
 } from "@codefactory/contracts";
@@ -16,6 +18,10 @@ import { jsonBody } from "./validate";
  * while one runs), PUT saves the person's edits, DELETE discards it; `vision/edit` starts a draft
  * from the vision in force; `vision/approve` makes the draft the next version (409
  * `studio_no_draft`, `studio_vision_incomplete`).
+ *
+ * Sources: POST adds a file, folder (inside the project folder; 400 `studio_source_outside`,
+ * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note; DELETE
+ * removes one. `scans` starts a scan (409 `studio_scan_running`).
  */
 export function projectStudioRoutes(s: AppServices) {
   const id = (c: { req: { param: (k: "id") => string } }) => c.req.param("id");
@@ -29,5 +35,14 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .delete("/:id/studio/vision/draft", (c) => c.json<StudioView>(s.studio.vision.discard(id(c))))
     .post("/:id/studio/vision/edit", (c) => c.json<StudioView>(s.studio.vision.edit(id(c))))
-    .post("/:id/studio/vision/approve", (c) => c.json<StudioView>(s.studio.vision.approve(id(c))));
+    .post("/:id/studio/vision/approve", (c) => c.json<StudioView>(s.studio.vision.approve(id(c))))
+    .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), (c) =>
+      c.json<StudioView>(s.studio.scans.addSource(id(c), c.req.valid("json"))),
+    )
+    .delete("/:id/studio/sources/:sourceId", (c) =>
+      c.json<StudioView>(s.studio.scans.removeSource(id(c), c.req.param("sourceId"))),
+    )
+    .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
+      c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),
+    );
 }
