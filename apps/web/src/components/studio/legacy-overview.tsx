@@ -45,6 +45,12 @@ export function LegacyOverview({ projectId, view }: { projectId: string; view: S
           <span className="text-2xs text-amber-400">{unplaced.length} not on the map</span>
         )}
       </button>
+      {open && unplaced.length === 0 && (
+        <p className="mt-1.5 pl-5 text-2xs text-muted-foreground">
+          Every legacy feature is on the map. Open a capability to carry its features over or retire
+          them, rule by rule.
+        </p>
+      )}
       {open && unplaced.length > 0 && (
         <ul className="mt-1.5 space-y-1 pl-5">
           {unplaced.map(({ feature }) => (

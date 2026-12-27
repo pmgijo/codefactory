@@ -18,6 +18,7 @@ import { LegacyModules } from "./legacy-modules";
 import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
 import { KIND_LABEL, ScanRow, SourceRow } from "./source-rows";
+import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 
 type AddKind = Exclude<StudioSourceKind, "read">;
@@ -184,6 +185,7 @@ export function SourcesPage({
           {running ? <Loader2 className="animate-spin" /> : <Radar />} Run scan
         </Button>
       </StudioHeader>
+      <StudioGuide projectId={projectId} view={view} page={tab} />
       <div className="flex items-center gap-1 border-b border-border px-4 py-1">
         <Link
           to="/projects/$projectId/studio"

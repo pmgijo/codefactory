@@ -1,16 +1,18 @@
 import type { StudioView } from "@codefactory/contracts";
 import { PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
+import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 
 /**
  * Product Studio's settings: how it's switched on and where its work goes. It has no switches of
  * its own yet; the server's environment variable turns the whole studio on or off.
  */
-export function StudioSettings({ view }: { view: StudioView }) {
+export function StudioSettings({ projectId, view }: { projectId: string; view: StudioView }) {
   const { handoff } = view;
   return (
     <>
       <StudioHeader title="Settings" />
+      <StudioGuide projectId={projectId} view={view} page="settings" />
       <div className="mx-auto w-full max-w-2xl space-y-6 px-6 py-6" data-testid="studio-settings">
         <section className="space-y-1.5">
           <h2 className="text-[13px] font-medium">Switch</h2>

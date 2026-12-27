@@ -5,6 +5,7 @@ import { VisionEditor } from "@/components/factory/vision-editor";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 
 /** Write a paragraph and have the agent draft the whole vision file from it. */
@@ -120,6 +121,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
           </Button>
         )}
       </StudioHeader>
+      <StudioGuide projectId={projectId} view={view} page="vision" />
       {(draft || showForm) && (
         <div className="shrink-0 border-b border-border px-5 py-3">
           {draft ? (

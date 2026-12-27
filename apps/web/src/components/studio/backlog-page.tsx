@@ -13,6 +13,7 @@ import { BacklogMap } from "./backlog-map";
 import { BacklogNodes } from "./backlog-nodes";
 import { HandToFactory } from "./hand-dialog";
 import { LegacyOverview } from "./legacy-overview";
+import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import type { BacklogMode } from "./studio-nav";
 
@@ -144,6 +145,7 @@ export function BacklogPage({
           </Link>
         </div>
       </StudioHeader>
+      <StudioGuide projectId={projectId} view={view} page="backlog" />
       {view.handoff.note &&
         rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
           <p className="border-b border-border px-5 py-1.5 text-xs text-status-waiting">
@@ -153,6 +155,20 @@ export function BacklogPage({
       <LegacyOverview projectId={projectId} view={view} />
       {view.vision.qualityBar.length > 0 && view.doc.domains.length > 0 && (
         <QualityBar items={view.vision.qualityBar} projectId={projectId} />
+      )}
+      {view.vision.qualityBar.length === 0 && view.doc.domains.length > 0 && (
+        <p className="shrink-0 border-b border-border px-5 py-1.5 text-xs text-muted-foreground">
+          No quality bar yet. Add app-wide requirements (security, accessibility, audit) to the
+          vision&apos;s Quality bar and they go on every story handed to the factory.{" "}
+          <Link
+            to="/projects/$projectId/studio"
+            params={params}
+            search={{ page: "vision" }}
+            className="text-primary hover:underline"
+          >
+            Open the vision
+          </Link>
+        </p>
       )}
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">

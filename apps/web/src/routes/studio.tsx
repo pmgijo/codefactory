@@ -41,7 +41,7 @@ function Body({
   view: StudioView;
   mode: BacklogMode;
 }) {
-  if (page === "settings") return <StudioSettings view={view} />;
+  if (page === "settings") return <StudioSettings projectId={projectId} view={view} />;
   if (page === "vision") return <VisionPage projectId={projectId} view={view} />;
   if (page === "sources" || page === "scans") {
     return <SourcesPage projectId={projectId} view={view} tab={page} />;
