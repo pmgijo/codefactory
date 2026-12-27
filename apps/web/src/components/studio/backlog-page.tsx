@@ -9,6 +9,7 @@ import { download, ruleInventoryCsv } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
 import { BacklogList } from "./backlog-list";
 import { BacklogMap } from "./backlog-map";
+import { BacklogNodes } from "./backlog-nodes";
 import { HandToFactory } from "./hand-dialog";
 import { LegacyOverview } from "./legacy-overview";
 import { StudioHeader } from "./studio-header";
@@ -107,6 +108,15 @@ export function BacklogPage({
           <Link
             to="/projects/$projectId/studio"
             params={params}
+            search={{ page: "backlog", mode: "nodes" }}
+            aria-current={mode === "nodes" ? "page" : undefined}
+            className={cn(TOGGLE, mode === "nodes" && "bg-accent font-medium text-foreground")}
+          >
+            Nodes
+          </Link>
+          <Link
+            to="/projects/$projectId/studio"
+            params={params}
             search={{ page: "backlog", mode: "map" }}
             aria-current={mode === "map" ? "page" : undefined}
             className={cn(TOGGLE, mode === "map" && "bg-accent font-medium text-foreground")}
@@ -154,8 +164,10 @@ export function BacklogPage({
             <HandToFactory projectId={projectId} view={view} rows={selected} onDone={clear} />
           )}
         />
-      ) : (
+      ) : mode === "map" ? (
         <BacklogMap projectId={projectId} view={view} />
+      ) : (
+        <BacklogNodes projectId={projectId} view={view} />
       )}
     </>
   );

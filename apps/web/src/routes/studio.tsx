@@ -56,7 +56,7 @@ function Body({
 export function StudioPage({
   projectId,
   page,
-  mode = "map",
+  mode = "nodes",
 }: {
   projectId: string;
   page?: StudioPageKey;

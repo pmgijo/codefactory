@@ -347,9 +347,9 @@ const studioRoute = createRoute({
   path: "/projects/$projectId/studio",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { page?: (typeof STUDIO_PAGES)[number]; mode?: "map" | "list" } => {
+  ): { page?: (typeof STUDIO_PAGES)[number]; mode?: "nodes" | "map" | "list" } => {
     const page = STUDIO_PAGES.find((p) => p === s.page);
-    const mode = s.mode === "list" || s.mode === "map" ? s.mode : undefined;
+    const mode = s.mode === "list" || s.mode === "map" || s.mode === "nodes" ? s.mode : undefined;
     return { ...(page ? { page } : {}), ...(mode ? { mode } : {}) };
   },
   component: withPage(StudioPage, function Studio() {

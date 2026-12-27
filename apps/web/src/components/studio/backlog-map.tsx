@@ -167,7 +167,7 @@ function DomainBlock({
 }
 
 /** Zoom and pan of the map: a wheel with Ctrl (or a pinch) zooms, dragging the background pans. */
-function useCanvas() {
+export function useCanvas() {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);

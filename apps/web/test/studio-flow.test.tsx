@@ -9,7 +9,7 @@ describe("Product Studio", () => {
   it("goes from a paragraph to stories handed to the factory", async () => {
     const client = createMockClient();
     const projectId = "p-storefront";
-    const show = (page?: "vision" | "sources" | "backlog", mode?: "map" | "list") =>
+    const show = (page?: "vision" | "sources" | "backlog", mode?: "nodes" | "map" | "list") =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
         withRouter: true,
       });
@@ -62,6 +62,14 @@ describe("Product Studio", () => {
     fireEvent.click(side.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));
+    view.unmount();
+    // The backlog opens on the node view: domains around the product; a domain opens its
+    // capabilities as nodes, and one opens its panel.
+    view = show("backlog");
+    const nodes = within(await screen.findByTestId("studio-nodes"));
+    fireEvent.click(nodes.getByRole("button", { name: /Open Valuation/ }));
+    fireEvent.click(await nodes.findByRole("button", { name: /Site visit/ }));
+    expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();
     view.unmount();
     view = show("backlog", "map");
     const tile = await screen.findByRole("button", { name: /Site visit/ });
