@@ -18,7 +18,6 @@ import {
   History,
   Loader2,
   MessagesSquare,
-  Plus,
   Radar,
   Share2,
   StickyNote,
