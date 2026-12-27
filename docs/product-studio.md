@@ -49,7 +49,7 @@ When the project is linked to Jira (Code Factory's existing Jira sign-in), each 
 
 The first step, before the vision: what the existing code already does, mapped once.
 
-- **Not needed** when the repository has no real code yet (under 15 source files and 600 lines, not counting config, docs and lockfiles): the step shows as ticked, and synthesis treats every capability as missing. Once real code appears it offers **Map current state**.
+- **Not needed** when the repository has no real code yet (under 15 source files and 600 lines, not counting config, docs and lockfiles): the step shows as ticked, and synthesis treats every capability as missing. Once real code appears it offers **Map existing code**.
 - **Units.** The repository is split into units: the apps and packages of a workspace (npm, yarn, pnpm, lerna, Maven, Gradle, .NET solutions, Go workspaces), else its top source folders, else parts of one large codebase; a small repository is one unit.
 - **One agent per unit, four at a time**, reads its paths and a sample of its entry files and lists what the unit does: its purpose, features, screens, endpoints, data, outside systems and the units it uses, each with a file:line reference. A roll-up turns the units into a map of what is built: domains and capabilities across units, browsable on the page.
 - **Kept and refreshed only where code changed.** Each unit is fingerprinted by its files' names and sizes; **Refresh** maps only changed and new units, reuses the rest and drops removed ones. Adding sources never maps the code again. The page shows when it was last mapped, units mapped and reused, and the cost.
@@ -71,7 +71,7 @@ A drafted change signal waits in Review changes the same way.
 
 1. Start Code Factory with Studio on (above), and add the repository as a project if it isn't one yet.
 2. Make sure an agent is installed and signed in (Settings, Agents): drafts, evidence, syntheses, brainstorms and reviews use the utility model.
-3. **Current state**: **Map current state** once (skipped for a repository with no code yet).
+3. **Current state**: **Map existing code** once (skipped for a repository with no code yet).
 4. **Product vision**: if the vision file is thin, use **Draft from a paragraph**, check the draft and save it.
 5. **Sources**: add the policies and SOPs (as files or folders in the repo, or read in from Teams, documents or links).
 6. Check **Evidence**: each source should show its claims. Then **Synthesize**, with a **Focus** (one domain) for a big repository if you want to go domain by domain. Watch the panel on the Debate tab.

@@ -40,7 +40,7 @@ export function MapCodebaseButton({ projectId, view }: { projectId: string; view
           ? "Refresh"
           : cb
             ? "Try again"
-            : "Map current state"}
+            : "Map existing code"}
     </Button>
   );
 }
@@ -51,14 +51,14 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
   return (
     <>
       <StudioHeader title="Current state" detail="What the existing code already does">
-        {(view.code.real || cb) && <MapCodebaseButton projectId={projectId} view={view} />}
+        {cb && <MapCodebaseButton projectId={projectId} view={view} />}
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page="current" />
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {!view.code.real && !cb ? (
           <NotNeeded projectId={projectId} view={view} />
         ) : !cb ? (
-          <FirstTime view={view} />
+          <FirstTime projectId={projectId} view={view} />
         ) : (
           <>
             <Summary view={view} />
@@ -127,16 +127,25 @@ function NotNeeded({ projectId, view }: { projectId: string; view: StudioView })
   );
 }
 
-function FirstTime({ view }: { view: StudioView }) {
+function FirstTime({ projectId, view }: { projectId: string; view: StudioView }) {
+  const map = useStudioCommand(projectId, (c, id) => c.studio.mapCodebase(id));
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-12">
-      <div>
+      <div className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-sm font-medium">Map what the code already does, once</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           This repository has {view.code.sourceFiles.toLocaleString()} source files. Mapping them
           first means synthesis knows what is built and only plans what is missing.
         </p>
+        <Button size="sm" className="mt-1" disabled={map.isPending} onClick={map.mutate}>
+          {map.isPending ? <Loader2 className="animate-spin" /> : <Layers />}
+          Map existing code
+        </Button>
+        <p className="text-2xs text-muted-foreground">
+          Runs once. Afterwards Refresh, at the top right, maps only what changed.
+        </p>
       </div>
+      <h4 className="pt-2 text-2xs font-medium text-muted-foreground">How it works</h4>
       <ol className="flex flex-col gap-2 text-xs">
         {[
           [
@@ -166,8 +175,7 @@ function FirstTime({ view }: { view: StudioView }) {
         ))}
       </ol>
       <p className="text-2xs text-muted-foreground">
-        Press Map current state above. It keeps short summaries and file references, never copies of
-        your code.
+        It keeps short summaries and file references, never copies of your code.
       </p>
     </div>
   );

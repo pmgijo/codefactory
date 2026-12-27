@@ -26,7 +26,7 @@ const WHAT = {
     lines: [
       "Deleted: the map of what the code does, each unit's profile, and the evidence taken from the code.",
       "Kept: your sources, the backlog, decisions, runs, and every file in your repository.",
-      "Map current state again whenever you like; it reads the code from scratch.",
+      "Map existing code again whenever you like; it reads the code from scratch.",
     ],
     button: "Clear current-state map",
   },

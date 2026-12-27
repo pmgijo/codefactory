@@ -68,7 +68,7 @@ describe("Product Studio", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Map current state first/ }));
     view.unmount();
     view = show("current");
-    fireEvent.click(await screen.findByRole("button", { name: /Map current state/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Map existing code/ }));
     expect(await screen.findByText("Order a valuation")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Units/ }));
     expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
