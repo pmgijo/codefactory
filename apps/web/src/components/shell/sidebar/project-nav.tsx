@@ -13,6 +13,7 @@ import {
   MessagesSquare,
   Settings2,
   ShieldAlert,
+  Sparkles,
   SquareKanban,
   Target,
   Workflow,
@@ -110,10 +111,17 @@ export function ProjectNav({ project }: { project: Project }) {
           </SideLink>
           <SideLink
             link={{ to: "/projects/$projectId/studio", params, search: { page: "sources" } }}
-            active={studioActive(["sources", "scans"])}
+            active={studioActive(["sources", "evidence"])}
             icon={<FolderSearch />}
           >
             Sources
+          </SideLink>
+          <SideLink
+            link={{ to: "/projects/$projectId/studio", params, search: { page: "synthesize" } }}
+            active={studioActive(["synthesize", "scans"])}
+            icon={<Sparkles />}
+          >
+            Synthesize
           </SideLink>
           <SideLink
             link={{ to: "/projects/$projectId/studio", params, search: { page: "backlog" } }}

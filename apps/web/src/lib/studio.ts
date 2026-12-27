@@ -49,6 +49,9 @@ export function studioWorking(view: StudioView | undefined): boolean {
   return (
     view.doc.vision.draft?.status === "drafting" ||
     view.doc.scans.some((s) => s.status === "running") ||
+    view.doc.sources.some((s) => s.evidence?.status === "reading") ||
+    view.doc.codeEvidence?.status === "reading" ||
+    view.doc.signals.some((g) => g.status === "drafting") ||
     view.doc.brainstorms.some((b) => b.rounds.some((r) => r.status === "thinking")) ||
     view.doc.domains.some((d) =>
       d.capabilities.some((c) => c.epics.some((e) => e.review?.status === "reviewing")),

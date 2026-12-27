@@ -339,7 +339,15 @@ const contextRoute = createRoute({
   }),
 });
 
-const STUDIO_PAGES = ["vision", "sources", "scans", "backlog", "settings"] as const;
+const STUDIO_PAGES = [
+  "vision",
+  "sources",
+  "evidence",
+  "synthesize",
+  "scans",
+  "backlog",
+  "settings",
+] as const;
 
 /** A project's Product Studio: `?page=` opens one of its pages, `?mode=` the backlog's map or list. */
 const studioRoute = createRoute({

@@ -7,6 +7,7 @@ import { BacklogPage } from "@/components/studio/backlog-page";
 import { SourcesPage } from "@/components/studio/sources-page";
 import { type BacklogMode, StudioNav, type StudioPageKey } from "@/components/studio/studio-nav";
 import { StudioSettings } from "@/components/studio/studio-settings";
+import { SynthesizePage } from "@/components/studio/synthesize-page";
 import { VisionPage } from "@/components/studio/vision-page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useStudio, useStudioEnabled } from "@/lib/studio";
@@ -43,8 +44,11 @@ function Body({
 }) {
   if (page === "settings") return <StudioSettings projectId={projectId} view={view} />;
   if (page === "vision") return <VisionPage projectId={projectId} view={view} />;
-  if (page === "sources" || page === "scans") {
+  if (page === "sources" || page === "evidence") {
     return <SourcesPage projectId={projectId} view={view} tab={page} />;
+  }
+  if (page === "synthesize" || page === "scans") {
+    return <SynthesizePage projectId={projectId} view={view} />;
   }
   return <BacklogPage projectId={projectId} view={view} mode={mode} />;
 }
@@ -108,6 +112,7 @@ export function StudioPage({
               goals: view?.vision.goals.length ?? 0,
               sources: doc?.sources.length ?? 0,
               toDecide: doc ? toDecide(doc) : 0,
+              toReview: doc ? doc.changes.filter((c) => c.status === "pending").length : 0,
             }}
           />
         )}

@@ -9,6 +9,7 @@ import { LegacyPanel } from "./legacy-panel";
 import { StudioSidePanel } from "./side-panel";
 import { SpecialistReview } from "./specialist-review";
 import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
+import { BreakDownButton, evidenceFrom } from "./synth-bits";
 
 export const LOOK_LABEL: Record<CapabilityLook, string> = {
   built: "Built",
@@ -57,6 +58,47 @@ export function ImpactBars({ gap }: { gap: StudioGap | null }) {
         />
       ))}
     </span>
+  );
+}
+
+/**
+ * Why the capability is on the map: what the synthesis panel agreed (and where a specialist still
+ * disagrees), and the evidence that backs it, with how many sources that is.
+ */
+function CapabilityWhy({ view, capability }: { view: StudioView; capability: StudioCapability }) {
+  const { doc } = view;
+  const evidence = doc.evidence.filter(
+    (e) => e.capabilityId === capability.id || capability.evidence.includes(e.id),
+  );
+  const sources = new Set(evidence.map((e) => e.sourceId)).size;
+  const d = capability.decision;
+  return (
+    <div className="space-y-2" data-testid="studio-capability-why">
+      {d?.agreed && (
+        <div className="space-y-0.5 rounded-md bg-accent/40 px-3 py-2 text-xs">
+          <p className="text-2xs font-medium text-muted-foreground">The panel agreed</p>
+          <p>{d.agreed}</p>
+          {d.disagreed && (
+            <p className="text-2xs text-status-waiting">Still disputed: {d.disagreed}</p>
+          )}
+        </div>
+      )}
+      <details className="text-xs" open={evidence.length > 0 && evidence.length <= 4}>
+        <summary className="cursor-pointer text-2xs text-muted-foreground select-none">
+          {evidence.length === 0
+            ? "No evidence backs it yet"
+            : `Backed by ${evidence.length} ${evidence.length === 1 ? "claim" : "claims"} from ${sources} ${sources === 1 ? "source" : "sources"}`}
+        </summary>
+        <ul className="mt-1 space-y-1">
+          {evidence.slice(0, 30).map((e) => (
+            <li key={e.id} className="text-2xs">
+              <span>{e.claim}</span>
+              <span className="ml-1.5 text-muted-foreground">({evidenceFrom(doc, e)})</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
   );
 }
 
@@ -122,12 +164,31 @@ export function CapabilityPanel({
                 </p>
               )}
             </div>
+            <CapabilityWhy view={view} capability={capability} />
             <LegacyPanel projectId={projectId} view={view} capability={capability} />
-            {capability.epics.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                No epics yet. In Sources, run a scan with this capability's name as the focus to
-                find them.
-              </p>
+            {capability.epics.length === 0 ? (
+              <div className="space-y-2 rounded-md border border-dashed border-border px-3 py-3 text-xs">
+                <p className="text-muted-foreground">
+                  {sum.look === "built"
+                    ? "Built, so no epics are needed. Break it down anyway if there's more to do."
+                    : "No epics yet. The specialist panel can break it into epics and stories with acceptance criteria from its evidence."}
+                </p>
+                <BreakDownButton
+                  projectId={projectId}
+                  view={view}
+                  capabilityId={capability.id}
+                  size="sm"
+                />
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <BreakDownButton
+                  projectId={projectId}
+                  view={view}
+                  capabilityId={capability.id}
+                  label="Break down again"
+                />
+              </div>
             )}
             {capability.epics.map((epic) => (
               <section key={epic.id} className="space-y-1">
@@ -140,6 +201,12 @@ export function CapabilityPanel({
                       {epic.title}
                     </h4>
                     <p className="text-2xs text-muted-foreground">Source: {sourceLabel(epic)}</p>
+                    {epic.decision?.agreed &&
+                      epic.decision.agreed !== capability.decision?.agreed && (
+                        <p className="text-2xs text-muted-foreground">
+                          Panel: {epic.decision.agreed}
+                        </p>
+                      )}
                   </div>
                   <Button
                     size="xs"

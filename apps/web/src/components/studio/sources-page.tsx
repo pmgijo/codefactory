@@ -5,21 +5,22 @@ import type {
   StudioView,
 } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Loader2, Radar, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
-import { EmptyState } from "@/components/common/bits";
 import { AddSourceDialog } from "@/components/requirements/add-source-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { EvidenceList } from "./evidence-list";
 import { LegacyModules } from "./legacy-modules";
 import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
-import { KIND_LABEL, ScanRow, SourceRow } from "./source-rows";
+import { KIND_LABEL, SourceRow } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
+import { SynthesizeButton } from "./synth-bits";
 
 type AddKind = Exclude<StudioSourceKind, "read">;
 
@@ -100,7 +101,7 @@ function AddSource({
       {kind === "note" && (
         <Textarea
           aria-label="Note"
-          placeholder="Paste the clause, SOP or notes the scan should read"
+          placeholder="Paste the clause, SOP or notes Studio should read"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={4}
@@ -109,7 +110,7 @@ function AddSource({
       )}
       <p className="text-2xs text-muted-foreground">
         {kind === "note"
-          ? "The scan reads the note as written."
+          ? "Studio reads the note into evidence as written."
           : kind === "legacy"
             ? "The legacy app: a folder in the project, another checkout on this computer, or a GitHub repository link (cloned once into Code Factory's data folder with your git sign-in). Its modules are scanned one at a time into features, business rules and contracts."
             : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
@@ -130,9 +131,10 @@ const TAB =
   "flex h-7 items-center rounded-[5px] px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground";
 
 /**
- * Product Studio's Sources: the list of what scans read beside the code, one Add source menu
- * (each way opens its form in a side panel, never a dialog), Run scan, and the Scans history.
- * With no sources yet, the ways to add one show as cards.
+ * Product Studio's Sources: the list of what Studio reads beside the code, one Add source menu
+ * (each way opens its form in a side panel, never a dialog), and the Evidence each source was read
+ * into. Synthesize turns the evidence into the map. With no sources yet, the ways to add one show
+ * as cards.
  */
 export function SourcesPage({
   projectId,
@@ -141,18 +143,15 @@ export function SourcesPage({
 }: {
   projectId: string;
   view: StudioView;
-  tab: "sources" | "scans";
+  tab: "sources" | "evidence";
 }) {
-  const { sources, scans } = view.doc;
+  const { sources } = view.doc;
   const [picked, setPicked] = useState<SourceOptionKey | null>(null);
-  const [focus, setFocus] = useState("");
   const read = useStudioAction(
     projectId,
     (c, id, req: AddBriefSourceRequest) => c.studio.addReadSource(id, req),
-    { success: "Source added" },
+    { success: "Source added. It's being read into evidence." },
   );
-  const running = scans.some((s) => s.status === "running");
-  const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
   const navigate = useNavigate();
   const params = { projectId };
   const pick = (key: SourceOptionKey) => {
@@ -161,29 +160,12 @@ export function SourcesPage({
       void navigate({ to: "/projects/$projectId/studio", params, search: { page: "sources" } });
     }
   };
-  const lastScan = scans.find((s) => s.status === "done")?.finishedAt ?? null;
-  // The newest scan, shown above the list while it runs or when it failed, so Sources never
-  // just spins: it says what the scan is doing, or why it stopped.
-  const latest = scans[0];
   const option = picked ? sourceOption(picked) : null;
   return (
     <>
-      <StudioHeader title={tab === "scans" ? "Scans" : "Sources"}>
-        <Input
-          aria-label="Scan focus"
-          placeholder="Focus (optional), such as Valuation"
-          value={focus}
-          onChange={(e) => setFocus(e.target.value)}
-          className="h-7 w-56 text-xs"
-        />
+      <StudioHeader title={tab === "evidence" ? "Evidence" : "Sources"}>
         <AddSourceMenu onPick={pick} />
-        <Button
-          size="sm"
-          disabled={running || run.isPending}
-          onClick={() => run.mutate(focus.trim(), { onSuccess: () => setFocus("") })}
-        >
-          {running ? <Loader2 className="animate-spin" /> : <Radar />} Run scan
-        </Button>
+        <SynthesizeButton projectId={projectId} view={view} />
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page={tab} />
       <div className="flex items-center gap-1 border-b border-border px-4 py-1">
@@ -198,10 +180,11 @@ export function SourcesPage({
         <Link
           to="/projects/$projectId/studio"
           params={params}
-          search={{ page: "scans" }}
-          className={cn(TAB, tab === "scans" && "bg-accent font-medium text-foreground")}
+          search={{ page: "evidence" }}
+          className={cn(TAB, tab === "evidence" && "bg-accent font-medium text-foreground")}
         >
-          Scans <span className="ml-1.5 text-2xs text-muted-foreground">{scans.length}</span>
+          Evidence{" "}
+          <span className="ml-1.5 text-2xs text-muted-foreground">{view.doc.evidence.length}</span>
         </Link>
       </div>
       <div className="flex min-h-0 flex-1">
@@ -211,36 +194,15 @@ export function SourcesPage({
               <SourceCards onPick={pick} />
             ) : (
               <>
-                {latest && latest.status !== "done" && (
-                  <ul className="bg-accent/30" data-testid="studio-latest-scan">
-                    <ScanRow scan={latest} />
-                  </ul>
-                )}
                 <LegacyModules projectId={projectId} view={view} />
                 <ul data-testid="studio-sources">
                   {sources.map((s) => (
-                    <SourceRow
-                      key={s.id}
-                      projectId={projectId}
-                      source={s}
-                      scannedAt={lastScan && lastScan >= s.addedAt ? lastScan : null}
-                    />
+                    <SourceRow key={s.id} projectId={projectId} source={s} />
                   ))}
                 </ul>
               </>
             ))}
-          {tab === "scans" &&
-            (scans.length > 0 ? (
-              <ul data-testid="studio-scans">
-                {scans.map((s) => (
-                  <ScanRow key={s.id} scan={s} />
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={<Radar />} title="No scans yet" className="flex-1">
-                Run scan reads the vision file, your sources and the code, and proposes the backlog.
-              </EmptyState>
-            ))}
+          {tab === "evidence" && <EvidenceList projectId={projectId} view={view} />}
         </div>
         {tab === "sources" && picked && option && (
           <StudioSidePanel label={option.label} testId="studio-source-panel">

@@ -2,6 +2,7 @@ import type { StudioView } from "@codefactory/contracts";
 import { PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
+import { usageText } from "./synth-bits";
 
 /**
  * Product Studio's settings: how it's switched on and where its work goes. It has no switches of
@@ -26,10 +27,28 @@ export function StudioSettings({ projectId, view }: { projectId: string; view: S
           </p>
         </section>
         <section className="space-y-1.5">
-          <h2 className="text-[13px] font-medium">Drafting and scans</h2>
+          <h2 className="text-[13px] font-medium">Agents</h2>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            The vision draft and the scans are written by the utility model, the agent chosen in
-            Settings, Agents. Nothing is written to your repository.
+            The vision draft, reading sources into evidence, the panel's debates, breakdowns,
+            brainstorms and reviews are run by the utility model, the agent chosen in Settings,
+            Agents. Nothing is written to your repository.
+          </p>
+        </section>
+        <section className="space-y-1.5" data-testid="studio-usage">
+          <h2 className="text-[13px] font-medium">Usage</h2>
+          <dl className="grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-md border border-border px-3 py-2">
+              <dt className="text-2xs text-muted-foreground">This month</dt>
+              <dd className="mt-0.5 font-medium tabular-nums">{usageText(view.usage.month)}</dd>
+            </div>
+            <div className="rounded-md border border-border px-3 py-2">
+              <dt className="text-2xs text-muted-foreground">All time on this project</dt>
+              <dd className="mt-0.5 font-medium tabular-nums">{usageText(view.usage.total)}</dd>
+            </div>
+          </dl>
+          <p className="text-2xs text-muted-foreground">
+            Each run's cost is on the Synthesize page. Code Factory's Usage page counts Studio as
+            its own line, Product Studio.
           </p>
         </section>
         <section className="space-y-1.5">

@@ -1,6 +1,6 @@
 import type { StudioCapability, StudioEpic, StudioView } from "@codefactory/contracts";
 import { Maximize2 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { capabilitySummary, type StoryStage, storyStage } from "@/lib/studio-backlog";
 import { isGap, legacyFeatures } from "@/lib/studio-legacy";
 import { useCanvas } from "./backlog-map";
@@ -19,6 +19,7 @@ import {
 } from "./node-layout";
 import { C, Edge, FocusRing, type Kind, KindTag, type Mark, pctOf, ring } from "./node-parts";
 import { DomainRing, Lane, Legend, NeedsYou, SmallDomain } from "./node-widgets";
+import { BreakDownButton } from "./synth-bits";
 
 type Level =
   | { at: "product" }
@@ -299,22 +300,28 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           const sel = picked === c.id;
           const mark = capMark(c);
           return (
-            <CapabilityCard
-              key={c.id}
-              capability={c}
-              x={x}
-              y={y}
-              selected={sel}
-              mark={mark}
-              faded={!passes(c)}
-              legacy={legacy.has(c.id)}
-              epicMarks={c.epics.slice(0, 8).map(epicMark)}
-              onClick={() =>
-                sel
-                  ? go({ at: "capability", domain: domain.id, capability: c.id })
-                  : setPicked(c.id)
-              }
-            />
+            <Fragment key={c.id}>
+              <CapabilityCard
+                capability={c}
+                x={x}
+                y={y}
+                selected={sel}
+                mark={mark}
+                faded={!passes(c)}
+                legacy={legacy.has(c.id)}
+                epicMarks={c.epics.slice(0, 8).map(epicMark)}
+                onClick={() =>
+                  sel
+                    ? go({ at: "capability", domain: domain.id, capability: c.id })
+                    : setPicked(c.id)
+                }
+              />
+              {c.state !== "built" && c.epics.length === 0 && (
+                <div style={{ position: "absolute", left: x + 12, top: y + CAP_CARD.h - 34 }}>
+                  <BreakDownButton projectId={projectId} view={view} capabilityId={c.id} />
+                </div>
+              )}
+            </Fragment>
           );
         })}
       </>

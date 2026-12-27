@@ -9,16 +9,17 @@ CODEFACTORY_PRODUCT_STUDIO=1 codefactory     # an install
 
 When it's on, the sidebar's **Product** section lists Studio's pages for the project you're in, and the project's Vision and Requirements pages give way to them (Studio covers both):
 
-1. **Product vision.** The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there (with the change shown first, and the vision PR in a GitHub project) is the approval. Its goals are numbered `g1`, `g2`… for the scans.
-2. **Sources.** A list of what a scan reads beside the code, with when it was last scanned. One **Add source** button opens a small searchable menu, and the chosen kind opens its form in a side panel; with no sources yet, the kinds show as cards. The kinds: **Paste**, **File** (.docx, .vtt, .srt, .html, .txt), **Link** (a public page), **Teams** (a meeting or chat, through the Teams sign-in), **Confluence** (a page, through the Atlassian sign-in and its MCP server, as Jira uses), **SharePoint** (a file or folder, through the Microsoft sign-in; while Studio is on, that sign-in also asks to read files), a **project file, folder or note**, and the **legacy app** (below). The first six are read the way Requirements reads its sources, with the same readers and the same form. A read source's text is tidied and masked like a brief's and kept in the data folder (`studio-sources`), never in the project. **Run scan** reads the vision file, the sources and an outline of the code, and proposes the backlog. **Scans** lists every scan with what it read and found.
-3. **Backlog.** Domain › capability › epic › story. Each capability is marked built, partial or missing, with its gap's impact (high, medium, low) and what it holds back. Each epic links to its source (a goal, a source, the code or a brainstorm), and each story carries acceptance criteria. The vision's **quality bar** shows as its own row at the top: app-wide requirements that apply to every story.
+1. **Product vision.** The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there (with the change shown first, and the vision PR in a GitHub project) is the approval. Its goals are numbered `g1`, `g2`… for syntheses to cite.
+2. **Sources.** A list of what Studio reads beside the code, each with how much evidence it gave. One **Add source** button opens a small searchable menu, and the chosen kind opens its form in a side panel; with no sources yet, the kinds show as cards. The kinds: **Paste**, **File** (.docx, .vtt, .srt, .html, .txt), **Link** (a public page), **Teams** (a meeting or chat, through the Teams sign-in), **Confluence** (a page, through the Atlassian sign-in and its MCP server, as Jira uses), **SharePoint** (a file or folder, through the Microsoft sign-in; while Studio is on, that sign-in also asks to read files), a **project file, folder or note**, and the **legacy app** (below). The first six are read the way Requirements reads its sources, with the same readers and the same form. A read source's text is tidied and masked like a brief's and kept in the data folder (`studio-sources`), never in the project. Adding a source only reads it into **evidence** (below); the **Evidence** tab lists every claim by source.
+3. **Synthesize.** The one step that changes the map (below). Its page shows the flow (evidence, the panel debating the map, gaps broken down, your review, the backlog), the changes to review, the panel's debate, and earlier runs with what each cost.
+4. **Backlog.** Domain › capability › epic › story. Each capability is marked built, partial or missing, with its gap's impact (high, medium, low) and what it holds back. Each epic links to its source (a goal, a source, the code or a brainstorm), and each story carries acceptance criteria. The vision's **quality bar** shows as its own row at the top: app-wide requirements that apply to every story.
    - **Nodes**: the product in the middle with its domains around it, each a ring that fills as it is built, its capabilities as dots. Opening a domain brings it forward with its capabilities as cards on an arc and the other domains along the side; a capability opens its side panel. It fills its panel; nodes never overlap, and with more nodes than fit the panel scrolls. Each node is captioned Domain, Capability, Epic or Story, a line under the breadcrumb says what a click does, and what waits on you sits beside it.
    - **Heatmap** (the default): one column per domain, a tile per capability coloured by how far it is built (green built, amber partly, dashed not started), with what waits on you and the legacy badge on each tile. Columns wrap to the panel's width, so hundreds of capabilities still fit. A tile opens its side panel.
    - **Map**: domains with their capabilities on a canvas that zooms (buttons, Ctrl+wheel or pinch) and pans (drag, or the wheel). A domain folds to a progress bar with its high-impact gaps and what waits on you; past four domains they start folded. A capability opens a side panel with its epics and stories.
    - **List**: review. Filter by status, select several, accept or reject, and **Hand to Factory**.
    - **Brainstorm** (in a capability's panel, on the capability or any epic): ask the product strategist; it answers with thoughts and ideas shaped as stories, and the ones you pick join the backlog as proposed (for a capability, under a new epic). Earlier questions go with each new one, and later scans keep these stories until you decide.
    - **Ask the specialists** (on each epic): customer experience, policy and risk, the codebase analyst and synthetic users (the people your SOP sources describe) each review it from their angle and agree, raise a concern or object. Objections show first; nothing is merged or hidden.
-4. **Studio settings.** How the studio is switched on and where its work goes.
+5. **Studio settings.** How the studio is switched on, where its work goes, and what its agent calls cost this month and in all.
 
 ## Legacy mapping
 
@@ -44,14 +45,26 @@ Handing over accepted stories raises one GitHub issue per story, labelled for th
 
 When the project is linked to Jira (Code Factory's existing Jira sign-in), each handed story is also raised as a Jira story, under a Jira epic made for its epic, with the GitHub issue's link. Jira is a mirror: if it refuses, the issues are raised all the same and the hand-off says why.
 
-## Running a real scan
+## Evidence and synthesis
+
+A big project has ten sources or more, so no single source reworks the map:
+
+- **Evidence.** Adding or changing a source reads it into short claims (requirements, rules, pain points, goals, facts), each with where it came from (a clause, section or path) and the capability on the map it backs, or "not on the map yet". The code is read the same way, from its outline. A source whose text hasn't changed since it was read isn't read again.
+- **Synthesize.** A panel weighs all the evidence, the code and the vision together. The lead analyst drafts the map, the four specialists (customer experience, policy and risk, the codebase analyst, synthetic users from the SOPs) critique it side by side, and the lead settles a final answer, saying what was agreed and where a specialist still disagrees. Each capability that is partly built or missing and has no epics, or has new evidence, is then broken into epics and stories with acceptance criteria the same way, three at a time. Each step has its own time limit, so a big product takes as long as it needs without one call holding everything.
+- **Review changes.** On an empty map the first synthesis goes straight in. After that a synthesis proposes one set of changes: new or merged capabilities, updates, new epics and stories, rewordings, and conflicts between sources (side by side, to pick one). Nothing changes until you accept; an item you decided on is only ever proposed an edit. Each change shows what it was and becomes, why, its evidence and the debate behind it.
+- **Break down** (on a heatmap tile or node card with no epics, and in the capability's panel) runs the breakdown for one capability; with nothing under it yet, the result goes straight in.
+- **Usage.** Every Studio agent call's tokens and cost go into Code Factory's usage ledger as Product Studio, so the Usage page shows them as their own line; each run shows its own cost.
+
+A drafted change signal waits in Review changes the same way.
+
+## Running a real synthesis
 
 1. Start Code Factory with Studio on (above), and add the repository as a project if it isn't one yet.
-2. Make sure an agent is installed and signed in (Settings, Agents): drafts, scans, brainstorms and reviews use the utility model.
+2. Make sure an agent is installed and signed in (Settings, Agents): drafts, evidence, syntheses, brainstorms and reviews use the utility model.
 3. **Product vision**: if the vision file is thin, use **Draft from a paragraph**, check the draft and save it.
 4. **Sources**: add the policies and SOPs (as files or folders in the repo, or read in from Teams, documents or links).
-5. **Run scan** with a **Focus** for a big repository, such as one domain, so the code outline and the answer stay in one request. Scan domain by domain.
-6. **Backlog**: read the map, review in the list, brainstorm and ask the specialists where it helps, accept, and **Hand to Factory**.
+5. Check **Evidence**: each source should show its claims. Then **Synthesize**, with a **Focus** (one domain) for a big repository if you want to go domain by domain. Watch the panel on the Debate tab.
+6. **Review changes** (after the first run), then the **Backlog**: open a capability to see why it's there, **Break down** any left without epics, accept stories, and **Hand to Factory**.
 
 ## Storage
 

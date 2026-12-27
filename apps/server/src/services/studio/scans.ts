@@ -1,14 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
-import {
-  type AddBriefSourceRequest,
-  type AddStudioSourceRequest,
-  STUDIO_SCANS_KEPT,
-  type StudioDoc,
-  type StudioScan,
-  type StudioSource,
-  type StudioView,
+import type {
+  AddBriefSourceRequest,
+  AddStudioSourceRequest,
+  StudioDoc,
+  StudioSource,
+  StudioView,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound } from "../errors";
 import { normalizeCloneUrl } from "../projects/detect";
@@ -16,7 +14,7 @@ import { readSource } from "../requirements/sources";
 import { prepareSourceText } from "../requirements/text";
 import { clausesOf } from "./clauses";
 import { legacyRoot } from "./legacy-files";
-import { checkSourcePath, codeOutline, readText, SOURCE_FILE_MAX, sourceText } from "./material";
+import { checkSourcePath, readText, SOURCE_FILE_MAX, sourceText } from "./material";
 import type { StudioService } from "./studio-service";
 
 /** Sources one project keeps. */

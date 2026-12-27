@@ -16,6 +16,7 @@ import { LegacyOverview } from "./legacy-overview";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import type { BacklogMode } from "./studio-nav";
+import { pendingChanges, SynthesizeButton } from "./synth-bits";
 
 const TOGGLE =
   "flex h-6 items-center rounded-[4px] px-2 text-xs text-muted-foreground hover:text-foreground";
@@ -152,6 +153,23 @@ export function BacklogPage({
             {view.handoff.note}
           </p>
         )}
+      {pendingChanges(view.doc).length > 0 && (
+        <p
+          className="shrink-0 border-b border-border bg-accent/40 px-5 py-1.5 text-xs"
+          data-testid="studio-changes-banner"
+        >
+          {pendingChanges(view.doc).length} changes from the latest synthesis wait for your review.
+          The map below doesn't have them yet.{" "}
+          <Link
+            to="/projects/$projectId/studio"
+            params={params}
+            search={{ page: "synthesize" }}
+            className="font-medium text-primary hover:underline"
+          >
+            Review changes
+          </Link>
+        </p>
+      )}
       <LegacyOverview projectId={projectId} view={view} />
       {view.vision.qualityBar.length > 0 && view.doc.domains.length > 0 && (
         <QualityBar items={view.vision.qualityBar} projectId={projectId} />
@@ -172,14 +190,16 @@ export function BacklogPage({
       )}
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">
-          Run a scan from Sources. It reads your vision, your sources and the code, and proposes the
-          domains, capabilities, epics and stories.
-          <div className="mt-3">
-            <Button size="sm" asChild>
+          Add sources, then press Synthesize. A panel of specialists weighs your vision, the
+          evidence from your sources and the code, debates, and builds the domains, capabilities,
+          epics and stories.
+          <div className="mt-3 flex justify-center gap-2">
+            <Button size="sm" variant="outline" asChild>
               <Link to="/projects/$projectId/studio" params={params} search={{ page: "sources" }}>
                 Go to Sources
               </Link>
             </Button>
+            <SynthesizeButton projectId={projectId} view={view} />
           </div>
         </EmptyState>
       ) : mode === "list" ? (

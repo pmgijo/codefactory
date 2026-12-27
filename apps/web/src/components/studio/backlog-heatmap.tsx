@@ -1,11 +1,12 @@
 import type { StudioCapability, StudioDomain, StudioView } from "@codefactory/contracts";
 import { History } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { capabilitySummary } from "@/lib/studio-backlog";
 import { legacyFeatures } from "@/lib/studio-legacy";
 import { CapabilityPanel } from "./capability-panel";
 import { C, Impact, KindTag, type Mark, StatusMark } from "./node-parts";
 import { Legend, NeedsYou } from "./node-widgets";
+import { BreakDownButton } from "./synth-bits";
 
 type Filter = "all" | "impact" | "partial" | "missing" | "decide";
 
@@ -112,6 +113,11 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                 legacy={legacy}
                 selected={selected}
                 onSelect={(id) => setSelected(id === selected ? null : id)}
+                breakDown={(c) =>
+                  c.state !== "built" && c.epics.length === 0 ? (
+                    <BreakDownButton projectId={projectId} view={view} capabilityId={c.id} />
+                  ) : null
+                }
               />
             ))}
           </div>
@@ -137,6 +143,7 @@ function DomainColumn({
   legacy,
   selected,
   onSelect,
+  breakDown,
 }: {
   domain: StudioDomain;
   info: (c: StudioCapability) => {
@@ -148,6 +155,8 @@ function DomainColumn({
   legacy: Set<string>;
   selected: string | null;
   onSelect: (id: string) => void;
+  /** The Break down button for a capability with nothing under it yet. */
+  breakDown: (c: StudioCapability) => ReactNode;
 }) {
   const marks = domain.capabilities.map((c) => info(c).mark);
   const done = marks.filter((m) => m === "done").length;
@@ -187,14 +196,12 @@ function DomainColumn({
       {domain.capabilities.map((c) => {
         const { mark, pct: cpct, sum } = info(c);
         const on = selected === c.id;
+        const action = breakDown(c);
         return (
-          <button
+          <div
             key={c.id}
-            type="button"
-            aria-pressed={on}
             data-look={mark}
-            onClick={() => onSelect(c.id)}
-            className="flex flex-col gap-1.5 rounded-md px-2.5 py-2 text-left transition-[filter] hover:brightness-125"
+            className="flex flex-col rounded-md transition-[filter] hover:brightness-125"
             style={{
               ...TILE[mark],
               ...(on
@@ -204,39 +211,49 @@ function DomainColumn({
               color: C.text,
             }}
           >
-            <span className="flex items-center gap-2">
-              <StatusMark mark={mark as Mark} />
-              <span className="line-clamp-2 min-w-0 flex-1 text-[12.5px] leading-tight font-semibold">
-                {c.name}
-              </span>
-              <span className="text-2xs tabular-nums" style={{ color: C.soft }}>
-                {cpct}%
-              </span>
-            </span>
-            <span className="flex items-center gap-2 pl-5 text-2xs" style={{ color: C.muted }}>
-              <span>
-                {c.epics.length === 0
-                  ? "No epics yet, run a scan"
-                  : `${c.epics.length} epic${c.epics.length === 1 ? "" : "s"}`}
-              </span>
-              {sum.toDecide > 0 && (
-                <span className="flex items-center gap-1" style={{ color: "var(--st-yes-text)" }}>
-                  <span className="size-1.5 rounded-full" style={{ background: C.yes }} />
-                  {sum.toDecide} to decide
+            <button
+              type="button"
+              aria-pressed={on}
+              onClick={() => onSelect(c.id)}
+              className="flex flex-col gap-1.5 px-2.5 py-2 text-left"
+            >
+              <span className="flex items-center gap-2">
+                <StatusMark mark={mark as Mark} />
+                <span className="line-clamp-2 min-w-0 flex-1 text-[12.5px] leading-tight font-semibold">
+                  {c.name}
                 </span>
-              )}
-              {legacy.has(c.id) && (
-                <span className="flex items-center gap-0.5" title="Legacy features map to it">
-                  <History size={10} /> Legacy
+                <span className="text-2xs tabular-nums" style={{ color: C.soft }}>
+                  {cpct}%
                 </span>
-              )}
-              {mark !== "done" && c.gap && (
-                <span className="ml-auto">
-                  <Impact level={IMPACT_LEVEL[c.gap.impact]} label="" />
+              </span>
+              <span className="flex items-center gap-2 pl-5 text-2xs" style={{ color: C.muted }}>
+                <span>
+                  {c.epics.length === 0
+                    ? mark === "done"
+                      ? "Built"
+                      : "No epics yet"
+                    : `${c.epics.length} epic${c.epics.length === 1 ? "" : "s"}`}
                 </span>
-              )}
-            </span>
-          </button>
+                {sum.toDecide > 0 && (
+                  <span className="flex items-center gap-1" style={{ color: "var(--st-yes-text)" }}>
+                    <span className="size-1.5 rounded-full" style={{ background: C.yes }} />
+                    {sum.toDecide} to decide
+                  </span>
+                )}
+                {legacy.has(c.id) && (
+                  <span className="flex items-center gap-0.5" title="Legacy features map to it">
+                    <History size={10} /> Legacy
+                  </span>
+                )}
+                {mark !== "done" && c.gap && (
+                  <span className="ml-auto">
+                    <Impact level={IMPACT_LEVEL[c.gap.impact]} label="" />
+                  </span>
+                )}
+              </span>
+            </button>
+            {action && <div className="px-2.5 pb-2 pl-7.5">{action}</div>}
+          </div>
         );
       })}
     </section>

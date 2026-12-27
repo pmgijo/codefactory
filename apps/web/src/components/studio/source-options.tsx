@@ -150,9 +150,9 @@ export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void
       <div className="space-y-1">
         <h3 className="text-[15px] font-semibold tracking-tight">Add your first source</h3>
         <p className="text-xs text-muted-foreground">
-          Scans always read the code. Add the policies, SOPs and docs the product has to follow, and
-          the meetings, chats and mail where people said what they need, so the backlog can point to
-          them.
+          Studio always reads the code. Add the policies, SOPs and docs the product has to follow,
+          and the meetings, chats and mail where people said what they need, so the backlog can
+          point to them.
         </p>
       </div>
       {(["add", "connected"] as const).map((group) => (

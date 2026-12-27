@@ -4,25 +4,31 @@ import { ArrowRight, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { StudioPageKey } from "./studio-nav";
 
-type Step = "vision" | "sources" | "scan" | "backlog" | "factory";
+type Step = "vision" | "sources" | "synthesize" | "review" | "backlog" | "factory";
 
 const STEPS: { key: Step; label: string; page: StudioPageKey }[] = [
   { key: "vision", label: "Vision", page: "vision" },
   { key: "sources", label: "Sources", page: "sources" },
-  { key: "scan", label: "Scan", page: "scans" },
-  { key: "backlog", label: "Review", page: "backlog" },
+  { key: "synthesize", label: "Synthesize", page: "synthesize" },
+  { key: "review", label: "Review changes", page: "synthesize" },
+  { key: "backlog", label: "Backlog", page: "backlog" },
   { key: "factory", label: "Factory", page: "backlog" },
 ];
 
 /** What each page is for and what to do there, in one line. */
 const NOW: Record<StudioPageKey, string> = {
   vision:
-    "Start here: say what the product is for. Its goals and quality bar steer every scan and go on every story.",
+    "Start here: say what the product is for. Its goals and quality bar steer every synthesis and go on every story.",
   sources:
-    "Add what the scan should read beside the code: policies, SOPs, docs, meetings, the legacy app. Then press Run scan.",
-  scans: "Each scan read the vision, your sources and the code, and proposed the backlog.",
+    "Add policies, SOPs, docs, meetings or the legacy app. Each is read into evidence right away; the map only changes when you press Synthesize.",
+  evidence:
+    "Every claim read from your sources and the code, with where it came from and the capability it backs. Synthesize weighs all of it at once.",
+  synthesize:
+    "The specialist panel weighs all the evidence and the code, debates, and proposes one set of changes. Accept or reject each; you can see how they decided.",
+  scans:
+    "The specialist panel weighs all the evidence and the code, debates, and proposes one set of changes. Accept or reject each; you can see how they decided.",
   backlog:
-    "What the scans found, built or not. Open a capability, accept the stories worth building, then hand them to the factory.",
+    "The map the panel built and you accepted. Open a capability to see why it's there, break it down, accept the stories worth building, then hand them to the factory.",
   settings: "How Product Studio is switched on and where its work goes.",
 };
 
@@ -34,7 +40,10 @@ function done(view: StudioView): Record<Step, boolean> {
   return {
     vision: view.vision.goals.length > 0,
     sources: view.doc.sources.length > 0,
-    scan: view.doc.scans.some((s) => s.status === "done"),
+    synthesize: view.doc.scans.some((s) => s.status === "done"),
+    review:
+      view.doc.scans.some((s) => s.status === "done") &&
+      !view.doc.changes.some((c) => c.status === "pending"),
     backlog: stories.some((s) => s.status !== "proposed"),
     factory: stories.some((s) => s.status === "handed"),
   };
@@ -47,7 +56,8 @@ function nextStep(view: StudioView): Step | null {
 }
 
 /**
- * The studio's path, under each page's header: Vision, Sources, Scan, Review, Factory, each
+ * The studio's path, under each page's header: Vision, Sources, Synthesize, Review changes,
+ * Backlog, Factory, each
  * ticked once done, the page you're on marked, a line on what to do here, and a link to the
  * next step that isn't done.
  */
@@ -63,7 +73,9 @@ export function StudioGuide({
   const d = done(view);
   const next = nextStep(view);
   const here = (s: (typeof STEPS)[number]) =>
-    s.page === page && (s.key !== "factory" || page !== "backlog");
+    (s.page === page || (page === "evidence" && s.key === "sources")) &&
+    s.key !== "factory" &&
+    s.key !== "review";
   const nextStepDef = STEPS.find((s) => s.key === next);
   const showNext = nextStepDef && !here(nextStepDef) && nextStepDef.key !== "factory";
   return (

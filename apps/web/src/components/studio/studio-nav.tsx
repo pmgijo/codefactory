@@ -1,17 +1,27 @@
 import { Link } from "@tanstack/react-router";
-import { Compass, FolderSearch, LayoutList, Settings2 } from "lucide-react";
+import { Compass, FolderSearch, LayoutList, Settings2, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** The pages of Product Studio, in the order of its sidebar. */
-export type StudioPageKey = "vision" | "sources" | "scans" | "backlog" | "settings";
+export type StudioPageKey =
+  | "vision"
+  | "sources"
+  | "evidence"
+  | "synthesize"
+  /** The old name of Synthesize, kept so links still open it. */
+  | "scans"
+  | "backlog"
+  | "settings";
 /** The backlog's views: the heatmap (the default), the node graph, the domain map, the list. */
 export type BacklogMode = "nodes" | "heatmap" | "map" | "list";
 
 export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
   vision: "Vision",
   sources: "Sources",
-  scans: "Scans",
+  evidence: "Evidence",
+  synthesize: "Synthesize",
+  scans: "Synthesize",
   backlog: "Backlog",
   settings: "Settings",
 };
@@ -53,8 +63,9 @@ function Row({
 }
 
 /**
- * Product Studio's sidebar: Vision, Sources (with its scans), Backlog, then Settings. The product
- * loop reads top to bottom: write the vision, point it at sources and scan, review the backlog.
+ * Product Studio's sidebar: Vision, Sources (with their evidence), Synthesize, Backlog, then
+ * Settings. The product loop reads top to bottom: write the vision, add sources, synthesize and
+ * review the changes, then work the backlog.
  */
 export function StudioNav({
   projectId,
@@ -63,7 +74,7 @@ export function StudioNav({
 }: {
   projectId: string;
   page: StudioPageKey;
-  counts: { goals: number; sources: number; toDecide: number };
+  counts: { goals: number; sources: number; toDecide: number; toReview: number };
 }) {
   return (
     <nav
@@ -85,9 +96,16 @@ export function StudioNav({
       <Row
         projectId={projectId}
         page="sources"
-        active={page === "sources" || page === "scans"}
+        active={page === "sources" || page === "evidence"}
         icon={<FolderSearch />}
         count={counts.sources}
+      />
+      <Row
+        projectId={projectId}
+        page="synthesize"
+        active={page === "synthesize" || page === "scans"}
+        icon={<Sparkles />}
+        count={counts.toReview ? `${counts.toReview} to review` : null}
       />
       <Row
         projectId={projectId}

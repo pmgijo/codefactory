@@ -64,7 +64,22 @@ describe("Product Studio", () => {
     expect(splitter.getAttribute("aria-valuenow")).toBe("424");
     fireEvent.click(side.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
-    fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));
+    // Synthesize: the panel's debate shows, then the first run fills the empty map.
+    fireEvent.click(await screen.findByRole("button", { name: /Synthesize/ }));
+    view.unmount();
+    view = show("synthesize");
+    expect(await screen.findByTestId("studio-flow")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Debate" }));
+    const debate = within(await screen.findByTestId("studio-debate"));
+    expect(debate.getAllByTestId("studio-critique").length).toBe(4);
+    expect(debate.getByTestId("studio-agreed").textContent).toMatch(/The panel agreed/);
+    // A second synthesis only proposes a change, which waits for the person's accept.
+    fireEvent.click(screen.getByRole("button", { name: /Synthesize/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Review changes/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Accept Add capability Valuer panel/ }),
+    );
+    expect(await screen.findByText(/Nothing to review/)).toBeTruthy();
     view.unmount();
     // The node view: domains around the product; a domain opens its capabilities as nodes, and
     // one opens its panel.
