@@ -1,5 +1,7 @@
 import type {
+  AddBriefSourceRequest,
   AddStudioSourceRequest,
+  BriefSourceKind,
   StudioScan,
   StudioSource,
   StudioSourceKind,
@@ -12,6 +14,7 @@ import {
   File,
   Folder,
   Loader2,
+  MessagesSquare,
   Plus,
   Radar,
   StickyNote,
@@ -19,6 +22,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/bits";
+import { AddSourceDialog } from "@/components/requirements/add-source-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,12 +34,38 @@ const KIND_ICON: Record<StudioSourceKind, typeof File> = {
   file: File,
   folder: Folder,
   note: StickyNote,
+  read: MessagesSquare,
 };
 const KIND_LABEL: Record<StudioSourceKind, string> = {
   file: "File",
   folder: "Folder",
   note: "Note",
+  read: "Read",
 };
+const READ_LABEL: Record<BriefSourceKind, string> = {
+  transcript: "Transcript",
+  chat: "Chat",
+  email: "Email",
+  document: "Document",
+  notes: "Notes",
+  link: "Link",
+  jira: "Jira",
+};
+
+/** What a source row says on its right: its kind, and for a read source where it came from. */
+function kindLabel(source: StudioSource): string {
+  if (source.kind !== "read" || !source.readKind) return KIND_LABEL[source.kind];
+  return `${READ_LABEL[source.readKind]}${source.origin === "teams" ? " · Teams" : ""}`;
+}
+
+/** The middle of a source row: the path, or how much text it holds. */
+function sourceDetail(source: StudioSource): string {
+  if (source.kind === "note") return `${source.text.length.toLocaleString()} characters`;
+  if (source.kind === "read") {
+    return `${source.chars.toLocaleString()} characters${source.truncated ? ", cut short" : ""}${source.url ? ` · ${source.url}` : ""}`;
+  }
+  return source.path;
+}
 
 const time = (iso: string) =>
   new Date(iso).toLocaleString(undefined, {
@@ -47,7 +77,7 @@ const time = (iso: string) =>
 
 /** Add a file or folder from the project, or paste a note (a policy clause, an SOP). */
 function AddSource({ projectId, onDone }: { projectId: string; onDone: () => void }) {
-  const [kind, setKind] = useState<StudioSourceKind>("file");
+  const [kind, setKind] = useState<Exclude<StudioSourceKind, "read">>("file");
   const [title, setTitle] = useState("");
   const [path, setPath] = useState("");
   const [text, setText] = useState("");
@@ -139,9 +169,9 @@ function SourceRow({ projectId, source }: { projectId: string; source: StudioSou
       <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate font-medium">{source.title}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
-        {source.kind === "note" ? `${source.text.length.toLocaleString()} characters` : source.path}
+        {sourceDetail(source)}
       </span>
-      <span className="shrink-0 text-2xs text-muted-foreground">{KIND_LABEL[source.kind]}</span>
+      <span className="shrink-0 text-2xs text-muted-foreground">{kindLabel(source)}</span>
       <Button
         size="icon-xs"
         variant="ghost"
@@ -205,7 +235,8 @@ const TAB =
 
 /**
  * Product Studio's Sources: what scans read beside the code (files and folders in the project,
- * pasted notes), the Run scan button, and the Scans history.
+ * pasted notes, and meetings, chats, mail, documents and links read as Requirements reads them),
+ * the Run scan button, and the Scans history.
  */
 export function SourcesPage({
   projectId,
@@ -218,7 +249,13 @@ export function SourcesPage({
 }) {
   const { sources, scans } = view.doc;
   const [adding, setAdding] = useState(false);
+  const [reading, setReading] = useState(false);
   const [focus, setFocus] = useState("");
+  const read = useStudioAction(
+    projectId,
+    (c, id, req: AddBriefSourceRequest) => c.studio.addReadSource(id, req),
+    { success: "Source added" },
+  );
   const running = scans.some((s) => s.status === "running");
   const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
   const params = { projectId };
@@ -258,12 +295,17 @@ export function SourcesPage({
           Scans <span className="ml-1.5 text-2xs text-muted-foreground">{scans.length}</span>
         </Link>
         {tab === "sources" && !adding && (
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setAdding(true)}>
-            <Plus /> Add source
-          </Button>
+          <div className="ml-auto flex gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setReading(true)}>
+              <MessagesSquare /> Meeting, chat, document or link
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
+              <Plus /> File, folder or note
+            </Button>
+          </div>
         )}
       </div>
-      {tab === "sources" ? (
+      {tab === "sources" && (
         <>
           {adding && <AddSource projectId={projectId} onDone={() => setAdding(false)} />}
           {sources.length > 0 ? (
@@ -276,22 +318,31 @@ export function SourcesPage({
             !adding && (
               <EmptyState icon={<Folder />} title="No sources yet" className="flex-1">
                 Scans always read the code. Add the policies, SOPs and docs the product has to
-                follow, so the backlog can point to them.
+                follow, and the meetings, chats and mail where people said what they need, so the
+                backlog can point to them.
               </EmptyState>
             )
           )}
         </>
-      ) : scans.length > 0 ? (
-        <ul data-testid="studio-scans">
-          {scans.map((s) => (
-            <ScanRow key={s.id} scan={s} />
-          ))}
-        </ul>
-      ) : (
-        <EmptyState icon={<Radar />} title="No scans yet" className="flex-1">
-          Run scan reads the approved vision, your sources and the code, and proposes the backlog.
-        </EmptyState>
       )}
+      {tab === "scans" &&
+        (scans.length > 0 ? (
+          <ul data-testid="studio-scans">
+            {scans.map((s) => (
+              <ScanRow key={s.id} scan={s} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState icon={<Radar />} title="No scans yet" className="flex-1">
+            Run scan reads the vision file, your sources and the code, and proposes the backlog.
+          </EmptyState>
+        ))}
+      <AddSourceDialog
+        open={reading}
+        onOpenChange={setReading}
+        onAdd={(req) => read.mutateAsync(req)}
+        description="A Teams meeting or chat, a transcript, a chat, an email, a document or a public page: what people said they need. Secret-looking values are masked, and the text stays on this computer."
+      />
     </>
   );
 }

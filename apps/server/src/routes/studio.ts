@@ -1,4 +1,5 @@
 import {
+  AddBriefSourceRequest,
   AddStudioSourceRequest,
   DecideStudioStoriesRequest,
   DraftStudioVisionRequest,
@@ -22,8 +23,9 @@ import { jsonBody } from "./validate";
  * `PUT /api/projects/:id/vision`, as from the Vision tab.
  *
  * Sources: POST adds a file, folder (inside the project folder; 400 `studio_source_outside`,
- * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note; DELETE
- * removes one. `scans` starts a scan (409 `studio_scan_running`).
+ * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note;
+ * `sources/read` reads a meeting, chat, email, document, public link or Teams meeting or chat,
+ * with the same request and errors as a requirements brief's source; DELETE removes one. `scans` starts a scan (409 `studio_scan_running`).
  *
  * Stories: PUT edits or decides on one (409 `studio_story_handed`), `stories/decide` accepts,
  * rejects or reopens several (handed ones are skipped). `stories/hand` raises a GitHub issue for
@@ -40,6 +42,9 @@ export function projectStudioRoutes(s: AppServices) {
     .delete("/:id/studio/vision/draft", (c) => c.json<StudioView>(s.studio.vision.discard(id(c))))
     .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), (c) =>
       c.json<StudioView>(s.studio.scans.addSource(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/sources/read", jsonBody(AddBriefSourceRequest), async (c) =>
+      c.json<StudioView>(await s.studio.scans.addReadSource(id(c), c.req.valid("json"))),
     )
     .delete("/:id/studio/sources/:sourceId", (c) =>
       c.json<StudioView>(s.studio.scans.removeSource(id(c), c.req.param("sourceId"))),

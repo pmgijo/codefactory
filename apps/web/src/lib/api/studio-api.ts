@@ -1,4 +1,5 @@
 import {
+  type AddBriefSourceRequest,
   type AddStudioSourceRequest,
   type DecideStudioStoriesRequest,
   HandStudioStoriesResponse,
@@ -21,6 +22,11 @@ export interface StudioApi {
   discardVision(projectId: string): Promise<StudioView>;
   /** 400 `studio_source_outside`, `studio_source_missing`, `studio_source_kind`; 409 duplicate. */
   addSource(projectId: string, req: AddStudioSourceRequest): Promise<StudioView>;
+  /**
+   * Read a meeting, chat, email, document, public link or Teams meeting or chat (the request and
+   * errors of a requirements brief's source), kept for scans to read.
+   */
+  addReadSource(projectId: string, req: AddBriefSourceRequest): Promise<StudioView>;
   removeSource(projectId: string, sourceId: string): Promise<StudioView>;
   /** Start a scan (`focus` empty for the whole product); 409 `studio_scan_running`. */
   runScan(projectId: string, focus: string): Promise<StudioView>;
@@ -46,6 +52,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     draftVision: (id, paragraph) => post(`${base(id)}/vision/draft`, { paragraph }, asView),
     discardVision: (id) => call("DELETE", `${base(id)}/vision/draft`, undefined, asView),
     addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
+    addReadSource: (id, req) => post(`${base(id)}/sources/read`, req, asView),
     removeSource: (id, s) => call("DELETE", `${base(id)}/sources/${enc(s)}`, undefined, asView),
     runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),

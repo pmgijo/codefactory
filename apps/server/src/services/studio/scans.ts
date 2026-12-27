@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
 import {
+  type AddBriefSourceRequest,
   type AddStudioSourceRequest,
   STUDIO_SCANS_KEPT,
   type StudioDoc,
   type StudioScan,
+  type StudioSource,
   type StudioView,
 } from "@codefactory/contracts";
-import { conflict, notFound } from "../errors";
-import { checkSourcePath, codeOutline, sourceText } from "./material";
+import { badRequest, conflict, notFound } from "../errors";
+import { readSource } from "../requirements/sources";
+import { prepareSourceText } from "../requirements/text";
+import { checkSourcePath, codeOutline, SOURCE_FILE_MAX, sourceText } from "./material";
 import { countBacklog, mergeScan } from "./merge";
 import { parseJsonObject, SCAN_SYSTEM, ScanAnswer, scanPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
@@ -53,6 +57,11 @@ export class StudioScans {
           title: req.title,
           path,
           text: req.kind === "note" ? req.text : "",
+          readKind: null,
+          origin: null,
+          url: null,
+          chars: 0,
+          truncated: false,
           addedAt: this.studio.now().toISOString(),
         },
       ],
@@ -60,11 +69,66 @@ export class StudioScans {
     return this.studio.view(projectId);
   }
 
+  /**
+   * Read a meeting, chat, email, document, link or Teams source the way Requirements does, and
+   * keep its text (tidied, with secrets masked) in the data folder for scans to read.
+   */
+  async addReadSource(projectId: string, req: AddBriefSourceRequest): Promise<StudioView> {
+    const files = this.studio.deps.sourceFiles;
+    if (!files) throw conflict("Read sources aren't available here", "studio_read_unavailable");
+    const full = () => this.studio.doc(projectId).sources.length >= STUDIO_SOURCES_MAX;
+    if (full()) {
+      throw conflict(
+        `A project keeps at most ${STUDIO_SOURCES_MAX} sources`,
+        "studio_sources_full",
+      );
+    }
+    const read = await readSource(req, this.studio.deps.readers);
+    const stored = prepareSourceText(read.text);
+    if (stored.chars < 20) throw badRequest("That source has almost no text", "studio_source_empty");
+    // Read again: the source was read over the network, and another may have been added since.
+    const used = new Set(this.studio.doc(projectId).sources.map((s) => s.id));
+    let n = 1;
+    while (used.has(`s${n}`)) n++;
+    const id = `s${n}`;
+    files.write(projectId, id, stored.text);
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      sources: [
+        ...d.sources,
+        {
+          id,
+          kind: "read",
+          title: read.title.slice(0, 300),
+          path: "",
+          text: "",
+          readKind: read.kind,
+          origin: read.origin,
+          url: read.url,
+          chars: stored.chars,
+          truncated: stored.truncated,
+          addedAt: this.studio.now().toISOString(),
+        },
+      ],
+    }));
+    return this.studio.view(projectId);
+  }
+
+  /** The text a scan reads from a source. */
+  private text(projectId: string, root: string, source: StudioSource): string {
+    if (source.kind !== "read") return sourceText(root, source);
+    try {
+      return (this.studio.deps.sourceFiles?.read(projectId, source.id) ?? "").slice(0, SOURCE_FILE_MAX);
+    } catch {
+      return "";
+    }
+  }
+
   removeSource(projectId: string, sourceId: string): StudioView {
     const doc = this.studio.doc(projectId);
-    if (!doc.sources.some((s) => s.id === sourceId)) {
-      throw notFound(`No source ${sourceId}`, "studio_source_not_found");
-    }
+    const source = doc.sources.find((s) => s.id === sourceId);
+    if (!source) throw notFound(`No source ${sourceId}`, "studio_source_not_found");
+    if (source.kind === "read") this.studio.deps.sourceFiles?.remove(projectId, source.id);
     this.studio.update(projectId, (d) => ({
       ...d,
       sources: d.sources.filter((s) => s.id !== sourceId),
@@ -119,7 +183,7 @@ export class StudioScans {
       const sources = doc.sources.map((s) => ({
         id: s.id,
         title: s.title,
-        text: sourceText(root, s),
+        text: this.text(projectId, root, s),
       }));
       const outline = codeOutline(root);
       const read = [

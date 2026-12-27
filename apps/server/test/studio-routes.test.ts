@@ -165,6 +165,20 @@ describe("Product Studio routes", () => {
       title: "Broker FAQ",
       text: "Brokers ask for status daily.",
     });
+    // A meeting read the way Requirements reads one; its text stays in the data folder.
+    const meeting = await api("POST", `${base}/sources/read`, {
+      from: "text",
+      kind: "transcript",
+      title: "Broker call",
+      text: "Brokers said valuations over $2m take a week because visits are booked by email.",
+    });
+    expect(meeting.status).toBe(200);
+    expect(meeting.body.doc.sources.at(-1)).toMatchObject({
+      kind: "read",
+      readKind: "transcript",
+      origin: "pasted",
+      text: "",
+    });
     const outside = await api("POST", `${base}/sources`, {
       kind: "file",
       title: "x",
@@ -182,6 +196,7 @@ describe("Product Studio routes", () => {
       "Credit policy",
       "SOPs",
       "Broker FAQ",
+      "Broker call",
     ]);
     const policyId = listed[0].id;
 
@@ -231,12 +246,13 @@ describe("Product Studio routes", () => {
       counts: { domains: 1, capabilities: 2, epics: 1, stories: 2 },
     });
     expect(scan.read.join(" ")).toMatch(/Credit policy/);
+    expect(scan.read).toContain("Source: Broker call");
     const site = done.body.doc.domains[0].capabilities[1];
     expect(site).toMatchObject({ name: "Site visit", state: "missing", gap: { impact: "high" } });
     expect(site.epics[0].source).toMatchObject({ kind: "source", label: "Credit policy 4.2.1" });
 
     const removed = await api("DELETE", `${base}/sources/${listed[2].id}`);
-    expect(removed.body.doc.sources).toHaveLength(2);
+    expect(removed.body.doc.sources).toHaveLength(3);
   });
 
   it("takes decisions on stories", async () => {

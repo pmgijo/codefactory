@@ -7,6 +7,8 @@ import {
   type StudioView,
 } from "@codefactory/contracts";
 import { notFound } from "../errors";
+import type { BriefFiles } from "../requirements/files";
+import type { SourceReaders } from "../requirements/sources";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioScans } from "./scans";
 import type { StudioStore } from "./store";
@@ -33,6 +35,10 @@ export interface StudioDeps {
   /** GitHub and the factory, for the hand-off; without it hand-off is unavailable. */
   factory?: StudioFactoryPort;
   project: (projectId: string) => Project;
+  /** How read sources are read: Requirements' readers (public links, Teams). */
+  readers?: SourceReaders;
+  /** Where read sources' text is kept, by project and source id. */
+  sourceFiles?: BriefFiles;
   /** Whether Product Studio is switched on; default: the environment variable. */
   enabled?: () => boolean;
   now?: () => Date;

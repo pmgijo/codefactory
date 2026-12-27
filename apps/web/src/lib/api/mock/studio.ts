@@ -76,7 +76,51 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     addSource: async (projectId, req) =>
       change(projectId, (d) => ({
         ...d,
-        sources: [...d.sources, { ...req, id: crypto.randomUUID(), addedAt: now() }],
+        sources: [
+          ...d.sources,
+          {
+            ...req,
+            id: crypto.randomUUID(),
+            readKind: null,
+            origin: null,
+            url: null,
+            chars: 0,
+            truncated: false,
+            addedAt: now(),
+          },
+        ],
+      })),
+    // The mock keeps the request's title and pretends it read it.
+    addReadSource: async (projectId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        sources: [
+          ...d.sources,
+          {
+            id: `s${d.sources.length + 1}`,
+            kind: "read",
+            title:
+              "title" in req && req.title
+                ? req.title
+                : req.from === "link"
+                  ? new URL(req.url).host
+                  : "Teams",
+            path: "",
+            text: "",
+            readKind:
+              req.from === "text" || req.from === "file"
+                ? req.kind
+                : req.from === "link"
+                  ? "link"
+                  : "chat",
+            origin:
+              req.from === "link" ? "fetched" : req.from.startsWith("teams") ? "teams" : "pasted",
+            url: req.from === "link" ? req.url : null,
+            chars: req.from === "text" ? req.text.length : 1_200,
+            truncated: false,
+            addedAt: now(),
+          },
+        ],
       })),
     removeSource: async (projectId, sourceId) =>
       change(projectId, (d) => ({ ...d, sources: d.sources.filter((s) => s.id !== sourceId) })),

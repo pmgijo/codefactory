@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
+import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
 
 /**
  * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
@@ -52,19 +53,31 @@ export type StudioVision = z.infer<typeof StudioVision>;
 
 /**
  * Something a scan reads beside the code. `file` and `folder` are paths inside the project's
- * folder (Markdown, text, docs); `note` is text pasted in, such as a policy clause or an SOP.
+ * folder (Markdown, text, docs); `note` is text pasted in, such as a policy clause or an SOP;
+ * `read` was read in the way Requirements reads its sources (§12.9): a meeting transcript, chat,
+ * email or document (pasted or from a file), a public link, or a Teams meeting or chat. A read
+ * source's text is kept in Code Factory's data folder, never in the project or the record.
  */
-export const StudioSourceKind = z.enum(["file", "folder", "note"]);
+export const StudioSourceKind = z.enum(["file", "folder", "note", "read"]);
 export type StudioSourceKind = z.infer<typeof StudioSourceKind>;
 
 export const StudioSource = z.object({
   id: Id,
   kind: StudioSourceKind,
-  title: Text(200).min(1),
-  /** The path, relative to the project folder; empty for a note. */
+  title: Text(300).min(1),
+  /** The path, relative to the project folder; empty for a note or a read source. */
   path: Text(1_000).default(""),
-  /** The note's text; empty for files and folders. */
+  /** The note's text; empty for the others. */
   text: Text(40_000).default(""),
+  /** A read source: what it is (transcript, chat, email, document, notes, link). */
+  readKind: BriefSourceKind.nullable().default(null),
+  /** A read source: typed or pasted, fetched from a public link, or read from Teams. */
+  origin: BriefSourceOrigin.nullable().default(null),
+  /** A read source's link or meeting, for the person to find it again. */
+  url: z.string().nullable().default(null),
+  /** A read source: characters kept (after masking), and whether it was cut short. */
+  chars: z.int().nonnegative().default(0),
+  truncated: z.boolean().default(false),
   addedAt: Timestamp,
 });
 export type StudioSource = z.infer<typeof StudioSource>;

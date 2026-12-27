@@ -60,7 +60,7 @@ export type DraftStudioVisionRequest = z.infer<typeof DraftStudioVisionRequest>;
 
 export const AddStudioSourceRequest = z
   .object({
-    kind: StudioSourceKind,
+    kind: StudioSourceKind.exclude(["read"]),
     title: z.string().trim().min(1).max(200),
     path: z.string().trim().max(1_000).default(""),
     text: z.string().trim().max(40_000).default(""),

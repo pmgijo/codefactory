@@ -32,6 +32,8 @@ export function homePaths(home: string) {
     contextImports: join(home, "context-imports"),
     /** Source text of requirements briefs (§12.9). */
     requirements: join(home, "requirements"),
+    /** Text of Product Studio's read sources: meetings, chats, mail, documents, links. */
+    studioSources: join(home, "studio-sources"),
     /** The orchestrator's working directory (§8.1). */
     orchestrator: join(home, "orchestrator"),
     /** Copies of config files taken before the editors overwrite them (§12.4). */
