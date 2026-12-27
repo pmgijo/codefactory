@@ -104,7 +104,9 @@ function FirstTime({ projectId, view }: { projectId: string; view: StudioView })
           Runs once. Afterwards Refresh, at the top right, maps only what changed.
         </p>
       </div>
-      <h4 className="pt-2 text-2xs font-medium text-muted-foreground">How it works</h4>
+      <h4 className="pt-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+        How it works
+      </h4>
       <ol className="flex flex-col gap-2 text-xs">
         {[
           [
@@ -124,8 +126,8 @@ function FirstTime({ projectId, view }: { projectId: string; view: StudioView })
             "Adding sources never maps the code again. Refresh redoes only changed and new units.",
           ],
         ].map(([title, line], i) => (
-          <li key={title} className="flex gap-3 rounded-md border border-border px-3 py-2">
-            <span className="text-muted-foreground tabular-nums">{i + 1}</span>
+          <li key={title} className="flex gap-3">
+            <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
             <span>
               <span className="font-medium">{title}</span>
               <span className="text-muted-foreground"> · {line}</span>
@@ -147,12 +149,9 @@ function Progress({ view }: { view: StudioView }) {
       <p className="flex items-center gap-2 text-xs">
         <Loader2 className="size-3.5 animate-spin text-primary" /> {cb?.step ?? "Working"}
       </p>
-      <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
         {view.doc.appProfiles.map((p) => (
-          <li
-            key={p.module}
-            className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs"
-          >
+          <li key={p.module} className="flex items-center gap-2 py-2 pr-4 text-xs">
             <UnitIcon status={p.status} />
             <span className="min-w-0 flex-1 truncate">
               {p.module === "." ? "Whole repository" : p.module}

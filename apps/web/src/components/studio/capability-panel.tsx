@@ -128,7 +128,7 @@ export function CapabilityPanel({
         <span className="shrink-0 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
           Capability
         </span>
-        <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{capability.name}</h3>
         {!brainstorm && (
           <Button
             size="sm"

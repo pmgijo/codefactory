@@ -208,7 +208,7 @@ export function SourcesPage({
           <StudioSidePanel label={option.label} testId="studio-source-panel">
             <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
               <option.icon className="size-3.5 text-muted-foreground" />
-              <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{option.label}</h3>
+              <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{option.label}</h3>
               <Button
                 size="icon-sm"
                 variant="ghost"

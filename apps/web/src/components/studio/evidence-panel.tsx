@@ -37,7 +37,7 @@ export function EvidencePanel({ view, onClose }: { view: StudioView; onClose: ()
   return (
     <StudioSidePanel label="Evidence" testId="studio-evidence-panel">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-        <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">
+        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
           Evidence{" "}
           <span className="ml-1 text-2xs font-normal text-muted-foreground">
             {doc.evidence.length} claims

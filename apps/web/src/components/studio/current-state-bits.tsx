@@ -58,7 +58,7 @@ const METHOD_COLOR: Record<string, string> = {
 export function MethodBadge({ method }: { method: string | null }) {
   return (
     <span
-      className="inline-flex w-12 shrink-0 justify-center rounded-[4px] border px-1 py-px font-mono text-3xs font-semibold"
+      className="inline-flex w-12 shrink-0 justify-center rounded-[4px] border px-1 py-px font-mono text-2xs font-semibold"
       style={{
         color: method ? (METHOD_COLOR[method] ?? "var(--st-soft)") : "var(--st-faint)",
         borderColor: "var(--st-line)",
@@ -165,13 +165,13 @@ export function Section({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-1.5 py-2 text-left text-xs font-medium hover:text-foreground"
+        className="flex w-full items-center gap-1.5 py-2.5 text-left text-2xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
       >
         <ChevronRight
           className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-90")}
         />
         {title}
-        <span className="text-2xs font-normal text-muted-foreground tabular-nums">{count}</span>
+        <span className="font-normal tabular-nums normal-case">{count}</span>
       </button>
       {open && (
         <div className="pb-3 pl-5">

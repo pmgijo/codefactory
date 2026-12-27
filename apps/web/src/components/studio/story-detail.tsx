@@ -132,7 +132,7 @@ export function StoryDetail({
       </div>
       {handed ? (
         <>
-          <p className="text-[13px] font-medium">{story.title}</p>
+          <p className="text-sm font-medium">{story.title}</p>
           {story.summary && <p className="text-xs text-muted-foreground">{story.summary}</p>}
           <ul className="space-y-1">
             {story.acceptanceCriteria.map((c) => (

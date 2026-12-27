@@ -86,7 +86,7 @@ function ChangeRow({
   const behind = debate.filter((t) => change.debate.includes(t.id) && t.step !== "draft");
   return (
     <li className="border-b border-border" data-testid="studio-change">
-      <div className="flex min-h-10 items-center gap-2 px-5 py-1.5 text-[13px]">
+      <div className="flex min-h-10 items-center gap-2 px-5 py-1.5 text-xs">
         <button
           type="button"
           aria-expanded={open}
@@ -101,7 +101,7 @@ function ChangeRow({
           />
           <span
             className={cn(
-              "shrink-0 rounded-[4px] border px-1.5 text-3xs font-medium",
+              "shrink-0 rounded-[4px] border px-1.5 text-2xs font-medium",
               change.op === "conflict" || change.op === "dispute"
                 ? "border-status-waiting/50 text-status-waiting"
                 : "border-border text-muted-foreground",

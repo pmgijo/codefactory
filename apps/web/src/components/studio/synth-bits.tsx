@@ -74,13 +74,13 @@ export function EvidenceChips({
         <span
           key={e.id}
           title={e.claim}
-          className="inline-flex h-5 max-w-56 items-center truncate rounded-[4px] border border-border bg-muted/40 px-1.5 text-3xs text-muted-foreground"
+          className="inline-flex h-5 max-w-56 items-center truncate rounded-[4px] border border-border bg-muted/40 px-1.5 text-2xs text-muted-foreground"
         >
           {evidenceFrom(doc, e)}
         </span>
       ))}
       {found.length > max && (
-        <span className="text-3xs text-muted-foreground">+{found.length - max} more</span>
+        <span className="text-2xs text-muted-foreground">+{found.length - max} more</span>
       )}
     </span>
   );
@@ -151,7 +151,7 @@ export function SynthesizeButton({
       {running ? <Loader2 className="animate-spin" /> : <Sparkles />}
       {running ? "Synthesizing…" : "Synthesize"}
       {!running && fresh > 0 && (
-        <span className="rounded-full bg-primary-foreground/20 px-1.5 text-3xs tabular-nums">
+        <span className="rounded-full bg-primary-foreground/20 px-1.5 text-2xs tabular-nums">
           {fresh} new
         </span>
       )}

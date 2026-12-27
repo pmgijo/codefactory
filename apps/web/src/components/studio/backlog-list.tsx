@@ -132,7 +132,7 @@ export function BacklogList({
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto scroll-thin">
-        <table className="w-full text-[13px]" data-testid="studio-list">
+        <table className="w-full text-xs" data-testid="studio-list">
           <thead className="sticky top-0 z-10 bg-background">
             <tr className="border-b border-border text-left text-2xs text-muted-foreground">
               <th className="w-10 py-1.5 pl-5 font-normal">

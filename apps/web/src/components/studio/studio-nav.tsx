@@ -29,7 +29,7 @@ export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
 };
 
 const ROW =
-  "flex h-7 w-full min-w-0 items-center gap-2 rounded-[5px] px-2 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";
+  "flex h-7 w-full min-w-0 items-center gap-2 rounded-[5px] px-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";
 const ACTIVE = "bg-accent font-medium text-foreground";
 
 function Row({

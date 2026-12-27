@@ -36,7 +36,7 @@ export function LegacyModules({ projectId, view }: { projectId: string; view: St
           return (
             <li
               key={m}
-              className="flex min-h-9 items-center gap-2.5 border-t border-border px-5 text-[13px]"
+              className="flex min-h-9 items-center gap-2.5 border-t border-border px-5 text-xs"
             >
               {last?.status === "scanning" ? (
                 <Loader2 className="size-3.5 animate-spin text-status-running" />

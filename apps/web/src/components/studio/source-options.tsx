@@ -148,7 +148,7 @@ export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-8" data-testid="studio-source-cards">
       <div className="space-y-1">
-        <h3 className="text-[15px] font-semibold tracking-tight">Add your first source</h3>
+        <h3 className="text-sm font-medium">Add your first source</h3>
         <p className="text-xs text-muted-foreground">
           Studio always reads the code. Add the policies, SOPs and docs the product has to follow,
           and the meetings, chats and mail where people said what they need, so the backlog can
@@ -170,7 +170,7 @@ export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void
               >
                 <o.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="flex items-center gap-1.5 text-[13px] font-medium">
+                  <span className="flex items-center gap-1.5 text-xs font-medium">
                     {o.label}
                     {isSignedSource(o.key) && <SignInTag kind={o.key} className="ml-auto" />}
                   </span>

@@ -522,7 +522,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value as Filter)}
-              className="h-[26px] rounded-[5px] border border-input bg-background px-2 text-[13px] text-foreground"
+              className="h-[26px] rounded-[5px] border border-input bg-background px-2 text-xs text-foreground"
             >
               <option value="all">Everything</option>
               <option value="impact">High impact gaps</option>

@@ -71,7 +71,7 @@ export function HandToFactory({
           data-testid="studio-hand-panel"
         >
           <div className="space-y-1">
-            <h3 className="text-[13px] font-medium">
+            <h3 className="text-sm font-medium">
               Hand {accepted.length} {accepted.length === 1 ? "story" : "stories"} to the factory?
             </h3>
             <p className="text-xs text-muted-foreground">

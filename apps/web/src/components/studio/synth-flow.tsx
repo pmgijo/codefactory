@@ -205,7 +205,7 @@ function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | undefin
           </span>
         </p>
       ))}
-      <p className="text-3xs text-muted-foreground tabular-nums">
+      <p className="text-2xs text-muted-foreground tabular-nums">
         {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")} so far. A source can take a few
         minutes; each gives up after six.
       </p>
@@ -301,7 +301,7 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         </p>
       )}
       {running && (
-        <p className="text-3xs text-muted-foreground">
+        <p className="text-2xs text-muted-foreground">
           Each agent call gets up to six minutes and one more try. A specialist that still doesn't
           answer is marked and the debate goes on without them.
         </p>

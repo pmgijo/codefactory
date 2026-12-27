@@ -59,7 +59,9 @@ export function StudioStorage({ projectId, view }: { projectId: string; view: St
   const ask = asking ? WHAT[asking] : null;
   return (
     <section className="space-y-1.5" data-testid="studio-storage">
-      <h2 className="text-[13px] font-medium">Storage</h2>
+      <h2 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+        Storage
+      </h2>
       <dl className="grid grid-cols-3 gap-3 text-xs">
         {(
           [

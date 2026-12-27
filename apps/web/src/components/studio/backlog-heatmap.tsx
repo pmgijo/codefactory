@@ -63,7 +63,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-3.5 pt-3 pb-2.5">
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             <b className="text-foreground">{pctAll}%</b> built · {domains.length} domains ·{" "}
             {all.length} capabilities
           </span>
@@ -81,7 +81,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value as Filter)}
-              className="h-[26px] rounded-[5px] border border-input bg-background px-2 text-[13px] text-foreground"
+              className="h-[26px] rounded-[5px] border border-input bg-background px-2 text-sm text-foreground"
             >
               <option value="all">Everything</option>
               <option value="impact">High impact gaps</option>
@@ -172,7 +172,7 @@ function DomainColumn({
       <header className="px-1 pt-0.5 pb-1.5">
         <KindTag kind="Domain" />
         <div className="mt-1 flex items-baseline gap-2">
-          <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{domain.name}</h3>
+          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{domain.name}</h3>
           <span className="text-xs tabular-nums" style={{ color: C.soft }}>
             {pct}%
           </span>
@@ -219,7 +219,7 @@ function DomainColumn({
             >
               <span className="flex items-center gap-2">
                 <StatusMark mark={mark as Mark} />
-                <span className="line-clamp-2 min-w-0 flex-1 text-[12.5px] leading-tight font-semibold">
+                <span className="line-clamp-2 min-w-0 flex-1 text-xs leading-tight font-semibold">
                   {c.name}
                 </span>
                 <span className="text-2xs tabular-nums" style={{ color: C.soft }}>

@@ -65,7 +65,7 @@ export function SourceRow({ projectId, source }: { projectId: string; source: St
   const remove = useStudioAction(projectId, (c, id, s: string) => c.studio.removeSource(id, s));
   const Icon = KIND_ICON[source.kind];
   return (
-    <li className="group flex h-9 items-center gap-2.5 border-b border-border px-5 text-[13px]">
+    <li className="group flex h-9 items-center gap-2.5 border-b border-border px-5 text-xs">
       <Icon className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate font-medium">{source.title}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">

@@ -21,7 +21,7 @@ function PanelHead({ kind, title, onClose }: { kind: string; title: string; onCl
       <span className="shrink-0 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
         {kind}
       </span>
-      <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{title}</h3>
+      <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h3>
       <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
         <X />
       </Button>
@@ -73,7 +73,9 @@ export function BuiltCapabilityPanel({
           {capability.summary && <p className="text-xs">{capability.summary}</p>}
         </div>
         <div className="space-y-1.5">
-          <h4 className="text-2xs font-medium text-muted-foreground">Done in</h4>
+          <h4 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+            Done in
+          </h4>
           <div className="flex flex-wrap gap-1.5">
             {capability.units.map((u) => (
               <UnitChip key={u} module={u} onOpen={known.has(u) ? onUnit : undefined} />
@@ -81,7 +83,9 @@ export function BuiltCapabilityPanel({
           </div>
         </div>
         <div className="space-y-1.5">
-          <h4 className="text-2xs font-medium text-muted-foreground">Where in the code</h4>
+          <h4 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+            Where in the code
+          </h4>
           {capability.at.length > 0 ? (
             <div className="flex flex-col items-start">
               {capability.at.map((a) => (
@@ -94,7 +98,9 @@ export function BuiltCapabilityPanel({
         </div>
         {features.length > 0 && (
           <div className="space-y-1.5">
-            <h4 className="text-2xs font-medium text-muted-foreground">Features in those files</h4>
+            <h4 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+              Features in those files
+            </h4>
             <Items items={features} />
           </div>
         )}

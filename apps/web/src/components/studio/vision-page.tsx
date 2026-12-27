@@ -26,7 +26,7 @@ function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: 
         onChange={(e) => setParagraph(e.target.value)}
         rows={5}
         placeholder="We help brokers get home loans approved faster…"
-        className="text-[13px] leading-relaxed"
+        className="text-xs leading-relaxed"
       />
       <div className="flex items-center gap-2">
         <Button disabled={short || draft.isPending} onClick={() => draft.mutate(paragraph.trim())}>

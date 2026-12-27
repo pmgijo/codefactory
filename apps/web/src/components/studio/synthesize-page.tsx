@@ -122,7 +122,7 @@ export function SynthesizePage({ projectId, view }: { projectId: string; view: S
                         setHighlight([]);
                         setTab("debate");
                       }}
-                      className="flex w-full items-center gap-2.5 px-5 py-2 text-left text-[13px] hover:bg-accent/40"
+                      className="flex w-full items-center gap-2.5 px-5 py-2 text-left text-xs hover:bg-accent/40"
                     >
                       {s.status === "running" ? (
                         <Loader2 className="size-3.5 animate-spin text-status-running" />

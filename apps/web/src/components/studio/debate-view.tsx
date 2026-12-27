@@ -57,7 +57,7 @@ function Failed({ turn }: { turn: StudioDebateTurn }) {
     <div className="space-y-0.5">
       <p className="text-2xs text-status-failed">{turn.line || "No answer."}</p>
       {turn.raw && (
-        <details className="text-3xs text-muted-foreground">
+        <details className="text-2xs text-muted-foreground">
           <summary className="cursor-pointer select-none">What the agent sent back</summary>
           <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded border border-border bg-muted/30 p-1.5 font-mono">
             {turn.raw}
@@ -189,13 +189,15 @@ function Topic({
   return (
     <section
       className={cn(
-        "space-y-2.5 rounded-lg border border-border px-4 py-3",
-        lit && "border-primary/60",
+        "space-y-2.5 border-b border-border py-4 first:pt-0 last:border-b-0",
+        lit && "border-l-2 border-l-primary pl-3",
       )}
       id={`debate-${turns[0]?.id ?? about}`}
       data-testid="studio-debate-topic"
     >
-      <h3 className="text-[13px] font-medium">{about}</h3>
+      <h3 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+        {about}
+      </h3>
       {draft && (
         <LeadTurn
           turn={draft}
@@ -250,7 +252,7 @@ function Topic({
           />
         </div>
       )}
-      <p className="text-3xs text-muted-foreground">{usageText(usageOf(turns))}</p>
+      <p className="text-2xs text-muted-foreground">{usageText(usageOf(turns))}</p>
     </section>
   );
 }
@@ -276,7 +278,7 @@ export function DebateView({
   }
   const lit = new Set(highlight);
   return (
-    <div className="space-y-3 px-5 py-4" data-testid="studio-debate">
+    <div className="px-5 py-4" data-testid="studio-debate">
       {topics(run.debate).map((t) => (
         <Topic
           key={t.turns[0]?.id ?? t.about}

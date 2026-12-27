@@ -49,10 +49,10 @@ function CapabilityTile({
     >
       <span className="flex w-full items-center gap-2">
         <LookMark look={sum.look} />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</span>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium">{capability.name}</span>
         {legacy && (
           <span
-            className="flex items-center gap-0.5 rounded-sm border border-border px-1 text-3xs text-muted-foreground"
+            className="flex items-center gap-0.5 rounded-sm border border-border px-1 text-2xs text-muted-foreground"
             title={`${legacy.features} legacy features, ${legacy.gaps} not yet carried over or retired`}
           >
             <History className="size-2.5" /> Legacy

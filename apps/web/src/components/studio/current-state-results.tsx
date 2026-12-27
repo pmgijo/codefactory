@@ -59,7 +59,7 @@ export function CurrentStateResults({ projectId, view }: { projectId: string; vi
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
         <div className="space-y-3 border-b border-border px-5 py-4">
-          <p className="text-[13px] leading-relaxed" data-testid="current-state-summary">
+          <p className="text-xs leading-relaxed" data-testid="current-state-summary">
             Found <b>{capabilities.length} capabilities already built</b> across{" "}
             <b>
               {cb.units} {cb.units === 1 ? "part" : "parts"}
@@ -68,17 +68,11 @@ export function CurrentStateResults({ projectId, view }: { projectId: string; vi
             {cb.asIs.length === 1 ? "area" : "areas"}. Synthesize counts these as built and plans
             only what your vision and sources still need.
           </p>
-          <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <dl className="flex flex-wrap divide-x divide-border">
             {stats.map(([label, n, hint]) => (
-              <div
-                key={label}
-                className="rounded-lg border px-3 py-2"
-                style={{ borderColor: "var(--st-line)", background: "var(--st-card)" }}
-                title={hint}
-              >
+              <div key={label} className="flex flex-col gap-0.5 px-4 first:pl-0" title={hint}>
+                <dd className="text-sm font-semibold tabular-nums">{n.toLocaleString()}</dd>
                 <dt className="text-2xs text-muted-foreground">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{n.toLocaleString()}</dd>
-                <dd className="truncate text-3xs text-muted-foreground">{hint}</dd>
               </div>
             ))}
           </dl>
@@ -200,7 +194,7 @@ function Areas({
   }
   return (
     <div
-      className="grid items-start gap-3 px-5 pb-2"
+      className="grid items-start gap-x-5 gap-y-6 px-5 pt-2 pb-4"
       style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}
       data-testid="current-state-areas"
     >
@@ -208,14 +202,11 @@ function Areas({
         const caps = d.capabilities.map((c) => ({ ...c, domain: d.name })).filter(hit);
         if (caps.length === 0) return null;
         return (
-          <section
-            key={d.name}
-            aria-label={d.name}
-            className="flex flex-col gap-1.5 rounded-lg p-2"
-            style={{ background: "var(--st-column)", border: "1px solid var(--st-line)" }}
-          >
-            <header className="flex items-baseline gap-2 px-1 pt-0.5 pb-1">
-              <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{d.name}</h3>
+          <section key={d.name} aria-label={d.name} className="flex flex-col gap-2">
+            <header className="flex items-baseline gap-2 border-b border-border pb-1.5">
+              <h3 className="min-w-0 flex-1 truncate text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+                {d.name}
+              </h3>
               <span className="text-2xs text-muted-foreground tabular-nums">
                 {caps.length} built
               </span>
@@ -238,9 +229,7 @@ function Areas({
                       className="mt-1 size-1.5 shrink-0 rounded-full"
                       style={{ background: "var(--st-done)" }}
                     />
-                    <span className="line-clamp-2 text-[12.5px] leading-tight font-medium">
-                      {c.name}
-                    </span>
+                    <span className="line-clamp-2 text-xs leading-tight font-medium">{c.name}</span>
                   </span>
                   {c.summary && (
                     <span className="line-clamp-2 pl-3.5 text-2xs text-muted-foreground">
@@ -336,7 +325,7 @@ function Parts({
           );
         })}
       </ul>
-      <p className="pt-2 text-3xs text-muted-foreground">
+      <p className="pt-2 text-2xs text-muted-foreground">
         <span
           className="mr-1 inline-block size-1.5 rounded-full"
           style={{ background: "var(--st-factory)" }}

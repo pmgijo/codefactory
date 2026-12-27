@@ -114,7 +114,7 @@ export function EvidenceList({ projectId, view }: { projectId: string; view: Stu
                     <span className="min-w-0 flex-1">
                       {e.claim}
                       {e.location && (
-                        <span className="ml-1.5 font-mono text-3xs text-muted-foreground">
+                        <span className="ml-1.5 font-mono text-2xs text-muted-foreground">
                           {e.location}
                         </span>
                       )}

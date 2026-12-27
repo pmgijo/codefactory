@@ -160,7 +160,7 @@ export function BrainstormPanel({
             key={p}
             type="button"
             onClick={() => setQuestion(p)}
-            className="rounded-full border border-border px-2 py-0.5 text-left text-3xs text-muted-foreground hover:border-input hover:text-foreground"
+            className="rounded-full border border-border px-2 py-0.5 text-left text-2xs text-muted-foreground hover:border-input hover:text-foreground"
           >
             {p}
           </button>
