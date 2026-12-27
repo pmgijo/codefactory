@@ -88,7 +88,9 @@ export function CapabilityCard({
           );
         })}
         <span style={{ marginLeft: "auto", fontSize: 11, color: C.muted }}>
-          {capability.epics.length === 0 ? "No epics yet" : `${capability.epics.length} epics`}
+          {capability.epics.length === 0
+            ? "No epics yet, run a scan"
+            : `${capability.epics.length} epics`}
         </span>
       </span>
       {mark !== "done" && capability.gap && (

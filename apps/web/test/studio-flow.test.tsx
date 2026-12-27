@@ -66,16 +66,16 @@ describe("Product Studio", () => {
     await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
     fireEvent.click(await screen.findByRole("button", { name: /Run scan/ }));
     view.unmount();
-    // The backlog opens on the node view: domains around the product; a domain opens its
-    // capabilities as nodes, and one opens its panel.
-    view = show("backlog");
+    // The node view: domains around the product; a domain opens its capabilities as nodes, and
+    // one opens its panel.
+    view = show("backlog", "nodes");
     const nodes = within(await screen.findByTestId("studio-nodes"));
     fireEvent.click(nodes.getByRole("button", { name: /Open Valuation/ }));
     fireEvent.click(await nodes.findByRole("button", { name: /Site visit/ }));
     expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();
     view.unmount();
     // The heatmap: a tile per capability, under its domain; a tile opens its panel.
-    view = show("backlog", "heatmap");
+    view = show("backlog");
     const heat = within(await screen.findByTestId("studio-heatmap"));
     fireEvent.click(heat.getByRole("button", { name: /Site visit/ }));
     expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();

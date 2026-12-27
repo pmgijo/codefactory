@@ -125,7 +125,8 @@ export function CapabilityPanel({
             <LegacyPanel projectId={projectId} view={view} capability={capability} />
             {capability.epics.length === 0 && (
               <p className="text-xs text-muted-foreground">
-                No epics proposed for this capability.
+                No epics yet. In Sources, run a scan with this capability's name as the focus to
+                find them.
               </p>
             )}
             {capability.epics.map((epic) => (

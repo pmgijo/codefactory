@@ -56,7 +56,7 @@ function Body({
 export function StudioPage({
   projectId,
   page,
-  mode = "nodes",
+  mode = "heatmap",
 }: {
   projectId: string;
   page?: StudioPageKey;

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /** The pages of Product Studio, in the order of its sidebar. */
 export type StudioPageKey = "vision" | "sources" | "scans" | "backlog" | "settings";
 /** The two ways to look at the backlog. */
-/** The backlog's views: the node graph (the default), the domain map, the list. */
+/** The backlog's views: the heatmap (the default), the node graph, the domain map, the list. */
 export type BacklogMode = "nodes" | "heatmap" | "map" | "list";
 
 export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {

@@ -109,20 +109,20 @@ export function BacklogPage({
           <Link
             to="/projects/$projectId/studio"
             params={params}
-            search={{ page: "backlog", mode: "nodes" }}
-            aria-current={mode === "nodes" ? "page" : undefined}
-            className={cn(TOGGLE, mode === "nodes" && "bg-accent font-medium text-foreground")}
-          >
-            Nodes
-          </Link>
-          <Link
-            to="/projects/$projectId/studio"
-            params={params}
             search={{ page: "backlog", mode: "heatmap" }}
             aria-current={mode === "heatmap" ? "page" : undefined}
             className={cn(TOGGLE, mode === "heatmap" && "bg-accent font-medium text-foreground")}
           >
             Heatmap
+          </Link>
+          <Link
+            to="/projects/$projectId/studio"
+            params={params}
+            search={{ page: "backlog", mode: "nodes" }}
+            aria-current={mode === "nodes" ? "page" : undefined}
+            className={cn(TOGGLE, mode === "nodes" && "bg-accent font-medium text-foreground")}
+          >
+            Nodes
           </Link>
           <Link
             to="/projects/$projectId/studio"

@@ -212,7 +212,7 @@ function DomainColumn({
             <span className="flex items-center gap-2 pl-5 text-2xs" style={{ color: C.muted }}>
               <span>
                 {c.epics.length === 0
-                  ? "No epics yet"
+                  ? "No epics yet, run a scan"
                   : `${c.epics.length} epic${c.epics.length === 1 ? "" : "s"}`}
               </span>
               {sum.toDecide > 0 && (
