@@ -59,6 +59,39 @@ describe("Product Studio", () => {
     expect(review.closest("li")?.textContent).toContain("Policy and risk");
     view.unmount();
 
+    // A legacy app: scan a module, see its badge on the map, carry its feature over to an epic.
+    await client.studio.addSource(projectId, {
+      kind: "legacy",
+      title: "Old loans app",
+      path: "/code/old-loans",
+      text: "",
+    });
+    view = show("sources");
+    fireEvent.click(
+      within(await screen.findByTestId("studio-legacy-modules")).getByRole("button", {
+        name: "Scan",
+      }),
+    );
+    expect(await screen.findByText(/1 features · 2 rules · 1 contracts/)).toBeTruthy();
+    view.unmount();
+    view = show("backlog", "map");
+    const site = await screen.findByRole("button", { name: /Site visit.*Legacy/ });
+    fireEvent.click(site);
+    const legacyPanel = within(await screen.findByTestId("studio-legacy-panel"));
+    expect(legacyPanel.getByTestId("studio-legacy-coverage").textContent).toContain("2 gaps");
+    fireEvent.click(legacyPanel.getByRole("button", { name: "Carry over" }));
+    fireEvent.change(await legacyPanel.findByLabelText("Epic that builds Site visit check"), {
+      target: { value: "e-book" },
+    });
+    expect(
+      await legacyPanel.findByText(
+        (_, el) =>
+          el?.textContent ===
+          "2 rules: 2 covered, 0 retired, 0 gaps · 1 contracts, 0 with the contract test merged",
+      ),
+    ).toBeTruthy();
+    view.unmount();
+
     // Review in the list: accept a story, then hand it over.
     view = show("backlog", "list");
     const list = await screen.findByTestId("studio-list");

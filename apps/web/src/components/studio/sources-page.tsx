@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { LegacyModules } from "./legacy-modules";
 import { StudioHeader } from "./studio-header";
 
 const KIND_ICON: Record<StudioSourceKind, typeof File> = {
@@ -370,6 +371,7 @@ export function SourcesPage({
               onDone={() => setAdding(null)}
             />
           )}
+          <LegacyModules projectId={projectId} view={view} />
           {sources.length > 0 ? (
             <ul data-testid="studio-sources">
               {sources.map((s) => (

@@ -4,10 +4,11 @@ import type {
   StudioStoryProgress,
   StudioView,
 } from "@codefactory/contracts";
-import { ChevronDown, ChevronRight, Maximize2, Minus, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, History, Maximize2, Minus, Plus } from "lucide-react";
 import { type PointerEvent, useRef, useState, type WheelEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { capabilitySummary } from "@/lib/studio-backlog";
+import { isGap, legacyFeatures } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
 import { CapabilityPanel, ImpactBars, LOOK_LABEL, LookMark } from "./capability-panel";
 
@@ -22,11 +23,14 @@ const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.roun
 function CapabilityTile({
   capability,
   progress,
+  legacy,
   selected,
   onSelect,
 }: {
   capability: StudioCapability;
   progress: Record<string, StudioStoryProgress>;
+  /** Legacy features map to it: a small badge, the colour stays the target state's. */
+  legacy: { features: number; gaps: number } | undefined;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -46,11 +50,22 @@ function CapabilityTile({
       <span className="flex w-full items-center gap-2">
         <LookMark look={sum.look} />
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</span>
+        {legacy && (
+          <span
+            className="flex items-center gap-0.5 rounded-sm border border-border px-1 text-3xs text-muted-foreground"
+            title={`${legacy.features} legacy features, ${legacy.gaps} not yet carried over or retired`}
+          >
+            <History className="size-2.5" /> Legacy
+          </span>
+        )}
         <ImpactBars gap={sum.look === "built" ? null : capability.gap} />
       </span>
       <span className="flex flex-wrap gap-x-2 pl-4.5 text-2xs text-muted-foreground">
         <span>{LOOK_LABEL[sum.look]}</span>
         {sum.toDecide > 0 && <span className="text-violet-400">{sum.toDecide} to decide</span>}
+        {legacy && legacy.gaps > 0 && (
+          <span className="text-amber-400">{legacy.gaps} legacy gaps</span>
+        )}
         {sum.inFactory > 0 && <span>{sum.inFactory} in factory</span>}
         {sum.merged > 0 && sum.look !== "built" && (
           <span>
@@ -79,11 +94,13 @@ function DomainBlock({
   show,
   folded,
   onFold,
+  legacy,
   selectedId,
   onSelect,
 }: {
   domain: StudioDomain;
   progress: Record<string, StudioStoryProgress>;
+  legacy: Map<string, { features: number; gaps: number }>;
   show: Show;
   folded: boolean;
   onFold: () => void;
@@ -138,6 +155,7 @@ function DomainBlock({
               key={c.id}
               capability={c}
               progress={progress}
+              legacy={legacy.get(c.id)}
               selected={c.id === selectedId}
               onSelect={() => onSelect(c.id)}
             />
@@ -212,6 +230,15 @@ export function BacklogMap({ projectId, view }: { projectId: string; view: Studi
   const setAll = (fold: boolean) =>
     setFlipped(new Set(fold === foldAtStart ? [] : domains.map((d) => d.id)));
   const canvas = useCanvas();
+  const legacy = new Map<string, { features: number; gaps: number }>();
+  for (const { feature } of legacyFeatures(view)) {
+    if (!feature.capabilityId) continue;
+    const was = legacy.get(feature.capabilityId) ?? { features: 0, gaps: 0 };
+    legacy.set(feature.capabilityId, {
+      features: was.features + 1,
+      gaps: was.gaps + (isGap(feature) ? 1 : 0),
+    });
+  }
   const capability = domains.flatMap((d) => d.capabilities).find((c) => c.id === selected);
   const columns = Math.max(1, Math.ceil(Math.sqrt(domains.length)));
   return (
@@ -288,6 +315,7 @@ export function BacklogMap({ projectId, view }: { projectId: string; view: Studi
                 show={show}
                 folded={folded(d.id)}
                 onFold={() => flip(d.id)}
+                legacy={legacy}
                 selectedId={selected}
                 onSelect={setSelected}
               />

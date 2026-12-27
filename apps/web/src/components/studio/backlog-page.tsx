@@ -1,14 +1,16 @@
 import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Radar } from "lucide-react";
+import { ChevronRight, Download, Radar } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
 import { storyRows } from "@/lib/studio-backlog";
+import { download, ruleInventoryCsv } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
 import { BacklogList } from "./backlog-list";
 import { BacklogMap } from "./backlog-map";
 import { HandToFactory } from "./hand-dialog";
+import { LegacyOverview } from "./legacy-overview";
 import { StudioHeader } from "./studio-header";
 import type { BacklogMode } from "./studio-nav";
 
@@ -92,6 +94,15 @@ export function BacklogPage({
             : null
         }
       >
+        {view.legacy.inventory.length > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => download("legacy-business-rules.csv", ruleInventoryCsv(view))}
+          >
+            <Download /> Export rules
+          </Button>
+        )}
         <div className="flex rounded-md border border-input p-0.5" data-testid="studio-mode">
           <Link
             to="/projects/$projectId/studio"
@@ -119,6 +130,7 @@ export function BacklogPage({
             {view.handoff.note}
           </p>
         )}
+      <LegacyOverview projectId={projectId} view={view} />
       {view.vision.qualityBar.length > 0 && view.doc.domains.length > 0 && (
         <QualityBar items={view.vision.qualityBar} projectId={projectId} />
       )}

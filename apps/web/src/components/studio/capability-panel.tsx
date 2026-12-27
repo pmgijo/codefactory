@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { type CapabilityLook, capabilitySummary, storyStage } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
 import { BrainstormPanel, type BrainstormTarget } from "./brainstorm-panel";
+import { LegacyPanel } from "./legacy-panel";
 import { SpecialistReview } from "./specialist-review";
 import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
 
@@ -121,6 +122,7 @@ export function CapabilityPanel({
                 </p>
               )}
             </div>
+            <LegacyPanel projectId={projectId} view={view} capability={capability} />
             {capability.epics.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 No epics proposed for this capability.

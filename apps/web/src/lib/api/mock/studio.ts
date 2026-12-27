@@ -1,11 +1,12 @@
 import {
   StudioDoc,
+  type StudioLegacyModule,
   type StudioStory,
   type StudioView,
   type VisionResponse,
 } from "@codefactory/contracts";
 import type { StudioApi } from "../studio-api";
-import { sampleBacklog } from "./studio-sample";
+import { sampleBacklog, sampleLegacy } from "./studio-sample";
 
 /**
  * Product Studio in the mock: one in-memory record per project, so the pages can be tried
@@ -31,7 +32,12 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         goals: v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title })),
         qualityBar: v.exists ? v.parsed.qualityBar : [],
       },
-      legacy: { sourceId: null, modules: [], scans: [], inventory: [] },
+      legacy: {
+        sourceId: doc(projectId).sources.find((x) => x.kind === "legacy")?.id ?? null,
+        modules: doc(projectId).sources.some((x) => x.kind === "legacy") ? ["apps/valuation"] : [],
+        scans: doc(projectId).legacyScans,
+        inventory: legacy.get(projectId) ?? [],
+      },
       progress: {},
       handoff: { ready: true, reason: null, note: null, jira: null },
     };
@@ -52,6 +58,11 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     })),
   });
   let issue = 300;
+  const legacy = new Map<string, StudioLegacyModule[]>();
+  const changeLegacy = (projectId: string, f: (m: StudioLegacyModule) => StudioLegacyModule) => {
+    legacy.set(projectId, (legacy.get(projectId) ?? []).map(f));
+    return view(projectId);
+  };
   return {
     // The mock hands stories over at once, with made-up issue numbers.
     handStories: async (projectId, storyIds) => {
@@ -146,10 +157,45 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       }),
     view: (projectId) => view(projectId),
     // The mock's specialists answer at once, one of them with an objection.
-    // The mock keeps no legacy inventory: scans and changes leave the view as it is.
-    scanLegacy: (projectId) => view(projectId),
-    updateLegacyFeature: (projectId) => view(projectId),
-    updateLegacyRule: (projectId) => view(projectId),
+    // The mock's legacy scan finishes at once with one feature on the site visit capability.
+    scanLegacy: async (projectId, module) => {
+      legacy.set(projectId, sampleLegacy(module, now()));
+      return change(projectId, (d) => ({
+        ...d,
+        legacyScans: [{ module, status: "done", startedAt: now(), error: null }],
+      }));
+    },
+    updateLegacyFeature: async (projectId, featureId, req) =>
+      changeLegacy(projectId, (m) => ({
+        ...m,
+        features: m.features.map((f) =>
+          f.id !== featureId
+            ? f
+            : {
+                ...f,
+                ...(req.treatment !== undefined ? { treatment: req.treatment } : {}),
+                ...(req.epicId !== undefined ? { epicId: req.epicId } : {}),
+                ...(req.capabilityId !== undefined ? { capabilityId: req.capabilityId } : {}),
+              },
+        ),
+      })),
+    updateLegacyRule: async (projectId, ruleId, req) =>
+      changeLegacy(projectId, (m) => ({
+        ...m,
+        features: m.features.map((f) => ({
+          ...f,
+          rules: f.rules.map((r) =>
+            r.id !== ruleId
+              ? r
+              : {
+                  ...r,
+                  status: req.status,
+                  newStatement: req.status === "changed" ? (req.newStatement ?? null) : null,
+                  reason: req.status === "retired" ? (req.reason ?? null) : null,
+                },
+          ),
+        })),
+      })),
     reviewEpic: async (projectId, epicId) =>
       change(projectId, (d) => ({
         ...d,

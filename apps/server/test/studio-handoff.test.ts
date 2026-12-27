@@ -1,6 +1,7 @@
 import { type Project, type StudioDoc, StudioDoc as StudioDocSchema } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { issueBody, type StudioFactoryPort, storyProgress } from "../src/services/studio/handoff";
+import { epicLegacy } from "../src/services/studio/legacy-handoff";
 import type { StudioStore } from "../src/services/studio/store";
 import { allStories } from "../src/services/studio/stories";
 import { StudioService } from "../src/services/studio/studio-service";
@@ -136,6 +137,66 @@ describe("Product Studio hand-off", () => {
     expect(body).toMatch(
       /Applies to every story[^\n]*\n- \[ \] Every change has tests\n- \[ \] WCAG AA/,
     );
+  });
+
+  it("carries a legacy feature's rules (with their ids) and contract tests onto the story", () => {
+    const { studio } = setup();
+    const row = allStories(studio.doc("p1"))[0];
+    if (!row) throw new Error("no story");
+    const legacy = epicLegacy("e1", [
+      {
+        module: "apps/valuation",
+        code: "VALUATION",
+        scannedAt: "2026-12-27T10:00:00.000Z",
+        contracts: [
+          {
+            id: "CT-VALUATION-01",
+            name: "Order valuation",
+            target: "Valuer API",
+            code: null,
+            fields: [{ name: "type", type: "string", values: ["DESKTOP", "VISIT"], mapsFrom: "" }],
+          },
+        ],
+        features: [
+          {
+            id: "LF-VALUATION-01",
+            name: "Site visit check",
+            summary: "",
+            capabilityId: "c1",
+            capabilityName: "",
+            code: [],
+            treatment: "carry",
+            epicId: "e1",
+            contractIds: ["CT-VALUATION-01"],
+            rules: [
+              {
+                id: "BR-VALUATION-001",
+                statement: "Over $2m needs a visit",
+                code: { path: "R.java", line: 3 },
+                status: "changed",
+                newStatement: "Over $2.5m needs a visit",
+                reason: null,
+              },
+              {
+                id: "BR-VALUATION-002",
+                statement: "Fax the valuer",
+                code: null,
+                status: "retired",
+                newStatement: null,
+                reason: "No fax any more",
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    const body = issueBody(row, [], legacy);
+    expect(body).toContain(
+      "- [ ] [BR-VALUATION-001] Over $2.5m needs a visit (changed from: Over $2m needs a visit) (legacy: R.java:3)",
+    );
+    expect(body).toContain("- [BR-VALUATION-002] Fax the valuer: No fax any more");
+    expect(body).toContain("[CT-VALUATION-01] Contract test");
+    expect(body).toContain("`type` (string), one of: DESKTOP, VISIT");
   });
 
   it("isn't available on a local project", async () => {

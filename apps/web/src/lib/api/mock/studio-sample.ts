@@ -1,4 +1,4 @@
-import type { StudioDomain } from "@codefactory/contracts";
+import type { StudioDomain, StudioLegacyModule } from "@codefactory/contracts";
 
 /** A sample backlog the mock's scan answers with, so the Backlog can be tried without a model. */
 export function sampleBacklog(goalId: string | null): StudioDomain[] {
@@ -85,6 +85,65 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
                 ]),
               ],
             },
+          ],
+        },
+      ],
+    },
+  ];
+}
+
+/** A sample legacy module the mock's legacy scan answers with. */
+export function sampleLegacy(module: string, at: string): StudioLegacyModule[] {
+  return [
+    {
+      module,
+      code: "VALUATION",
+      scannedAt: at,
+      features: [
+        {
+          id: "LF-VALUATION-01",
+          name: "Site visit check",
+          summary: "Decides when a valuer has to visit the property.",
+          capabilityId: "c-site",
+          capabilityName: "",
+          code: [{ path: `${module}/Rules.java`, line: 12 }],
+          treatment: null,
+          epicId: null,
+          rules: [
+            {
+              id: "BR-VALUATION-001",
+              statement: "Loans over $2,000,000 need a site visit",
+              code: { path: `${module}/Rules.java`, line: 14 },
+              status: "keep",
+              newStatement: null,
+              reason: null,
+            },
+            {
+              id: "BR-VALUATION-002",
+              statement: "Rural properties always need a site visit",
+              code: { path: `${module}/Rules.java`, line: 18 },
+              status: "keep",
+              newStatement: null,
+              reason: null,
+            },
+          ],
+          contractIds: ["CT-VALUATION-01"],
+        },
+      ],
+      contracts: [
+        {
+          id: "CT-VALUATION-01",
+          name: "Order valuation",
+          target: "Valuer API POST /orders",
+          code: { path: `${module}/ValuerClient.java`, line: 40 },
+          fields: [
+            {
+              name: "type",
+              type: "string",
+              values: ["DESKTOP", "VISIT"],
+              mapsFrom: "Rules.visit()",
+            },
+            { name: "loanId", type: "string", values: [], mapsFrom: "loan.id" },
           ],
         },
       ],
