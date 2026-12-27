@@ -70,8 +70,12 @@ describe("Product Studio", () => {
     view = show("current");
     fireEvent.click(await screen.findByRole("button", { name: /Map existing code/ }));
     expect(await screen.findByText("Order a valuation")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Units/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /By part of the repo/ }));
     expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
+    fireEvent.click(screen.getByText(/Orders property valuations/));
+    const part = within(await screen.findByTestId("studio-unit-panel"));
+    expect(part.getByText("POST")).toBeTruthy();
+    expect(part.getByText("/valuations")).toBeTruthy();
     view.unmount();
     // Synthesize: the panel's debate shows, then the first run fills the empty map.
     view = show("sources");

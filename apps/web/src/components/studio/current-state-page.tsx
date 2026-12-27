@@ -1,11 +1,9 @@
-import type { StudioAppProfile, StudioCodeItem, StudioView } from "@codefactory/contracts";
+import type { StudioAppProfile, StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
-import { cn } from "@/lib/utils";
-import { time } from "./source-rows";
+import { CurrentStateResults } from "./current-state-results";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import { usageText } from "./synth-bits";
@@ -16,10 +14,6 @@ import { usageText } from "./synth-bits";
  * map of what is built, and Refresh redoes only the units whose files changed. Synthesis builds
  * on it. With no real code in the repository yet, the step isn't needed.
  */
-
-type Tab = "built" | "units";
-const TAB =
-  "flex h-7 items-center rounded-[5px] px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground";
 
 export function MapCodebaseButton({ projectId, view }: { projectId: string; view: StudioView }) {
   const cb = view.doc.codebase;
@@ -47,7 +41,6 @@ export function MapCodebaseButton({ projectId, view }: { projectId: string; view
 
 export function CurrentStatePage({ projectId, view }: { projectId: string; view: StudioView }) {
   const cb = view.doc.codebase;
-  const [tab, setTab] = useState<Tab>("built");
   return (
     <>
       <StudioHeader title="Current state" detail="What the existing code already does">
@@ -59,44 +52,10 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           <NotNeeded projectId={projectId} view={view} />
         ) : !cb ? (
           <FirstTime projectId={projectId} view={view} />
+        ) : cb.status === "indexing" ? (
+          <Progress view={view} />
         ) : (
-          <>
-            <Summary view={view} />
-            {cb.status === "indexing" && <Progress view={view} />}
-            {cb.status !== "indexing" && (
-              <>
-                <div className="flex items-center gap-1 border-b border-border px-4 py-1">
-                  {(
-                    [
-                      [
-                        "built",
-                        "What's built",
-                        cb.asIs.reduce((n, d) => n + d.capabilities.length, 0),
-                      ],
-                      ["units", "Units", view.doc.appProfiles.length],
-                    ] as const
-                  ).map(([key, label, count]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setTab(key)}
-                      className={cn(TAB, tab === key && "bg-accent font-medium text-foreground")}
-                    >
-                      {label}
-                      {count ? (
-                        <span className="ml-1.5 text-2xs text-muted-foreground">{count}</span>
-                      ) : null}
-                    </button>
-                  ))}
-                </div>
-                {tab === "built" ? (
-                  <Built view={view} />
-                ) : (
-                  <Units profiles={view.doc.appProfiles} />
-                )}
-              </>
-            )}
-          </>
+          <CurrentStateResults projectId={projectId} view={view} />
         )}
       </div>
     </>
@@ -181,43 +140,6 @@ function FirstTime({ projectId, view }: { projectId: string; view: StudioView })
   );
 }
 
-function Summary({ view }: { view: StudioView }) {
-  const cb = view.doc.codebase;
-  if (!cb) return null;
-  const cells: [string, string][] = [
-    ["Units", `${cb.units}${cb.how ? ` · ${cb.how}` : ""}`],
-    [
-      "Last mapped",
-      cb.finishedAt ? time(cb.finishedAt) : cb.status === "indexing" ? "Mapping now" : "Not yet",
-    ],
-    ["This time", `${cb.refreshed} mapped · ${cb.reused} unchanged, reused`],
-    ["Cost", usageText(cb.usage)],
-  ];
-  return (
-    <div className="border-b border-border">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 px-5 py-3 md:grid-cols-4">
-        {cells.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-2xs text-muted-foreground">{label}</dt>
-            <dd className="truncate text-xs">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {cb.error && (
-        <p className="flex items-center gap-1.5 px-5 pb-3 text-xs text-status-failed">
-          <CircleX className="size-3.5 shrink-0" /> {cb.error}
-        </p>
-      )}
-      {!view.code.real && (
-        <p className="px-5 pb-3 text-2xs text-muted-foreground">
-          The repository no longer looks like it has real code, so synthesis treats everything as
-          new.
-        </p>
-      )}
-    </div>
-  );
-}
-
 function Progress({ view }: { view: StudioView }) {
   const cb = view.doc.codebase;
   return (
@@ -249,111 +171,4 @@ function UnitIcon({ status }: { status: StudioAppProfile["status"] }) {
   if (status === "profiling") return <Loader2 className="size-3.5 animate-spin text-primary" />;
   if (status === "failed") return <CircleX className="size-3.5 text-status-failed" />;
   return <Check className="size-3.5 text-status-done" />;
-}
-
-function Built({ view }: { view: StudioView }) {
-  const asIs = view.doc.codebase?.asIs ?? [];
-  if (asIs.length === 0) {
-    return (
-      <p className="px-5 py-8 text-xs text-muted-foreground">
-        No map of what is built yet. Refresh tries again.
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-5 px-5 py-4">
-      {asIs.map((d) => (
-        <section key={d.name}>
-          <h3 className="mb-1.5 text-2xs font-medium text-muted-foreground uppercase tracking-wide">
-            {d.name}
-          </h3>
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-            {d.capabilities.map((c) => (
-              <li key={c.name} className="flex flex-col gap-0.5 px-3 py-2">
-                <span className="text-xs font-medium">{c.name}</span>
-                {c.summary && <span className="text-xs text-muted-foreground">{c.summary}</span>}
-                <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
-                  {c.units.length > 0 && <span>In {c.units.join(", ")}</span>}
-                  {c.at.map((a) => (
-                    <code key={a} className="font-mono">
-                      {a}
-                    </code>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-function Units({ profiles }: { profiles: StudioAppProfile[] }) {
-  const [open, setOpen] = useState<string | null>(
-    profiles.length === 1 ? (profiles[0]?.module ?? null) : null,
-  );
-  return (
-    <ul className="flex flex-col divide-y divide-border">
-      {profiles.map((p) => (
-        <li key={p.module}>
-          <button
-            type="button"
-            onClick={() => setOpen(open === p.module ? null : p.module)}
-            className="flex w-full items-center gap-2 px-5 py-2 text-left hover:bg-accent/50"
-            aria-expanded={open === p.module}
-          >
-            <UnitIcon status={p.status} />
-            <span className="w-48 shrink-0 truncate text-xs font-medium">
-              {p.module === "." ? "Whole repository" : p.module}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-              {p.status === "failed" ? (p.error ?? "Couldn't be mapped") : p.purpose}
-            </span>
-            <span className="text-2xs text-muted-foreground tabular-nums">
-              {p.features.length} features · {p.files} files
-            </span>
-          </button>
-          {open === p.module && <UnitDetail p={p} />}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function UnitDetail({ p }: { p: StudioAppProfile }) {
-  const groups: [string, StudioCodeItem[]][] = [
-    ["Features", p.features],
-    ["Screens", p.screens],
-    ["Endpoints", p.endpoints],
-    ["Data", p.entities],
-    ["Outside systems", p.integrations],
-  ];
-  return (
-    <div className="grid gap-4 bg-muted/30 px-5 py-3 md:grid-cols-2">
-      {groups
-        .filter(([, items]) => items.length > 0)
-        .map(([label, items]) => (
-          <div key={label}>
-            <h4 className="mb-1 text-2xs font-medium text-muted-foreground">{label}</h4>
-            <ul className="flex flex-col gap-0.5">
-              {items.map((i) => (
-                <li key={`${i.name}${i.at}`} className="text-xs">
-                  {i.name}
-                  {i.at && (
-                    <code className="ml-2 font-mono text-2xs text-muted-foreground">{i.at}</code>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      {p.dependsOn.length > 0 && (
-        <div>
-          <h4 className="mb-1 text-2xs font-medium text-muted-foreground">Uses</h4>
-          <p className="text-xs">{p.dependsOn.join(", ")}</p>
-        </div>
-      )}
-    </div>
-  );
 }
