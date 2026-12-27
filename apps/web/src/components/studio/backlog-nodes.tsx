@@ -170,8 +170,8 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             padding: "10px 12px",
             borderRadius: 8,
             background: C.card,
-            border: "1px solid #2e3034",
-            boxShadow: "0 18px 50px rgba(0,0,0,0.5)",
+            border: "1px solid var(--st-edge)",
+            boxShadow: "0 18px 50px var(--st-shadow)",
             textAlign: "center",
           }}
         >
@@ -184,7 +184,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
               marginTop: 10,
               height: 6,
               borderRadius: 3,
-              background: "#2a2c30",
+              background: "var(--st-bar)",
               overflow: "hidden",
               display: "flex",
             }}
@@ -198,7 +198,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             <span
               style={{
                 width: `${(product.p / Math.max(1, product.n)) * 100}%`,
-                background: "#62666d",
+                background: "var(--st-missing)",
               }}
             />
           </div>
@@ -258,7 +258,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             width: 192,
             height: 192,
             borderRadius: "50%",
-            border: "1px dashed #2a2c30",
+            border: "1px dashed var(--st-bar)",
           }}
         />
         {domain.capabilities.map((c, j) => (
@@ -339,7 +339,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             width: 184,
             height: 184,
             borderRadius: "50%",
-            border: "1px dashed #2a2c30",
+            border: "1px dashed var(--st-bar)",
           }}
         />
         {capability.epics.map((e, i) => {
@@ -372,10 +372,10 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           const n = (s: StoryStage) => st.filter((x) => x === s).length;
           const bars: [number, string][] = [
             [n("merged"), C.muted],
-            [n("pr_open"), "#62666d"],
-            [n("in_factory"), "#4a4d52"],
+            [n("pr_open"), "var(--st-missing)"],
+            [n("in_factory"), "var(--st-mid)"],
             [n("accepted"), C.yes],
-            [n("proposed"), "#34363a"],
+            [n("proposed"), "var(--st-rejected)"],
           ];
           return (
             <EpicCard
@@ -542,9 +542,9 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           ref={panel.ref}
           className="relative min-h-[480px] flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
           style={{
-            borderTop: "1px solid #1f2023",
+            borderTop: "1px solid var(--st-line-soft)",
             backgroundColor: C.stage,
-            backgroundImage: "radial-gradient(rgba(255,255,255,0.055) 1px, transparent 1px)",
+            backgroundImage: "radial-gradient(var(--st-grid) 1px, transparent 1px)",
             backgroundSize: "22px 22px",
             color: C.text,
           }}
@@ -566,7 +566,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           </div>
           <div
             className="absolute right-3.5 bottom-3 flex flex-col overflow-hidden rounded-md"
-            style={{ background: "rgba(20,22,27,0.92)", border: `1px solid ${C.line}` }}
+            style={{ background: "var(--st-overlay)", border: `1px solid ${C.line}` }}
           >
             <button
               type="button"

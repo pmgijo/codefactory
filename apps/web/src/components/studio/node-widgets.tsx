@@ -21,7 +21,10 @@ export function DomainRing({
   dots: { mark: Mark; on: boolean }[];
   onOpen: () => void;
 }) {
-  const dot = { done: "#a4a8b0", partial: "#62666d" } as Record<string, string>;
+  const dot = { done: "var(--st-dot-done)", partial: "var(--st-missing)" } as Record<
+    string,
+    string
+  >;
   return (
     <button
       type="button"
@@ -51,7 +54,7 @@ export function DomainRing({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          boxShadow: "0 14px 34px rgba(0,0,0,0.5)",
+          boxShadow: "0 14px 34px var(--st-shadow)",
         }}
       >
         <span
@@ -84,7 +87,7 @@ export function DomainRing({
                 width: 8,
                 height: 8,
                 borderRadius: "50%",
-                background: dot[d.mark] ?? "#34363a",
+                background: dot[d.mark] ?? "var(--st-rejected)",
                 opacity: d.on ? 1 : 0.18,
               }}
             />
@@ -98,7 +101,7 @@ export function DomainRing({
           fontWeight: 600,
           color: C.text,
           whiteSpace: "nowrap",
-          background: "rgba(15,17,21,0.85)",
+          background: "var(--st-chip)",
           padding: "2px 8px",
           borderRadius: 4,
         }}
@@ -156,7 +159,7 @@ export function SmallDomain({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          boxShadow: "0 6px 16px rgba(0,0,0,0.45)",
+          boxShadow: "0 6px 16px var(--st-shadow)",
         }}
       >
         <span
@@ -221,7 +224,7 @@ export function Lane({
         padding: 8,
         boxSizing: "border-box",
         borderRadius: 6,
-        background: "rgba(20,22,27,0.92)",
+        background: "var(--st-overlay)",
         border: `1px solid ${C.line}`,
       }}
     >
@@ -332,7 +335,7 @@ export function NeedsYou({
           type="button"
           onClick={onDecide}
           className={chip}
-          style={{ borderColor: "rgba(167,139,250,0.45)", color: "#c4b1ff" }}
+          style={{ borderColor: "rgba(167,139,250,0.45)", color: "var(--st-yes-text)" }}
         >
           <span className="size-1.5 rounded-full" style={{ background: C.yes }} />
           {toDecide} {toDecide === 1 ? "story waits" : "stories wait"} on your yes

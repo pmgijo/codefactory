@@ -82,7 +82,7 @@ export function CapabilityCard({
                 width: 12,
                 height: 4,
                 borderRadius: 2,
-                background: m === "done" ? C.muted : m === "partial" ? "#4a4d52" : C.ringBack,
+                background: m === "done" ? C.muted : m === "partial" ? "var(--st-mid)" : C.ringBack,
               }}
             />
           );
@@ -159,7 +159,7 @@ export function EpicCard({
             borderRadius: 3,
             overflow: "hidden",
             gap: 2,
-            background: "#2a2c30",
+            background: "var(--st-bar)",
           }}
         >
           {bars
@@ -171,7 +171,7 @@ export function EpicCard({
         <span style={{ marginLeft: "auto", fontSize: 11, color: C.muted }}>{count} stories</span>
       </span>
       {proposed && (
-        <span style={{ fontSize: 11, paddingLeft: 12, color: "#c4b1ff" }}>
+        <span style={{ fontSize: 11, paddingLeft: 12, color: "var(--st-yes-text)" }}>
           Proposed · needs your yes
         </span>
       )}

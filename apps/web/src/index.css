@@ -399,3 +399,67 @@
     font-size: max(16px, 1em);
   }
 }
+
+/* Product Studio's node view and heatmap: the Studio mockup's palette, light and dark. */
+:root {
+  --st-stage: #f7f7f8;
+  --st-card: #ffffff;
+  --st-card-on: #f4f4f5;
+  --st-core: #ffffff;
+  --st-line: #e4e4e7;
+  --st-line-soft: #e4e4e7;
+  --st-edge: #d4d4d8;
+  --st-text: #1b1c1f;
+  --st-soft: #3f3f46;
+  --st-muted: #6b6f76;
+  --st-faint: #8a8f98;
+  --st-done: oklch(0.62 0.15 155);
+  --st-partial: #d6900e;
+  --st-missing: #a1a1aa;
+  --st-factory: oklch(0.6 0.15 235);
+  --st-yes: #7c5cd6;
+  --st-yes-text: #6d4fc4;
+  --st-ring: #52525b;
+  --st-ring-back: #e4e4e7;
+  --st-bar: #e4e4e7;
+  --st-rejected: #d4d4d8;
+  --st-mid: #a1a1aa;
+  --st-dot-done: #52525b;
+  --st-overlay: rgba(255, 255, 255, 0.92);
+  --st-column: rgba(244, 244, 245, 0.8);
+  --st-chip: rgba(255, 255, 255, 0.9);
+  --st-grid: rgba(0, 0, 0, 0.06);
+  --st-glow: rgba(0, 0, 0, 0.04);
+  --st-shadow: rgba(0, 0, 0, 0.08);
+}
+.dark {
+  --st-stage: #0b0c0d;
+  --st-card: #16171a;
+  --st-card-on: #1c1d20;
+  --st-core: #121315;
+  --st-line: #232428;
+  --st-line-soft: #1f2023;
+  --st-edge: #2e3034;
+  --st-text: #e3e4e6;
+  --st-soft: #b4b8bf;
+  --st-muted: #8a8f98;
+  --st-faint: #6f747c;
+  --st-done: #4cc38a;
+  --st-partial: #f2b54b;
+  --st-missing: #62666d;
+  --st-factory: #5aa9e6;
+  --st-yes: #a78bfa;
+  --st-yes-text: #c4b1ff;
+  --st-ring: #c9ccd1;
+  --st-ring-back: #26282c;
+  --st-bar: #2a2c30;
+  --st-rejected: #34363a;
+  --st-mid: #4a4d52;
+  --st-dot-done: #a4a8b0;
+  --st-overlay: rgba(20, 22, 27, 0.92);
+  --st-column: rgba(20, 22, 27, 0.6);
+  --st-chip: rgba(15, 17, 21, 0.85);
+  --st-grid: rgba(255, 255, 255, 0.055);
+  --st-glow: rgba(236, 238, 242, 0.08);
+  --st-shadow: rgba(0, 0, 0, 0.45);
+}

@@ -15,7 +15,7 @@ const IMPACT_LEVEL = { high: 3, medium: 2, low: 1 } as const;
 const TILE: Record<"done" | "partial" | "missing", CSSProperties> = {
   done: { background: "rgba(76,195,138,0.12)", border: "1px solid rgba(76,195,138,0.35)" },
   partial: { background: "rgba(242,181,75,0.10)", border: "1px solid rgba(242,181,75,0.35)" },
-  missing: { background: C.card, border: "1px dashed #34363a" },
+  missing: { background: C.card, border: "1px dashed var(--st-rejected)" },
 };
 
 /**
@@ -92,7 +92,11 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
         </div>
         <div
           className="min-h-0 flex-1 overflow-auto p-4 scroll-thin"
-          style={{ borderTop: "1px solid #1f2023", backgroundColor: C.stage, color: C.text }}
+          style={{
+            borderTop: "1px solid var(--st-line-soft)",
+            backgroundColor: C.stage,
+            color: C.text,
+          }}
           data-testid="studio-heatmap"
         >
           <div
@@ -154,7 +158,7 @@ function DomainColumn({
     <section
       aria-label={domain.name}
       className="flex flex-col gap-1.5 rounded-lg p-2"
-      style={{ background: "rgba(20,22,27,0.6)", border: `1px solid ${C.line}` }}
+      style={{ background: "var(--st-column)", border: `1px solid ${C.line}` }}
     >
       <header className="px-1 pt-0.5 pb-1.5">
         <KindTag kind="Domain" />
@@ -166,7 +170,7 @@ function DomainColumn({
         </div>
         <div
           className="mt-1.5 flex h-1 overflow-hidden rounded-full"
-          style={{ background: "#2a2c30" }}
+          style={{ background: "var(--st-bar)" }}
         >
           <span style={{ width: `${(done / n) * 100}%`, background: C.done }} />
           <span style={{ width: `${(partial / n) * 100}%`, background: C.partial }} />
@@ -216,7 +220,7 @@ function DomainColumn({
                   : `${c.epics.length} epic${c.epics.length === 1 ? "" : "s"}`}
               </span>
               {sum.toDecide > 0 && (
-                <span className="flex items-center gap-1" style={{ color: "#c4b1ff" }}>
+                <span className="flex items-center gap-1" style={{ color: "var(--st-yes-text)" }}>
                   <span className="size-1.5 rounded-full" style={{ background: C.yes }} />
                   {sum.toDecide} to decide
                 </span>

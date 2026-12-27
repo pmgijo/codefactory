@@ -1,9 +1,9 @@
 import type { CSSProperties } from "react";
 
 /**
- * The node view's look, as the approved Studio mockup draws it: a dark stage with a dot grid,
- * rings that fill as things are built, round status marks and thin edges. The stage stays dark
- * in either theme, like a canvas.
+ * The node view's look, as the approved Studio mockup draws it: a stage with a dot grid, rings
+ * that fill as things are built, round status marks and thin edges. Its colours are the
+ * `--st-*` variables in `index.css`, so it follows the app's light or dark theme.
  */
 
 /** The stage the nodes are laid out on, in px; it is scaled to fit the box and centred. */
@@ -11,23 +11,23 @@ export const STAGE = { w: 1000, h: 640 };
 export const rad = (deg: number) => (deg * Math.PI) / 180;
 
 export const C = {
-  stage: "#0b0c0d",
-  card: "#16171a",
-  cardOn: "#1c1d20",
-  core: "#121315",
-  line: "#232428",
-  edge: "#2e3034",
-  text: "#e3e4e6",
-  soft: "#b4b8bf",
-  muted: "#8a8f98",
-  faint: "#6f747c",
-  done: "#4cc38a",
-  partial: "#f2b54b",
-  missing: "#62666d",
-  factory: "#5aa9e6",
-  yes: "#a78bfa",
-  ring: "#c9ccd1",
-  ringBack: "#26282c",
+  stage: "var(--st-stage)",
+  card: "var(--st-card)",
+  cardOn: "var(--st-card-on)",
+  core: "var(--st-core)",
+  line: "var(--st-line)",
+  edge: "var(--st-edge)",
+  text: "var(--st-text)",
+  soft: "var(--st-soft)",
+  muted: "var(--st-muted)",
+  faint: "var(--st-faint)",
+  done: "var(--st-done)",
+  partial: "var(--st-partial)",
+  missing: "var(--st-missing)",
+  factory: "var(--st-factory)",
+  yes: "var(--st-yes)",
+  ring: "var(--st-ring)",
+  ringBack: "var(--st-ring-back)",
 };
 
 /** done, partial, missing for capabilities and epics; the story stages for stories. */
@@ -64,7 +64,7 @@ export function markStyle(mark: Mark): CSSProperties {
         ...ICON,
         background: C.done,
         border: `1.5px solid ${C.done}`,
-        boxShadow: "inset 0 0 0 2px #0f1011",
+        boxShadow: "inset 0 0 0 2px var(--st-stage)",
       };
     case "partial":
       return { ...ICON, ...fill(C.partial, 50) };
@@ -77,7 +77,11 @@ export function markStyle(mark: Mark): CSSProperties {
     case "proposed":
       return { ...ICON, border: `1.5px dotted ${C.yes}` };
     case "rejected":
-      return { ...ICON, background: "#34363a", border: "1.5px solid #34363a" };
+      return {
+        ...ICON,
+        background: "var(--st-rejected)",
+        border: "1.5px solid var(--st-rejected)",
+      };
     default:
       return { ...ICON, border: `1.5px dashed ${C.missing}` };
   }
@@ -210,7 +214,7 @@ export function FocusRing({
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          boxShadow: "0 18px 44px rgba(0,0,0,0.55)",
+          boxShadow: "0 18px 44px var(--st-shadow)",
         }}
       >
         <div
@@ -291,8 +295,8 @@ export function cardStyle(opts: {
         ? "1.5px dashed rgba(167,139,250,0.8)"
         : `1px solid ${C.line}`,
     boxShadow: opts.selected
-      ? "0 0 0 5px rgba(236,238,242,0.08), 0 20px 40px rgba(0,0,0,0.55)"
-      : "0 10px 24px rgba(0,0,0,0.38)",
+      ? "0 0 0 5px var(--st-glow), 0 20px 40px var(--st-shadow)"
+      : "0 10px 24px var(--st-shadow)",
   };
 }
 
