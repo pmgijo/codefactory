@@ -105,6 +105,7 @@ export * from "./storage";
 export * from "./studio";
 export * from "./studio-api";
 export * from "./studio-legacy";
+export * from "./studio-signals";
 export * from "./teams";
 export * from "./token-saver";
 export * from "./tool-output";

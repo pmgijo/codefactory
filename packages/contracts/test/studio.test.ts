@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EventEnvelope, StudioDoc, StudioView } from "../src";
+import { AddStudioSignalRequest, EventEnvelope, StudioDoc, StudioView } from "../src";
 
 const at = "2026-12-27T10:00:00.000Z";
 
@@ -73,5 +73,40 @@ describe("Product Studio contracts", () => {
       ts: at,
     });
     expect(e.type).toBe("studio.doc.updated");
+  });
+});
+
+describe("studio signals", () => {
+  const at = "2026-12-27T10:00:00.000Z";
+  it("round-trips a signal and a source's clauses on the doc", () => {
+    const doc = StudioDoc.parse({
+      projectId: "p1",
+      sources: [
+        {
+          id: "s1",
+          kind: "read",
+          title: "Credit policy",
+          clauses: [{ id: "4.2.1", title: "Rental income", hash: "ab12" }],
+          checkedAt: at,
+          addedAt: at,
+        },
+      ],
+      signals: [
+        {
+          id: "g1",
+          kind: "policy",
+          title: "Credit policy changed",
+          sourceId: "s1",
+          clauses: [{ id: "4.2.1", change: "changed", was: "75%", now: "80%" }],
+          at,
+        },
+      ],
+      createdAt: at,
+      updatedAt: at,
+    });
+    expect(StudioDoc.parse(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+    expect(doc.signals[0]?.status).toBe("new");
+    expect(AddStudioSignalRequest.safeParse({ kind: "policy", title: "x" }).success).toBe(false);
+    expect(AddStudioSignalRequest.parse({ kind: "incident", title: "Timeouts" }).detail).toBe("");
   });
 });

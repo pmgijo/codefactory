@@ -323,6 +323,63 @@ describe("Product Studio routes", () => {
     expect(cleared.body.doc.brainstorms).toEqual([]);
   });
 
+  it("watches a policy clause by clause and drafts a change from a signal", async () => {
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    const base = `/projects/${projectId}/studio`;
+    const policy = (await api("GET", base)).body.doc.sources.find(
+      (x: { title: string }) => x.title === "Credit policy",
+    );
+    expect(policy.clauses.map((c: { id: string }) => c.id)).toEqual(["4.2.1"]);
+    // The policy changes: clause 4.2.1 is reworded and 4.2.2 is added.
+    writeFileSync(
+      join(projectDir, "docs", "credit-policy.md"),
+      "4.2.1 Valuations over $1.5m need a site visit.\n4.2.2 Rental income counts at 80%.",
+    );
+    expect((await api("POST", `${base}/signals/check`)).status).toBe(200);
+    const raised = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.signals.some((g: { kind: string }) => g.kind === "policy"),
+    );
+    const signal = raised.body.doc.signals.find((g: { kind: string }) => g.kind === "policy");
+    expect(signal.clauses.map((c: { id: string; change: string }) => [c.id, c.change])).toEqual([
+      ["4.2.1", "changed"],
+      ["4.2.2", "added"],
+    ]);
+    // Drafting puts an epic of proposed stories under the capability the agent picks.
+    const site = raised.body.doc.domains[0].capabilities[1];
+    answers.set(
+      "studio.signal",
+      JSON.stringify({
+        capabilityId: site.id,
+        why: "Clause 4.2.1 lowers the site-visit threshold.",
+        epicTitle: "Site visits from $1.5m",
+        stories: [{ title: "Ask for a site visit over $1.5m", acceptanceCriteria: ["4.2.1"] }],
+      }),
+    );
+    await api("POST", `${base}/signals/${signal.id}/draft`);
+    const drafted = await waitFor(
+      () => api("GET", base),
+      (r) =>
+        r.body.doc.signals.find((g: { id: string }) => g.id === signal.id).status !== "drafting",
+    );
+    const after = drafted.body.doc.signals.find((g: { id: string }) => g.id === signal.id);
+    expect(after.status).toBe("proposed");
+    const epic = drafted.body.doc.domains[0].capabilities[1].epics.find(
+      (e: { id: string }) => e.id === after.epicId,
+    );
+    expect(epic.source).toMatchObject({ kind: "signal", ref: signal.id });
+    expect(epic.stories[0].status).toBe("proposed");
+    // A signal the person adds, then dismisses.
+    const added = await api("POST", `${base}/signals`, {
+      kind: "incident",
+      title: "Valuation timeouts",
+    });
+    const incident = added.body.doc.signals[0];
+    expect(incident.kind).toBe("incident");
+    const dismissed = await api("DELETE", `${base}/signals/${incident.id}`);
+    expect(dismissed.body.doc.signals[0].status).toBe("dismissed");
+  });
+
   it("has the specialists review an epic, each from their angle", async () => {
     process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;

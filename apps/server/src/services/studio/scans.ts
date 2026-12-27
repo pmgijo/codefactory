@@ -14,8 +14,9 @@ import { badRequest, conflict, notFound } from "../errors";
 import { normalizeCloneUrl } from "../projects/detect";
 import { readSource } from "../requirements/sources";
 import { prepareSourceText } from "../requirements/text";
+import { clausesOf } from "./clauses";
 import { legacyRoot } from "./legacy-files";
-import { checkSourcePath, codeOutline, SOURCE_FILE_MAX, sourceText } from "./material";
+import { checkSourcePath, codeOutline, readText, SOURCE_FILE_MAX, sourceText } from "./material";
 import { countBacklog, mergeScan } from "./merge";
 import { parseJsonObject, SCAN_SYSTEM, ScanAnswer, scanPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
@@ -82,6 +83,12 @@ export class StudioScans {
           url: repoUrl,
           chars: 0,
           truncated: false,
+          // A policy or procedure file is watched clause by clause (`signals.ts`).
+          clauses:
+            req.kind === "file" || req.kind === "note"
+              ? clausesOf(req.kind === "note" ? req.text : sourceTextAt(this.root(projectId), path))
+              : [],
+          checkedAt: null,
           addedAt: this.studio.now().toISOString(),
         },
       ],
@@ -143,6 +150,8 @@ export class StudioScans {
           url: read.url,
           chars: stored.chars,
           truncated: stored.truncated,
+          clauses: clausesOf(stored.text),
+          checkedAt: null,
           addedAt: this.studio.now().toISOString(),
         },
       ],
@@ -317,4 +326,13 @@ function looksLikeRepo(path: string): boolean {
     /^(https?:\/\/|ssh:\/\/|git@[\w.-]+:)/i.test(v) ||
     (/^[\w.-]+\/[\w.-]+$/.test(v) && !existsSync(v))
   );
+}
+
+/** A project file's text, for its clauses when it is added; empty when it can't be read. */
+function sourceTextAt(root: string, path: string): string {
+  try {
+    return readText(isAbsolute(path) ? path : join(root, path), SOURCE_FILE_MAX);
+  } catch {
+    return "";
+  }
 }

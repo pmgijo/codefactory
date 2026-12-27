@@ -1,5 +1,6 @@
 import {
   AddBriefSourceRequest,
+  AddStudioSignalRequest,
   AddStudioSourceRequest,
   AdoptStudioIdeasRequest,
   DecideStudioStoriesRequest,
@@ -41,6 +42,11 @@ import { jsonBody } from "./validate";
  * synthetic-user specialists to review an epic (404 `studio_epic_not_found`; 409
  * `studio_review_running`); each note lands on the epic's `review`.
  *
+ * Signals: POST adds an audit finding, incident, feedback or metric; `signals/check` reads the
+ * sources again in the background and raises a signal for each whose clauses changed (409
+ * `studio_watch_running`); `signals/:id/draft` drafts a change proposal from it (404
+ * `studio_signal_not_found`; 409 `studio_signal_drafting`, `studio_no_backlog`); DELETE dismisses.
+ *
  * Brainstorm: POST asks the agent about a capability or epic (404 `studio_brainstorm_target`;
  * 409 `studio_brainstorm_busy` while it answers); `brainstorm/adopt` adds a round's ideas as
  * proposed stories; DELETE clears a brainstorm (its stories stay).
@@ -66,6 +72,16 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .delete("/:id/studio/sources/:sourceId", (c) =>
       c.json<StudioView>(s.studio.scans.removeSource(id(c), c.req.param("sourceId"))),
+    )
+    .post("/:id/studio/signals", jsonBody(AddStudioSignalRequest), (c) =>
+      c.json<StudioView>(s.studio.signals.addSignal(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/signals/check", (c) => c.json<StudioView>(s.studio.signals.check(id(c))))
+    .post("/:id/studio/signals/:signalId/draft", (c) =>
+      c.json<StudioView>(s.studio.signals.draft(id(c), c.req.param("signalId"))),
+    )
+    .delete("/:id/studio/signals/:signalId", (c) =>
+      c.json<StudioView>(s.studio.signals.dismiss(id(c), c.req.param("signalId"))),
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
       c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),

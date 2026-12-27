@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
 import { StudioLegacyScan } from "./studio-legacy";
+import { StudioClause, StudioSignal } from "./studio-signals";
 
 /**
  * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
@@ -82,6 +83,10 @@ export const StudioSource = z.object({
   /** A read source: characters kept (after masking), and whether it was cut short. */
   chars: z.int().nonnegative().default(0),
   truncated: z.boolean().default(false),
+  /** Its clauses as last read, for the policy watcher; empty when it has none worth watching. */
+  clauses: z.array(StudioClause).max(2_000).default([]),
+  /** When the watcher last read it again. */
+  checkedAt: Timestamp.nullable().default(null),
   addedAt: Timestamp,
 });
 export type StudioSource = z.infer<typeof StudioSource>;
@@ -139,7 +144,7 @@ export type StudioStory = z.infer<typeof StudioStory>;
  * brainstorm on its capability (`label` is the question asked).
  */
 export const StudioEpicSource = z.object({
-  kind: z.enum(["goal", "source", "code", "brainstorm"]),
+  kind: z.enum(["goal", "source", "code", "brainstorm", "signal"]),
   /** The goal's or source's id, when there is one. */
   ref: z.string().nullable().default(null),
   /** What to show, such as "Credit policy 4.2.1" or the goal's title. */
@@ -267,6 +272,8 @@ export const StudioDoc = z.object({
   brainstorms: z.array(StudioBrainstorm).default([]),
   /** Scans of the legacy source's modules, newest first per module (the inventory is in files). */
   legacyScans: z.array(StudioLegacyScan).default([]),
+  /** Change signals, newest first (`studio-signals.ts`). */
+  signals: z.array(StudioSignal).default([]),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

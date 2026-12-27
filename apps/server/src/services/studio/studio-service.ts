@@ -14,6 +14,7 @@ import { StudioBrainstorms } from "./brainstorm";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
 import { StudioScans } from "./scans";
+import { StudioSignals, settleSignals } from "./signals";
 import { StudioSpecialists } from "./specialists";
 import type { StudioStore } from "./store";
 import { StudioStories } from "./stories";
@@ -78,6 +79,8 @@ export class StudioService {
   readonly legacy: StudioLegacy = new StudioLegacy(this);
   /** The specialists' reviews of epics. */
   readonly specialists: StudioSpecialists = new StudioSpecialists(this);
+  /** Change signals: the policy watcher and the signals the person adds. */
+  readonly signals: StudioSignals = new StudioSignals(this);
   /** Accepted stories to the factory as GitHub issues, and where they got to. */
   readonly handoffWork: StudioHandoffWork;
 
@@ -192,7 +195,7 @@ export class StudioService {
         ),
       };
     }
-    return next;
+    return settleSignals(next, (job) => this.isRunning(doc.projectId, job), why);
   }
 
   /** Change the record and save it whole; answers the saved record. */
