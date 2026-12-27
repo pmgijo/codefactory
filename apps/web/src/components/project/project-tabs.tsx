@@ -60,7 +60,7 @@ export function ProjectTabs({
   jira?: boolean;
   /** The project is linked to Snyk, Wiz or Sonar: a Security tab lists their open issues. */
   security?: boolean;
-  /** Product Studio is switched on: a Product Studio tab, first. */
+  /** Product Studio is switched on: a Product Studio tab, right after Sessions. */
   studio?: boolean;
   actions?: ReactNode;
 }) {
@@ -80,15 +80,15 @@ export function ProjectTabs({
         className="flex min-w-0 items-end gap-4 overflow-x-auto scroll-thin"
         aria-label="Project"
       >
+        {/* Sessions is the landing page. */}
+        <Link to="/projects/$projectId" params={params} search={{}} {...mark("sessions")}>
+          Sessions {counts.sessions > 0 && <Count>{counts.sessions}</Count>}
+        </Link>
         {studio && (
           <Link to="/projects/$projectId/studio" params={params} {...mark("studio")}>
             Product Studio
           </Link>
         )}
-        {/* Sessions is the landing page. */}
-        <Link to="/projects/$projectId" params={params} search={{}} {...mark("sessions")}>
-          Sessions {counts.sessions > 0 && <Count>{counts.sessions}</Count>}
-        </Link>
         {/* Also shown when nothing is linked, to say how to link something. */}
         {(github || !jira) && (
           <Link
