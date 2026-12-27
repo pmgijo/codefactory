@@ -4,13 +4,14 @@ import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { BacklogPage } from "@/components/studio/backlog-page";
+import { CurrentStatePage } from "@/components/studio/current-state-page";
 import { SourcesPage } from "@/components/studio/sources-page";
 import { type BacklogMode, StudioNav, type StudioPageKey } from "@/components/studio/studio-nav";
 import { StudioSettings } from "@/components/studio/studio-settings";
 import { SynthesizePage } from "@/components/studio/synthesize-page";
 import { VisionPage } from "@/components/studio/vision-page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStudio, useStudioEnabled } from "@/lib/studio";
+import { currentStateDone, useStudio, useStudioEnabled } from "@/lib/studio";
 import { useViewport } from "@/lib/viewport";
 
 /** Stories waiting for a decision, for the sidebar's count. */
@@ -23,10 +24,12 @@ function toDecide(doc: StudioDoc): number {
 }
 
 /**
- * Where a project's studio opens: the vision until the vision file has goals, then the sources
- * until a scan built a backlog, then the backlog.
+ * Where a project's studio opens: the current state while existing code isn't mapped, the vision
+ * until the vision file has goals, then the sources until a synthesis built a backlog, then the
+ * backlog.
  */
 export function landingPage(view: StudioView): StudioPageKey {
+  if (view.doc.domains.length === 0 && !currentStateDone(view)) return "current";
   if (view.vision.goals.length === 0) return "vision";
   return view.doc.domains.length > 0 ? "backlog" : "sources";
 }
@@ -43,6 +46,7 @@ function Body({
   mode: BacklogMode;
 }) {
   if (page === "settings") return <StudioSettings projectId={projectId} view={view} />;
+  if (page === "current") return <CurrentStatePage projectId={projectId} view={view} />;
   if (page === "vision") return <VisionPage projectId={projectId} view={view} />;
   if (page === "sources" || page === "evidence") {
     return <SourcesPage projectId={projectId} view={view} tab={page} />;
@@ -109,6 +113,15 @@ export function StudioPage({
             projectId={projectId}
             page={open}
             counts={{
+              current: !view
+                ? null
+                : !view.code.real
+                  ? "not needed"
+                  : view.doc.codebase?.status === "indexing"
+                    ? "mapping"
+                    : view.doc.codebase?.status === "done"
+                      ? `${view.doc.codebase.units} units`
+                      : null,
               goals: view?.vision.goals.length ?? 0,
               sources: doc?.sources.length ?? 0,
               toDecide: doc ? toDecide(doc) : 0,

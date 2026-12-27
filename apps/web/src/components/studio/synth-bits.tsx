@@ -7,10 +7,10 @@ import {
   type StudioView,
 } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { Loader2, Sparkles } from "lucide-react";
+import { Layers, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money, tokens } from "@/components/usage/format";
-import { useStudioAction } from "@/lib/studio";
+import { currentStateDone, useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 /** Small pieces the evidence, synthesis, debate and review screens share. */
@@ -107,6 +107,28 @@ export function SynthesizeButton({
   const running = view.doc.scans.some((s) => s.status === "running");
   const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
   const fresh = newEvidence(view.doc);
+  // With existing code that isn't mapped yet, the button leads to Current state first.
+  if (!currentStateDone(view) && !running) {
+    return (
+      <Button
+        size="sm"
+        className={className}
+        title="Synthesis builds on a map of what the code already does; make it once first"
+        onClick={() =>
+          void navigate({
+            to: "/projects/$projectId/studio",
+            params: { projectId },
+            search: { page: "current" },
+          })
+        }
+      >
+        <Layers />
+        {view.doc.codebase?.status === "indexing"
+          ? "Mapping current state…"
+          : "Map current state first"}
+      </Button>
+    );
+  }
   return (
     <Button
       size="sm"

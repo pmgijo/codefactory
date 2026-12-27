@@ -3,6 +3,7 @@ import {
   AddStudioSignalRequest,
   AddStudioSourceRequest,
   AdoptStudioIdeasRequest,
+  ClearStudioRequest,
   DecideStudioChangesRequest,
   DecideStudioStoriesRequest,
   DraftStudioVisionRequest,
@@ -100,6 +101,10 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/scans/:runId/cancel", (c) =>
       c.json<StudioView>(s.studio.synthesis.cancel(id(c), c.req.param("runId"))),
+    )
+    .post("/:id/studio/codebase", (c) => c.json<StudioView>(s.studio.codebase.index(id(c))))
+    .post("/:id/studio/clear", jsonBody(ClearStudioRequest), (c) =>
+      c.json<StudioView>(s.studio.clear(id(c), c.req.valid("json").what)),
     )
     .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
       c.json<StudioView>(s.studio.review.decide(id(c), c.req.valid("json"))),

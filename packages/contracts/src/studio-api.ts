@@ -63,6 +63,25 @@ export const StudioView = z.object({
   /** By story id, for handed stories only. */
   progress: z.record(z.string(), StudioStoryProgress),
   handoff: StudioHandoff,
+  /**
+   * Whether the repository has real code, from a cheap count of its source files and lines: with
+   * none (an empty project or a starter shell) the codebase step isn't needed.
+   */
+  code: z
+    .object({
+      sourceFiles: z.int().nonnegative(),
+      lines: z.int().nonnegative(),
+      real: z.boolean(),
+    })
+    .default({ sourceFiles: 0, lines: 0, real: false }),
+  /** Bytes Studio keeps for this project: its record, its working data file, read sources' text. */
+  storage: z
+    .object({
+      record: z.int().nonnegative(),
+      work: z.int().nonnegative(),
+      sources: z.int().nonnegative(),
+    })
+    .default({ record: 0, work: 0, sources: 0 }),
   /** Tokens and cost of every Studio agent call on this project, all time and this month. */
   usage: z
     .object({ total: StudioUsage, month: StudioUsage })
@@ -88,6 +107,14 @@ export const AddStudioSourceRequest = z
     message: "A note needs its text; a file or folder needs its path",
   });
 export type AddStudioSourceRequest = z.infer<typeof AddStudioSourceRequest>;
+
+/**
+ * Clear Studio's data for a project: `all` empties the whole record (sources and their text, the
+ * map, evidence, runs, the current-state map), `code` only the current-state map and the code's
+ * evidence. Files in the repository (the vision file, the legacy inventory) stay.
+ */
+export const ClearStudioRequest = z.object({ what: z.enum(["all", "code"]) });
+export type ClearStudioRequest = z.infer<typeof ClearStudioRequest>;
 
 /**
  * Accept or reject changes a synthesis proposed. For a conflict, `pick` is the evidence id of the

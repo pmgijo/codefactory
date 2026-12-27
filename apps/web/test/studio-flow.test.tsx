@@ -10,7 +10,7 @@ describe("Product Studio", () => {
     const client = createMockClient();
     const projectId = "p-storefront";
     const show = (
-      page?: "vision" | "sources" | "synthesize" | "backlog",
+      page?: "current" | "vision" | "sources" | "synthesize" | "backlog",
       mode?: "nodes" | "heatmap" | "map" | "list",
     ) =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
@@ -64,7 +64,17 @@ describe("Product Studio", () => {
     expect(splitter.getAttribute("aria-valuenow")).toBe("424");
     fireEvent.click(side.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
+    // The repository has code, so Synthesize leads to Current state first: map it once.
+    fireEvent.click(await screen.findByRole("button", { name: /Map current state first/ }));
+    view.unmount();
+    view = show("current");
+    fireEvent.click(await screen.findByRole("button", { name: /Map current state/ }));
+    expect(await screen.findByText("Order a valuation")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Units/ }));
+    expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
+    view.unmount();
     // Synthesize: the panel's debate shows, then the first run fills the empty map.
+    view = show("sources");
     fireEvent.click(await screen.findByRole("button", { name: /Synthesize/ }));
     view.unmount();
     view = show("synthesize");

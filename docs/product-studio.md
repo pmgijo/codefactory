@@ -45,11 +45,21 @@ Handing over accepted stories raises one GitHub issue per story, labelled for th
 
 When the project is linked to Jira (Code Factory's existing Jira sign-in), each handed story is also raised as a Jira story, under a Jira epic made for its epic, with the GitHub issue's link. Jira is a mirror: if it refuses, the issues are raised all the same and the hand-off says why.
 
+## Current state
+
+The first step, before the vision: what the existing code already does, mapped once.
+
+- **Not needed** when the repository has no real code yet (under 15 source files and 600 lines, not counting config, docs and lockfiles): the step shows as ticked, and synthesis treats every capability as missing. Once real code appears it offers **Map current state**.
+- **Units.** The repository is split into units: the apps and packages of a workspace (npm, yarn, pnpm, lerna, Maven, Gradle, .NET solutions, Go workspaces), else its top source folders, else parts of one large codebase; a small repository is one unit.
+- **One agent per unit, four at a time**, reads its paths and a sample of its entry files and lists what the unit does: its purpose, features, screens, endpoints, data, outside systems and the units it uses, each with a file:line reference. A roll-up turns the units into a map of what is built: domains and capabilities across units, browsable on the page.
+- **Kept and refreshed only where code changed.** Each unit is fingerprinted by its files' names and sizes; **Refresh** maps only changed and new units, reuses the rest and drops removed ones. Adding sources never maps the code again. The page shows when it was last mapped, units mapped and reused, and the cost.
+- **Synthesis builds on it.** With real code, Synthesize asks for the current state first. The map is in the lead's brief, the units' features are code evidence, and each capability is then checked against only the code that matches it (search ranked by the units' profiles), with file:line evidence.
+
 ## Evidence and synthesis
 
 A big project has ten sources or more, so no single source reworks the map:
 
-- **Evidence.** Adding or changing a source reads it into short claims (requirements, rules, pain points, goals, facts), each with where it came from (a clause, section or path) and the capability on the map it backs, or "not on the map yet". The code is read the same way, from its outline. A source whose text hasn't changed since it was read isn't read again.
+- **Evidence.** Adding or changing a source reads it into short claims (requirements, rules, pain points, goals, facts), each with where it came from (a clause, section or path) and the capability on the map it backs, or "not on the map yet". The code's evidence comes from Current state. A source whose text hasn't changed since it was read isn't read again.
 - **Synthesize.** A panel weighs all the evidence, the code and the vision together. The lead analyst drafts the map; in round 1 the four specialists (customer experience, policy and risk, the codebase analyst, synthetic users from the SOPs) critique it side by side; the lead revises it and names the concerns it didn't take; in round 2 only those specialists answer the revised draft; then the panel agrees. What is still disputed after round 2 waits in Review changes as **Needs your decision**, with each position. Each capability that is partly built or missing and has no epics, or has new evidence, is then broken into epics and stories with acceptance criteria the same way, three at a time. Each agent call has its own time limit (six minutes) and one more try, the second with what was wrong with the first answer; a specialist who still doesn't answer is marked and the debate goes on. Every finished step is kept, so **Cancel** stops a run and **Resume** carries on from the last step it finished, also after a restart. While it runs, the page shows which source or capability it is on, how long the step has taken and the tokens so far.
 - **Review changes.** On an empty map the first synthesis goes straight in. After that a synthesis proposes one set of changes: new or merged capabilities, updates, new epics and stories, rewordings, and conflicts between sources (side by side, to pick one). Nothing changes until you accept; an item you decided on is only ever proposed an edit. Each change shows what it was and becomes, why, its evidence and the debate behind it.
 - **Break down** (on a heatmap tile or node card with no epics, and in the capability's panel) runs the breakdown for one capability; with nothing under it yet, the result goes straight in.
@@ -61,11 +71,12 @@ A drafted change signal waits in Review changes the same way.
 
 1. Start Code Factory with Studio on (above), and add the repository as a project if it isn't one yet.
 2. Make sure an agent is installed and signed in (Settings, Agents): drafts, evidence, syntheses, brainstorms and reviews use the utility model.
-3. **Product vision**: if the vision file is thin, use **Draft from a paragraph**, check the draft and save it.
-4. **Sources**: add the policies and SOPs (as files or folders in the repo, or read in from Teams, documents or links).
-5. Check **Evidence**: each source should show its claims. Then **Synthesize**, with a **Focus** (one domain) for a big repository if you want to go domain by domain. Watch the panel on the Debate tab.
-6. **Review changes** (after the first run), then the **Backlog**: open a capability to see why it's there, **Break down** any left without epics, accept stories, and **Hand to Factory**.
+3. **Current state**: **Map current state** once (skipped for a repository with no code yet).
+4. **Product vision**: if the vision file is thin, use **Draft from a paragraph**, check the draft and save it.
+5. **Sources**: add the policies and SOPs (as files or folders in the repo, or read in from Teams, documents or links).
+6. Check **Evidence**: each source should show its claims. Then **Synthesize**, with a **Focus** (one domain) for a big repository if you want to go domain by domain. Watch the panel on the Debate tab.
+7. **Review changes** (after the first run), then the **Backlog**: open a capability to see why it's there, **Break down** any left without epics, accept stories, and **Hand to Factory**.
 
 ## Storage
 
-One record per project (`studio_docs`), written whole with a `studio.doc.updated` event after every change, so it can be rebuilt from the event log. Read sources' text lives in the data folder, not in the record. Where a handed story got to is never stored: it's read from GitHub's synced issues and pull requests each time the view is read.
+The decisions (sources, the map, changes to review, signals, brainstorms) are one record per project (`studio_docs`), written with a `studio.doc.updated` event only when they change, so they can be rebuilt from the event log. The working data that changes many times a minute and can be read again (runs and their debates, evidence, unit profiles, the current-state map) is one file per project in the data folder (`studio-work/<project>.json`); read sources' text is in `studio-sources/`. Studio keeps summaries and file references, never copies of the code, and only the latest five runs keep their full debate. Removing a project deletes both. Studio settings shows the size of each and has **Clear current-state map** and **Clear all Studio data**; files in the repository (the vision file, the legacy inventory) stay. Where a handed story got to is never stored: it's read from GitHub's synced issues and pull requests each time the view is read.

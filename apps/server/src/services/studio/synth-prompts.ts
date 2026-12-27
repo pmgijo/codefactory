@@ -137,7 +137,14 @@ export function mapBrief(
   doc: StudioDoc,
   vision: { text: string; goals: StudioGoal[] } | null,
   focus: string,
+  greenfield = false,
 ): string {
+  const asIs = (doc.codebase?.asIs ?? []).flatMap((d) => [
+    `- ${d.name}`,
+    ...d.capabilities.map(
+      (c) => `  - ${c.name}: ${c.summary}${c.units.length ? ` (in ${c.units.join(", ")})` : ""}`,
+    ),
+  ]);
   const map = doc.domains.flatMap((d) => [
     `- Domain ${d.name}`,
     ...d.capabilities.map(
@@ -162,6 +169,13 @@ export function mapBrief(
     "",
     "## Vision",
     goals(vision),
+    "",
+    "## What the code already does (the current-state map)",
+    greenfield
+      ? 'There is no existing code: everything is still to build, so every capability is "missing".'
+      : asIs.length
+        ? asIs.join("\n")
+        : "Not mapped.",
     "",
     "## The map now",
     map.length ? map.join("\n") : "Empty: this is the first synthesis.",
@@ -195,6 +209,7 @@ export function breakdownBrief(
   domain: string,
   cap: StudioCapability,
   vision: { text: string; goals: StudioGoal[] } | null,
+  code: { at: string; text: string }[] = [],
 ): string {
   const mine = doc.evidence.filter((e) => cap.evidence.includes(e.id) || e.capabilityId === cap.id);
   const existing = cap.epics.flatMap((e) => [
@@ -228,11 +243,70 @@ export function breakdownBrief(
     "## Vision",
     goals(vision),
     "",
-    "## Its evidence",
+    "## Its evidence (the code check's file:line citations included)",
     evidenceLines(doc, mine, 200),
+    "",
+    codeBlock(code),
   ]
     .filter((l, i, all) => l !== "" || all[i - 1] !== "")
     .join("\n");
+}
+
+/** The code a search found for a capability, each piece headed by its path:line. */
+function codeBlock(code: { at: string; text: string }[]): string {
+  return [
+    "## Code that matches it (searched in the units whose profiles fit; path:line)",
+    code.length
+      ? code.map((c) => `### ${c.at}\n${c.text}`).join("\n\n")
+      : "No matching code found.",
+  ].join("\n");
+}
+
+export const VERIFY_SYSTEM = [
+  "You are the codebase analyst on a product team. You check one capability against the code that matches it.",
+  "Answer with one JSON object and nothing else.",
+].join(" ");
+
+export const VerifyAnswer = z.object({
+  state: z.enum(["built", "partial", "missing"]).catch("partial"),
+  line: text(1_000).default(""),
+  code: upTo(z.object({ location: someText(300), claim: someText(1_000) }), 20).default([]),
+});
+export type VerifyAnswer = z.infer<typeof VerifyAnswer>;
+
+/** The code check of one capability: is it built, partly built or missing, and where. */
+export function verifyBrief(
+  doc: StudioDoc,
+  domain: string,
+  cap: StudioCapability,
+  units: string[],
+  code: { at: string; text: string }[],
+): string {
+  const mine = doc.evidence.filter((e) => cap.evidence.includes(e.id) || e.capabilityId === cap.id);
+  return [
+    `Check the capability "${domain} › ${cap.name}" against the code below.`,
+    "",
+    '- "state": "built" (the code does it), "partial" (some of it) or "missing" (nothing that does it).',
+    '- "line": one sentence on why, naming the files.',
+    '- "code": what the code already does for it, each with "location" as path:line (from the headings below) and a one-line "claim". Leave it empty when nothing matches.',
+    "Judge only from the code shown. If it shows nothing relevant, the state is missing.",
+    "",
+    'Answer as {"state", "line", "code": [{"location", "claim"}]}.',
+    "",
+    "## The capability",
+    `${cap.name}: ${cap.summary}`,
+    cap.gap ? `Gap the map suggests: ${cap.gap.line}` : "",
+    "",
+    "## Its evidence from the sources",
+    evidenceLines(
+      doc,
+      mine.filter((e) => e.sourceId !== "code"),
+      60,
+    ),
+    "",
+    `Units searched: ${units.length ? units.join(", ") : "none matched"}.`,
+    codeBlock(code),
+  ].join("\n");
 }
 
 export function describeBreakdown(a: BreakdownAnswer): string {

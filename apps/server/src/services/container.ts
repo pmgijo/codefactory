@@ -870,7 +870,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     log: opts.log,
   });
   const studio = new StudioService({
-    store: new StudioStore(opts.db, opts.store),
+    store: new StudioStore(opts.db, opts.store, opts.paths.studioWork),
     project: (projectId) => projects.get(projectId),
     complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
     recordUsage: (projectId, job, u) => recordStudioUsage(opts.db, projectId, job, u, new Date()),

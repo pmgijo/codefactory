@@ -20,10 +20,11 @@ const before = process.env[PRODUCT_STUDIO_ENV];
  * Scripted utility model: answers each Product Studio job from `answers`, by job name, and
  * reports a small usage for each call it answers.
  */
-const answers = new Map<string, string | null>();
+const answers = new Map<string, string | null | ((prompt: string) => string)>();
 class ScriptedUtility extends NoopUtilityService {
   override async complete(...args: unknown[]): Promise<string | null> {
-    const answer = answers.get(String(args[0])) ?? null;
+    const scripted = answers.get(String(args[0])) ?? null;
+    const answer = typeof scripted === "function" ? scripted(String(args[2])) : scripted;
     const opts = args[3] as { onUsage?: (u: unknown) => void } | undefined;
     if (answer)
       opts?.onUsage?.({
@@ -248,6 +249,39 @@ describe("Product Studio routes", () => {
       ],
     };
     answers.set("studio.map", JSON.stringify(map));
+    // The current state: one agent maps the (small) codebase, then the roll-up; each capability
+    // is checked against its code.
+    answers.set(
+      "studio.codebase",
+      JSON.stringify({
+        purpose: "Home loan origination.",
+        features: [{ name: "Order a desktop valuation", at: "src/valuation.ts:1" }],
+        screens: [{ name: "Valuation", at: "" }],
+        terms: ["valuation"],
+      }),
+    );
+    answers.set(
+      "studio.codebase.map",
+      JSON.stringify({
+        domains: [
+          {
+            name: "Valuation",
+            capabilities: [{ name: "Desktop valuation", units: ["."], at: ["src/valuation.ts:1"] }],
+          },
+        ],
+      }),
+    );
+    answers.set("studio.verify", (prompt) =>
+      JSON.stringify(
+        prompt.includes("Desktop valuation")
+          ? {
+              state: "built",
+              line: "src/valuation.ts orders it.",
+              code: [{ location: "src/valuation.ts:1", claim: "Orders desktop valuations" }],
+            }
+          : { state: "missing", line: "No booking code.", code: [] },
+      ),
+    );
     answers.set(
       "studio.map.revise",
       JSON.stringify({ ...map, decision: { agreed: "Site visits are missing.", disagreed: "" } }),
@@ -269,6 +303,26 @@ describe("Product Studio routes", () => {
       "studio.breakdown.revise",
       JSON.stringify({ ...breakdown, decision: { agreed: "Two stories.", disagreed: "" } }),
     );
+    // With real code, synthesis asks for the current state first.
+    for (let i = 0; i < 20; i++) {
+      writeFileSync(join(projectDir, "src", `part${i}.ts`), "export const y = 2;\n".repeat(5));
+    }
+    expect((await api("GET", base)).body.code.real).toBe(true);
+    expect((await api("POST", `${base}/scans`, {})).status).toBe(409);
+    await api("POST", `${base}/codebase`, {});
+    const mapped = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.codebase?.status !== "indexing",
+    );
+    expect(mapped.body.doc.codebase).toMatchObject({ status: "done", units: 1, refreshed: 1 });
+    expect(mapped.body.doc.codebase.asIs[0].capabilities[0].name).toBe("Desktop valuation");
+    // Unchanged code is reused on Refresh.
+    await api("POST", `${base}/codebase`, {});
+    const again = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.codebase?.status !== "indexing",
+    );
+    expect(again.body.doc.codebase).toMatchObject({ status: "done", reused: 1, refreshed: 0 });
     await api("POST", `${base}/scans`, {});
     const done = await waitFor(
       () => api("GET", base),
@@ -286,12 +340,27 @@ describe("Product Studio routes", () => {
       "critique:policy",
     );
     expect(scan.usage.calls).toBeGreaterThan(8);
+    expect(done.body.doc.appProfiles[0]).toMatchObject({ module: ".", status: "done" });
+    expect(scan.debate.some((t: { step: string }) => t.step === "check")).toBe(true);
+    expect(
+      done.body.doc.evidence.some((e: { location: string }) => e.location === "src/valuation.ts:1"),
+    ).toBe(true);
     expect(done.body.usage.total.costUsd).toBeGreaterThan(0);
     expect(done.body.doc.evidence.length).toBeGreaterThan(0);
     const site = done.body.doc.domains[0].capabilities[1];
     expect(site).toMatchObject({ name: "Site visit", state: "missing", gap: { impact: "high" } });
     expect(site.decision.agreed).toBe("Site visits are missing.");
     expect(site.epics[0].source).toMatchObject({ kind: "source", label: "Credit policy 4.2.1" });
+    // Runs and the current state are kept in the project's working data file, not the event log.
+    expect(done.body.storage.work).toBeGreaterThan(0);
+    const cleared = await api("POST", `${base}/clear`, { what: "code" });
+    expect(cleared.body.doc.codebase).toBeNull();
+    expect(cleared.body.doc.domains).toHaveLength(1);
+    await api("POST", `${base}/codebase`, {});
+    await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.codebase?.status === "done",
+    );
 
     // A second synthesis only proposes: a new capability waits for review, the map stays.
     const withSettlement = {

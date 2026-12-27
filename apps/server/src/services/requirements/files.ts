@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const BRIEF_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -35,6 +44,22 @@ export class BriefFiles {
 
   remove(briefId: string, sourceId: string): void {
     rmSync(this.file(briefId, sourceId), { force: true });
+  }
+
+  /** Bytes of a brief's source text on disk. */
+  bytes(briefId: string): number {
+    if (!BRIEF_ID.test(briefId)) return 0;
+    const dir = join(this.root, briefId);
+    if (!existsSync(dir)) return 0;
+    let total = 0;
+    for (const name of readdirSync(dir)) {
+      try {
+        total += statSync(join(dir, name)).size;
+      } catch {
+        // gone meanwhile
+      }
+    }
+    return total;
   }
 
   removeAll(briefId: string): void {

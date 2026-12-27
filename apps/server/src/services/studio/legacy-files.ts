@@ -22,7 +22,7 @@ import { insideProject, readText, SKIP_DIRS, walk } from "./material";
 export const LEGACY_DIR = join(".codefactory", "studio", "legacy");
 
 /** Source files a module scan reads, by extension. */
-const CODE_EXT = new Set([
+export const CODE_EXT = new Set([
   ".ts",
   ".tsx",
   ".js",

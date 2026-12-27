@@ -16,8 +16,11 @@ import {
 import { conflict, notFound } from "../errors";
 import { eachLimited } from "./ask";
 import { breakdownEpics, mergesOf, proposeMap } from "./changes";
+import { searchCode, searchTerms, unitsOf } from "./code-index";
+import { codeStatus } from "./codebase";
 import { type DebateLog, debate } from "./debate";
 import type { StudioService } from "./studio-service";
+import { checkCode, type RunHandle } from "./synth-check";
 import {
   BreakdownAnswer,
   breakdownBrief,
@@ -31,6 +34,8 @@ import {
 import { findCap, replaceCap, type SettleContext, settleRun } from "./synth-settle";
 import { visionForScan } from "./vision";
 
+/** How many of the latest runs keep their whole debate and checkpoint. */
+const RUNS_WITH_DETAIL = 5;
 /** Capabilities broken down at the same time. */
 const BREAKDOWN_LANES = 3;
 
@@ -70,6 +75,14 @@ export class StudioSynthesis {
     if (resume && was?.status !== "failed") {
       throw notFound("No stopped run to resume", "studio_scan_not_found");
     }
+    // With existing code, synthesis works from the current-state map: it is made once, first.
+    const code = codeStatus(this.studio.deps.project(projectId).path);
+    if (!capabilityId && !resume && code.real && doc.codebase?.status !== "done") {
+      throw conflict(
+        "Map the current state of the code first, so synthesis knows what is already built",
+        "studio_codebase_needed",
+      );
+    }
     const cap = capabilityId ? findCap(doc.domains, capabilityId) : null;
     if (capabilityId && !cap) {
       throw notFound(`No capability ${capabilityId}`, "studio_capability_not_found");
@@ -102,7 +115,10 @@ export class StudioSynthesis {
     };
     this.studio.update(projectId, (d) => ({
       ...d,
-      scans: [run, ...d.scans].slice(0, STUDIO_SCANS_KEPT),
+      // The latest runs keep their debate and checkpoint; older ones keep only their outcome.
+      scans: [run, ...d.scans]
+        .slice(0, STUDIO_SCANS_KEPT)
+        .map((s, i) => (i < RUNS_WITH_DETAIL ? s : { ...s, debate: [], checkpoint: null })),
     }));
     this.start(projectId, run.id, run.focus, cap ? cap.c.id : null);
     return this.studio.view(projectId);
@@ -149,6 +165,7 @@ export class StudioSynthesis {
       }
       const vision = visionForScan(this.studio.deps.project(projectId));
       this.step(projectId, runId, "The panel is debating the map");
+      const greenfield = !codeStatus(this.studio.deps.project(projectId).path).real;
       const mapped = await debate(this.studio, log, {
         projectId,
         runId,
@@ -156,7 +173,7 @@ export class StudioSynthesis {
         capabilityId: null,
         job: "studio.map",
         system: SYNTH_SYSTEM,
-        brief: mapBrief(doc, vision, focus),
+        brief: mapBrief(doc, vision, focus, greenfield),
         material: `## Evidence\n${evidenceLines(doc, doc.evidence)}`,
         schema: MapAnswer,
         describe: describeMap,
@@ -170,26 +187,25 @@ export class StudioSynthesis {
       );
       const proposed = proposeMap(doc.domains, mapped.answer, focus.length > 0).map((d) => ({
         ...d,
-        capabilities: d.capabilities.map((c) =>
-          settled.has(c.name) ? { ...c, decision: c.decision ?? mapped.decision } : c,
-        ),
+        capabilities: d.capabilities.map((c) => ({
+          ...(settled.has(c.name) ? { ...c, decision: c.decision ?? mapped.decision } : c),
+          // With no existing code, everything is still to build.
+          ...(greenfield ? { state: "missing" as const } : {}),
+        })),
       }));
-      // Break down each capability that is partly built or missing and has no epics, or new evidence.
-      const before = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
-      const targets = proposed.flatMap((d) =>
-        d.capabilities
-          .filter((c) => c.state !== "built" && (!focus || settled.has(c.name)))
-          .filter((c) => {
-            const was = before.get(c.id);
-            return (
-              !was || was.epics.length === 0 || c.evidence.some((e) => !was.evidence.includes(e))
-            );
-          })
-          .map((c) => c.id),
-      );
+      // Every capability the map settled is checked against the code, then the gaps broken down.
+      // With no existing code there is nothing to check.
+      const checks = greenfield
+        ? []
+        : proposed.flatMap((d) =>
+            d.capabilities.filter((c) => !focus || settled.has(c.name)).map((c) => c.id),
+          );
       cp = {
         proposed,
-        targets,
+        checks,
+        checked: [],
+        planned: false,
+        targets: [],
         done: [],
         turns: { map: mapped.turns },
         merges: Object.fromEntries(mergesOf(doc.domains, mapped.answer, proposed)),
@@ -204,6 +220,8 @@ export class StudioSynthesis {
       };
       this.patch(projectId, runId, { checkpoint: cp });
     }
+    if (!cp.planned) cp = await checkCode(this.studio, this.handle(projectId, runId), log, cp);
+    if (!cp) return;
     const plan = cp;
 
     const vision = visionForScan(this.studio.deps.project(projectId));
@@ -272,6 +290,18 @@ export class StudioSynthesis {
     });
   }
 
+  /** What the code check needs of a run: its steps, edits and checkpoint. */
+  private handle(projectId: string, runId: string): RunHandle {
+    return {
+      projectId,
+      runId,
+      edit: (change) => this.edit(projectId, runId, change),
+      step: (line) => this.step(projectId, runId, line),
+      stillRunning: () => this.stillRunning(projectId, runId),
+      checkpoint: () => this.checkpoint(projectId, runId),
+    };
+  }
+
   private stillRunning(projectId: string, runId: string): boolean {
     return this.studio.doc(projectId).scans.some((s) => s.id === runId && s.status === "running");
   }
@@ -327,7 +357,14 @@ export class StudioSynthesis {
     cap: StudioCapability,
     vision: ReturnType<typeof visionForScan>,
   ): Promise<{ cap: StudioCapability; turns: string[]; disputes: StudioDispute[] } | null> {
-    const brief = breakdownBrief(doc, domain, cap, vision);
+    // The breakdown reads the same code the check found, so the codebase specialist can cite it.
+    const root = this.studio.deps.project(projectId).path;
+    const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
+    const mine = doc.evidence.filter(
+      (e) => e.capabilityId === cap.id || cap.evidence.includes(e.id),
+    );
+    const code = searchCode(root, units, searchTerms(cap, mine));
+    const brief = breakdownBrief(doc, domain, cap, vision, code);
     const result = await debate(this.studio, log, {
       projectId,
       runId,

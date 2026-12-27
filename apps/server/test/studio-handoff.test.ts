@@ -52,6 +52,8 @@ function setup(kind: "github" | "local" = "github", jiraOn = false) {
       saved = doc;
       return doc;
     },
+    recordBytes: () => 0,
+    workBytes: () => 0,
   } as unknown as StudioStore;
   const raised: { title: string; body: string; labels: string[] }[] = [];
   const jiraRaised: { type: string; summary: string; parentKey?: string | null }[] = [];

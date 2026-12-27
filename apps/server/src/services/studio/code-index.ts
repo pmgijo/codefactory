@@ -1,0 +1,120 @@
+import { realpathSync } from "node:fs";
+import { extname, join, relative, sep } from "node:path";
+import type { StudioAppProfile, StudioCapability, StudioEvidence } from "@codefactory/contracts";
+import { CODE_EXT } from "./legacy-files";
+import { readText, walk } from "./material";
+
+/**
+ * A capability's code check, without reading the whole repository: pick the units (apps,
+ * packages, modules; `units.ts`) whose profiles match the capability and its evidence, then the
+ * lines in their files that match, read with line numbers so the panel can cite file:line.
+ */
+
+/** A unit to search, with what its profile says about it. */
+export interface CodeUnit {
+  module: string;
+  about: string;
+}
+
+export interface CodeSnippet {
+  /** `path:line`, relative to the project. */
+  at: string;
+  text: string;
+}
+
+const SEARCH_MODULES = 4;
+const SEARCH_FILES = 600;
+const SNIPPETS = 12;
+const SNIPPETS_MAX_CHARS = 18_000;
+const SEARCHABLE = new Set([...CODE_EXT].filter((e) => ![".md", ".txt", ".json"].includes(e)));
+
+/** The units to search, from the profiles: each with its purpose, features, screens, endpoints, data, terms. */
+export function unitsOf(profiles: StudioAppProfile[]): CodeUnit[] {
+  return profiles.map((p) => ({
+    module: p.module,
+    about: [
+      p.purpose,
+      ...[...p.features, ...p.screens, ...p.endpoints, ...p.entities].map((i) => i.name),
+      ...p.terms,
+    ].join(" "),
+  }));
+}
+
+const STOP = new Set(
+  "the and for with that this from into when then than have has are was were will would should could their there what which who whom each must need needs over under about after before more most some such only also able like make made using used user users system data page view list item items".split(
+    " ",
+  ),
+);
+
+/** The words to search for: the capability's name and summary, and its evidence's claims. */
+export function searchTerms(cap: StudioCapability, evidence: StudioEvidence[]): string[] {
+  const count = new Map<string, number>();
+  const add = (text: string, weight: number) => {
+    for (const w of text.toLowerCase().match(/[a-z][a-z0-9]{3,}/g) ?? []) {
+      if (!STOP.has(w)) count.set(w, (count.get(w) ?? 0) + weight);
+    }
+  };
+  add(cap.name, 4);
+  add(cap.summary, 2);
+  for (const e of evidence) add(e.claim, 1);
+  return [...count.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([w]) => w);
+}
+
+/**
+ * The code that matches `terms`: the best modules by name, description and paths, then the best
+ * lines in their files, each with a few lines around it, numbered.
+ */
+export function searchCode(root: string, index: CodeUnit[], terms: string[]): CodeSnippet[] {
+  if (terms.length === 0) return [];
+  const base = realpathSync(root);
+  const hits = (text: string) => {
+    const t = text.toLowerCase();
+    return terms.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0);
+  };
+  const modules = index
+    .map((m) => ({ m, score: hits(m.module) * 3 + hits(m.about) }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, SEARCH_MODULES)
+    .map((x) => x.m.module);
+  const found: { at: string; score: number; text: string }[] = [];
+  // A small codebase is one unit: search it whole.
+  const where = modules.length > 0 ? modules : index.length === 1 ? [index[0]?.module ?? "."] : [];
+  for (const module of where) {
+    let seen = 0;
+    walk(join(base, module), 8, (file, entry) => {
+      if (!entry.isFile() || !SEARCHABLE.has(extname(file).toLowerCase())) return true;
+      if (++seen > SEARCH_FILES) return false;
+      const lines = readText(file, 60_000).split("\n");
+      const pathScore = hits(rel(base, file)) * 2;
+      lines.forEach((line, i) => {
+        const score = hits(line);
+        if (score === 0 && !(pathScore > 0 && i === 0)) return;
+        const from = Math.max(0, i - 3);
+        const text = lines
+          .slice(from, i + 4)
+          .map((l, k) => `${from + k + 1}: ${l.slice(0, 200)}`)
+          .join("\n");
+        found.push({ at: `${rel(base, file)}:${i + 1}`, score: score + pathScore, text });
+      });
+      return true;
+    });
+  }
+  const out: CodeSnippet[] = [];
+  let chars = 0;
+  const files = new Map<string, number>();
+  for (const f of found.sort((a, b) => b.score - a.score)) {
+    const file = f.at.slice(0, f.at.lastIndexOf(":"));
+    if ((files.get(file) ?? 0) >= 2) continue;
+    if (out.length >= SNIPPETS || chars + f.text.length > SNIPPETS_MAX_CHARS) break;
+    files.set(file, (files.get(file) ?? 0) + 1);
+    out.push({ at: f.at, text: f.text });
+    chars += f.text.length;
+  }
+  return out;
+}
+
+const rel = (base: string, file: string) => relative(base, file).split(sep).join("/");

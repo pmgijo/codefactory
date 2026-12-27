@@ -1,12 +1,14 @@
 import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
+import { currentStateDone } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import type { StudioPageKey } from "./studio-nav";
 
-type Step = "vision" | "sources" | "synthesize" | "review" | "backlog" | "factory";
+type Step = "current" | "vision" | "sources" | "synthesize" | "review" | "backlog" | "factory";
 
 const STEPS: { key: Step; label: string; page: StudioPageKey }[] = [
+  { key: "current", label: "Current state", page: "current" },
   { key: "vision", label: "Vision", page: "vision" },
   { key: "sources", label: "Sources", page: "sources" },
   { key: "synthesize", label: "Synthesize", page: "synthesize" },
@@ -17,8 +19,10 @@ const STEPS: { key: Step; label: string; page: StudioPageKey }[] = [
 
 /** What each page is for and what to do there, in one line. */
 const NOW: Record<StudioPageKey, string> = {
+  current:
+    "Start here when the repository already has code: map what it does, once. Synthesis builds on it, and Refresh redoes only the parts whose code changed.",
   vision:
-    "Start here: say what the product is for. Its goals and quality bar steer every synthesis and go on every story.",
+    "Say what the product is for. Its goals and quality bar steer every synthesis and go on every story.",
   sources:
     "Add policies, SOPs, docs, meetings or the legacy app. Each is read into evidence right away; the map only changes when you press Synthesize.",
   evidence:
@@ -38,6 +42,7 @@ function done(view: StudioView): Record<Step, boolean> {
     d.capabilities.flatMap((c) => c.epics.flatMap((e) => e.stories)),
   );
   return {
+    current: currentStateDone(view),
     vision: view.vision.goals.length > 0,
     sources: view.doc.sources.length > 0,
     synthesize: view.doc.scans.some((s) => s.status === "done"),
@@ -56,7 +61,7 @@ function nextStep(view: StudioView): Step | null {
 }
 
 /**
- * The studio's path, under each page's header: Vision, Sources, Synthesize, Review changes,
+ * The studio's path, under each page's header: Current state, Vision, Sources, Synthesize, Review changes,
  * Backlog, Factory, each
  * ticked once done, the page you're on marked, a line on what to do here, and a link to the
  * next step that isn't done.
@@ -107,6 +112,9 @@ export function StudioGuide({
                 <span className="tabular-nums">{i + 1}</span>
               )}
               {s.label}
+              {s.key === "current" && !view.code.real && (
+                <span className="text-muted-foreground/70">· not needed</span>
+              )}
             </Link>
           </li>
         ))}

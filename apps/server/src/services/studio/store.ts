@@ -1,3 +1,13 @@
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import { type EventOf, StudioDoc } from "@codefactory/contracts";
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
@@ -16,23 +26,105 @@ export function applyStudioProjection(tx: Tx, e: EventOf<"studio.doc.updated">):
 }
 
 /**
- * Product Studio records over the event log: reads come from the `studio_docs` projection,
- * writes append `studio.doc.updated` (projected in the same transaction).
+ * The working data a record carries: runs with their debates, the evidence, the code's unit
+ * profiles and its current-state map. It changes many times a minute while Studio works and can
+ * be read again from the sources and the code, so it is kept in one file per project in the data
+ * folder, not in the event log. Removing the project removes the file.
+ */
+const WORK = ["scans", "evidence", "codeEvidence", "appProfiles", "codebase"] as const;
+type Work = Pick<StudioDoc, (typeof WORK)[number]>;
+
+const ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * Product Studio records. The decisions (vision draft, sources, the map, the changes to review,
+ * brainstorms, signals, legacy scans) are written as `studio.doc.updated` events and read from
+ * the `studio_docs` projection, and an event is appended only when they changed. The working data
+ * lives in `<workDir>/<projectId>.json`.
  */
 export class StudioStore {
+  /** The decisions last written, per project, so an unchanged record appends no event. */
+  private readonly lastRecord = new Map<string, string>();
+
   constructor(
     private readonly db: Db,
     private readonly events: EventStore,
+    private readonly workDir: string | null = null,
   ) {}
 
   find(projectId: string): StudioDoc | undefined {
     const row = this.db.select().from(studioDocs).where(eq(studioDocs.projectId, projectId)).get();
-    return row ? StudioDoc.parse(row.doc) : undefined;
+    if (!row) return undefined;
+    // A record written before the split still holds its working data; the file wins once it exists.
+    return StudioDoc.parse({ ...row.doc, ...this.readWork(projectId) });
   }
 
   save(doc: StudioDoc): StudioDoc {
     const parsed = StudioDoc.parse(doc);
-    this.events.append([{ type: "studio.doc.updated", sessionId: null, payload: { doc: parsed } }]);
+    const work = Object.fromEntries(WORK.map((k) => [k, parsed[k]])) as Work;
+    if (this.workDir) this.writeWork(parsed.projectId, work);
+    const record = this.workDir
+      ? StudioDoc.parse({
+          ...parsed,
+          scans: [],
+          evidence: [],
+          codeEvidence: null,
+          appProfiles: [],
+          codebase: null,
+        })
+      : parsed;
+    const key = JSON.stringify({ ...record, updatedAt: "" });
+    if (this.lastRecord.get(parsed.projectId) !== key) {
+      this.lastRecord.set(parsed.projectId, key);
+      this.events.append([
+        { type: "studio.doc.updated", sessionId: null, payload: { doc: record } },
+      ]);
+    }
     return parsed;
+  }
+
+  /** Bytes the project's working data file takes. */
+  workBytes(projectId: string): number {
+    const file = this.file(projectId);
+    try {
+      return file && existsSync(file) ? statSync(file).size : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Bytes of the record of decisions, as last written. */
+  recordBytes(projectId: string): number {
+    const row = this.db.select().from(studioDocs).where(eq(studioDocs.projectId, projectId)).get();
+    return row ? JSON.stringify(row.doc).length : 0;
+  }
+
+  /** Delete the project's working data file. */
+  removeWork(projectId: string): void {
+    const file = this.file(projectId);
+    if (file) rmSync(file, { force: true });
+  }
+
+  private file(projectId: string): string | null {
+    return this.workDir && ID.test(projectId) ? join(this.workDir, `${projectId}.json`) : null;
+  }
+
+  private readWork(projectId: string): Partial<Work> {
+    const file = this.file(projectId);
+    if (!file || !existsSync(file)) return {};
+    try {
+      return JSON.parse(readFileSync(file, "utf8")) as Partial<Work>;
+    } catch {
+      return {};
+    }
+  }
+
+  private writeWork(projectId: string, work: Work): void {
+    const file = this.file(projectId);
+    if (!this.workDir || !file) return;
+    mkdirSync(this.workDir, { recursive: true, mode: 0o700 });
+    const tmp = `${file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(work), { encoding: "utf8", mode: 0o600 });
+    renameSync(tmp, file);
   }
 }

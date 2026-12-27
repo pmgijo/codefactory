@@ -2,6 +2,7 @@ import type { StudioView } from "@codefactory/contracts";
 import { PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
+import { StudioStorage } from "./studio-storage";
 import { usageText } from "./synth-bits";
 
 /**
@@ -51,6 +52,7 @@ export function StudioSettings({ projectId, view }: { projectId: string; view: S
             its own line, Product Studio.
           </p>
         </section>
+        <StudioStorage projectId={projectId} view={view} />
         <section className="space-y-1.5">
           <h2 className="text-[13px] font-medium">Hand-off to the factory</h2>
           <p className="text-xs leading-relaxed text-muted-foreground">

@@ -71,7 +71,8 @@ export type StudioDebater = z.infer<typeof StudioDebater>;
  */
 export const StudioDebateTurn = z.object({
   id: Id,
-  step: z.enum(["draft", "critique", "revise", "respond", "agree"]),
+  /** `check`: the codebase analyst checking one capability against the code that matches it. */
+  step: z.enum(["draft", "critique", "revise", "respond", "agree", "check"]),
   round: z.int().min(1).max(2).default(1),
   who: StudioDebater,
   /** What is being debated: "The map", or a capability's name. */
@@ -105,6 +106,80 @@ export const StudioConflictSide = z.object({
   says: Text(1_000).min(1),
 });
 export type StudioConflictSide = z.infer<typeof StudioConflictSide>;
+
+/**
+ * One app (module) of the repository as an agent profiled it, so a synthesis knows what each app
+ * does without reading all the code. Redone only when the app's files change (`hash`).
+ */
+/** One thing a unit has (a feature, screen, endpoint, entity, integration) and where: path:line. */
+export const StudioCodeItem = z.object({
+  name: Text(300).min(1),
+  at: Text(300).default(""),
+});
+export type StudioCodeItem = z.infer<typeof StudioCodeItem>;
+
+export const StudioAppProfile = z.object({
+  module: z.string().min(1),
+  status: z.enum(["profiling", "done", "failed"]),
+  hash: z.string().nullable().default(null),
+  purpose: Text(1_000).default(""),
+  /** What it already does for its users, each with where. */
+  features: z.array(StudioCodeItem).max(40).default([]),
+  screens: z.array(StudioCodeItem).max(40).default([]),
+  endpoints: z.array(StudioCodeItem).max(60).default([]),
+  /** The data it keeps (tables, entities, models). */
+  entities: z.array(StudioCodeItem).max(40).default([]),
+  /** Outside systems it talks to. */
+  integrations: z.array(StudioCodeItem).max(30).default([]),
+  /** Other units it depends on. */
+  dependsOn: z.array(Text(200)).max(30).default([]),
+  terms: z.array(Text(100)).max(40).default([]),
+  files: z.int().nonnegative().default(0),
+  usage: StudioUsage.nullable().default(null),
+  error: z.string().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioAppProfile = z.infer<typeof StudioAppProfile>;
+
+/**
+ * The codebase step: the repository's current state, read once and kept. Each unit is profiled by
+ * its own agent (`StudioAppProfile`), then rolled up into an as-is map of what is already built,
+ * across units. Refresh redoes only units whose files changed, and new ones.
+ */
+export const StudioCodebase = z.object({
+  status: z.enum(["indexing", "done", "failed"]),
+  /** How the units were found, such as "pnpm workspace" or "top source folders". */
+  how: z.string().default(""),
+  units: z.int().nonnegative().default(0),
+  reused: z.int().nonnegative().default(0),
+  refreshed: z.int().nonnegative().default(0),
+  step: z.string().nullable().default(null),
+  error: z.string().nullable().default(null),
+  usage: StudioUsage.default({ calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null }),
+  startedAt: Timestamp,
+  finishedAt: Timestamp.nullable().default(null),
+  /** What is already built, as domains and capabilities across the units. */
+  asIs: z
+    .array(
+      z.object({
+        name: Text(200).min(1),
+        capabilities: z
+          .array(
+            z.object({
+              name: Text(200).min(1),
+              summary: Text(1_000).default(""),
+              units: z.array(Text(200)).max(20).default([]),
+              at: z.array(Text(300)).max(10).default([]),
+            }),
+          )
+          .max(80)
+          .default([]),
+      }),
+    )
+    .max(40)
+    .default([]),
+});
+export type StudioCodebase = z.infer<typeof StudioCodebase>;
 
 /** A question the panel couldn't settle: each specialist's position, for the person to decide. */
 export const StudioDispute = z.object({

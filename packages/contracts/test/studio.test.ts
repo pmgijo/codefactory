@@ -110,3 +110,43 @@ describe("studio signals", () => {
     expect(AddStudioSignalRequest.parse({ kind: "incident", title: "Timeouts" }).detail).toBe("");
   });
 });
+
+describe("studio current state", () => {
+  it("round-trips the current-state map and a unit's profile", () => {
+    const at = "2026-12-28T00:00:00.000Z";
+    const doc = StudioDoc.parse({
+      projectId: "p1",
+      createdAt: at,
+      updatedAt: at,
+      appProfiles: [
+        {
+          module: "apps/valuation",
+          status: "done",
+          hash: "abc",
+          purpose: "Orders valuations.",
+          features: [{ name: "Order a valuation", at: "apps/valuation/src/order.ts:24" }],
+          files: 12,
+          at,
+        },
+      ],
+      codebase: {
+        status: "done",
+        how: "pnpm workspace apps",
+        units: 1,
+        reused: 0,
+        refreshed: 1,
+        startedAt: at,
+        finishedAt: at,
+        asIs: [
+          {
+            name: "Valuation",
+            capabilities: [{ name: "Order a valuation", units: ["apps/valuation"] }],
+          },
+        ],
+      },
+    });
+    expect(StudioDoc.parse(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+    expect(doc.appProfiles[0]?.endpoints).toEqual([]);
+    expect(doc.codebase?.usage.calls).toBe(0);
+  });
+});

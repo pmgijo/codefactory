@@ -340,6 +340,7 @@ const contextRoute = createRoute({
 });
 
 const STUDIO_PAGES = [
+  "current",
   "vision",
   "sources",
   "evidence",

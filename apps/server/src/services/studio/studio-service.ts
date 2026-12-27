@@ -1,6 +1,7 @@
 import {
   PRODUCT_STUDIO_ENV,
   type Project,
+  STUDIO_CODE_SOURCE,
   STUDIO_NO_USAGE,
   StudioDoc,
   type StudioEpic,
@@ -9,11 +10,12 @@ import {
   type StudioUsage,
   type StudioView,
 } from "@codefactory/contracts";
-import { notFound } from "../errors";
+import { conflict, notFound } from "../errors";
 import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
 import type { CompleteUsage } from "../utility";
 import { StudioBrainstorms } from "./brainstorm";
+import { codeStatus, StudioCodebaseWork, settleCodebase } from "./codebase";
 import { StudioEvidenceWork, settleEvidence } from "./evidence";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
@@ -93,6 +95,8 @@ export class StudioService {
   readonly scans: StudioScans = new StudioScans(this);
   /** The evidence layer: sources read into claims, each backing a capability. */
   readonly evidence: StudioEvidenceWork = new StudioEvidenceWork(this);
+  /** The codebase step: the repository's current state, unit by unit, kept until it changes. */
+  readonly codebase: StudioCodebaseWork = new StudioCodebaseWork(this);
   /** Synthesis: the specialist panel turns the evidence into the map, as changes to review. */
   readonly synthesis: StudioSynthesis = new StudioSynthesis(this);
   /** The person's accept or reject of a synthesis's changes. */
@@ -286,13 +290,53 @@ export class StudioService {
     }
     const running = (job: string) =>
       job === "scan" ? this.anyRunning(doc.projectId, "scan:") : this.isRunning(doc.projectId, job);
-    return settleEvidence(settleSignals(next, running, why), running, why);
+    return settleCodebase(
+      settleEvidence(settleSignals(next, running, why), running, why),
+      running("codebase"),
+      why,
+    );
   }
 
   /** Change the record and save it whole; answers the saved record. */
   update(projectId: string, change: (doc: StudioDoc) => StudioDoc): StudioDoc {
     const next = change(this.doc(projectId));
     return this.deps.store.save({ ...next, updatedAt: this.now().toISOString() });
+  }
+
+  /**
+   * Clear Studio's data for a project. `code` drops the current-state map, the unit profiles and
+   * the code's evidence; `all` starts the record over and deletes read sources' text too. Files in
+   * the repository (the vision file, the legacy inventory) stay. 409 while Studio is working.
+   */
+  clear(projectId: string, what: "all" | "code"): StudioView {
+    const busy =
+      what === "code" ? this.isRunning(projectId, "codebase") : this.anyRunning(projectId, "");
+    if (busy)
+      throw conflict("Studio is working on this project; wait or cancel it first", "studio_busy");
+    if (what === "all") {
+      const was = this.doc(projectId);
+      for (const s of was.sources)
+        if (s.kind === "read") this.deps.sourceFiles?.remove(projectId, s.id);
+      this.deps.sourceFiles?.removeAll(projectId);
+      this.deps.store.removeWork(projectId);
+      const at = this.now().toISOString();
+      this.deps.store.save(StudioDoc.parse({ projectId, createdAt: was.createdAt, updatedAt: at }));
+      return this.view(projectId);
+    }
+    this.update(projectId, (d) => ({
+      ...d,
+      codebase: null,
+      appProfiles: [],
+      codeEvidence: null,
+      evidence: d.evidence.filter((e) => e.sourceId !== STUDIO_CODE_SOURCE),
+    }));
+    return this.view(projectId);
+  }
+
+  /** Delete Studio's files for a project that is being removed: working data and sources' text. */
+  removeProjectFiles(projectId: string): void {
+    this.deps.store.removeWork(projectId);
+    this.deps.sourceFiles?.removeAll(projectId);
   }
 
   view(projectId: string): StudioView {
@@ -304,6 +348,12 @@ export class StudioService {
       legacy: this.legacy.view(projectId, doc),
       progress: this.progress(projectId, doc),
       handoff: this.handoff(projectId),
+      code: codeStatus(this.deps.project(projectId).path),
+      storage: {
+        record: this.deps.store.recordBytes(projectId),
+        work: this.deps.store.workBytes(projectId),
+        sources: this.deps.sourceFiles?.bytes(projectId) ?? 0,
+      },
       usage: this.deps.usageTotals?.(projectId) ?? {
         total: STUDIO_NO_USAGE,
         month: STUDIO_NO_USAGE,

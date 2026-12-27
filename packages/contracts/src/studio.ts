@@ -2,6 +2,8 @@ import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
 import {
+  StudioAppProfile,
+  StudioCodebase,
   StudioConflictSide,
   StudioDebater,
   StudioDebateTurn,
@@ -145,8 +147,12 @@ export const StudioScan = z.object({
   checkpoint: z
     .object({
       proposed: z.array(z.lazy(() => StudioDomain)),
-      /** Capabilities still to break down, and those done. */
+      /** Capabilities to check against the code, and those checked (first stage). */
+      checks: z.array(z.string()).default([]),
+      checked: z.array(z.string()).default([]),
+      /** Capabilities still to break down, and those done (second stage, set once all are checked). */
       targets: z.array(z.string()).default([]),
+      planned: z.boolean().default(false),
       done: z.array(z.string()).default([]),
       /** Debate turn ids by capability id, and the map's under `map`. */
       turns: z.record(z.string(), z.array(z.string())).default({}),
@@ -412,6 +418,10 @@ export const StudioDoc = z.object({
   evidence: z.array(StudioEvidence).default([]),
   /** How the code's evidence was last read; null until it is. */
   codeEvidence: StudioEvidenceRead.nullable().default(null),
+  /** Each app of the repository as an agent profiled it (`studio-evidence.ts`). */
+  appProfiles: z.array(StudioAppProfile).default([]),
+  /** The codebase step's last run, with the as-is map; null until it first runs. */
+  codebase: StudioCodebase.nullable().default(null),
   /** Changes syntheses proposed: pending ones first to review, then the decided ones. */
   changes: z.array(StudioChange).default([]),
   createdAt: Timestamp,

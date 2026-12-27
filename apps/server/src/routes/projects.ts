@@ -70,6 +70,8 @@ export function projectRoutes(s: AppServices) {
     )
     .delete("/:id", (c) => {
       s.projects.archive(c.req.param("id"));
+      // Product Studio's files for the project go with it (its working data, read sources' text).
+      s.studio.removeProjectFiles(c.req.param("id"));
       return c.json({ ok: true as const });
     });
 }

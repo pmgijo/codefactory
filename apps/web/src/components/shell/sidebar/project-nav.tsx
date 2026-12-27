@@ -7,6 +7,7 @@ import {
   Factory,
   FolderSearch,
   GitPullRequest,
+  Layers,
   LayoutList,
   Library,
   ListChecks,
@@ -102,6 +103,13 @@ export function ProjectNav({ project }: { project: Project }) {
     <nav aria-label="Project" className="flex flex-col gap-3" data-testid="sidebar-project-nav">
       {studio && (
         <Section label="Product" mark="bg-violet-400">
+          <SideLink
+            link={{ to: "/projects/$projectId/studio", params, search: { page: "current" } }}
+            active={studioActive(["current"])}
+            icon={<Layers />}
+          >
+            Current state
+          </SideLink>
           <SideLink
             link={{ to: "/projects/$projectId/studio", params, search: { page: "vision" } }}
             active={studioActive(["vision"])}

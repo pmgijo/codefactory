@@ -43,6 +43,10 @@ export interface StudioApi {
   resumeScan(projectId: string, runId: string): Promise<StudioView>;
   /** Stop a running synthesis; what it finished is kept for Resume. */
   cancelScan(projectId: string, runId: string): Promise<StudioView>;
+  /** Map the current state of the code (only units that changed); 409 while it runs. */
+  mapCodebase(projectId: string): Promise<StudioView>;
+  /** Clear Studio's data for the project: everything, or only the current-state map. */
+  clearStudio(projectId: string, what: "all" | "code"): Promise<StudioView>;
   /** Read a source into evidence again. */
   readEvidence(projectId: string, sourceId: string): Promise<StudioView>;
   /** Accept or reject changes a synthesis proposed; 400 `studio_change_not_found`. */
@@ -101,6 +105,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
       post(`${base(id)}/scans`, { focus, capabilityId }, asView),
     resumeScan: (id, runId) => post(`${base(id)}/scans`, { resume: runId }, asView),
     cancelScan: (id, runId) => post(`${base(id)}/scans/${enc(runId)}/cancel`, {}, asView),
+    mapCodebase: (id) => post(`${base(id)}/codebase`, {}, asView),
+    clearStudio: (id, what) => post(`${base(id)}/clear`, { what }, asView),
     readEvidence: (id, s) => post(`${base(id)}/sources/${enc(s)}/evidence`, {}, asView),
     decideChanges: (id, req) => post(`${base(id)}/changes/decide`, req, asView),
     addSignal: (id, req) => post(`${base(id)}/signals`, req, asView),

@@ -105,10 +105,7 @@ export class StudioEvidenceWork {
     onStep: (line: string) => void,
   ): Promise<string[]> {
     const doc = this.studio.doc(projectId);
-    const ids = [
-      ...doc.sources.filter((s) => s.kind !== "legacy").map((s) => s.id),
-      STUDIO_CODE_SOURCE,
-    ];
+    const ids = doc.sources.filter((s) => s.kind !== "legacy").map((s) => s.id);
     const lines: string[] = [];
     const title = (id: string) =>
       id === STUDIO_CODE_SOURCE
@@ -133,6 +130,13 @@ export class StudioEvidenceWork {
       done++;
       say();
     });
+    // The code's evidence comes from the codebase step (`codebase.ts`), read once and kept.
+    const cb = this.studio.doc(projectId).codebase;
+    lines.push(
+      cb?.status === "done"
+        ? `Code: the codebase map of ${cb.units} ${cb.units === 1 ? "unit" : "units"}, kept from ${cb.finishedAt?.slice(0, 10) ?? "earlier"}`
+        : "Code: no codebase map (no existing code, or not mapped yet)",
+    );
     return lines;
   }
 

@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Compass, FolderSearch, LayoutList, Settings2, Sparkles } from "lucide-react";
+import { Compass, FolderSearch, Layers, LayoutList, Settings2, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** The pages of Product Studio, in the order of its sidebar. */
 export type StudioPageKey =
+  | "current"
   | "vision"
   | "sources"
   | "evidence"
@@ -17,6 +18,7 @@ export type StudioPageKey =
 export type BacklogMode = "nodes" | "heatmap" | "map" | "list";
 
 export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
+  current: "Current state",
   vision: "Vision",
   sources: "Sources",
   evidence: "Evidence",
@@ -63,8 +65,8 @@ function Row({
 }
 
 /**
- * Product Studio's sidebar: Vision, Sources (with their evidence), Synthesize, Backlog, then
- * Settings. The product loop reads top to bottom: write the vision, add sources, synthesize and
+ * Product Studio's sidebar: Current state, Vision, Sources (with their evidence), Synthesize, Backlog, then
+ * Settings. The product loop reads top to bottom: map what is built, write the vision, add sources, synthesize and
  * review the changes, then work the backlog.
  */
 export function StudioNav({
@@ -74,7 +76,13 @@ export function StudioNav({
 }: {
   projectId: string;
   page: StudioPageKey;
-  counts: { goals: number; sources: number; toDecide: number; toReview: number };
+  counts: {
+    current?: string | null;
+    goals: number;
+    sources: number;
+    toDecide: number;
+    toReview: number;
+  };
 }) {
   return (
     <nav
@@ -86,6 +94,13 @@ export function StudioNav({
         <span className="size-1.5 rounded-[2px] bg-primary" aria-hidden="true" />
         Product Studio
       </div>
+      <Row
+        projectId={projectId}
+        page="current"
+        active={page === "current"}
+        icon={<Layers />}
+        count={counts.current}
+      />
       <Row
         projectId={projectId}
         page="vision"

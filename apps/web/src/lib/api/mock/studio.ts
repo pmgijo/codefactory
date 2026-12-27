@@ -7,6 +7,7 @@ import {
 } from "@codefactory/contracts";
 import type { z } from "zod";
 import type { StudioApi } from "../studio-api";
+import { sampleCodebase } from "./studio-codebase-sample";
 import { sampleBacklog, sampleDebate, sampleEvidence, sampleLegacy } from "./studio-sample";
 
 /**
@@ -41,6 +42,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       },
       progress: {},
       handoff: { ready: true, reason: null, note: null, jira: null },
+      code: { sourceFiles: 412, lines: 38_000, real: true },
+      storage: { record: 48_000, work: 210_000, sources: 96_000 },
       usage: {
         total: { calls: 42, inputTokens: 312_000, outputTokens: 41_000, costUsd: 0.62 },
         month: { calls: 42, inputTokens: 312_000, outputTokens: 41_000, costUsd: 0.62 },
@@ -202,6 +205,14 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
             ];
         return { ...d, evidence, domains, changes, scans: [scan, ...d.scans] };
       }),
+    mapCodebase: async (projectId) =>
+      change(projectId, (d) => ({ ...d, ...sampleCodebase(now()) })),
+    clearStudio: async (projectId, what) =>
+      change(projectId, (d) =>
+        what === "code"
+          ? { ...d, codebase: null, appProfiles: [], codeEvidence: null }
+          : { projectId, createdAt: d.createdAt, updatedAt: now() },
+      ),
     readEvidence: async (projectId) => view(projectId),
     resumeScan: async (projectId) => view(projectId),
     cancelScan: async (projectId, runId) =>

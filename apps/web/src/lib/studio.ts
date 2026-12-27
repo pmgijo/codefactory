@@ -51,6 +51,7 @@ export function studioWorking(view: StudioView | undefined): boolean {
     view.doc.scans.some((s) => s.status === "running") ||
     view.doc.sources.some((s) => s.evidence?.status === "reading") ||
     view.doc.codeEvidence?.status === "reading" ||
+    view.doc.codebase?.status === "indexing" ||
     view.doc.signals.some((g) => g.status === "drafting") ||
     view.doc.brainstorms.some((b) => b.rounds.some((r) => r.status === "thinking")) ||
     view.doc.domains.some((d) =>
@@ -98,4 +99,12 @@ export function useStudioCommand(
 ) {
   const action = useStudioAction<null>(projectId, (c, id) => run(c, id), opts);
   return { isPending: action.isPending, mutate: () => action.mutate(null) };
+}
+
+/**
+ * Whether Product Studio's current-state step is settled: the code is mapped, or the step isn't
+ * needed because the repository has no real code yet.
+ */
+export function currentStateDone(view: StudioView): boolean {
+  return !view.code.real || view.doc.codebase?.status === "done";
 }
