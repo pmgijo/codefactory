@@ -20,7 +20,7 @@ export type ProjectSection =
   | "settings";
 
 const TAB_CLASS =
-  "-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground pointer-coarse:h-11";
+  "-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground pointer-coarse:h-11";
 const ACTIVE = "border-primary font-medium text-foreground";
 
 function Count({ children }: { children: ReactNode }) {
@@ -67,7 +67,7 @@ export function ProjectTabs({
   const params = { projectId };
   return (
     <div
-      className="flex min-h-10 shrink-0 items-center gap-4 border-b border-border px-4 sm:px-6"
+      className="flex min-h-9 shrink-0 items-center gap-4 border-b border-border px-4 sm:px-6"
       data-testid="project-tabs"
       data-factory={factory || undefined}
     >
