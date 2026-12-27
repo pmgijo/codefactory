@@ -143,6 +143,114 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         return { ...d, domains, scans: [scan, ...d.scans] };
       }),
     view: (projectId) => view(projectId),
+    // The mock answers at once with two ideas.
+    brainstorm: async (projectId, req) =>
+      change(projectId, (d) => {
+        const round = {
+          id: crypto.randomUUID(),
+          question: req.question,
+          status: "done" as const,
+          answer: "- Let brokers do it themselves.\n- Leave reporting for later.",
+          epicTitle: "Brokers do it themselves",
+          ideas: [
+            {
+              title: "Broker picks a slot",
+              summary: "",
+              acceptanceCriteria: ["A slot can be picked"],
+              storyId: null,
+            },
+            {
+              title: "Valuer confirms the slot",
+              summary: "",
+              acceptanceCriteria: ["The broker sees the confirmation"],
+              storyId: null,
+            },
+          ],
+          error: null,
+          askedAt: now(),
+        };
+        const has = d.brainstorms.some((b) => b.target.id === req.id);
+        const list = has
+          ? d.brainstorms
+          : [...d.brainstorms, { target: { kind: req.kind, id: req.id }, rounds: [] }];
+        return {
+          ...d,
+          brainstorms: list.map((b) =>
+            b.target.id === req.id ? { ...b, rounds: [...b.rounds, round] } : b,
+          ),
+        };
+      }),
+    adoptIdeas: async (projectId, req) =>
+      change(projectId, (d) => {
+        const b = d.brainstorms.find((x) => x.target.id === req.targetId);
+        const round = b?.rounds.find((r) => r.id === req.roundId);
+        if (!b || !round) return d;
+        const stories = req.ideas.flatMap((i) => {
+          const idea = round.ideas[i];
+          return idea && !idea.storyId
+            ? [
+                {
+                  id: crypto.randomUUID(),
+                  title: idea.title,
+                  summary: idea.summary,
+                  acceptanceCriteria: idea.acceptanceCriteria,
+                  status: "proposed" as const,
+                  issue: null,
+                  handedAt: null,
+                  fromBrainstorm: true,
+                },
+              ]
+            : [];
+        });
+        const byTitle = new Map(stories.map((s) => [s.title, s.id]));
+        return {
+          ...d,
+          domains: d.domains.map((dm) => ({
+            ...dm,
+            capabilities: dm.capabilities.map((c) => {
+              if (b.target.kind === "capability" && c.id === b.target.id) {
+                const epic = {
+                  id: crypto.randomUUID(),
+                  title: round.epicTitle,
+                  summary: "",
+                  source: { kind: "brainstorm" as const, ref: round.id, label: round.question },
+                  stories,
+                };
+                return { ...c, epics: [...c.epics, epic] };
+              }
+              return {
+                ...c,
+                epics: c.epics.map((e) =>
+                  e.id === b.target.id ? { ...e, stories: [...e.stories, ...stories] } : e,
+                ),
+              };
+            }),
+          })),
+          brainstorms: d.brainstorms.map((x) =>
+            x !== b
+              ? x
+              : {
+                  ...x,
+                  rounds: x.rounds.map((r) =>
+                    r.id !== round.id
+                      ? r
+                      : {
+                          ...r,
+                          ideas: r.ideas.map((i) => ({
+                            ...i,
+                            storyId: byTitle.get(i.title) ?? i.storyId,
+                          })),
+                        },
+                  ),
+                },
+          ),
+        };
+      }),
+    clearBrainstorm: async (projectId, targetId) =>
+      change(projectId, (d) => ({
+        ...d,
+        brainstorms: d.brainstorms.filter((b) => b.target.id !== targetId),
+      })),
     // The mock drafts at once: the paragraph's first sentence, then one goal per sentence.
     draftVision: async (projectId, paragraph) => {
       const sentences = paragraph.split(/(?<=[.!?])\s+/).filter(Boolean);

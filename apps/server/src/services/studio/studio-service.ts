@@ -9,6 +9,7 @@ import {
 import { notFound } from "../errors";
 import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
+import { StudioBrainstorms } from "./brainstorm";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioScans } from "./scans";
 import type { StudioStore } from "./store";
@@ -60,6 +61,8 @@ export class StudioService {
   readonly scans: StudioScans = new StudioScans(this);
   /** The person's decisions on stories. */
   readonly stories: StudioStories = new StudioStories(this);
+  /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
+  readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
   /** Accepted stories to the factory as GitHub issues, and where they got to. */
   readonly handoffWork: StudioHandoffWork;
 
@@ -115,6 +118,26 @@ export class StudioService {
       next = {
         ...next,
         vision: { ...next.vision, draft: { ...draft, status: "failed", error: why } },
+      };
+    }
+    const stuck = (targetId: string) => !this.isRunning(doc.projectId, `brainstorm:${targetId}`);
+    if (
+      doc.brainstorms.some(
+        (b) => b.rounds.some((r) => r.status === "thinking") && stuck(b.target.id),
+      )
+    ) {
+      next = {
+        ...next,
+        brainstorms: next.brainstorms.map((b) =>
+          stuck(b.target.id)
+            ? {
+                ...b,
+                rounds: b.rounds.map((r) =>
+                  r.status === "thinking" ? { ...r, status: "failed", error: why } : r,
+                ),
+              }
+            : b,
+        ),
       };
     }
     if (doc.scans.some((s) => s.status === "running") && !this.isRunning(doc.projectId, "scan")) {

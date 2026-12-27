@@ -37,6 +37,19 @@ describe("Product Studio", () => {
     view = show("backlog", "map");
     const tile = await screen.findByRole("button", { name: /Site visit/ });
     expect(tile.getAttribute("data-look")).toBe("missing");
+
+    // A brainstorm on the capability adds an idea as a proposed story, under a new epic.
+    fireEvent.click(tile);
+    const panel = within(await screen.findByTestId("studio-capability-panel"));
+    fireEvent.click(panel.getByRole("button", { name: /^Brainstorm$/ }));
+    fireEvent.change(panel.getByLabelText("Brainstorm question"), {
+      target: { value: "How could brokers book visits themselves?" },
+    });
+    fireEvent.click(panel.getByRole("button", { name: /Ask/ }));
+    fireEvent.click(await panel.findByLabelText("Add idea Broker picks a slot"));
+    fireEvent.click(panel.getByRole("button", { name: /Add 1 as stories/ }));
+    fireEvent.click(await panel.findByRole("button", { name: "Back to the epics" }));
+    expect(await panel.findByText("Brokers do it themselves")).toBeTruthy();
     view.unmount();
 
     // Review in the list: accept a story, then hand it over.

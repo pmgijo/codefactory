@@ -1,0 +1,185 @@
+import type { StudioCapability, StudioGap, StudioView } from "@codefactory/contracts";
+import { ChevronRight, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { type CapabilityLook, capabilitySummary, storyStage } from "@/lib/studio-backlog";
+import { cn } from "@/lib/utils";
+import { BrainstormPanel, type BrainstormTarget } from "./brainstorm-panel";
+import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
+
+export const LOOK_LABEL: Record<CapabilityLook, string> = {
+  built: "Built",
+  partial: "Partly built",
+  missing: "Missing",
+};
+
+/** A capability's mark: green when built, half when partly built, an outline when missing. */
+export function LookMark({ look }: { look: CapabilityLook }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-2.5 shrink-0 rounded-[3px] border",
+        look === "built" && "border-status-done bg-status-done",
+        look === "partial" &&
+          "border-muted-foreground bg-[linear-gradient(90deg,var(--muted-foreground)_50%,transparent_50%)]",
+        look === "missing" && "border-muted-foreground/60",
+      )}
+    />
+  );
+}
+
+const IMPACT_LEVEL: Record<StudioGap["impact"], number> = { high: 3, medium: 2, low: 1 };
+
+/** Three bars, filled up to the gap's impact; the brightest grey is high impact. */
+export function ImpactBars({ gap }: { gap: StudioGap | null }) {
+  if (!gap) return null;
+  const level = IMPACT_LEVEL[gap.impact];
+  return (
+    <span className="flex items-end gap-[2px]" title={`${gap.impact} impact`}>
+      <span className="sr-only">{gap.impact} impact</span>
+      {[1, 2, 3].map((n) => (
+        <span
+          key={n}
+          aria-hidden="true"
+          className={cn(
+            "w-[3px] rounded-[1px]",
+            n === 1 ? "h-1.5" : n === 2 ? "h-2" : "h-2.5",
+            n <= level
+              ? level === 3
+                ? "bg-foreground"
+                : "bg-muted-foreground"
+              : "bg-muted-foreground/25",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The selected capability: its gap, its epics (with their source) and their stories, and a
+ * brainstorm on the capability or any of its epics.
+ */
+export function CapabilityPanel({
+  projectId,
+  view,
+  capability,
+  onClose,
+}: {
+  projectId: string;
+  view: StudioView;
+  capability: StudioCapability;
+  onClose: () => void;
+}) {
+  const progress = view.progress;
+  const [openStory, setOpenStory] = useState<string | null>(null);
+  const [brainstorm, setBrainstorm] = useState<BrainstormTarget | null>(null);
+  const sum = capabilitySummary(capability, progress);
+  return (
+    <aside
+      aria-label={capability.name}
+      className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel"
+      data-testid="studio-capability-panel"
+    >
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+        <LookMark look={sum.look} />
+        <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</h3>
+        {!brainstorm && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() =>
+              setBrainstorm({ kind: "capability", id: capability.id, name: capability.name })
+            }
+          >
+            <Sparkles /> Brainstorm
+          </Button>
+        )}
+        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 scroll-thin">
+        {brainstorm ? (
+          <BrainstormPanel
+            projectId={projectId}
+            view={view}
+            target={brainstorm}
+            onBack={() => setBrainstorm(null)}
+          />
+        ) : (
+          <>
+            <div className="space-y-1">
+              <p className="text-2xs text-muted-foreground">{LOOK_LABEL[sum.look]}</p>
+              {capability.summary && <p className="text-xs">{capability.summary}</p>}
+              {capability.gap && sum.look !== "built" && (
+                <p className="flex items-center gap-2 text-xs">
+                  <ImpactBars gap={capability.gap} />
+                  <span>{capability.gap.line}</span>
+                </p>
+              )}
+            </div>
+            {capability.epics.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No epics proposed for this capability.
+              </p>
+            )}
+            {capability.epics.map((epic) => (
+              <section key={epic.id} className="space-y-1">
+                <header className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-xs font-semibold">{epic.title}</h4>
+                    <p className="text-2xs text-muted-foreground">Source: {sourceLabel(epic)}</p>
+                  </div>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    aria-label={`Brainstorm ${epic.title}`}
+                    onClick={() => setBrainstorm({ kind: "epic", id: epic.id, name: epic.title })}
+                  >
+                    <Sparkles /> Brainstorm
+                  </Button>
+                </header>
+                <ul className="border-t border-border">
+                  {epic.stories.map((story) => {
+                    const open = openStory === story.id;
+                    return (
+                      <li key={story.id} className="border-b border-border">
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() => setOpenStory(open ? null : story.id)}
+                          className="flex min-h-9 w-full items-center gap-2 py-1.5 text-left text-xs hover:text-foreground"
+                        >
+                          <ChevronRight
+                            className={cn(
+                              "size-3 shrink-0 text-muted-foreground transition-transform",
+                              open && "rotate-90",
+                            )}
+                          />
+                          <span className="min-w-0 flex-1">{story.title}</span>
+                          <StageChip stage={storyStage(story, progress[story.id])} />
+                        </button>
+                        {open && (
+                          <div className="pb-3 pl-5">
+                            <StoryDetail
+                              projectId={projectId}
+                              epic={epic}
+                              story={story}
+                              progress={progress[story.id]}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}

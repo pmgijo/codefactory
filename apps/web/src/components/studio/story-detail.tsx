@@ -32,6 +32,7 @@ export function StageChip({ stage, className }: { stage: StoryStage; className?:
 /** Where an epic comes from, in a few words. */
 export function sourceLabel(epic: StudioEpic): string {
   const { kind, label } = epic.source;
+  if (kind === "brainstorm") return label ? `Brainstorm: ${label}` : "A brainstorm";
   if (label) return label;
   return kind === "goal" ? "A vision goal" : kind === "source" ? "A source" : "The code";
 }

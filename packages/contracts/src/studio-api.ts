@@ -104,3 +104,19 @@ export const HandStudioStoriesResponse = z.object({
   failed: z.array(z.object({ storyId: Id, message: z.string() })),
 });
 export type HandStudioStoriesResponse = z.infer<typeof HandStudioStoriesResponse>;
+
+/** Ask the agent about a capability or an epic: one brainstorm round. */
+export const StudioBrainstormRequest = z.object({
+  kind: z.enum(["capability", "epic"]),
+  id: z.string().min(1),
+  question: z.string().trim().min(3).max(2_000),
+});
+export type StudioBrainstormRequest = z.infer<typeof StudioBrainstormRequest>;
+
+/** Add ideas of a round (by their place in the round) to the backlog as proposed stories. */
+export const AdoptStudioIdeasRequest = z.object({
+  targetId: z.string().min(1),
+  roundId: z.string().min(1),
+  ideas: z.array(z.int().nonnegative()).min(1).max(12),
+});
+export type AdoptStudioIdeasRequest = z.infer<typeof AdoptStudioIdeasRequest>;

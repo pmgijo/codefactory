@@ -280,4 +280,46 @@ describe("Product Studio routes", () => {
     ).toEqual(["rejected", "rejected"]);
     expect((await api("PUT", `${base}/stories/nope`, { status: "accepted" })).status).toBe(404);
   });
+
+  it("brainstorms on a capability and adds the ideas as proposed stories", async () => {
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    const base = `/projects/${projectId}/studio`;
+    const site = (await api("GET", base)).body.doc.domains[0].capabilities[1];
+    answers.set(
+      "studio.brainstorm",
+      JSON.stringify({
+        answer: "- Brokers could book the visit themselves.",
+        epicTitle: "Broker self-service visits",
+        ideas: [
+          { title: "Broker picks a visit slot", acceptanceCriteria: ["A slot can be picked"] },
+          { title: "Valuer confirms the slot" },
+        ],
+      }),
+    );
+    await api("POST", `${base}/brainstorm`, {
+      kind: "capability",
+      id: site.id,
+      question: "How could brokers book visits without email?",
+    });
+    const done = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.brainstorms[0]?.rounds[0]?.status !== "thinking",
+    );
+    const round = done.body.doc.brainstorms[0].rounds[0];
+    expect(round).toMatchObject({ status: "done", epicTitle: "Broker self-service visits" });
+    const adopted = await api("POST", `${base}/brainstorm/adopt`, {
+      targetId: site.id,
+      roundId: round.id,
+      ideas: [0],
+    });
+    const epic = adopted.body.doc.domains[0].capabilities[1].epics.at(-1);
+    expect(epic).toMatchObject({
+      title: "Broker self-service visits",
+      source: { kind: "brainstorm" },
+      stories: [{ title: "Broker picks a visit slot", status: "proposed", fromBrainstorm: true }],
+    });
+    expect(adopted.body.doc.brainstorms[0].rounds[0].ideas[0].storyId).toBe(epic.stories[0].id);
+    const cleared = await api("DELETE", `${base}/brainstorm/${site.id}`);
+    expect(cleared.body.doc.brainstorms).toEqual([]);
+  });
 });

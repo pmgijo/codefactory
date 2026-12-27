@@ -11,6 +11,7 @@ const story = (title: string, status: "proposed" | "accepted" | "handed" = "prop
   status,
   issue: status === "handed" ? { number: 7, url: "u" } : null,
   handedAt: null,
+  fromBrainstorm: false,
 });
 
 const backlog: StudioDomain[] = [

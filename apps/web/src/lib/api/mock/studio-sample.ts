@@ -10,6 +10,7 @@ export function sampleBacklog(goalId: string | null): StudioDomain[] {
     status: "proposed" as const,
     issue: null,
     handedAt: null,
+    fromBrainstorm: false,
   });
   return [
     {

@@ -1,11 +1,13 @@
 import {
   AddBriefSourceRequest,
   AddStudioSourceRequest,
+  AdoptStudioIdeasRequest,
   DecideStudioStoriesRequest,
   DraftStudioVisionRequest,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
   RunStudioScanRequest,
+  StudioBrainstormRequest,
   type StudioView,
   UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
@@ -26,6 +28,10 @@ import { jsonBody } from "./validate";
  * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note;
  * `sources/read` reads a meeting, chat, email, document, public link or Teams meeting or chat,
  * with the same request and errors as a requirements brief's source; DELETE removes one. `scans` starts a scan (409 `studio_scan_running`).
+ *
+ * Brainstorm: POST asks the agent about a capability or epic (404 `studio_brainstorm_target`;
+ * 409 `studio_brainstorm_busy` while it answers); `brainstorm/adopt` adds a round's ideas as
+ * proposed stories; DELETE clears a brainstorm (its stories stay).
  *
  * Stories: PUT edits or decides on one (409 `studio_story_handed`), `stories/decide` accepts,
  * rejects or reopens several (handed ones are skipped). `stories/hand` raises a GitHub issue for
@@ -51,6 +57,15 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
       c.json<StudioView>(s.studio.scans.run(id(c), c.req.valid("json").focus)),
+    )
+    .post("/:id/studio/brainstorm", jsonBody(StudioBrainstormRequest), (c) =>
+      c.json<StudioView>(s.studio.brainstorms.ask(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/brainstorm/adopt", jsonBody(AdoptStudioIdeasRequest), (c) =>
+      c.json<StudioView>(s.studio.brainstorms.adopt(id(c), c.req.valid("json"))),
+    )
+    .delete("/:id/studio/brainstorm/:targetId", (c) =>
+      c.json<StudioView>(s.studio.brainstorms.clear(id(c), c.req.param("targetId"))),
     )
     .put("/:id/studio/stories/:storyId", jsonBody(UpdateStudioStoryRequest), (c) =>
       c.json<StudioView>(

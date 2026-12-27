@@ -85,7 +85,8 @@ export class StudioScans {
     }
     const read = await readSource(req, this.studio.deps.readers);
     const stored = prepareSourceText(read.text);
-    if (stored.chars < 20) throw badRequest("That source has almost no text", "studio_source_empty");
+    if (stored.chars < 20)
+      throw badRequest("That source has almost no text", "studio_source_empty");
     // Read again: the source was read over the network, and another may have been added since.
     const used = new Set(this.studio.doc(projectId).sources.map((s) => s.id));
     let n = 1;
@@ -118,7 +119,10 @@ export class StudioScans {
   private text(projectId: string, root: string, source: StudioSource): string {
     if (source.kind !== "read") return sourceText(root, source);
     try {
-      return (this.studio.deps.sourceFiles?.read(projectId, source.id) ?? "").slice(0, SOURCE_FILE_MAX);
+      return (this.studio.deps.sourceFiles?.read(projectId, source.id) ?? "").slice(
+        0,
+        SOURCE_FILE_MAX,
+      );
     } catch {
       return "";
     }

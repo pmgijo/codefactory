@@ -121,12 +121,17 @@ export const StudioStory = z.object({
   /** The issue raised for the factory, once handed. */
   issue: z.object({ number: z.int().positive(), url: z.string() }).nullable().default(null),
   handedAt: Timestamp.nullable().default(null),
+  /** Added from a brainstorm: kept by later scans even while still proposed. */
+  fromBrainstorm: z.boolean().default(false),
 });
 export type StudioStory = z.infer<typeof StudioStory>;
 
-/** Where an epic comes from: a vision goal, a source (a policy clause, an SOP), or the code. */
+/**
+ * Where an epic comes from: a vision goal, a source (a policy clause, an SOP), the code, or a
+ * brainstorm on its capability (`label` is the question asked).
+ */
 export const StudioEpicSource = z.object({
-  kind: z.enum(["goal", "source", "code"]),
+  kind: z.enum(["goal", "source", "code", "brainstorm"]),
   /** The goal's or source's id, when there is one. */
   ref: z.string().nullable().default(null),
   /** What to show, such as "Credit policy 4.2.1" or the goal's title. */
@@ -174,6 +179,45 @@ export const StudioDomain = z.object({
 });
 export type StudioDomain = z.infer<typeof StudioDomain>;
 
+/** An idea from a brainstorm, shaped as a story the person can add to the backlog. */
+export const StudioBrainstormIdea = z.object({
+  title: Text(300).min(1),
+  summary: Text(4_000).default(""),
+  acceptanceCriteria: z.array(Text(1_000).min(1)).max(12).default([]),
+  /** Set once the person added it to the backlog. */
+  storyId: z.string().nullable().default(null),
+});
+export type StudioBrainstormIdea = z.infer<typeof StudioBrainstormIdea>;
+
+/** One question to the agent and its answer: thoughts, then ideas as stories. */
+export const StudioBrainstormRound = z.object({
+  id: Id,
+  question: Text(2_000).min(1),
+  status: z.enum(["thinking", "done", "failed"]),
+  /** The agent's thoughts, in a few short paragraphs or bullets. */
+  answer: z.string().max(8_000).default(""),
+  /** For a capability: the epic its ideas go under when added. */
+  epicTitle: Text(300).default(""),
+  ideas: z.array(StudioBrainstormIdea).max(12).default([]),
+  error: z.string().nullable().default(null),
+  askedAt: Timestamp,
+});
+export type StudioBrainstormRound = z.infer<typeof StudioBrainstormRound>;
+
+/**
+ * A brainstorm on one capability or epic: rounds of questions to the agent, each answered with
+ * thoughts and ideas the person can add as proposed stories (under the epic, or for a
+ * capability under a new epic). Earlier rounds go with each new question.
+ */
+export const StudioBrainstorm = z.object({
+  target: z.object({ kind: z.enum(["capability", "epic"]), id: Id }),
+  rounds: z.array(StudioBrainstormRound).default([]),
+});
+export type StudioBrainstorm = z.infer<typeof StudioBrainstorm>;
+
+/** Rounds one brainstorm keeps (the oldest go first). */
+export const STUDIO_BRAINSTORM_ROUNDS_KEPT = 12;
+
 /** A project's whole Product Studio record (one row, `studio.doc.updated` after each change). */
 export const StudioDoc = z.object({
   projectId: Id,
@@ -182,6 +226,7 @@ export const StudioDoc = z.object({
   /** Newest first, at most `STUDIO_SCANS_KEPT`. */
   scans: z.array(StudioScan).default([]),
   domains: z.array(StudioDomain).default([]),
+  brainstorms: z.array(StudioBrainstorm).default([]),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

@@ -22,8 +22,11 @@ function byName<T>(items: T[], name: (t: T) => string): Map<string, T> {
   return new Map(items.map((t) => [key(name(t)), t]));
 }
 
-/** True when the person decided on the story (it must survive a rescan untouched). */
-const decided = (s: StudioStory) => s.status !== "proposed";
+/**
+ * True when the person decided on the story, or added it from a brainstorm: it must survive a
+ * rescan untouched.
+ */
+const decided = (s: StudioStory) => s.status !== "proposed" || s.fromBrainstorm;
 
 const keepDecided = (stories: StudioStory[]) => stories.filter(decided);
 
@@ -49,6 +52,7 @@ function mergeStories(
         status: "proposed",
         issue: null,
         handedAt: null,
+        fromBrainstorm: false,
       });
   }
   // Decided stories the scan didn't mention stay.

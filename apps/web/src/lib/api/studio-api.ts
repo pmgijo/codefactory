@@ -1,8 +1,10 @@
 import {
   type AddBriefSourceRequest,
   type AddStudioSourceRequest,
+  type AdoptStudioIdeasRequest,
   type DecideStudioStoriesRequest,
   HandStudioStoriesResponse,
+  type StudioBrainstormRequest,
   StudioView,
   type UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
@@ -37,6 +39,11 @@ export interface StudioApi {
     req: UpdateStudioStoryRequest,
   ): Promise<StudioView>;
   decideStories(projectId: string, req: DecideStudioStoriesRequest): Promise<StudioView>;
+  /** Ask about a capability or epic; 409 `studio_brainstorm_busy` while the agent answers. */
+  brainstorm(projectId: string, req: StudioBrainstormRequest): Promise<StudioView>;
+  /** Add a round's ideas as proposed stories. */
+  adoptIdeas(projectId: string, req: AdoptStudioIdeasRequest): Promise<StudioView>;
+  clearBrainstorm(projectId: string, targetId: string): Promise<StudioView>;
   /** One GitHub issue per accepted story, for the factory; 409 `studio_handoff_unavailable`. */
   handStories(projectId: string, storyIds: string[]): Promise<HandStudioStoriesResponse>;
 }
@@ -57,6 +64,10 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     runScan: (id, focus) => post(`${base(id)}/scans`, { focus }, asView),
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
     decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
+    brainstorm: (id, req) => post(`${base(id)}/brainstorm`, req, asView),
+    adoptIdeas: (id, req) => post(`${base(id)}/brainstorm/adopt`, req, asView),
+    clearBrainstorm: (id, t) =>
+      call("DELETE", `${base(id)}/brainstorm/${enc(t)}`, undefined, asView),
     handStories: (id, storyIds) =>
       post(`${base(id)}/stories/hand`, { storyIds }, (v) => HandStudioStoriesResponse.parse(v)),
   };

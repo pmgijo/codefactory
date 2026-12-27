@@ -1,68 +1,23 @@
 import type {
   StudioCapability,
   StudioDomain,
-  StudioGap,
   StudioStoryProgress,
   StudioView,
 } from "@codefactory/contracts";
-import { ChevronRight, X } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronRight, Maximize2, Minus, Plus } from "lucide-react";
+import { type PointerEvent, useRef, useState, type WheelEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { type CapabilityLook, capabilitySummary, storyStage } from "@/lib/studio-backlog";
+import { capabilitySummary } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
-import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
-
-const LOOK_LABEL: Record<CapabilityLook, string> = {
-  built: "Built",
-  partial: "Partly built",
-  missing: "Missing",
-};
-
-/** A capability's mark: green when built, half when partly built, an outline when missing. */
-function LookMark({ look }: { look: CapabilityLook }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "size-2.5 shrink-0 rounded-[3px] border",
-        look === "built" && "border-status-done bg-status-done",
-        look === "partial" &&
-          "border-muted-foreground bg-[linear-gradient(90deg,var(--muted-foreground)_50%,transparent_50%)]",
-        look === "missing" && "border-muted-foreground/60",
-      )}
-    />
-  );
-}
-
-const IMPACT_LEVEL: Record<StudioGap["impact"], number> = { high: 3, medium: 2, low: 1 };
-
-/** Three bars, filled up to the gap's impact; the brightest grey is high impact. */
-function ImpactBars({ gap }: { gap: StudioGap | null }) {
-  if (!gap) return null;
-  const level = IMPACT_LEVEL[gap.impact];
-  return (
-    <span className="flex items-end gap-[2px]" title={`${gap.impact} impact`}>
-      <span className="sr-only">{gap.impact} impact</span>
-      {[1, 2, 3].map((n) => (
-        <span
-          key={n}
-          aria-hidden="true"
-          className={cn(
-            "w-[3px] rounded-[1px]",
-            n === 1 ? "h-1.5" : n === 2 ? "h-2" : "h-2.5",
-            n <= level
-              ? level === 3
-                ? "bg-foreground"
-                : "bg-muted-foreground"
-              : "bg-muted-foreground/25",
-          )}
-        />
-      ))}
-    </span>
-  );
-}
+import { CapabilityPanel, ImpactBars, LOOK_LABEL, LookMark } from "./capability-panel";
 
 type Show = "all" | "gaps" | "high";
+
+/** Domains start folded once there are more than this many, so a big product reads at a glance. */
+const FOLD_OVER = 4;
+const ZOOM_MIN = 0.4;
+const ZOOM_MAX = 2;
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
 
 function CapabilityTile({
   capability,
@@ -107,153 +62,162 @@ function CapabilityTile({
   );
 }
 
+/** A domain's capabilities as a bar: built, partly built, missing. */
+function DomainBar({ built, partial, total }: { built: number; partial: number; total: number }) {
+  if (total === 0) return null;
+  return (
+    <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted-foreground/20">
+      <span className="bg-status-done" style={{ width: `${(built / total) * 100}%` }} />
+      <span className="bg-muted-foreground" style={{ width: `${(partial / total) * 100}%` }} />
+    </span>
+  );
+}
+
 function DomainBlock({
   domain,
   progress,
   show,
+  folded,
+  onFold,
   selectedId,
   onSelect,
 }: {
   domain: StudioDomain;
   progress: Record<string, StudioStoryProgress>;
   show: Show;
+  folded: boolean;
+  onFold: () => void;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const visible = domain.capabilities.filter((c) => {
-    const look = capabilitySummary(c, progress).look;
-    if (show === "gaps") return look !== "built";
-    if (show === "high") return look !== "built" && c.gap?.impact === "high";
+  const looks = domain.capabilities.map((c) => ({ c, sum: capabilitySummary(c, progress) }));
+  const visible = looks.filter(({ c, sum }) => {
+    if (show === "gaps") return sum.look !== "built";
+    if (show === "high") return sum.look !== "built" && c.gap?.impact === "high";
     return true;
   });
   if (visible.length === 0) return null;
-  const built = domain.capabilities.filter(
-    (c) => capabilitySummary(c, progress).look === "built",
-  ).length;
+  const built = looks.filter((l) => l.sum.look === "built").length;
+  const partial = looks.filter((l) => l.sum.look === "partial").length;
+  const high = looks.filter((l) => l.sum.look !== "built" && l.c.gap?.impact === "high").length;
+  const toDecide = looks.reduce((n, l) => n + l.sum.toDecide, 0);
   return (
-    <section className="space-y-1.5" data-testid="studio-domain">
-      <header className="flex items-baseline gap-2 px-0.5">
-        <h3 className="text-xs font-semibold">{domain.name}</h3>
-        <span className="text-2xs text-muted-foreground tabular-nums">
-          {built} of {domain.capabilities.length} built
+    <section
+      className="w-[280px] shrink-0 space-y-1.5 rounded-lg border border-border bg-panel p-2.5"
+      data-testid="studio-domain"
+    >
+      <button
+        type="button"
+        onClick={onFold}
+        aria-expanded={!folded}
+        className="flex w-full flex-col gap-1.5 text-left"
+      >
+        <span className="flex w-full items-center gap-1.5">
+          {folded ? (
+            <ChevronRight className="size-3.5 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          )}
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold">{domain.name}</span>
+          <span className="text-2xs text-muted-foreground tabular-nums">
+            {built} of {domain.capabilities.length} built
+          </span>
         </span>
-      </header>
-      <div className="space-y-1">
-        {visible.map((c) => (
-          <CapabilityTile
-            key={c.id}
-            capability={c}
-            progress={progress}
-            selected={c.id === selectedId}
-            onSelect={() => onSelect(c.id)}
-          />
-        ))}
-      </div>
+        <DomainBar built={built} partial={partial} total={domain.capabilities.length} />
+        {folded && (high > 0 || toDecide > 0) && (
+          <span className="flex gap-2 text-2xs text-muted-foreground">
+            {high > 0 && <span>{high} high impact gaps</span>}
+            {toDecide > 0 && <span className="text-violet-400">{toDecide} to decide</span>}
+          </span>
+        )}
+      </button>
+      {!folded && (
+        <div className="space-y-1">
+          {visible.map(({ c }) => (
+            <CapabilityTile
+              key={c.id}
+              capability={c}
+              progress={progress}
+              selected={c.id === selectedId}
+              onSelect={() => onSelect(c.id)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-/** The selected capability: its gap, its epics (with their source) and their stories. */
-function CapabilityPanel({
-  projectId,
-  capability,
-  progress,
-  onClose,
-}: {
-  projectId: string;
-  capability: StudioCapability;
-  progress: Record<string, StudioStoryProgress>;
-  onClose: () => void;
-}) {
-  const [openStory, setOpenStory] = useState<string | null>(null);
-  const sum = capabilitySummary(capability, progress);
-  return (
-    <aside
-      aria-label={capability.name}
-      className="flex w-[380px] shrink-0 flex-col border-l border-border bg-panel"
-      data-testid="studio-capability-panel"
-    >
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-        <LookMark look={sum.look} />
-        <h3 className="min-w-0 flex-1 truncate text-[13px] font-medium">{capability.name}</h3>
-        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
-          <X />
-        </Button>
-      </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 scroll-thin">
-        <div className="space-y-1">
-          <p className="text-2xs text-muted-foreground">{LOOK_LABEL[sum.look]}</p>
-          {capability.summary && <p className="text-xs">{capability.summary}</p>}
-          {capability.gap && sum.look !== "built" && (
-            <p className="flex items-center gap-2 text-xs">
-              <ImpactBars gap={capability.gap} />
-              <span>{capability.gap.line}</span>
-            </p>
-          )}
-        </div>
-        {capability.epics.length === 0 && (
-          <p className="text-xs text-muted-foreground">No epics proposed for this capability.</p>
-        )}
-        {capability.epics.map((epic) => (
-          <section key={epic.id} className="space-y-1">
-            <header>
-              <h4 className="text-xs font-semibold">{epic.title}</h4>
-              <p className="text-2xs text-muted-foreground">Source: {sourceLabel(epic)}</p>
-            </header>
-            <ul className="border-t border-border">
-              {epic.stories.map((story) => {
-                const open = openStory === story.id;
-                return (
-                  <li key={story.id} className="border-b border-border">
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenStory(open ? null : story.id)}
-                      className="flex min-h-9 w-full items-center gap-2 py-1.5 text-left text-xs hover:text-foreground"
-                    >
-                      <ChevronRight
-                        className={cn(
-                          "size-3 shrink-0 text-muted-foreground transition-transform",
-                          open && "rotate-90",
-                        )}
-                      />
-                      <span className="min-w-0 flex-1">{story.title}</span>
-                      <StageChip stage={storyStage(story, progress[story.id])} />
-                    </button>
-                    {open && (
-                      <div className="pb-3 pl-5">
-                        <StoryDetail
-                          projectId={projectId}
-                          epic={epic}
-                          story={story}
-                          progress={progress[story.id]}
-                        />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </aside>
-  );
+/** Zoom and pan of the map: a wheel with Ctrl (or a pinch) zooms, dragging the background pans. */
+function useCanvas() {
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const zoomBy = (factor: number) => setZoom((z) => clampZoom(z * factor));
+  const onWheel = (e: WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    } else {
+      setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
+    }
+  };
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    // Only the background drags: buttons inside keep their clicks.
+    if ((e.target as HTMLElement).closest("button")) return;
+    drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d) setPan({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y });
+  };
+  const onPointerUp = () => {
+    drag.current = null;
+  };
+  const reset = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+  return {
+    zoom,
+    pan,
+    zoomBy,
+    reset,
+    handlers: { onWheel, onPointerDown, onPointerMove, onPointerUp, onPointerLeave: onPointerUp },
+  };
 }
 
 /**
  * The backlog as a map: each domain with its capabilities, marked built (green), partly built
- * or missing, with the gap's impact as bars and what waits on you. A capability opens its epics
- * and stories beside the map.
+ * or missing, with the gap's impact as bars and what waits on you. Domains fold to a bar so a
+ * large product reads at a glance (folded from the start past a few); the map zooms and pans.
+ * A capability opens its epics, stories and brainstorm beside the map.
  */
 export function BacklogMap({ projectId, view }: { projectId: string; view: StudioView }) {
   const [show, setShow] = useState<Show>("all");
   const [selected, setSelected] = useState<string | null>(null);
-  const capability = view.doc.domains.flatMap((d) => d.capabilities).find((c) => c.id === selected);
+  const domains = view.doc.domains;
+  const foldAtStart = domains.length > FOLD_OVER;
+  // Domains the person opened or closed, against the starting state.
+  const [flipped, setFlipped] = useState<Set<string>>(new Set());
+  const folded = (id: string) => foldAtStart !== flipped.has(id);
+  const flip = (id: string) =>
+    setFlipped((f) => {
+      const next = new Set(f);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const allFolded = domains.every((d) => folded(d.id));
+  const setAll = (fold: boolean) =>
+    setFlipped(new Set(fold === foldAtStart ? [] : domains.map((d) => d.id)));
+  const canvas = useCanvas();
+  const capability = domains.flatMap((d) => d.capabilities).find((c) => c.id === selected);
+  const columns = Math.max(1, Math.ceil(Math.sqrt(domains.length)));
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1 overflow-y-auto scroll-thin">
-        <div className="flex items-center gap-1 border-b border-border px-5 py-1.5">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-center gap-1 border-b border-border px-5 py-1.5">
           <span className="mr-1 text-2xs text-muted-foreground">Show</span>
           {(
             [
@@ -275,29 +239,68 @@ export function BacklogMap({ projectId, view }: { projectId: string; view: Studi
               {label}
             </button>
           ))}
+          <div className="ml-auto flex items-center gap-0.5">
+            <Button size="xs" variant="ghost" onClick={() => setAll(!allFolded)}>
+              {allFolded ? "Open all" : "Fold all"}
+            </Button>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Zoom out"
+              onClick={() => canvas.zoomBy(1 / 1.2)}
+            >
+              <Minus />
+            </Button>
+            <span className="w-10 text-center text-2xs text-muted-foreground tabular-nums">
+              {Math.round(canvas.zoom * 100)}%
+            </span>
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label="Zoom in"
+              onClick={() => canvas.zoomBy(1.2)}
+            >
+              <Plus />
+            </Button>
+            <Button size="icon-xs" variant="ghost" aria-label="Fit the map" onClick={canvas.reset}>
+              <Maximize2 />
+            </Button>
+          </div>
         </div>
         <div
-          className="grid gap-5 p-5 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]"
+          className="relative min-h-0 flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
           data-testid="studio-map"
+          {...canvas.handlers}
         >
-          {view.doc.domains.map((d) => (
-            <DomainBlock
-              key={d.id}
-              domain={d}
-              progress={view.progress}
-              show={show}
-              selectedId={selected}
-              onSelect={setSelected}
-            />
-          ))}
+          <div
+            className="absolute top-0 left-0 grid origin-top-left gap-4 p-5"
+            style={{
+              gridTemplateColumns: `repeat(${columns}, 280px)`,
+              alignItems: "start",
+              transform: `translate(${canvas.pan.x}px, ${canvas.pan.y}px) scale(${canvas.zoom})`,
+            }}
+          >
+            {domains.map((d) => (
+              <DomainBlock
+                key={d.id}
+                domain={d}
+                progress={view.progress}
+                show={show}
+                folded={folded(d.id)}
+                onFold={() => flip(d.id)}
+                selectedId={selected}
+                onSelect={setSelected}
+              />
+            ))}
+          </div>
         </div>
       </div>
       {capability && (
         <CapabilityPanel
           key={capability.id}
           projectId={projectId}
+          view={view}
           capability={capability}
-          progress={view.progress}
           onClose={() => setSelected(null)}
         />
       )}
