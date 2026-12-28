@@ -13,6 +13,7 @@ import {
   plainTitle,
   sided,
   type Verdict,
+  verdictSummary,
   verdictsOf,
 } from "./review-model";
 import { StudioSidePanel } from "./side-panel";
@@ -114,8 +115,8 @@ export function ReviewDetail({
         )}
         {verdicts.length > 0 && (
           <Section
-            title="Specialists"
-            aside={`${verdicts.filter((v) => v.verdict === "agree").length} of ${verdicts.length} agree`}
+            title={`Specialists on ${path.capability || "this capability"}`}
+            aside={verdictSummary(verdicts)}
           >
             <ul className="space-y-1.5">
               {verdicts.map((v) => (
@@ -186,7 +187,7 @@ function Section({
 const VERDICT = {
   agree: { label: "Agrees", tone: "border-status-done/40 bg-status-done/10 text-status-done" },
   concern: {
-    label: "Concern",
+    label: "Has concerns",
     tone: "border-status-waiting/40 bg-status-waiting/10 text-status-waiting",
   },
   object: {
@@ -200,7 +201,7 @@ function VerdictRow({ v }: { v: Verdict }) {
     <li className="flex items-start gap-2">
       <span
         className={cn(
-          "mt-px inline-flex h-4.5 w-16 shrink-0 items-center justify-center rounded-full border text-3xs",
+          "mt-px inline-flex h-4.5 w-20 shrink-0 items-center justify-center rounded-full border text-3xs",
           VERDICT[v.verdict].tone,
         )}
       >
@@ -208,7 +209,13 @@ function VerdictRow({ v }: { v: Verdict }) {
       </span>
       <p className="min-w-0 leading-relaxed">
         <span className="font-medium">{DEBATER_LABEL[v.who]}</span>
-        {v.line && <span className="text-muted-foreground"> {v.line}</span>}
+        {v.revised && <span className="text-muted-foreground"> once the draft was revised.</span>}
+        {v.line && (
+          <span className="block text-muted-foreground">
+            {v.revised ? "Raised: " : ""}
+            {v.line}
+          </span>
+        )}
       </p>
     </li>
   );

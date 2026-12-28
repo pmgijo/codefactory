@@ -6,9 +6,9 @@ import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ReviewDetail } from "./review-detail";
 import { buildList, ReviewList } from "./review-list";
-import { type ChangeKind, disputed, kindOf, sided } from "./review-model";
+import { type ChangeKind, disputed, kindOf, mapPoints, sided } from "./review-model";
 import { time } from "./source-rows";
-import { usageText } from "./synth-bits";
+import { DEBATER_LABEL, usageText } from "./synth-bits";
 
 /**
  * The Review page: everything a synthesis proposes to the map, waiting on the person. A list on
@@ -157,6 +157,7 @@ export function ChangesReview({
   const agreed =
     runs[0]?.debate.find((t) => t.step === "agree" && !t.capabilityId && t.status === "done")
       ?.line ?? "";
+  const raised = runs[0] ? mapPoints(view.doc, runs[0].id) : [];
   const count = (f: Filter) => all.filter((c) => matches(view, c, f)).length;
 
   return (
@@ -215,13 +216,30 @@ export function ChangesReview({
         <p className="text-2xs text-muted-foreground" data-testid="studio-filter-help">
           {FILTERS.find((f) => f.key === filter)?.title}
         </p>
-        {agreed && (
+        {(agreed || raised.length > 0) && (
           <details className="group text-xs">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">
               <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
               What the panel agreed for this synthesis
             </summary>
-            <p className="pt-1.5 pl-4.5 leading-relaxed">{agreed}</p>
+            <div className="space-y-2 pt-1.5 pl-4.5 leading-relaxed">
+              {agreed && <p>{agreed}</p>}
+              {raised.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-2xs text-muted-foreground">
+                    What the specialists raised about the map as a whole
+                  </p>
+                  <ul className="space-y-1">
+                    {raised.map((r) => (
+                      <li key={`${r.who}${r.line.slice(0, 24)}`}>
+                        <span className="font-medium">{DEBATER_LABEL[r.who]}:</span>{" "}
+                        <span className="text-muted-foreground">{r.line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </details>
         )}
       </div>

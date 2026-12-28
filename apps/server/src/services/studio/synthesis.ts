@@ -283,7 +283,8 @@ export class StudioSynthesis {
     this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, {
       merges: new Map(Object.entries(final.merges)),
       conflicts: final.conflicts,
-      turns: (id) => [...mapTurns, ...(final.turns[id] ?? [])],
+      // The capability's own debate first, so the cap on linked turns never drops it for the map's.
+      turns: (id) => [...(final.turns[id] ?? []), ...mapTurns],
       summary: final.summary,
       failed,
       disputes: final.disputes,

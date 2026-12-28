@@ -124,21 +124,76 @@ export function impactLine(c: StudioChange): string {
 
 export interface Verdict {
   who: StudioDebater;
+  /** Where they ended up on the change's capability, after the lead revised the draft. */
   verdict: "agree" | "concern" | "object";
+  /** They raised something in the first round that the revision dealt with. */
+  revised: boolean;
   line: string;
 }
 
-/** Each specialist's last word on the change, with a verdict. */
+/**
+ * Each specialist's final position on the capability a change belongs to. The panel debates a
+ * capability as a whole: round one critiques the lead's draft (nearly always with concerns), the
+ * lead revises, and only those whose concerns are still open answer again. So a first-round
+ * concern is feedback, not a vote: someone not asked again was satisfied by the revision. The
+ * debate about the whole map is left out, since it isn't about any one change.
+ */
 export function verdictsOf(doc: StudioDoc, c: StudioChange): Verdict[] {
+  if (!c.capabilityId) return [];
   const debate: StudioDebateTurn[] = doc.scans.find((s) => s.id === c.runId)?.debate ?? [];
-  const last = new Map<StudioDebater, Verdict>();
-  for (const t of debate) {
-    if (!c.debate.includes(t.id) || t.who === "lead" || !t.verdict) continue;
-    last.set(t.who, { who: t.who, verdict: t.verdict, line: t.line });
+  const mine = debate.filter((t) => t.capabilityId === c.capabilityId && t.status === "done");
+  const revisedOk = mine.some((t) => t.step === "revise" && t.who === "lead");
+  const out = new Map<StudioDebater, Verdict>();
+  for (const t of mine) {
+    if (t.who === "lead" || !t.verdict) continue;
+    if (t.step === "critique") {
+      const settled = revisedOk ? "agree" : t.verdict;
+      out.set(t.who, {
+        who: t.who,
+        verdict: settled,
+        revised: t.verdict !== "agree" && settled === "agree",
+        line: t.line,
+      });
+    } else if (t.step === "respond") {
+      const first = out.get(t.who);
+      out.set(t.who, {
+        who: t.who,
+        verdict: t.verdict,
+        revised: t.verdict === "agree" && !!first,
+        line: t.line || first?.line || "",
+      });
+    }
   }
-  return [...last.values()];
+  return [...out.values()];
 }
 
-/** Specialists didn't all agree, or the change is a dispute between them. */
+/** "4 agree", "3 agree, 1 still has concerns". */
+export function verdictSummary(verdicts: Verdict[]): string {
+  const n = (v: Verdict["verdict"]) => verdicts.filter((x) => x.verdict === v).length;
+  return [
+    n("agree") && `${n("agree")} agree`,
+    n("concern") && `${n("concern")} still ${n("concern") === 1 ? "has" : "have"} concerns`,
+    n("object") && `${n("object")} ${n("object") === 1 ? "objects" : "object"}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** At least one specialist still isn't satisfied with the change's capability. */
 export const disputed = (doc: StudioDoc, c: StudioChange) =>
   c.op === "dispute" || verdictsOf(doc, c).some((v) => v.verdict !== "agree");
+
+/** What the specialists raised about the whole map, said once rather than on every change. */
+export function mapPoints(doc: StudioDoc, runId: string): { who: StudioDebater; line: string }[] {
+  const debate = doc.scans.find((s) => s.id === runId)?.debate ?? [];
+  return debate
+    .filter(
+      (t) =>
+        !t.capabilityId &&
+        t.who !== "lead" &&
+        t.status === "done" &&
+        t.line &&
+        t.step === "critique",
+    )
+    .map((t) => ({ who: t.who, line: t.line }));
+}
