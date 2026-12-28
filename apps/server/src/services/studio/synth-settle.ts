@@ -28,6 +28,10 @@ export type SettleContext = {
    * changes it proposes again.
    */
   replacesAll?: boolean;
+  /** Changes already built and passed through the value gate; built here when absent. */
+  prebuilt?: StudioChange[];
+  /** What the value gate left out, kept on the run. */
+  leftOut?: StudioScan["leftOut"];
 };
 
 /** What makes two proposed changes the same change, whichever run proposed them. */
@@ -41,17 +45,18 @@ const sameChange = (c: StudioChange) =>
     c.title.toLowerCase(),
   ].join("|");
 
-/** End the run: fill an empty map directly, or turn the proposal into changes to review. */
-export function settleRun(
-  studio: StudioService,
-  projectId: string,
-  runId: string,
+/** Whether a run fills the map directly (an empty map) rather than proposing changes. */
+export const fillsDirectly = (doc: StudioDoc, ctx: SettleContext) =>
+  doc.domains.length === 0 || ctx.direct === true;
+
+/** The changes a run proposes: the map's differences, then what waits on the person. */
+export function buildChanges(
   doc: StudioDoc,
   proposed: StudioDomain[],
+  runId: string,
   ctx: SettleContext,
-): void {
-  const empty = doc.domains.length === 0;
-  const direct = empty || ctx.direct === true;
+): StudioChange[] {
+  const direct = fillsDirectly(doc, ctx);
   const changes: StudioChange[] = direct
     ? []
     : diffMap(doc.domains, proposed, {
@@ -69,12 +74,27 @@ export function settleRun(
       domain: proposed.find((d) => d.capabilities.some((c) => c.id === x.capabilityId))?.name ?? "",
       capabilityId: x.capabilityId,
       title: x.title,
-      why: `The panel couldn't settle this on ${x.about} after two rounds. Pick the position to go with; the next synthesis follows it.`,
+      why: `Only you can settle this for ${x.about}. Pick the option to go with; the next synthesis follows it.`,
       positions: x.positions,
       debate: x.turns.slice(0, 12),
     }),
   );
   changes.push(...disputes);
+  return changes;
+}
+
+/** End the run: fill an empty map directly, or turn the proposal into changes to review. */
+export function settleRun(
+  studio: StudioService,
+  projectId: string,
+  runId: string,
+  doc: StudioDoc,
+  proposed: StudioDomain[],
+  ctx: SettleContext,
+): void {
+  const direct = fillsDirectly(doc, ctx);
+  const changes = ctx.prebuilt ?? buildChanges(doc, proposed, runId, ctx);
+  const disputes = changes.filter((c) => c.op === "dispute");
   const failedLine =
     ctx.failed > 0
       ? ` ${ctx.failed} capabilit${ctx.failed === 1 ? "y" : "ies"} couldn't be broken down; use Break down on ${ctx.failed === 1 ? "it" : "them"}.`
@@ -113,6 +133,7 @@ export function settleRun(
               checkpoint: null,
               summary,
               changes: changes.length,
+              leftOut: ctx.leftOut ?? [],
               counts: countBacklog(domains),
               finishedAt: studio.now().toISOString(),
             }

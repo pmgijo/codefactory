@@ -223,6 +223,7 @@ export function sampleDebate(at: string, evidence: StudioEvidence[]): StudioDeba
     capabilityId: about === "The map" ? null : "c-site",
     status: "done",
     verdict: null,
+    concern: null,
     line,
     points: [],
     evidence: [],

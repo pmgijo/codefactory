@@ -145,6 +145,14 @@ export const StudioScan = z.object({
    * when nothing named them; null for runs from before the panel recorded them.
    */
   users: z.array(z.string().min(1).max(200)).max(12).nullable().default(null),
+  /**
+   * Changes the run left out of Review because they add nothing to the product (wording,
+   * renames, bookkeeping), each with why, so the person can see what was dropped if they ask.
+   */
+  leftOut: z
+    .array(z.object({ title: z.string().min(1).max(400), why: z.string().max(400).default("") }))
+    .max(500)
+    .default([]),
   /** When the current step started, for its running time. */
   stepAt: Timestamp.nullable().default(null),
   /**

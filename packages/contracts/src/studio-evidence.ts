@@ -73,13 +73,20 @@ export const StudioDebateTurn = z.object({
   id: Id,
   /** `check`: the codebase analyst checking one capability against the code that matches it. */
   step: z.enum(["draft", "critique", "revise", "respond", "agree", "check"]),
-  round: z.int().min(1).max(2).default(1),
+  /** Rounds: 1 critiques the draft; 2 and 3 answer each revision, only while concerns are open. */
+  round: z.int().min(1).max(3).default(1),
   who: StudioDebater,
   /** What is being debated: "The map", or a capability's name. */
   about: Text(300).min(1),
   capabilityId: z.string().nullable().default(null),
   status: z.enum(["running", "done", "failed"]),
   verdict: z.enum(["agree", "concern", "object"]).nullable().default(null),
+  /**
+   * For a concern still open after a revision: whether the lead can settle it by revising
+   * (`revise`), only the person can (`human`: a business choice, missing information or sources
+   * that conflict), or it is a note that holds nothing up (`minor`). Null before it's asked.
+   */
+  concern: z.enum(["revise", "human", "minor"]).nullable().default(null),
   line: Text(1_000).default(""),
   points: z.array(Text(1_000).min(1)).max(10).default([]),
   /** Evidence ids the turn cites. */

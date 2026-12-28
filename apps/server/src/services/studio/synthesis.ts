@@ -31,7 +31,15 @@ import {
   mapBrief,
   SYNTH_SYSTEM,
 } from "./synth-prompts";
-import { findCap, replaceCap, type SettleContext, settleRun } from "./synth-settle";
+import {
+  buildChanges,
+  fillsDirectly,
+  findCap,
+  replaceCap,
+  type SettleContext,
+  settleRun,
+} from "./synth-settle";
+import { gateValue } from "./value-gate";
 import { visionForScan } from "./vision";
 
 /** How many of the latest runs keep their whole debate and checkpoint. */
@@ -110,6 +118,7 @@ export class StudioSynthesis {
       debate: was?.debate ?? [],
       // Until the map debate names them: the users an earlier run read, for a lone breakdown.
       users: was?.users ?? doc.scans.find((s) => s.users?.length)?.users ?? null,
+      leftOut: [],
       usage: STUDIO_NO_USAGE,
       changes: 0,
       focus: was ? was.focus : cap ? cap.c.name : focus,
@@ -284,7 +293,7 @@ export class StudioSynthesis {
     const final = this.checkpoint(projectId, runId);
     if (!final) return;
     const mapTurns = final.turns.map ?? [];
-    this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, {
+    const ctx: SettleContext = {
       merges: new Map(Object.entries(final.merges)),
       conflicts: final.conflicts,
       // The capability's own debate first, so the cap on linked turns never drops it for the map's.
@@ -293,7 +302,23 @@ export class StudioSynthesis {
       failed,
       disputes: final.disputes,
       replacesAll: !focus,
-    });
+    };
+    const doc = this.studio.doc(projectId);
+    if (!fillsDirectly(doc, ctx)) {
+      // Only what adds value to the product reaches Review.
+      this.step(projectId, runId, "Checking that each change adds something to the product");
+      const gated = await gateValue(
+        this.studio,
+        projectId,
+        buildChanges(doc, final.proposed, runId, ctx),
+        doc.scans.find((s) => s.id === runId)?.users ?? [],
+        log.usage,
+      );
+      if (!this.stillRunning(projectId, runId)) return;
+      ctx.prebuilt = gated.changes;
+      ctx.leftOut = gated.leftOut;
+    }
+    this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, ctx);
   }
 
   /** What the code check needs of a run: its steps, edits and checkpoint. */

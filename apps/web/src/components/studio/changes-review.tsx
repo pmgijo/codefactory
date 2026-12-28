@@ -5,52 +5,19 @@ import { useEffect, useState } from "react";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ReviewDetail } from "./review-detail";
-import { buildList, ReviewList } from "./review-list";
-import { type ChangeKind, disputed, kindOf, mapPoints, sided } from "./review-model";
+import { TierSection, useDecideMany } from "./review-list";
+import { mapPoints, sided } from "./review-model";
+import { buildTiers, changesOf, type ReviewItem, type Tier } from "./review-tiers";
 import { time } from "./source-rows";
 import { DEBATER_LABEL, usageText } from "./synth-bits";
 
 /**
- * The Review page: everything a synthesis proposes to the map, waiting on the person. A list on
- * the left (changes to pick a side on first, then by feature and capability), the selected change
- * in a pane on the right, a count of what's decided and filters on top. J and K move, A accepts,
- * R rejects, and deciding moves on to the next change still waiting. Nothing on the map changes
- * until a change is accepted.
+ * The Review page: everything a synthesis proposes to the map, sorted by how much attention it
+ * needs. Needs you (sources or specialists disagree) opens first; Quick check and Routine fold,
+ * and routine edits of one kind are one line per feature. The selected line opens in the pane
+ * beside. J and K move, A accepts, R rejects, and deciding moves on to the next line still
+ * waiting. Nothing on the map changes until a change is accepted.
  */
-
-type Filter = "waiting" | ChangeKind | "split" | "all";
-
-const FILTERS: { key: Filter; label: string; title: string }[] = [
-  {
-    key: "waiting",
-    label: "Waiting",
-    title: "Every change you haven't accepted or rejected yet.",
-  },
-  {
-    key: "decide",
-    label: "Pick a side",
-    title:
-      "Two sources, or two specialists, say different things. Nothing changes until you choose which one to go with.",
-  },
-  { key: "new", label: "New", title: "Adds a capability, epic or story to the map." },
-  {
-    key: "changed",
-    label: "Changed",
-    title: "Changes something already on the map: its status, name, description or gap.",
-  },
-  {
-    key: "retire",
-    label: "Retire",
-    title: "Folds capabilities that describe the same thing into one.",
-  },
-  {
-    key: "split",
-    label: "Specialists disagree",
-    title:
-      "The specialists who reviewed this change (customer experience, policy and risk, codebase, users) didn't all agree. Worth reading their views before you decide.",
-  },
-  { key: "all", label: "All", title: "Everything from this synthesis, decided or not." },
-];
 
 /** The changes under review: those of every synthesis with changes waiting, else the latest. */
 function inReview(view: StudioView): StudioChange[] {
@@ -63,13 +30,7 @@ function inReview(view: StudioView): StudioChange[] {
   return changes.filter((c) => runs.has(c.runId));
 }
 
-function matches(view: StudioView, c: StudioChange, f: Filter): boolean {
-  if (f === "all") return true;
-  if (c.status !== "pending") return false;
-  if (f === "waiting") return true;
-  if (f === "split") return disputed(view.doc, c);
-  return kindOf(c) === f;
-}
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function ChangesReview({
   projectId,
@@ -82,55 +43,79 @@ export function ChangesReview({
 }) {
   const all = inReview(view);
   const waiting = all.filter((c) => c.status === "pending");
-  const [filter, setFilter] = useState<Filter>("waiting");
+  const [showDecided, setShowDecided] = useState(false);
+  const [how, setHow] = useState(false);
+  const tiers = buildTiers(view, showDecided ? all : waiting);
+  const [opened, setOpened] = useState<Partial<Record<Tier, boolean>>>({});
+  // Needs you opens by default; with nothing there, the first tier with something waiting.
+  const firstWaiting = tiers.find((t) => t.waiting > 0)?.tier ?? "needs";
+  const isOpen = (t: Tier) => opened[t] ?? (t === "needs" || t === firstWaiting);
+  const order = tiers.filter((t) => isOpen(t.tier)).flatMap((t) => t.order);
+  const everything = tiers.flatMap((t) => t.order);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const model = buildList(
-    view,
-    all.filter((c) => matches(view, c, filter)),
-  );
-  const selected = all.find((c) => c.id === selectedId) ?? model.order[0] ?? null;
+  const selected: ReviewItem | null =
+    everything.find((i) => i.id === selectedId) ?? order[0] ?? null;
 
-  const decide = useStudioAction(
+  const decideOneAction = useStudioAction(
     projectId,
     (c, id, req: { id: string; decision: "accept" | "reject"; pick: string | null }) =>
       c.studio.decideChanges(id, { ids: [req.id], decision: req.decision, pick: req.pick }),
   );
-  /** The next change still waiting after this one, in the order shown. */
-  const nextAfter = (id: string) => {
-    const at = model.order.findIndex((c) => c.id === id);
-    const rest = [...model.order.slice(at + 1), ...model.order.slice(0, Math.max(at, 0))];
-    return rest.find((c) => c.status === "pending" && c.id !== id) ?? null;
+  const decideMany = useDecideMany(projectId);
+  const busy = decideOneAction.isPending || decideMany.isPending;
+
+  /** The next line still waiting after this one; opens the next tier when this one is done. */
+  const nextAfter = (id: string): ReviewItem | null => {
+    const at = everything.findIndex((i) => i.id === id);
+    const later = everything.slice(at + 1).find((i) => changesOf(i).some(isWaitingOther(id)));
+    return (
+      later ?? everything.slice(0, at).find((i) => changesOf(i).some(isWaitingOther(id))) ?? null
+    );
   };
-  const decideOne = (change: StudioChange, decision: "accept" | "reject", pick?: string) => {
-    if (decide.isPending || change.status !== "pending") return;
-    if (decision === "accept" && sided(change) && !pick) return;
-    decide.mutate({ id: change.id, decision, pick: pick ?? null });
-    const next = nextAfter(change.id);
-    if (next) setSelectedId(next.id);
+  const select = (item: ReviewItem | null) => {
+    if (!item) return;
+    const tier = tiers.find((t) => t.order.some((i) => i.id === item.id))?.tier;
+    if (tier && !isOpen(tier)) setOpened((o) => ({ ...o, [tier]: true }));
+    setSelectedId(item.id);
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-change-id="${item.id}"]`)?.scrollIntoView({ block: "nearest" }),
+    );
+  };
+  const decide = (item: ReviewItem, decision: "accept" | "reject", pick?: string) => {
+    if (busy) return;
+    const open = changesOf(item).filter((c) => c.status === "pending");
+    if (open.length === 0) return;
+    const first = open[0] as StudioChange;
+    if (item.type === "change") {
+      if (decision === "accept" && sided(first) && !pick) return;
+      decideOneAction.mutate({ id: first.id, decision, pick: pick ?? null });
+    } else {
+      decideMany.mutate({ changes: open, decision });
+    }
+    select(nextAfter(item.id));
   };
   const move = (step: 1 | -1) => {
-    const at = model.order.findIndex((c) => c.id === selected?.id);
-    const id = model.order[Math.min(model.order.length - 1, Math.max(0, at + step))]?.id;
-    if (!id) return;
-    setSelectedId(id);
-    document.querySelector(`[data-change-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+    const at = order.findIndex((i) => i.id === selected?.id);
+    select(order[Math.min(order.length - 1, Math.max(0, at + step))] ?? null);
   };
 
-  // Keyboard: J/K or the arrows move, A accepts, R rejects. Not while typing in a field.
+  // Keyboard: J/K or the arrows move, A accepts, R rejects. Not while typing or in a dialog.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target;
       if (
         t instanceof Element &&
-        t.closest("input, textarea, select, [contenteditable=true], [role=dialog]")
+        t.closest(
+          "input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]",
+        )
       )
         return;
       const k = e.key.toLowerCase();
       if (k === "j" || k === "arrowdown") move(1);
       else if (k === "k" || k === "arrowup") move(-1);
-      else if (k === "a" && selected) decideOne(selected, "accept");
-      else if (k === "r" && selected) decideOne(selected, "reject");
+      else if (k === "a" && selected) decide(selected, "accept");
+      else if (k === "r" && selected) decide(selected, "reject");
       else return;
       e.preventDefault();
     };
@@ -154,27 +139,27 @@ export function ChangesReview({
 
   const decided = all.length - waiting.length;
   const runs = view.doc.scans.filter((s) => all.some((c) => c.runId === s.id));
+  const run = runs[0];
   const agreed =
-    runs[0]?.debate.find((t) => t.step === "agree" && !t.capabilityId && t.status === "done")
-      ?.line ?? "";
-  const raised = runs[0] ? mapPoints(view.doc, runs[0].id) : [];
-  const count = (f: Filter) => all.filter((c) => matches(view, c, f)).length;
+    run?.debate.find((t) => t.step === "agree" && !t.capabilityId && t.status === "done")?.line ??
+    "";
+  const raised = run ? mapPoints(view.doc, run.id) : [];
+  const leftOut = runs.flatMap((r) => r.leftOut);
+  const counts = buildTiers(view, waiting);
+  const [needs, quick, routine] = counts.map((t) => t.waiting) as [number, number, number];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="studio-changes">
-      <div className="shrink-0 space-y-2 border-b border-border px-5 py-2.5">
+      <div className="shrink-0 space-y-1.5 border-b border-border px-5 py-2.5">
         <div className="flex items-center gap-3">
           <p className="shrink-0 text-xs">
-            <span className="font-medium tabular-nums">
-              {decided} of {all.length} decided
-            </span>
-            {runs[0] && (
-              <span
-                className="ml-2 text-2xs text-muted-foreground"
-                title={usageText(runs[0].usage)}
-              >
-                from the synthesis on {time(runs[0].startedAt)}
+            {waiting.length > 0 ? (
+              <span className="font-medium tabular-nums">
+                {plural(needs, "needs you", "need you")} ·{" "}
+                {plural(quick, "quick check", "quick checks")} · {routine} routine
               </span>
+            ) : (
+              <span className="font-medium">All {all.length} decided</span>
             )}
           </p>
           <div
@@ -190,69 +175,81 @@ export function ChangesReview({
               style={{ width: `${(decided / all.length) * 100}%` }}
             />
           </div>
+          <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+            {decided} of {all.length} decided
+          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Filter">
-          {FILTERS.filter((f) => f.key === "waiting" || f.key === "all" || count(f.key) > 0).map(
-            (f) => (
-              <button
-                key={f.key}
-                type="button"
-                title={f.title}
-                aria-pressed={filter === f.key}
-                onClick={() => setFilter(f.key)}
-                className={cn(
-                  "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-2xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-                  filter === f.key
-                    ? "border-foreground/20 bg-foreground/[0.07] font-medium text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f.label}
-                <span className="tabular-nums opacity-70">{count(f.key)}</span>
-              </button>
-            ),
+        <div className="flex items-center gap-3 text-2xs text-muted-foreground">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 hover:text-foreground"
+            aria-expanded={how}
+            onClick={() => setHow(!how)}
+          >
+            <ChevronRight className={cn("size-3 transition-transform", how && "rotate-90")} />
+            How this was decided
+          </button>
+          {decided > 0 && (
+            <button
+              type="button"
+              className="hover:text-foreground"
+              aria-pressed={showDecided}
+              onClick={() => setShowDecided(!showDecided)}
+            >
+              {showDecided ? "Hide decided" : `Show ${decided} decided`}
+            </button>
           )}
         </div>
-        <p className="text-2xs text-muted-foreground" data-testid="studio-filter-help">
-          {FILTERS.find((f) => f.key === filter)?.title}
-        </p>
-        {(agreed || raised.length > 0 || runs[0]?.users) && (
-          <details className="group text-xs">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">
-              <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
-              What the panel agreed for this synthesis
-            </summary>
-            <div className="space-y-2 pt-1.5 pl-4.5 leading-relaxed">
-              {agreed && <p>{agreed}</p>}
-              {runs[0]?.users &&
-                (runs[0].users.length > 0 ? (
-                  <p>
-                    <span className="text-muted-foreground">The panel judged for </span>
-                    {runs[0].users.join(", ")}
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground">
-                    Your vision, sources and code don't name the product's users, so the panel
-                    judged for them in general. Name them in Vision to sharpen the next synthesis.
-                  </p>
-                ))}
-              {raised.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-2xs text-muted-foreground">
-                    What the specialists raised about the map as a whole
-                  </p>
-                  <ul className="space-y-1">
-                    {raised.map((r) => (
-                      <li key={`${r.who}${r.line.slice(0, 24)}`}>
-                        <span className="font-medium">{DEBATER_LABEL[r.who]}:</span>{" "}
-                        <span className="text-muted-foreground">{r.line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </details>
+        {how && (
+          <div className="space-y-2 pt-0.5 pl-4 text-xs leading-relaxed" data-testid="studio-how">
+            {run && (
+              <p className="text-2xs text-muted-foreground" title={usageText(run.usage)}>
+                The specialists debated the findings in the synthesis on {time(run.startedAt)} and
+                settled everything they could among themselves; only the final changes are listed.
+              </p>
+            )}
+            {agreed && <p>{agreed}</p>}
+            {run?.users &&
+              (run.users.length > 0 ? (
+                <p>
+                  <span className="text-muted-foreground">They judged for </span>
+                  {run.users.join(", ")}
+                </p>
+              ) : (
+                <p className="text-muted-foreground">
+                  Your vision, sources and code don't name the product's users, so the panel judged
+                  for them in general. Name them in Vision to sharpen the next synthesis.
+                </p>
+              ))}
+            {raised.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-2xs text-muted-foreground">Raised about the map as a whole</p>
+                <ul className="space-y-1">
+                  {raised.map((r) => (
+                    <li key={`${r.who}${r.line.slice(0, 24)}`}>
+                      <span className="font-medium">{DEBATER_LABEL[r.who]}:</span>{" "}
+                      <span className="text-muted-foreground">{r.line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {leftOut.length > 0 && (
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-1 text-2xs text-muted-foreground hover:text-foreground">
+                  <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
+                  {leftOut.length} left out as adding no product value
+                </summary>
+                <ul className="space-y-0.5 pt-1 pl-4 text-2xs text-muted-foreground">
+                  {leftOut.slice(0, 100).map((l) => (
+                    <li key={`${l.title}${l.why}`}>
+                      {l.title} <span className="opacity-70">({l.why})</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
         )}
       </div>
       <div className="flex min-h-0 flex-1">
@@ -277,26 +274,20 @@ export function ChangesReview({
                 </Link>
               </div>
             )}
-            {model.order.length > 0 ? (
-              <ReviewList
-                projectId={projectId}
-                view={view}
-                model={model}
-                selectedId={selected?.id ?? null}
-                onSelect={setSelectedId}
-              />
-            ) : (
-              <p className="px-5 py-6 text-xs text-muted-foreground">
-                {waiting.length === 0 ? "Nothing waiting." : "Nothing matches this filter."}{" "}
-                <button
-                  type="button"
-                  className="text-foreground underline-offset-2 hover:underline"
-                  onClick={() => setFilter("all")}
-                >
-                  Show all {all.length}
-                </button>
-              </p>
-            )}
+            {tiers
+              .filter((t) => t.total > 0)
+              .map((t) => (
+                <TierSection
+                  key={t.tier}
+                  projectId={projectId}
+                  view={view}
+                  tier={t}
+                  open={isOpen(t.tier)}
+                  onToggle={() => setOpened((o) => ({ ...o, [t.tier]: !isOpen(t.tier) }))}
+                  selectedId={selected?.id ?? null}
+                  onSelect={setSelectedId}
+                />
+              ))}
           </div>
           <p className="flex h-8 shrink-0 items-center gap-3 border-t border-border px-5 text-2xs text-muted-foreground">
             <span>
@@ -308,15 +299,17 @@ export function ChangesReview({
             <span>
               <Key>R</Key> reject
             </span>
-            <span className="ml-auto truncate">Deciding moves on to the next change waiting</span>
+            <span className={cn("ml-auto truncate")}>
+              Deciding moves on to the next line waiting
+            </span>
           </p>
         </div>
         {selected && (
           <ReviewDetail
             view={view}
-            change={selected}
-            busy={decide.isPending}
-            onDecide={(decision, pick) => decideOne(selected, decision, pick)}
+            item={selected}
+            busy={busy}
+            onDecide={(decision, pick) => decide(selected, decision, pick)}
             onShowDebate={onShowDebate}
           />
         )}
@@ -324,6 +317,10 @@ export function ChangesReview({
     </div>
   );
 }
+
+/** A change still waiting that isn't one the line being decided holds. */
+const isWaitingOther = (id: string) => (c: StudioChange) =>
+  c.status === "pending" && c.id !== id && !id.includes(c.id);
 
 function Key({ children }: { children: string }) {
   return (

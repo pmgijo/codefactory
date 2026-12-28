@@ -70,9 +70,9 @@ export function plainTitle(doc: StudioDoc, c: StudioChange): string {
     case "merge-capabilities":
       return `Retire ${plural(c.mergeIds.length, "capability", "capabilities")} into ${cap}`;
     case "conflict":
-      return `Sources disagree about ${cap}`;
     case "dispute":
-      return `Specialists disagree about ${cap}`;
+      // Asked as the question the person has to answer.
+      return c.title || `Which way to go on ${cap}?`;
     case "edit-capability": {
       const f = c.fields ?? {};
       const keys = Object.keys(f);
@@ -128,6 +128,8 @@ export interface Verdict {
   verdict: "agree" | "concern" | "object";
   /** They raised something in the first round that the revision dealt with. */
   revised: boolean;
+  /** For a concern still open: whether it needs the person or is only a note. */
+  concern: "revise" | "human" | "minor" | null;
   line: string;
 }
 
@@ -152,6 +154,7 @@ export function verdictsOf(doc: StudioDoc, c: StudioChange): Verdict[] {
         who: t.who,
         verdict: settled,
         revised: t.verdict !== "agree" && settled === "agree",
+        concern: null,
         line: t.line,
       });
     } else if (t.step === "respond") {
@@ -160,6 +163,7 @@ export function verdictsOf(doc: StudioDoc, c: StudioChange): Verdict[] {
         who: t.who,
         verdict: t.verdict,
         revised: t.verdict === "agree" && !!first,
+        concern: t.concern ?? null,
         line: t.line || first?.line || "",
       });
     }
@@ -179,9 +183,13 @@ export function verdictSummary(verdicts: Verdict[]): string {
     .join(", ");
 }
 
+/** A specialist's concern is still open on the change's capability (a note doesn't count). */
+export const openConcern = (doc: StudioDoc, c: StudioChange) =>
+  verdictsOf(doc, c).find((v) => v.verdict !== "agree" && v.concern !== "minor") ?? null;
+
 /** At least one specialist still isn't satisfied with the change's capability. */
 export const disputed = (doc: StudioDoc, c: StudioChange) =>
-  c.op === "dispute" || verdictsOf(doc, c).some((v) => v.verdict !== "agree");
+  c.op === "dispute" || openConcern(doc, c) !== null;
 
 /** What the specialists raised about the whole map, said once rather than on every change. */
 export function mapPoints(doc: StudioDoc, runId: string): { who: StudioDebater; line: string }[] {

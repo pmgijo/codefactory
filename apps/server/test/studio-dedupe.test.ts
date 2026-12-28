@@ -1,6 +1,6 @@
-import type { StudioChange } from "@codefactory/contracts";
+import type { StudioChange, StudioDoc } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { dedupeChanges } from "../src/services/studio/change-dedupe";
+import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-dedupe";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
   ({
@@ -46,5 +46,32 @@ describe("dedupeChanges", () => {
       change("b", "Add epic Book site visits", { status: "accepted" }),
     ]);
     expect(out.map((c) => c.id)).toEqual(["b"]);
+  });
+});
+
+describe("noise left out of Review", () => {
+  it("drops renames and rewording, and lists them on their run", () => {
+    const doc = {
+      domains: [],
+      scans: [{ id: "r", leftOut: [] }],
+      changes: [
+        change("a", "Update capability Valuation", {
+          op: "edit-capability",
+          fields: { name: "Valuations" },
+        }),
+        change("b", "Reword story Pick a slot", {
+          op: "edit-story",
+          before: "The broker picks a slot for the site visit",
+          after: "The broker picks a time slot for the site visit",
+        }),
+        change("c", "Update capability Site visit", {
+          op: "edit-capability",
+          fields: { state: "partial" },
+        }),
+      ],
+    } as unknown as StudioDoc;
+    const out = settleDuplicates(doc);
+    expect(out.changes.map((c) => c.id)).toEqual(["c"]);
+    expect(out.scans[0]?.leftOut.map((l) => l.why)).toEqual(["Rename only", "Wording only"]);
   });
 });

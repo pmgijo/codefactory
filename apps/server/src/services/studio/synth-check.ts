@@ -190,6 +190,7 @@ function checkTurn(
     id: randomUUID(),
     step: "check",
     round: 1,
+    concern: null,
     who: "codebase",
     about: cap.name,
     capabilityId: cap.id,

@@ -1,6 +1,9 @@
 import type { StudioDebateTurn } from "@codefactory/contracts";
 
-/** The prompts of a synthesis debate: round 1 critiques, the revise, round 2 and the settle. */
+/**
+ * The prompts of a synthesis debate: round 1 critiques, the revise, the answers to each revision
+ * (rounds 2 and 3) and the settle.
+ */
 
 export const firstLine = (text: string) =>
   text
@@ -42,7 +45,7 @@ export function revisePrompt(brief: string, draft: string, critiques: StudioDeba
     "## Your draft",
     draft,
     "",
-    "## The panel, round 1",
+    "## The panel's concerns",
     ...critiqueLines(critiques),
     "",
     "## The brief",
@@ -64,8 +67,9 @@ export function respondPrompt(
     ...open.map((o) => `- ${o.concern}`),
     "",
     'Read the revised draft. "verdict": "agree" if you can accept it now, else "concern" or "object". "line": one sentence on where you stand and why. "points": what would settle it.',
+    'For a concern you still hold, "kind" says who can settle it: "revise" when the lead could fix it by changing the draft (say how in "points"), "human" only when the product owner has to decide (a business choice, information nobody has, or sources that conflict), "minor" when it is worth noting but shouldn\'t hold anything up. Use "human" sparingly: the panel should settle what it can.',
     "",
-    'Answer as {"verdict", "line", "points": ["..."], "evidence": ["..."]}.',
+    'Answer as {"verdict", "kind", "line", "points": ["..."], "evidence": ["..."]}.',
     "",
     "## The revised draft",
     revised,
@@ -74,13 +78,13 @@ export function respondPrompt(
 
 export function settlePrompt(brief: string, revised: string, still: StudioDebateTurn[]) {
   return [
-    "You revised the answer below, and some specialists still disagree after a second round. Settle the final answer: take a point if they convinced you, else keep yours.",
-    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "what the panel agreed", "disagreed": "where a specialist still disagrees and why"} and "disputes": [{"title": "the question in one line", "positions": [{"who": "lead" or the specialist, "says": "their position"}]}] for each question the person has to decide.',
+    "You revised the answer below, and some specialists still hold concerns only the product owner can settle. Settle the final answer for everything else: take a point if they convinced you, else keep yours.",
+    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "what the panel agreed", "disagreed": "what is left for the product owner and why"} and "disputes": one per decision the product owner has to make: {"title": "the question, asked plainly, such as \'Who owns X?\'", "positions": 2 to 4 options [{"who": "lead" or the specialist who proposes it, "says": "the option, with its one-line reason"}]}.',
     "",
     "## Your revised answer",
     revised,
     "",
-    "## Still disagreeing, round 2",
+    "## Left for the product owner",
     ...critiqueLines(still),
     "",
     "## The brief",

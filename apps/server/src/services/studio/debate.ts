@@ -65,8 +65,13 @@ export interface DebateResult<T> {
 
 const DEBATERS: StudioSpecialist[] = ["experience", "policy", "codebase", "users"];
 
+/** Rounds in all: one critique of the draft, then up to two answers to revisions. */
+const MAX_ROUNDS = 3;
+
 const Critique = z.object({
   verdict: z.enum(["agree", "concern", "object"]).catch("concern"),
+  /** For a concern after a revision: who can settle it (see `StudioDebateTurn.concern`). */
+  kind: z.enum(["revise", "human", "minor"]).catch("revise").default("revise"),
   line: text(1_000).default(""),
   points: upTo(someText(1_000), 8).default([]),
   evidence: upTo(z.string(), 40).default([]),
@@ -139,6 +144,7 @@ export async function debate<T>(
       capabilityId: input.capabilityId,
       status: "running",
       verdict: null,
+      concern: null,
       line: "",
       points: [],
       evidence: [],
@@ -240,7 +246,7 @@ export async function debate<T>(
     return { answer: draft.data, decision, turns, disputes: [] };
   }
   const r = revised.data as z.infer<typeof Revised>;
-  const open = r.open.filter((o) => heard.some((c) => c.who === o.who));
+  let open = r.open.filter((o) => heard.some((c) => c.who === o.who));
   log.turn({
     ...reviseTurn,
     status: "done",
@@ -248,89 +254,147 @@ export async function debate<T>(
     points: open.map((o) => `Open with ${o.who}: ${o.concern}`),
   });
 
-  // 4. Round 2, only when concerns are left: those specialists answer the revised draft.
-  const revisedText = input.describe(revised.data as T);
-  const askers = [...new Set(open.map((o) => o.who))];
-  const responses = (
-    await Promise.all(
-      askers.map(async (who) => {
-        const s = specialist(who, input.users);
-        const turn = start("respond", who, 2);
-        const mine = open.filter((o) => o.who === who);
-        const asked = await askJson(
-          studio,
-          input.projectId,
-          `studio.debate.${who}`,
-          CRITIC_SYSTEM,
-          respondPrompt(s.who, s.lens, input.about, revisedText, mine),
-          Critique,
-          { onUsage: withUsage(turn), onRetry: retrying(turn) },
-        );
-        if (!asked.ok) {
-          log.turn({ ...turn, status: "failed", line: asked.error, raw: asked.raw ?? "" });
-          return null;
-        }
-        const done: StudioDebateTurn = {
-          ...turn,
-          status: "done",
-          verdict: asked.data.verdict,
-          line: asked.data.line || asked.data.points[0] || "No comment.",
-          points: asked.data.points,
-          evidence: asked.data.evidence,
-        };
-        log.turn(done);
-        return done;
-      }),
-    )
-  ).filter((c): c is StudioDebateTurn => c !== null);
-  const still = responses.filter((c) => c.verdict !== "agree");
+  // 4. Rounds 2 and 3, only while concerns are open: those specialists answer the revision and
+  // say what kind each concern left is. What the lead can fix goes back to it for another
+  // revision; only what needs the person reaches them, and minor points stay notes.
+  let answer = revised.data as T;
+  let agreedLine = r.decision.agreed;
+  const human: StudioDebateTurn[] = [];
+  const notes: string[] = [];
+  let lastRound = 1;
+  let lastLeft = "";
+  for (let round = 2; open.length > 0 && round <= MAX_ROUNDS; round++) {
+    lastRound = round;
+    const answerText = input.describe(answer);
+    const askers = [...new Set(open.map((o) => o.who))];
+    const responses = (
+      await Promise.all(
+        askers.map(async (who) => {
+          const s = specialist(who, input.users);
+          const turn = start("respond", who, round);
+          const mine = open.filter((o) => o.who === who);
+          const asked = await askJson(
+            studio,
+            input.projectId,
+            `studio.debate.${who}`,
+            CRITIC_SYSTEM,
+            respondPrompt(s.who, s.lens, input.about, answerText, mine),
+            Critique,
+            { onUsage: withUsage(turn), onRetry: retrying(turn) },
+          );
+          if (!asked.ok) {
+            log.turn({ ...turn, status: "failed", line: asked.error, raw: asked.raw ?? "" });
+            return null;
+          }
+          const done: StudioDebateTurn = {
+            ...turn,
+            status: "done",
+            verdict: asked.data.verdict,
+            concern: asked.data.verdict === "agree" ? null : asked.data.kind,
+            line: asked.data.line || asked.data.points[0] || "No comment.",
+            points: asked.data.points,
+            evidence: asked.data.evidence,
+          };
+          log.turn(done);
+          return done;
+        }),
+      )
+    ).filter((c): c is StudioDebateTurn => c !== null);
+    const still = responses.filter((c) => c.verdict !== "agree");
+    human.push(...still.filter((c) => c.concern === "human"));
+    notes.push(...still.filter((c) => c.concern === "minor").map((c) => c.line));
+    const revisable = still.filter((c) => c.concern === "revise");
+    if (revisable.length === 0) break;
+    // The same concerns again, or out of rounds: the lead can't settle them, so the person does.
+    const left = revisable
+      .map((c) => `${c.who}:${c.line}`)
+      .sort()
+      .join("|");
+    if (round === MAX_ROUNDS || left === lastLeft) {
+      human.push(...revisable);
+      break;
+    }
+    lastLeft = left;
+    const again = start("revise", "lead", round);
+    log.turn({
+      ...again,
+      line: `Round ${round + 1} of up to ${MAX_ROUNDS}: revising for ${revisable.length} ${revisable.length === 1 ? "concern" : "concerns"}`,
+    });
+    const res = await askJson(
+      studio,
+      input.projectId,
+      `${input.job}.revise`,
+      input.system,
+      revisePrompt(input.brief, answerText, revisable),
+      z.intersection(input.schema, Revised),
+      { onUsage: withUsage(again), onRetry: retrying(again) },
+    );
+    if (!res.ok) {
+      log.turn({ ...again, status: "failed", line: res.error, raw: res.raw ?? "" });
+      human.push(...revisable);
+      break;
+    }
+    const rr = res.data as z.infer<typeof Revised>;
+    answer = res.data as T;
+    agreedLine = rr.decision.agreed || agreedLine;
+    open = rr.open.filter((o) => revisable.some((c) => c.who === o.who));
+    log.turn({
+      ...again,
+      status: "done",
+      line: rr.decision.agreed || "Revised the draft with the panel's points.",
+      points: open.map((o) => `Open with ${o.who}: ${o.concern}`),
+    });
+  }
 
-  // 5. The panel agrees. With nothing left open, the revised draft is the answer; otherwise the
-  // lead settles once more and names what is still disputed, for the person to decide.
-  const agreeTurn = start("agree", "lead", askers.length ? 2 : 1);
-  if (still.length === 0) {
+  // 5. The panel agrees. With nothing left for the person, the latest revision is the answer;
+  // otherwise the lead settles once more and turns what is left into questions for them.
+  const agreeTurn = start("agree", "lead", lastRound);
+  const noted = notes.join(" ");
+  if (human.length === 0) {
     const decision: StudioDecision = {
-      agreed: r.decision.agreed,
-      disagreed: r.decision.disagreed,
+      agreed: agreedLine,
+      disagreed: [r.decision.disagreed, noted].filter(Boolean).join(" "),
       runId: input.runId,
     };
     log.turn({
       ...agreeTurn,
-      round: askers.length ? 2 : 1,
       status: "done",
       line: decision.agreed || "The panel agreed the revised draft.",
+      points: notes.map((n) => `Note: ${n}`),
     });
-    return { answer: revised.data as T, decision, turns, disputes: [] };
+    return { answer, decision, turns, disputes: [] };
   }
+  const answerText = input.describe(answer);
   const settled = await askJson(
     studio,
     input.projectId,
     `${input.job}.agree`,
     input.system,
-    settlePrompt(input.brief, revisedText, still),
+    settlePrompt(input.brief, answerText, human),
     z.intersection(input.schema, Settled),
     { onUsage: withUsage(agreeTurn), onRetry: retrying(agreeTurn) },
   );
-  const fallback: StudioDispute[] = still.map((c) => ({
+  const fallback: StudioDispute[] = human.map((c) => ({
     title: `${input.about}: ${c.line}`.slice(0, 400),
     positions: [
       { who: c.who, says: c.line },
-      { who: "lead", says: r.decision.agreed || "The revised draft stands." },
+      { who: "lead", says: agreedLine || "The revised draft stands." },
     ],
   }));
   const d = settled.ok ? (settled.data as z.infer<typeof Settled>) : null;
   const decision: StudioDecision = {
-    agreed: d?.decision.agreed || r.decision.agreed,
-    disagreed: d?.decision.disagreed || still.map((c) => c.line).join(" "),
+    agreed: d?.decision.agreed || agreedLine,
+    disagreed: [d?.decision.disagreed || human.map((c) => c.line).join(" "), noted]
+      .filter(Boolean)
+      .join(" "),
     runId: input.runId,
   };
   const disputes = d?.disputes.length ? d.disputes : fallback;
   log.turn({
     ...agreeTurn,
-    round: 2,
     status: "done",
     line: decision.agreed || "The panel agreed most of it.",
     points: disputes.map((x) => `Needs your decision: ${x.title}`),
   });
-  return { answer: (settled.ok ? settled.data : revised.data) as T, decision, turns, disputes };
+  return { answer: (settled.ok ? settled.data : answer) as T, decision, turns, disputes };
 }

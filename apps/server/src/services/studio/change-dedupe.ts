@@ -1,4 +1,5 @@
 import type { StudioChange, StudioDoc } from "@codefactory/contracts";
+import { noiseReason } from "./value-gate";
 
 /**
  * Keeps the changes waiting in Review free of duplicates: two changes of the same kind on the
@@ -78,8 +79,16 @@ export function settleDuplicates(doc: StudioDoc): StudioDoc {
   runWide.delete(undefined);
   runWide.delete("");
   let touched = false;
+  const dropped: { runId: string; title: string; why: string }[] = [];
   const tidied = doc.changes.flatMap((c) => {
     if (c.status !== "pending") return [c];
+    // Wording and renames add nothing to the product: left out, and listed on their run.
+    const noise = noiseReason(c);
+    if (noise) {
+      touched = true;
+      dropped.push({ runId: c.runId, title: c.title, why: noise });
+      return [];
+    }
     if (c.before !== null && c.before === c.after) {
       touched = true;
       return [];
@@ -92,5 +101,16 @@ export function settleDuplicates(doc: StudioDoc): StudioDoc {
   });
   const changes = dedupeChanges(tidied);
   if (!touched && changes.length === doc.changes.length) return doc;
-  return { ...doc, changes };
+  const scans = dropped.length
+    ? doc.scans.map((s) => {
+        const mine = dropped.filter((d) => d.runId === s.id);
+        if (mine.length === 0) return s;
+        const known = new Set(s.leftOut.map((l) => l.title));
+        const more = mine
+          .filter((m) => !known.has(m.title))
+          .map(({ title, why }) => ({ title, why }));
+        return { ...s, leftOut: [...s.leftOut, ...more].slice(0, 500) };
+      })
+    : doc.scans;
+  return { ...doc, changes, scans };
 }

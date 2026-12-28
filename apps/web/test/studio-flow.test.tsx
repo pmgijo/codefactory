@@ -102,7 +102,7 @@ describe("Product Studio", () => {
     expect(detail.getByRole("heading", { name: "Add capability Valuer panel" })).toBeTruthy();
     expect(detail.getByText(/Adds a capability/)).toBeTruthy();
     fireEvent.keyDown(window, { key: "a" });
-    expect(await screen.findByText(/All 1 decided/)).toBeTruthy();
+    expect((await screen.findAllByText(/All 1 decided/)).length).toBeGreaterThan(0);
     view.unmount();
     // The node view: domains around the product; a domain opens its capabilities as nodes, and
     // one opens its panel.
