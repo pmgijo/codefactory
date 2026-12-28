@@ -46,6 +46,8 @@ import { jsonBody } from "./validate";
  * `studio_legacy_scanning`; 400 `studio_legacy_module`, `studio_legacy_empty`) into its file in
  * `.codefactory/studio/legacy/`; `legacy/features/:id` sets a feature's treatment, epic or
  * capability; `legacy/rules/:id` keeps, changes or retires a rule (404 `studio_legacy_not_found`).
+ * `legacy/map` maps every module that changed, a few at a time; `legacy/parity` compares each
+ * capability the legacy features map to with the new code (409 `studio_parity_running`).
  *
  * Specialists: `epics/:epicId/review` asks the experience, policy and risk, codebase and
  * synthetic-user specialists to review an epic (404 `studio_epic_not_found`; 409
@@ -129,6 +131,8 @@ export function projectStudioRoutes(s: AppServices) {
     .post("/:id/studio/sources/:sourceId/evidence", (c) =>
       c.json<StudioView>(s.studio.evidence.read(id(c), c.req.param("sourceId"))),
     )
+    .post("/:id/studio/legacy/map", (c) => c.json<StudioView>(s.studio.legacy.mapAll(id(c))))
+    .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(s.studio.parity.run(id(c))))
     .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
       c.json<StudioView>(s.studio.legacy.scan(id(c), c.req.valid("json").module)),
     )

@@ -6,6 +6,8 @@ import {
   ReworkStudioChangeRequest,
   StudioChange,
   StudioDoc,
+  StudioParity,
+  StudioStory,
   StudioView,
 } from "../src";
 
@@ -211,5 +213,37 @@ describe("studio current state", () => {
       accept: false,
     });
     expect(() => ReworkStudioChangeRequest.parse({ note: "  " })).toThrow();
+  });
+});
+
+describe("parity with the legacy app", () => {
+  it("round-trips a parity check, and defaults stories to kind story", () => {
+    const parity = StudioParity.parse({
+      capabilityId: "c1",
+      status: "done",
+      startedAt: "2026-01-01T00:00:00.000Z",
+      items: [
+        {
+          id: "p1",
+          subject: "Notice period",
+          kind: "unknown-kind",
+          result: "different",
+          legacy: { path: "a.ts", line: 3 },
+          legacySays: "Two days",
+          currentSays: "One day",
+        },
+      ],
+    });
+    expect(parity.items[0]?.kind).toBe("rule");
+    expect(parity.items[0]?.confidence).toBe("medium");
+    expect(StudioParity.parse(JSON.parse(JSON.stringify(parity)))).toEqual(parity);
+    expect(StudioStory.parse({ id: "s", title: "T" }).kind).toBe("story");
+    expect(
+      StudioDoc.parse({
+        projectId: "p",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      }).parity,
+    ).toEqual([]);
   });
 });

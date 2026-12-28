@@ -32,6 +32,8 @@ export function tierOf(view: StudioView, c: StudioChange): Tier {
   if (c.rework) return "needs";
   // Only a real decision with options needs the person; an open concern is a quick look.
   if (sided(c)) return "needs";
+  // A difference from the legacy app: one the check wasn't sure of needs a look at both sides.
+  if (c.op === "add-bug") return c.parity?.confidence === "low" ? "needs" : "quick";
   if (disputed(doc, c)) return "quick";
   // What the code already does is a fact to keep; a capability nothing does yet is worth a look.
   if (c.op === "add-capability") return isFact(doc, c) ? "routine" : "quick";

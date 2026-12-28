@@ -11,12 +11,25 @@ import { gapOf, isFact, liftFiles, splitGap, tagOf, whyItMatters } from "./revie
  * they are listed under "How this was decided".
  */
 
-export const PLAIN_OPS: StudioChange["op"][] = ["add-capability", "add-epic", "add-story"];
+export const PLAIN_OPS: StudioChange["op"][] = [
+  "add-capability",
+  "add-epic",
+  "add-story",
+  "add-bug",
+];
 
 /** The files a change's words name, for "How this was decided". */
 export function filesOf(view: StudioView, change: StudioChange): string[] {
   const gap = gapOf(view.doc, change);
+  const p = change.parity;
+  const sides = p
+    ? [
+        p.legacy && `Legacy app: ${p.legacy.path}${p.legacy.line ? `:${p.legacy.line}` : ""}`,
+        p.current && `This app: ${p.current.path}${p.current.line ? `:${p.current.line}` : ""}`,
+      ].filter((x): x is string => !!x)
+    : [];
   return [
+    ...sides,
     ...new Set(
       [gap?.line ?? "", change.capability?.summary ?? "", change.why].flatMap(
         (t) => liftFiles(t).files,
@@ -47,6 +60,23 @@ export function Block({
 
 export function PlainBody({ view, change }: { view: StudioView; change: StudioChange }) {
   const { doc } = view;
+  if (change.op === "add-bug" && change.parity) {
+    const p = change.parity;
+    return (
+      <div className="space-y-4">
+        <Block label="The legacy app">{p.legacySays || "Does it, as the code shows."}</Block>
+        <Block label="This app">{p.currentSays || "Doesn't do it."}</Block>
+        {p.confidence !== "high" && (
+          <Block label="How sure the check is">
+            {p.confidence === "low"
+              ? "Not sure: this app may do it in code the check didn't see."
+              : "Fairly sure: one side was inferred."}
+          </Block>
+        )}
+        {p.ruleId && <Block label="Legacy rule">{p.ruleId}</Block>}
+      </div>
+    );
+  }
   const gap = gapOf(doc, change);
   const split = gap ? splitGap(liftFiles(gap.line).text) : null;
   const summary = liftFiles(change.capability?.summary ?? "").text;

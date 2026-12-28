@@ -184,6 +184,11 @@ export function BacklogList({
                           )}
                         />
                         <span className="truncate">{r.story.title}</span>
+                        {r.story.kind === "bug" && (
+                          <span className="shrink-0 rounded bg-status-failed/10 px-1.5 text-3xs font-medium text-status-failed">
+                            Bug
+                          </span>
+                        )}
                       </button>
                     </td>
                     <td className="max-w-0 truncate py-1 pr-3 text-xs text-muted-foreground">

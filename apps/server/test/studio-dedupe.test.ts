@@ -1,8 +1,9 @@
-import type { StudioChange, StudioDoc } from "@codefactory/contracts";
+import type { StudioChange, StudioDoc, StudioLegacyModule } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-dedupe";
-import { applyChange, splitNewCapability } from "../src/services/studio/changes";
+import { applyChange, blankChange, splitNewCapability } from "../src/services/studio/changes";
 import { ALREADY_IN_BACKLOG, dropInBacklog } from "../src/services/studio/coverage";
+import { parityChanges } from "../src/services/studio/parity-changes";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
   ({
@@ -134,6 +135,7 @@ describe("work the backlog already holds", () => {
       handedAt: null,
       jira: null,
       fromBrainstorm: false,
+      kind: "story" as const,
       evidence: [],
     });
     const epic = (stories: ReturnType<typeof story>[]) => ({
@@ -177,5 +179,110 @@ describe("work the backlog already holds", () => {
     const out = dropInBacklog(doc, [proposed]);
     expect(out.changes[0]?.epic?.stories.map((s) => s.id)).toEqual(["s2"]);
     expect(out.leftOut.map((l) => l.why)).toEqual([ALREADY_IN_BACKLOG]);
+  });
+});
+
+describe("the parity check's results in Review", () => {
+  const item = (
+    subject: string,
+    result: string,
+    confidence = "high",
+    ruleId: string | null = null,
+  ) => ({
+    id: subject,
+    subject,
+    kind: "rule",
+    result,
+    legacy: null,
+    current: null,
+    legacySays: "Two days' notice",
+    currentSays: "One day's notice",
+    confidence,
+    ruleId,
+  });
+  it("makes bugs of differences, carry-over work of what's missing, and skips retired rules", () => {
+    const doc = {
+      evidence: [],
+      changes: [],
+      domains: [
+        {
+          id: "d",
+          name: "Valuation",
+          summary: "",
+          capabilities: [
+            {
+              id: "c1",
+              name: "Site visit",
+              summary: "",
+              state: "partial",
+              gap: null,
+              decision: null,
+              evidence: [],
+              epics: [],
+            },
+          ],
+        },
+      ],
+      parity: [
+        {
+          capabilityId: "c1",
+          status: "done",
+          startedAt: "2026-01-01T00:00:00.000Z",
+          finishedAt: null,
+          hash: null,
+          error: null,
+          items: [
+            item("Notice period", "different"),
+            item("Licence check", "matches"),
+            item("Weekend visits", "missing"),
+            item("Out of hours", "missing", "low"),
+            item("Old fee", "different", "high", "BR-VAL-009"),
+          ],
+        },
+      ],
+    } as unknown as StudioDoc;
+    const inventory = [
+      {
+        module: "valuation",
+        code: "VAL",
+        scannedAt: "2026-01-01T00:00:00.000Z",
+        contracts: [],
+        features: [
+          {
+            id: "f1",
+            name: "Visits",
+            summary: "",
+            capabilityId: "c1",
+            capabilityName: "",
+            code: [],
+            treatment: null,
+            epicId: null,
+            contractIds: [],
+            rules: [
+              {
+                id: "BR-VAL-009",
+                statement: "Fee",
+                code: null,
+                status: "retired",
+                newStatement: null,
+                reason: "Gone",
+              },
+            ],
+          },
+        ],
+      },
+    ] as unknown as StudioLegacyModule[];
+    const out = parityChanges(doc, inventory, "r", (op, domain, title) =>
+      blankChange("r", op, domain, title),
+    );
+    expect(out.filter((c) => c.op === "add-bug").map((c) => c.parity?.subject)).toEqual([
+      "Notice period",
+      "Out of hours",
+    ]);
+    const carry = out.find((c) => c.op === "add-epic");
+    expect(carry?.epic?.stories.map((s) => s.title)).toEqual(["Weekend visits"]);
+    const accepted = applyChange(doc.domains, out[0] as StudioChange);
+    const story = accepted?.[0]?.capabilities[0]?.epics[0]?.stories[0];
+    expect(story?.kind).toBe("bug");
   });
 });

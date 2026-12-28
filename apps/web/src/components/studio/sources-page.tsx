@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { EvidenceList, liveFindings } from "./evidence-list";
-import { LegacyModules } from "./legacy-modules";
 import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
 import { KIND_LABEL, SourceRow } from "./source-rows";
@@ -23,7 +22,7 @@ import { StudioHeader } from "./studio-header";
 
 type AddKind = Exclude<StudioSourceKind, "read">;
 
-function AddSource({
+export function AddSource({
   projectId,
   start,
   onDone,
@@ -111,7 +110,7 @@ function AddSource({
         {kind === "note"
           ? "Studio reads the note into findings as written."
           : kind === "legacy"
-            ? "The legacy app: a folder in the project, another checkout on this computer, or a GitHub repository link (cloned once into Code Factory's data folder with your git sign-in). Its modules are scanned one at a time into features, business rules and contracts."
+            ? "The legacy app: a folder in the project, another checkout on this computer, or a GitHub repository link (cloned once into Code Factory's data folder with your git sign-in). Studio maps its modules into features, business rules and contracts, then compares each with this app's code."
             : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
       </p>
       <div className="flex gap-1.5">
@@ -144,7 +143,8 @@ export function SourcesPage({
   view: StudioView;
   tab: "sources" | "evidence";
 }) {
-  const { sources } = view.doc;
+  // The legacy app lives in Current state, beside this app's own code.
+  const sources = view.doc.sources.filter((s) => s.kind !== "legacy");
   const [picked, setPicked] = useState<SourceOptionKey | null>(null);
   const read = useStudioAction(
     projectId,
@@ -191,14 +191,11 @@ export function SourcesPage({
             (sources.length === 0 ? (
               <SourceCards onPick={pick} />
             ) : (
-              <>
-                <LegacyModules projectId={projectId} view={view} />
-                <ul data-testid="studio-sources">
-                  {sources.map((s) => (
-                    <SourceRow key={s.id} projectId={projectId} source={s} />
-                  ))}
-                </ul>
-              </>
+              <ul data-testid="studio-sources">
+                {sources.map((s) => (
+                  <SourceRow key={s.id} projectId={projectId} source={s} />
+                ))}
+              </ul>
             ))}
           {tab === "evidence" && <EvidenceList projectId={projectId} view={view} />}
         </div>

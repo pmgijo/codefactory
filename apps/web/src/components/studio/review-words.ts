@@ -34,6 +34,10 @@ export function tagOf(doc: StudioDoc, c: StudioChange): Tag | null {
       ? { label: "Built", tone: "done" }
       : { label: "Partly built", tone: "waiting" };
   }
+  if (c.op === "add-bug")
+    return c.parity?.confidence === "low"
+      ? { label: "Check", tone: "waiting" }
+      : { label: "Bug", tone: "failed" };
   if (c.op === "add-epic" || c.op === "add-story") {
     const gap = gapOf(doc, c);
     return gap ? { label: `${cap1(gap.impact)} impact`, tone: IMPACT_TONE[gap.impact] } : null;
@@ -65,6 +69,13 @@ export function suggestionOf(
     }
     case "add-story":
       return { line: `Add this story to the backlog under ${cap}`, action: "Add to backlog" };
+    case "add-bug":
+      return c.parity?.confidence === "low"
+        ? {
+            line: "Compare both sides, and add it as a bug only if this app really differs",
+            action: "Add as bug",
+          }
+        : { line: "Add the fix to the backlog, tagged Bug", action: "Add to backlog" };
     case "merge-capabilities":
       return { line: "Fold them into one, since they describe the same thing", action: "Merge" };
     default:

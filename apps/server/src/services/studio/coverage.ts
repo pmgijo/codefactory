@@ -28,7 +28,7 @@ export function dropInBacklog(
   const leftOut: { title: string; why: string }[] = [];
   const out = changes.flatMap((c): StudioChange[] => {
     if (c.status !== "pending") return [c];
-    if (c.op === "add-story" && c.story && held(c.story.title, stories)) {
+    if ((c.op === "add-story" || c.op === "add-bug") && c.story && held(c.story.title, stories)) {
       leftOut.push({ title: c.story.title, why: ALREADY_IN_BACKLOG });
       return [];
     }

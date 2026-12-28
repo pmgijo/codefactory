@@ -224,6 +224,7 @@ export class StudioBrainstorms {
         handedAt: null,
         jira: null,
         fromBrainstorm: true,
+        kind: "story" as const,
         evidence: [],
       });
     });

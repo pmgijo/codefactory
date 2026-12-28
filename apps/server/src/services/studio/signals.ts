@@ -248,6 +248,7 @@ export class StudioSignals {
           handedAt: null,
           jira: null,
           fromBrainstorm: false,
+          kind: "story" as const,
           evidence: [],
         })),
         jira: null,

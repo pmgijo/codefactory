@@ -233,6 +233,11 @@ export function CapabilityPanel({
                             )}
                           />
                           <span className="min-w-0 flex-1">{story.title}</span>
+                          {story.kind === "bug" && (
+                            <span className="shrink-0 rounded bg-status-failed/10 px-1.5 text-3xs font-medium text-status-failed">
+                              Bug
+                            </span>
+                          )}
                           <StageChip stage={storyStage(story, progress[story.id])} />
                         </button>
                         {open && (

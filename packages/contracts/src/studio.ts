@@ -14,7 +14,7 @@ import {
   StudioEvidenceRead,
   StudioUsage,
 } from "./studio-evidence";
-import { StudioLegacyScan } from "./studio-legacy";
+import { StudioLegacyScan, StudioParity, StudioParityItem } from "./studio-legacy";
 import { StudioClause, StudioSignal } from "./studio-signals";
 
 /**
@@ -229,6 +229,8 @@ export const StudioStory = z.object({
   fromBrainstorm: z.boolean().default(false),
   /** Evidence ids it rests on. */
   evidence: z.array(z.string()).max(40).default([]),
+  /** A bug: something the app does, but differently from the legacy app it replaces. */
+  kind: z.enum(["story", "bug"]).default("story"),
 });
 export type StudioStory = z.infer<typeof StudioStory>;
 
@@ -328,6 +330,8 @@ export const StudioChangeOp = z.enum([
   "add-epic",
   "add-story",
   "edit-story",
+  /** A difference from the legacy app, as a bug story to fix. */
+  "add-bug",
   "conflict",
   /** A question the panel couldn't settle, for the person to decide. */
   "dispute",
@@ -401,6 +405,8 @@ export const StudioChange = z.object({
     })
     .nullable()
     .default(null),
+  /** For a bug: the parity point it comes from, with both sides. */
+  parity: StudioParityItem.nullable().default(null),
 });
 export type StudioChange = z.infer<typeof StudioChange>;
 
@@ -454,6 +460,8 @@ export const StudioDoc = z.object({
   brainstorms: z.array(StudioBrainstorm).default([]),
   /** Scans of the legacy source's modules, newest first per module (the inventory is in files). */
   legacyScans: z.array(StudioLegacyScan).default([]),
+  /** The parity check of each capability against the legacy app, one per capability. */
+  parity: z.array(StudioParity).max(500).default([]),
   /** Change signals, newest first (`studio-signals.ts`). */
   signals: z.array(StudioSignal).default([]),
   /** The evidence layer: claims read from the sources and the code (`studio-evidence.ts`). */

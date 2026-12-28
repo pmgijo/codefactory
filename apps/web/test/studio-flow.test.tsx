@@ -44,7 +44,6 @@ describe("Product Studio", () => {
       "Teams",
       "Confluence",
       "SharePoint",
-      "Legacy app",
     ]) {
       expect(menu.getByRole("option", { name: new RegExp(name) })).toBeTruthy();
     }
@@ -72,6 +71,10 @@ describe("Product Studio", () => {
     view = show("current");
     fireEvent.click(await screen.findByRole("button", { name: /Map existing code/ }));
     expect(await screen.findByText("Order a valuation")).toBeTruthy();
+    // The legacy app is added beside this app's code, not as a source.
+    fireEvent.click(screen.getByRole("tab", { name: /Legacy app/ }));
+    expect(await screen.findByTestId("studio-legacy-add")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "This app" }));
     fireEvent.click(screen.getByRole("tab", { name: /By part of the repo/ }));
     expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
     fireEvent.click(screen.getByText(/Orders property valuations/));
@@ -153,13 +156,16 @@ describe("Product Studio", () => {
       path: "/code/old-loans",
       text: "",
     });
-    view = show("sources");
-    fireEvent.click(
-      within(await screen.findByTestId("studio-legacy-modules")).getByRole("button", {
-        name: "Scan",
-      }),
-    );
-    expect(await screen.findByText(/1 features · 2 rules · 1 contracts/)).toBeTruthy();
+    view = show("current");
+    fireEvent.click(await screen.findByRole("tab", { name: /Legacy app/ }));
+    const legacyTab = within(await screen.findByTestId("studio-legacy-tab"));
+    fireEvent.click(legacyTab.getByRole("button", { name: /Map legacy app/ }));
+    expect(await legacyTab.findByText(/1 of 1 matched/)).toBeTruthy();
+    // Comparing lists each capability with its parity and the differences inside.
+    fireEvent.click(legacyTab.getByRole("button", { name: /Compare with this app/ }));
+    fireEvent.click(within(await legacyTab.findByTestId("studio-parity-row")).getByRole("button"));
+    expect(await legacyTab.findByText("Minimum notice for a site visit")).toBeTruthy();
+    expect(legacyTab.getByText("50%")).toBeTruthy();
     view.unmount();
     view = show("backlog", "map");
     const site = await screen.findByRole("button", { name: /Site visit.*Legacy/ });

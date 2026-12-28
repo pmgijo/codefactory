@@ -13,13 +13,14 @@ import {
  */
 
 /** The four kinds a person sorts changes by. */
-export type ChangeKind = "new" | "changed" | "retire" | "decide";
+export type ChangeKind = "new" | "changed" | "retire" | "decide" | "bug";
 
 export const KIND_LABEL: Record<ChangeKind, string> = {
   new: "New",
   changed: "Changed",
   retire: "Retire",
   decide: "Pick a side",
+  bug: "Bug",
 };
 
 /** A change that needs a side picked, not a plain accept. */
@@ -27,6 +28,7 @@ export const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispu
 
 export function kindOf(c: StudioChange): ChangeKind {
   if (sided(c)) return "decide";
+  if (c.op === "add-bug") return "bug";
   if (c.op.startsWith("add-")) return "new";
   if (c.op === "merge-capabilities") return "retire";
   return "changed";
@@ -76,6 +78,8 @@ export function plainTitle(doc: StudioDoc, c: StudioChange): string {
       return c.epic?.title ?? c.title.replace(/^Add epic (.+) to .+$/, "$1");
     case "add-story":
       return c.story?.title ?? c.title.replace(/^Add story (.+) to .+$/, "$1");
+    case "add-bug":
+      return c.parity?.subject ?? c.story?.title ?? c.title;
     case "edit-story":
       return `Reword story ${c.story?.title ?? c.title.replace(/^Reword story /, "")}`;
     case "merge-capabilities":
@@ -138,6 +142,8 @@ export function impactLine(c: StudioChange): string {
       return `Adds 1 epic and ${plural(c.epic?.stories.length ?? 0, "story", "stories")}`;
     case "add-story":
       return "Adds 1 story";
+    case "add-bug":
+      return "Adds 1 bug story";
     case "edit-story":
       return "Rewords 1 story; nothing is added or removed";
     case "merge-capabilities":

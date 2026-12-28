@@ -5,6 +5,7 @@ import {
   STUDIO_NO_USAGE,
   STUDIO_SCANS_KEPT,
   type StudioCapability,
+  type StudioChange,
   type StudioDebateTurn,
   type StudioDispute,
   type StudioDoc,
@@ -15,11 +16,13 @@ import {
 } from "@codefactory/contracts";
 import { conflict, notFound } from "../errors";
 import { eachLimited } from "./ask";
-import { breakdownEpics, mergesOf, proposeMap } from "./changes";
+import { blankChange, breakdownEpics, mergesOf, proposeMap } from "./changes";
 import { searchCode, searchTerms, unitsOf } from "./code-index";
 import { codeStatus } from "./codebase";
 import { codeClaims, dropInBacklog } from "./coverage";
 import { type DebateLog, debate } from "./debate";
+import { readInventory } from "./legacy-files";
+import { parityChanges } from "./parity-changes";
 import type { StudioService } from "./studio-service";
 import { checkCode, type RunHandle } from "./synth-check";
 import {
@@ -309,9 +312,24 @@ export class StudioSynthesis {
     if (!fillsDirectly(doc, ctx)) {
       // Only what adds value to the product reaches Review.
       this.step(projectId, runId, "Checking that each change adds something to the product");
-      const built = buildChanges(doc, final.proposed, runId, ctx);
+      const built = [
+        ...buildChanges(doc, final.proposed, runId, ctx),
+        // What the parity check with the legacy app found: bugs, work to carry over.
+        ...parityChanges(
+          doc,
+          readInventory(this.studio.deps.project(projectId).path),
+          runId,
+          (op, domain, title) => blankChange(runId, op, domain, title),
+        ),
+      ];
       // Work the backlog already holds never comes back; the gate then drops what the code does.
-      const fresh = dropInBacklog(doc, built);
+      const all = dropInBacklog(doc, built);
+      // The parity check compared the code side by side already, so its results skip the gate.
+      const fromParity = (c: StudioChange) =>
+        c.op === "add-bug" ||
+        c.epic?.source.label === "Parity check" ||
+        (c.capabilityId ?? "").startsWith("legacy-");
+      const fresh = { ...all, changes: all.changes.filter((c) => !fromParity(c)) };
       const evidenceOf = new Map(
         final.proposed.flatMap((d) => d.capabilities.map((c) => [c.id, c.evidence])),
       );
@@ -324,12 +342,12 @@ export class StudioSynthesis {
         (id) => codeClaims(doc, (id && evidenceOf.get(id)) || []),
       );
       if (!this.stillRunning(projectId, runId)) return;
-      ctx.prebuilt = gated.changes;
+      ctx.prebuilt = [...gated.changes, ...all.changes.filter(fromParity)];
       ctx.leftOut = [...fresh.leftOut, ...gated.leftOut];
       const asks = (c: { op: string }) => c.op === "dispute" || c.op === "conflict";
       ctx.funnel = {
         proposed: built.filter((c) => !asks(c)).length,
-        kept: gated.changes.filter((c) => !asks(c)).length,
+        kept: (ctx.prebuilt ?? []).filter((c) => !asks(c)).length,
       };
     }
     this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, ctx);

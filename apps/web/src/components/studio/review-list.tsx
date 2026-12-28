@@ -1,5 +1,6 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
 import {
+  Bug,
   ChevronRight,
   CircleHelp,
   CornerDownRight,
@@ -35,7 +36,9 @@ import { type Tag, type Tone, tagOf } from "./review-words";
  */
 
 export function KindIcon({ kind, className }: { kind: ChangeKind; className?: string }) {
-  const Icon = { new: Plus, changed: PencilLine, retire: GitMerge, decide: CircleHelp }[kind];
+  const Icon = { new: Plus, changed: PencilLine, retire: GitMerge, decide: CircleHelp, bug: Bug }[
+    kind
+  ];
   return (
     <Icon
       className={cn(
@@ -44,7 +47,9 @@ export function KindIcon({ kind, className }: { kind: ChangeKind; className?: st
           ? "text-status-done"
           : kind === "decide"
             ? "text-status-waiting"
-            : "text-muted-foreground",
+            : kind === "bug"
+              ? "text-status-failed"
+              : "text-muted-foreground",
         className,
       )}
     />

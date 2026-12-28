@@ -102,6 +102,8 @@ export const StudioLegacyScan = z.object({
   status: z.enum(["scanning", "done", "failed"]),
   startedAt: Timestamp,
   error: z.string().nullable().default(null),
+  /** A hash of the module's code when scanned: mapping again skips a module that hasn't changed. */
+  hash: z.string().nullable().default(null),
 });
 export type StudioLegacyScan = z.infer<typeof StudioLegacyScan>;
 
@@ -142,3 +144,54 @@ export const UpdateLegacyRuleRequest = z
     message: "A retired rule needs a reason",
   });
 export type UpdateLegacyRuleRequest = z.infer<typeof UpdateLegacyRuleRequest>;
+
+/**
+ * One point of a parity check: something the legacy app does (a rule, a validation, a
+ * calculation, a data field or mapping, an edge case, error handling, a call to another system)
+ * compared with what the new app does, with where each side does it.
+ */
+export const StudioParityItem = z.object({
+  id: Text(60).min(1),
+  subject: Text(300).min(1),
+  kind: z
+    .enum([
+      "rule",
+      "validation",
+      "calculation",
+      "mapping",
+      "field",
+      "edge-case",
+      "error-handling",
+      "contract",
+    ])
+    .catch("rule"),
+  /** `different`: both do it, differently. `missing`: only the legacy app does it. */
+  result: z.enum(["matches", "different", "missing", "only-new"]),
+  legacy: StudioCodeRef.nullable().default(null),
+  current: StudioCodeRef.nullable().default(null),
+  legacySays: Text(1_000).default(""),
+  currentSays: Text(1_000).default(""),
+  confidence: z.enum(["high", "medium", "low"]).catch("medium"),
+  /** The legacy business rule it checks, when one (`BR-<MODULE>-001`). */
+  ruleId: Text(60).nullable().default(null),
+});
+export type StudioParityItem = z.infer<typeof StudioParityItem>;
+
+/**
+ * The parity check of one capability: the legacy features mapped to it, compared rule by rule
+ * and field by field with the new app's code for it. `hash` covers both sides, so checking again
+ * skips a capability where neither changed.
+ */
+export const StudioParity = z.object({
+  capabilityId: z.string().min(1),
+  status: z.enum(["checking", "done", "failed"]),
+  startedAt: Timestamp,
+  finishedAt: Timestamp.nullable().default(null),
+  hash: z.string().nullable().default(null),
+  items: z.array(StudioParityItem).max(300).default([]),
+  error: z.string().nullable().default(null),
+});
+export type StudioParity = z.infer<typeof StudioParity>;
+
+/** Parity checks a project keeps: one per capability. */
+export const STUDIO_PARITY_KEPT = 500;

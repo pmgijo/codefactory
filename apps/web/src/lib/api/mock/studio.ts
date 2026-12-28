@@ -329,11 +329,60 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     view: (projectId) => view(projectId),
     // The mock's specialists answer at once, one of them with an objection.
     // The mock's legacy scan finishes at once with one feature on the site visit capability.
+    mapLegacy: async (projectId) => {
+      const module = "apps/valuation";
+      legacy.set(projectId, sampleLegacy(module, now()));
+      return change(projectId, (d) => ({
+        ...d,
+        legacyScans: [{ module, status: "done", startedAt: now(), error: null, hash: "h" }],
+      }));
+    },
+    runParity: async (projectId) =>
+      change(projectId, (d) => ({
+        ...d,
+        parity: (legacy.get(projectId) ?? [])
+          .flatMap((m) => m.features)
+          .filter((f) => f.capabilityId && f.treatment !== "retire")
+          .map((f) => ({
+            capabilityId: f.capabilityId as string,
+            status: "done" as const,
+            startedAt: now(),
+            finishedAt: now(),
+            hash: "h",
+            error: null,
+            items: [
+              {
+                id: `${f.id}-1`,
+                subject: "Minimum notice for a site visit",
+                kind: "rule" as const,
+                result: "different" as const,
+                legacy: { path: "valuation/visits.ts", line: 12 },
+                current: { path: "apps/web/src/visits.ts", line: 40 },
+                legacySays: "Books a visit at least 2 working days ahead.",
+                currentSays: "Allows a visit the next day.",
+                confidence: "high" as const,
+                ruleId: null,
+              },
+              {
+                id: `${f.id}-2`,
+                subject: "Valuer licence check",
+                kind: "validation" as const,
+                result: "matches" as const,
+                legacy: { path: "valuation/visits.ts", line: 30 },
+                current: { path: "apps/web/src/visits.ts", line: 60 },
+                legacySays: "Rejects a valuer without a current licence.",
+                currentSays: "Rejects a valuer without a current licence.",
+                confidence: "high" as const,
+                ruleId: null,
+              },
+            ],
+          })),
+      })),
     scanLegacy: async (projectId, module) => {
       legacy.set(projectId, sampleLegacy(module, now()));
       return change(projectId, (d) => ({
         ...d,
-        legacyScans: [{ module, status: "done", startedAt: now(), error: null }],
+        legacyScans: [{ module, status: "done", startedAt: now(), error: null, hash: null }],
       }));
     },
     updateLegacyFeature: async (projectId, featureId, req) =>

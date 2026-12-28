@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   StudioDoc,
   StudioLegacyModule,
@@ -8,6 +9,7 @@ import type {
   UpdateLegacyRuleRequest,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound } from "../errors";
+import { eachLimited } from "./ask";
 import {
   legacyModules,
   legacyRoot,
@@ -19,6 +21,18 @@ import {
 import { LEGACY_SYSTEM, LegacyAnswer, legacyPrompt, mergeLegacy } from "./legacy-scan";
 import { parseJsonObject } from "./prompts";
 import type { StudioService } from "./studio-service";
+
+interface Prepared {
+  module: string;
+  hash: string;
+  prompt: string;
+  capabilityIds: Set<string>;
+}
+
+/** Modules mapped at the same time. */
+const LEGACY_LANES = 3;
+
+const hashOf = (text: string) => createHash("sha1").update(text).digest("hex");
 
 /** How long the agent may take on one module. */
 const LEGACY_TIMEOUT_MS = 600_000;
@@ -70,25 +84,65 @@ export class StudioLegacy {
     const root = legacyRoot(this.projectRoot(projectId), source.path);
     const code = moduleCode(root, module);
     if (code.files === 0) throw badRequest(`${module} has no code to read`, "studio_legacy_empty");
+    const one = this.prepare(projectId, doc, module, code);
+    this.studio.runInBackground(projectId, job, () => this.run(projectId, one));
+    return this.studio.view(projectId);
+  }
+
+  /**
+   * Map the whole legacy app: every module with code, a few at a time, skipping a module whose
+   * code hasn't changed since it was last mapped. 409 while a mapping runs.
+   */
+  mapAll(projectId: string): StudioView {
+    const doc = this.studio.doc(projectId);
+    const source = this.source(doc);
+    if (!source) throw conflict("Add the legacy app first", "studio_no_legacy");
+    if (this.studio.anyRunning(projectId, "legacy:"))
+      throw conflict("The legacy app is already being mapped", "studio_legacy_scanning");
+    const root = legacyRoot(this.projectRoot(projectId), source.path);
+    const mapped = new Set(readInventory(this.projectRoot(projectId)).map((m) => m.module));
+    const todo = legacyModules(root).flatMap((module) => {
+      const code = moduleCode(root, module);
+      if (code.files === 0) return [];
+      const hash = hashOf(code.text);
+      const last = doc.legacyScans.find((s) => s.module === module);
+      if (last?.status === "done" && last.hash === hash && mapped.has(module)) return [];
+      return [this.prepare(projectId, doc, module, code)];
+    });
+    if (todo.length > 0)
+      this.studio.runInBackground(projectId, "legacy:all", () =>
+        eachLimited(todo, LEGACY_LANES, (one) => this.run(projectId, one)),
+      );
+    return this.studio.view(projectId);
+  }
+
+  /** Mark a module as being mapped and build its prompt. */
+  private prepare(
+    projectId: string,
+    doc: StudioDoc,
+    module: string,
+    code: { text: string; cut: boolean },
+  ): Prepared {
     const startedAt = this.studio.now().toISOString();
     this.studio.update(projectId, (d) => ({
       ...d,
       legacyScans: [
-        { module, status: "scanning" as const, startedAt, error: null },
+        { module, status: "scanning" as const, startedAt, error: null, hash: null },
         ...d.legacyScans.filter((s) => s.module !== module),
       ],
     }));
     const capabilities = doc.domains.flatMap((d) =>
       d.capabilities.map((c) => ({ id: c.id, label: `${d.name} › ${c.name}` })),
     );
-    const prompt = legacyPrompt({ module, code: code.text, cut: code.cut, capabilities });
-    this.studio.runInBackground(projectId, job, () =>
-      this.run(projectId, module, prompt, new Set(capabilities.map((c) => c.id))),
-    );
-    return this.studio.view(projectId);
+    return {
+      module,
+      hash: hashOf(code.text),
+      prompt: legacyPrompt({ module, code: code.text, cut: code.cut, capabilities }),
+      capabilityIds: new Set(capabilities.map((c) => c.id)),
+    };
   }
 
-  private async run(projectId: string, module: string, prompt: string, capabilityIds: Set<string>) {
+  private async run(projectId: string, { module, hash, prompt, capabilityIds }: Prepared) {
     let error: string | null = null;
     try {
       const text = await this.studio.complete(projectId, "studio.legacy", LEGACY_SYSTEM, prompt, {
@@ -119,7 +173,9 @@ export class StudioLegacy {
     this.studio.update(projectId, (d) => ({
       ...d,
       legacyScans: d.legacyScans.map((s) =>
-        s.module === module ? { ...s, status: error ? "failed" : "done", error } : s,
+        s.module === module
+          ? { ...s, status: error ? "failed" : "done", error, hash: error ? null : hash }
+          : s,
       ),
     }));
   }

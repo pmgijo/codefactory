@@ -78,6 +78,10 @@ export interface StudioApi {
     req: UpdateStudioStoryRequest,
   ): Promise<StudioView>;
   decideStories(projectId: string, req: DecideStudioStoriesRequest): Promise<StudioView>;
+  /** Map every legacy module that changed, a few at a time; 409 while a mapping runs. */
+  mapLegacy(projectId: string): Promise<StudioView>;
+  /** Compare each capability the legacy features map to with the new code; 409 while it runs. */
+  runParity(projectId: string): Promise<StudioView>;
   /** Scan one legacy module; 409 `studio_legacy_scanning` while it runs. */
   scanLegacy(projectId: string, module: string): Promise<StudioView>;
   updateLegacyFeature(
@@ -134,6 +138,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     dismissSignal: (id, g) => call("DELETE", `${base(id)}/signals/${enc(g)}`, undefined, asView),
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
     decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
+    mapLegacy: (id) => post(`${base(id)}/legacy/map`, {}, asView),
+    runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),
     updateLegacyFeature: (id, f, req) =>
       call("PUT", `${base(id)}/legacy/features/${enc(f)}`, req, asView),

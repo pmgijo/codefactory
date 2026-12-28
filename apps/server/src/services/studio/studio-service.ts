@@ -21,6 +21,7 @@ import { codeStatus, StudioCodebaseWork, settleCodebase } from "./codebase";
 import { StudioEvidenceWork, settleEvidence } from "./evidence";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
+import { StudioParityWork } from "./parity";
 import { StudioReviewWork } from "./review";
 import { StudioReworkWork, settleReworks } from "./review-rework";
 import { StudioScans } from "./scans";
@@ -112,6 +113,7 @@ export class StudioService {
   readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
   /** The legacy app's modules, features, business rules and contracts. */
   readonly legacy: StudioLegacy = new StudioLegacy(this);
+  readonly parity: StudioParityWork = new StudioParityWork(this);
   /** The specialists' reviews of epics. */
   readonly specialists: StudioSpecialists = new StudioSpecialists(this);
   /** Change signals: the policy watcher and the signals the person adds. */
@@ -264,7 +266,8 @@ export class StudioService {
         })),
       };
     }
-    const legacyStuck = (m: string) => !this.isRunning(doc.projectId, `legacy:${m}`);
+    const legacyStuck = (m: string) =>
+      !this.isRunning(doc.projectId, `legacy:${m}`) && !this.isRunning(doc.projectId, "legacy:all");
     if (next.legacyScans.some((s) => s.status === "scanning" && legacyStuck(s.module))) {
       next = {
         ...next,
@@ -272,6 +275,17 @@ export class StudioService {
           s.status === "scanning" && legacyStuck(s.module)
             ? { ...s, status: "failed", error: why }
             : s,
+        ),
+      };
+    }
+    if (
+      next.parity.some((p) => p.status === "checking") &&
+      !this.isRunning(doc.projectId, "parity")
+    ) {
+      next = {
+        ...next,
+        parity: next.parity.map((p) =>
+          p.status === "checking" ? { ...p, status: "failed", error: why, finishedAt: at } : p,
         ),
       };
     }

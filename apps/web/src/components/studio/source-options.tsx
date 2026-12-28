@@ -2,7 +2,6 @@ import {
   BookOpen,
   FolderOpen,
   Globe,
-  History,
   type LucideIcon,
   Plus,
   Share2,
@@ -84,13 +83,6 @@ export const SOURCE_OPTIONS: SourceOption[] = [
     label: "SharePoint",
     hint: "A file or folder, through your Microsoft sign-in",
     icon: Share2,
-    group: "connected",
-  },
-  {
-    key: "legacy",
-    label: "Legacy app",
-    hint: "A folder or GitHub repository to map",
-    icon: History,
     group: "connected",
   },
 ];

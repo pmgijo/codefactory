@@ -1,8 +1,11 @@
 import type { StudioAppProfile, StudioView } from "@codefactory/contracts";
 import { Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
+import { cn } from "@/lib/utils";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
+import { LegacyTab } from "./legacy-tab";
 import { StepMark } from "./step-mark";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
@@ -41,16 +44,45 @@ export function MapCodebaseButton({ projectId, view }: { projectId: string; view
 
 export function CurrentStatePage({ projectId, view }: { projectId: string; view: StudioView }) {
   const cb = view.doc.codebase;
+  const [tab, setTab] = useState<"app" | "legacy">("app");
+  const legacy = view.doc.sources.some((s) => s.kind === "legacy");
   return (
     <>
       <StudioHeader title="Current state">
-        {cb && <MapCodebaseButton projectId={projectId} view={view} />}
+        {cb && tab === "app" && <MapCodebaseButton projectId={projectId} view={view} />}
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page="current">
         <CurrentStateFacts view={view} />
       </StudioGuide>
+      <div
+        className="flex shrink-0 items-center gap-1 border-b border-border px-4 py-1.5"
+        role="tablist"
+      >
+        {(
+          [
+            ["app", "This app"],
+            ["legacy", legacy ? "Legacy app" : "Legacy app (optional)"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={cn(
+              "flex h-7 items-center rounded-[5px] px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground",
+              tab === key && "bg-accent font-medium text-foreground",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-        {!view.code.real && !cb ? (
+        {tab === "legacy" ? (
+          <LegacyTab projectId={projectId} view={view} />
+        ) : !view.code.real && !cb ? (
           <NotNeeded view={view} />
         ) : !cb ? (
           <FirstTime projectId={projectId} view={view} />
