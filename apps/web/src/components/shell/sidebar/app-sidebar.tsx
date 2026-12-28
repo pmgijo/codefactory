@@ -14,7 +14,6 @@ import { Logo } from "../logo";
 import { BarActions } from "../top-bar/bar-actions";
 import { ProjectSwitcher } from "../top-bar/project-switcher";
 import { useCurrentProject } from "../top-bar/use-current-project";
-import { OpenSessions } from "./open-sessions";
 import { ProjectNav, SideLink } from "./project-nav";
 import { ProjectTree } from "./project-tree";
 
@@ -118,7 +117,6 @@ export function AppSidebar() {
           </SideLink>
         </nav>
         {project && <ProjectNav project={project} />}
-        <OpenSessions project={project} />
         {pinned && (
           <div className="flex flex-col">
             <div className="flex h-7 items-center px-2 text-2xs font-medium text-muted-foreground">

@@ -17,6 +17,7 @@ import { MobileNavDrawer } from "./mobile-nav";
 import { ResizeHandle } from "./resize-handle";
 import { ShortcutsDialog, useGlobalShortcuts } from "./shortcuts";
 import { AppSidebar } from "./sidebar/app-sidebar";
+import { SessionStrip } from "./top-bar/session-strip";
 import { UpdateBanner } from "./update-banner";
 
 /** The session shown in the centre, if the current route is a thread. */
@@ -63,6 +64,8 @@ export function AppShell() {
       <div className="flex min-h-0 flex-1">
         {!viewport.drawerNav && <AppSidebar />}
         <main className="relative flex min-w-0 flex-1 flex-col">
+          {/* Home, the open project and each open session as tabs, as before the sidebar. */}
+          {!viewport.drawerNav && <SessionStrip />}
           <UpdateBanner />
           <div className="flex min-h-0 flex-1 flex-col">
             <Outlet />
