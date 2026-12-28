@@ -120,6 +120,7 @@ function GroupSection({
               view={view}
               change={c}
               onShowDebate={onShowDebate}
+              grouped
             />
           ))}
         </ul>

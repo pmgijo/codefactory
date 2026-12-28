@@ -61,10 +61,36 @@ export function dedupeChanges(changes: StudioChange[]): StudioChange[] {
   });
 }
 
-/** The record with its waiting changes deduplicated, unchanged when there was nothing to merge. */
+/**
+ * The record with its waiting changes tidied: duplicates merged, changes that change no text
+ * dropped, and a reason that is only the panel's summary of the whole run cleared (earlier runs
+ * copied it onto every change). Unchanged when there was nothing to tidy.
+ */
 export function settleDuplicates(doc: StudioDoc): StudioDoc {
-  const changes = dedupeChanges(doc.changes);
-  const before = doc.changes.filter((c) => c.status === "pending").length;
-  const after = changes.filter((c) => c.status === "pending").length;
-  return before === after ? doc : { ...doc, changes };
+  const runWide = new Set(
+    doc.domains.flatMap((d) =>
+      d.capabilities.flatMap((c) => [
+        c.decision?.agreed,
+        ...c.epics.map((e) => e.decision?.agreed),
+      ]),
+    ),
+  );
+  runWide.delete(undefined);
+  runWide.delete("");
+  let touched = false;
+  const tidied = doc.changes.flatMap((c) => {
+    if (c.status !== "pending") return [c];
+    if (c.before !== null && c.before === c.after) {
+      touched = true;
+      return [];
+    }
+    if (c.why && runWide.has(c.why)) {
+      touched = true;
+      return [{ ...c, why: "" }];
+    }
+    return [c];
+  });
+  const changes = dedupeChanges(tidied);
+  if (!touched && changes.length === doc.changes.length) return doc;
+  return { ...doc, changes };
 }

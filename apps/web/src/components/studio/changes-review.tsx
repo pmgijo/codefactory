@@ -23,7 +23,7 @@ import {
 
 const OP_LABEL: Record<StudioChange["op"], string> = {
   "add-capability": "New capability",
-  "edit-capability": "Update",
+  "edit-capability": "Update details",
   "merge-capabilities": "Merge",
   "add-epic": "New epic",
   "add-story": "New story",
@@ -64,17 +64,73 @@ function Sides({ sides }: { sides: { key: string; label: string; body: ReactNode
   );
 }
 
-function Before({ change }: { change: StudioChange }) {
-  const text = (t: string, old = false) => (
-    <p className={cn("whitespace-pre-wrap", old && "text-muted-foreground")}>{t}</p>
+/**
+ * A text with the words the other side doesn't have marked: struck through on the old side,
+ * highlighted on the new, so what accepting changes stands out.
+ */
+function Marked({ text, other, old }: { text: string; other: string | null; old: boolean }) {
+  const theirs = new Set((other ?? "").toLowerCase().split(/\s+/));
+  // Each word keyed by where it starts in the text, since words repeat.
+  let offset = 0;
+  return (
+    <p className={cn("whitespace-pre-wrap", old && "text-muted-foreground")}>
+      {text.split(/(\s+)/).map((w) => {
+        const at = offset;
+        offset += w.length;
+        const changed = other !== null && w.trim() && !theirs.has(w.toLowerCase());
+        return changed ? (
+          <span
+            key={`w${at}`}
+            className={
+              old
+                ? "line-through decoration-status-failed/60"
+                : "rounded-[3px] bg-status-done/20 px-0.5 text-foreground"
+            }
+          >
+            {w}
+          </span>
+        ) : (
+          w
+        );
+      })}
+    </p>
   );
+}
+
+function Before({ change }: { change: StudioChange }) {
   const sides = [
-    ...(change.before ? [{ key: "now", label: "Now", body: text(change.before, true) }] : []),
+    ...(change.before
+      ? [
+          {
+            key: "now",
+            label: "Now",
+            body: <Marked text={change.before} other={change.after} old />,
+          },
+        ]
+      : []),
     ...(change.after
-      ? [{ key: "after", label: change.before ? "Becomes" : "Adds", body: text(change.after) }]
+      ? [
+          {
+            key: "after",
+            label: change.before ? "Becomes" : "Adds",
+            body: <Marked text={change.after} other={change.before} old={false} />,
+          },
+        ]
       : []),
   ];
   return sides.length > 0 ? <Sides sides={sides} /> : null;
+}
+
+/** What an update changes, in a couple of words: rename, new status, gap or description. */
+function opLabel(change: StudioChange): string {
+  if (change.op !== "edit-capability" || !change.fields) return OP_LABEL[change.op];
+  const keys = Object.keys(change.fields);
+  if (keys.length > 1) return "Update details";
+  return (
+    { name: "Rename", state: "Change status", gap: "Update gap", summary: "Update description" }[
+      keys[0] as "name" | "state" | "gap" | "summary"
+    ] ?? "Update"
+  );
 }
 
 /** A change that needs a side picked, not a plain accept. */
@@ -99,11 +155,14 @@ export function ChangeRow({
   view,
   change,
   onShowDebate,
+  grouped = false,
 }: {
   projectId: string;
   view: StudioView;
   change: StudioChange;
   onShowDebate: (change: StudioChange) => void;
+  /** Under its capability and feature, which already name it, so the row doesn't repeat them. */
+  grouped?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { name, under } = changeName(change);
@@ -139,19 +198,23 @@ export function ChangeRow({
           />
           <span
             className={cn(
-              "w-24 shrink-0 text-2xs",
+              "w-28 shrink-0 text-2xs",
               sided(change) ? "text-status-waiting" : "text-muted-foreground",
             )}
           >
-            {OP_LABEL[change.op]}
+            {opLabel(change)}
           </span>
-          <span className="min-w-0 truncate font-medium">{name}</span>
+          {grouped && change.op === "edit-capability" ? (
+            <span className="min-w-0 truncate text-muted-foreground">{change.why}</span>
+          ) : (
+            <span className="min-w-0 truncate font-medium">{name}</span>
+          )}
           {under && (
             <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
               in {under}
             </span>
           )}
-          {change.domain && (
+          {change.domain && !grouped && (
             <span className="ml-auto w-44 shrink-0 truncate text-right text-2xs text-muted-foreground">
               {change.domain}
             </span>
@@ -284,6 +347,10 @@ export function ChangesReview({
     .map((id) => view.doc.scans.find((s) => s.id === id))
     .filter((s) => s !== undefined);
   const [showDecided, setShowDecided] = useState(false);
+  // The panel's summary of the whole run, said once here rather than on every change.
+  const agreed =
+    runs[0]?.debate.find((t) => t.step === "agree" && !t.capabilityId && t.status === "done")
+      ?.line ?? "";
   return (
     <div data-testid="studio-changes">
       {pending.length > 0 ? (
@@ -319,6 +386,15 @@ export function ChangesReview({
           Nothing to review. When a synthesis finds something new in the evidence, each change waits
           here for your accept or reject.
         </p>
+      )}
+      {agreed && (
+        <details className="group border-b border-border px-5 py-2 text-xs">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">
+            <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
+            What the panel agreed for this synthesis
+          </summary>
+          <p className="pt-1.5 pl-4.5 leading-relaxed">{agreed}</p>
+        </details>
       )}
       <ChangeGroups
         projectId={projectId}

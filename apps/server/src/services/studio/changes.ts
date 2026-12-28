@@ -134,8 +134,14 @@ export function breakdownEpics(cap: StudioCapability, answer: BreakdownAnswer): 
 
 const storyText = (s: StudioStory) =>
   [s.title, s.summary, ...s.acceptanceCriteria.map((c) => `- ${c}`)].filter(Boolean).join("\n");
+const STATE_WORD = { built: "built", partial: "partly built", missing: "not started" } as const;
+
 const capText = (c: StudioCapability) =>
-  [`${c.name} (${c.state})`, c.summary, c.gap ? `Gap: ${c.gap.line}` : ""]
+  [
+    `${c.name} (${STATE_WORD[c.state]})`,
+    c.summary,
+    c.gap ? `Gap (${c.gap.impact} impact): ${c.gap.line}` : "",
+  ]
     .filter(Boolean)
     .join("\n");
 
@@ -180,15 +186,17 @@ export function diffMap(
   for (const d of proposed)
     for (const c of d.capabilities) {
       const was = caps.get(c.id);
-      const why = c.decision?.agreed ?? "";
+      // Each change says why in its own words; the panel's summary of the whole run is shown once
+      // above the review, not copied onto every change.
       const debate = ctx.turns(c.id).slice(0, 12);
+      const closes = c.gap?.line ? `Closes the gap: ${c.gap.line}` : "";
       if (!was) {
         out.push({
           ...base("add-capability", d.name, `Add capability ${c.name} to ${d.name}`),
           capabilityId: c.id,
           capability: c,
           after: capText(c),
-          why,
+          why: c.gap?.line ?? "",
           evidence: c.evidence.slice(0, 40),
           debate,
         });
@@ -200,17 +208,30 @@ export function diffMap(
       if (c.state !== was.state) fields.state = c.state;
       if ((c.gap?.line ?? null) !== (was.gap?.line ?? null) || c.gap?.impact !== was.gap?.impact)
         fields.gap = c.gap;
-      if (Object.keys(fields).length > 0) {
+      const before = capText(was);
+      const after = capText({
+        ...was,
+        ...fields,
+        gap: fields.gap === undefined ? was.gap : fields.gap,
+      });
+      // A change that leaves the text as it was changes nothing the person would see.
+      if (Object.keys(fields).length > 0 && before !== after) {
+        const why = [
+          fields.name ? `Renamed from "${was.name}"` : "",
+          fields.state ? `Now ${STATE_WORD[fields.state]}, was ${STATE_WORD[was.state]}` : "",
+          fields.gap?.line && fields.gap.line !== was.gap?.line ? `Gap: ${fields.gap.line}` : "",
+          fields.summary && !fields.name && !fields.state
+            ? "The findings describe it differently"
+            : "",
+        ]
+          .filter(Boolean)
+          .join(". ");
         out.push({
           ...base("edit-capability", d.name, `Update capability ${was.name}`),
           capabilityId: c.id,
           fields,
-          before: capText(was),
-          after: capText({
-            ...was,
-            ...fields,
-            gap: fields.gap === undefined ? was.gap : fields.gap,
-          }),
+          before,
+          after,
           why,
           evidence: c.evidence.filter((e) => !was.evidence.includes(e)).slice(0, 40),
           debate,
@@ -223,7 +244,7 @@ export function diffMap(
           ...base("merge-capabilities", d.name, `Merge ${names.join(", ")} into ${c.name}`),
           capabilityId: c.id,
           mergeIds: merged,
-          why,
+          why: `${names.join(", ")} ${merged.length === 1 ? "describes" : "describe"} the same thing as ${c.name}`,
           debate,
         });
       }
@@ -239,7 +260,7 @@ export function diffMap(
             after: [e.title, e.summary, ...e.stories.map((s) => `- ${s.title}`)]
               .filter(Boolean)
               .join("\n"),
-            why: e.decision?.agreed ?? why,
+            why: closes,
             evidence: e.stories.flatMap((s) => s.evidence).slice(0, 40),
             debate,
           });
@@ -256,7 +277,7 @@ export function diffMap(
               storyId: s.id,
               story: s,
               after: storyText(s),
-              why: e.decision?.agreed ?? why,
+              why: closes,
               evidence: s.evidence,
               debate,
             });
@@ -270,8 +291,8 @@ export function diffMap(
               before: storyText(old),
               after: storyText(s),
               why: decided(old)
-                ? `You decided on this story, so it only changes if you accept. ${why}`.trim()
-                : why,
+                ? "You decided on this story, so it only changes if you accept."
+                : "",
               evidence: s.evidence,
               debate,
             });
