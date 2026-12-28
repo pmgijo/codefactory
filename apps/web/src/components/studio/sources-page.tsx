@@ -6,9 +6,10 @@ import type {
   StudioView,
 } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { FolderOpen, X } from "lucide-react";
 import { useState } from "react";
 import { AddSourceDialog } from "@/components/requirements/add-source-dialog";
+import { FolderBrowser } from "@/components/setup/folder-browser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,6 +71,7 @@ export function AddSource({
   const [kind, setKind] = useState<AddKind>(start);
   const [title, setTitle] = useState("");
   const [path, setPath] = useState("");
+  const [browsing, setBrowsing] = useState(false);
   const [text, setText] = useState("");
   const [purpose, setPurpose] = useState<StudioSourcePurpose>(NO_PURPOSE);
   const add = useStudioAction(projectId, (c, id, req: AddStudioSourceRequest) =>
@@ -79,107 +81,125 @@ export function AddSource({
   const name = title.trim() || (kind === "legacy" ? "Live app" : "");
   const ready = name && (kind === "note" ? text.trim() : path.trim());
   return (
-    <form
-      className="space-y-2 px-5 py-3"
-      data-testid="studio-add-source"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!ready) return;
-        add.mutate(
-          { kind, title: name, path: path.trim(), text: text.trim(), ...purpose },
-          {
-            onSuccess: () => {
-              onAdded?.();
-              onDone();
+    <>
+      <form
+        className="space-y-2 px-5 py-3"
+        data-testid="studio-add-source"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!ready) return;
+          add.mutate(
+            { kind, title: name, path: path.trim(), text: text.trim(), ...purpose },
+            {
+              onSuccess: () => {
+                onAdded?.();
+                onDone();
+              },
             },
-          },
-        );
-      }}
-    >
-      {part && <p className="text-xs font-medium">{LIVE_APP[part].label}</p>}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {start !== "legacy" && (
-          <fieldset className="m-0 flex rounded-md border border-input p-0.5" aria-label="Kind">
-            {(["file", "folder", "note"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                onClick={() => setKind(k)}
-                className={cn(
-                  "h-6 rounded-[4px] px-2 text-xs text-muted-foreground",
-                  kind === k && "bg-accent font-medium text-foreground",
-                )}
-              >
-                {KIND_LABEL[k]}
-              </button>
-            ))}
-          </fieldset>
-        )}
-        {kind !== "legacy" && (
-          <Input
-            aria-label="Title"
-            placeholder={
-              kind === "note" ? "Title, such as Team FAQ" : "Title, such as Security policy"
-            }
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-56"
+          );
+        }}
+      >
+        {part && <p className="text-xs font-medium">{LIVE_APP[part].label}</p>}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {start !== "legacy" && (
+            <fieldset className="m-0 flex rounded-md border border-input p-0.5" aria-label="Kind">
+              {(["file", "folder", "note"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={kind === k}
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "h-6 rounded-[4px] px-2 text-xs text-muted-foreground",
+                    kind === k && "bg-accent font-medium text-foreground",
+                  )}
+                >
+                  {KIND_LABEL[k]}
+                </button>
+              ))}
+            </fieldset>
+          )}
+          {kind !== "legacy" && (
+            <Input
+              aria-label="Title"
+              placeholder={
+                kind === "note" ? "Title, such as Team FAQ" : "Title, such as Security policy"
+              }
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-56"
+            />
+          )}
+          {kind !== "note" && (
+            <Input
+              aria-label={kind === "legacy" ? LIVE_APP[part ?? "either"].label : "Path"}
+              placeholder={
+                kind === "file"
+                  ? "docs/credit-policy.md"
+                  : kind === "legacy"
+                    ? LIVE_APP[part ?? "either"].example
+                    : "docs/sops"
+              }
+              value={path}
+              onChange={(e) => setPath(e.target.value)}
+              className={cn("font-mono text-xs", part ? "w-full max-w-lg" : "w-72")}
+            />
+          )}
+          {kind === "legacy" && part !== "site" && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-expanded={browsing}
+              onClick={() => setBrowsing(!browsing)}
+            >
+              <FolderOpen /> {browsing ? "Hide folders" : "Choose folder"}
+            </Button>
+          )}
+        </div>
+        {kind === "note" && (
+          <Textarea
+            aria-label="Note"
+            placeholder="Paste the clause, SOP or notes Studio should read"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={4}
+            className="text-xs"
           />
         )}
-        {kind !== "note" && (
-          <Input
-            aria-label={kind === "legacy" ? LIVE_APP[part ?? "either"].label : "Path"}
-            placeholder={
-              kind === "file"
-                ? "docs/credit-policy.md"
-                : kind === "legacy"
-                  ? LIVE_APP[part ?? "either"].example
-                  : "docs/sops"
-            }
-            value={path}
-            onChange={(e) => setPath(e.target.value)}
-            className={cn("font-mono text-xs", part ? "w-full max-w-lg" : "w-72")}
-          />
-        )}
-      </div>
-      {kind === "note" && (
-        <Textarea
-          aria-label="Note"
-          placeholder="Paste the clause, SOP or notes Studio should read"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          rows={4}
-          className="text-xs"
-        />
+        <p className="text-2xs text-muted-foreground">
+          {kind === "note"
+            ? "Studio reads the note into findings as written."
+            : kind === "legacy"
+              ? LIVE_APP[part ?? "either"].hint
+              : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
+        </p>
+        {kind !== "legacy" && <PurposeFields value={purpose} onChange={setPurpose} />}
+        <div className="flex gap-1.5">
+          <Button type="submit" size="sm" disabled={!ready || add.isPending}>
+            {kind !== "legacy"
+              ? "Add source"
+              : add.isPending
+                ? "Adding…"
+                : LIVE_APP[part ?? "either"].button}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={onDone}
+            hidden={kind === "legacy" && !part}
+          >
+            Cancel
+          </Button>
+        </div>
+      </form>
+      {/* It has a form of its own, so it can't sit inside this one. */}
+      {browsing && (
+        <div className="px-5 pb-4" data-testid="studio-choose-folder">
+          <FolderBrowser value={path || null} onChange={setPath} />
+        </div>
       )}
-      <p className="text-2xs text-muted-foreground">
-        {kind === "note"
-          ? "Studio reads the note into findings as written."
-          : kind === "legacy"
-            ? LIVE_APP[part ?? "either"].hint
-            : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
-      </p>
-      {kind !== "legacy" && <PurposeFields value={purpose} onChange={setPurpose} />}
-      <div className="flex gap-1.5">
-        <Button type="submit" size="sm" disabled={!ready || add.isPending}>
-          {kind !== "legacy"
-            ? "Add source"
-            : add.isPending
-              ? "Adding…"
-              : LIVE_APP[part ?? "either"].button}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={onDone}
-          hidden={kind === "legacy" && !part}
-        >
-          Cancel
-        </Button>
-      </div>
-    </form>
+    </>
   );
 }
 

@@ -22,7 +22,14 @@ it("keeps the live app's website when its code is added, and removes either alon
 
   fireEvent.click(await screen.findByRole("button", { name: "Add the old code" }));
   const form = within(screen.getByTestId("studio-add-live-part"));
-  fireEvent.change(form.getByLabelText(/^Old app's code/), {
+  // A folder is picked by clicking it; it fills the same box a link goes in.
+  fireEvent.click(form.getByRole("button", { name: "Choose folder" }));
+  const folders = await screen.findByTestId("studio-choose-folder");
+  const open = await within(folders).findAllByRole("button", { name: /^Open / });
+  fireEvent.click(open[0]?.previousElementSibling as HTMLElement);
+  const box = form.getByLabelText<HTMLInputElement>(/^Old app's code/);
+  expect(box.value).toContain("storefront");
+  fireEvent.change(box, {
     target: { value: "https://github.com/owner/old-app" },
   });
   fireEvent.click(form.getByRole("button", { name: "Add the old code" }));
