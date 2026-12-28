@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { Before, Side, Sides } from "./change-parts";
 import { DecideButton, DecidedPill } from "./decide-buttons";
 import { AskForm, EditForm, editable, ReworkNote } from "./review-actions";
+import { verbAll } from "./review-list";
 import {
   KIND_LABEL,
   kindOf,
@@ -25,7 +26,7 @@ import {
   verdictSummary,
   verdictsOf,
 } from "./review-model";
-import { filesOf, PLAIN_OPS, PlainBody } from "./review-plain";
+import { BundleCard, filesOf, PLAIN_OPS, PlainBody } from "./review-plain";
 import { changesOf, type ReviewItem } from "./review-tiers";
 import { isFact, suggestionOf } from "./review-words";
 import { StudioSidePanel } from "./side-panel";
@@ -78,7 +79,7 @@ export function ReviewDetail({
             <p className="flex items-start gap-1.5 pt-0.5 text-2xs text-muted-foreground">
               <Sparkles className="mt-px size-3 shrink-0" />
               <span>
-                Suggested: {suggestion.line.charAt(0).toLowerCase() + suggestion.line.slice(1)}
+                Suggested: {suggestion.line.charAt(0).toLowerCase() + suggestion.line.slice(1)}.
               </span>
             </p>
           )}
@@ -131,11 +132,17 @@ export function ReviewDetail({
       )}
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 text-xs scroll-thin">
         {item.type === "bundle" ? (
-          <ul className="space-y-4">
+          <ul className="space-y-2">
             {changes.map((c) => (
-              <li key={c.id} className="space-y-1.5">
-                <p className="font-medium">{plainTitle(view.doc, c)}</p>
-                <Before change={c} />
+              <li key={c.id}>
+                {PLAIN_OPS.includes(c.op) ? (
+                  <BundleCard view={view} change={c} />
+                ) : (
+                  <div className="space-y-1.5 rounded-md border border-border px-3 py-2.5">
+                    <p className="font-medium">{plainTitle(view.doc, c)}</p>
+                    <Before change={c} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -393,10 +400,10 @@ function VerdictRow({ v }: { v: Verdict }) {
 /** What accepting a bundle does, in the suggestion's words. */
 function bundleLine(view: StudioView, changes: StudioChange[]): string {
   if (changes.every((c) => isFact(view.doc, c)))
-    return "Keep them on the map: your code already does each of them";
-  return "Accept them together; each only changes wording or a status the code confirms";
+    return "Keep them on the map, since your code already does each one";
+  return "Take them together, since each only changes wording or a status the code confirms";
 }
 
 function bundleAction(view: StudioView, changes: StudioChange[]): string {
-  return changes.every((c) => isFact(view.doc, c)) ? "Keep all" : "Accept all";
+  return verbAll(view, changes);
 }

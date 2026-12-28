@@ -71,7 +71,7 @@ export function plainTitle(doc: StudioDoc, c: StudioChange): string {
   switch (c.op) {
     // A capability reads as itself; a new one says so. Work reads as the work.
     case "add-capability":
-      return isFact(doc, c) ? (c.capability?.name ?? cap) : `New: ${c.capability?.name ?? cap}`;
+      return c.capability?.name ?? cap;
     case "add-epic":
       return c.epic?.title ?? c.title.replace(/^Add epic (.+) to .+$/, "$1");
     case "add-story":
@@ -82,8 +82,8 @@ export function plainTitle(doc: StudioDoc, c: StudioChange): string {
       return `Retire ${plural(c.mergeIds.length, "capability", "capabilities")} into ${cap}`;
     case "conflict":
     case "dispute":
-      // Asked as the question the person has to answer.
-      return c.title || `Which way to go on ${cap}?`;
+      // Asked as the question the person has to answer, short and without internal references.
+      return questionOf(c.title, cap) || `Which way to go on ${cap}?`;
     case "edit-capability": {
       const f = c.fields ?? {};
       const keys = Object.keys(f);
@@ -101,6 +101,27 @@ export function plainTitle(doc: StudioDoc, c: StudioChange): string {
       return `Update ${cap}: ${parts.join(", ")}`;
     }
   }
+}
+
+/**
+ * A dispute's title as a plain question: without the capability's name in front (the row shows
+ * it as a label), story and epic numbers, or a second sentence.
+ */
+export function questionOf(title: string, cap: string): string {
+  let t = title.trim();
+  if (cap && t.toLowerCase().startsWith(`${cap.toLowerCase()}:`)) t = t.slice(cap.length + 1);
+  t = t
+    .replace(
+      /\b(?:stories|story|epics|epic)\s+\d+(?:\.\d+)?(?:\s*(?:,|and|&)\s*\d+(?:\.\d+)?)*/gi,
+      "",
+    )
+    .replace(/\(\s*\)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const q = t.indexOf("?");
+  const first = q > 0 ? t.slice(0, q + 1) : (t.split(/(?<=[.!])\s/)[0] ?? t);
+  const out = first.replace(/^[\s,:;-]+/, "").trim();
+  return out ? (out[0]?.toUpperCase() ?? "") + out.slice(1) : "";
 }
 
 /** What accepting does to the backlog, in one line. */

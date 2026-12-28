@@ -95,9 +95,9 @@ describe("Product Studio", () => {
     view.unmount();
     view = show("review");
     // The list on the left, the first change open beside it; A accepts it.
-    expect(await screen.findByText("New: Valuer panel", { selector: "span" })).toBeTruthy();
+    expect(await screen.findByText("Valuer panel", { selector: "span" })).toBeTruthy();
     const detail = within(screen.getByTestId("studio-review-detail"));
-    expect(detail.getByRole("heading", { name: "New: Valuer panel" })).toBeTruthy();
+    expect(detail.getByRole("heading", { name: "Valuer panel" })).toBeTruthy();
     expect(detail.getByText(/Nothing in your code does this yet/)).toBeTruthy();
     expect(detail.getByRole("button", { name: "Add to map" })).toBeTruthy();
     // E edits what it becomes; Accept as edited applies the person's version.

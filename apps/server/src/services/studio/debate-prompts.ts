@@ -79,7 +79,7 @@ export function respondPrompt(
 export function settlePrompt(brief: string, revised: string, still: StudioDebateTurn[]) {
   return [
     "You revised the answer below, and some specialists still hold concerns only the product owner can settle. Settle the final answer for everything else: take a point if they convinced you, else keep yours.",
-    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "the outcome in one plain sentence for the product owner, in the third person (never \'I\')", "disagreed": "what is left for the product owner and why"} and "disputes": one per decision the product owner has to make: {"title": "the question, asked plainly, such as \'Who owns X?\'", "positions": 2 to 4 options [{"who": "lead" or the specialist who proposes it, "says": "the option, with its one-line reason"}]}.',
+    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "the outcome in one plain sentence for the product owner, in the third person (never \'I\')", "disagreed": "what is left for the product owner and why"} and "disputes": one per decision the product owner has to make: {"title": "the question, asked plainly in under 70 characters and ending with a question mark, such as \'Where should provider keys live?\', with no story or epic numbers", "positions": 2 to 4 options [{"who": "lead" or the specialist who proposes it, "says": "the option, with its one-line reason"}]}.',
     "",
     "## Your revised answer",
     revised,

@@ -14,7 +14,7 @@ export type Tier = "needs" | "quick" | "routine";
 export const TIERS: Record<Tier, { label: string; help: string }> = {
   needs: {
     label: "Needs you",
-    help: "The specialists couldn't settle these. Read each and choose.",
+    help: "Questions only you can answer. Pick an option for each.",
   },
   quick: {
     label: "Quick check",
@@ -30,7 +30,9 @@ export function tierOf(view: StudioView, c: StudioChange): Tier {
   const { doc } = view;
   // A change reworked from the person's note comes back to them first.
   if (c.rework) return "needs";
-  if (sided(c) || disputed(doc, c)) return "needs";
+  // Only a real decision with options needs the person; an open concern is a quick look.
+  if (sided(c)) return "needs";
+  if (disputed(doc, c)) return "quick";
   // What the code already does is a fact to keep; a capability nothing does yet is worth a look.
   if (c.op === "add-capability") return isFact(doc, c) ? "routine" : "quick";
   if (c.op === "add-epic" || c.op === "add-story")

@@ -1,13 +1,13 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
 import {
   ChevronRight,
+  CircleHelp,
   CornerDownRight,
   GitMerge,
   Layers,
   Loader2,
   PencilLine,
   Plus,
-  Scale,
 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -23,7 +23,7 @@ import {
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { DecideActions, DecideButton } from "./decide-buttons";
-import { type ChangeKind, kindOf, pathOf, plainTitle, sided } from "./review-model";
+import { type ChangeKind, isFact, kindOf, pathOf, plainTitle, sided } from "./review-model";
 import { changesOf, type ReviewItem, type ReviewTier, TIERS } from "./review-tiers";
 import { useAcceptedToast } from "./review-toast";
 import { type Tag, type Tone, tagOf } from "./review-words";
@@ -35,7 +35,7 @@ import { type Tag, type Tone, tagOf } from "./review-words";
  */
 
 export function KindIcon({ kind, className }: { kind: ChangeKind; className?: string }) {
-  const Icon = { new: Plus, changed: PencilLine, retire: GitMerge, decide: Scale }[kind];
+  const Icon = { new: Plus, changed: PencilLine, retire: GitMerge, decide: CircleHelp }[kind];
   return (
     <Icon
       className={cn(
@@ -75,7 +75,22 @@ export function useDecideMany(projectId: string) {
 const open = (changes: StudioChange[]) =>
   changes.filter((x) => x.status === "pending" && !sided(x));
 
-function Bulk({ projectId, changes }: { projectId: string; changes: StudioChange[] }) {
+/** The one verb for taking the suggestion on several changes: Keep, Add, or both. */
+export function verbAll(view: StudioView, changes: StudioChange[]): string {
+  const keep = changes.filter((c) => isFact(view.doc, c)).length;
+  if (keep === changes.length) return "Keep all";
+  return keep === 0 ? "Add all" : "Keep and add all";
+}
+
+function Bulk({
+  projectId,
+  view,
+  changes,
+}: {
+  projectId: string;
+  view: StudioView;
+  changes: StudioChange[];
+}) {
   const open = changes.filter((c) => c.status === "pending" && !sided(c));
   const decide = useDecideMany(projectId);
   if (open.length === 0) return null;
@@ -95,7 +110,7 @@ function Bulk({ projectId, changes }: { projectId: string; changes: StudioChange
         disabled={decide.isPending}
         onClick={() => decide.mutate({ changes: open, decision: "accept" })}
       >
-        Accept all
+        {verbAll(view, open)}
       </DecideButton>
     </DecideActions>
   );
@@ -147,7 +162,7 @@ function Row({
     item.type !== "change" || under
       ? ""
       : showPath
-        ? [path.feature, path.capability].filter(Boolean).join(" › ")
+        ? path.capability || path.feature
         : first.op === "add-epic" || first.op === "add-story"
           ? path.capability
           : "";
@@ -160,8 +175,8 @@ function Row({
         aria-current={selected || undefined}
         onClick={() => onSelect(item.id)}
         className={cn(
-          "relative flex h-9 w-full items-center gap-2.5 pr-4 text-left text-xs outline-none transition-colors",
-          under ? "pl-12" : "pl-7",
+          "relative flex h-8 w-full items-center gap-2.5 pr-4 text-left text-xs outline-none transition-colors",
+          under ? "pl-9" : "pl-4",
           "hover:bg-muted/40 focus-visible:bg-muted/50",
           selected &&
             "bg-muted/70 before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-foreground/70 hover:bg-muted/70",
@@ -212,7 +227,15 @@ function Row({
 }
 
 /** Accept every routine change waiting, after saying how many. */
-function AcceptRoutine({ projectId, tier }: { projectId: string; tier: ReviewTier }) {
+function AcceptRoutine({
+  projectId,
+  view,
+  tier,
+}: {
+  projectId: string;
+  view: StudioView;
+  tier: ReviewTier;
+}) {
   const [asking, setAsking] = useState(false);
   const decide = useDecideMany(projectId);
   const changes = tier.order.flatMap(changesOf).filter((c) => c.status === "pending");
@@ -225,12 +248,14 @@ function AcceptRoutine({ projectId, tier }: { projectId: string; tier: ReviewTie
         disabled={decide.isPending}
         onClick={() => setAsking(true)}
       >
-        Accept all routine ({changes.length})
+        {verbAll(view, changes)} ({changes.length})
       </DecideButton>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Accept {changes.length} routine changes?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {verbAll(view, changes)} {changes.length} routine suggestions?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               They keep what your code already does on the map, and add smaller work to the backlog.
               No specialist objected to any of them. Needs you and Quick check stay as they are.
@@ -239,7 +264,7 @@ function AcceptRoutine({ projectId, tier }: { projectId: string; tier: ReviewTie
           <AlertDialogFooter>
             <AlertDialogCancel>Not now</AlertDialogCancel>
             <AlertDialogAction onClick={() => decide.mutate({ changes, decision: "accept" })}>
-              Accept {changes.length}
+              {verbAll(view, changes).replace(" all", "")} {changes.length}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -247,6 +272,12 @@ function AcceptRoutine({ projectId, tier }: { projectId: string; tier: ReviewTie
     </>
   );
 }
+
+const TIER_DOT = {
+  needs: "bg-primary",
+  quick: "bg-status-running",
+  routine: "bg-muted-foreground/50",
+} as const;
 
 export function TierSection({
   projectId,
@@ -277,11 +308,14 @@ export function TierSection({
     />
   );
   return (
-    <section className="border-b border-border" data-testid={`studio-tier-${tier.tier}`}>
+    <section
+      className="overflow-clip rounded-lg border border-border bg-card"
+      data-testid={`studio-tier-${tier.tier}`}
+    >
       <div
         className={cn(
-          "flex min-h-11 items-center gap-2 px-5 py-1.5",
-          tier.tier === "needs" && tier.waiting > 0 && "bg-status-waiting/5",
+          "sticky top-0 z-10 flex min-h-10 items-center gap-2 bg-muted/70 px-4 py-1.5 backdrop-blur-sm",
+          open && "border-b border-border",
         )}
       >
         <button
@@ -296,33 +330,45 @@ export function TierSection({
               open && "rotate-90",
             )}
           />
+          <span className={cn("size-2 shrink-0 rounded-full", TIER_DOT[tier.tier])} />
           <span className="shrink-0 text-xs font-semibold">{info.label}</span>
-          <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-            {tier.waiting === 0 ? "all decided" : `${tier.waiting} waiting`}
+          <span
+            className={cn(
+              "inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1.5 text-3xs font-medium tabular-nums",
+              tier.waiting === 0
+                ? "bg-status-done/10 text-status-done"
+                : "bg-background text-foreground ring-1 ring-border",
+            )}
+            title={tier.waiting === 0 ? "All decided" : `${tier.waiting} waiting`}
+          >
+            {tier.waiting === 0 ? "Done" : tier.waiting}
           </span>
           <span className="min-w-0 truncate text-2xs text-muted-foreground">{info.help}</span>
         </button>
-        {tier.tier === "routine" && <AcceptRoutine projectId={projectId} tier={tier} />}
+        {tier.tier === "routine" && <AcceptRoutine projectId={projectId} view={view} tier={tier} />}
       </div>
       {open && (
         <>
-          {tier.flat.length > 0 && <ul className="pb-1">{tier.flat.map((i) => row(i, true))}</ul>}
+          {tier.flat.length > 0 && (
+            <ul className="divide-y divide-border/60">{tier.flat.map((i) => row(i, true))}</ul>
+          )}
           {tier.features.map((f) => (
             <div key={f.name}>
-              <div className="group/row flex h-8 items-end gap-2 pr-4 pb-1 pl-7">
+              <div className="group/row flex h-7 items-center gap-2 border-y border-border/60 bg-muted/25 pr-4 pl-4 first:border-t-0">
                 <span className="min-w-0 truncate text-3xs font-medium tracking-wider text-muted-foreground/80 uppercase">
                   {f.name}
                 </span>
                 <div className="ml-auto">
                   <Bulk
                     projectId={projectId}
+                    view={view}
                     changes={f.groups.flatMap((g) => g.items.flatMap(changesOf))}
                   />
                 </div>
               </div>
               {f.groups.map((g) => (
                 <div key={g.key} data-testid="studio-change-group">
-                  <ul className="pb-1">{g.items.map((i) => row(i))}</ul>
+                  <ul className="divide-y divide-border/60">{g.items.map((i) => row(i))}</ul>
                 </div>
               ))}
             </div>

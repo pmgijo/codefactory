@@ -134,3 +134,35 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
     </div>
   );
 }
+
+const IMPACT_TAG = {
+  high: { label: "High", tone: "failed" },
+  medium: { label: "Medium", tone: "waiting" },
+  low: { label: "Low", tone: "muted" },
+} as const;
+
+/** One item of a bundle, compact: its name and tag, what it does today, and what's missing. */
+export function BundleCard({ view, change }: { view: StudioView; change: StudioChange }) {
+  const { doc } = view;
+  const gap = gapOf(doc, change);
+  const split = gap ? splitGap(liftFiles(gap.line).text) : null;
+  const summary = liftFiles(change.capability?.summary ?? "").text;
+  const tag = tagOf(doc, change);
+  const today = split?.today ?? summary;
+  return (
+    <div className="space-y-1 rounded-md border border-border px-3 py-2.5">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate font-medium">{plainTitle(doc, change)}</p>
+        {tag && <TagPill tag={tag} />}
+      </div>
+      {today && <p className="leading-relaxed text-muted-foreground">{today}</p>}
+      {split && gap && (
+        <p className="flex items-start gap-1.5 leading-relaxed">
+          <span className="shrink-0 text-muted-foreground">Missing:</span>
+          <span className="min-w-0 flex-1">{split.missing}</span>
+          <TagPill tag={IMPACT_TAG[gap.impact]} />
+        </p>
+      )}
+    </div>
+  );
+}

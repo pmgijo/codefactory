@@ -177,8 +177,9 @@ export function ChangesReview({
               <span className="font-medium">All {all.length} decided</span>
             )}
           </p>
+          <div className="flex-1" />
           <div
-            className="h-1 min-w-24 flex-1 overflow-hidden rounded-full bg-muted"
+            className="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-label="Decided"
             aria-valuemin={0}
@@ -288,20 +289,22 @@ export function ChangesReview({
                 </Link>
               </div>
             )}
-            {tiers
-              .filter((t) => t.total > 0)
-              .map((t) => (
-                <TierSection
-                  key={t.tier}
-                  projectId={projectId}
-                  view={view}
-                  tier={t}
-                  open={isOpen(t.tier)}
-                  onToggle={() => setOpened((o) => ({ ...o, [t.tier]: !isOpen(t.tier) }))}
-                  selectedId={selected?.id ?? null}
-                  onSelect={setSelectedId}
-                />
-              ))}
+            <div className="space-y-3 p-3">
+              {tiers
+                .filter((t) => t.total > 0)
+                .map((t) => (
+                  <TierSection
+                    key={t.tier}
+                    projectId={projectId}
+                    view={view}
+                    tier={t}
+                    open={isOpen(t.tier)}
+                    onToggle={() => setOpened((o) => ({ ...o, [t.tier]: !isOpen(t.tier) }))}
+                    selectedId={selected?.id ?? null}
+                    onSelect={setSelectedId}
+                  />
+                ))}
+            </div>
           </div>
           <p className="flex h-8 shrink-0 items-center gap-3.5 overflow-hidden border-t border-border px-5 text-2xs whitespace-nowrap text-muted-foreground">
             {(
