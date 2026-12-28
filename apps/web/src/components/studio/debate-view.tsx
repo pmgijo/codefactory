@@ -173,11 +173,30 @@ function tally(turns: StudioDebateTurn[]): string {
     .join(", ");
 }
 
-/** An agreement without its "The panel agreed to", which the list's heading already says. */
-function gistOf(line: string): string {
-  const rest = line.replace(/^The panel agreed (that |to )?/, "");
-  return rest.charAt(0).toUpperCase() + rest.slice(1);
+/**
+ * The outcome in one plain sentence: without "The panel agreed to", which the heading says, and
+ * never the lead's own working notes (older runs wrote them in the first person).
+ */
+export function gistOf(line: string): string {
+  const rest = line.replace(/^The panel agreed (that |to )?/, "").trim();
+  if (/^(I|I'm|I've|We)\b/.test(rest)) return "Revised after the specialists' review.";
+  const first = rest.match(/^.*?[.!?](\s|$)/)?.[0]?.trim() ?? rest;
+  return first.charAt(0).toUpperCase() + first.slice(1);
 }
+
+/** A topic the debate actually worked on: a critique round, and an outcome or work under way. */
+const debated = (turns: StudioDebateTurn[]) =>
+  turns.some((t) => t.step === "critique") &&
+  (turns.some((t) => t.status === "running") ||
+    turns.some(
+      (t) => t.step === "agree" && t.status === "done" && t.line && !NOTHING_CHANGED.has(t.line),
+    ));
+
+/** What an agreement says when the debate changed nothing worth listing. */
+const NOTHING_CHANGED = new Set([
+  "The panel agreed the revised draft.",
+  "The panel agreed most of it.",
+]);
 
 /** One thing the panel debated: a row with what they agreed, which opens to how they got there. */
 function Topic({
@@ -221,22 +240,22 @@ function Topic({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-3 px-5 py-2.5 text-left text-xs hover:bg-accent/40"
+        className="flex w-full items-start gap-3 px-5 py-2.5 text-left text-xs hover:bg-accent/40"
       >
         <ChevronRight
           className={cn(
-            "size-3 shrink-0 text-muted-foreground transition-transform",
+            "mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-90",
           )}
         />
-        <span className="w-56 shrink-0 truncate font-medium" title={about}>
-          {about}
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span className="block font-medium">
+            {about === "The map" ? "The map as a whole" : about}
+          </span>
+          {!open && gist && <span className="block text-muted-foreground">{gist}</span>}
         </span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">{!open && gist}</span>
         {running && <Loader2 className="size-3 shrink-0 animate-spin text-status-running" />}
-        <span className="w-36 shrink-0 text-right text-2xs text-muted-foreground">
-          {tally(turns)}
-        </span>
+        <span className="shrink-0 text-right text-2xs text-muted-foreground">{tally(turns)}</span>
       </button>
       {open && (
         <div className="space-y-4 pt-1 pr-5 pb-5 pl-11">
@@ -302,15 +321,17 @@ export function DebateView({
   const lit = new Set(highlight);
   return (
     <div className="border-t border-border" data-testid="studio-debate">
-      {topics(run.debate).map((t) => (
-        <Topic
-          key={t.turns[0]?.id ?? t.about}
-          doc={doc}
-          about={t.about}
-          turns={t.turns}
-          highlight={lit}
-        />
-      ))}
+      {topics(run.debate)
+        .filter((t) => debated(t.turns))
+        .map((t) => (
+          <Topic
+            key={t.turns[0]?.id ?? t.about}
+            doc={doc}
+            about={t.about}
+            turns={t.turns}
+            highlight={lit}
+          />
+        ))}
     </div>
   );
 }

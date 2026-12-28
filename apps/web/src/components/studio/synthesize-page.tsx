@@ -98,7 +98,12 @@ export function SynthesizePage({
             </SynthBoard>
           </div>
           <div className="flex h-10 items-center gap-3 px-5">
-            <h3 className="text-xs font-medium">What the specialists agreed</h3>
+            <h3
+              className="text-xs font-medium"
+              title="Only what the specialists' review changed or settled; the full debate opens under each"
+            >
+              Where the debate changed things
+            </h3>
             {doc.scans.length > 1 && (
               <select
                 aria-label="Run to show"

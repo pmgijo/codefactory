@@ -40,7 +40,7 @@ export function critiquePrompt(
 export function revisePrompt(brief: string, draft: string, critiques: StudioDebateTurn[]) {
   return [
     "You drafted the answer below, and the panel critiqued it. Revise it: take each point the evidence supports.",
-    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "two or three sentences on what changed from the draft and why", "disagreed": ""} and "open": [{"who": the specialist ("experience", "policy", "codebase" or "users"), "concern": "a concern you did not take, and why"}]. Leave "open" empty when you took every point.',
+    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "the outcome in one plain sentence for the product owner, in the third person, such as \'Added a story for refunds, because the policy requires them\' (never \'I\'; leave it empty when nothing changed)", "disagreed": ""} and "open": [{"who": the specialist ("experience", "policy", "codebase" or "users"), "concern": "a concern you did not take, and why"}]. Leave "open" empty when you took every point.',
     "",
     "## Your draft",
     draft,
@@ -79,7 +79,7 @@ export function respondPrompt(
 export function settlePrompt(brief: string, revised: string, still: StudioDebateTurn[]) {
   return [
     "You revised the answer below, and some specialists still hold concerns only the product owner can settle. Settle the final answer for everything else: take a point if they convinced you, else keep yours.",
-    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "what the panel agreed", "disagreed": "what is left for the product owner and why"} and "disputes": one per decision the product owner has to make: {"title": "the question, asked plainly, such as \'Who owns X?\'", "positions": 2 to 4 options [{"who": "lead" or the specialist who proposes it, "says": "the option, with its one-line reason"}]}.',
+    'Answer with the same JSON shape as the brief asks, plus "decision": {"agreed": "the outcome in one plain sentence for the product owner, in the third person (never \'I\')", "disagreed": "what is left for the product owner and why"} and "disputes": one per decision the product owner has to make: {"title": "the question, asked plainly, such as \'Who owns X?\'", "positions": 2 to 4 options [{"who": "lead" or the specialist who proposes it, "says": "the option, with its one-line reason"}]}.',
     "",
     "## Your revised answer",
     revised,

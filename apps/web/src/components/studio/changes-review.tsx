@@ -4,6 +4,7 @@ import { ArrowRight, CheckCheck, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { gistOf } from "./debate-view";
 import { editable } from "./review-actions";
 import { type DetailMode, ReviewDetail } from "./review-detail";
 import { TierSection, useDecideMany } from "./review-list";
@@ -153,9 +154,10 @@ export function ChangesReview({
   const decided = all.length - waiting.length;
   const runs = view.doc.scans.filter((s) => all.some((c) => c.runId === s.id));
   const run = runs[0];
-  const agreed =
+  const agreedLine =
     run?.debate.find((t) => t.step === "agree" && !t.capabilityId && t.status === "done")?.line ??
     "";
+  const agreed = agreedLine ? gistOf(agreedLine) : "";
   const raised = run ? mapPoints(view.doc, run.id) : [];
   const leftOut = runs.flatMap((r) => r.leftOut);
   const counts = buildTiers(view, waiting);
