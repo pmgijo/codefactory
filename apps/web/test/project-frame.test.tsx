@@ -26,36 +26,30 @@ const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "sessions") =>
 beforeEach(() => useLayoutStore.setState({ assistantOpen: false }));
 
 describe("project tab bar", () => {
-  it("keeps engineering to Work and Setup in the sidebar, each with its pages as tabs", async () => {
+  it("lists Work's and Setup's pages in the sidebar, not again on the page", async () => {
     render();
-    const work = within(await screen.findByRole("navigation", { name: "Work" }));
-    const names = work
-      .getAllByRole("link")
-      .map((l) => l.textContent?.replace(/\s*\d.*$/, "").trim());
-    // Every project has the same tabs, whatever is connected.
-    expect(names).toEqual([
-      "GitHub issues",
-      "Jira",
-      "Sessions",
-      "Factory",
-      "Pull requests",
-      "Security",
-      "Automations",
-    ]);
-    expect(work.getByRole("link", { name: /Sessions/ }).getAttribute("aria-current")).toBe("page");
     // A factory project shows how far its work is, over the tabs.
     expect(await screen.findByTestId("work-flow")).toBeTruthy();
     // On wider screens the sidebar has the project's entries: the page doesn't repeat them.
     expect(screen.queryByTestId("project-tabs")).toBeNull();
+    expect(screen.queryByTestId("group-tabs")).toBeNull();
     renderWithClient(<SidebarNav projectId={PROJECT} />, createMockClient(), { withRouter: true });
     const nav = within(await screen.findByTestId("sidebar-project-nav"));
     const links = nav
       .getAllByRole("link")
       .map((l) => l.textContent?.replace(/\s*\d.*$/, "").trim());
     expect(links[0]).toBe("Overview");
-    expect(links.slice(links.indexOf("Studio settings") + 1).map((l) => l?.split(" ")[0])).toEqual([
-      "Work",
-      "Setup",
+    // Every page of Work and Setup is one click away in the sidebar, under its area.
+    expect(links.slice(links.indexOf("Studio settings") + 1)).toEqual([
+      "Sessions",
+      "Factory",
+      "Pull requests",
+      "GitHub issues",
+      "Jira",
+      "Security",
+      "Automations",
+      "Context",
+      "Settings",
     ]);
   });
 
@@ -82,9 +76,7 @@ describe("project tab bar", () => {
   it("has no Activity tab: an old Overview link opens the Factory tab of a factory project", async () => {
     render("activity");
     expect(await screen.findByTestId("factory-panel")).toBeTruthy();
-    const tabs = within(screen.getByTestId("group-tabs"));
-    expect(tabs.queryByRole("link", { name: "Activity" })).toBeNull();
-    expect(tabs.getByRole("link", { name: "Factory" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("link", { name: "Activity" })).toBeNull();
   });
 
   it("shows each session's spend on Sessions, with the project's totals above", async () => {

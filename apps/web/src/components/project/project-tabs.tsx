@@ -12,7 +12,7 @@ const PAGE_CLASS =
   "flex h-7 flex-auto shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-xs whitespace-nowrap text-muted-foreground transition-colors pointer-coarse:h-9";
 const PAGE_ACTIVE = "bg-primary/35 font-semibold text-foreground";
 
-interface Tab {
+export interface Tab {
   label: string;
   link: LinkProps;
   on: boolean;
@@ -20,7 +20,7 @@ interface Tab {
 }
 
 /** The tabs of Work or Setup; none for a page outside them. */
-function groupTabs(
+export function groupTabs(
   projectId: string,
   section: ProjectSection,
   counts: { sessions: number; automations: number; context: number },
@@ -37,12 +37,13 @@ function groupTabs(
   });
   if (group === "work") {
     // The same tabs for every project: one with nothing connected says how to set it up.
+    // What's being built first, then where the work comes from, then what runs by itself.
     return [
-      page("GitHub issues", "issues"),
-      page("Jira", "jira"),
       { ...page("Sessions", "sessions"), count: counts.sessions || undefined },
       page("Factory", "factory"),
       page("Pull requests", "github"),
+      page("GitHub issues", "issues"),
+      page("Jira", "jira"),
       page("Security", "security"),
       {
         label: "Automations",
@@ -193,7 +194,8 @@ export function ProjectTabs({
         />
       )}
       {lead}
-      {tabs.length > 0 && (
+      {/* The sidebar lists these pages on wider screens; phones get them as tabs. */}
+      {tabs.length > 0 && !navHidden && (
         <TabRow
           label={groupOf(section) === "work" ? "Work" : "Setup"}
           tabs={tabs}

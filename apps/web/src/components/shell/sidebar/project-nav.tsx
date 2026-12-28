@@ -1,17 +1,27 @@
 import { isFactoryMode, type Project } from "@codefactory/contracts";
 import { Link, type LinkProps, useRouterState } from "@tanstack/react-router";
 import {
+  BookOpen,
+  CircleDot,
+  Factory,
   GitCompareArrows,
+  GitPullRequest,
   Hammer,
   Layers,
   LayoutDashboard,
   LayoutList,
   ListChecks,
+  MessagesSquare,
+  Settings,
   Settings2,
+  ShieldCheck,
   SlidersHorizontal,
+  SquareKanban,
+  Workflow,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { groupOf, sectionAt, workHome } from "@/components/project/sections";
+import { groupTabs } from "@/components/project/project-tabs";
+import { groupOf, sectionAt } from "@/components/project/sections";
 import { useContextDrafts } from "@/lib/context";
 import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
@@ -36,6 +46,19 @@ const STUDIO_STEPS = [
   { label: "Decisions", page: "review", pages: ["review"], icon: ListChecks },
   { label: "Backlog", page: "backlog", pages: ["backlog"], icon: LayoutList },
 ] as const;
+
+/** Each Work and Setup page's icon in the sidebar. */
+const WORK_ICON: Record<string, ReactNode> = {
+  Sessions: <MessagesSquare />,
+  Factory: <Factory />,
+  "Pull requests": <GitPullRequest />,
+  "GitHub issues": <CircleDot />,
+  Jira: <SquareKanban />,
+  Security: <ShieldCheck />,
+  Automations: <Workflow />,
+  Context: <BookOpen />,
+  Settings: <Settings />,
+};
 
 /** A sidebar link with its icon; `active` marks the page on screen. */
 export function SideLink({
@@ -84,9 +107,9 @@ const Count = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * A project's entries in the sidebar (§13): its Overview, Product Studio's steps,
- * then two for engineering, each one page with tabs: **Work** (GitHub issues, Jira, Sessions,
- * Factory, Pull requests, Security, Automations) and **Setup** (Context, Settings).
+ * A project's entries in the sidebar (§13): its Overview, then three areas, each listing its
+ * pages: **Product** (Product Studio's steps), **Work** (Sessions, Factory, Pull requests,
+ * GitHub issues, Jira, Security, Automations) and **Setup** (Context, Settings).
  */
 export function ProjectNav({ project }: { project: Project }) {
   const location = useRouterState({ select: (s) => s.location });
@@ -132,23 +155,39 @@ export function ProjectNav({ project }: { project: Project }) {
           Studio settings
         </SideLink>
       </Section>
-      <Section label="Engineering" mark="bg-primary">
-        <SideLink
-          link={{ to: "/projects/$projectId", params, search: { tab: workHome(factory) } }}
-          active={group === "work"}
-          icon={<Hammer />}
-          after={sessions > 0 && <Count>{sessions}</Count>}
-        >
-          Work
-        </SideLink>
-        <SideLink
-          link={{ to: "/projects/$projectId/context", params }}
-          active={group === "setup"}
-          icon={<SlidersHorizontal />}
-          after={toReview > 0 && <Count>{toReview} to review</Count>}
-        >
-          Setup
-        </SideLink>
+      <Section label="Work" mark="bg-primary">
+        {groupTabs(project.id, group === "work" && section ? section : "sessions", {
+          sessions,
+          automations: 0,
+          context: toReview,
+        }).map((t) => (
+          <SideLink
+            key={t.label}
+            link={t.link}
+            active={group === "work" && t.on}
+            icon={WORK_ICON[t.label] ?? <Hammer />}
+            after={t.count !== undefined && <Count>{t.count}</Count>}
+          >
+            {t.label}
+          </SideLink>
+        ))}
+      </Section>
+      <Section label="Setup" mark="bg-muted-foreground/50">
+        {groupTabs(project.id, group === "setup" && section ? section : "context", {
+          sessions,
+          automations: 0,
+          context: toReview,
+        }).map((t) => (
+          <SideLink
+            key={t.label}
+            link={t.link}
+            active={group === "setup" && t.on}
+            icon={WORK_ICON[t.label] ?? <SlidersHorizontal />}
+            after={t.count !== undefined && <Count>{t.count}</Count>}
+          >
+            {t.label}
+          </SideLink>
+        ))}
       </Section>
     </nav>
   );
