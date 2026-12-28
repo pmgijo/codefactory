@@ -213,6 +213,15 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           ? { ...d, codebase: null, appProfiles: [], codeEvidence: null }
           : { projectId, createdAt: d.createdAt, updatedAt: now() },
       ),
+    dismissFindings: async (projectId, ids, dismissed) =>
+      change(projectId, (d) => {
+        const set = new Set(d.dismissed);
+        for (const id of ids) {
+          if (dismissed) set.add(id);
+          else set.delete(id);
+        }
+        return { ...d, dismissed: [...set] };
+      }),
     readEvidence: async (projectId) => view(projectId),
     resumeScan: async (projectId) => view(projectId),
     cancelScan: async (projectId, runId) =>

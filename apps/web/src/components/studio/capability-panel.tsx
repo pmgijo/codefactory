@@ -84,7 +84,7 @@ function CapabilityWhy({ view, capability }: { view: StudioView; capability: Stu
         </div>
       )}
       {evidence.length === 0 ? (
-        <p className="text-2xs text-muted-foreground">No evidence backs it yet</p>
+        <p className="text-2xs text-muted-foreground">No findings back it yet</p>
       ) : (
         <details className="text-xs" open={evidence.length <= 4}>
           <summary className="cursor-pointer text-xs font-medium select-none">

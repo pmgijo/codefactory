@@ -90,9 +90,7 @@ export function VisionRead({ contents, outline = true }: { contents: string; out
             <header className="space-y-1.5">
               {doc.title && <h1 className="text-sm font-semibold">{doc.title}</h1>}
               {doc.intro && (
-                <Markdown className="text-xs leading-relaxed text-muted-foreground">
-                  {doc.intro}
-                </Markdown>
+                <Markdown className="markdown-compact text-muted-foreground">{doc.intro}</Markdown>
               )}
             </header>
           )}
@@ -127,7 +125,7 @@ export function VisionRead({ contents, outline = true }: { contents: string; out
                     })}
                   </ol>
                 ) : s.body ? (
-                  <Markdown className="text-xs leading-relaxed">{s.body}</Markdown>
+                  <Markdown className="markdown-compact">{s.body}</Markdown>
                 ) : (
                   <p className="text-2xs text-muted-foreground">
                     Empty. Edit the vision to fill it in.

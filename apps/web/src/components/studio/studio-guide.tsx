@@ -28,9 +28,9 @@ const ABOUT: Record<StudioPageKey, string> = {
   vision:
     "What the product is for. Synthesize ranks the gaps by these goals, and the factory checks its work against them.",
   sources:
-    "What documents and people say the product needs. Each source is read into short claims for Synthesize to compare with what's already built.",
+    "What documents and people say the product needs. Each source is read into short findings for Synthesize to compare with what's already built.",
   evidence:
-    "Every claim read from your sources and code, and the capability it backs. The next synthesis weighs the ones not on the map yet.",
+    "Every finding read from your sources and code, and the capability it is about. Dismiss one to leave it out. The next synthesis weighs the ones not on the map yet.",
   synthesize:
     "Compares what's already built with your Vision and Sources, and proposes changes that close the gaps.",
   scans:

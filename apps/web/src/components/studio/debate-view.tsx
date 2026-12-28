@@ -249,7 +249,7 @@ function Topic({
             <LeadTurn
               turn={draft}
               label={draft.status === "running" ? "First draft, being written" : "First draft"}
-              busy="Drafting from the evidence"
+              busy="Drafting from the findings"
             />
           )}
           {round1.length > 0 && (

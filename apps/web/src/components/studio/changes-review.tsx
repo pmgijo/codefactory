@@ -229,7 +229,7 @@ function ChangeRow({
           )}
           {change.evidence.length > 0 && (
             <div className="space-y-1">
-              <p className="text-2xs text-muted-foreground">Evidence</p>
+              <p className="text-2xs text-muted-foreground">Findings</p>
               <EvidenceChips doc={doc} ids={change.evidence} />
             </div>
           )}

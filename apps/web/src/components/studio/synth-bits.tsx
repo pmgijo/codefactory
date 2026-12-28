@@ -134,7 +134,7 @@ export function SynthesizeButton({
       size="sm"
       className={className}
       disabled={running || run.isPending}
-      title="The specialist panel weighs all the evidence and the code, debates, and proposes changes for you to review"
+      title="The specialist panel weighs all the findings and the code, debates, and proposes changes for you to review"
       onClick={() =>
         run.mutate(focus.trim(), {
           onSuccess: () => {

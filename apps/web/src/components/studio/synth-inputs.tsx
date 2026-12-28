@@ -16,8 +16,12 @@ export function synthInputs(view: StudioView): SynthInput[] {
   const cb = view.doc.codebase;
   const built = (cb?.asIs ?? []).reduce((n, d) => n + d.capabilities.length, 0);
   const sources = view.doc.sources.filter((s) => s.kind !== "legacy").length;
-  // The sources' own claims; what the code shows is counted under Current state.
-  const claims = view.doc.evidence.filter((e) => e.sourceId !== STUDIO_CODE_SOURCE).length;
+  // The sources' own findings; what the code shows is counted under Current state. Dismissed
+  // ones are left out of synthesis, so they're counted apart.
+  const dismissed = new Set(view.doc.dismissed);
+  const fromSources = view.doc.evidence.filter((e) => e.sourceId !== STUDIO_CODE_SOURCE);
+  const claims = fromSources.filter((e) => !dismissed.has(e.id)).length;
+  const off = fromSources.length - claims;
   return [
     {
       page: "current",
@@ -40,7 +44,10 @@ export function synthInputs(view: StudioView): SynthInput[] {
     {
       page: "sources",
       label: "Sources",
-      value: sources > 0 ? `${claims} ${claims === 1 ? "claim" : "claims"}` : "None yet",
+      value:
+        sources > 0
+          ? `${claims} ${claims === 1 ? "finding" : "findings"}${off ? ` (${off} dismissed, not used)` : ""}`
+          : "None yet",
       ready: sources > 0,
       gives: "What documents and people ask for",
     },

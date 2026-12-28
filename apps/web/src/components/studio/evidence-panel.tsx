@@ -2,7 +2,7 @@ import { STUDIO_CODE_SOURCE, type StudioEvidence, type StudioView } from "@codef
 import { Check, CircleX, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { evidenceStatus } from "./evidence-list";
+import { evidenceStatus, liveFindings } from "./evidence-list";
 import { StudioSidePanel } from "./side-panel";
 import { evidenceFrom } from "./synth-bits";
 
@@ -26,21 +26,21 @@ export function EvidencePanel({ view, onClose }: { view: StudioView; onClose: ()
     {
       key: "unmapped",
       name: "Not on the map yet",
-      items: doc.evidence.filter((e) => !e.capabilityId),
+      items: liveFindings(view).filter((e) => !e.capabilityId),
     },
     ...caps.map((c) => ({
       key: c.id,
       name: c.name,
-      items: doc.evidence.filter((e) => e.capabilityId === c.id),
+      items: liveFindings(view).filter((e) => e.capabilityId === c.id),
     })),
   ].filter((g) => g.items.length > 0);
   return (
-    <StudioSidePanel label="Evidence" testId="studio-evidence-panel">
+    <StudioSidePanel label="Findings" testId="studio-evidence-panel">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium">
           Evidence{" "}
           <span className="ml-1 text-2xs font-normal text-muted-foreground">
-            {doc.evidence.length} claims
+            {liveFindings(view).length} findings
           </span>
         </h3>
         <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
@@ -80,8 +80,8 @@ export function EvidencePanel({ view, onClose }: { view: StudioView; onClose: ()
         </ul>
         {groups.length === 0 ? (
           <p className="px-4 py-3 text-xs text-muted-foreground">
-            No claims yet. Each source is read into short claims, each citing where it came from;
-            they show here as they arrive.
+            No findings yet. Each source is read into short findings, each citing where it came
+            from; they show here as they arrive.
           </p>
         ) : (
           groups.map((g) => (

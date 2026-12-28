@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { EvidenceList } from "./evidence-list";
+import { EvidenceList, liveFindings } from "./evidence-list";
 import { LegacyModules } from "./legacy-modules";
 import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
@@ -109,7 +109,7 @@ function AddSource({
       )}
       <p className="text-2xs text-muted-foreground">
         {kind === "note"
-          ? "Studio reads the note into evidence as written."
+          ? "Studio reads the note into findings as written."
           : kind === "legacy"
             ? "The legacy app: a folder in the project, another checkout on this computer, or a GitHub repository link (cloned once into Code Factory's data folder with your git sign-in). Its modules are scanned one at a time into features, business rules and contracts."
             : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
@@ -162,7 +162,7 @@ export function SourcesPage({
   const option = picked ? sourceOption(picked) : null;
   return (
     <>
-      <StudioHeader title={tab === "evidence" ? "Evidence" : "Sources"}>
+      <StudioHeader title={tab === "evidence" ? "Findings" : "Sources"}>
         <AddSourceMenu onPick={pick} />
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page={tab} />
@@ -181,8 +181,8 @@ export function SourcesPage({
           search={{ page: "evidence" }}
           className={cn(TAB, tab === "evidence" && "bg-accent font-medium text-foreground")}
         >
-          Evidence{" "}
-          <span className="ml-1.5 text-2xs text-muted-foreground">{view.doc.evidence.length}</span>
+          Findings{" "}
+          <span className="ml-1.5 text-2xs text-muted-foreground">{liveFindings(view).length}</span>
         </Link>
       </div>
       <div className="flex min-h-0 flex-1">

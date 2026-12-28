@@ -116,6 +116,13 @@ export type AddStudioSourceRequest = z.infer<typeof AddStudioSourceRequest>;
 export const ClearStudioRequest = z.object({ what: z.enum(["all", "code"]) });
 export type ClearStudioRequest = z.infer<typeof ClearStudioRequest>;
 
+/** Dismiss findings so synthesis leaves them out, or restore them. */
+export const DismissStudioFindingsRequest = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(3_000),
+  dismissed: z.boolean(),
+});
+export type DismissStudioFindingsRequest = z.infer<typeof DismissStudioFindingsRequest>;
+
 /**
  * Accept or reject changes a synthesis proposed. For a conflict, `pick` is the evidence id of the
  * side the person goes with (accepting without one only notes it).

@@ -9,6 +9,14 @@
   /* Long URLs and tokens wrap; code blocks and tables scroll inside their own boxes. */
   overflow-wrap: break-word;
 }
+/* Product Studio's documents: the app's body size, not a transcript's reading size. */
+.markdown.markdown-compact {
+  @apply text-xs leading-relaxed;
+}
+.markdown.markdown-compact :is(h1, h2, h3) {
+  @apply text-xs;
+}
+
 .markdown > * + * {
   margin-top: 0.7em;
 }

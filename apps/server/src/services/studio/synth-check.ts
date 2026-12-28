@@ -53,9 +53,10 @@ export async function checkCode(
     if (!current || !found) return;
     run.step(`Checking the code: ${found.d.name} › ${found.c.name} (${checked + 1} of ${total})`);
     const doc = studio.doc(projectId);
-    const mine = doc.evidence.filter(
-      (e) => e.capabilityId === id || found.c.evidence.includes(e.id),
-    );
+    const dismissed = new Set(doc.dismissed);
+    const mine = doc.evidence
+      .filter((e) => !dismissed.has(e.id))
+      .filter((e) => e.capabilityId === id || found.c.evidence.includes(e.id));
     const terms = searchTerms(found.c, mine);
     const hits = searchCode(root, units, terms);
     const searched = [...new Set(hits.map((h) => h.at.split("/").slice(0, 2).join("/")))];

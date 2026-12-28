@@ -31,7 +31,7 @@ export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
   current: "Current state",
   vision: "Product vision",
   sources: "Sources",
-  evidence: "Evidence",
+  evidence: "Findings",
   synthesize: "Synthesize",
   scans: "Synthesize",
   review: "Review",

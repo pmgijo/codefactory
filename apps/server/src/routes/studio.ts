@@ -6,6 +6,7 @@ import {
   ClearStudioRequest,
   DecideStudioChangesRequest,
   DecideStudioStoriesRequest,
+  DismissStudioFindingsRequest,
   DraftStudioVisionRequest,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
@@ -105,6 +106,9 @@ export function projectStudioRoutes(s: AppServices) {
     .post("/:id/studio/codebase", (c) => c.json<StudioView>(s.studio.codebase.index(id(c))))
     .post("/:id/studio/clear", jsonBody(ClearStudioRequest), (c) =>
       c.json<StudioView>(s.studio.clear(id(c), c.req.valid("json").what)),
+    )
+    .post("/:id/studio/findings/dismiss", jsonBody(DismissStudioFindingsRequest), (c) =>
+      c.json<StudioView>(s.studio.dismiss(id(c), c.req.valid("json"))),
     )
     .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
       c.json<StudioView>(s.studio.review.decide(id(c), c.req.valid("json"))),

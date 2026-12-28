@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
 import {
+  STUDIO_EVIDENCE_KEPT,
   StudioAppProfile,
   StudioCodebase,
   StudioConflictSide,
@@ -422,6 +423,11 @@ export const StudioDoc = z.object({
   appProfiles: z.array(StudioAppProfile).default([]),
   /** The codebase step's last run, with the as-is map; null until it first runs. */
   codebase: StudioCodebase.nullable().default(null),
+  /**
+   * Findings (evidence) the person dismissed, by id: synthesis leaves them out and reading the
+   * source again doesn't bring them back, since an unchanged claim keeps its id.
+   */
+  dismissed: z.array(z.string().min(1)).max(STUDIO_EVIDENCE_KEPT).default([]),
   /** Changes syntheses proposed: pending ones first to review, then the decided ones. */
   changes: z.array(StudioChange).default([]),
   createdAt: Timestamp,

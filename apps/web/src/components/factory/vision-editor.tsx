@@ -1,17 +1,21 @@
 import { type ParsedVision, parseVision } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileWarning, ShieldAlert } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SectionLabel } from "@/components/common/bits";
 import { SaveDiffDialog } from "@/components/editor/save-diff-dialog";
 import { CodeEditor } from "@/components/on-demand";
+import { ResizeHandle } from "@/components/shell/resize-handle";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { factoryKeys, useVision } from "@/lib/factory";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
+
+/** Where the vision editor keeps its preview's width, per browser. */
+const PREVIEW_WIDTH_KEY = "codefactory.vision.previewWidth";
 
 const SECTIONS: { key: keyof Omit<ParsedVision, "protectedAreas">; label: string }[] = [
   { key: "goals", label: "Goals" },
@@ -152,6 +156,18 @@ export function VisionEditor({
     if (proposedKey && proposedContents) setDraft(proposedContents);
   }, [proposedKey, proposedContents]);
   const parsed = useMemo(() => parseVision(draft ?? ""), [draft]);
+  // The live preview's width, dragged on the splitter and kept per browser; null splits evenly.
+  const split = useRef<HTMLDivElement>(null);
+  const [previewWidth, setPreviewWidth] = useState<number | null>(() => {
+    const kept = Number(localStorage.getItem(PREVIEW_WIDTH_KEY));
+    return Number.isFinite(kept) && kept > 0 ? kept : null;
+  });
+  const resizePreview = (next: number) => {
+    const total = split.current?.clientWidth ?? 1200;
+    const width = Math.round(Math.min(Math.max(next, 280), Math.max(280, total - 320)));
+    setPreviewWidth(width);
+    localStorage.setItem(PREVIEW_WIDTH_KEY, String(width));
+  };
   const save = useMutation({
     mutationFn: () => client.factory.saveVision(projectId, draft ?? ""),
     onSuccess: (res) => {
@@ -204,8 +220,11 @@ export function VisionEditor({
           {exists ? "Save" : "Create vision file"}
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 border-r border-border" data-testid="vision-editor">
+      <div ref={split} className="flex min-h-0 flex-1">
+        <div
+          className={cn("min-w-0 flex-1", !renderPreview && "border-r border-border")}
+          data-testid="vision-editor"
+        >
           {draft === null ? (
             <div className="space-y-2 p-6">
               <Skeleton className="h-5 w-1/3" />
@@ -221,12 +240,25 @@ export function VisionEditor({
           )}
         </div>
         {renderPreview ? (
-          <aside
-            className="hidden min-w-0 flex-1 overflow-hidden lg:flex"
-            data-testid="vision-live-preview"
-          >
-            {renderPreview(draft ?? "")}
-          </aside>
+          <>
+            <ResizeHandle
+              value={previewWidth ?? (split.current?.clientWidth ?? 1200) / 2}
+              direction={-1}
+              onResize={resizePreview}
+              onReset={() => {
+                setPreviewWidth(null);
+                localStorage.removeItem(PREVIEW_WIDTH_KEY);
+              }}
+              label="Resize the editor and preview"
+            />
+            <aside
+              className={cn("hidden min-w-0 overflow-hidden lg:flex", !previewWidth && "flex-1")}
+              style={previewWidth ? { width: previewWidth, flex: "none" } : undefined}
+              data-testid="vision-live-preview"
+            >
+              {renderPreview(draft ?? "")}
+            </aside>
+          </>
         ) : (
           <aside className="hidden w-80 shrink-0 overflow-y-auto p-5 scroll-thin lg:block">
             {!compact && (

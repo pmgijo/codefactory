@@ -1,4 +1,5 @@
 import {
+  type DismissStudioFindingsRequest,
   PRODUCT_STUDIO_ENV,
   type Project,
   STUDIO_CODE_SOURCE,
@@ -330,6 +331,21 @@ export class StudioService {
       codeEvidence: null,
       evidence: d.evidence.filter((e) => e.sourceId !== STUDIO_CODE_SOURCE),
     }));
+    return this.view(projectId);
+  }
+
+  /** Dismiss findings (synthesis leaves them out) or restore them. */
+  dismiss(projectId: string, req: DismissStudioFindingsRequest): StudioView {
+    this.update(projectId, (d) => {
+      const set = new Set(d.dismissed);
+      for (const id of req.ids) {
+        if (req.dismissed) set.add(id);
+        else set.delete(id);
+      }
+      // Ids of findings that no longer exist drop out, so the list stays bounded.
+      const live = new Set(d.evidence.map((e) => e.id));
+      return { ...d, dismissed: [...set].filter((id) => live.has(id)) };
+    });
     return this.view(projectId);
   }
 

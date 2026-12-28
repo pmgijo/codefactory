@@ -47,6 +47,8 @@ export interface StudioApi {
   mapCodebase(projectId: string): Promise<StudioView>;
   /** Clear Studio's data for the project: everything, or only the current-state map. */
   clearStudio(projectId: string, what: "all" | "code"): Promise<StudioView>;
+  /** Dismiss findings so synthesis leaves them out, or restore them. */
+  dismissFindings(projectId: string, ids: string[], dismissed: boolean): Promise<StudioView>;
   /** Read a source into evidence again. */
   readEvidence(projectId: string, sourceId: string): Promise<StudioView>;
   /** Accept or reject changes a synthesis proposed; 400 `studio_change_not_found`. */
@@ -107,6 +109,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     cancelScan: (id, runId) => post(`${base(id)}/scans/${enc(runId)}/cancel`, {}, asView),
     mapCodebase: (id) => post(`${base(id)}/codebase`, {}, asView),
     clearStudio: (id, what) => post(`${base(id)}/clear`, { what }, asView),
+    dismissFindings: (id, ids, dismissed) =>
+      post(`${base(id)}/findings/dismiss`, { ids, dismissed }, asView),
     readEvidence: (id, s) => post(`${base(id)}/sources/${enc(s)}/evidence`, {}, asView),
     decideChanges: (id, req) => post(`${base(id)}/changes/decide`, req, asView),
     addSignal: (id, req) => post(`${base(id)}/signals`, req, asView),

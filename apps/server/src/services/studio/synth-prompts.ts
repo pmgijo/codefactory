@@ -105,6 +105,9 @@ export type BreakdownAnswer = z.infer<typeof BreakdownAnswer>;
 export function evidenceLines(doc: StudioDoc, evidence: StudioEvidence[], max = 600): string {
   const title = new Map(doc.sources.map((s) => [s.id, s.title]));
   const cap = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c.name])));
+  // Findings the person dismissed are left out of every brief.
+  const dismissed = new Set(doc.dismissed);
+  evidence = evidence.filter((e) => !dismissed.has(e.id));
   const lines = evidence.slice(0, max).map((e) => {
     const from = e.sourceId === "code" ? "Code" : (title.get(e.sourceId) ?? "Source");
     const backs = e.capabilityId ? (cap.get(e.capabilityId) ?? "unmapped") : "unmapped";

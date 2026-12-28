@@ -171,7 +171,7 @@ export function BacklogPage({
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">
           Add sources, then press Synthesize. A panel of specialists weighs your vision, the
-          evidence from your sources and the code, debates, and builds the domains, capabilities,
+          findings from your sources and the code, debates, and builds the domains, capabilities,
           epics and stories.
           <div className="mt-3 flex justify-center gap-2">
             <Button size="sm" variant="outline" asChild>

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Compass, FolderSearch, Layers } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { liveFindings } from "./evidence-list";
 import { StepMark, type StepState } from "./step-mark";
 import { pendingChanges } from "./synth-bits";
 import { ReadingNow } from "./synth-flow";
@@ -133,7 +134,7 @@ export function SynthBoard({
   onEvidence: () => void;
   children: ReactNode;
 }) {
-  const claims = view.doc.evidence.length;
+  const claims = liveFindings(view).length;
   const running = run?.status === "running";
   const failed = run?.status === "failed";
   const mapTurns = run?.debate.filter((t) => !t.capabilityId) ?? [];
@@ -182,14 +183,14 @@ export function SynthBoard({
                 type="button"
                 onClick={onEvidence}
                 disabled={claims === 0}
-                title={claims > 0 ? "See the evidence" : undefined}
+                title={claims > 0 ? "See the findings" : undefined}
                 className="-mx-2 block w-[calc(100%+1rem)] rounded-md px-2 text-left enabled:hover:bg-accent/50"
               >
                 <Row
                   mark={<StepMark n={1} state={reading ? "now" : run ? "done" : "todo"} />}
-                  label="Gathers the evidence"
-                  hint="Sources and code, as short claims"
-                  value={claims > 0 ? `${claims} claims` : undefined}
+                  label="Gathers the findings"
+                  hint="Sources and code, as short findings"
+                  value={claims > 0 ? `${claims} findings` : undefined}
                 />
               </button>
               {reading && <ReadingNow view={view} run={run} />}

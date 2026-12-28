@@ -24,7 +24,7 @@ const WHAT = {
   code: {
     title: "Clear the current-state map?",
     lines: [
-      "Deleted: the map of what the code does, each unit's profile, and the evidence taken from the code.",
+      "Deleted: the map of what the code does, each unit's profile, and the findings taken from the code.",
       "Kept: your sources, the backlog, decisions, runs, and every file in your repository.",
       "Map existing code again whenever you like; it reads the code from scratch.",
     ],
@@ -33,7 +33,7 @@ const WHAT = {
   all: {
     title: "Clear all of Product Studio's data for this project?",
     lines: [
-      "Deleted: sources and their saved text, evidence, the backlog and its decisions, synthesis runs and debates, signals, brainstorms, and the current-state map.",
+      "Deleted: sources and their saved text, findings, the backlog and its decisions, synthesis runs and debates, signals, brainstorms, and the current-state map.",
       "Kept: files in your repository, such as the vision file and the legacy inventory, and the usage already counted.",
       "This can't be undone.",
     ],
@@ -64,7 +64,7 @@ export function StudioStorage({ projectId, view }: { projectId: string; view: St
         {(
           [
             ["Map and decisions", record],
-            ["Runs, evidence, current state", work],
+            ["Runs, findings, current state", work],
             ["Sources' saved text", sources],
           ] as const
         ).map(([label, bytes]) => (
