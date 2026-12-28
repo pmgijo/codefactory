@@ -340,6 +340,13 @@ describe("Product Studio routes", () => {
         .flatMap((d: { capabilities: { state: string }[] }) => d.capabilities)
         .filter((c: { state: string }) => c.state === "built"),
     );
+    // No epic or story is on the map, so the backlog holds no work, until something is accepted.
+    const backlog = (await api("GET", base)).body.doc;
+    expect(
+      backlog.domains.flatMap((d: { capabilities: { epics: unknown[] }[] }) =>
+        d.capabilities.flatMap((c) => c.epics),
+      ),
+    ).toEqual([]);
     const waiting = done.body.doc.changes
       .filter((c: { status: string; op: string }) => c.status === "pending" && c.op !== "dispute")
       .map((c: { id: string }) => c.id);

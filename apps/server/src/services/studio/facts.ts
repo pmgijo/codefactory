@@ -147,3 +147,45 @@ export function settleFacts(doc: StudioDoc): StudioDoc {
   const gone = new Set(facts.map((c) => c.id));
   return { ...doc, domains, changes: [...extra, ...doc.changes.filter((c) => !gone.has(c.id))] };
 }
+
+/**
+ * Work that reached the map without the person's accept (runs before Review held everything,
+ * and breakdowns that filled a capability directly) goes back to Review: each epic's proposed
+ * stories become one waiting change, and the epic leaves the map when nothing decided is left in
+ * it. Stories they added from a brainstorm, and anything accepted or handed, stay where they are.
+ */
+export function settleUnreviewed(doc: StudioDoc): StudioDoc {
+  const moved: StudioChange[] = [];
+  const domains = doc.domains.map((d) => ({
+    ...d,
+    capabilities: d.capabilities.map((c) => ({
+      ...c,
+      epics: c.epics.flatMap((e) => {
+        const loose = e.stories.filter((s) => s.status === "proposed" && !s.fromBrainstorm);
+        if (loose.length === 0) return [e];
+        const kept = e.stories.filter((s) => !loose.includes(s));
+        const id = `unreviewed-${e.id}`.slice(0, 200);
+        if (!doc.changes.some((x) => x.id === id))
+          moved.push({
+            ...blankChange(
+              doc.scans[0]?.id ?? "earlier",
+              "add-epic",
+              d.name,
+              `Add epic ${e.title} to ${c.name}`,
+            ),
+            id,
+            capabilityId: c.id,
+            epicId: kept.length ? `${e.id}-review` : e.id,
+            epic: { ...e, id: kept.length ? `${e.id}-review` : e.id, stories: loose },
+            after: [e.title, e.summary, ...loose.map((s) => `- ${s.title}`)]
+              .filter(Boolean)
+              .join("\n"),
+            why: c.gap?.line ? `Closes the gap: ${c.gap.line}` : "",
+          });
+        return kept.length ? [{ ...e, stories: kept }] : [];
+      }),
+    })),
+  }));
+  if (moved.length === 0) return doc;
+  return { ...doc, domains, changes: [...moved, ...doc.changes] };
+}

@@ -38,7 +38,11 @@ function setup(kind: "github" | "local" = "github", jiraOn = false) {
                 id: "e1",
                 title: "Book visits",
                 source: { kind: "source", label: "Credit policy 4.2.1" },
-                stories: [story("a", "accepted"), story("b", "proposed")],
+                // A proposed story they added from a brainstorm stays on the map until they decide.
+                stories: [
+                  story("a", "accepted"),
+                  { ...story("b", "proposed"), fromBrainstorm: true },
+                ],
               },
             ],
           },

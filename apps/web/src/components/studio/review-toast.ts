@@ -1,5 +1,6 @@
-import type { StudioChange } from "@codefactory/contracts";
+import type { StudioChange, StudioView } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 /**
@@ -55,4 +56,48 @@ export function useAcceptedToast(projectId: string) {
       },
     });
   };
+}
+
+/**
+ * Watches for a Break down to finish and says what it proposed, with a way to Review: "4 stories
+ * for Site visit wait in Review". A breakdown is a run focused on one capability.
+ */
+export function useBreakdownToast(projectId: string, view: StudioView | undefined) {
+  const navigate = useNavigate();
+  const watching = useRef<string | null>(null);
+  useEffect(() => {
+    if (!view) return;
+    const running = view.doc.scans.find((s) => s.status === "running" && s.progress?.total === 1);
+    if (running) {
+      watching.current = running.id;
+      return;
+    }
+    const id = watching.current;
+    if (!id) return;
+    const run = view.doc.scans.find((s) => s.id === id);
+    if (!run || run.status === "running") return;
+    watching.current = null;
+    if (run.status !== "done") return;
+    const stories = view.doc.changes
+      .filter((c) => c.runId === id && c.status === "pending")
+      .reduce((n, c) => n + (c.epic?.stories.length ?? (c.story ? 1 : 0)), 0);
+    toast.success(
+      stories
+        ? `${stories} ${stories === 1 ? "story" : "stories"} for ${run.focus} ${stories === 1 ? "waits" : "wait"} in Review`
+        : `The panel found nothing to add for ${run.focus}`,
+      stories
+        ? {
+            action: {
+              label: "View",
+              onClick: () =>
+                void navigate({
+                  to: "/projects/$projectId/studio",
+                  params: { projectId },
+                  search: { page: "review" },
+                }),
+            },
+          }
+        : undefined,
+    );
+  }, [view, projectId, navigate]);
 }

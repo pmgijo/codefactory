@@ -223,23 +223,32 @@ export function BreakDownButton({
   className?: string;
 }) {
   const running = view.doc.scans.find((s) => s.status === "running");
-  const mine = running?.focus && running.progress?.total === 1;
+  const name = view.doc.domains
+    .flatMap((d) => d.capabilities)
+    .find((c) => c.id === capabilityId)?.name;
+  // Only the capability being broken down spins; the others wait, saying why.
+  const mine = !!running && running.progress?.total === 1 && running.focus === name;
   const run = useStudioAction(projectId, (c, id, cap: string) => c.studio.runScan(id, "", cap), {
-    success: "The panel is breaking it down. Its debate is on the Synthesize page.",
+    success: "The panel is breaking it down. Its stories will wait in Review.",
   });
+  const busy = run.isPending && run.variables === capabilityId;
   return (
     <Button
       size={size}
       variant="outline"
       className={cn("shrink-0", className)}
       disabled={!!running || run.isPending}
-      title="The specialist panel drafts epics and stories with acceptance criteria, critiques them and agrees"
+      title={
+        running && !mine
+          ? `Wait: the panel is working on ${running.focus || "a synthesis"}`
+          : "The specialist panel drafts epics and stories with acceptance criteria, critiques them and agrees; they wait in Review for your yes"
+      }
       onClick={(e) => {
         e.stopPropagation();
         run.mutate(capabilityId);
       }}
     >
-      {mine || run.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
+      {mine || busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
       {label}
     </Button>
   );

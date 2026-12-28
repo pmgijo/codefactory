@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-dedupe";
 import { applyChange, blankChange, splitNewCapability } from "../src/services/studio/changes";
 import { ALREADY_IN_BACKLOG, dropInBacklog } from "../src/services/studio/coverage";
-import { settleFacts } from "../src/services/studio/facts";
+import { settleFacts, settleUnreviewed } from "../src/services/studio/facts";
 import { parityChanges } from "../src/services/studio/parity-changes";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
@@ -329,5 +329,73 @@ describe("what the code already does", () => {
     expect(out.domains[0]?.capabilities.map((c) => c.id)).toEqual(["b1", "p1"]);
     expect(out.changes.map((c) => c.op)).toEqual(["add-epic"]);
     expect(out.changes[0]?.epic?.title).toBe("Nothing lists servers");
+  });
+});
+
+describe("work that reached the map without an accept", () => {
+  it("goes back to Review, keeping decided and brainstormed stories in place", () => {
+    const s = (id: string, status: string, fromBrainstorm = false) => ({
+      id,
+      title: id,
+      summary: "",
+      acceptanceCriteria: [],
+      status,
+      issue: null,
+      handedAt: null,
+      jira: null,
+      fromBrainstorm,
+      evidence: [],
+      kind: "story",
+    });
+    const doc = {
+      scans: [],
+      evidence: [],
+      changes: [],
+      domains: [
+        {
+          id: "d",
+          name: "Valuation",
+          summary: "",
+          capabilities: [
+            {
+              id: "c1",
+              name: "Site visit",
+              summary: "",
+              state: "missing",
+              gap: null,
+              decision: null,
+              evidence: [],
+              epics: [
+                {
+                  id: "e1",
+                  title: "Old run",
+                  summary: "",
+                  source: { kind: "code", ref: null, label: "" },
+                  stories: [s("p1", "proposed"), s("ok", "accepted"), s("mine", "proposed", true)],
+                  jira: null,
+                  review: null,
+                  decision: null,
+                },
+                {
+                  id: "e2",
+                  title: "All loose",
+                  summary: "",
+                  source: { kind: "code", ref: null, label: "" },
+                  stories: [s("p2", "proposed")],
+                  jira: null,
+                  review: null,
+                  decision: null,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as unknown as StudioDoc;
+    const out = settleUnreviewed(doc);
+    const epics = out.domains[0]?.capabilities[0]?.epics ?? [];
+    expect(epics.map((e) => [e.id, e.stories.map((x) => x.id)])).toEqual([["e1", ["ok", "mine"]]]);
+    expect(out.changes.map((c) => c.epic?.stories.map((x) => x.id))).toEqual([["p1"], ["p2"]]);
+    expect(settleUnreviewed(out)).toBe(out);
   });
 });

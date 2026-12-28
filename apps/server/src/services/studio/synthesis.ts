@@ -405,8 +405,8 @@ export class StudioSynthesis {
         capabilityId: found.c.id,
         turns: result.turns,
       })),
-      // A capability with nothing under it yet takes the breakdown straight away.
-      direct: found.c.epics.length === 0,
+      // Like every synthesis, a breakdown only proposes: its epics wait in Review.
+      direct: false,
     });
   }
 

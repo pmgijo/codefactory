@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/bits";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { BacklogPage } from "@/components/studio/backlog-page";
 import { CurrentStatePage } from "@/components/studio/current-state-page";
+import { useBreakdownToast } from "@/components/studio/review-toast";
 import { SourcesPage } from "@/components/studio/sources-page";
 import { type BacklogMode, StudioNav, type StudioPageKey } from "@/components/studio/studio-nav";
 import { StudioSettings } from "@/components/studio/studio-settings";
@@ -75,6 +76,7 @@ export function StudioPage({
   // On wider screens the app's sidebar lists the studio's pages; phones keep the studio's own.
   const { drawerNav } = useViewport();
   const { data: view, isPending, error } = useStudio(projectId);
+  useBreakdownToast(projectId, view);
   // The landing page is chosen once, when the record first loads, so saving the vision
   // doesn't move you off the page you're on.
   const [landing, setLanding] = useState<StudioPageKey | null>(null);
