@@ -5,7 +5,7 @@ import type {
   UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { Check, ExternalLink, RotateCcw, X } from "lucide-react";
+import { ExternalLink, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { STAGE_DOT, STAGE_LABEL, type StoryStage, storyStage } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
+import { DecideButton } from "./decide-buttons";
 
 /** A story's stage as a dot and a word. */
 export function StageChip({ stage, className }: { stage: StoryStage; className?: string }) {
@@ -173,19 +174,20 @@ export function StoryDetail({
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {story.status !== "accepted" && (
-              <Button size="sm" disabled={update.isPending} onClick={() => save("accepted")}>
-                <Check /> Accept
-              </Button>
+              <DecideButton
+                kind="accept"
+                size="sm"
+                disabled={update.isPending}
+                onClick={() => save("accepted")}
+              />
             )}
             {story.status !== "rejected" && (
-              <Button
+              <DecideButton
+                kind="reject"
                 size="sm"
-                variant="outline"
                 disabled={update.isPending}
                 onClick={() => save("rejected")}
-              >
-                <X /> Reject
-              </Button>
+              />
             )}
             {story.status !== "proposed" && (
               <Button

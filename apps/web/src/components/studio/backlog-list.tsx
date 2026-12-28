@@ -1,11 +1,12 @@
 import type { DecideStudioStoriesRequest, StudioView } from "@codefactory/contracts";
-import { Check, ChevronRight, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioAction } from "@/lib/studio";
 import { type StoryRow, type StoryStage, storyRows } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
+import { DecideButton } from "./decide-buttons";
 import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
 
 /** The list's filters: by stage, in the order a review goes. */
@@ -99,22 +100,9 @@ export function BacklogList({
           data-testid="studio-selection"
         >
           <span className="text-xs font-medium">{selected.length} selected</span>
-          <Button
+          <DecideButton
+            kind="reject"
             size="sm"
-            variant="outline"
-            disabled={decidable.length === 0 || decide.isPending}
-            onClick={() =>
-              decide.mutate(
-                { storyIds: decidable.map((r) => r.story.id), status: "accepted" },
-                { onSuccess: clear },
-              )
-            }
-          >
-            <Check /> Accept
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
             disabled={decidable.length === 0 || decide.isPending}
             onClick={() =>
               decide.mutate(
@@ -122,9 +110,18 @@ export function BacklogList({
                 { onSuccess: clear },
               )
             }
-          >
-            <X /> Reject
-          </Button>
+          />
+          <DecideButton
+            kind="accept"
+            size="sm"
+            disabled={decidable.length === 0 || decide.isPending}
+            onClick={() =>
+              decide.mutate(
+                { storyIds: decidable.map((r) => r.story.id), status: "accepted" },
+                { onSuccess: clear },
+              )
+            }
+          />
           {actions?.(selected, clear)}
           <Button size="sm" variant="ghost" className="ml-auto" onClick={clear}>
             Clear

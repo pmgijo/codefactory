@@ -1,10 +1,10 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
-import { Check, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ChangeRow, sided } from "./changes-review";
+import { DecideButton } from "./decide-buttons";
 
 /**
  * Review grouped by feature, then capability: each feature a header with Accept all, each
@@ -93,23 +93,23 @@ function GroupSection({
             {mix(group.changes)}
           </span>
         </button>
-        <Button
-          size="xs"
-          variant="ghost"
+        <DecideButton
+          kind="reject"
+          wide
           disabled={decide.isPending}
           onClick={() => decide.mutate("reject")}
         >
-          Reject
-        </Button>
-        <Button
-          size="xs"
-          variant="outline"
+          Reject all
+        </DecideButton>
+        <DecideButton
+          kind="accept"
+          wide
           disabled={decide.isPending || acceptable === 0}
           title={acceptable === 0 ? "Pick a side on each decision inside first" : undefined}
           onClick={() => decide.mutate("accept")}
         >
-          <Check /> Accept {acceptable}
-        </Button>
+          Accept all
+        </DecideButton>
       </div>
       {open && (
         <ul className="border-t border-border bg-muted/20 pl-8">
@@ -155,21 +155,22 @@ function FeatureHeader({
         {groups.length} {groups.length === 1 ? "capability" : "capabilities"} · {mix(changes)}
       </span>
       <div className="ml-auto flex shrink-0 gap-1">
-        <Button
-          size="xs"
-          variant="ghost"
+        <DecideButton
+          kind="reject"
+          wide
           disabled={decide.isPending}
           onClick={() => decide.mutate("reject")}
         >
           Reject all
-        </Button>
-        <Button
-          size="xs"
+        </DecideButton>
+        <DecideButton
+          kind="accept"
+          wide
           disabled={decide.isPending || acceptable === 0}
           onClick={() => decide.mutate("accept")}
         >
-          <Check /> Accept all {acceptable}
-        </Button>
+          Accept all
+        </DecideButton>
       </div>
     </div>
   );
