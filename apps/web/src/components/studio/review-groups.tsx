@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 import { ChangeRow, sided } from "./changes-review";
 
 /**
- * Review grouped by capability: each capability a section that folds, with how many of its
- * changes are new, changed or wait for a decision, and Accept or Reject for the whole capability.
- * Open it to decide change by change.
+ * Review grouped by feature, then capability: each feature a header with Accept all, each
+ * capability under it a row that folds, with how many of its changes are new, changed or wait for
+ * a decision, and Accept or Reject for the whole capability. Open it to decide change by change.
  */
 
 interface Group {
@@ -75,7 +75,7 @@ function GroupSection({
   const acceptable = group.changes.filter((c) => !sided(c)).length;
   return (
     <li className="border-b border-border" data-testid="studio-change-group">
-      <div className="flex min-h-10 items-center gap-2 px-5 py-1.5">
+      <div className="flex min-h-9 items-center gap-2 py-1 pr-5 pl-9">
         <button
           type="button"
           aria-expanded={open}
@@ -89,7 +89,6 @@ function GroupSection({
             )}
           />
           <span className="min-w-0 truncate text-xs font-medium">{group.name}</span>
-          <span className="shrink-0 text-2xs text-muted-foreground">{group.domain}</span>
           <span className="ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums">
             {mix(group.changes)}
           </span>
@@ -113,7 +112,7 @@ function GroupSection({
         </Button>
       </div>
       {open && (
-        <ul className="border-t border-border bg-muted/20 pl-4">
+        <ul className="border-t border-border bg-muted/20 pl-8">
           {group.changes.map((c) => (
             <ChangeRow
               key={c.id}
@@ -129,6 +128,52 @@ function GroupSection({
   );
 }
 
+/** A feature's header: its name, its capabilities and changes, and Accept or Reject for all. */
+function FeatureHeader({
+  projectId,
+  name,
+  groups,
+}: {
+  projectId: string;
+  name: string;
+  groups: Group[];
+}) {
+  const changes = groups.flatMap((g) => g.changes);
+  const decide = useStudioAction(projectId, (c, id, decision: "accept" | "reject") =>
+    c.studio.decideChanges(id, {
+      ids: changes.filter((x) => decision === "reject" || !sided(x)).map((x) => x.id),
+      decision,
+      pick: null,
+    }),
+  );
+  const acceptable = changes.filter((c) => !sided(c)).length;
+  return (
+    <div className="flex min-h-10 items-center gap-2 border-b border-border bg-muted/40 px-5 py-1.5">
+      <h3 className="min-w-0 truncate text-xs font-semibold">{name}</h3>
+      <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+        {groups.length} {groups.length === 1 ? "capability" : "capabilities"} · {mix(changes)}
+      </span>
+      <div className="ml-auto flex shrink-0 gap-1">
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={decide.isPending}
+          onClick={() => decide.mutate("reject")}
+        >
+          Reject all
+        </Button>
+        <Button
+          size="xs"
+          disabled={decide.isPending || acceptable === 0}
+          onClick={() => decide.mutate("accept")}
+        >
+          <Check /> Accept all {acceptable}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function ChangeGroups({
   projectId,
   view,
@@ -141,6 +186,7 @@ export function ChangeGroups({
   onShowDebate: (change: StudioChange) => void;
 }) {
   const groups = groupsOf(view, changes);
+  const features = [...new Set(groups.map((g) => g.domain))];
   // A short review opens every capability; a long one starts folded so it reads as a list.
   const [open, setOpen] = useState<Set<string>>(() =>
     groups.length <= 4 ? new Set(groups.map((g) => g.key)) : new Set(),
@@ -153,18 +199,28 @@ export function ChangeGroups({
       return next;
     });
   return (
-    <ul>
-      {groups.map((g) => (
-        <GroupSection
-          key={g.key}
-          projectId={projectId}
-          view={view}
-          group={g}
-          open={open.has(g.key)}
-          onToggle={() => toggle(g.key)}
-          onShowDebate={onShowDebate}
-        />
-      ))}
-    </ul>
+    <div>
+      {features.map((f) => {
+        const mine = groups.filter((g) => g.domain === f);
+        return (
+          <section key={f} aria-label={f} data-testid="studio-change-feature">
+            <FeatureHeader projectId={projectId} name={f} groups={mine} />
+            <ul>
+              {mine.map((g) => (
+                <GroupSection
+                  key={g.key}
+                  projectId={projectId}
+                  view={view}
+                  group={g}
+                  open={open.has(g.key)}
+                  onToggle={() => toggle(g.key)}
+                  onShowDebate={onShowDebate}
+                />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
