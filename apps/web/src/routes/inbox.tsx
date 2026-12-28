@@ -4,7 +4,8 @@ import { AlertTriangle, CheckCheck, Inbox } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState, SectionLabel } from "@/components/common/bits";
 import { DismissView, useBulkDismiss } from "@/components/inbox/bulk-dismiss";
-import { FOCUSED_ENTRY, InboxEntry, inboxEntryId } from "@/components/inbox/inbox-entry";
+import { FOCUSED_ENTRY, inboxEntryId } from "@/components/inbox/inbox-entry";
+import { InboxRow } from "@/components/inbox/inbox-row";
 import { ConflictCard } from "@/components/project/conflict-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,10 +22,12 @@ const conflictFilters: ReadonlySet<InboxFilter> = new Set(["all", "asks"]);
 
 const FILTERS: { id: InboxFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "asks", label: "Needs an answer" },
+  { id: "asks", label: "Needs you" },
   { id: "reviews", label: "Reviews" },
   { id: "problems", label: "Problems" },
 ];
+
+const LIST = "divide-y divide-border overflow-hidden rounded-lg border border-border bg-card";
 
 const failedRuns = (n: number) => `${n} failed run${n === 1 ? "" : "s"}`;
 
@@ -44,7 +47,7 @@ function DismissFailedRuns({ items }: { items: InboxItem[] }) {
       onClick={() => dismiss.mutate(notices)}
       disabled={dismiss.isPending}
     >
-      Dismiss all
+      Dismiss {failedRuns(notices.length)}
     </Button>
   );
 }
@@ -54,9 +57,7 @@ function InboxLoading() {
   return (
     <div role="status" aria-label="Loading Inbox" aria-busy className="space-y-5">
       <Skeleton className="h-3 w-28" />
-      <Skeleton className="h-24 w-full rounded-xl" />
-      <Skeleton className="h-24 w-full rounded-xl" />
-      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-lg" />
     </div>
   );
 }
@@ -117,6 +118,9 @@ export function InboxPage({ focusItemId }: { focusItemId?: string }) {
     return () => cancelAnimationFrame(frame);
   }, [focusItemId, focusRendered]);
 
+  const { dismiss: notices, stay: asks } = splitForDismiss(groups.flatMap((g) => g.items));
+  const dismissOne = useBulkDismiss((n) => `${n} notice${n === 1 ? "" : "s"}`);
+
   // "Dismiss N" acts on what the view lists: the active tab's groups. Its conflicts stay.
   const viewItems = body === "list" ? groups.flatMap((g) => g.items) : NO_ITEMS;
   const viewConflicts =
@@ -129,12 +133,12 @@ export function InboxPage({ focusItemId }: { focusItemId?: string }) {
       <PageHeader
         icon={<Inbox />}
         title="Inbox"
-        meta={countKnown("all") ? `${counts.all} waiting on you` : "Loading…"}
+        meta={countKnown("all") ? `${counts.asks} waiting on you` : "Loading…"}
         actions={<DismissView items={viewItems} alsoStaying={viewConflicts} />}
       />
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-        <div className="mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-6">
-          <div className="mb-6 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card/50 p-0.5 text-xs">
+        <div className="mx-auto w-full max-w-3xl px-4 py-4 sm:px-6">
+          <div className="mb-4 flex w-fit max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card/50 p-0.5 text-xs">
             {FILTERS.map((f) => (
               <button
                 key={f.id}
@@ -178,50 +182,65 @@ export function InboxPage({ focusItemId }: { focusItemId?: string }) {
               Questions, approvals, PRs ready for review and failed runs show up here.
             </EmptyState>
           ) : (
-            <div className="space-y-9">
-              {showConflicts && (
-                <section>
-                  <SectionLabel className="mb-3">Conflicts · {conflictList.length}</SectionLabel>
-                  <div className="space-y-4">
-                    {conflictList.map((c) => (
-                      <div
-                        key={c.id}
-                        id={inboxEntryId(c.id)}
-                        className={cn(c.id === focusItemId && FOCUSED_ENTRY)}
-                        data-focused={c.id === focusItemId || undefined}
-                      >
-                        <ConflictCard conflict={c} />
-                      </div>
-                    ))}
-                  </div>
+            <div className="space-y-5">
+              {(showConflicts || asks.length > 0) && (
+                <section aria-label="Needs you">
+                  <SectionLabel className="mb-1.5">
+                    Needs you · {asks.length + (showConflicts ? conflictList.length : 0)}
+                  </SectionLabel>
+                  {showConflicts && (
+                    <div className="mb-2 space-y-2">
+                      {conflictList.map((c) => (
+                        <div
+                          key={c.id}
+                          id={inboxEntryId(c.id)}
+                          className={cn(c.id === focusItemId && FOCUSED_ENTRY)}
+                          data-focused={c.id === focusItemId || undefined}
+                        >
+                          <ConflictCard conflict={c} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {asks.length > 0 && (
+                    <ul className={LIST}>
+                      {asks.map((item) => (
+                        <InboxRow key={item.id} item={item} focused={item.id === focusItemId} />
+                      ))}
+                    </ul>
+                  )}
                 </section>
               )}
-              {groups.map((g) => (
-                <section key={g.id}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <SectionLabel>
-                      {g.title} · {g.items.length}
-                    </SectionLabel>
-                    {g.id === "run_failed" && <DismissFailedRuns items={g.items} />}
+              {notices.length > 0 && (
+                <section aria-label="Notices">
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <SectionLabel>Notices · {notices.length}</SectionLabel>
+                    <DismissFailedRuns items={notices.filter((i) => i.kind === "run_failed")} />
                   </div>
-                  <div className="space-y-5">
-                    {g.items.map((item) => (
-                      <InboxEntry key={item.id} item={item} focused={item.id === focusItemId} />
+                  <ul className={LIST}>
+                    {notices.map((item) => (
+                      <InboxRow
+                        key={item.id}
+                        item={item}
+                        notice
+                        focused={item.id === focusItemId}
+                        onDismiss={() => dismissOne.mutate([item])}
+                      />
                     ))}
-                  </div>
+                  </ul>
                 </section>
-              ))}
+              )}
             </div>
           )}
 
           {resolved.length > 0 && (
-            <section className="mt-12">
-              <SectionLabel className="mb-3">Recently resolved</SectionLabel>
-              <div className="space-y-3">
+            <section className="mt-6" aria-label="Recently resolved">
+              <SectionLabel className="mb-1.5">Recently resolved</SectionLabel>
+              <ul className={LIST}>
                 {resolved.map((item) => (
-                  <InboxEntry key={item.id} item={item} focused={item.id === focusItemId} />
+                  <InboxRow key={item.id} item={item} notice focused={item.id === focusItemId} />
                 ))}
-              </div>
+              </ul>
             </section>
           )}
         </div>

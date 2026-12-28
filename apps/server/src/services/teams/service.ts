@@ -39,7 +39,7 @@ export interface TeamsServiceDeps {
   /** Requests to Microsoft (tests script them). */
   fetch?: FetchLike;
   now?: () => Date;
-  /** Whether the sign-in asks for SharePoint and OneDrive files (while Product Studio is on). */
+  /** Whether the sign-in asks for SharePoint and OneDrive files (Product Studio's sources). */
   files?: () => boolean;
 }
 

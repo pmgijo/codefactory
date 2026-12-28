@@ -31,7 +31,7 @@ export const DEBATER_LABEL: Record<StudioDebater, string> = {
   experience: "Customer experience",
   policy: "Policy and risk",
   codebase: "Codebase",
-  users: "Users (SOP personas)",
+  users: "User panel",
 };
 
 /** "12 calls · 84k tokens · $0.14", or "cost not reported" when no provider said. */
@@ -39,17 +39,6 @@ export function usageText(u: StudioUsage): string {
   if (u.calls === 0) return "No agent calls yet";
   const cost = u.costUsd === null ? "cost not reported" : money(u.costUsd);
   return `${u.calls} ${u.calls === 1 ? "call" : "calls"} · ${tokens(u.inputTokens + u.outputTokens)} tokens · ${cost}`;
-}
-
-/** When the newest finished synthesis ended, or null before the first. */
-export function lastSynthesis(doc: StudioDoc): string | null {
-  return doc.scans.find((s) => s.status === "done" && !s.focus)?.finishedAt ?? null;
-}
-
-/** Evidence read since the last synthesis, which the next one weighs for the first time. */
-export function newEvidence(doc: StudioDoc): number {
-  const since = lastSynthesis(doc);
-  return since ? doc.evidence.filter((e) => e.at > since).length : doc.evidence.length;
 }
 
 export const pendingChanges = (doc: StudioDoc) => doc.changes.filter((c) => c.status === "pending");
@@ -98,34 +87,34 @@ export function EvidenceChips({
 }
 
 /**
- * The Synthesize button: starts a synthesis (or, with a focus, one area of it) and opens the
- * Synthesize page to watch the panel. Shows how much new evidence is waiting.
+ * The Find the gaps button: starts a synthesis (or, with a focus, one area of it) and opens the
+ * Synthesize page to watch the panel.
  */
 export function SynthesizeButton({
   projectId,
   view,
-  focus = "",
   onStarted,
   className,
 }: {
   projectId: string;
   view: StudioView;
-  focus?: string;
   onStarted?: () => void;
   className?: string;
 }) {
   const navigate = useNavigate();
   const running = view.doc.scans.some((s) => s.status === "running");
   const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
-  const fresh = newEvidence(view.doc);
   const [asking, setAsking] = useState(false);
   // With existing code that isn't mapped yet, the button leads to Current state first.
-  if (!currentStateDone(view) && !running) {
+  // After single areas, the rest of the code is still unread: the whole product needs all of it.
+  const partly = view.doc.codebase?.status === "done" && view.doc.codebase.scope === "areas";
+  if ((partly || !currentStateDone(view)) && !running) {
     return (
       <Button
         size="sm"
+        variant={partly ? "outline" : "default"}
         className={className}
-        title="Synthesis builds on a map of what the code already does; make it once first"
+        title="Gaps are checked against the code, so it is read first"
         onClick={() =>
           void navigate({
             to: "/projects/$projectId/studio",
@@ -136,14 +125,16 @@ export function SynthesizeButton({
       >
         <Layers />
         {view.doc.codebase?.status === "indexing"
-          ? "Mapping current state…"
-          : "Map current state first"}
+          ? "Reading the code…"
+          : partly
+            ? "Read the rest first"
+            : "Read the code first"}
       </Button>
     );
   }
   const pending = pendingChanges(view.doc).length;
   const start = () =>
-    run.mutate(focus.trim(), {
+    run.mutate("", {
       onSuccess: () => {
         setAsking(false);
         onStarted?.();
@@ -158,30 +149,25 @@ export function SynthesizeButton({
     <>
       <Button
         size="sm"
+        // With gaps waiting, deciding on them is the main thing to do, not looking again.
+        variant={pending > 0 ? "outline" : "default"}
         className={className}
         disabled={running || run.isPending}
         title="The specialist panel weighs all the findings and the code, debates, and proposes changes for you to review"
         onClick={() => (pending > 0 ? setAsking(true) : start())}
       >
         {running ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {running ? "Synthesizing…" : "Synthesize"}
-        {!running && fresh > 0 && (
-          <span className="rounded-full bg-primary-foreground/20 px-1.5 text-2xs tabular-nums">
-            {fresh} new
-          </span>
-        )}
+        {running ? "Finding gaps…" : pending > 0 ? "Look again" : "Find the gaps"}
       </Button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pending} {pending === 1 ? "change is" : "changes are"} still waiting in Review
+              {pending} {pending === 1 ? "decision is" : "decisions are"} still waiting for you
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {focus.trim()
-                ? `A synthesis of ${focus.trim()} replaces the waiting changes it proposes again and keeps the rest.`
-                : "A new synthesis replaces the waiting changes with a fresh set."}{" "}
-              What you already accepted stays on the map and stays locked.
+              Looking again replaces the waiting gaps with a fresh set. What you already accepted
+              stays on the map and stays locked.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -194,10 +180,10 @@ export function SynthesizeButton({
                 })
               }
             >
-              Review first
+              Decide first
             </AlertDialogCancel>
             <AlertDialogAction onClick={start} disabled={run.isPending}>
-              Synthesize again
+              Look again
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -229,7 +215,7 @@ export function BreakDownButton({
   // Only the capability being broken down spins; the others wait, saying why.
   const mine = !!running && running.progress?.total === 1 && running.focus === name;
   const run = useStudioAction(projectId, (c, id, cap: string) => c.studio.runScan(id, "", cap), {
-    success: "The panel is breaking it down. Its stories will wait in Review.",
+    success: "The panel is breaking it down. Its stories will wait in Decisions.",
   });
   const busy = run.isPending && run.variables === capabilityId;
   return (
@@ -241,7 +227,7 @@ export function BreakDownButton({
       title={
         running && !mine
           ? `Wait: the panel is working on ${running.focus || "a synthesis"}`
-          : "The specialist panel drafts epics and stories with acceptance criteria, critiques them and agrees; they wait in Review for your yes"
+          : "The specialist panel drafts epics and stories with acceptance criteria, critiques them and agrees; they wait in Decisions for your yes"
       }
       onClick={(e) => {
         e.stopPropagation();

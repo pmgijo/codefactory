@@ -9,7 +9,6 @@ import { RoleSessionsRef } from "./orchestration";
 import { ProviderInfo } from "./provider";
 import { RunnerRecord } from "./runners";
 import { Settings } from "./settings";
-import { ServerFeatures } from "./studio";
 import { UpdateStatus } from "./updates";
 import { ScheduledRun } from "./work";
 
@@ -68,8 +67,6 @@ export const Snapshot = z.object({
   runner: RunnerConnectionStatus,
   /** Every runner the server drives, the home runner first, with its live state. */
   runners: z.array(RunnerRecord).default([]),
-  /** Features the server switched on (Product Studio); absent from an older server. */
-  features: ServerFeatures.optional(),
 });
 export type Snapshot = z.infer<typeof Snapshot>;
 

@@ -40,8 +40,9 @@ export function proposeMap(
       for (const m of c.mergeIds) used.add(m);
       capabilities.push({
         id: prev?.id ?? randomUUID(),
-        name: c.name,
-        summary: c.summary,
+        // What is on the map keeps its words: a run finds gaps, it doesn't reword.
+        name: prev?.name ?? c.name,
+        summary: prev?.summary || c.summary,
         state: c.state,
         gap: c.state === "built" ? null : c.gap,
         epics: prev?.epics ?? [],
@@ -172,6 +173,8 @@ export const blankChange = (
   mergeIds: [],
   sides: [],
   positions: [],
+  risk: null,
+  asks: [],
   evidence: [],
   debate: [],
   status: "pending",
@@ -180,6 +183,8 @@ export const blankChange = (
   original: null,
   rework: null,
   parity: null,
+  settles: [],
+  value: null,
 });
 
 /** The proposed map as changes to review, each naming the debate turns behind it. */

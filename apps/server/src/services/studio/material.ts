@@ -170,3 +170,15 @@ export function codeOutline(root: string): { paths: string[]; readme: string; tr
   const readme = readmeName ? readText(join(base, readmeName), README_MAX) : "";
   return { paths, readme, truncated };
 }
+
+/** The longest line an agent is shown whole; generated or minified ones run longer. */
+const LINE_CHARS = 1_000;
+
+/**
+ * A line of code as an agent reads it. One too long is cut with a note saying so: a silent cut
+ * reads as broken code ("the tag is never closed").
+ */
+export function codeLine(line: string): string {
+  if (line.length <= LINE_CHARS) return line;
+  return `${line.slice(0, LINE_CHARS)} [line cut here: ${line.length - LINE_CHARS} more characters, not an error in the code]`;
+}

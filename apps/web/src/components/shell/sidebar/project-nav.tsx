@@ -1,32 +1,41 @@
 import { isFactoryMode, type Project } from "@codefactory/contracts";
 import { Link, type LinkProps, useRouterState } from "@tanstack/react-router";
 import {
-  Bot,
-  CircleDot,
-  Compass,
-  Factory,
-  FolderSearch,
-  GitPullRequest,
+  GitCompareArrows,
+  Hammer,
   Layers,
+  LayoutDashboard,
   LayoutList,
-  Library,
   ListChecks,
-  MessagesSquare,
   Settings2,
-  ShieldAlert,
-  Sparkles,
-  SquareKanban,
-  Target,
-  Workflow,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useAutomations } from "@/lib/automations";
+import { groupOf, sectionAt, workHome } from "@/components/project/sections";
 import { useContextDrafts } from "@/lib/context";
+import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
 import { activeSessions } from "@/lib/session-filter";
-import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { rowActive, rowBase } from "./nav-row";
+
+/** Product Studio's four steps, in order; Discovery holds three pages. */
+const STUDIO_STEPS = [
+  {
+    label: "Discovery",
+    page: "current",
+    pages: ["current", "vision", "sources", "evidence"],
+    icon: Layers,
+  },
+  {
+    label: "Gap analysis",
+    page: "synthesize",
+    pages: ["synthesize", "scans"],
+    icon: GitCompareArrows,
+  },
+  { label: "Decisions", page: "review", pages: ["review"], icon: ListChecks },
+  { label: "Backlog", page: "backlog", pages: ["backlog"], icon: LayoutList },
+] as const;
 
 /** A sidebar link with its icon; `active` marks the page on screen. */
 export function SideLink({
@@ -75,186 +84,70 @@ const Count = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * Every page of a project, in the sidebar (§13): Product Studio's first when it's switched on,
- * then the project's own tabs (Sessions, issues, Requirements, Factory, Pull requests, Security,
- * Automations, Context, Vision, Assistant, Settings), with the counts worth a look. With Studio
- * on, Requirements and Vision are left out: Studio's Sources, Backlog and vision cover them.
+ * A project's entries in the sidebar (§13): its Overview, Product Studio's steps,
+ * then two for engineering, each one page with tabs: **Work** (GitHub issues, Jira, Sessions,
+ * Factory, Pull requests, Security, Automations) and **Setup** (Context, Settings).
  */
 export function ProjectNav({ project }: { project: Project }) {
   const location = useRouterState({ select: (s) => s.location });
-  const studio = useStudioEnabled();
   const sessions = useSnapshotData((s) => activeSessions(s.sessions, project.id).length, 0);
-  const automations =
-    useAutomations(project.id).data?.automations.filter((a) => a.states[0]?.enabled).length ?? 0;
+  const decisions =
+    useOverview().data?.projects.find((p) => p.projectId === project.id)?.analysis?.decisions ?? 0;
   const toReview = useContextDrafts(project.id).data?.drafts.length ?? 0;
   const base = `/projects/${encodeURIComponent(project.id)}`;
   const path = location.pathname;
-  const search = location.search as { tab?: string; page?: string };
+  const search = location.search as { tab?: string; page?: string; archived?: boolean };
   const params = { projectId: project.id };
   const factory = isFactoryMode(project.autonomyMode);
-  const github = project.kind === "github";
-  const jira = Boolean(project.jira);
-  const security = Boolean(project.security || project.sonar);
-  const tab = search.tab === "activity" ? (factory ? "factory" : undefined) : search.tab;
-  const tabActive = (t: string | undefined) => path === base && tab === t;
-  const studioActive = (pages: string[]) =>
+  const section = sectionAt(path, base, search, factory);
+  const group = section && groupOf(section);
+  const studioActive = (pages: readonly string[]) =>
     path === `${base}/studio` && pages.includes(search.page ?? "");
   return (
     <nav aria-label="Project" className="flex flex-col gap-3" data-testid="sidebar-project-nav">
-      {studio && (
-        <Section label="Product" mark="bg-violet-400">
+      <SideLink
+        link={{ to: "/projects/$projectId", params, search: {} }}
+        active={section === "overview"}
+        icon={<LayoutDashboard />}
+      >
+        Overview
+      </SideLink>
+      <Section label="Product" mark="bg-violet-400">
+        {STUDIO_STEPS.map((step) => (
           <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "current" } }}
-            active={studioActive(["current"])}
-            icon={<Layers />}
+            key={step.page}
+            link={{ to: "/projects/$projectId/studio", params, search: { page: step.page } }}
+            active={studioActive(step.pages)}
+            icon={<step.icon />}
+            after={step.page === "review" && decisions > 0 && <Count>{decisions}</Count>}
           >
-            Current state
+            {step.label}
           </SideLink>
-          <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "vision" } }}
-            active={studioActive(["vision"])}
-            icon={<Compass />}
-          >
-            Product vision
-          </SideLink>
-          <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "sources" } }}
-            active={studioActive(["sources", "evidence"])}
-            icon={<FolderSearch />}
-          >
-            Sources
-          </SideLink>
-          <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "synthesize" } }}
-            active={studioActive(["synthesize", "scans"])}
-            icon={<Sparkles />}
-          >
-            Synthesize
-          </SideLink>
-          <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "review" } }}
-            active={studioActive(["review"])}
-            icon={<ListChecks />}
-          >
-            Review
-          </SideLink>
-          <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "backlog" } }}
-            active={studioActive(["backlog"])}
-            icon={<LayoutList />}
-          >
-            Backlog
-          </SideLink>
-          <SideLink
-            link={{ to: "/projects/$projectId/studio", params, search: { page: "settings" } }}
-            active={studioActive(["settings"])}
-            icon={<Settings2 />}
-          >
-            Studio settings
-          </SideLink>
-        </Section>
-      )}
+        ))}
+        <SideLink
+          link={{ to: "/projects/$projectId/studio", params, search: { page: "settings" } }}
+          active={studioActive(["settings"])}
+          icon={<Settings2 />}
+        >
+          Studio settings
+        </SideLink>
+      </Section>
       <Section label="Engineering" mark="bg-primary">
         <SideLink
-          link={{ to: "/projects/$projectId", params, search: {} }}
-          active={tabActive(undefined)}
-          icon={<MessagesSquare />}
+          link={{ to: "/projects/$projectId", params, search: { tab: workHome(factory) } }}
+          active={group === "work"}
+          icon={<Hammer />}
           after={sessions > 0 && <Count>{sessions}</Count>}
         >
-          Sessions
-        </SideLink>
-        {(github || !jira) && (
-          <SideLink
-            link={{ to: "/projects/$projectId", params, search: { tab: "issues" } }}
-            active={tabActive("issues")}
-            icon={<CircleDot />}
-          >
-            GitHub issues
-          </SideLink>
-        )}
-        {jira && (
-          <SideLink
-            link={{ to: "/projects/$projectId", params, search: { tab: "jira" } }}
-            active={tabActive("jira")}
-            icon={<SquareKanban />}
-          >
-            Jira
-          </SideLink>
-        )}
-        {/* With Product Studio on, its Sources and Backlog take the place of Requirements. */}
-        {!studio && (
-          <SideLink
-            link={{ to: "/projects/$projectId/requirements", params }}
-            active={path.startsWith(`${base}/requirements`)}
-            icon={<ListChecks />}
-          >
-            Requirements
-          </SideLink>
-        )}
-        {factory && (
-          <SideLink
-            link={{ to: "/projects/$projectId", params, search: { tab: "factory" } }}
-            active={tabActive("factory")}
-            icon={<Factory />}
-          >
-            Factory
-          </SideLink>
-        )}
-        <SideLink
-          link={{ to: "/projects/$projectId", params, search: { tab: "github" } }}
-          active={tabActive("github")}
-          icon={<GitPullRequest />}
-        >
-          Pull requests
-        </SideLink>
-        {security && (
-          <SideLink
-            link={{ to: "/projects/$projectId", params, search: { tab: "security" } }}
-            active={tabActive("security")}
-            icon={<ShieldAlert />}
-          >
-            Security
-          </SideLink>
-        )}
-        <SideLink
-          link={{ to: "/projects/$projectId/automations", params }}
-          active={path.startsWith(`${base}/automations`)}
-          icon={<Workflow />}
-          after={automations > 0 && <Count>{automations} on</Count>}
-        >
-          Automations
+          Work
         </SideLink>
         <SideLink
           link={{ to: "/projects/$projectId/context", params }}
-          active={path.startsWith(`${base}/context`)}
-          icon={<Library />}
+          active={group === "setup"}
+          icon={<SlidersHorizontal />}
           after={toReview > 0 && <Count>{toReview} to review</Count>}
         >
-          Context
-        </SideLink>
-        {/* Product vision is the same file, so the Vision link shows only without Studio. */}
-        {!studio && (
-          <SideLink
-            link={{ to: "/projects/$projectId/vision", params }}
-            active={path === `${base}/vision`}
-            icon={<Target />}
-          >
-            Vision
-          </SideLink>
-        )}
-        <SideLink
-          link={{ to: "/projects/$projectId/pm", params }}
-          active={path === `${base}/pm`}
-          icon={<Bot />}
-        >
-          Assistant
-        </SideLink>
-        <SideLink
-          link={{ to: "/projects/$projectId", params, search: { tab: "settings" } }}
-          active={tabActive("settings")}
-          icon={<Settings2 />}
-        >
-          Settings
+          Setup
         </SideLink>
       </Section>
     </nav>

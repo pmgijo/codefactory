@@ -7,7 +7,7 @@ import {
 } from "@codefactory/contracts";
 import type { z } from "zod";
 import type { StudioApi } from "../studio-api";
-import { sampleCodebase } from "./studio-codebase-sample";
+import { sampleAreas, sampleCodebase } from "./studio-codebase-sample";
 import { sampleBacklog, sampleDebate, sampleEvidence, sampleLegacy } from "./studio-sample";
 
 /**
@@ -104,6 +104,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           ...d.sources,
           {
             ...req,
+            use: req.use ?? "needs",
+            useNote: req.useNote ?? "",
             id: crypto.randomUUID(),
             readKind: null,
             origin: null,
@@ -126,6 +128,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           {
             id: `s${d.sources.length + 1}`,
             kind: "read",
+            use: req.use ?? "needs",
+            useNote: req.useNote ?? "",
             title:
               "title" in req && req.title
                 ? req.title
@@ -150,6 +154,11 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
             addedAt: now(),
           },
         ],
+      })),
+    setSourcePurpose: async (projectId, sourceId, purpose) =>
+      change(projectId, (d) => ({
+        ...d,
+        sources: d.sources.map((s) => (s.id === sourceId ? { ...s, ...purpose } : s)),
       })),
     removeSource: async (projectId, sourceId) =>
       change(projectId, (d) => ({ ...d, sources: d.sources.filter((s) => s.id !== sourceId) })),
@@ -207,6 +216,16 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       }),
     mapCodebase: async (projectId) =>
       change(projectId, (d) => ({ ...d, ...sampleCodebase(now()) })),
+    setStart: async (projectId, start) => change(projectId, (d) => ({ ...d, start })),
+    compareCurrentApp: async (projectId) => change(projectId, (d) => d),
+    dropChecklistItem: async (projectId, itemId, dropped) =>
+      change(projectId, (d) => ({
+        ...d,
+        currentApp: d.currentApp && {
+          ...d.currentApp,
+          items: d.currentApp.items.map((i) => (i.id === itemId ? { ...i, dropped } : i)),
+        },
+      })),
     clearStudio: async (projectId, what) =>
       change(projectId, (d) =>
         what === "code"
@@ -296,6 +315,28 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
             : c,
         ),
       })),
+    askAboutChange: async (projectId, changeId, question) =>
+      change(projectId, (d) => ({
+        ...d,
+        changes: d.changes.map((c) =>
+          c.id === changeId
+            ? {
+                ...c,
+                asks: [
+                  ...c.asks,
+                  {
+                    id: `ask-${c.asks.length + 1}`,
+                    question,
+                    answer: "Staff would see every member of their own church, not other churches.",
+                    status: "done" as const,
+                    error: null,
+                    at: now(),
+                  },
+                ],
+              }
+            : c,
+        ),
+      })),
     cancelRework: async (projectId, changeId) =>
       change(projectId, (d) => ({
         ...d,
@@ -377,6 +418,28 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
               },
             ],
           })),
+      })),
+    findAreas: (projectId) => change(projectId, (d) => ({ ...d, ...sampleAreas(now()) })),
+    updateArea: (projectId, areaId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        areas: d.areas.map((a) => (a.id === areaId ? { ...a, ...req, edited: true } : a)),
+      })),
+    analyseArea: (projectId, areaId) =>
+      change(projectId, (d) => ({
+        ...d,
+        areaWork: [
+          { areaId, status: "done", files: 40, kept: 12, startedAt: now(), finishedAt: now() },
+          ...d.areaWork.filter((w) => w.areaId !== areaId),
+        ],
+      })),
+    setSystem: (projectId, system, changed) =>
+      change(projectId, (d) => ({
+        ...d,
+        changedSystems: [
+          ...d.changedSystems.filter((s) => s !== system),
+          ...(changed ? [system] : []),
+        ],
       })),
     scanLegacy: async (projectId, module) => {
       legacy.set(projectId, sampleLegacy(module, now()));

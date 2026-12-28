@@ -1,15 +1,17 @@
 import { isFactoryMode } from "@codefactory/contracts";
 import { AutonomyPanel } from "@/components/factory/autonomy-dialog";
-import { OpenFactoryViewButton } from "@/components/factory/factory-actions";
 import { FactoryPanel } from "@/components/factory/factory-panel";
 import { ProjectGithub } from "@/components/github/project-github";
 import { ProjectJiraSettings } from "@/components/jira/jira-settings";
 import { AutomationIntakeSettings } from "@/components/project/automation-intake-settings";
+import { NotSetUp, notSetUp } from "@/components/project/not-set-up";
+import { ProjectHome } from "@/components/project/overview/project-home";
 import { ProjectExecution } from "@/components/project/project-execution";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { ProjectSettings } from "@/components/project/project-settings";
 import { ProjectTiersSettings } from "@/components/project/project-tiers";
 import { RemoveProject } from "@/components/project/remove-project";
+import { workHome } from "@/components/project/sections";
 import { SessionsTab } from "@/components/project/sessions-tab";
 import { ProjectSecuritySettings } from "@/components/security/project-security";
 import { ProjectSecurity } from "@/components/security/security-issues";
@@ -19,14 +21,15 @@ import { WorkPage } from "@/components/work/work-page";
 import { useSnapshot } from "@/lib/queries";
 import { activeSessions, type SessionView, sessionCounts } from "@/lib/session-filter";
 
-/** The pages of a project that share one address; Automations, Context and Vision are routes. */
 /**
- * `sessions` is the landing page; `issues` the GitHub issues (Jira's tasks for a project linked
+ * The pages of a project that share one address; Automations, Context and Vision are routes.
+ * `overview` is the landing page; `issues` the GitHub issues (Jira's tasks for a project linked
  * only to Jira); `jira` the linked Jira space's tasks; `factory` is a factory-mode project's
  * pipeline and controls.
- * `activity` (what Overview was) is kept for old links: it opens Factory or Sessions.
+ * `activity` (an earlier page) is kept for old links: it opens Factory or Sessions.
  */
 export type ProjectTab =
+  | "overview"
   | "issues"
   | "factory"
   | "activity"
@@ -37,9 +40,9 @@ export type ProjectTab =
   | "settings";
 
 /**
- * A project (§8.4, §9, §13): one tab bar for the whole project. Overview, Sessions, GitHub and
+ * A project (§8.4, §9, §13): Overview, Sessions, GitHub and
  * Settings (where the autonomy mode lives) are this page, told apart by `tab`; Automations,
- * Context and Vision are pages of their own under the same tab bar.
+ * Context and Vision are pages of their own.
  */
 export function ProjectPage({
   projectId,
@@ -55,35 +58,29 @@ export function ProjectPage({
   const project = data?.projects.find((p) => p.id === projectId);
   if (!data || !project) return null;
   const factory = isFactoryMode(project.autonomyMode);
-  // The archived list is part of Sessions, whichever tab the address names. Activity (and an old
-  // Overview link) opens the Factory tab of a factory project and Sessions otherwise, as does
-  // Factory for a project that isn't one.
-  const github = project.kind === "github";
-  const jira = Boolean(project.jira);
-  // Issues of a project linked only to Jira are its Jira tasks; a Jira address for a project
-  // without a link shows the issues page, which says how to link one.
-  const issues: ProjectTab = !github && jira ? "jira" : "issues";
-  const asked: ProjectTab =
-    tab === "activity"
-      ? factory
-        ? "factory"
-        : "sessions"
-      : tab === "issues" || (tab === "jira" && !jira)
-        ? issues
-        : tab;
+  const jiraOnly = project.kind !== "github" && Boolean(project.jira);
+  // The archived list is part of Sessions, whichever tab the address names. Activity (an old
+  // address) opens where Work does, and Issues of a project linked only to Jira are its tasks.
   const open: ProjectTab =
-    sessionView === "archived" || (asked === "factory" && !factory) ? "sessions" : asked;
+    sessionView === "archived"
+      ? "sessions"
+      : tab === "activity"
+        ? workHome(factory)
+        : tab === "issues" && jiraOnly
+          ? "jira"
+          : tab;
+  const missing = notSetUp(project, factory, open);
   const active = activeSessions(data.sessions, projectId);
 
   return (
-    <ProjectFrame
-      projectId={projectId}
-      section={open}
-      actions={factory ? <OpenFactoryViewButton projectId={projectId} /> : undefined}
-    >
+    <ProjectFrame projectId={projectId} section={open}>
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         <div className="mx-auto w-full max-w-6xl space-y-8 px-6 py-6">
-          {open === "issues" ? (
+          {open === "overview" ? (
+            <ProjectHome project={project} />
+          ) : missing ? (
+            <NotSetUp projectId={projectId} tab={missing} />
+          ) : open === "issues" ? (
             <WorkPage project={project} source="github" />
           ) : open === "github" ? (
             <ProjectGithub project={project} showIssues={false} />

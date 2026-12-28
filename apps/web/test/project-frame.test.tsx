@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { notSetUp } from "@/components/project/not-set-up";
 import { ProjectFrame } from "@/components/project/project-frame";
+import { sectionAt } from "@/components/project/sections";
 import { ProjectNav } from "@/components/shell/sidebar/project-nav";
 import { createMockClient } from "@/lib/api/mock";
 import { useProject } from "@/lib/queries";
@@ -8,11 +10,7 @@ import { ProjectPage } from "@/routes/project";
 import { useLayoutStore } from "@/stores/layout";
 import { renderWithClient } from "./utils";
 
-/**
- * A project's pages (§13), listed in the app's sidebar on wider screens: Sessions (the landing
- * page), GitHub issues, Jira (when linked), Requirements, Factory (factory modes only), Pull
- * requests, Automations, Context, Vision, Assistant, Settings.
- */
+/** A project's pages (§13): its entries in the app's sidebar, and the tabs of Work and Setup. */
 
 function SidebarNav({ projectId }: { projectId: string }) {
   const project = useProject(projectId);
@@ -28,38 +26,65 @@ const render = (tab: Parameters<typeof ProjectPage>[0]["tab"] = "sessions") =>
 beforeEach(() => useLayoutStore.setState({ assistantOpen: false }));
 
 describe("project tab bar", () => {
-  it("lists every part of the project in the sidebar, not in a tab bar over the page", async () => {
+  it("keeps engineering to Work and Setup in the sidebar, each with its pages as tabs", async () => {
     render();
-    expect(await screen.findByTestId("project-spend-strip")).toBeTruthy();
-    // On wider screens the sidebar lists the pages: the page has no tab bar of its own.
+    const work = within(await screen.findByRole("navigation", { name: "Work" }));
+    const names = work
+      .getAllByRole("link")
+      .map((l) => l.textContent?.replace(/\s*\d.*$/, "").trim());
+    // Every project has the same tabs, whatever is connected.
+    expect(names).toEqual([
+      "GitHub issues",
+      "Jira",
+      "Sessions",
+      "Factory",
+      "Pull requests",
+      "Security",
+      "Automations",
+    ]);
+    expect(work.getByRole("link", { name: /Sessions/ }).getAttribute("aria-current")).toBe("page");
+    // A factory project shows how far its work is, over the tabs.
+    expect(await screen.findByTestId("work-flow")).toBeTruthy();
+    // On wider screens the sidebar has the project's entries: the page doesn't repeat them.
     expect(screen.queryByTestId("project-tabs")).toBeNull();
     renderWithClient(<SidebarNav projectId={PROJECT} />, createMockClient(), { withRouter: true });
     const nav = within(await screen.findByTestId("sidebar-project-nav"));
-    const links = nav.getAllByRole("link").map((l) => l.textContent?.replace(/\s+/g, " ").trim());
-    expect(links).toEqual(
-      expect.arrayContaining(["GitHub issues", "Factory", "Pull requests", "Settings"]),
-    );
-    for (const name of ["Sessions", "Automations", "Context", "Assistant"]) {
-      expect(nav.getByRole("link", { name: new RegExp(name) })).toBeTruthy();
-    }
-    // Sessions leads the engineering pages, right after Product Studio's (on in the mock).
-    expect(links.findIndex((l) => l?.startsWith("Sessions"))).toBe(
-      links.indexOf("Studio settings") + 1,
-    );
-    // With Studio on (as in the mock), its vision and Sources take Vision's and Requirements' place.
-    expect(links).not.toContain("Vision");
-    expect(links).not.toContain("Requirements");
-    // No Jira page until the project is linked to Jira.
-    expect(nav.queryByRole("link", { name: "Jira" })).toBeNull();
+    const links = nav
+      .getAllByRole("link")
+      .map((l) => l.textContent?.replace(/\s*\d.*$/, "").trim());
+    expect(links[0]).toBe("Overview");
+    expect(links.slice(links.indexOf("Studio settings") + 1).map((l) => l?.split(" ")[0])).toEqual([
+      "Work",
+      "Setup",
+    ]);
+  });
+
+  it("says how to set up a tab with nothing connected behind it", async () => {
+    render("jira");
+    expect((await screen.findByTestId("not-set-up")).textContent).toContain("No Jira space linked");
+    const project = { kind: "local", jira: null, security: null, sonar: null } as never;
+    expect(notSetUp(project, false, "factory")).toBe("factory");
+    expect(notSetUp(project, false, "sessions")).toBeNull();
+  });
+
+  it("finds the page an address shows, old ones included", () => {
+    const at = (path: string, search = {}, factory = false) =>
+      sectionAt(path, "/projects/p", search, factory);
+    expect(at("/projects/p")).toBe("overview");
+    expect(at("/projects/p", { archived: true })).toBe("sessions");
+    expect(at("/projects/p", { tab: "activity" }, true)).toBe("factory");
+    expect(at("/projects/p/factory/item-1")).toBe("factory");
+    expect(at("/projects/p/automations/a")).toBe("automations");
+    expect(at("/projects/p/new")).toBeNull();
+    expect(at("/projects/p2")).toBeNull();
   });
 
   it("has no Activity tab: an old Overview link opens the Factory tab of a factory project", async () => {
     render("activity");
     expect(await screen.findByTestId("factory-panel")).toBeTruthy();
-    renderWithClient(<SidebarNav projectId={PROJECT} />, createMockClient(), { withRouter: true });
-    const nav = within(await screen.findByTestId("sidebar-project-nav"));
-    expect(nav.queryByRole("link", { name: "Activity" })).toBeNull();
-    expect(nav.getByRole("link", { name: "Factory" })).toBeTruthy();
+    const tabs = within(screen.getByTestId("group-tabs"));
+    expect(tabs.queryByRole("link", { name: "Activity" })).toBeNull();
+    expect(tabs.getByRole("link", { name: "Factory" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("shows each session's spend on Sessions, with the project's totals above", async () => {

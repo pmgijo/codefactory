@@ -11,7 +11,7 @@ describe("Product Studio", () => {
     const projectId = "p-storefront";
     const show = (
       page?: "current" | "vision" | "sources" | "synthesize" | "review" | "backlog",
-      mode?: "nodes" | "heatmap" | "map" | "list",
+      mode?: "heatmap" | "list",
     ) =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
         withRouter: true,
@@ -66,15 +66,18 @@ describe("Product Studio", () => {
     // The repository has code, so Synthesize leads to Current state first: map it once.
     view.unmount();
     view = show("synthesize");
-    fireEvent.click(await screen.findByRole("button", { name: /Map current state first/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Read the code first/ }));
     view.unmount();
     view = show("current");
-    fireEvent.click(await screen.findByRole("button", { name: /Map existing code/ }));
+    // First, what the project is; it decides what this step asks for.
+    fireEvent.click(await screen.findByRole("button", { name: /Improve this app/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Read the code/ }));
     expect(await screen.findByText("Order a valuation")).toBeTruthy();
-    // The legacy app is added beside this app's code, not as a source.
-    fireEvent.click(screen.getByRole("tab", { name: /Legacy app/ }));
+    // Modernising puts the live app first, beside this app's code.
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Project type/ }), { button: 0 });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Modernising a live app/ }));
     expect(await screen.findByTestId("studio-legacy-add")).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "This app" }));
+    fireEvent.click(screen.getByRole("tab", { name: "New version" }));
     fireEvent.click(screen.getByRole("tab", { name: /By part of the repo/ }));
     expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
     fireEvent.click(screen.getByText(/Orders property valuations/));
@@ -84,7 +87,7 @@ describe("Product Studio", () => {
     view.unmount();
     // Synthesize: the panel's debate shows, then the first run fills the empty map.
     view = show("synthesize");
-    fireEvent.click(await screen.findByRole("button", { name: /Synthesize/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Find the gaps/ }));
     expect(await screen.findByTestId("studio-flow")).toBeTruthy();
     const debate = within(await screen.findByTestId("studio-debate"));
     // Each topic is a row that opens to how the panel got there.
@@ -94,7 +97,7 @@ describe("Product Studio", () => {
     expect(debate.getAllByTestId("studio-critique").length).toBe(4);
     expect(debate.getByTestId("studio-agreed").textContent).toMatch(/The panel agreed/);
     // A second synthesis only proposes a change, which waits for the person's accept.
-    fireEvent.click(screen.getByRole("button", { name: /Synthesize/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Find the gaps/ }));
     view.unmount();
     view = show("review");
     // The list on the left, the first change open beside it; A accepts it.
@@ -110,23 +113,14 @@ describe("Product Studio", () => {
     fireEvent.click(form.getByRole("button", { name: "Accept as edited" }));
     expect((await screen.findAllByText(/All 1 decided/)).length).toBeGreaterThan(0);
     view.unmount();
-    // The node view: domains around the product; a domain opens its capabilities as nodes, and
-    // one opens its panel.
-    view = show("backlog", "nodes");
-    const nodes = within(await screen.findByTestId("studio-nodes"));
-    fireEvent.click(nodes.getByRole("button", { name: /Open Valuation/ }));
-    fireEvent.click(await nodes.findByRole("button", { name: /Site visit/ }));
-    expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();
-    view.unmount();
     // The heatmap: a tile per capability, under its domain; a tile opens its panel.
     view = show("backlog");
     const heat = within(await screen.findByTestId("studio-heatmap"));
     fireEvent.click(heat.getByRole("button", { name: /Site visit/ }));
     expect(await screen.findByTestId("studio-capability-panel")).toBeTruthy();
     view.unmount();
-    view = show("backlog", "map");
+    view = show("backlog");
     const tile = await screen.findByRole("button", { name: /Site visit/ });
-    expect(tile.getAttribute("data-look")).toBe("missing");
 
     // A brainstorm on the capability adds an idea as a proposed story, under a new epic.
     fireEvent.click(tile);
@@ -149,7 +143,7 @@ describe("Product Studio", () => {
     expect(review.closest("li")?.textContent).toContain("Policy and risk");
     view.unmount();
 
-    // A legacy app: scan a module, see its badge on the map, carry its feature over to an epic.
+    // A live app known by its code: read a module, see its badge on the heatmap, carry its feature over to an epic.
     await client.studio.addSource(projectId, {
       kind: "legacy",
       title: "Old loans app",
@@ -157,18 +151,17 @@ describe("Product Studio", () => {
       text: "",
     });
     view = show("current");
-    fireEvent.click(await screen.findByRole("tab", { name: /Legacy app/ }));
     const legacyTab = within(await screen.findByTestId("studio-legacy-tab"));
-    fireEvent.click(legacyTab.getByRole("button", { name: /Map legacy app/ }));
+    fireEvent.click(legacyTab.getByRole("button", { name: /Read the live app/ }));
     expect(await legacyTab.findByText(/1 of 1 matched/)).toBeTruthy();
     // Comparing lists each capability with its parity and the differences inside.
-    fireEvent.click(legacyTab.getByRole("button", { name: /Compare with this app/ }));
+    fireEvent.click(legacyTab.getByRole("button", { name: /Compare with the new version/ }));
     fireEvent.click(within(await legacyTab.findByTestId("studio-parity-row")).getByRole("button"));
     expect(await legacyTab.findByText("Minimum notice for a site visit")).toBeTruthy();
     expect(legacyTab.getByText("50%")).toBeTruthy();
     view.unmount();
-    view = show("backlog", "map");
-    const site = await screen.findByRole("button", { name: /Site visit.*Legacy/ });
+    view = show("backlog");
+    const site = await screen.findByRole("button", { name: /Site visit.*Live app/ });
     fireEvent.click(site);
     const legacyPanel = within(await screen.findByTestId("studio-legacy-panel"));
     expect(legacyPanel.getByTestId("studio-legacy-coverage").textContent).toContain("2 gaps");

@@ -2,7 +2,6 @@ import type { EventEnvelope, StudioView } from "@codefactory/contracts";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { type CodeFactoryClient, useClient } from "./api";
-import { useSnapshotData } from "./queries";
 
 /** Query keys of Product Studio. */
 export const studioKeys = {
@@ -35,11 +34,6 @@ export function invalidateStudio(queryClient: QueryClient, env: EventEnvelope): 
   });
 }
 
-/** True when the server runs with Product Studio switched on. */
-export function useStudioEnabled(): boolean {
-  return useSnapshotData((s) => s.features?.productStudio ?? false, false);
-}
-
 /** How often the view is read again while the agent drafts or scans. */
 export const STUDIO_WORKING_REFRESH_MS = 3_000;
 
@@ -52,6 +46,10 @@ export function studioWorking(view: StudioView | undefined): boolean {
     view.doc.sources.some((s) => s.evidence?.status === "reading") ||
     view.doc.codeEvidence?.status === "reading" ||
     view.doc.codebase?.status === "indexing" ||
+    view.doc.outline?.status === "running" ||
+    view.doc.areaWork.some((w) => w.status === "reading" || w.status === "analysing") ||
+    view.doc.currentApp?.status === "reading" ||
+    view.doc.currentApp?.status === "comparing" ||
     view.doc.signals.some((g) => g.status === "drafting") ||
     view.doc.brainstorms.some((b) => b.rounds.some((r) => r.status === "thinking")) ||
     view.doc.domains.some((d) =>
@@ -60,13 +58,19 @@ export function studioWorking(view: StudioView | undefined): boolean {
   );
 }
 
-export function useStudio(projectId: string) {
+/** Whether a question about a change waits for its answer. */
+const answering = (view: StudioView | undefined) =>
+  view?.doc.changes.some((c) => c.asks.some((a) => a.status === "running")) ?? false;
+
+export function useStudio(projectId: string, enabled = true) {
   const client = useClient();
   return useQuery({
     queryKey: studioKeys.view(projectId),
     queryFn: () => client.studio.view(projectId),
+    enabled,
     // The live event refreshes it too; this covers a dropped connection while the agent works.
-    refetchInterval: (q) => (studioWorking(q.state.data) ? STUDIO_WORKING_REFRESH_MS : false),
+    refetchInterval: (q) =>
+      studioWorking(q.state.data) || answering(q.state.data) ? STUDIO_WORKING_REFRESH_MS : false,
   });
 }
 

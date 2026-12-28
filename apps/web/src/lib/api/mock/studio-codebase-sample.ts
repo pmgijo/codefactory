@@ -1,4 +1,5 @@
-import type { StudioAppProfile, StudioCodebase } from "@codefactory/contracts";
+import type { StudioAppProfile, StudioCodebase, StudioDoc } from "@codefactory/contracts";
+import type { z } from "zod";
 
 const item = (name: string, at: string) => ({ name, at });
 
@@ -10,12 +11,17 @@ export function sampleCodebase(at: string): {
   const usage = { calls: 1, inputTokens: 18_000, outputTokens: 2_100, costUsd: 0.04 };
   const profile = (p: Partial<StudioAppProfile> & { module: string }): StudioAppProfile => ({
     status: "done",
+    folders: [],
     hash: "abc123",
     purpose: "",
     features: [],
     screens: [],
     endpoints: [],
     entities: [],
+    unfinished: [],
+    support: false,
+    codeFiles: 40,
+    filesRead: 40,
     integrations: [],
     dependsOn: [],
     terms: [],
@@ -53,6 +59,7 @@ export function sampleCodebase(at: string): {
     ],
     codebase: {
       status: "done",
+      scope: "whole",
       how: "pnpm workspace apps",
       units: 2,
       reused: 0,
@@ -71,6 +78,7 @@ export function sampleCodebase(at: string): {
               summary: "Borrowers start, save and submit an application.",
               units: ["apps/application"],
               at: ["apps/application/src/apply.ts:40"],
+              unfinished: [],
             },
           ],
         },
@@ -82,10 +90,29 @@ export function sampleCodebase(at: string): {
               summary: "Orders a valuation from the panel and records the report.",
               units: ["apps/valuation"],
               at: ["apps/valuation/src/order.ts:24", "apps/valuation/src/report.ts:12"],
+              unfinished: [],
             },
           ],
         },
       ],
     },
+  };
+}
+
+/** An outline and two areas of it, for the mock client. */
+export function sampleAreas(at: string): Pick<z.input<typeof StudioDoc>, "outline" | "areas"> {
+  const folder = (path: string, files: number) => ({ path, files, lines: files * 90 });
+  return {
+    outline: {
+      status: "done",
+      apps: ["apps/valuation", "apps/application"],
+      code: [folder("apps/valuation/src", 120), folder("apps/application/src", 210)],
+      at,
+    },
+    areas: [
+      { id: "area-1", kind: "area", name: "Valuations", code: ["apps/valuation/src"] },
+      { id: "area-2", kind: "area", name: "Applications", code: ["apps/application/src"] },
+      { id: "app-1", kind: "app", name: "apps/valuation", code: ["apps/valuation"] },
+    ],
   };
 }

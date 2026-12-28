@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import type {
+  StudioArea,
   StudioDoc,
   StudioLegacyModule,
   StudioLegacyView,
@@ -9,37 +9,31 @@ import type {
   UpdateLegacyRuleRequest,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound } from "../errors";
-import { eachLimited } from "./ask";
+import { areaCapabilities } from "./area-scope";
+import { askJson, eachLimited } from "./ask";
+import type { AreaRead } from "./codebase";
+import { hashOfFiles, piecesOf } from "./folders";
 import {
+  legacyCodeFiles,
   legacyModules,
   legacyRoot,
-  moduleCode,
   moduleCodeName,
   readInventory,
   writeModule,
 } from "./legacy-files";
+import { joinAnswers, matchFeatures } from "./legacy-match";
 import { LEGACY_SYSTEM, LegacyAnswer, legacyPrompt, mergeLegacy } from "./legacy-scan";
-import { parseJsonObject } from "./prompts";
+import { type Part, partsToRead } from "./reading-parts";
 import type { StudioService } from "./studio-service";
 
-interface Prepared {
-  module: string;
-  hash: string;
-  prompt: string;
-  capabilityIds: Set<string>;
-}
-
-/** Modules mapped at the same time. */
+/** Modules mapped at the same time, and pieces of one. */
 const LEGACY_LANES = 3;
-
-const hashOf = (text: string) => createHash("sha1").update(text).digest("hex");
-
-/** How long the agent may take on one module. */
-const LEGACY_TIMEOUT_MS = 600_000;
+const PIECE_LANES = 2;
 
 /**
- * Legacy mapping: the legacy source's modules, scanned one at a time into features (mapped to
- * capabilities), business rules and contracts, kept as one JSON file per module in the project.
+ * Legacy mapping: the legacy source's code, all of it or one area's, read piece by piece into
+ * features (matched to capabilities), business rules and contracts, kept as one JSON file per
+ * module in the project. Only what changed since is ever read again.
  * The person decides each feature's treatment (carry over, linked to a target epic, or retire)
  * and each rule's fate (keep, change, retire).
  */
@@ -63,29 +57,30 @@ export class StudioLegacy {
     } catch {
       // The folder is gone: the inventory still shows.
     }
+    const inventory = readInventory(this.projectRoot(projectId));
     return {
       sourceId: source.id,
-      modules,
+      modules: [...new Set([...modules, ...inventory.map((m) => m.module)])],
       scans: doc.legacyScans,
-      inventory: readInventory(this.projectRoot(projectId)),
+      inventory,
     };
   }
 
   /** Start scanning one module; 409 `studio_legacy_scanning` while it runs. */
   scan(projectId: string, module: string): StudioView {
-    const doc = this.studio.doc(projectId);
-    const source = this.source(doc);
-    if (!source)
-      throw conflict("Add the legacy app's folder as a source first", "studio_no_legacy");
+    const root = this.root(projectId);
     const job = `legacy:${module}`;
     if (this.studio.isRunning(projectId, job)) {
       throw conflict(`${module} is already being scanned`, "studio_legacy_scanning");
     }
-    const root = legacyRoot(this.projectRoot(projectId), source.path);
-    const code = moduleCode(root, module);
-    if (code.files === 0) throw badRequest(`${module} has no code to read`, "studio_legacy_empty");
-    const one = this.prepare(projectId, doc, module, code);
-    this.studio.runInBackground(projectId, job, () => this.run(projectId, one));
+    const files = legacyCodeFiles(root, module);
+    if (files.length === 0)
+      throw badRequest(`${module} has no code to read`, "studio_legacy_empty");
+    const part = { module, folders: [], files, hash: hashOfFiles(root, files), fresh: false };
+    this.mark(projectId, [part]);
+    this.studio.runInBackground(projectId, job, async () => {
+      await this.read(projectId, root, part, null);
+    });
     return this.studio.view(projectId);
   }
 
@@ -94,77 +89,188 @@ export class StudioLegacy {
    * code hasn't changed since it was last mapped. 409 while a mapping runs.
    */
   mapAll(projectId: string): StudioView {
-    const doc = this.studio.doc(projectId);
-    const source = this.source(doc);
-    if (!source) throw conflict("Add the legacy app first", "studio_no_legacy");
-    if (this.studio.anyRunning(projectId, "legacy:"))
+    const root = this.root(projectId);
+    if (this.studio.anyRunning(projectId, "legacy:") || this.studio.anyRunning(projectId, "area:"))
       throw conflict("The legacy app is already being mapped", "studio_legacy_scanning");
-    const root = legacyRoot(this.projectRoot(projectId), source.path);
-    const mapped = new Set(readInventory(this.projectRoot(projectId)).map((m) => m.module));
-    const todo = legacyModules(root).flatMap((module) => {
-      const code = moduleCode(root, module);
-      if (code.files === 0) return [];
-      const hash = hashOf(code.text);
-      const last = doc.legacyScans.find((s) => s.module === module);
-      if (last?.status === "done" && last.hash === hash && mapped.has(module)) return [];
-      return [this.prepare(projectId, doc, module, code)];
-    });
+    const todo = this.parts(projectId, root, null).filter((p) => !p.fresh);
+    this.mark(projectId, todo);
     if (todo.length > 0)
       this.studio.runInBackground(projectId, "legacy:all", () =>
-        eachLimited(todo, LEGACY_LANES, (one) => this.run(projectId, one)),
+        eachLimited(todo, LEGACY_LANES, async (p) => {
+          await this.read(projectId, root, p, null);
+        }),
       );
     return this.studio.view(projectId);
   }
 
-  /** Mark a module as being mapped and build its prompt. */
-  private prepare(
+  /** Before a gap analysis: read again the modules already mapped whose code changed since. */
+  async sync(projectId: string, say: (step: string) => void): Promise<string[]> {
+    const doc = this.studio.doc(projectId);
+    if (!this.source(doc) || doc.legacyScans.length === 0) return [];
+    const root = this.root(projectId);
+    const known = new Set(doc.legacyScans.map((s) => s.module));
+    const parts = this.parts(projectId, root, null).filter((p) => known.has(p.module));
+    return this.readAll(projectId, root, parts, null, say);
+  }
+
+  /** Read an area's legacy code, only what is new or changed. */
+  async readArea(
     projectId: string,
-    doc: StudioDoc,
-    module: string,
-    code: { text: string; cut: boolean },
-  ): Prepared {
+    area: StudioArea,
+    say: (step: string) => void,
+  ): Promise<AreaRead> {
+    const root = this.root(projectId);
+    const parts = this.parts(projectId, root, area);
+    const changed = await this.readAll(projectId, root, parts, area, say);
+    const failed = this.studio
+      .doc(projectId)
+      .legacyScans.find((s) => s.status === "failed" && parts.some((p) => p.module === s.module));
+    if (failed) throw new Error(`${failed.module} couldn't be read: ${failed.error}`);
+    const files = parts.reduce((n, p) => n + p.files.length, 0);
+    return { files, kept: files - changed.length, changed };
+  }
+
+  private async readAll(
+    projectId: string,
+    root: string,
+    parts: Part[],
+    area: StudioArea | null,
+    say: (step: string) => void,
+  ): Promise<string[]> {
+    const todo = parts.filter((p) => !p.fresh);
+    this.mark(projectId, todo);
+    const changed: string[] = [];
+    let done = 0;
+    const tell = () =>
+      say(`Reading the live app's code: ${done} of ${todo.length} parts that changed or are new`);
+    if (todo.length > 0) tell();
+    await eachLimited(todo, LEGACY_LANES, async (p) => {
+      changed.push(...(await this.read(projectId, root, p, area)));
+      done++;
+      tell();
+    });
+    // The map may have grown since the unchanged ones were matched to it.
+    const kept = parts.filter((p) => p.fresh).map((p) => p.module);
+    if (area) await this.match(projectId, kept, area);
+    return changed;
+  }
+
+  private root(projectId: string): string {
+    const source = this.source(this.studio.doc(projectId));
+    if (!source)
+      throw conflict("Add the legacy app's folder as a source first", "studio_no_legacy");
+    return legacyRoot(this.projectRoot(projectId), source.path);
+  }
+
+  private parts(projectId: string, root: string, area: StudioArea | null): Part[] {
+    const doc = this.studio.doc(projectId);
+    const mapped = new Set(readInventory(this.projectRoot(projectId)).map((m) => m.module));
+    return partsToRead(
+      root,
+      legacyCodeFiles(root),
+      legacyModules(root),
+      doc.legacyScans.map((s) => ({
+        module: s.module,
+        folders: s.folders,
+        hash: s.hash,
+        done: s.status === "done" && mapped.has(s.module),
+      })),
+      area ? { name: area.name, folders: area.legacy } : null,
+    );
+  }
+
+  /** Show the parts as being read. */
+  private mark(projectId: string, parts: Part[]) {
+    const names = new Set(parts.map((p) => p.module));
     const startedAt = this.studio.now().toISOString();
     this.studio.update(projectId, (d) => ({
       ...d,
       legacyScans: [
-        { module, status: "scanning" as const, startedAt, error: null, hash: null },
-        ...d.legacyScans.filter((s) => s.module !== module),
+        ...parts.map((p) => ({
+          module: p.module,
+          folders: p.folders,
+          status: "scanning" as const,
+          startedAt,
+          error: null,
+          hash: null,
+        })),
+        ...d.legacyScans.filter((s) => !names.has(s.module)),
       ],
     }));
-    const capabilities = doc.domains.flatMap((d) =>
-      d.capabilities.map((c) => ({ id: c.id, label: `${d.name} › ${c.name}` })),
-    );
-    return {
-      module,
-      hash: hashOf(code.text),
-      prompt: legacyPrompt({ module, code: code.text, cut: code.cut, capabilities }),
-      capabilityIds: new Set(capabilities.map((c) => c.id)),
-    };
   }
 
-  private async run(projectId: string, { module, hash, prompt, capabilityIds }: Prepared) {
+  /** The capabilities legacy features can belong to: the area's own, or all of them. */
+  private capabilities(projectId: string, area: StudioArea | null) {
+    const doc = this.studio.doc(projectId);
+    const mine = area
+      ? areaCapabilities(doc, area, readInventory(this.projectRoot(projectId)))
+      : null;
+    return doc.domains.flatMap((d) =>
+      d.capabilities.flatMap((cap) => (!mine || mine.has(cap.id) ? [{ area: d.name, cap }] : [])),
+    );
+  }
+
+  /** Match the features of modules already read that match nothing yet. */
+  private async match(projectId: string, modules: string[], area: StudioArea) {
+    const root = this.projectRoot(projectId);
+    const caps = this.capabilities(projectId, area);
+    for (const m of readInventory(root).filter((x) => modules.includes(x.module))) {
+      const features = await matchFeatures(this.studio, projectId, m.features, caps);
+      if (features.some((f, i) => f !== m.features[i])) writeModule(root, { ...m, features });
+    }
+  }
+
+  /** Read one part, a piece at a time, into its inventory; answers the files read afresh. */
+  private async read(
+    projectId: string,
+    legacy: string,
+    part: Part,
+    area: StudioArea | null,
+  ): Promise<string[]> {
+    const changed = new Set(part.files);
     let error: string | null = null;
     try {
-      const text = await this.studio.complete(projectId, "studio.legacy", LEGACY_SYSTEM, prompt, {
-        timeoutMs: LEGACY_TIMEOUT_MS,
+      const pieces = piecesOf(legacy, part.files);
+      const answers: LegacyAnswer[] = pieces.map(() => ({ features: [], contracts: [] }));
+      await eachLimited(pieces, PIECE_LANES, async (piece, i) => {
+        const asked = await askJson(
+          this.studio,
+          projectId,
+          "studio.legacy",
+          LEGACY_SYSTEM,
+          legacyPrompt(piece.text),
+          LegacyAnswer,
+          {
+            reuse: true,
+            onReuse: () => {
+              for (const f of piece.files) changed.delete(f);
+            },
+          },
+        );
+        if (asked.ok) answers[i] = asked.data;
+        else error = asked.error;
       });
-      const answer = LegacyAnswer.safeParse(parseJsonObject(text));
-      if (!answer.success) {
-        error =
-          text === null
-            ? "No agent answered. Check that an agent is installed and signed in (Settings, Agents)."
-            : "The agent's answer couldn't be read. Scan the module again.";
-      } else {
+      if (!error) {
         const root = this.projectRoot(projectId);
-        const old = readInventory(root).find((m) => m.module === module) ?? null;
+        const inventory = readInventory(root);
+        const joined = joinAnswers(answers);
+        const caps = this.capabilities(projectId, area);
+        const features = await matchFeatures(this.studio, projectId, joined.features, caps);
         writeModule(
           root,
-          mergeLegacy(old, answer.data, {
-            module,
-            code: moduleCodeName(module),
-            at: this.studio.now().toISOString(),
-            capabilityIds,
-          }),
+          mergeLegacy(
+            inventory.find((m) => m.module === part.module) ?? null,
+            { ...joined, features },
+            {
+              module: part.module,
+              code: moduleCodeName(
+                part.module,
+                inventory.filter((m) => m.module !== part.module).map((m) => m.code),
+              ),
+              at: this.studio.now().toISOString(),
+              capabilityIds: new Set(caps.map((c) => c.cap.id)),
+            },
+          ),
         );
       }
     } catch (e) {
@@ -173,11 +279,23 @@ export class StudioLegacy {
     this.studio.update(projectId, (d) => ({
       ...d,
       legacyScans: d.legacyScans.map((s) =>
-        s.module === module
-          ? { ...s, status: error ? "failed" : "done", error, hash: error ? null : hash }
+        s.module === part.module
+          ? { ...s, status: error ? "failed" : "done", error, hash: error ? null : part.hash }
           : s,
       ),
     }));
+    return [...changed];
+  }
+
+  /** Say whether another system the legacy app calls changes with the new version. */
+  setSystem(projectId: string, system: string, changed: boolean): StudioView {
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      changedSystems: changed
+        ? [...new Set([...d.changedSystems, system])]
+        : d.changedSystems.filter((s) => s !== system),
+    }));
+    return this.studio.view(projectId);
   }
 
   /** Change one module's inventory and save it. */

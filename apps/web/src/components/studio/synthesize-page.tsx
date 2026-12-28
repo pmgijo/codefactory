@@ -1,8 +1,8 @@
 import type { StudioView } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
-import { currentStateDone } from "@/lib/studio";
+import { isLarge } from "./area-rows";
+import { AreasPanel } from "./areas-panel";
 import { ChangesReview } from "./changes-review";
 import { DebateView } from "./debate-view";
 import { EvidencePanel } from "./evidence-panel";
@@ -25,27 +25,32 @@ export function SynthesizePage({
   projectId,
   view,
   review = false,
+  change,
 }: {
   projectId: string;
   view: StudioView;
   review?: boolean;
+  /** The gap or question Decisions opens at. */
+  change?: string;
 }) {
   const { doc } = view;
-  const [focus, setFocus] = useState("");
   const [runId, setRunId] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string[]>([]);
   const [evidence, setEvidence] = useState(false);
   const navigate = useNavigate();
   const latest = doc.scans[0];
   const run = doc.scans.find((s) => s.id === runId) ?? latest;
+  // A codebase too large to read whole is worked through by area, so those lead.
+  const areasFirst = isLarge(view) || doc.codebase?.scope === "areas";
   if (review) {
     return (
       <>
-        <StudioHeader title="Review" />
+        <StudioHeader projectId={projectId} view={view} page="review" title="Decisions" />
         <StudioGuide projectId={projectId} view={view} page="review" />
         <ChangesReview
           projectId={projectId}
           view={view}
+          start={change}
           onShowDebate={(change) => {
             setRunId(change.runId);
             setHighlight(change.debate);
@@ -61,11 +66,12 @@ export function SynthesizePage({
   }
   return (
     <>
-      <StudioHeader title="Synthesize" />
+      <StudioHeader projectId={projectId} view={view} page="synthesize" title="Gap analysis" />
       <StudioGuide projectId={projectId} view={view} page="synthesize" />
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto scroll-thin">
-          <div className="px-5 py-4">
+          <div className="space-y-4 px-5 py-4">
+            {areasFirst && <AreasPanel projectId={projectId} view={view} />}
             <SynthBoard
               projectId={projectId}
               view={view}
@@ -75,31 +81,22 @@ export function SynthesizePage({
               {latest ? (
                 <RunLine projectId={projectId} run={latest} />
               ) : (
-                <p className="min-w-0 flex-1 text-xs text-muted-foreground">Not run yet</p>
-              )}
-              {latest?.status !== "running" && currentStateDone(view) && (
-                <Input
-                  aria-label="Synthesis focus"
-                  placeholder="Focus on one area (optional)"
-                  value={focus}
-                  onChange={(e) => setFocus(e.target.value)}
-                  className="h-7 w-56 text-xs"
-                />
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  Not run yet. The first time usually takes 5 to 10 minutes; you can leave this
+                  page.
+                </p>
               )}
               <SynthesizeButton
                 projectId={projectId}
                 view={view}
-                focus={focus}
-                onStarted={() => {
-                  setFocus("");
-                  setRunId(null);
-                }}
+                onStarted={() => setRunId(null)}
               />
             </SynthBoard>
+            {!areasFirst && <AreasPanel projectId={projectId} view={view} />}
           </div>
           <div className="flex h-10 items-center gap-3 px-5">
             <h3
-              className="text-xs font-medium"
+              className="text-sm font-semibold"
               title="Only what the specialists' review changed or settled; the full debate opens under each"
             >
               Where the debate changed things

@@ -23,6 +23,7 @@ import { mockInboxBulkApi } from "./inbox-bulk";
 import { mockJiraApi } from "./jira";
 import { type Script, scriptedTurn, uid } from "./live";
 import { mockOrchestration } from "./orchestration";
+import { mockOverview } from "./overview";
 import { mockProjectApi } from "./projects";
 import { MockQueue } from "./queue";
 import { mockRequirementsApi } from "./requirements";
@@ -108,6 +109,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
   const client: CodeFactoryClient = {
     kind: "mock",
     getSnapshot: () => delay(world.snapshot, 150),
+    getOverview: () => delay(mockOverview(world.snapshot.projects), 100),
     // The mock's sessions are short: it always answers with the whole session.
     getSessionSnapshot: (id) => delay(world.sessionSnapshot(id), 120),
     searchTranscripts: (req) => delay(mockSearch(world, req), 150),

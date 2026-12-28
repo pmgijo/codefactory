@@ -51,7 +51,11 @@ export class StudioReviewWork {
           continue;
         }
         if (change.op === "dispute") {
-          const side = change.positions.find((p) => p.who === req.pick);
+          // By the option's words: one specialist can offer more than one.
+          const side = change.positions.find((p) => p.says === req.pick);
+          if (req.pick && !side) {
+            throw badRequest("That option is no longer one of the answers", "studio_no_option");
+          }
           decided.set(change.id, {
             ...change,
             status: "accepted",

@@ -1,12 +1,15 @@
-import type {
-  StudioCapability,
-  StudioChange,
-  StudioDoc,
-  StudioEvidence,
-  StudioGoal,
+import {
+  STUDIO_CODE_SOURCE,
+  type StudioArea,
+  type StudioCapability,
+  type StudioChange,
+  type StudioDoc,
+  type StudioEvidence,
+  type StudioGoal,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import { someText, text, upTo } from "./lenient";
+import { canAsk, sourceUses } from "./source-use";
 
 /** The prompts and answers of a synthesis: the map, then each capability's breakdown. */
 
@@ -141,60 +144,79 @@ function settled(changes: StudioChange[]): string {
   return done.length ? done.map((c) => `- ${c.title}: ${c.resolution}`).join("\n") : "None.";
 }
 
+/** Findings that can point at a gap: what sources say and what is unfinished in the code. */
+export function gapEvidence(doc: StudioDoc): StudioEvidence[] {
+  const says = doc.evidence.filter((e) => e.sourceId !== STUDIO_CODE_SOURCE).filter(canAsk(doc));
+  const unfinished = doc.evidence.filter(
+    (e) => e.sourceId === STUDIO_CODE_SOURCE && e.claim.startsWith("Not finished in "),
+  );
+  return [...unfinished, ...says];
+}
+
+/** The map as it stands, a line per capability with its id and what is unfinished. */
+export function mapNow(doc: StudioDoc): string {
+  const lines = doc.domains.flatMap((d) => [
+    `- Area ${d.name}`,
+    ...d.capabilities.map(
+      (c) =>
+        `  - [${c.id}] ${c.name} (${c.state}${c.epics.length ? `, ${c.epics.length} epics` : ""}): ${c.summary}${c.gap ? ` Gap: ${c.gap.line}` : ""}`,
+    ),
+  ]);
+  return lines.join("\n") || "Empty: nothing is built or planned yet.";
+}
+
+const START = {
+  new: "This is a new product.",
+  improve: "This is an existing product being improved.",
+  modernise:
+    "This product modernises an app people use today: it has to do what the live app does before they can switch over, and then more. What the live app has and this one lacks comes first.",
+} as const;
+
 export function mapBrief(
   doc: StudioDoc,
   vision: { text: string; goals: StudioGoal[] } | null,
   focus: string,
   greenfield = false,
+  area: Pick<StudioArea, "kind" | "name" | "summary"> | null = null,
 ): string {
-  const asIs = (doc.codebase?.asIs ?? []).flatMap((d) => [
-    `- ${d.name}`,
-    ...d.capabilities.map(
-      (c) => `  - ${c.name}: ${c.summary}${c.units.length ? ` (in ${c.units.join(", ")})` : ""}`,
-    ),
-  ]);
-  const map = doc.domains.flatMap((d) => [
-    `- Domain ${d.name}`,
-    ...d.capabilities.map(
-      (c) => `  - [${c.id}] ${c.name} (${c.state}, ${c.epics.length} epics): ${c.summary}`,
-    ),
-  ]);
   return [
-    "Settle the product's map: business domains, each with the capabilities the product has or needs, judged from all the evidence below (the sources and the code).",
+    greenfield
+      ? "Settle the product's map: business areas, each with the capabilities the product needs, from the vision and the evidence below. There is no existing code: everything is still to build."
+      : "The map below already holds what the product does, read from all of its code. Name what is still missing or doesn't work: the gaps worth closing next, for the people who use the product.",
+    doc.start ? START[doc.start] : "",
     "",
-    "Rules:",
-    '- "users": who uses this product, as roles the vision, the sources or the code name (a few words each). Only roles the material names: never assume an industry or users it doesn\'t show. An empty list when it names none.',
-    "- A domain is a business area of this product, named in its own words. A capability is something the product does for its users within it.",
-    '- Keep every capability already on the map that the evidence still supports, with its "id" exactly as given and its name unless the evidence calls for a better one. A new capability has "id": null.',
-    '- Two capabilities on the map that are really one: keep one and list the other\'s id in its "mergeIds".',
-    '- "state": "built" (the code clearly does it), "partial" or "missing", from the code evidence.',
-    '- For partial or missing, "gap": {"impact": "high" | "medium" | "low" (high when it holds back a vision goal most), "line": one sentence on what it holds back, "goalId"}.',
-    '- "evidence": the ids of the evidence that backs each capability. Every piece of evidence should back one capability; leave out only what backs none.',
-    '- "conflicts": where two sources disagree (for example two thresholds for the same rule), name it and quote each side with its evidence id. Leave out conflicts the person already settled.',
-    "- Don't invent rules the evidence doesn't state.",
-    "- Propose only what adds value to the product. Keep a capability's name, summary and domain exactly as they are unless the evidence changes what it means: no rewording, renaming or regrouping for tidiness.",
-    focus ? `- Settle only this area: ${focus}. Leave every other domain out.` : "",
+    greenfield
+      ? "A capability is something the product does for its users, named in a few words of its own vocabulary."
+      : "A gap is something a person can't do, can't finish or is misled by. Judge what matters as the owner of this product would: every gap worth closing belongs here, and nothing its users wouldn't notice. Leave out what works.",
+    'Each rests on something below, never on general good practice: a vision goal ("goalId"), or what a source says or the code leaves unfinished ("evidence", by id). Each is checked against the code next, so say what you believe.',
     "",
-    'Answer as {"summary": "two sentences on what changed", "users": ["..."], "domains": [{"name", "summary", "capabilities": [{"id", "name", "summary", "state", "gap", "evidence": [], "mergeIds": []}]}], "conflicts": [{"capabilityId", "title", "sides": [{"evidenceId", "says"}]}]}.',
+    "In the answer:",
+    '- "capabilities": one on the map keeps its "id" and name; a new one, when nothing on the map covers it, has "id": null. Join what one piece of work would close. Use the areas on the map unless nothing fits.',
+    '- "state": "missing" (nothing does it) or "partial".',
+    '- "gap": {"impact", "line", "goalId"}. "line" says in one plain sentence, for someone who doesn\'t read code, what a person can\'t do and what it costs them. "impact" is "high" when it breaks something people rely on or blocks a goal, "medium" when they work around it, else "low".',
+    '- "mergeIds": other capabilities on the map that are really this one.',
+    '- "users": the roles who use the product, as the material names them.',
+    '- "conflicts": two sources that disagree on what the product should do, each side with its evidence id. Code that doesn\'t do what is asked for is a gap, not a conflict.',
+    area
+      ? `- This is one ${area.kind} of a larger product: ${area.name}${area.summary ? ` (${area.summary})` : ""}. Everything below is about it; stay within it.${area.kind === "area" ? ` New capabilities go under "${area.name}".` : ""}`
+      : focus
+        ? `- Look only at this area: ${focus}.`
+        : "",
+    "",
+    'Answer as {"summary": "two sentences on what matters most", "users": ["..."], "domains": [{"name", "summary", "capabilities": [{"id", "name", "summary", "state", "gap", "evidence": [], "mergeIds": []}]}], "conflicts": [{"capabilityId", "title", "sides": [{"evidenceId", "says"}]}]}.',
     "",
     "## Vision",
     goals(vision),
     "",
-    "## What the code already does (the current-state map)",
-    greenfield
-      ? 'There is no existing code: everything is still to build, so every capability is "missing".'
-      : asIs.length
-        ? asIs.join("\n")
-        : "Not mapped.",
-    "",
     "## The map now",
-    map.length ? map.join("\n") : "Empty: this is the first synthesis.",
+    mapNow(doc),
     "",
     "## Conflicts the person settled",
     settled(doc.changes),
     "",
-    "## Evidence",
-    evidenceLines(doc, doc.evidence),
+    sourceUses(doc),
+    "## Evidence: what is unfinished in the code, and what the sources say",
+    evidenceLines(doc, gapEvidence(doc)),
   ]
     .filter((l, i, all) => l !== "" || all[i - 1] !== "")
     .join("\n");
@@ -232,14 +254,13 @@ export function breakdownBrief(
   return [
     `Break the capability "${domain} › ${cap.name}" down into epics and stories for the team to build.`,
     "",
-    "Rules:",
-    "- An epic is a body of work toward the capability; a story is small enough for one pull request.",
-    "- Each story has 2 to 5 acceptance criteria written so a test can check them. Quote a rule's clause in its criterion where the evidence gives one.",
-    '- Keep the epics and stories already there, with their "id" exactly as given; a new one has "id": null. Don\'t drop a story the person decided on.',
-    '- Each epic has a "source": kind "goal" (ref = the goal id), "source" (ref = the evidence id; label = the clause or section, such as "Security policy 4.2") or "code".',
-    '- "evidence": the ids of the evidence each epic and story rests on.',
-    "- Only work the evidence or a vision goal calls for. Don't repeat what the code already does.",
-    "- Keep an existing story's wording as it is unless the evidence changes what it must do: no rewording for style.",
+    "Plan the least work that really closes the gap below, on top of what the code already does. A story fits one pull request and gives a person something they can see or do; tests, documentation and refactoring come with the work and aren't stories. Usually that is one epic with a few stories.",
+    "",
+    "In the answer:",
+    '- An epic\'s "title" is the outcome in under 70 characters, starting with a verb, such as "Let members pay online": no file names or jargon.',
+    '- "acceptanceCriteria": what a test can check. Quote a rule\'s clause where the evidence gives one.',
+    '- What is already there keeps its "id" and wording unless the evidence changes what it must do, and a story the person decided on stays. A new one has "id": null.',
+    '- "source": what calls for the epic: kind "goal" (ref = the goal id), "source" (ref = the evidence id; label = the clause or section, such as "Security policy 4.2") or "code". "evidence": the ids each epic and story rests on.',
     "",
     'Answer as {"epics": [{"id", "title", "summary", "source": {"kind", "ref", "label"}, "evidence": [], "stories": [{"id", "title", "summary", "acceptanceCriteria": ["..."], "evidence": []}]}]}.',
     "",
@@ -254,6 +275,7 @@ export function breakdownBrief(
     "## Vision",
     goals(vision),
     "",
+    sourceUses(doc),
     "## Its evidence (the code check's file:line citations included)",
     evidenceLines(doc, mine, 200),
     "",
@@ -270,53 +292,6 @@ function codeBlock(code: { at: string; text: string }[]): string {
     code.length
       ? code.map((c) => `### ${c.at}\n${c.text}`).join("\n\n")
       : "No matching code found.",
-  ].join("\n");
-}
-
-export const VERIFY_SYSTEM = [
-  "You are the codebase analyst on a product team. You check one capability against the code that matches it.",
-  "Answer with one JSON object and nothing else.",
-].join(" ");
-
-export const VerifyAnswer = z.object({
-  state: z.enum(["built", "partial", "missing"]).catch("partial"),
-  line: text(1_000).default(""),
-  code: upTo(z.object({ location: someText(300), claim: someText(1_000) }), 20).default([]),
-});
-export type VerifyAnswer = z.infer<typeof VerifyAnswer>;
-
-/** The code check of one capability: is it built, partly built or missing, and where. */
-export function verifyBrief(
-  doc: StudioDoc,
-  domain: string,
-  cap: StudioCapability,
-  units: string[],
-  code: { at: string; text: string }[],
-): string {
-  const mine = doc.evidence.filter((e) => cap.evidence.includes(e.id) || e.capabilityId === cap.id);
-  return [
-    `Check the capability "${domain} › ${cap.name}" against the code below.`,
-    "",
-    '- "state": "built" (the code does it), "partial" (some of it) or "missing" (nothing that does it).',
-    '- "line": one sentence on why, naming the files.',
-    '- "code": what the code already does for it, each with "location" as path:line (from the headings below) and a one-line "claim". Leave it empty when nothing matches.',
-    "Judge only from the code shown. If it shows nothing relevant, the state is missing.",
-    "",
-    'Answer as {"state", "line", "code": [{"location", "claim"}]}.',
-    "",
-    "## The capability",
-    `${cap.name}: ${cap.summary}`,
-    cap.gap ? `Gap the map suggests: ${cap.gap.line}` : "",
-    "",
-    "## Its evidence from the sources",
-    evidenceLines(
-      doc,
-      mine.filter((e) => e.sourceId !== "code"),
-      60,
-    ),
-    "",
-    `Units searched: ${units.length ? units.join(", ") : "none matched"}.`,
-    codeBlock(code),
   ].join("\n");
 }
 

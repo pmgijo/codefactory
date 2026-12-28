@@ -1,0 +1,126 @@
+import type {
+  StudioArea,
+  StudioAreaWork,
+  StudioParityItem,
+  StudioView,
+} from "@codefactory/contracts";
+import type { StepState } from "./step-mark";
+import { waitingWords } from "./studio-steps";
+
+/** What the areas list shows for each area: how its work stands, and what differs, by type. */
+
+/** The types differences are told apart by, in the order they matter. */
+const TYPES: { label: string; has: (i: StudioParityItem) => boolean }[] = [
+  { label: "calls to other systems", has: (i) => i.contractId !== "" || i.kind === "contract" },
+  { label: "values", has: (i) => i.kind === "enum" },
+  { label: "ways through", has: (i) => i.kind === "navigation" },
+  { label: "fields", has: (i) => i.kind === "field" },
+  { label: "business rules", has: () => true },
+];
+
+const open = (i: StudioParityItem) => i.result === "different" || i.result === "missing";
+
+/** "3 calls to other systems, 2 values": each difference counted once, under its first type. */
+export function differencesByType(items: StudioParityItem[]): { label: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const i of items.filter(open)) {
+    const type = TYPES.find((t) => t.has(i));
+    if (type) counts.set(type.label, (counts.get(type.label) ?? 0) + 1);
+  }
+  return TYPES.flatMap((t) => {
+    const count = counts.get(t.label);
+    return count ? [{ label: t.label, count }] : [];
+  });
+}
+
+export interface AreaRow {
+  area: StudioArea;
+  work: StudioAreaWork | undefined;
+  state: StepState;
+  /** Files of this app and of the live app's code in its folders. */
+  files: number;
+  olderFiles: number;
+  /** One line on how it stands. */
+  line: string;
+  differences: { label: string; count: number }[];
+  /** Whether something of it waits in Decisions. */
+  waits: boolean;
+}
+
+const covers = (folder: string, path: string) =>
+  folder === "." || path === folder || path.startsWith(`${folder}/`);
+
+/** Files in an area's folders, from the outline. */
+function filesIn(folders: string[], outline: { path: string; files: number }[]): number {
+  return outline
+    .filter((f) => folders.some((x) => covers(x, f.path)))
+    .reduce((n, f) => n + f.files, 0);
+}
+
+export function areaRows(view: StudioView, kind: StudioArea["kind"]): AreaRow[] {
+  const { doc } = view;
+  return doc.areas
+    .filter((a) => a.kind === kind)
+    .map((area) => {
+      const work = doc.areaWork.find((w) => w.areaId === area.id);
+      const mine = new Set(work?.capabilityIds ?? []);
+      const items = doc.parity.filter((p) => mine.has(p.capabilityId)).flatMap((p) => p.items);
+      const changes = work?.runId ? doc.changes.filter((c) => c.runId === work.runId) : [];
+      const waiting = waitingWords({ ...doc, changes });
+      const run = doc.scans.find((s) => s.id === work?.runId);
+      return {
+        area,
+        work,
+        state: !work
+          ? "todo"
+          : work.status === "done"
+            ? "done"
+            : work.status === "failed"
+              ? "failed"
+              : "now",
+        files: filesIn(area.code, doc.outline?.code ?? []),
+        olderFiles: filesIn(area.legacy, doc.outline?.legacy ?? []),
+        line: !work
+          ? ""
+          : work.status === "reading"
+            ? (work.step ?? "Reading the code")
+            : work.status === "analysing"
+              ? run?.summary || "Finding the gaps"
+              : work.status === "failed"
+                ? (work.error ?? "It stopped")
+                : waiting
+                  ? `${waiting} to decide`
+                  : "Nothing waits for you",
+        differences: differencesByType(items),
+        waits: waiting !== "",
+      };
+    });
+}
+
+/** Whether Studio is busy in a way that stops an area from being analysed. */
+export const areaBusy = (view: StudioView): boolean =>
+  view.doc.areaWork.some((w) => w.status === "reading" || w.status === "analysing") ||
+  view.doc.scans.some((s) => s.status === "running") ||
+  view.doc.codebase?.status === "indexing" ||
+  view.doc.legacyScans.some((s) => s.status === "scanning") ||
+  view.doc.parity.some((p) => p.status === "checking");
+
+/** From here on, reading everything first is slow enough that one area at a time is better. */
+export const isLarge = (view: StudioView) =>
+  view.code.lines > 300_000 || view.code.sourceFiles > 3_000;
+
+/** The systems the live app calls, each with how many calls and whether it changes too. */
+export function systemsCalled(
+  view: StudioView,
+): { name: string; calls: string[]; changed: boolean }[] {
+  const changed = new Set(view.doc.changedSystems.map((s) => s.toLowerCase()));
+  const out = new Map<string, { name: string; calls: string[]; changed: boolean }>();
+  for (const c of view.legacy.inventory.flatMap((m) => m.contracts)) {
+    const name = c.system || c.name;
+    const key = name.toLowerCase();
+    const at = out.get(key) ?? { name, calls: [], changed: changed.has(key) };
+    at.calls.push(c.target || c.name);
+    out.set(key, at);
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

@@ -1,43 +1,41 @@
 import {
   type DismissStudioFindingsRequest,
-  PRODUCT_STUDIO_ENV,
+  type OverviewAnalysis,
   type Project,
   STUDIO_CODE_SOURCE,
   STUDIO_NO_USAGE,
   StudioDoc,
-  type StudioEpic,
   type StudioHandoff,
+  type StudioStart,
   type StudioStoryProgress,
   type StudioUsage,
   type StudioView,
 } from "@codefactory/contracts";
-import { conflict, notFound } from "../errors";
+import { conflict } from "../errors";
 import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
 import type { CompleteUsage } from "../utility";
+import { StudioAreasWork } from "./areas";
 import { StudioBrainstorms } from "./brainstorm";
-import { settleDuplicates } from "./change-dedupe";
-import { codeStatus, StudioCodebaseWork, settleCodebase } from "./codebase";
-import { StudioEvidenceWork, settleEvidence } from "./evidence";
-import { settleFacts, settleUnreviewed } from "./facts";
+import { codeStatus, StudioCodebaseWork } from "./codebase";
+import { StudioCurrentAppWork } from "./current-app";
+import { StudioEvidenceWork } from "./evidence";
+import { StudioExplainWork } from "./explain";
 import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
+import { settleInterrupted } from "./interrupted";
 import { StudioLegacy } from "./legacy";
 import { StudioParityWork } from "./parity";
 import { StudioReviewWork } from "./review";
-import { StudioReworkWork, settleReworks } from "./review-rework";
+import { StudioReworkWork } from "./review-rework";
 import { StudioScans } from "./scans";
-import { StudioSignals, settleSignals } from "./signals";
+import { StudioSignals } from "./signals";
 import { StudioSpecialists } from "./specialists";
 import type { StudioStore } from "./store";
 import { StudioStories } from "./stories";
+import { studioSummary } from "./summary";
 import { StudioSynthesis } from "./synthesis";
 import { StudioVision, visionFile } from "./vision";
-
-/** True when the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Read on every call. */
-export function productStudioOn(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[PRODUCT_STUDIO_ENV] === "1";
-}
 
 /** A one-shot utility-model call (`UtilityService.complete`); null when no model answered. */
 export type StudioComplete = (
@@ -80,21 +78,19 @@ export interface StudioDeps {
   recordUsage?: (projectId: string, job: string, usage: CompleteUsage) => void;
   /** Studio's tokens and cost on a project, all time and this month, from the usage ledger. */
   usageTotals?: (projectId: string) => { total: StudioUsage; month: StudioUsage };
-  /** Whether Product Studio is switched on; default: the environment variable. */
-  enabled?: () => boolean;
   now?: () => Date;
   log?: (line: string) => void;
 }
 
 /**
- * Product Studio's records (one per project): reads, the view the UI shows, and writes. Every
- * call checks the switch first, so while it's off the routes answer 404 `studio_off` and nothing
- * is read or written.
+ * Product Studio's records (one per project): reads, the view the UI shows, and writes.
  */
 export class StudioService {
   readonly now: () => Date;
   /** Background jobs running in this process, by `projectId:job`. */
   private readonly running = new Set<string>();
+  /** One area or app at a time: what the areas are, and the work on each. */
+  readonly areas: StudioAreasWork = new StudioAreasWork(this);
   /** The vision file, drafted from a paragraph. */
   readonly vision: StudioVision = new StudioVision(this);
   /** Sources: what Studio reads beside the code. */
@@ -109,12 +105,16 @@ export class StudioService {
   readonly review: StudioReviewWork = new StudioReviewWork(this);
   /** The person's edit of a waiting change, or the panel's rework of it from their note. */
   readonly rework: StudioReworkWork = new StudioReworkWork(this);
+  /** Plain answers to what the person asks about a waiting change. */
+  readonly explain: StudioExplainWork = new StudioExplainWork(this);
   /** The person's decisions on stories. */
   readonly stories: StudioStories = new StudioStories(this);
   /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
   readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
   /** The legacy app's modules, features, business rules and contracts. */
   readonly legacy: StudioLegacy = new StudioLegacy(this);
+  /** The current app's website and the modernisation checklist. */
+  readonly currentApp: StudioCurrentAppWork = new StudioCurrentAppWork(this);
   readonly parity: StudioParityWork = new StudioParityWork(this);
   readonly gapTitles: StudioGapTitles = new StudioGapTitles(this);
   /** The specialists' reviews of epics. */
@@ -129,21 +129,11 @@ export class StudioService {
     this.handoffWork = new StudioHandoffWork(this, deps.factory);
   }
 
-  enabled(): boolean {
-    return (this.deps.enabled ?? productStudioOn)();
-  }
-
-  /** Throws 404 `studio_off` while Product Studio is switched off. */
-  assertOn(): void {
-    if (!this.enabled()) throw notFound("Product Studio is switched off", "studio_off");
-  }
-
   /** The project's record, or a new empty one (not saved until something changes). */
   doc(projectId: string): StudioDoc {
-    this.assertOn();
     this.deps.project(projectId);
     const found = this.deps.store.find(projectId);
-    if (found) return this.settleInterrupted(found);
+    if (found) return settleInterrupted(this, found);
     const at = this.now().toISOString();
     return StudioDoc.parse({ projectId, createdAt: at, updatedAt: at });
   }
@@ -216,118 +206,6 @@ export class StudioService {
     return false;
   }
 
-  /**
-   * A draft or scan left running by a server that stopped reads as failed, so it can be started
-   * again (the record is corrected on its next save).
-   */
-  private settleInterrupted(doc: StudioDoc): StudioDoc {
-    const at = this.now().toISOString();
-    const why = "Code Factory stopped before this finished. Start it again.";
-    let next = doc;
-    const draft = doc.vision.draft;
-    if (draft?.status === "drafting" && !this.isRunning(doc.projectId, "vision")) {
-      next = {
-        ...next,
-        vision: { ...next.vision, draft: { ...draft, status: "failed", error: why } },
-      };
-    }
-    const stuck = (targetId: string) => !this.isRunning(doc.projectId, `brainstorm:${targetId}`);
-    if (
-      doc.brainstorms.some(
-        (b) => b.rounds.some((r) => r.status === "thinking") && stuck(b.target.id),
-      )
-    ) {
-      next = {
-        ...next,
-        brainstorms: next.brainstorms.map((b) =>
-          stuck(b.target.id)
-            ? {
-                ...b,
-                rounds: b.rounds.map((r) =>
-                  r.status === "thinking" ? { ...r, status: "failed", error: why } : r,
-                ),
-              }
-            : b,
-        ),
-      };
-    }
-    const reviewing = (e: StudioEpic) =>
-      e.review?.status === "reviewing" && !this.isRunning(doc.projectId, `review:${e.id}`);
-    if (next.domains.some((d) => d.capabilities.some((c) => c.epics.some(reviewing)))) {
-      next = {
-        ...next,
-        domains: next.domains.map((d) => ({
-          ...d,
-          capabilities: d.capabilities.map((c) => ({
-            ...c,
-            epics: c.epics.map((e) =>
-              reviewing(e) && e.review
-                ? { ...e, review: { ...e.review, status: "failed", error: why } }
-                : e,
-            ),
-          })),
-        })),
-      };
-    }
-    const legacyStuck = (m: string) =>
-      !this.isRunning(doc.projectId, `legacy:${m}`) && !this.isRunning(doc.projectId, "legacy:all");
-    if (next.legacyScans.some((s) => s.status === "scanning" && legacyStuck(s.module))) {
-      next = {
-        ...next,
-        legacyScans: next.legacyScans.map((s) =>
-          s.status === "scanning" && legacyStuck(s.module)
-            ? { ...s, status: "failed", error: why }
-            : s,
-        ),
-      };
-    }
-    if (
-      next.parity.some((p) => p.status === "checking") &&
-      !this.isRunning(doc.projectId, "parity")
-    ) {
-      next = {
-        ...next,
-        parity: next.parity.map((p) =>
-          p.status === "checking" ? { ...p, status: "failed", error: why, finishedAt: at } : p,
-        ),
-      };
-    }
-    const stuckRun = (s: StudioDoc["scans"][number]) =>
-      s.status === "running" && !this.isRunning(doc.projectId, `scan:${s.id}`);
-    if (doc.scans.some(stuckRun)) {
-      next = {
-        ...next,
-        scans: next.scans.map((s) =>
-          stuckRun(s)
-            ? {
-                ...s,
-                status: "failed",
-                error: `${why}${s.checkpoint ? " Resume carries on from the last step it finished." : ""}`,
-                step: null,
-                finishedAt: at,
-              }
-            : s,
-        ),
-      };
-    }
-    const running = (job: string) =>
-      job === "scan" ? this.anyRunning(doc.projectId, "scan:") : this.isRunning(doc.projectId, job);
-    return settleDuplicates(
-      settleFacts(
-        settleUnreviewed(
-          settleReworks(
-            settleCodebase(
-              settleEvidence(settleSignals(next, running, why), running, why),
-              running("codebase"),
-              why,
-            ),
-            running,
-          ),
-        ),
-      ),
-    );
-  }
-
   /** Change the record and save it whole; answers the saved record. */
   update(projectId: string, change: (doc: StudioDoc) => StudioDoc): StudioDoc {
     const next = change(this.doc(projectId));
@@ -350,17 +228,27 @@ export class StudioService {
         if (s.kind === "read") this.deps.sourceFiles?.remove(projectId, s.id);
       this.deps.sourceFiles?.removeAll(projectId);
       this.deps.store.removeWork(projectId);
+      this.deps.store.forgetAnswers(projectId);
       const at = this.now().toISOString();
       this.deps.store.save(StudioDoc.parse({ projectId, createdAt: was.createdAt, updatedAt: at }));
       return this.view(projectId);
     }
+    this.deps.store.forgetAnswers(projectId);
     this.update(projectId, (d) => ({
       ...d,
+      outline: null,
+      areaWork: [],
       codebase: null,
       appProfiles: [],
       codeEvidence: null,
       evidence: d.evidence.filter((e) => e.sourceId !== STUDIO_CODE_SOURCE),
     }));
+    return this.view(projectId);
+  }
+
+  /** Keep what the person says the project is: new, improving, or modernising a current app. */
+  setStart(projectId: string, start: StudioStart): StudioView {
+    this.update(projectId, (d) => ({ ...d, start }));
     return this.view(projectId);
   }
 
@@ -381,6 +269,7 @@ export class StudioService {
 
   /** Delete Studio's files for a project that is being removed: working data and sources' text. */
   removeProjectFiles(projectId: string): void {
+    this.deps.store.forgetAnswers(projectId);
     this.deps.store.removeWork(projectId);
     this.deps.sourceFiles?.removeAll(projectId);
   }
@@ -406,6 +295,19 @@ export class StudioService {
         month: STUDIO_NO_USAGE,
       },
     };
+  }
+
+  /** How far the project's analysis has got, for Home; null when it was never used. */
+  overview(projectId: string): OverviewAnalysis | null {
+    const doc = this.doc(projectId);
+    const project = this.deps.project(projectId);
+    return studioSummary({
+      doc,
+      goals: visionFile(project).goals.length,
+      hasCode: () => codeStatus(project.path).real,
+      legacyMapped: () => this.legacy.view(projectId, doc).inventory.length > 0,
+      working: this.anyRunning(projectId, ""),
+    });
   }
 
   /** Where each handed story got to, read from GitHub and the factory. */

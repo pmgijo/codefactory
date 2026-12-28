@@ -270,7 +270,7 @@ export function LegacyPanel({
     <section className="space-y-1.5" data-testid="studio-legacy-panel">
       <header className="flex items-center gap-1.5">
         <History className="size-3.5 text-muted-foreground" />
-        <h4 className="text-xs font-semibold">In the legacy app</h4>
+        <h4 className="text-xs font-semibold">In the live app</h4>
       </header>
       <CoverageLine cov={cov} />
       <ul className="border-t border-border">

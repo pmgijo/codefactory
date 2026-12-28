@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 import type { StudioAppProfile, StudioCapability, StudioEvidence } from "@codefactory/contracts";
 import { CODE_EXT } from "./legacy-files";
-import { readText, walk } from "./material";
+import { codeLine, readText, walk } from "./material";
 
 /**
  * A capability's code check, without reading the whole repository: pick the units (apps,
@@ -14,6 +14,8 @@ import { readText, walk } from "./material";
 export interface CodeUnit {
   module: string;
   about: string;
+  /** Its folders, when it is only some of an app (`folders.ts`). */
+  folders?: string[];
 }
 
 export interface CodeSnippet {
@@ -32,6 +34,7 @@ const SEARCHABLE = new Set([...CODE_EXT].filter((e) => ![".md", ".txt", ".json"]
 export function unitsOf(profiles: StudioAppProfile[]): CodeUnit[] {
   return profiles.map((p) => ({
     module: p.module,
+    folders: p.folders,
     about: [
       p.purpose,
       ...[...p.features, ...p.screens, ...p.endpoints, ...p.entities].map((i) => i.name),
@@ -63,6 +66,17 @@ export function searchTerms(cap: StudioCapability, evidence: StudioEvidence[]): 
     .map(([w]) => w);
 }
 
+/** The words of a text worth searching for, the most frequent first. */
+export function wordsOf(text: string, max: number): string[] {
+  const count = new Map<string, number>();
+  for (const w of text.toLowerCase().match(/[a-z][a-z0-9]{3,}/g) ?? [])
+    if (!STOP.has(w)) count.set(w, (count.get(w) ?? 0) + 1);
+  return [...count.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max)
+    .map(([w]) => w);
+}
+
 /**
  * The code that matches `terms`: the best modules by name, description and paths, then the best
  * lines in their files, each with a few lines around it, numbered.
@@ -79,14 +93,22 @@ export function searchCode(root: string, index: CodeUnit[], terms: string[]): Co
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, SEARCH_MODULES)
-    .map((x) => x.m.module);
+    .map((x) => x.m);
   const found: { at: string; score: number; text: string }[] = [];
   // A small codebase is one unit: search it whole.
-  const where = modules.length > 0 ? modules : index.length === 1 ? [index[0]?.module ?? "."] : [];
-  for (const module of where) {
+  const where = modules.length > 0 ? modules : index.length === 1 ? index : [];
+  const dirs = new Set(
+    where.flatMap((m) =>
+      (m.folders?.length ? m.folders : [m.module]).map((d) => d.replace(/\/?\*$/, "") || "."),
+    ),
+  );
+  const read = new Set<string>();
+  for (const module of dirs) {
     let seen = 0;
     walk(join(base, module), 8, (file, entry) => {
       if (!entry.isFile() || !SEARCHABLE.has(extname(file).toLowerCase())) return true;
+      if (read.has(file)) return true;
+      read.add(file);
       if (++seen > SEARCH_FILES) return false;
       const lines = readText(file, 60_000).split("\n");
       const pathScore = hits(rel(base, file)) * 2;
@@ -96,7 +118,7 @@ export function searchCode(root: string, index: CodeUnit[], terms: string[]): Co
         const from = Math.max(0, i - 3);
         const text = lines
           .slice(from, i + 4)
-          .map((l, k) => `${from + k + 1}: ${l.slice(0, 200)}`)
+          .map((l, k) => `${from + k + 1}: ${codeLine(l)}`)
           .join("\n");
         found.push({ at: `${rel(base, file)}:${i + 1}`, score: score + pathScore, text });
       });

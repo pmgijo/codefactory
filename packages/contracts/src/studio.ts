@@ -1,17 +1,22 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { BriefSourceKind, BriefSourceOrigin } from "./requirements";
+import { StudioArea, StudioAreaWork, StudioOutline } from "./studio-areas";
+import { StudioCurrentApp, StudioStart } from "./studio-current-app";
 import {
+  STUDIO_ASKS_KEPT,
   STUDIO_EVIDENCE_KEPT,
   StudioAppProfile,
+  StudioAsk,
   StudioCodebase,
   StudioConflictSide,
-  StudioDebater,
   StudioDebateTurn,
   StudioDecision,
   StudioDispute,
   StudioEvidence,
   StudioEvidenceRead,
+  StudioPosition,
+  StudioRisk,
   StudioUsage,
 } from "./studio-evidence";
 import { StudioLegacyScan, StudioParity, StudioParityItem } from "./studio-legacy";
@@ -20,18 +25,8 @@ import { StudioClause, StudioSignal } from "./studio-signals";
 /**
  * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
  * vision, the sources it reads, its scans and the backlog they produce (domain > capability >
- * epic > story), and the hand-off of accepted stories to the factory. Off unless the server runs
- * with `CODEFACTORY_PRODUCT_STUDIO=1`; one document per project, written whole after each change.
+ * epic > story), and the hand-off of accepted stories to the factory. One document per project, written whole after each change.
  */
-
-/** The environment variable that switches Product Studio on (`1`); anything else leaves it off. */
-export const PRODUCT_STUDIO_ENV = "CODEFACTORY_PRODUCT_STUDIO";
-
-/** Features the server switched on, for the UI to show or hide (`Snapshot.features`). */
-export const ServerFeatures = z.object({
-  productStudio: z.boolean().default(false),
-});
-export type ServerFeatures = z.infer<typeof ServerFeatures>;
 
 const Text = (max: number) => z.string().trim().max(max);
 
@@ -74,15 +69,32 @@ export type StudioVision = z.infer<typeof StudioVision>;
  * source's text is kept in Code Factory's data folder, never in the project or the record.
  * `legacy` is the folder of a legacy app's code (inside the project or another folder on this
  * computer), scanned module by module into features, business rules and contracts
- * (`studio-legacy.ts`).
+ * (`studio-legacy.ts`). `site` is the current app's live website, read page by page into a
+ * checklist (`studio-current-app.ts`).
  */
-export const StudioSourceKind = z.enum(["file", "folder", "note", "read", "legacy"]);
+export const StudioSourceKind = z.enum(["file", "folder", "note", "read", "legacy", "site"]);
 export type StudioSourceKind = z.infer<typeof StudioSourceKind>;
+
+/**
+ * What a source is for: what people need, rules to follow, a style to follow, or background. Only
+ * needs and rules can point at a gap.
+ */
+export const StudioSourceUse = z.enum(["needs", "rules", "style", "background"]);
+export type StudioSourceUse = z.infer<typeof StudioSourceUse>;
+
+/** What the person says a source is for, and how to use it in their own words. */
+export const StudioSourcePurpose = z.object({
+  use: StudioSourceUse.default("needs"),
+  useNote: z.string().trim().max(500).default(""),
+});
+export type StudioSourcePurpose = z.infer<typeof StudioSourcePurpose>;
 
 export const StudioSource = z.object({
   id: Id,
   kind: StudioSourceKind,
   title: Text(300).min(1),
+  /** What it is for (see `StudioSourceUse`), and the person's note on how to use it. */
+  ...StudioSourcePurpose.shape,
   /** The path, relative to the project folder; empty for a note or a read source. */
   path: Text(1_000).default(""),
   /** The note's text; empty for the others. */
@@ -139,6 +151,8 @@ export const StudioScan = z.object({
   /** Changes it proposed for review (0 when it filled an empty map directly). */
   changes: z.int().nonnegative().default(0),
   focus: z.string().default(""),
+  /** The area or app it covered (`studio-areas.ts`); null for the whole product. */
+  areaId: z.string().nullable().default(null),
   /**
    * Who the product's users are, as the panel read them from the vision, the sources and the code
    * (roles such as "maintainer"), so the specialists judge for this product and no other. Empty
@@ -176,6 +190,8 @@ export const StudioScan = z.object({
       /** Capabilities still to break down, and those done (second stage, set once all are checked). */
       targets: z.array(z.string()).default([]),
       planned: z.boolean().default(false),
+      /** Gaps the code check couldn't confirm: they never become work. */
+      unsure: z.array(z.string()).default([]),
       done: z.array(z.string()).default([]),
       /** Debate turn ids by capability id, and the map's under `map`. */
       turns: z.record(z.string(), z.array(z.string())).default({}),
@@ -378,10 +394,9 @@ export const StudioChange = z.object({
   /** For a conflict: what each source says. */
   sides: z.array(StudioConflictSide).max(6).default([]),
   /** For a dispute: each specialist's position. */
-  positions: z
-    .array(z.object({ who: StudioDebater, says: Text(1_000).min(1) }))
-    .max(6)
-    .default([]),
+  positions: z.array(StudioPosition).max(6).default([]),
+  /** For a dispute: what a wrong answer would put at risk. */
+  risk: StudioRisk.nullable().default(null),
   evidence: z.array(z.string()).max(40).default([]),
   /** The debate turns behind it. */
   debate: z.array(z.string()).max(12).default([]),
@@ -407,8 +422,14 @@ export const StudioChange = z.object({
     })
     .nullable()
     .default(null),
+  /** What the person asked about it, to understand it before deciding. */
+  asks: z.array(StudioAsk).max(STUDIO_ASKS_KEPT).default([]),
   /** For a bug: the parity point it comes from, with both sides. */
   parity: StudioParityItem.nullable().default(null),
+  /** The points of the comparison with the live app it settles, so none is raised again. */
+  settles: z.array(z.string().max(200)).max(1_000).default([]),
+  /** How much it gives the product's users, 5 the most; null when it wasn't judged. */
+  value: z.int().min(1).max(5).nullable().default(null),
 });
 export type StudioChange = z.infer<typeof StudioChange>;
 
@@ -460,10 +481,22 @@ export const StudioDoc = z.object({
   scans: z.array(StudioScan).default([]),
   domains: z.array(StudioDomain).default([]),
   brainstorms: z.array(StudioBrainstorm).default([]),
+  /** What the project is, as the person said; null until they do. */
+  start: StudioStart.nullable().default(null),
+  /** The current app's website and the modernisation checklist; null without one. */
+  currentApp: StudioCurrentApp.nullable().default(null),
   /** Scans of the legacy source's modules, newest first per module (the inventory is in files). */
   legacyScans: z.array(StudioLegacyScan).default([]),
   /** The parity check of each capability against the legacy app, one per capability. */
-  parity: z.array(StudioParity).max(500).default([]),
+  parity: z.array(StudioParity).max(5_000).default([]),
+  /** Systems the legacy app calls that change too, so calls to them needn't stay the same. */
+  changedSystems: z.array(z.string().min(1).max(300)).max(1_000).default([]),
+  /** The areas and apps the product can be worked through by, one at a time. */
+  areas: z.array(StudioArea).max(1_000).default([]),
+  /** The outline of both sides the areas were found from; null until they are looked for. */
+  outline: StudioOutline.nullable().default(null),
+  /** How far the work on each area has got, latest first. */
+  areaWork: z.array(StudioAreaWork).max(1_000).default([]),
   /** Change signals, newest first (`studio-signals.ts`). */
   signals: z.array(StudioSignal).default([]),
   /** The evidence layer: claims read from the sources and the code (`studio-evidence.ts`). */

@@ -1,40 +1,37 @@
 import { randomUUID } from "node:crypto";
 import {
-  addStudioUsage,
-  STUDIO_DEBATE_TURNS_KEPT,
   STUDIO_NO_USAGE,
   STUDIO_SCANS_KEPT,
-  type StudioCapability,
+  type StudioArea,
   type StudioChange,
-  type StudioDebateTurn,
-  type StudioDispute,
   type StudioDoc,
   type StudioDomain,
   type StudioScan,
-  type StudioUsage,
   type StudioView,
 } from "@codefactory/contracts";
 import { conflict, notFound } from "../errors";
+import { areaInventory, scopeDoc } from "./area-scope";
 import { eachLimited } from "./ask";
-import { blankChange, breakdownEpics, mergesOf, proposeMap } from "./changes";
-import { searchCode, searchTerms, unitsOf } from "./code-index";
+import { blankChange, mergesOf, proposeMap } from "./changes";
 import { codeStatus } from "./codebase";
 import { codeClaims, dropInBacklog } from "./coverage";
 import { type DebateLog, debate } from "./debate";
-import { readInventory } from "./legacy-files";
-import { parityChanges } from "./parity-changes";
-import type { StudioService } from "./studio-service";
-import { checkCode, type RunHandle } from "./synth-check";
+import { parityWork } from "./parity-work";
+import { type BrokenRequest, brokenRequests } from "./requests";
+import { seedMap } from "./seed-map";
+import { breakDown } from "./synth-breakdown";
+import { checkCode, mostValuable } from "./synth-check";
+import { bringUpToDate } from "./synth-fresh";
 import {
-  BreakdownAnswer,
-  breakdownBrief,
-  describeBreakdown,
   describeMap,
   evidenceLines,
+  gapEvidence,
   MapAnswer,
   mapBrief,
+  mapNow,
   SYNTH_SYSTEM,
 } from "./synth-prompts";
+import { StudioRunRecord } from "./synth-run";
 import {
   buildChanges,
   fillsDirectly,
@@ -42,7 +39,9 @@ import {
   replaceCap,
   type SettleContext,
   settleRun,
+  withoutUnsure,
 } from "./synth-settle";
+import { coverGaps } from "./uncovered";
 import { gateValue } from "./value-gate";
 import { visionForScan } from "./vision";
 
@@ -59,9 +58,7 @@ const BREAKDOWN_LANES = 3;
  * accept or reject, so ten sources never mean ten reworks. "Break down" runs the second part for
  * one capability.
  */
-export class StudioSynthesis {
-  constructor(private readonly studio: StudioService) {}
-
+export class StudioSynthesis extends StudioRunRecord {
   /** True while a run's background job is going. */
   private active(projectId: string): boolean {
     return this.studio.anyRunning(projectId, "scan:");
@@ -76,6 +73,7 @@ export class StudioSynthesis {
     focus: string,
     capabilityId: string | null,
     resume: string | null = null,
+    areaId: string | null = null,
   ): StudioView {
     if (this.active(projectId)) {
       throw conflict("A synthesis is already running", "studio_scan_running");
@@ -87,9 +85,15 @@ export class StudioSynthesis {
     if (resume && was?.status !== "failed") {
       throw notFound("No stopped run to resume", "studio_scan_not_found");
     }
-    // With existing code, synthesis works from the current-state map: it is made once, first.
+    const area = was ? was.areaId : areaId;
+    if (!area && this.studio.anyRunning(projectId, "area:")) {
+      throw conflict("Studio is reading an area's code; wait for it", "studio_scan_running");
+    }
+    // With existing code, synthesis works from the current-state map: it is made once, first. An
+    // area's run comes with its own code read.
     const code = codeStatus(this.studio.deps.project(projectId).path);
-    if (!capabilityId && !resume && code.real && doc.codebase?.status !== "done") {
+    const mapped = doc.codebase?.status === "done" && doc.codebase.scope === "whole";
+    if (!capabilityId && !resume && !area && code.real && !mapped) {
       throw conflict(
         "Map the current state of the code first, so synthesis knows what is already built",
         "studio_codebase_needed",
@@ -110,7 +114,7 @@ export class StudioSynthesis {
         : cap
           ? `Breaking down ${cap.c.name}`
           : focus
-            ? `Synthesizing ${focus}`
+            ? `Finding the gaps in ${focus}`
             : "",
       error: null,
       step: was?.checkpoint
@@ -127,6 +131,7 @@ export class StudioSynthesis {
       usage: STUDIO_NO_USAGE,
       changes: 0,
       focus: was ? was.focus : cap ? cap.c.name : focus,
+      areaId: area,
       checkpoint: was?.checkpoint ?? null,
     };
     this.studio.update(projectId, (d) => ({
@@ -165,13 +170,17 @@ export class StudioSynthesis {
   private async synthesize(projectId: string, runId: string, focus: string): Promise<void> {
     const log = this.log(projectId, runId);
     let cp = this.checkpoint(projectId, runId);
+    const area = this.area(projectId, runId);
+    let requests: Promise<BrokenRequest[]> | null = null;
     if (!cp) {
+      if (!area) await bringUpToDate(this.studio, projectId, (s) => this.step(projectId, runId, s));
       const read = await this.studio.evidence.refresh(projectId, log.usage, (s) =>
         this.step(projectId, runId, s),
       );
       this.patch(projectId, runId, { read });
-      const doc = this.studio.doc(projectId);
-      if (doc.evidence.length === 0) {
+      // What the code does goes on the map as it is; the panel looks only for what is missing.
+      const doc = this.studio.update(projectId, (d) => ({ ...d, domains: seedMap(d) }));
+      if (doc.evidence.length === 0 && doc.domains.length === 0) {
         this.fail(
           projectId,
           runId,
@@ -179,8 +188,11 @@ export class StudioSynthesis {
         );
         return;
       }
+      const seen = scopeDoc(doc, area, this.inventory(projectId));
+      // Beside the panel, as it needs nothing from it; asked again on a resume, from saved answers.
+      requests = this.requests(projectId, area, log);
       const vision = visionForScan(this.studio.deps.project(projectId));
-      this.step(projectId, runId, "The panel is debating the map");
+      this.step(projectId, runId, "The panel is working out what is missing");
       const greenfield = !codeStatus(this.studio.deps.project(projectId).path).real;
       const mapped = await debate(this.studio, log, {
         projectId,
@@ -189,8 +201,8 @@ export class StudioSynthesis {
         capabilityId: null,
         job: "studio.map",
         system: SYNTH_SYSTEM,
-        brief: mapBrief(doc, vision, focus, greenfield),
-        material: `## Evidence\n${evidenceLines(doc, doc.evidence)}`,
+        brief: mapBrief(seen, vision, focus, greenfield, area),
+        material: `## The map now\n${mapNow(seen)}\n\n## Evidence\n${evidenceLines(seen, gapEvidence(seen))}`,
         schema: MapAnswer,
         describe: describeMap,
       });
@@ -200,30 +212,37 @@ export class StudioSynthesis {
       }
       // Who the product is for, as the panel read it: the breakdowns judge for these users.
       this.patch(projectId, runId, { users: mapped.answer.users });
-      const settled = new Set(
-        mapped.answer.domains.flatMap((x) => x.capabilities.map((y) => y.name)),
-      );
+      const answered = mapped.answer.domains.flatMap((x) => x.capabilities);
+      const settled = new Set([
+        ...answered.map((y) => y.name),
+        ...answered.flatMap((y) => (y.id ? (findCap(doc.domains, y.id)?.c.name ?? []) : [])),
+      ]);
       const proposed = proposeMap(doc.domains, mapped.answer, focus.length > 0).map((d) => ({
         ...d,
         capabilities: d.capabilities.map((c) => ({
-          ...(settled.has(c.name) ? { ...c, decision: c.decision ?? mapped.decision } : c),
+          // The verdict on the whole map stays with the debate; repeated on each capability it
+          // would say nothing about that one.
+          ...c,
           // With no existing code, everything is still to build.
           ...(greenfield ? { state: "missing" as const } : {}),
         })),
       }));
-      // Every capability the map settled is checked against the code, then the gaps broken down.
+      // Every gap the panel named is checked against the code, then the confirmed ones broken down.
       // With no existing code there is nothing to check.
       const checks = greenfield
         ? []
         : proposed.flatMap((d) =>
-            d.capabilities.filter((c) => !focus || settled.has(c.name)).map((c) => c.id),
+            d.capabilities
+              .filter((c) => settled.has(c.name) && c.state !== "built")
+              .map((c) => c.id),
           );
       cp = {
         proposed,
         checks,
         checked: [],
-        planned: false,
-        targets: [],
+        planned: greenfield,
+        unsure: [],
+        targets: greenfield ? mostValuable(proposed.flatMap((d) => d.capabilities)) : [],
         done: [],
         turns: { map: mapped.turns },
         merges: Object.fromEntries(mergesOf(doc.domains, mapped.answer, proposed)),
@@ -256,7 +275,8 @@ export class StudioSynthesis {
       if (!found) return;
       this.step(projectId, runId, `The panel is breaking down ${found.d.name} › ${found.c.name}`);
       const withMap = { ...this.studio.doc(projectId), domains: current.proposed };
-      const result = await this.breakdown(
+      const result = await breakDown(
+        this.studio,
         projectId,
         runId,
         log,
@@ -309,18 +329,57 @@ export class StudioSynthesis {
       replacesAll: !focus,
     };
     const doc = this.studio.doc(projectId);
+    const { proposed, unconfirmed } = withoutUnsure(doc, final);
     if (!fillsDirectly(doc, ctx)) {
       // Only what adds value to the product reaches Review.
       this.step(projectId, runId, "Checking that each change adds something to the product");
+      const settled = buildChanges(doc, proposed, runId, ctx);
+      // Every other gap the code or the live app shows: covered by that work, or work of its own.
+      const inventory = this.inventory(projectId);
+      const seen = scopeDoc(doc, area, inventory);
+      const onMap = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));
+      const mine = new Set(seen.domains.flatMap((d) => d.capabilities.map((c) => c.id)));
+      const inArea = proposed
+        .map((d) => ({
+          ...d,
+          capabilities: d.capabilities.filter((c) => mine.has(c.id) || !onMap.has(c.id)),
+        }))
+        .filter((d) => d.capabilities.length > 0);
+      if (area) ctx.replaces = mine;
+      const rest =
+        focus && !area
+          ? { changes: [], leftOut: [] }
+          : await coverGaps(
+              this.studio,
+              projectId,
+              runId,
+              seen,
+              inArea,
+              settled,
+              log.usage,
+              await (requests ?? this.requests(projectId, area, log)),
+            );
+      if (!this.stillRunning(projectId, runId)) return;
+      // What the comparison with the live app found, as few pieces of work as really differ.
+      const older = await parityWork(
+        this.studio,
+        projectId,
+        runId,
+        seen,
+        area ? areaInventory(area, inventory) : inventory,
+        {
+          base: (op, domain, title) => blankChange(runId, op, domain, title),
+          newArea: area?.name ?? "From the live app",
+          others: [...settled, ...rest.changes].filter((c) => c.epic || c.story),
+          onUsage: log.usage,
+        },
+      );
+      if (!this.stillRunning(projectId, runId)) return;
+      const worked = new Set(rest.changes.map((c) => c.capabilityId));
       const built = [
-        ...buildChanges(doc, final.proposed, runId, ctx),
-        // What the parity check with the legacy app found: bugs, work to carry over.
-        ...parityChanges(
-          doc,
-          readInventory(this.studio.deps.project(projectId).path),
-          runId,
-          (op, domain, title) => blankChange(runId, op, domain, title),
-        ),
+        ...settled.filter((c) => c.op !== "add-capability" || !worked.has(c.capabilityId)),
+        ...rest.changes,
+        ...older.changes,
       ];
       // Work the backlog already holds never comes back; the gate then drops what the code does.
       const all = dropInBacklog(doc, built);
@@ -343,34 +402,29 @@ export class StudioSynthesis {
       );
       if (!this.stillRunning(projectId, runId)) return;
       ctx.prebuilt = [...gated.changes, ...all.changes.filter(fromParity)];
-      ctx.leftOut = [...fresh.leftOut, ...gated.leftOut];
+      ctx.leftOut = [
+        ...unconfirmed,
+        ...rest.leftOut,
+        ...older.leftOut,
+        ...fresh.leftOut,
+        ...gated.leftOut,
+      ];
       const asks = (c: { op: string }) => c.op === "dispute" || c.op === "conflict";
       ctx.funnel = {
         proposed: built.filter((c) => !asks(c)).length,
         kept: (ctx.prebuilt ?? []).filter((c) => !asks(c)).length,
       };
     }
-    this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, ctx);
+    this.settle(projectId, runId, this.studio.doc(projectId), proposed, ctx);
   }
 
-  /** What the code check needs of a run: its steps, edits and checkpoint. */
-  private handle(projectId: string, runId: string): RunHandle {
-    return {
-      projectId,
-      runId,
-      edit: (change) => this.edit(projectId, runId, change),
-      step: (line) => this.step(projectId, runId, line),
-      stillRunning: () => this.stillRunning(projectId, runId),
-      checkpoint: () => this.checkpoint(projectId, runId),
-    };
-  }
-
-  private stillRunning(projectId: string, runId: string): boolean {
-    return this.studio.doc(projectId).scans.some((s) => s.id === runId && s.status === "running");
-  }
-
-  private checkpoint(projectId: string, runId: string) {
-    return this.studio.doc(projectId).scans.find((s) => s.id === runId)?.checkpoint ?? null;
+  private requests(
+    projectId: string,
+    area: StudioArea | null,
+    log: DebateLog,
+  ): Promise<BrokenRequest[]> {
+    const doc = this.studio.doc(projectId);
+    return brokenRequests(this.studio, projectId, doc, log.usage, area?.code).catch(() => []);
   }
 
   private async breakDownOne(projectId: string, runId: string, capabilityId: string) {
@@ -387,7 +441,16 @@ export class StudioSynthesis {
     }
     this.step(projectId, runId, `The panel is breaking down ${found.d.name} › ${found.c.name}`);
     const vision = visionForScan(this.studio.deps.project(projectId));
-    const result = await this.breakdown(projectId, runId, log, doc, found.d.name, found.c, vision);
+    const result = await breakDown(
+      this.studio,
+      projectId,
+      runId,
+      log,
+      doc,
+      found.d.name,
+      found.c,
+      vision,
+    );
     if (!result) {
       this.fail(projectId, runId, "The panel couldn't break it down. Try again.");
       return;
@@ -410,48 +473,6 @@ export class StudioSynthesis {
     });
   }
 
-  /** Debate one capability's breakdown; its epics in place, or null when the panel failed. */
-  private async breakdown(
-    projectId: string,
-    runId: string,
-    log: DebateLog,
-    doc: StudioDoc,
-    domain: string,
-    cap: StudioCapability,
-    vision: ReturnType<typeof visionForScan>,
-  ): Promise<{ cap: StudioCapability; turns: string[]; disputes: StudioDispute[] } | null> {
-    // The breakdown reads the same code the check found, so the codebase specialist can cite it.
-    const root = this.studio.deps.project(projectId).path;
-    const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
-    const mine = doc.evidence.filter(
-      (e) => e.capabilityId === cap.id || cap.evidence.includes(e.id),
-    );
-    const code = searchCode(root, units, searchTerms(cap, mine));
-    const brief = breakdownBrief(doc, domain, cap, vision, code);
-    const result = await debate(this.studio, log, {
-      projectId,
-      runId,
-      about: cap.name,
-      capabilityId: cap.id,
-      job: "studio.breakdown",
-      system: SYNTH_SYSTEM,
-      brief,
-      material: brief.slice(brief.indexOf("## The capability")),
-      schema: BreakdownAnswer,
-      describe: describeBreakdown,
-      users: doc.scans.find((s) => s.id === runId)?.users ?? [],
-    });
-    if ("error" in result) return null;
-    const epics = breakdownEpics(cap, result.answer).map((e) =>
-      e.decision ? e : { ...e, decision: result.decision },
-    );
-    return {
-      cap: { ...cap, epics, decision: cap.decision ?? result.decision },
-      turns: result.turns,
-      disputes: result.disputes,
-    };
-  }
-
   /** End the run: fill an empty map directly, or turn the proposal into changes to review. */
   private settle(
     projectId: string,
@@ -461,46 +482,5 @@ export class StudioSynthesis {
     ctx: SettleContext,
   ) {
     settleRun(this.studio, projectId, runId, doc, proposed, ctx);
-  }
-
-  /** Where a run's debate turns and usage go. */
-  private log(projectId: string, runId: string): DebateLog {
-    return {
-      turn: (turn: StudioDebateTurn) =>
-        this.edit(projectId, runId, (s) => {
-          const at = s.debate.findIndex((t) => t.id === turn.id);
-          const debate =
-            at < 0
-              ? [...s.debate, turn].slice(-STUDIO_DEBATE_TURNS_KEPT)
-              : s.debate.map((t, i) => (i === at ? turn : t));
-          return { ...s, debate };
-        }),
-      usage: (u: StudioUsage) =>
-        this.edit(projectId, runId, (s) => ({ ...s, usage: addStudioUsage(s.usage, u) })),
-    };
-  }
-
-  private edit(projectId: string, runId: string, change: (s: StudioScan) => StudioScan) {
-    this.studio.update(projectId, (d) => {
-      const run = d.scans.find((s) => s.id === runId);
-      if (run?.status !== "running") return d;
-      return { ...d, scans: d.scans.map((s) => (s.id === runId ? change(s) : s)) };
-    });
-  }
-
-  private patch(projectId: string, runId: string, fields: Partial<StudioScan>) {
-    this.edit(projectId, runId, (s) => ({ ...s, ...fields }));
-  }
-
-  private step(projectId: string, runId: string, step: string) {
-    this.patch(projectId, runId, { step, stepAt: this.at() });
-  }
-
-  private fail(projectId: string, runId: string, error: string) {
-    this.patch(projectId, runId, { status: "failed", error, step: null, finishedAt: this.at() });
-  }
-
-  private at(): string {
-    return this.studio.now().toISOString();
   }
 }

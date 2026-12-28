@@ -9,9 +9,9 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { type EventOf, StudioDoc } from "@codefactory/contracts";
-import { eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { studioDocs } from "../../db/schema-studio";
+import { studioAnswers, studioDocs } from "../../db/schema-studio";
 import type { Tx } from "../../events/projection-db";
 import type { EventStore } from "../../events/store";
 
@@ -31,7 +31,15 @@ export function applyStudioProjection(tx: Tx, e: EventOf<"studio.doc.updated">):
  * be read again from the sources and the code, so it is kept in one file per project in the data
  * folder, not in the event log. Removing the project removes the file.
  */
-const WORK = ["scans", "evidence", "codeEvidence", "appProfiles", "codebase"] as const;
+const WORK = [
+  "scans",
+  "evidence",
+  "codeEvidence",
+  "appProfiles",
+  "codebase",
+  "outline",
+  "areaWork",
+] as const;
 type Work = Pick<StudioDoc, (typeof WORK)[number]>;
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -40,7 +48,8 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/;
  * Product Studio records. The decisions (vision draft, sources, the map, the changes to review,
  * brainstorms, signals, legacy scans) are written as `studio.doc.updated` events and read from
  * the `studio_docs` projection, and an event is appended only when they changed. The working data
- * lives in `<workDir>/<projectId>.json`.
+ * lives in `<workDir>/<projectId>.json`. What agents answered when they read code is kept in
+ * `studio_answers`, so code that hasn't changed is never read twice.
  */
 export class StudioStore {
   /** The decisions last written, per project, so an unchanged record appends no event. */
@@ -71,6 +80,8 @@ export class StudioStore {
           codeEvidence: null,
           appProfiles: [],
           codebase: null,
+          outline: null,
+          areaWork: [],
         })
       : parsed;
     const key = JSON.stringify({ ...record, updatedAt: "" });
@@ -103,6 +114,49 @@ export class StudioStore {
   removeWork(projectId: string): void {
     const file = this.file(projectId);
     if (file) rmSync(file, { force: true });
+  }
+
+  /**
+   * What an agent answered to exactly this before, or undefined. The key is a fingerprint of the
+   * whole request, the code in it included, so what is saved is never older than the code.
+   */
+  answer(projectId: string, key: string): unknown {
+    const row = this.db
+      .select()
+      .from(studioAnswers)
+      .where(and(eq(studioAnswers.projectId, projectId), eq(studioAnswers.key, key)))
+      .get();
+    if (!row) return undefined;
+    const today = new Date().toISOString().slice(0, 10);
+    if (row.usedOn !== today)
+      this.db
+        .update(studioAnswers)
+        .set({ usedOn: today })
+        .where(and(eq(studioAnswers.projectId, projectId), eq(studioAnswers.key, key)))
+        .run();
+    return row.answer;
+  }
+
+  keepAnswer(projectId: string, key: string, job: string, answer: unknown): void {
+    const row = { projectId, key, job, answer, usedOn: new Date().toISOString().slice(0, 10) };
+    this.db
+      .insert(studioAnswers)
+      .values(row)
+      .onConflictDoUpdate({ target: [studioAnswers.projectId, studioAnswers.key], set: row })
+      .run();
+  }
+
+  /** Drop a project's saved answers: all of them, or those unused since a day (`YYYY-MM-DD`). */
+  forgetAnswers(projectId: string, unusedSince?: string): void {
+    this.db
+      .delete(studioAnswers)
+      .where(
+        and(
+          eq(studioAnswers.projectId, projectId),
+          unusedSince ? lt(studioAnswers.usedOn, unusedSince) : undefined,
+        ),
+      )
+      .run();
   }
 
   private file(projectId: string): string | null {

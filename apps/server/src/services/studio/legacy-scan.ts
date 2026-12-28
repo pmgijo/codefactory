@@ -40,6 +40,7 @@ export const LegacyAnswer = z.object({
           .max(200)
           .default([]),
         calls: z.array(z.string().trim().min(1).max(300)).max(40).default([]),
+        steps: z.array(z.string().trim().min(1).max(300)).max(20).catch([]).default([]),
       }),
     )
     .max(200),
@@ -48,6 +49,7 @@ export const LegacyAnswer = z.object({
       z.object({
         name: z.string().trim().min(1).max(300),
         target: z.string().trim().max(500).default(""),
+        system: z.string().trim().max(200).catch("").default(""),
         code: Ref.default(null),
         fields: z
           .array(
@@ -67,31 +69,21 @@ export const LegacyAnswer = z.object({
 });
 export type LegacyAnswer = z.infer<typeof LegacyAnswer>;
 
-export function legacyPrompt(input: {
-  module: string;
-  code: string;
-  cut: boolean;
-  capabilities: { id: string; label: string }[];
-}): string {
+export function legacyPrompt(code: string): string {
   return [
-    `Read the legacy module "${input.module}" below and record what it does.`,
+    "Below is part of an old application's code. Record what it does, so its new version can be checked against it point by point.",
     "",
-    "Write:",
-    '- "features": what the module does for its users, one entry per feature. For each: "name", "summary", "capabilityId" (the id of the capability below it belongs to, or null), "capabilityName" (a short capability name when none fits), "code" (where it lives: {"path", "line"}), "rules" and "calls".',
-    '- "rules": every business rule the code enforces for that feature, as one plain sentence each a test could check (limits, thresholds, validations, calculations, eligibility, defaults, status changes), with "code": {"path", "line"} where it is enforced. Copy numbers and values exactly. Leave out plumbing such as logging.',
-    '- "calls": the names of the contracts below that the feature uses.',
-    '- "contracts": every call to another system (a service, queue, file or database another team owns): "name", "target" (the system and endpoint), "code": {"path", "line"}, and "fields" of the payload it sends: "name", "type", "values" (for an enum, every allowed value), "mapsFrom" (where the value comes from in this code).',
-    "Paths are as given after === below, and lines are the numbers at the start of each line. Don't invent rules the code doesn't show.",
+    '- "features": what it does for its users. For each: "name", "summary", "code" (where it lives: {"path", "line"}), "rules", "steps" and "calls".',
+    '- "rules": every business rule the code enforces for it (limits, thresholds, validations, calculations, eligibility, defaults, status changes, and what each value of a status or type means), one plain sentence each that a test could check, with "code": {"path", "line"}. Copy numbers and values exactly.',
+    '- "steps": how a person reaches it and goes through it, screen by screen, when the code shows it: menus, links, redirects, what comes next.',
+    '- "calls": the names of the contracts it uses.',
+    '- "contracts": every call to another system (a service, a queue, a file it exchanges): "name", "system" (the other system\'s name), "target" (method and path, or queue), "code", and "fields", the payload exactly as it leaves this app: "name", "type", "values" (every value it can send, for a fixed set, copied exactly), "mapsFrom" (where the value comes from). Its own database is not another system.',
+    "Only what the code shows. Paths are as given after ###, and line numbers come before each |.",
     "",
-    'Answer as {"features": [{"name", "summary", "capabilityId", "capabilityName", "code": [{"path", "line"}], "rules": [{"statement", "code": {"path", "line"}}], "calls": ["..."]}], "contracts": [{"name", "target", "code": {"path", "line"}, "fields": [{"name", "type", "values": [], "mapsFrom"}]}]}.',
+    'Answer as {"features": [{"name", "summary", "code": [{"path", "line"}], "rules": [{"statement", "code": {"path", "line"}}], "steps": ["..."], "calls": ["..."]}], "contracts": [{"name", "system", "target", "code": {"path", "line"}, "fields": [{"name", "type", "values": [], "mapsFrom"}]}]}.',
     "",
-    "## Capabilities on the map",
-    ...(input.capabilities.length
-      ? input.capabilities.map((c) => `- ${c.id}: ${c.label}`)
-      : ["(none yet: give capabilityName instead)"]),
-    "",
-    `## Code${input.cut ? " (the first part of the module only)" : ""}`,
-    input.code,
+    "## Code",
+    code,
   ].join("\n");
 }
 
@@ -177,6 +169,7 @@ export function mergeLegacy(
       treatment: was?.treatment ?? null,
       epicId: was?.epicId ?? null,
       rules,
+      steps: f.steps,
       contractIds: f.calls.flatMap((n) => contractByName.get(norm(n)) ?? []),
     });
   }

@@ -1,5 +1,5 @@
 import type { StudioCapability, StudioDomain, StudioView } from "@codefactory/contracts";
-import { History } from "lucide-react";
+import { Check, CircleDashed, CircleDot, Flame, History, LayoutGrid } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { capabilitySummary, storyRows } from "@/lib/studio-backlog";
 import { legacyFeatures } from "@/lib/studio-legacy";
@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 import { CapabilityPanel } from "./capability-panel";
 import { HandToFactory } from "./hand-dialog";
 import { C, Impact, type Mark, StatusMark } from "./node-parts";
-import { Legend, NeedsYou } from "./node-widgets";
+import { SplitBar, StatChips } from "./stat-chips";
 import { BreakDownButton } from "./synth-bits";
 
-type Filter = "all" | "impact" | "partial" | "missing" | "decide";
+type Filter = "all" | "impact" | "done" | "partial" | "missing" | "decide";
 
 const IMPACT_LEVEL = { high: 3, medium: 2, low: 1 } as const;
 
@@ -63,41 +63,71 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
   const all = domains.flatMap((d) => d.capabilities);
   const built = all.filter((c) => info(c).mark === "done").length;
   const partial = all.filter((c) => info(c).mark === "partial").length;
+  const missing = all.length - built - partial;
   const pctAll = Math.round(((built + partial / 2) / Math.max(1, all.length)) * 100);
   const capability = all.find((c) => c.id === selected);
 
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-          <span className="text-xs text-muted-foreground">
-            <b className="font-medium text-foreground">{pctAll}%</b> built · {domains.length}{" "}
-            domains · {all.length} capabilities
-          </span>
-          <NeedsYou
-            toDecide={all.reduce((a, c) => a + info(c).sum.toDecide, 0)}
-            highGaps={all.filter((c) => info(c).mark !== "done" && c.gap?.impact === "high").length}
-            onDecide={() => setFilter("decide")}
-            onGaps={() => setFilter("impact")}
-          />
-          <div className="ml-auto flex items-center gap-3">
-            <span className="text-2xs text-muted-foreground">Each box is a capability</span>
-            <Legend />
+        <div className="shrink-0 space-y-1.5 px-5 pt-2.5 pb-2">
+          <div className="flex items-center gap-3">
+            <p className="shrink-0 text-xs">
+              <b className="font-medium">{pctAll}% built</b>
+              <span className="text-muted-foreground">
+                {" "}
+                · {all.length} capabilities in {domains.length} areas
+              </span>
+            </p>
+            <SplitBar
+              className="hidden flex-1 sm:flex"
+              label={`${built} built, ${partial} partly built, ${missing} not started`}
+              parts={[
+                { key: "done", n: built, tone: "done" },
+                { key: "partial", n: partial, tone: "partial" },
+                { key: "missing", n: missing, tone: "quiet" },
+              ]}
+            />
           </div>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Show
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as Filter)}
-              className="h-[26px] rounded-[5px] border border-input bg-background px-2 text-xs text-foreground"
-            >
-              <option value="all">Everything</option>
-              <option value="impact">High impact gaps</option>
-              <option value="decide">Waiting on your yes</option>
-              <option value="partial">Partly built only</option>
-              <option value="missing">Not started only</option>
-            </select>
-          </label>
+          <StatChips
+            label="Show"
+            at={filter}
+            onPick={(f) => setFilter(f === filter ? "all" : f)}
+            stats={(
+              [
+                { key: "all", label: "All", n: all.length, tone: "quiet", icon: LayoutGrid },
+                { key: "done", label: "Built", n: built, tone: "done", icon: Check },
+                {
+                  key: "partial",
+                  label: "Partly built",
+                  n: partial,
+                  tone: "partial",
+                  icon: CircleDot,
+                },
+                {
+                  key: "missing",
+                  label: "Not started",
+                  n: missing,
+                  tone: "quiet",
+                  icon: CircleDashed,
+                },
+                {
+                  key: "impact",
+                  label: "High impact gaps",
+                  n: all.filter((c) => info(c).mark !== "done" && c.gap?.impact === "high").length,
+                  tone: "missing",
+                  icon: Flame,
+                },
+                {
+                  key: "decide",
+                  label: "Need your yes",
+                  n: all.filter((c) => info(c).sum.toDecide > 0).length,
+                  tone: "ask",
+                  icon: CircleDashed,
+                },
+              ] as const
+            ).filter((t) => t.n > 0 || t.key === filter)}
+          />
         </div>
         {picked.size > 0 && (
           <div
@@ -130,25 +160,27 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
           style={{ color: C.text }}
           data-testid="studio-heatmap"
         >
-          <div className="[column-gap:1.25rem] [columns:208px]">
-            {domains.map((d) => (
-              <DomainColumn
-                key={d.id}
-                domain={d}
-                info={info}
-                passes={passes}
-                legacy={legacy}
-                selected={selected}
-                onSelect={(id) => setSelected(id === selected ? null : id)}
-                picked={picked}
-                onPick={pick}
-                breakDown={(c) =>
-                  c.state !== "built" && c.epics.length === 0 ? (
-                    <BreakDownButton projectId={projectId} view={view} capabilityId={c.id} />
-                  ) : null
-                }
-              />
-            ))}
+          <div className="[column-gap:1.25rem] [columns:220px]">
+            {domains
+              .filter((d) => filter === "all" || d.capabilities.some(passes))
+              .map((d) => (
+                <DomainColumn
+                  key={d.id}
+                  domain={d}
+                  info={info}
+                  passes={passes}
+                  legacy={legacy}
+                  selected={selected}
+                  onSelect={(id) => setSelected(id === selected ? null : id)}
+                  picked={picked}
+                  onPick={pick}
+                  breakDown={(c) =>
+                    c.state !== "built" && c.epics.length === 0 ? (
+                      <BreakDownButton projectId={projectId} view={view} capabilityId={c.id} />
+                    ) : null
+                  }
+                />
+              ))}
           </div>
         </div>
       </div>
@@ -197,16 +229,19 @@ function DomainColumn({
   const pct = Math.round(((done + partial / 2) / n) * 100);
   const breakdown = `${done} built, ${partial} partial, ${marks.length - done - partial} not started`;
   return (
-    <section aria-label={domain.name} className="mb-6 flex break-inside-avoid flex-col gap-1.5">
+    <section
+      aria-label={domain.name}
+      className="group/domain mb-6 flex break-inside-avoid flex-col gap-1.5"
+    >
       <header className="pb-1">
         <div className="flex items-baseline gap-2">
-          <h3 className="min-w-0 flex-1 truncate text-xs font-medium" title={domain.name}>
+          <h3 className="min-w-0 flex-1 truncate text-xs font-semibold" title={domain.name}>
             {domain.name}
           </h3>
           {domain.capabilities.length > 0 && (
             <button
               type="button"
-              className="text-2xs text-muted-foreground hover:text-foreground"
+              className="text-2xs text-muted-foreground opacity-0 group-hover/domain:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
               onClick={() => {
                 const ids = domain.capabilities.map((c) => c.id);
                 onPick(ids, !ids.every((id) => picked.has(id)));
@@ -233,7 +268,7 @@ function DomainColumn({
           No capabilities yet
         </p>
       )}
-      {domain.capabilities.map((c) => {
+      {domain.capabilities.filter(passes).map((c) => {
         const { mark, sum } = info(c);
         const on = selected === c.id;
         const action = breakDown(c);
@@ -241,13 +276,12 @@ function DomainColumn({
           <div
             key={c.id}
             data-look={mark}
-            className="group relative flex flex-col rounded-md transition-[filter] hover:brightness-125"
+            className="group relative flex flex-col rounded-lg transition-[filter] hover:brightness-125"
             style={{
               ...TILE[mark],
               ...(on
                 ? { border: `1px solid ${C.partial}`, boxShadow: "0 0 0 3px rgba(242,181,75,0.15)" }
                 : {}),
-              opacity: passes(c) ? 1 : 0.25,
               color: C.text,
             }}
           >
@@ -265,20 +299,30 @@ function DomainColumn({
               type="button"
               aria-pressed={on}
               onClick={() => onSelect(c.id)}
-              className="flex flex-col gap-1 px-2.5 py-2 text-left"
+              className="flex flex-col gap-1 px-2.5 py-1.5 text-left"
             >
               <span className="flex items-center gap-2">
                 <StatusMark mark={mark as Mark} />
                 <span className="line-clamp-2 min-w-0 flex-1 text-xs leading-4 font-medium">
                   {c.name}
                 </span>
+                {mark !== "done" && c.gap && <Impact level={IMPACT_LEVEL[c.gap.impact]} label="" />}
               </span>
-              {(mark !== "done" || c.epics.length > 0 || legacy.has(c.id)) && (
+              {mark !== "done" && c.gap?.line && (
+                <span
+                  className="line-clamp-2 pl-5.5 text-2xs leading-4"
+                  style={{ color: C.soft }}
+                  title={c.gap.line}
+                >
+                  {c.gap.line}
+                </span>
+              )}
+              {(mark === "missing" || c.epics.length > 0 || legacy.has(c.id)) && (
                 <span className="flex items-center gap-2 pl-5 text-2xs" style={{ color: C.muted }}>
-                  {(mark !== "done" || c.epics.length > 0) && (
+                  {(mark === "missing" || c.epics.length > 0) && (
                     <span>
                       {c.epics.length === 0
-                        ? "No epics yet"
+                        ? "Not planned yet"
                         : `${c.epics.length} epic${c.epics.length === 1 ? "" : "s"}`}
                     </span>
                   )}
@@ -292,19 +336,18 @@ function DomainColumn({
                     </span>
                   )}
                   {legacy.has(c.id) && (
-                    <span className="flex items-center gap-0.5" title="Legacy features map to it">
-                      <History size={10} /> Legacy
-                    </span>
-                  )}
-                  {mark !== "done" && c.gap && (
-                    <span className="ml-auto">
-                      <Impact level={IMPACT_LEVEL[c.gap.impact]} label="" />
+                    <span className="flex items-center gap-0.5" title="The live app does this">
+                      <History size={10} /> Live app
                     </span>
                   )}
                 </span>
               )}
             </button>
-            {action && <div className="px-2.5 pb-2 pl-7.5">{action}</div>}
+            {action && (
+              <div className="hidden px-2.5 pb-2 pl-7.5 group-focus-within:block group-hover:block pointer-coarse:block">
+                {action}
+              </div>
+            )}
           </div>
         );
       })}

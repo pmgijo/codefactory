@@ -1,22 +1,25 @@
 import { randomUUID } from "node:crypto";
 import {
-  addStudioUsage,
   STUDIO_CODE_SOURCE,
   STUDIO_EVIDENCE_KEPT,
   type StudioCapability,
   type StudioDebateTurn,
   type StudioScan,
 } from "@codefactory/contracts";
-import { askJson, eachLimited } from "./ask";
-import { searchCode, searchTerms, unitsOf } from "./code-index";
 import type { DebateLog } from "./debate";
 import type { StudioService } from "./studio-service";
-import { VERIFY_SYSTEM, VerifyAnswer, verifyBrief } from "./synth-prompts";
 import { findCap, replaceCap } from "./synth-settle";
+import { verifyClaims } from "./verify";
 
-/** Capabilities checked against the code at the same time. */
-const CHECK_LANES = 4;
-const STATE_WORD = { built: "Built", partial: "Partly built", missing: "Missing" } as const;
+/** Gaps broken down into stories in one run: the ones that matter most. */
+const BREAKDOWNS = 8;
+const RANK = { high: 0, medium: 1, low: 2 } as const;
+const STATE_WORD = {
+  built: "Built",
+  partial: "Partly built",
+  missing: "Missing",
+  unsure: "Not confirmed",
+} as const;
 
 /** What the code check needs of the synthesis run it is part of. */
 export interface RunHandle {
@@ -28,11 +31,20 @@ export interface RunHandle {
   checkpoint: () => StudioScan["checkpoint"] | null;
 }
 
+/** The gaps to break down in one run, by id: the highest impact first, a vision goal's before others. */
+export function mostValuable(gaps: StudioCapability[]): string[] {
+  const rank = (c: StudioCapability) => RANK[c.gap?.impact ?? "low"] * 2 + (c.gap?.goalId ? 0 : 1);
+  return [...gaps]
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, BREAKDOWNS)
+    .map((c) => c.id);
+}
+
 /**
- * Check each capability against the code (a few at a time): search the units whose profiles
- * match it, and have the codebase analyst judge built, partly built or missing with file:line
- * citations, kept as code evidence. Then plan the breakdowns: the gaps that have no epics, or
- * new evidence.
+ * Check each gap the panel named against the whole code (`verify.ts`): built, partly built,
+ * missing, or unsure, with file:line citations kept as code evidence. What the check finds goes
+ * on the map as fact; a gap it couldn't confirm goes no further. Then plan the breakdowns: the
+ * confirmed gaps with no epics or new evidence, the most valuable few.
  */
 export async function checkCode(
   studio: StudioService,
@@ -41,101 +53,119 @@ export async function checkCode(
   start: NonNullable<StudioScan["checkpoint"]>,
 ): Promise<NonNullable<StudioScan["checkpoint"]> | null> {
   const { projectId } = run;
-  const root = studio.deps.project(projectId).path;
-  const units = unitsOf(studio.doc(projectId).appProfiles.filter((p) => p.status === "done"));
   const todo = start.checks.filter((id) => !start.checked.includes(id));
   let checked = start.checked.length;
   const total = start.checks.length;
-  await eachLimited(todo, CHECK_LANES, async (id) => {
-    if (!run.stillRunning()) return;
-    const current = run.checkpoint();
-    const found = current ? findCap(current.proposed, id) : null;
-    if (!current || !found) return;
-    run.step(`Checking the code: ${found.d.name} › ${found.c.name} (${checked + 1} of ${total})`);
-    const doc = studio.doc(projectId);
-    const dismissed = new Set(doc.dismissed);
-    const mine = doc.evidence
-      .filter((e) => !dismissed.has(e.id))
-      .filter((e) => e.capabilityId === id || found.c.evidence.includes(e.id));
-    const terms = searchTerms(found.c, mine);
-    const hits = searchCode(root, units, terms);
-    const searched = [...new Set(hits.map((h) => h.at.split("/").slice(0, 2).join("/")))];
-    const turn = checkTurn(studio, log, found.c, "running", "Searching the code that matches it");
-    const asked = await askJson(
-      studio,
-      projectId,
-      "studio.verify",
-      VERIFY_SYSTEM,
-      verifyBrief(doc, found.d.name, found.c, searched, hits),
-      VerifyAnswer,
+  const claims = todo.flatMap((id) => {
+    const found = findCap(start.proposed, id);
+    if (!found) return [];
+    return [
       {
-        onUsage: (u) => {
-          turn.usage = turn.usage ? addStudioUsage(turn.usage, u) : u;
-          log.usage(u);
-        },
+        id,
+        name: found.c.name,
+        detail: `${found.c.summary}${found.c.gap ? ` Said to be missing: ${found.c.gap.line}` : ""}`,
       },
-    );
-    checked++;
-    if (!asked.ok) {
-      log.turn({ ...turn, status: "failed", line: asked.error, raw: asked.raw ?? "" });
-      run.edit((s) =>
-        s.checkpoint
-          ? { ...s, checkpoint: { ...s.checkpoint, checked: [...s.checkpoint.checked, id] } }
-          : s,
-      );
-      return;
-    }
-    const cited = codeEvidence(studio, projectId, id, asked.data.code);
-    log.turn({
-      ...turn,
-      status: "done",
-      verdict: null,
-      line: `${STATE_WORD[asked.data.state]}: ${asked.data.line || "judged from the matching code."}`,
-      points: asked.data.code.slice(0, 6).map((c) => `${c.location}: ${c.claim}`),
-      evidence: cited,
-    });
-    run.edit((s) => {
-      if (!s.checkpoint) return s;
-      const cap = findCap(s.checkpoint.proposed, id)?.c;
-      if (!cap) return s;
-      const state = asked.data.state;
-      return {
-        ...s,
-        checkpoint: {
+    ];
+  });
+  const say = () => run.step(`Checking each gap against the code: ${checked} of ${total} done`);
+  if (claims.length > 0) say();
+  const turns = new Map<string, StudioDebateTurn>();
+  await verifyClaims(studio, projectId, claims, {
+    onUsage: log.usage,
+    running: run.stillRunning,
+    onStart: (c) => {
+      const cap = findCap(start.proposed, c.id)?.c;
+      if (cap) turns.set(c.id, checkTurn(studio, log, cap, "running", "Reading the files for it"));
+    },
+    onVerdict: (claim, verdict, error) => {
+      if (!run.stillRunning()) return;
+      checked++;
+      const turn = turns.get(claim.id);
+      const cited = verdict ? codeEvidence(studio, projectId, claim.id, verdict.code) : [];
+      if (turn)
+        log.turn({
+          ...turn,
+          status: verdict ? "done" : "failed",
+          line: verdict ? `${STATE_WORD[verdict.state]}: ${verdict.line}` : (error ?? ""),
+          points: verdict?.code.slice(0, 6).map((c) => `${c.location}: ${c.claim}`) ?? [],
+          evidence: cited,
+        });
+      run.edit((s) => {
+        const cap = s.checkpoint ? findCap(s.checkpoint.proposed, claim.id)?.c : null;
+        if (!s.checkpoint || !cap) return s;
+        const cp = {
           ...s.checkpoint,
-          checked: [...s.checkpoint.checked, id],
-          turns: { ...s.checkpoint.turns, [id]: [...(s.checkpoint.turns[id] ?? []), turn.id] },
-          proposed: replaceCap(s.checkpoint.proposed, {
-            ...cap,
-            state,
-            gap:
-              state === "built"
-                ? null
-                : (cap.gap ?? {
-                    impact: "medium",
-                    line: asked.data.line || "Not fully built",
-                    goalId: null,
-                  }),
-            evidence: [...new Set([...cap.evidence, ...cited])].slice(0, 200),
-          }),
-        },
-      };
-    });
+          checked: [...s.checkpoint.checked, claim.id],
+          turns: turn
+            ? {
+                ...s.checkpoint.turns,
+                [claim.id]: [...(s.checkpoint.turns[claim.id] ?? []), turn.id],
+              }
+            : s.checkpoint.turns,
+        };
+        // No answer, or no clear one: not confirmed is not the same as missing.
+        if (!verdict || verdict.state === "unsure")
+          return { ...s, checkpoint: { ...cp, unsure: [...cp.unsure, claim.id] } };
+        return {
+          ...s,
+          checkpoint: {
+            ...cp,
+            proposed: replaceCap(cp.proposed, {
+              ...cap,
+              state: verdict.state,
+              gap:
+                verdict.state === "built"
+                  ? null
+                  : {
+                      impact: cap.gap?.impact ?? "medium",
+                      goalId: cap.gap?.goalId ?? null,
+                      line: verdict.line || cap.gap?.line || "Not fully built",
+                    },
+              evidence: [...new Set([...cap.evidence, ...cited])].slice(0, 200),
+            }),
+          },
+        };
+      });
+      say();
+    },
   });
   if (!run.stillRunning()) return null;
-  // Plan the breakdowns from what the check found.
-  const doc = studio.doc(projectId);
-  const before = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
+  const settled = run.checkpoint();
+  if (!settled) return null;
+  // How far something on the map is built is the code's to say, not a change to review.
+  const facts = new Map(
+    settled.checks.flatMap((id) => {
+      const c = findCap(settled.proposed, id)?.c;
+      return c && !settled.unsure.includes(id) ? [[id, c] as const] : [];
+    }),
+  );
+  const before = new Map(
+    studio.doc(projectId).domains.flatMap((d) => d.capabilities.map((c) => [c.id, c] as const)),
+  );
+  studio.update(projectId, (d) => ({
+    ...d,
+    domains: d.domains.map((x) => ({
+      ...x,
+      capabilities: x.capabilities.map((c) => {
+        const f = facts.get(c.id);
+        return f ? { ...c, state: f.state, gap: f.gap } : c;
+      }),
+    })),
+  }));
   let planned: NonNullable<StudioScan["checkpoint"]> | null = null;
   run.edit((s) => {
     if (!s.checkpoint) return s;
     const cp = s.checkpoint;
-    const targets = cp.checks.filter((id) => {
-      const c = findCap(cp.proposed, id)?.c;
-      if (!c || c.state === "built") return false;
-      const was = before.get(id);
-      return !was || was.epics.length === 0 || c.evidence.some((e) => !was.evidence.includes(e));
-    });
+    const targets = mostValuable(
+      cp.checks.flatMap((id) => {
+        const c = findCap(cp.proposed, id)?.c;
+        if (!c || c.state === "built" || cp.unsure.includes(id)) return [];
+        const was = before.get(id);
+        const fresh =
+          !was || was.epics.length === 0 || c.evidence.some((e) => !was.evidence.includes(e));
+        return fresh ? [c] : [];
+      }),
+    );
     planned = { ...cp, targets, planned: true };
     return { ...s, checkpoint: planned };
   });

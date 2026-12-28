@@ -1,40 +1,87 @@
 # Product Studio
 
-Product Studio is the product loop in front of the factory. It is **off by default** and hidden: Code Factory looks and works exactly as without it until the server runs with
+Product Studio is the product loop in front of the factory. Every project has it; there is nothing to switch on.
 
-```sh
-CODEFACTORY_PRODUCT_STUDIO=1 pnpm dev        # from a checkout
-CODEFACTORY_PRODUCT_STUDIO=1 codefactory     # an install
-```
+The sidebar's **Product** section lists Studio's four steps for the project you're in, which take the place of the project's Vision and Requirements tabs (Studio covers both). Every page carries the same four steps as one thin row of chevrons: ticked once done, the current one filled, the next one to do in the accent colour. Each page says in one line what it is for and, when there is something to do elsewhere, what comes **Next**, worked out from what is really done (`studio-steps.ts`), not from the page's place in a list.
 
-When it's on, the sidebar's **Product** section lists Studio's pages for the project you're in, and the project's Vision and Requirements pages give way to them (Studio covers both). Every page starts with the same row: the seven steps (Current state, Vision, Sources, Synthesize, Review, Backlog, Factory), ticked once done, and one **Next** link, then a line saying what the page is for.
+| Step | Pages | What the person does |
+|---|---|---|
+| **Discovery** | What exists, Target vision, Sources | Say what the project is; let Studio read what exists; write the goals; optionally add documents |
+| **Gap analysis** | Gap analysis | Press **Find the gaps** |
+| **Decisions** | Decisions | Say yes or no to each gap, most valuable first |
+| **Backlog** | Backlog | Send accepted stories to the factory |
 
-1. **Product vision.** The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there (with the change shown first, and the vision PR in a GitHub project) is the approval. Its goals are numbered `g1`, `g2`… for syntheses to cite.
-2. **Sources.** A list of what Studio reads beside the code, each with how much evidence it gave. One **Add source** button opens a small searchable menu, and the chosen kind opens its form in a side panel; with no sources yet, the kinds show as cards. The kinds: **Paste**, **File** (.docx, .vtt, .srt, .html, .txt), **Link** (a public page), **Teams** (a meeting or chat, through the Teams sign-in), **Confluence** (a page, through the Atlassian sign-in and its MCP server, as Jira uses), **SharePoint** (a file or folder, through the Microsoft sign-in; while Studio is on, that sign-in also asks to read files), a **project file, folder or note**, and the **legacy app** (below). The first six are read the way Requirements reads its sources, with the same readers and the same form. A read source's text is tidied and masked like a brief's and kept in the data folder (`studio-sources`), never in the project. Adding a source only reads it into **evidence** (below); the **Evidence** tab lists every claim by source.
-3. **Synthesize.** The one step that changes the map (below). One card shows what goes in (current state, vision, sources), what it does (evidence gathered, the panel debating the map, gaps broken down) and what came out, with the latest run, its cost and the button at the bottom. Under it, each topic the panel debated is a row with what they agreed; it opens to the draft and each specialist's answer. Earlier runs are in the menu beside it.
-4. **Review.** The changes a synthesis proposed, each to accept or reject (below).
-5. **Backlog.** Domain › capability › epic › story. Each capability is marked built, partial or missing, with its gap's impact (high, medium, low) and what it holds back. Each epic links to its source (a goal, a source, the code or a brainstorm), and each story carries acceptance criteria. The vision's **quality bar** is one line at the top, to open: app-wide requirements that apply to every story.
-   - **Nodes**: the product in the middle with its domains around it, each a ring that fills as it is built, its capabilities as dots. Opening a domain brings it forward with its capabilities as cards on an arc and the other domains along the side; a capability opens its side panel. It fills its panel; nodes never overlap, and with more nodes than fit the panel scrolls. What waits on you sits beside the breadcrumb, and a line under the stage says what a click does.
-   - **Heatmap** (the default): one column per domain, a tile per capability coloured by how far it is built (green built, amber partly, dashed not started), with what waits on you and the legacy badge on each tile. Columns wrap to the panel's width, so hundreds of capabilities still fit. A tile opens its side panel.
-   - **Map**: domains with their capabilities on a canvas that zooms (buttons, Ctrl+wheel or pinch) and pans (drag, or the wheel). A domain folds to a progress bar with its high-impact gaps and what waits on you; past four domains they start folded. A capability opens a side panel with its epics and stories.
-   - **List**: review. Filter by status, select several, accept or reject, and **Hand to Factory**.
-   - **Brainstorm** (in a capability's panel, on the capability or any epic): ask the product strategist; it answers with thoughts and ideas shaped as stories, and the ones you pick join the backlog as proposed (for a capability, under a new epic). Earlier questions go with each new one, and later scans keep these stories until you decide.
+The first question is **what you are doing with the project**: modernising a live app, improving the app in the repository, or building something new. It decides what "What exists" asks for, and can be changed later. It stays in the title row as **Project type**, a small menu that says what each choice means; while a live app is added the project is a modernisation, and the menu can remove that app.
+
+1. **What exists.** This app's code (below) and, when modernising, the live app first.
+2. **Target vision.** Where the product should end up. The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there is the approval. In a GitHub project saving also opens a pull request with the file: the dialog says so before you save, and the result names the pull request, or why there is none. Its goals are numbered `g1`, `g2`… for comparisons to cite.
+3. **Sources** (optional). What Studio reads beside the code, each with how much evidence it gave. One **Add source** button opens a small searchable menu, and the chosen kind opens its form in a side panel; with no sources yet, the kinds show as cards. The kinds: **Paste**, **File** (.docx, .vtt, .srt, .html, .txt), **Link** (a public page), **Teams** (a meeting or chat, through the Teams sign-in), **Confluence** (a page, through the Atlassian sign-in and its MCP server, as Jira uses), **SharePoint** (a file or folder, through the Microsoft sign-in; that sign-in also asks to read files), and a **project file, folder or note**. The first six are read the way Requirements reads its sources, with the same readers and the same form. A read source's text is tidied and masked like a brief's and kept in the data folder (`studio-sources`), never in the project. Adding a source only reads it into **findings** (below); the **Findings** tab lists every claim by source.
+4. **Gap analysis.** The one step that proposes changes to the map (below). One card shows what goes in, what happens and what comes out, with the latest run, its cost and the button at the bottom. Under it, each topic the panel debated is a row with what they agreed; it opens to the draft and each specialist's answer. Earlier runs are in the menu beside it.
+5. **Decisions.** Questions only the person can settle, then the five most valuable gaps, then the rest by area, folded (`review-tiers.ts`). On a phone a gap opens over the list.
+6. **Backlog.** Domain › capability › epic › story. Each capability is marked built, partial or missing, with its gap's impact (high, medium, low) and what it holds back. Each epic links to its source (a goal, a source, the code or a brainstorm), and each story carries acceptance criteria. The vision's **quality bar** is one line at the top, to open: app-wide requirements that apply to every story.
+   - **Heatmap** (the default): one column per domain, a tile per capability coloured by how far it is built (green built, amber partly, dashed not started), with what is missing on it. One row of small labels with their counts filters it (built, partly built, high impact, needs your yes). Columns wrap to the panel's width, so hundreds of capabilities still fit. A tile opens its side panel.
+   - **List**: filter by status, select several, accept or reject, and **Send to factory**.
+   - **Brainstorm** (in a capability's panel, on the capability or any epic): ask the product strategist; it answers with thoughts and ideas shaped as stories, and the ones you pick join the backlog as proposed (for a capability, under a new epic). Earlier questions go with each new one, and later runs keep these stories until you decide.
    - **Ask the specialists** (on each epic): customer experience, policy and risk, the codebase analyst and synthetic users (the people your SOP sources describe) each review it from their angle and agree, raise a concern or object. Objections show first; nothing is merged or hidden.
-6. **Studio settings.** How the studio is switched on, where its work goes, and what its agent calls cost this month and in all.
+7. **Studio settings.** Where the studio's work goes, and what its agent calls cost this month and in all.
 
-## Legacy mapping
+Any waiting gap or question has an **ask box**: the person asks what it means in their own words and one agent answers plainly from the change, its options, its evidence and the debate (`explain.ts`, `POST …/changes/:id/ask`). It decides nothing, and the exchange stays with the change until a new run replaces it.
 
-When the product replaces a legacy app, add the legacy app as a source: a folder in the project, another checkout on this computer, or a GitHub link (cloned once, shallow, with your own git sign-in, into the data folder). Its modules (top folders, or the children of `apps/`, `packages/` and the like) are listed under Sources, and each is scanned on its own, deeply: the utility model reads the module's code (with line numbers) and records
+Every source says **what it is for** (`source-use.ts`), with an optional note in the person's words. *What people need* and *Rules to follow* can point at a gap. *Style to follow* and *Background* never do: both guide the panel, and a style is also written into each handed story, with its link, for whoever builds it. Studio reads a source's words only, not its look. Changing the purpose reads the source again.
+
+On **Home**, the **Progress** panel shows every project at a glance: a ring for how much of the product is built, four segments for the steps above, and its open and recently merged pull requests (`GET /api/overview`, counts only). A project never analysed shows its pull requests only.
+
+## Modernising the live app: a website
+
+Give the live app's web address and Studio reads it as people see it (`site-crawl.ts`): public pages of that host only, following `robots.txt`, nothing signed in to and no form submitted. It opens up to 80 or so pages, a few of each kind, and counts the rest as more of the same. From the pages the utility model lists what people can do there, joins repeats, and keeps at most 80 items (`current-app.ts`).
+
+Once this app's code is mapped, each item is checked against it (`verify.ts`, below) into the **modernisation checklist**, with one line on whether people can switch over yet:
+
+- **Missing** and **Partly there** become findings for the next comparison (`site:<item>`), so they can turn into work.
+- **Check yourself**: the code settled it neither way. It never becomes work by itself.
+- **Working** needs nothing.
+- **Leave out** drops an item on purpose: it no longer counts as a gap, also after the site is read again.
+
+A live app whose code you have is read more deeply, as below.
+
+## Modernising the live app: its code
+
+When you have the live app's code, give that instead: a folder in the project, another checkout on this computer, or a GitHub link (cloned once, shallow, with your own git sign-in, into the data folder). Its modules (top folders, or the children of `apps/`, `packages/` and the like) are listed under What exists, and each is scanned on its own, deeply: the utility model reads the module's code (with line numbers) and records
 
 - **features**, each mapped to a capability on the map (or suggested by name, to place);
 - each feature's **business rules**, one checkable sentence each, with a stable id (`BR-<MODULE>-001`) and the file and line that enforces it;
-- the **calls to other systems** as **contracts** (`CT-<MODULE>-01`): the target, and the payload's fields with their types, enum values and where each comes from.
+- each feature's **steps**, how a person reaches it and goes through it;
+- the **calls to other systems** as **contracts** (`CT-<MODULE>-01`): the system, the endpoint, and the payload's fields with their types, enum values and where each comes from.
 
 Each module's inventory is a JSON file in the project, `.codefactory/studio/legacy/<module>.json`, to review and commit like code. A rescan keeps every id and every decision.
 
-On the map, a capability the legacy app covers gets a small **Legacy** badge; its colour stays the target state's, so a grey capability with the badge is a gap. Its panel shows **In the legacy app**: the features, each **carried over** (linked one-to-one to a target epic) or **retired**; a feature with neither is a gap. Each rule can be kept, **changed** (the old statement stays beside the new) or **retired** with a reason. The panel's coverage line counts rules covered, retired and gaps, and contracts whose test has merged. Above the backlog, the **Legacy app** row gives the whole coverage and lists features not on the map yet, and **Export rules** downloads the full rule inventory as a spreadsheet (CSV).
+**Compare** (`parity.ts`) then checks each capability with features mapped to it:
 
-When a story is handed over, its epic's carried-over rules become acceptance criteria that keep their ids (a changed rule shows what it was), its retired rules are listed with their reasons, and each contract adds a criterion that the new code sends the same payload as the legacy code did, with the contract's fields spelled out.
+| Compared | What has to hold |
+|---|---|
+| Business rules, validations, calculations, errors | The same outcome for the person |
+| Sets of values (statuses, types) | The new app may use its own names, but each old value needs a new one; the values are listed side by side with where the code converts them |
+| Ways through | A person can still reach and finish it; another route is fine |
+| Calls to other systems that stay as they are | **Exactly the same** (`downstream.ts`): endpoint, field names, types, values and where each comes from |
+| How data is stored | Not compared |
+
+For a call, an agent only records what the new code sends; the code compares it. The new app's own value has to be turned back into the one the other system knows: a value sent unconverted, converted wrongly or never sent is a difference. **Systems it calls** lists every system, where you say which ones **change too**; calls to those aren't compared. The next gap analysis turns what one call gets wrong into one bug, whose acceptance criteria name the exact values.
+
+Everything else that differs becomes work in the same run (`parity-work.ts`). A live feature that matches nothing on the map is looked for in the new code first, so one that is there under another name is never reported missing. One agent call then groups the differences by what would fix them, titles each group as an action and scores it. The code checks that every difference ends up in one piece of work or is listed on the run as left out, with why. In **Decisions**, each piece shows all it settles, the live app beside the new version, with a table of the values.
+
+On the map, a capability the live app covers gets a small **Live app** badge; its colour stays the target state's, so a grey capability with the badge is a gap. Its panel shows **In the live app**: the features, each **carried over** (linked one-to-one to a target epic) or **retired**; a feature with neither is a gap. Each rule can be kept, **changed** (the old statement stays beside the new) or **retired** with a reason. The panel's coverage line counts rules covered, retired and gaps, and contracts whose test has merged. Above the backlog, the **Live app** row gives the whole coverage and lists features not on the map yet, and **Export rules** downloads the full rule inventory as a spreadsheet (CSV).
+
+When a story is handed over, its epic's carried-over rules become acceptance criteria that keep their ids (a changed rule shows what it was), its retired rules are listed with their reasons, and each contract adds a criterion that the new code sends the same payload as the current code does, with the contract's fields spelled out.
+
+## One area at a time
+
+A codebase of millions of lines is worked through in parts, on the Gap analysis page.
+
+- An **area** is a part of the business that would be switched over as one piece. It holds several capabilities (a capability holds features), and its code often runs across apps. In a repository of several apps an **app** can be taken instead.
+- **Find the areas** (`outline.ts`, `area-find.ts`) lists the folders, pages and endpoints of both sides from the files, without reading the code, and one agent call groups them and matches the live app's folders to them. Change an area's name or folders with its pencil; finding the areas again leaves the ones you changed alone.
+- **Analyse** (`areas.ts`) reads that area's folders on both sides, compares the two and runs a gap analysis on it alone. It replaces what waits on the area's capabilities and leaves the other areas' gaps as they are.
+- Each row shows how much was read and how much of it was unchanged, what waits for you, and the differences by type. The project's Overview and Home count the areas done.
+- **Find the gaps** over the whole product needs all of the code read, so after single areas it offers to read the rest first.
 
 ## How Requirements maps onto Studio
 
@@ -46,38 +93,39 @@ Handing over accepted stories raises one GitHub issue per story, labelled for th
 
 When the project is linked to Jira (Code Factory's existing Jira sign-in), each handed story is also raised as a Jira story, under a Jira epic made for its epic, with the GitHub issue's link. Jira is a mirror: if it refuses, the issues are raised all the same and the hand-off says why.
 
-## Current state
+## Reading this app's code
 
-The first step, before the vision: what the existing code already does, mapped once.
+What the existing code already does, read once and kept.
 
-- **Not needed** when the repository has no real code yet (under 15 source files and 600 lines, not counting config, docs and lockfiles): the step shows as ticked, and synthesis treats every capability as missing. Once real code appears it offers **Map existing code**.
+- **Not needed** when the repository has no real code yet (under 15 source files and 600 lines, not counting config, docs and lockfiles): the step shows as ticked, and a comparison treats every capability as missing. Once real code appears it offers **Read the code**.
 - **Units.** The repository is split into units: the apps and packages of a workspace (npm, yarn, pnpm, lerna, Maven, Gradle, .NET solutions, Go workspaces), else its top source folders, else parts of one large codebase; a small repository is one unit.
-- **One agent per unit, four at a time**, reads its paths and a sample of its entry files and lists what the unit does: its purpose, features, screens, endpoints, data, outside systems and the units it uses, each with a file:line reference. A roll-up turns the units into a map of what is built: domains and capabilities across units, browsable on the page by business area or by part. Shared packages (contracts, types, config) are listed as parts but never named on a capability.
-- **Kept and refreshed only where code changed.** Each unit is fingerprinted by its files' names and sizes; **Refresh** maps only changed and new units, reuses the rest and drops removed ones. Adding sources never maps the code again. The page shows when it was last mapped, units mapped and reused, and the cost.
-- **Synthesis builds on it.** With real code, Synthesize asks for the current state first. The map is in the lead's brief, the units' features are code evidence, and each capability is then checked against only the code that matches it (search ranked by the units' profiles), with file:line evidence.
+- **Every file, not a sample** (`code-read.ts`). A unit's code files go to agents in pieces, a folder's files together, until all are read; the page says how many files were read of how many there are. Packages with nothing of their own for users are only skimmed. Each batch lists what works for people and what is **unfinished**, with file and line.
+- **Lists come from the files themselves** (`inventory.ts`): screens, endpoints and stored data by their frameworks' conventions, and links to pages that don't exist.
+- **Unfinished claims are looked at twice** (`code-confirm.ts`): each again beside the lines it points at, so an old comment or sample data doesn't count.
+- **One map.** A roll-up turns the units into business areas and their capabilities, without plumbing such as health checks or shared code.
+- **Read once, and again only where code changed.** What an agent answered about a piece of code is saved in the database (`studio_answers`) under a fingerprint of the exact request, the code in it included. The same code is never read twice; a changed file sends only its piece back to an agent. This holds for this app's code, the live app's, the comparison and the code checks. A gap analysis first looks for code that changed on either side, reads it again and checks again what rested on it.
 
 ## Evidence and synthesis
 
 A big project has ten sources or more, so no single source reworks the map:
 
 - **Evidence.** Adding or changing a source reads it into short claims (requirements, rules, pain points, goals, facts), each with where it came from (a clause, section or path) and the capability on the map it backs, or "not on the map yet". The code's evidence comes from Current state. A source whose text hasn't changed since it was read isn't read again.
-- **Synthesize.** A panel weighs all the evidence, the code and the vision together. The lead analyst drafts the map; in round 1 the four specialists (customer experience, policy and risk, the codebase analyst, synthetic users from the SOPs) critique it side by side; the lead revises it and names the concerns it didn't take; in round 2 only those specialists answer the revised draft; then the panel agrees. What is still disputed after round 2 waits on the Review page as **Needs your decision**, with each position. Each capability that is partly built or missing and has no epics, or has new evidence, is then broken into epics and stories with acceptance criteria the same way, three at a time. Each agent call has its own time limit (six minutes) and one more try, the second with what was wrong with the first answer; a specialist who still doesn't answer is marked and the debate goes on. Every finished step is kept, so **Cancel** stops a run and **Resume** carries on from the last step it finished, also after a restart. While it runs, the page shows which source or capability it is on, how long the step has taken and the tokens so far.
-- **Review.** On an empty map the first synthesis goes straight in. After that a synthesis proposes one set of changes: new or merged capabilities, updates, new epics and stories, rewordings, and conflicts between sources (side by side, to pick one). Nothing changes until you accept; an item you decided on is only ever proposed an edit. Each change shows what it was and becomes, why, its evidence and the debate behind it.
-- **Break down** (on a heatmap tile or node card with no epics, and in the capability's panel) runs the breakdown for one capability; with nothing under it yet, the result goes straight in.
-- **Usage.** Every Studio agent call's tokens and cost go into Code Factory's usage ledger as Product Studio, so the Usage page shows them as their own line; each run shows its own cost.
+- **Gap analysis.** What the code does goes on the map first, as built or partly built (`seed-map.ts`). The lead analyst then names the gaps worth closing, each resting on a goal, a finding or unfinished code; the four specialists (customer experience, policy and risk, the codebase analyst, synthetic users) critique them and the lead revises. **Each named gap is then checked against the code** (`verify.ts`): one agent picks the files that would do it from the complete list of what the code holds, another reads those files whole and answers built, partial, missing or **unsure**, asking once for files it still needs. It follows each action the whole way: a form that sends fields the server refuses doesn't work, however finished both sides look. Built corrects the map, unsure goes no further, and only proven gaps are planned: the eight most valuable are broken into one or two epics with one to five stories each. **No known gap is dropped without a word** (`uncovered.ts`): in a run over the whole product, one call then matches every gap of medium impact or more on the map, and everything the live app does that this one lacks, to the work proposed, planned or turned down; what none of it closes becomes work of its own, with its checks. The answer has to account for every gap: one it skips becomes work anyway when its impact is high, and is otherwise listed on the run. **What screens send is compared with what the server accepts** (`requests.ts`), beside the panel: every request with a body is paired with its endpoint, and one that would be refused, or loses something the person typed, is a known gap too, since neither side's code shows it alone. Last, each change is scored for value from 1 to 5 and those under 3 are left out, listed with why, and work that another piece already does in full is said once (`value-gate.ts`). Each agent call has its own time limit (six minutes) and one more try, the second with what was wrong with the first answer; a specialist who still doesn't answer is marked and the debate goes on. Every finished step is kept, so **Stop run** stops a run and **Resume** carries on from the last step it finished, also after a restart.
+- **Decisions.** What the code already does goes straight on the map; everything else waits for a yes. An item you decided on is only ever proposed an edit. Each gap shows what is there today, what is missing, why it matters, its evidence and the debate behind it. A specialist's leftover concern is a note. The panel answers open questions itself and lists each answer on the gap as **Decided for you**. A question reaches the person only when it names what a wrong answer puts at risk (money, the law or a policy, access, a promise), and it comes with a recommended answer; `questions.ts` keeps that rule, whatever the prompts produce. A source asking for what the code doesn't do is a gap, never a conflict. Analysing one area again replaces what waits on its capabilities.
+- **Break down** (on a heatmap tile with no epics, and in the capability's panel) runs the breakdown for one capability; with nothing under it yet, the result goes straight in.
+- **Usage.** Every Studio agent call's tokens and cost go into CodeFactory's usage ledger as Product Studio, so the Usage page shows them as their own line; each run shows its own cost.
 
-A drafted change signal waits on the Review page the same way.
+A drafted change signal waits under Decisions the same way.
 
-## Running a real synthesis
+## Running it for real
 
 1. Start Code Factory with Studio on (above), and add the repository as a project if it isn't one yet.
-2. Make sure an agent is installed and signed in (Settings, Agents): drafts, evidence, syntheses, brainstorms and reviews use the utility model.
-3. **Current state**: **Map existing code** once (skipped for a repository with no code yet).
-4. **Product vision**: if the vision file is thin, use **Draft from a paragraph**, check the draft and save it.
-5. **Sources**: add the policies and SOPs (as files or folders in the repo, or read in from Teams, documents or links).
-6. Check **Evidence**: each source should show its claims. Then **Synthesize**, with a **Focus** (one domain) for a big repository if you want to go domain by domain. Watch the panel under the card.
-7. **Review** (after the first run), then the **Backlog**: open a capability to see why it's there, **Break down** any left without epics, accept stories, and **Hand to Factory**.
+2. Make sure an agent is installed and signed in (Settings, Agents): every Studio agent call uses the utility model.
+3. **Discovery**: say what the project is. When modernising, give the live app's web address or code. Press **Read the code**; the comparison with the live app starts by itself when both are read.
+4. **Target vision**: if the vision file is thin, use **Draft from a paragraph** while the reading goes on, check the draft and save it.
+5. **Gap analysis**: **Find the gaps**, or for a big repository **Find the areas** and analyse them one by one (step 3's reading isn't needed then).
+6. **Decisions**: answer the top five, then the rest. **Backlog**: send what you accepted to the factory.
 
 ## Storage
 
-The decisions (sources, the map, changes to review, signals, brainstorms) are one record per project (`studio_docs`), written with a `studio.doc.updated` event only when they change, so they can be rebuilt from the event log. The working data that changes many times a minute and can be read again (runs and their debates, evidence, unit profiles, the current-state map) is one file per project in the data folder (`studio-work/<project>.json`); read sources' text is in `studio-sources/`. Studio keeps summaries and file references, never copies of the code, and only the latest five runs keep their full debate. Removing a project deletes both. Studio settings shows the size of each and has **Clear current-state map** and **Clear all Studio data**; files in the repository (the vision file, the legacy inventory) stay. Where a handed story got to is never stored: it's read from GitHub's synced issues and pull requests each time the view is read.
+The decisions (sources, the live app's checklist, the map, changes to review, signals, brainstorms) are one record per project (`studio_docs`), written with a `studio.doc.updated` event only when they change, so they can be rebuilt from the event log. The working data that changes many times a minute and can be read again (runs and their debates, evidence, unit profiles, the current-state map) is one file per project in the data folder (`studio-work/<project>.json`); read sources' text is in `studio-sources/`. What agents answered about code is in `studio_answers`, dropped when unused for 90 days, on either clear and with the project. Studio keeps summaries and file references, never copies of the code, and only the latest five runs keep their full debate. Removing a project deletes both. Studio settings shows the size of each and has **Clear current-state map** and **Clear all Studio data**; files in the repository (the vision file, the legacy inventory) stay. Where a handed story got to is never stored: it's read from GitHub's synced issues and pull requests each time the view is read.

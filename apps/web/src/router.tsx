@@ -170,7 +170,7 @@ const projectRoute = createRoute({
   path: "/projects/$projectId",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { newSession?: boolean; tab?: ProjectTab; archived?: boolean } => ({
+  ): { newSession?: boolean; tab?: Exclude<ProjectTab, "overview">; archived?: boolean } => ({
     ...(s.newSession ? { newSession: true } : {}),
     // The autonomy mode moved from its own Mode tab into Settings.
     ...(s.tab === "activity" ||
@@ -182,12 +182,10 @@ const projectRoute = createRoute({
     s.tab === "security" ||
     s.tab === "settings"
       ? { tab: s.tab }
-      : // Overview became Activity; the autonomy mode moved from its own Mode tab into Settings.
-        s.tab === "overview"
-        ? { tab: "activity" as const }
-        : s.tab === "mode"
-          ? { tab: "settings" as const }
-          : {}),
+      : s.tab === "mode"
+        ? { tab: "settings" as const }
+        : // No tab (or an old `overview` one) is the Overview.
+          {}),
     // The sessions list shows archived sessions (from the sidebar's "N archived" row).
     ...(s.archived ? { archived: true } : {}),
   }),
@@ -204,7 +202,7 @@ const projectRoute = createRoute({
       <ProjectPage
         key={projectId}
         projectId={projectId}
-        tab={tab ?? "sessions"}
+        tab={tab ?? (archived ? "sessions" : "overview")}
         sessionView={archived ? "archived" : "active"}
       />
     );
@@ -357,18 +355,26 @@ const studioRoute = createRoute({
   path: "/projects/$projectId/studio",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { page?: (typeof STUDIO_PAGES)[number]; mode?: "nodes" | "heatmap" | "map" | "list" } => {
+  ): {
+    page?: (typeof STUDIO_PAGES)[number];
+    mode?: "nodes" | "heatmap" | "map" | "list";
+    change?: string;
+  } => {
     const page = STUDIO_PAGES.find((p) => p === s.page);
     const mode =
       s.mode === "list" || s.mode === "map" || s.mode === "nodes" || s.mode === "heatmap"
         ? s.mode
         : undefined;
-    return { ...(page ? { page } : {}), ...(mode ? { mode } : {}) };
+    // `change` opens Decisions at that gap or question.
+    const change = typeof s.change === "string" ? s.change : undefined;
+    return { ...(page ? { page } : {}), ...(mode ? { mode } : {}), ...(change ? { change } : {}) };
   },
   component: withPage(StudioPage, function Studio() {
     const { projectId } = studioRoute.useParams();
-    const { page, mode } = studioRoute.useSearch();
-    return <StudioPage key={projectId} projectId={projectId} page={page} mode={mode} />;
+    const { page, mode, change } = studioRoute.useSearch();
+    return (
+      <StudioPage key={projectId} projectId={projectId} page={page} mode={mode} change={change} />
+    );
   }),
 });
 

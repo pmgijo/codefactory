@@ -3,15 +3,18 @@ import { resolve, sep } from "node:path";
 import {
   STUDIO_CODE_SOURCE,
   type StudioCapability,
+  type StudioContract,
   type StudioDoc,
   type StudioLegacyModule,
   type StudioParity,
+  type StudioParityItem,
   type StudioView,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import { conflict } from "../errors";
 import { askJson, eachLimited } from "./ask";
-import { searchCode, searchTerms, unitsOf } from "./code-index";
+import { type CodeUnit, searchCode, searchTerms, unitsOf } from "./code-index";
+import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { someText, text, upTo } from "./lenient";
 import { readText } from "./material";
@@ -22,8 +25,9 @@ import type { StudioService } from "./studio-service";
  * the legacy code for those features and the new app's code for the capability, and compares
  * them rule by rule and field by field. Each point is Matches, Different, Missing (only the
  * legacy app does it) or Only in new, with where each side does it and how sure the agent is.
- * Results are kept per capability with a hash of both sides, so checking again skips a capability
- * where neither changed. Retired features and rules are left out.
+ * Calls to other systems that stay as they are must send exactly the same (`downstream.ts`); how
+ * either app stores its data isn't compared. An answer is saved with the code it was given, so
+ * checking again asks only where either side changed. Retired features and rules are left out.
  */
 
 /** Capabilities checked at the same time. */
@@ -54,10 +58,19 @@ const Answer = z.object({
           "field",
           "edge-case",
           "error-handling",
-          "contract",
+          "enum",
+          "navigation",
         ])
         .catch("rule"),
       result: z.enum(["matches", "different", "missing", "only-new"]),
+      values: upTo(
+        z.object({
+          legacy: text(200).nullable().catch(null).default(null),
+          current: text(200).nullable().catch(null).default(null),
+          at: Ref.default(null),
+        }),
+        80,
+      ).default([]),
       legacy: Ref.default(null),
       current: Ref.default(null),
       legacySays: text(1_000).default(""),
@@ -85,29 +98,91 @@ export function legacyByCapability(
   return out;
 }
 
+interface Check {
+  id: string;
+  prompt: string;
+  contracts: StudioContract[];
+  roots: { current: string; legacy: string };
+  units: CodeUnit[];
+}
+
+/**
+ * One point with an id that stays the same across checks, so a decision on it holds. For a set of
+ * values the verdict follows from the values: each old one needs a new one, whatever its name.
+ */
+export function settleItem(
+  capabilityId: string,
+  i: z.infer<typeof Answer>["items"][number],
+): StudioParityItem {
+  const id = createHash("sha1")
+    .update(`${capabilityId}|${i.kind}|${i.subject.toLowerCase()}`)
+    .digest("hex")
+    .slice(0, 16);
+  const base = { ...i, id, system: "", contractId: "" };
+  const old = i.values.filter((v) => v.legacy !== null);
+  if (i.kind !== "enum" || old.length === 0) return { ...base, values: [] };
+  const lost = old.filter((v) => v.current === null);
+  return {
+    ...base,
+    values: i.values.map((v) => ({
+      ...v,
+      sent: null,
+      ok: v.legacy === null || v.current !== null,
+    })),
+    result: lost.length === 0 ? "matches" : lost.length === old.length ? "missing" : "different",
+    currentSays: lost.length
+      ? `Nothing in the new version stands for ${lost.map((v) => `"${v.legacy}"`).join(", ")}.`.slice(
+          0,
+          1_000,
+        )
+      : i.currentSays,
+  };
+}
+
 export class StudioParityWork {
   constructor(private readonly studio: StudioService) {}
 
   /** Check every capability with legacy features mapped to it; 409 while a check runs. */
   run(projectId: string): StudioView {
+    if (this.studio.isRunning(projectId, "parity"))
+      throw conflict("The parity check is already running", "studio_parity_running");
+    const todo = this.plan(projectId, null);
+    this.studio.runInBackground(projectId, "parity", () => this.checkAll(projectId, todo));
+    return this.studio.view(projectId);
+  }
+
+  /** Compare some capabilities (or all) and wait for it. */
+  async compare(projectId: string, only: Set<string> | null): Promise<void> {
+    await this.checkAll(projectId, this.plan(projectId, only));
+  }
+
+  /**
+   * What to compare, shown as being checked. Everything is compared again each time: where the
+   * code on both sides is the same as before, the saved answer is used and no agent is asked.
+   */
+  private plan(projectId: string, only: Set<string> | null): Check[] {
     const doc = this.studio.doc(projectId);
     const source = doc.sources.find((s) => s.kind === "legacy");
     if (!source) throw conflict("Add the legacy app first", "studio_no_legacy");
-    if (this.studio.isRunning(projectId, "parity"))
-      throw conflict("The parity check is already running", "studio_parity_running");
     const project = this.studio.deps.project(projectId).path;
     const root = legacyRoot(project, source.path);
     const byCap = legacyByCapability(readInventory(project));
-    const caps = doc.domains.flatMap((d) => d.capabilities.map((c) => ({ d: d.name, c })));
-    const todo = caps.flatMap(({ d, c }) => {
-      const features = byCap.get(c.id);
-      if (!features?.length) return [];
-      const brief = this.brief(doc, project, root, d, c, features);
-      const last = doc.parity.find((p) => p.capabilityId === c.id);
-      if (last?.status === "done" && last.hash === brief.hash) return [];
-      return [{ id: c.id, ...brief }];
-    });
-    if (todo.length === 0) return this.studio.view(projectId);
+    const todo = doc.domains.flatMap((d) =>
+      d.capabilities.flatMap((c): Check[] => {
+        const features = byCap.get(c.id);
+        if (!features?.length || (only && !only.has(c.id))) return [];
+        const contracts = contractsOf(features, doc.changedSystems);
+        return [
+          {
+            id: c.id,
+            prompt: this.brief(doc, project, root, d.name, c, features, contracts),
+            contracts,
+            roots: { current: project, legacy: root },
+            units: unitsOf(doc.appProfiles.filter((p) => p.status === "done")),
+          },
+        ];
+      }),
+    );
     const at = this.studio.now().toISOString();
     this.studio.update(projectId, (d) => ({
       ...d,
@@ -126,42 +201,46 @@ export class StudioParityWork {
         ...d.parity.filter((p) => !todo.some((t) => t.id === p.capabilityId)),
       ],
     }));
-    this.studio.runInBackground(projectId, "parity", () =>
-      eachLimited(todo, PARITY_LANES, (t) => this.check(projectId, t.id, t.prompt, t.hash)),
-    );
-    return this.studio.view(projectId);
+    return todo;
   }
 
-  private async check(projectId: string, capabilityId: string, prompt: string, hash: string) {
-    const asked = await askJson(this.studio, projectId, "studio.parity", SYSTEM, prompt, Answer);
+  private checkAll(projectId: string, todo: Check[]): Promise<void> {
+    return eachLimited(todo, PARITY_LANES, (t) => this.check(projectId, t));
+  }
+
+  private async check(projectId: string, t: Check) {
+    const asked = await askJson(this.studio, projectId, "studio.parity", SYSTEM, t.prompt, Answer, {
+      reuse: true,
+    });
+    // Calls to systems that don't change are compared exactly, each on its own.
+    const calls: StudioParityItem[][] = t.contracts.map(() => []);
+    let error = asked.ok ? "" : asked.error;
+    await eachLimited(t.contracts, 3, async (c, i) => {
+      const got = await checkContract(this.studio, projectId, t.roots, c, t.units);
+      if (got.ok) calls[i] = got.items;
+      else error = got.error;
+    });
+    // A point about the file that makes a call repeats what the exact check says about it.
+    const callers = new Set(t.contracts.flatMap((c) => (c.code ? [c.code.path] : [])));
+    const items = asked.ok
+      ? asked.data.items
+          .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
+          .map((i) => settleItem(t.id, i))
+      : [];
     const finishedAt = this.studio.now().toISOString();
     this.studio.update(projectId, (d) => ({
       ...d,
       parity: d.parity.map((p) =>
-        p.capabilityId !== capabilityId
+        p.capabilityId !== t.id
           ? p
-          : asked.ok
-            ? {
-                ...p,
-                status: "done",
-                finishedAt,
-                hash,
-                error: null,
-                items: asked.data.items.map((i) => ({
-                  ...i,
-                  // Stable across checks, so a decision on a point holds when it comes back.
-                  id: createHash("sha1")
-                    .update(`${capabilityId}|${i.kind}|${i.subject.toLowerCase()}`)
-                    .digest("hex")
-                    .slice(0, 16),
-                })),
-              }
-            : { ...p, status: "failed", finishedAt, error: asked.error },
+          : error
+            ? { ...p, status: "failed", finishedAt, error }
+            : { ...p, status: "done", finishedAt, error: null, items: [...calls.flat(), ...items] },
       ),
     }));
   }
 
-  /** The prompt for one capability, and a hash of what it compares. */
+  /** The prompt for one capability. */
   private brief(
     doc: StudioDoc,
     project: string,
@@ -169,7 +248,8 @@ export class StudioParityWork {
     domain: string,
     cap: StudioCapability,
     features: { mod: StudioLegacyModule; feature: StudioLegacyModule["features"][number] }[],
-  ): { prompt: string; hash: string } {
+    contracts: StudioContract[],
+  ): string {
     const legacy = legacyCode(
       root,
       features.flatMap((f) => f.feature.code.map((r) => r.path)),
@@ -188,32 +268,31 @@ export class StudioParityWork {
     const rules = features.flatMap(({ mod, feature }) => [
       `### ${feature.name} (${mod.module})`,
       feature.summary,
+      feature.steps.length ? `How people go through it: ${feature.steps.join(" > ")}` : "",
       ...feature.rules
         .filter((r) => r.status !== "retired")
         .map(
           (r) =>
             `- ${r.id}: ${r.status === "changed" && r.newStatement ? `${r.newStatement} (changed on purpose from: ${r.statement})` : r.statement}`,
         ),
-      ...mod.contracts
-        .filter((k) => feature.contractIds.includes(k.id))
-        .map(
-          (k) =>
-            `- Contract ${k.id} ${k.name} → ${k.target}: ${k.fields.map((f) => `${f.name}${f.mapsFrom ? ` (from ${f.mapsFrom})` : ""}`).join(", ")}`,
-        ),
     ]);
-    const prompt = [
-      `Compare the legacy app with the new app for the capability "${domain} › ${cap.name}".`,
+    return [
+      `Compare an old app with its new version for one thing people do: "${domain} › ${cap.name}". People switch over once the new version does everything that matters here, so find what it does differently or not at all.`,
       "",
-      "Go through the legacy code below rule by rule and field by field: business rules, validations, calculations, data fields and mappings, edge cases, error handling, and calls to other systems. For each, find what the new app's code does and say:",
-      '- "matches": the new code does the same.',
-      '- "different": both do it, but differently (a different limit, mapping, rounding, message, order, default or condition). Say exactly how in "legacySays" and "currentSays".',
-      '- "missing": the legacy app does it and the new code shown does not.',
-      '- "only-new": the new app does something here the legacy app did not, worth knowing.',
-      'For each point give "subject" (a short plain name, such as "Minimum deposit check"), "kind", "result", "legacy" and "current" as {"path", "line"} from the headings below (null for the side that has none), "legacySays", "currentSays", "confidence" and "ruleId" (the listed rule it checks, or null).',
-      '"confidence" is "high" when both sides are in the code shown, "medium" when one side is inferred, "low" when the new app may do it in code not shown here. Never call something missing with high confidence unless the new code shown clearly covers this area without it.',
-      'A rule marked "changed on purpose" is expected to differ: compare with its new statement.',
+      "Look at the business rules, validations, calculations, edge cases, error handling, what a person sees and fills in, and how they get there and move through it. How each app stores its data is its own business: don't compare tables or columns.",
+      contracts.length
+        ? `What is sent to other systems is checked apart, field by field, so leave it out: ${contracts.map((c) => c.name).join("; ")}.`
+        : "",
+      "One cause is one point: when a changed limit or a missing piece shows in several places, give it once, where it starts, and say there what follows from it. Leave out differences nobody using the product would notice.",
       "",
-      'Answer as {"items": [...]}, at most 150 points, the ones that matter most first.',
+      'For each point: "subject" (a short plain name), "kind" (rule, validation, calculation, mapping, field, edge-case, error-handling, enum or navigation), "legacy" and "current" as {"path", "line"} from the code below, "legacySays", "currentSays", "ruleId" (the listed rule it checks, or null) and:',
+      '- "result": "matches" (the same outcome for the person), "different" (both do it, with another outcome: say exactly how), "missing" (only the old app does it), "only-new" (worth knowing).',
+      '- kind "enum": a fixed set of values, such as statuses or types. The new version may use names of its own, so give "values": for each old value "legacy", the "current" one that means the same (null when none does), and "at" {"path", "line"} where the new code defines or converts it.',
+      '- kind "navigation": whether a person can still reach and finish it. Another route to the same outcome matches; a step or a way in they need that is gone is "missing".',
+      '- "confidence": "high" when both sides are in the code shown, "medium" when one is inferred, "low" when the new version may do it in code not shown.',
+      'A rule marked "changed on purpose" is compared with its new statement.',
+      "",
+      'Answer as {"items": [{"subject", "kind", "result", "legacy", "current", "legacySays", "currentSays", "confidence", "ruleId", "values": []}]}, what matters most first.',
       "",
       "## The legacy features and their rules",
       ...rules,
@@ -227,7 +306,6 @@ export class StudioParityWork {
       "## The new app's code that matches this capability",
       current || "(no matching code found in the new app)",
     ].join("\n");
-    return { prompt, hash: createHash("sha1").update(prompt).digest("hex") };
   }
 }
 

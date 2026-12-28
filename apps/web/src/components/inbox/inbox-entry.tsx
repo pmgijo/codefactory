@@ -1,14 +1,13 @@
 import { type InboxItem, InboxSettlement } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, CircleDot, GitPullRequest } from "lucide-react";
-import { ProjectTile } from "@/components/shell/sidebar/project-group";
 import { ApprovalCard } from "@/components/thread/cards/approval-card";
 import { QuestionCard } from "@/components/thread/cards/question-card";
 import { Markdown } from "@/components/thread/markdown";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ago } from "@/lib/format";
 import { platform } from "@/lib/platform";
-import { useProject, useTranscript } from "@/lib/queries";
+import { useTranscript } from "@/lib/queries";
 import type { TranscriptState } from "@/lib/transcript/reducer";
 import { cn } from "@/lib/utils";
 import { FactoryInboxCard, factoryInboxKind } from "./factory-inbox";
@@ -59,7 +58,7 @@ function settledNote(item: InboxItem): string | null {
   return parsed.success ? parsed.data.note : null;
 }
 
-/** DOM id of an inbox entry (a conflict card too), for scrolling it into view. */
+/** DOM id of an inbox row (a conflict card too), for scrolling it into view. */
 export function inboxEntryId(itemId: string): string {
   return `inbox-item-${itemId}`;
 }
@@ -68,32 +67,22 @@ export function inboxEntryId(itemId: string): string {
 export const FOCUSED_ENTRY =
   "rounded-xl ring-2 ring-primary/50 ring-offset-4 ring-offset-background";
 
-/**
- * One inbox item: context line, title, body, links, and the in-place answer (§11.1). `focused`
- * highlights the item a toast's Open went to.
- */
-export function InboxEntry({ item, focused = false }: { item: InboxItem; focused?: boolean }) {
-  const project = useProject(item.projectId);
+/** An agent wrote the body as Markdown, with bold labels. */
+const BOLD = /\*\*\S[^*\n]*\*\*/;
+
+/** One inbox item opened under its row (which shows its whole title): links, body, and the in-place answer (§11.1). */
+export function InboxEntry({ item }: { item: InboxItem }) {
   const resolved = item.status !== "open";
   const mirrors = item.kind === "approval" || item.kind === "question";
   return (
-    <article
-      id={inboxEntryId(item.id)}
-      className={cn(resolved ? "opacity-60" : "animate-rise", focused && FOCUSED_ENTRY)}
-      data-kind={item.kind}
-      data-focused={focused || undefined}
-    >
-      <div className="mb-1.5 flex items-center gap-2 text-2xs text-muted-foreground">
-        {project && <ProjectTile project={project} />}
-        <span>{project?.name ?? "Global"}</span>
-        <span className="text-muted-foreground/40">·</span>
-        <span>{ago(item.createdAt)}</span>
+    <article className={cn(resolved ? "opacity-60" : "animate-rise")}>
+      <div className="mb-1.5 flex items-center gap-2 text-2xs text-muted-foreground empty:hidden">
         {item.priority === "high" && (
           <span className="rounded-full bg-status-failed/12 px-1.5 text-3xs font-medium text-status-failed">
             high
           </span>
         )}
-        <span className="ml-auto flex items-center gap-2">
+        <span className="flex items-center gap-2 empty:hidden">
           {item.issue && (
             <button
               type="button"
@@ -131,19 +120,19 @@ export function InboxEntry({ item, focused = false }: { item: InboxItem; focused
         <FactoryInboxCard item={item} />
       ) : (
         <div className="rounded-xl border border-border bg-card px-4 py-3">
-          <h3 className="text-[14px] font-medium">{item.title}</h3>
           {item.body &&
             // Changed setup commands come as a code block to read before allowing them, and the
             // gates on the default branch name gates and commands as code; other bodies keep
             // their line breaks (a changed automation's diff, a PM's change list).
             (item.kind === "setup_change" ||
             item.kind === "gate_guard" ||
-            item.kind === "checks_stopped" ? (
-              <div className="mt-2 text-[13px]">
+            item.kind === "checks_stopped" ||
+            BOLD.test(item.body) ? (
+              <div className="text-[13px]">
                 <Markdown>{item.body}</Markdown>
               </div>
             ) : (
-              <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted-foreground">
+              <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-muted-foreground">
                 {item.body}
               </p>
             ))}

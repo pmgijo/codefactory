@@ -17,7 +17,7 @@ function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: 
   const short = paragraph.trim().length < 20;
   return (
     <div className="space-y-2.5" data-testid="studio-vision-paragraph">
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Write a paragraph the way you'd explain the product to a new team member: who it's for, what
         it does for them and what good looks like. The agent rewrites the vision file from it,
         keeping what still holds, and puts the draft in the editor for you to check and save.
@@ -116,14 +116,14 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
   const edit = editing || draft?.status === "ready";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <StudioHeader title="Product vision">
+      <StudioHeader projectId={projectId} view={view} page="vision" title="Target vision">
         {!draft && !showForm && (
-          <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
+          <Button variant="outline" onClick={() => setAsking(true)}>
             <Sparkles /> Draft from a paragraph
           </Button>
         )}
         {exists && !edit && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil /> Edit
           </Button>
         )}
@@ -160,16 +160,16 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
         !showForm &&
         !draft && (
           <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-16 text-center">
-            <h3 className="text-sm font-medium">No vision yet</h3>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              The vision says where the product is going: its goals, users and quality bar.
-              Synthesize compares it with the current state to find what is still to build.
+            <h3 className="text-base font-semibold">No target vision yet</h3>
+            <p className="text-sm text-muted-foreground">
+              It says where the product should end up: its goals, users and quality bar. The gap
+              analysis measures what exists against it.
             </p>
             <div className="flex gap-2">
-              <Button size="sm" onClick={() => setEditing(true)}>
-                <Pencil /> Write vision
+              <Button onClick={() => setEditing(true)}>
+                <Pencil /> Write the target vision
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
+              <Button variant="outline" onClick={() => setAsking(true)}>
                 <Sparkles /> Draft from a paragraph
               </Button>
             </div>

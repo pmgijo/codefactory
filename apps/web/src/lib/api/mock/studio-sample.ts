@@ -145,6 +145,7 @@ export function sampleLegacy(module: string, at: string): StudioLegacyModule[] {
               reason: null,
             },
           ],
+          steps: ["Open the loan", "Order a visit", "Pick a slot"],
           contractIds: ["CT-VALUATION-01"],
         },
       ],
@@ -152,7 +153,8 @@ export function sampleLegacy(module: string, at: string): StudioLegacyModule[] {
         {
           id: "CT-VALUATION-01",
           name: "Order valuation",
-          target: "Valuer API POST /orders",
+          system: "Valuer API",
+          target: "POST /orders",
           code: { path: `${module}/ValuerClient.java`, line: 40 },
           fields: [
             {

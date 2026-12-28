@@ -15,7 +15,10 @@ export function CurrentStateFacts({ view }: { view: StudioView }) {
   const count = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
   const sum = (k: "screens" | "endpoints") =>
     view.doc.appProfiles.reduce((n, p) => n + p[k].length, 0);
-  const built = cb.asIs.reduce((n, d) => n + d.capabilities.length, 0);
+  const caps = cb.asIs.flatMap((d) => d.capabilities);
+  const loose = caps.filter((c) => c.unfinished.length > 0).length;
+  const files = view.doc.appProfiles.reduce((n, p) => n + p.codeFiles, 0);
+  const read = view.doc.appProfiles.reduce((n, p) => n + p.filesRead, 0);
   return (
     <>
       <p
@@ -24,12 +27,15 @@ export function CurrentStateFacts({ view }: { view: StudioView }) {
         title={`The last refresh mapped ${cb.refreshed} and kept ${cb.reused} · ${usageText(cb.usage)}`}
       >
         {[
-          `${built} ${built === 1 ? "capability" : "capabilities"} built`,
+          `${caps.length} ${caps.length === 1 ? "capability" : "capabilities"}${loose ? `, ${loose} with something unfinished` : ""}`,
+          files > 0 ? `${read.toLocaleString()} of ${files.toLocaleString()} code files read` : "",
           count(cb.units, "part"),
           count(sum("screens"), "screen"),
           count(sum("endpoints"), "endpoint"),
-          cb.finishedAt ? `mapped ${time(cb.finishedAt)}` : "not finished",
-        ].join(" · ")}
+          cb.finishedAt ? `read ${time(cb.finishedAt)}` : "not finished",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       {cb.error && (
         <p className="flex items-center gap-1.5 text-xs text-status-failed">
@@ -196,7 +202,7 @@ function Areas({
             <header className="flex items-baseline gap-2 border-b border-border pb-1.5">
               <h3 className="min-w-0 flex-1 truncate text-xs font-medium">{d.name}</h3>
               <span className="text-2xs text-muted-foreground tabular-nums">
-                {caps.length} {caps.length === 1 ? "capability" : "capabilities"} built
+                {caps.length} {caps.length === 1 ? "capability" : "capabilities"}
               </span>
             </header>
             {caps.map((c) => {
@@ -214,6 +220,14 @@ function Areas({
                   <span className="line-clamp-2 text-xs font-medium">{c.name}</span>
                   {c.summary && (
                     <span className="line-clamp-2 text-2xs text-muted-foreground">{c.summary}</span>
+                  )}
+                  {c.unfinished.length > 0 && (
+                    <span
+                      className="line-clamp-2 text-2xs text-status-waiting"
+                      title={c.unfinished.join("\n")}
+                    >
+                      {c.unfinished.length} unfinished: {c.unfinished[0]}
+                    </span>
                   )}
                   {mainParts(c.units).length > 0 && (
                     <span className="truncate text-2xs text-muted-foreground">

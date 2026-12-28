@@ -8,16 +8,19 @@ import {
   type EditStudioChangeRequest,
   HandStudioStoriesResponse,
   type StudioBrainstormRequest,
+  type StudioSourcePurpose,
+  type StudioStart,
   StudioView,
   type UpdateLegacyFeatureRequest,
   type UpdateLegacyRuleRequest,
+  type UpdateStudioAreaRequest,
   type UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
 import type { Fetcher } from "./http";
 
 /**
  * `/api/projects/:id/studio`: a project's Product Studio. Every change answers with the whole
- * view. 404 `studio_off` while the server runs without `CODEFACTORY_PRODUCT_STUDIO=1`.
+ * view.
  */
 export interface StudioApi {
   view(projectId: string): Promise<StudioView>;
@@ -28,12 +31,24 @@ export interface StudioApi {
   draftVision(projectId: string, paragraph: string): Promise<StudioView>;
   discardVision(projectId: string): Promise<StudioView>;
   /** 400 `studio_source_outside`, `studio_source_missing`, `studio_source_kind`; 409 duplicate. */
-  addSource(projectId: string, req: AddStudioSourceRequest): Promise<StudioView>;
+  addSource(
+    projectId: string,
+    req: Omit<AddStudioSourceRequest, "use" | "useNote"> & Partial<StudioSourcePurpose>,
+  ): Promise<StudioView>;
   /**
    * Read a meeting, chat, email, document, public link or Teams meeting or chat (the request and
    * errors of a requirements brief's source), kept for scans to read.
    */
-  addReadSource(projectId: string, req: AddBriefSourceRequest): Promise<StudioView>;
+  addReadSource(
+    projectId: string,
+    req: AddBriefSourceRequest & Partial<StudioSourcePurpose>,
+  ): Promise<StudioView>;
+  /** Say what a source is for; it is read again for that. */
+  setSourcePurpose(
+    projectId: string,
+    sourceId: string,
+    purpose: StudioSourcePurpose,
+  ): Promise<StudioView>;
   removeSource(projectId: string, sourceId: string): Promise<StudioView>;
   /**
    * Start a synthesis (`focus` empty for the whole product), or with `capabilityId` break one
@@ -44,8 +59,22 @@ export interface StudioApi {
   resumeScan(projectId: string, runId: string): Promise<StudioView>;
   /** Stop a running synthesis; what it finished is kept for Resume. */
   cancelScan(projectId: string, runId: string): Promise<StudioView>;
+  /** Outline the code and find the areas and apps to work through; 409 while it runs. */
+  findAreas(projectId: string): Promise<StudioView>;
+  /** Change an area's name or folders. */
+  updateArea(projectId: string, areaId: string, req: UpdateStudioAreaRequest): Promise<StudioView>;
+  /** Read one area on both sides, compare them and find its gaps; 409 `studio_busy`. */
+  analyseArea(projectId: string, areaId: string): Promise<StudioView>;
+  /** Say whether a system the live app calls changes too. */
+  setSystem(projectId: string, system: string, changed: boolean): Promise<StudioView>;
   /** Map the current state of the code (only units that changed); 409 while it runs. */
   mapCodebase(projectId: string): Promise<StudioView>;
+  /** Say what the project is: new, improving this app, or modernising a current one. */
+  setStart(projectId: string, start: StudioStart): Promise<StudioView>;
+  /** Check the live app's checklist against the code; 409 `studio_codebase_needed`. */
+  compareCurrentApp(projectId: string): Promise<StudioView>;
+  /** Leave a checklist item out of the new version, or bring it back. */
+  dropChecklistItem(projectId: string, itemId: string, dropped: boolean): Promise<StudioView>;
   /** Clear Studio's data for the project: everything, or only the current-state map. */
   clearStudio(projectId: string, what: "all" | "code"): Promise<StudioView>;
   /** Dismiss findings so synthesis leaves them out, or restore them. */
@@ -62,6 +91,8 @@ export interface StudioApi {
   ): Promise<StudioView>;
   /** Send one waiting change back to the panel with a note; 409 `studio_rework_running`. */
   reworkChange(projectId: string, changeId: string, note: string): Promise<StudioView>;
+  /** Ask what a waiting change means; decides nothing. 409 `studio_ask_running`. */
+  askAboutChange(projectId: string, changeId: string, question: string): Promise<StudioView>;
   /** Stop waiting for a change's rework. */
   cancelRework(projectId: string, changeId: string): Promise<StudioView>;
   /** Add an audit finding, incident, feedback or metric as a change signal. */
@@ -116,13 +147,24 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     draftVision: (id, paragraph) => post(`${base(id)}/vision/draft`, { paragraph }, asView),
     discardVision: (id) => call("DELETE", `${base(id)}/vision/draft`, undefined, asView),
     addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
+    setSourcePurpose: (id, s, purpose) =>
+      post(`${base(id)}/sources/${enc(s)}/purpose`, purpose, asView),
     addReadSource: (id, req) => post(`${base(id)}/sources/read`, req, asView),
     removeSource: (id, s) => call("DELETE", `${base(id)}/sources/${enc(s)}`, undefined, asView),
     runScan: (id, focus, capabilityId = null) =>
       post(`${base(id)}/scans`, { focus, capabilityId }, asView),
     resumeScan: (id, runId) => post(`${base(id)}/scans`, { resume: runId }, asView),
     cancelScan: (id, runId) => post(`${base(id)}/scans/${enc(runId)}/cancel`, {}, asView),
+    findAreas: (id) => post(`${base(id)}/areas`, {}, asView),
+    updateArea: (id, a, req) => call("PUT", `${base(id)}/areas/${enc(a)}`, req, asView),
+    analyseArea: (id, a) => post(`${base(id)}/areas/${enc(a)}/analyse`, {}, asView),
+    setSystem: (id, system, changed) =>
+      call("PUT", `${base(id)}/legacy/systems`, { system, changed }, asView),
     mapCodebase: (id) => post(`${base(id)}/codebase`, {}, asView),
+    setStart: (id, start) => call("PUT", `${base(id)}/start`, { start }, asView),
+    compareCurrentApp: (id) => post(`${base(id)}/current-app/compare`, {}, asView),
+    dropChecklistItem: (id, item, dropped) =>
+      call("PUT", `${base(id)}/current-app/items/${enc(item)}`, { dropped }, asView),
     clearStudio: (id, what) => post(`${base(id)}/clear`, { what }, asView),
     dismissFindings: (id, ids, dismissed) =>
       post(`${base(id)}/findings/dismiss`, { ids, dismissed }, asView),
@@ -130,6 +172,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     decideChanges: (id, req) => post(`${base(id)}/changes/decide`, req, asView),
     editChange: (id, c, req) => post(`${base(id)}/changes/${enc(c)}/edit`, req, asView),
     reworkChange: (id, c, note) => post(`${base(id)}/changes/${enc(c)}/rework`, { note }, asView),
+    askAboutChange: (id, c, question) =>
+      post(`${base(id)}/changes/${enc(c)}/ask`, { question }, asView),
     cancelRework: (id, c) =>
       call("DELETE", `${base(id)}/changes/${enc(c)}/rework`, undefined, asView),
     addSignal: (id, req) => post(`${base(id)}/signals`, req, asView),

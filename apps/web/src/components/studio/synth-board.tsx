@@ -1,6 +1,6 @@
 import type { StudioChange, StudioScan, StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Compass, FolderSearch, Layers } from "lucide-react";
+import { ArrowRight, ChevronRight, Compass, FolderSearch, Layers } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { pendingChanges } from "./synth-bits";
@@ -8,8 +8,8 @@ import { synthInputs } from "./synth-inputs";
 import { Row, SynthSteps } from "./synth-steps";
 
 /**
- * The top of the Synthesize page: one card that reads left to right. What goes in, what
- * Synthesize does with it (and where the latest run is), and what comes out. The three columns
+ * The top of the Gap analysis page: one card that reads left to right. What goes in, what
+ * the comparison does with it (and where the latest run is), and what comes out. The three columns
  * share one row style. `children` is the card's footer: the latest run and the button.
  */
 
@@ -27,7 +27,7 @@ function Column({
   return (
     <section
       className={cn(
-        "relative min-w-0 px-4 py-3",
+        "relative min-w-0 px-5 py-4",
         !first && "border-t border-border lg:border-t-0 lg:border-l",
       )}
     >
@@ -39,7 +39,7 @@ function Column({
           <ArrowRight className="size-3" />
         </span>
       )}
-      <h3 className="pb-1.5 text-xs font-medium">{title}</h3>
+      <h3 className="pb-3 text-sm font-semibold">{title}</h3>
       {children}
     </section>
   );
@@ -47,11 +47,9 @@ function Column({
 
 /** What the changes waiting for review are, by kind, in the order they matter. */
 const KINDS: { label: string; ops: StudioChange["op"][]; decide?: boolean }[] = [
-  { label: "Need your decision", ops: ["conflict", "dispute"], decide: true },
-  { label: "New capabilities", ops: ["add-capability"] },
-  { label: "New epics", ops: ["add-epic"] },
-  { label: "New stories", ops: ["add-story"] },
-  { label: "Updates to the map", ops: ["edit-capability", "merge-capabilities", "edit-story"] },
+  { label: "Gaps to close", ops: ["add-capability", "add-epic", "add-story"] },
+  { label: "Questions for you", ops: ["conflict", "dispute"], decide: true },
+  { label: "Corrections", ops: ["edit-capability", "merge-capabilities", "edit-story"] },
 ];
 
 function Output({ view }: { view: StudioView }) {
@@ -59,33 +57,43 @@ function Output({ view }: { view: StudioView }) {
   const gaps = view.doc.domains
     .flatMap((d) => d.capabilities)
     .filter((c) => c.state !== "built").length;
+  // Before and during a first run the column says what will come, not that there is nothing.
+  const finished = view.doc.scans.some((s) => s.status === "done");
+  const running = view.doc.scans.some((s) => s.status === "running");
   if (pending.length === 0) {
     return (
       <p className="py-1.5 text-xs text-muted-foreground">
-        {view.doc.domains.length > 0
-          ? `Nothing waits for review. The backlog has ${gaps} ${gaps === 1 ? "gap" : "gaps"} to build.`
-          : "New capabilities, epics and stories that close the gaps, each with its evidence. You review them before they reach the backlog."}
+        {finished && !running
+          ? `Nothing waits for you. ${gaps} ${gaps === 1 ? "capability isn't" : "capabilities aren't"} fully built.`
+          : "The gaps worth closing, most valuable first, each with why it matters and the proof. Nothing becomes work until you accept it."}
       </p>
     );
   }
   return (
-    <dl className="text-xs">
+    <div className="text-xs">
       {KINDS.map((k) => {
         const n = pending.filter((c) => k.ops.includes(c.op)).length;
         return n === 0 ? null : (
-          <div key={k.label} className="flex items-center justify-between py-1">
-            <dt>{k.label}</dt>
-            <dd className={cn("font-medium tabular-nums", k.decide && "text-status-waiting")}>
+          <Link
+            key={k.label}
+            to="/projects/$projectId/studio"
+            params={{ projectId: view.doc.projectId }}
+            search={{ page: "review" }}
+            title="Open the list in Decisions"
+            className="-mx-2 flex items-center rounded-md px-2 py-1 hover:bg-accent focus-visible:bg-accent"
+          >
+            <span className="flex-1">{k.label}</span>
+            <span className={cn("font-medium tabular-nums", k.decide && "text-status-waiting")}>
               {n}
-            </dd>
-          </div>
+            </span>
+            <ChevronRight className="ml-1 size-3 text-muted-foreground" />
+          </Link>
         );
       })}
-      <div className="mt-1 flex items-center justify-between border-t border-border pt-2 text-muted-foreground">
-        <dt>Waiting for review</dt>
-        <dd className="tabular-nums">{pending.length}</dd>
-      </div>
-    </dl>
+      <p className="pt-2 text-2xs leading-relaxed text-muted-foreground">
+        Listed in Decisions, most valuable first. Nothing becomes work until you accept it.
+      </p>
+    </div>
   );
 }
 
@@ -104,7 +112,7 @@ export function SynthBoard({
 }) {
   return (
     <div className="rounded-lg border border-border" data-testid="studio-synth-board">
-      <div className="grid lg:grid-cols-3">
+      <div className="grid lg:grid-cols-[1fr_1.4fr_1fr]">
         <Column title="What goes in" first>
           {synthInputs(view).map((i) => {
             const Icon = INPUT_ICON[i.page];
@@ -121,20 +129,26 @@ export function SynthBoard({
                   label={i.label}
                   hint={i.gives}
                   value={i.value}
-                  tone={i.ready ? undefined : "text-status-waiting"}
+                  tone={
+                    i.ready
+                      ? undefined
+                      : i.page === "sources"
+                        ? "font-normal text-muted-foreground"
+                        : "text-status-waiting"
+                  }
                 />
               </Link>
             );
           })}
         </Column>
-        <Column title="What Synthesize does">
+        <Column title="What happens">
           <SynthSteps view={view} run={run} onEvidence={onEvidence} />
         </Column>
         <Column title="What comes out">
           <Output view={view} />
         </Column>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-muted/30 px-5 py-3">
         {children}
       </div>
     </div>

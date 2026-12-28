@@ -14,6 +14,7 @@ import { notFound } from "../errors";
 import { askJson, eachLimited } from "./ask";
 import { someText, text } from "./lenient";
 import { codeOutline } from "./material";
+import { readingFor } from "./source-use";
 import type { StudioService } from "./studio-service";
 
 /**
@@ -57,11 +58,17 @@ export function mapLines(doc: StudioDoc): string[] {
   );
 }
 
-function prompt(title: string, text: string, map: string[], code: boolean): string {
+function prompt(
+  title: string,
+  text: string,
+  map: string[],
+  code: boolean,
+  reading: string,
+): string {
   return [
     code
       ? "List what this code already does for its users, as separate claims: one per feature or area, with the path it lives in as the location."
-      : "List what this source says that matters for building the product: requirements, business rules (with their clause or section), users' pain points, goals and facts.",
+      : reading,
     "",
     "Rules:",
     "- One claim per item, in a sentence of your own, short and specific. Don't merge two rules into one claim.",
@@ -89,6 +96,8 @@ export class StudioEvidenceWork {
     if (!doc.sources.some((s) => s.id === sourceId)) {
       throw notFound(`No source ${sourceId}`, "studio_source_not_found");
     }
+    const site = doc.sources.find((s) => s.id === sourceId && s.kind === "site");
+    if (site?.url) return this.studio.currentApp.start(projectId, site.url);
     this.studio.runInBackground(projectId, `evidence:${sourceId}`, async () => {
       await this.readOne(projectId, sourceId, { force: true });
     });
@@ -105,7 +114,9 @@ export class StudioEvidenceWork {
     onStep: (line: string) => void,
   ): Promise<string[]> {
     const doc = this.studio.doc(projectId);
-    const ids = doc.sources.filter((s) => s.kind !== "legacy").map((s) => s.id);
+    const ids = doc.sources
+      .filter((s) => s.kind !== "legacy" && s.kind !== "site")
+      .map((s) => s.id);
     const lines: string[] = [];
     const title = (id: string) =>
       id === STUDIO_CODE_SOURCE
@@ -182,7 +193,7 @@ export class StudioEvidenceWork {
       projectId,
       "studio.evidence",
       SYSTEM,
-      prompt(title, text, mapLines(doc), code),
+      prompt(title, text, mapLines(doc), code, source ? readingFor(source) : ""),
       Answer,
       { onUsage: opts.onUsage },
     );

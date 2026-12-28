@@ -9,14 +9,12 @@ import { download, ruleInventoryCsv } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
 import { BacklogHeatmap } from "./backlog-heatmap";
 import { BacklogList } from "./backlog-list";
-import { BacklogMap } from "./backlog-map";
-import { BacklogNodes } from "./backlog-nodes";
 import { HandToFactory } from "./hand-dialog";
 import { LegacyOverview } from "./legacy-overview";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import type { BacklogMode } from "./studio-nav";
-import { pendingChanges, SynthesizeButton } from "./synth-bits";
+import { SynthesizeButton } from "./synth-bits";
 
 const TOGGLE =
   "flex h-6 items-center rounded-[4px] px-2 text-xs text-muted-foreground hover:text-foreground";
@@ -37,7 +35,7 @@ function QualityBar({ items, projectId }: { items: string[]; projectId: string }
           search={{ page: "vision" }}
           className="text-primary hover:underline"
         >
-          Add one to the vision
+          Add one to the target vision
         </Link>
       </p>
     );
@@ -70,7 +68,7 @@ function QualityBar({ items, projectId }: { items: string[]; projectId: string }
             search={{ page: "vision" }}
             className="text-2xs text-muted-foreground hover:text-foreground"
           >
-            Change them in the vision
+            Change them in the target vision
           </Link>
         </div>
       )}
@@ -92,15 +90,13 @@ export function BacklogPage({
   mode: BacklogMode;
 }) {
   const rows = storyRows(view.doc, view.progress);
-  const pending = pendingChanges(view.doc).length;
   const params = { projectId };
   return (
     <>
-      <StudioHeader title="Backlog">
+      <StudioHeader projectId={projectId} view={view} page="backlog" title="Backlog">
         {view.legacy.inventory.length > 0 && (
           <Button
-            size="sm"
-            variant="ghost"
+            variant="outline"
             onClick={() => download("legacy-business-rules.csv", ruleInventoryCsv(view))}
           >
             <Download /> Export rules
@@ -120,28 +116,10 @@ export function BacklogPage({
             to="/projects/$projectId/studio"
             params={params}
             search={{ page: "backlog", mode: "heatmap" }}
-            aria-current={mode === "heatmap" ? "page" : undefined}
-            className={cn(TOGGLE, mode === "heatmap" && "bg-accent font-medium text-foreground")}
+            aria-current={mode !== "list" ? "page" : undefined}
+            className={cn(TOGGLE, mode !== "list" && "bg-accent font-medium text-foreground")}
           >
             Heatmap
-          </Link>
-          <Link
-            to="/projects/$projectId/studio"
-            params={params}
-            search={{ page: "backlog", mode: "nodes" }}
-            aria-current={mode === "nodes" ? "page" : undefined}
-            className={cn(TOGGLE, mode === "nodes" && "bg-accent font-medium text-foreground")}
-          >
-            Nodes
-          </Link>
-          <Link
-            to="/projects/$projectId/studio"
-            params={params}
-            search={{ page: "backlog", mode: "map" }}
-            aria-current={mode === "map" ? "page" : undefined}
-            className={cn(TOGGLE, mode === "map" && "bg-accent font-medium text-foreground")}
-          >
-            Map
           </Link>
           <Link
             to="/projects/$projectId/studio"
@@ -156,19 +134,6 @@ export function BacklogPage({
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page="backlog">
         <BacklogMakeup projectId={projectId} view={view} />
-        {pending > 0 && (
-          <p className="text-xs text-muted-foreground" data-testid="studio-changes-banner">
-            {pending} proposed {pending === 1 ? "change isn't" : "changes aren't"} on this map yet.{" "}
-            <Link
-              to="/projects/$projectId/studio"
-              params={params}
-              search={{ page: "review" }}
-              className="text-primary hover:underline"
-            >
-              Review them
-            </Link>
-          </p>
-        )}
         {view.handoff.note &&
           rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
             <p className="text-xs text-status-waiting">{view.handoff.note}</p>
@@ -179,16 +144,9 @@ export function BacklogPage({
       </StudioGuide>
       <LegacyOverview projectId={projectId} view={view} />
       {view.doc.domains.length === 0 ? (
-        <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">
-          Add sources, then press Synthesize. A panel of specialists weighs your vision, the
-          findings from your sources and the code, debates, and builds the domains, capabilities,
-          epics and stories.
+        <EmptyState icon={<Radar />} title="Nothing to build yet" className="flex-1">
+          Find the gaps first. What you accept there shows here, ready to send to be built.
           <div className="mt-3 flex justify-center gap-2">
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/projects/$projectId/studio" params={params} search={{ page: "sources" }}>
-                Go to Sources
-              </Link>
-            </Button>
             <SynthesizeButton projectId={projectId} view={view} />
           </div>
         </EmptyState>
@@ -200,41 +158,26 @@ export function BacklogPage({
             <HandToFactory projectId={projectId} view={view} rows={selected} onDone={clear} />
           )}
         />
-      ) : mode === "heatmap" ? (
-        <BacklogHeatmap projectId={projectId} view={view} />
-      ) : mode === "map" ? (
-        <BacklogMap projectId={projectId} view={view} />
       ) : (
-        <BacklogNodes projectId={projectId} view={view} />
+        <BacklogHeatmap projectId={projectId} view={view} />
       )}
     </>
   );
 }
 
 /**
- * What the backlog holds, by where it came from: what the code already does (the map's baseline,
- * nothing for the factory), and new work, which arrives through Review. Accepting a change in
- * Review is the yes to its stories, so they're ready to send; stories from before Review existed
- * still wait for a yes here.
+ * The new work in the backlog, which arrives through Decisions: accepting a gap there is the yes
+ * to its stories, so they are ready to send. What the code already does shows in the tiles below.
  */
 function BacklogMakeup({ projectId, view }: { projectId: string; view: StudioView }) {
   const caps = view.doc.domains.flatMap((d) => d.capabilities);
-  const built = caps.filter((c) => c.state === "built").length;
-  const partial = caps.filter((c) => c.state === "partial").length;
   const stories = caps.flatMap((c) => c.epics.flatMap((e) => e.stories));
   const ready = stories.filter((s) => s.status === "accepted").length;
   const waiting = stories.filter((s) => s.status === "proposed").length;
   const handed = stories.filter((s) => s.status === "handed").length;
   if (caps.length === 0) return null;
   return (
-    <div className="space-y-0.5 text-xs" data-testid="studio-backlog-makeup">
-      <p>
-        <span className="font-medium">From your code: {built + partial}</span>{" "}
-        <span className="text-muted-foreground">
-          {built} built{partial ? `, ${partial} partly built` : ""}. Nothing to do here; what's
-          missing from the partly built ones waits in Review.
-        </span>
-      </p>
+    <div className="text-xs" data-testid="studio-backlog-makeup">
       <p>
         <span className="font-medium">New work: </span>
         {ready + waiting + handed === 0 ? (
@@ -246,13 +189,13 @@ function BacklogMakeup({ projectId, view }: { projectId: string; view: StudioVie
               search={{ page: "review" }}
               className="text-primary hover:underline"
             >
-              Review
+              Decisions
             </Link>
             .
           </span>
         ) : (
           <span className="text-muted-foreground">
-            what you accepted in Review: {ready} ready for the factory
+            what you accepted: {ready} ready for the factory
             {waiting ? `, ${waiting} waiting for your yes` : ""}
             {handed ? `, ${handed} already sent` : ""}.
           </span>

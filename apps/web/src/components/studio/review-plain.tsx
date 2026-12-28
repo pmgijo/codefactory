@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { TagPill } from "./review-list";
 import { pathOf, plainTitle } from "./review-model";
 import { gapOf, isFact, liftFiles, splitGap, tagOf, whyItMatters } from "./review-words";
+import { WhatDiffers } from "./what-differs";
 
 /**
  * A new capability or a piece of work, said plainly in three short blocks: what exists today,
@@ -24,7 +25,7 @@ export function filesOf(view: StudioView, change: StudioChange): string[] {
   const p = change.parity;
   const sides = p
     ? [
-        p.legacy && `Legacy app: ${p.legacy.path}${p.legacy.line ? `:${p.legacy.line}` : ""}`,
+        p.legacy && `Live app: ${p.legacy.path}${p.legacy.line ? `:${p.legacy.line}` : ""}`,
         p.current && `This app: ${p.current.path}${p.current.line ? `:${p.current.line}` : ""}`,
       ].filter((x): x is string => !!x)
     : [];
@@ -68,10 +69,30 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
   const { doc } = view;
   if (change.op === "add-bug" && change.parity) {
     const p = change.parity;
+    // Work that settles several differences says them all, and what has to hold after it.
+    const several = p.contractId !== "" || change.settles.length > 1;
     return (
       <div className="space-y-4">
-        <Block label="The legacy app">{p.legacySays || "Does it, as the code shows."}</Block>
-        <Block label="This app">{p.currentSays || "Doesn't do it."}</Block>
+        {change.why && change.value !== null && <Block label="Why it matters">{change.why}</Block>}
+        {several && change.story ? (
+          <>
+            <Block label="What differs">
+              <WhatDiffers view={view} change={change} />
+            </Block>
+            <Block label="Has to hold after">
+              <ul className="list-disc space-y-0.5 pl-4">
+                {change.story.acceptanceCriteria.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </Block>
+          </>
+        ) : (
+          <>
+            <Block label="Live app">{p.legacySays || "Does it, as the code shows."}</Block>
+            <Block label="New version">{p.currentSays || "Doesn't do it."}</Block>
+          </>
+        )}
         {p.confidence !== "high" && (
           <Block label="How sure the check is">
             {p.confidence === "low"
@@ -79,7 +100,7 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
               : "Fairly sure: one side was inferred."}
           </Block>
         )}
-        {p.ruleId && <Block label="Legacy rule">{p.ruleId}</Block>}
+        {p.ruleId && <Block label="Its rule">{p.ruleId}</Block>}
       </div>
     );
   }
@@ -102,6 +123,14 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
       (c.op === "add-epic" || c.op === "add-story"),
   );
   const cap = pathOf(doc, change).capability;
+  // One debate settles a capability's work, so its choices show once, on the first of its gaps.
+  const leads = doc.changes.find(
+    (c) => c.capabilityId === change.capabilityId && ["add-epic", "add-capability"].includes(c.op),
+  );
+  const answers =
+    leads?.id === change.id
+      ? ((change.epic?.decision ?? change.capability?.decision)?.answers ?? [])
+      : [];
   return (
     <div className="space-y-4">
       {change.op === "add-capability" && !isFact(doc, change) ? (
@@ -134,6 +163,17 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
               ))}
             </ul>
           )}
+        </Block>
+      )}
+      {answers.length > 0 && (
+        <Block label="Decided for you">
+          <ul className="space-y-1.5" data-testid="studio-answers">
+            {answers.map((a) => (
+              <li key={a.question}>
+                <span className="text-muted-foreground">{a.question}</span> {a.answer}
+              </li>
+            ))}
+          </ul>
         </Block>
       )}
       {change.op === "add-story" && change.story && (

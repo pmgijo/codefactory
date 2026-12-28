@@ -29,7 +29,7 @@ export function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | 
   }, []);
   const reads = [
     ...doc.sources
-      .filter((s) => s.kind !== "legacy")
+      .filter((s) => s.kind !== "legacy" && s.kind !== "site")
       .map((s) => ({ id: s.id, title: s.title, read: s.evidence })),
     { id: "code", title: "Code", read: doc.codeEvidence },
   ];
@@ -96,14 +96,14 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
   const done = run.checkpoint?.done.length ?? 0;
   const [stopping, setStopping] = useState(false);
   return (
-    <div className="min-w-0 flex-1 basis-72 space-y-0.5 text-xs" data-testid="studio-run">
+    <div className="min-w-0 flex-1 basis-72 space-y-1 text-xs" data-testid="studio-run">
       <AlertDialog open={stopping} onOpenChange={setStopping}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Stop this run?</AlertDialogTitle>
             <AlertDialogDescription>
               What it has finished so far is kept. Resume carries on from the last step it finished;
-              nothing reaches Review until a run completes.
+              nothing waits for you until a run completes.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -113,9 +113,9 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         </AlertDialogContent>
       </AlertDialog>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="font-medium">
+        <span className="text-sm font-semibold">
           {running
-            ? `${run.summary || "Synthesizing"}…`
+            ? `${run.summary || "Finding the gaps"}…`
             : run.status === "done"
               ? run.focus
                 ? `Last run: ${run.focus}`
@@ -134,9 +134,8 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         </span>
         {running && (
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
-            className="text-muted-foreground"
             disabled={cancel.isPending}
             onClick={() => setStopping(true)}
           >
@@ -145,7 +144,7 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         )}
         {run.status === "failed" && (
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             disabled={resume.isPending}
             onClick={() => resume.mutate(run.id)}

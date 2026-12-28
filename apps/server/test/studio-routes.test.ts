@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CreateProjectResponse, PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
+import { CreateProjectResponse } from "@codefactory/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type RunningServer, startServer } from "../src";
 import { NoopUtilityService } from "../src/services/utility";
@@ -14,7 +14,6 @@ let home: string;
 let server: RunningServer;
 let projectId: string;
 let projectDir: string;
-const before = process.env[PRODUCT_STUDIO_ENV];
 
 /**
  * Scripted utility model: answers each Product Studio job from `answers`, by job name, and
@@ -94,24 +93,12 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  if (before === undefined) delete process.env[PRODUCT_STUDIO_ENV];
-  else process.env[PRODUCT_STUDIO_ENV] = before;
   await server?.close();
   await removeTree(home);
 });
 
 describe("Product Studio routes", () => {
-  it("are hidden while the switch is off", async () => {
-    delete process.env[PRODUCT_STUDIO_ENV];
-    const res = await api("GET", `/projects/${projectId}/studio`);
-    expect(res.status).toBe(404);
-    expect(res.body.error.code).toBe("studio_off");
-    expect((await api("GET", "/snapshot")).body.features).toEqual({ productStudio: false });
-  });
-
-  it("answer an empty record once switched on", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
-    expect((await api("GET", "/snapshot")).body.features).toEqual({ productStudio: true });
+  it("answer an empty record, with nothing to switch on", async () => {
     const res = await api("GET", `/projects/${projectId}/studio`);
     expect(res.status).toBe(200);
     expect(res.body.doc).toMatchObject({ projectId, sources: [], domains: [] });
@@ -121,7 +108,6 @@ describe("Product Studio routes", () => {
   });
 
   it("drafts the vision file from a paragraph, saved through the vision route", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     expect((await api("GET", base)).body.vision).toMatchObject({ exists: false, goals: [] });
     answers.set(
@@ -176,7 +162,6 @@ describe("Product Studio routes", () => {
   });
 
   it("adds sources inside the project and scans them into the backlog", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     const file = await api("POST", `${base}/sources`, {
       kind: "file",
@@ -373,7 +358,8 @@ describe("Product Studio routes", () => {
       (c: { name: string }) => c.name === "Site visit",
     );
     expect(site).toMatchObject({ name: "Site visit", state: "missing", gap: { impact: "high" } });
-    expect(site.decision.agreed).toBe("Site visits are missing.");
+    // Its own breakdown's verdict, never the one on the whole map.
+    expect(site.decision.agreed).toBe("Two stories.");
     expect(site.epics[0].source).toMatchObject({ kind: "source", label: "Credit policy 4.2.1" });
     // Runs and the current state are kept in the project's working data file, not the event log.
     expect(done.body.storage.work).toBeGreaterThan(0);
@@ -407,8 +393,22 @@ describe("Product Studio routes", () => {
       ],
     };
     answers.set("studio.map", JSON.stringify(withSettlement));
-    // The policy specialist's concern isn't taken, goes back in round 2, and is still a concern:
-    // it waits for the person as a decision.
+    const settlement = {
+      epics: [
+        {
+          title: "Book settlements",
+          stories: [{ title: "Pick a settlement day", acceptanceCriteria: ["A day is picked"] }],
+        },
+      ],
+    };
+    answers.set("studio.breakdown", JSON.stringify(settlement));
+    answers.set("studio.breakdown.revise", JSON.stringify(settlement));
+    // The policy specialist's objection isn't taken, goes back in round 2, and is the person's to
+    // settle: it waits for them as a decision. (Any other concern left over is only a note.)
+    answers.set(
+      "studio.debate.policy",
+      JSON.stringify({ verdict: "object", kind: "human", line: "Cite clause 4.2.1.", points: [] }),
+    );
     answers.set(
       "studio.map.revise",
       JSON.stringify({
@@ -427,7 +427,7 @@ describe("Product Studio routes", () => {
       (c: { status: string }) => c.status === "pending",
     );
     expect(pending.map((c: { op: string }) => c.op)).toEqual(
-      expect.arrayContaining(["add-capability", "dispute"]),
+      expect.arrayContaining(["add-epic", "dispute"]),
     );
     expect(
       second.body.doc.scans[0].debate.some((t: { step: string }) => t.step === "respond"),
@@ -447,7 +447,6 @@ describe("Product Studio routes", () => {
   });
 
   it("takes decisions on stories", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     const stories = (await api("GET", base)).body.doc.domains[0].capabilities[1].epics[0].stories;
     const [flag, slots] = stories;
@@ -473,7 +472,6 @@ describe("Product Studio routes", () => {
   });
 
   it("brainstorms on a capability and adds the ideas as proposed stories", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     const site = (await api("GET", base)).body.doc.domains[0].capabilities[1];
     answers.set(
@@ -515,7 +513,6 @@ describe("Product Studio routes", () => {
   });
 
   it("watches a policy clause by clause and drafts a change from a signal", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     const policy = (await api("GET", base)).body.doc.sources.find(
       (x: { title: string }) => x.title === "Credit policy",
@@ -582,7 +579,6 @@ describe("Product Studio routes", () => {
   });
 
   it("has the specialists review an epic, each from their angle", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     const epic = (await api("GET", base)).body.doc.domains[0].capabilities[1].epics[0];
     const say = (verdict: string, line: string) => JSON.stringify({ verdict, line, points: [] });
@@ -613,7 +609,6 @@ describe("Product Studio routes", () => {
   });
 
   it("maps a legacy app module by module into features, rules and contracts", async () => {
-    process.env[PRODUCT_STUDIO_ENV] = "1";
     const base = `/projects/${projectId}/studio`;
     const legacyDir = join(home, "old-loans");
     mkdirSync(join(legacyDir, "apps", "valuation"), { recursive: true });
@@ -629,13 +624,14 @@ describe("Product Studio routes", () => {
     expect(added.status).toBe(200);
     expect(added.body.legacy.modules).toEqual(["apps/valuation"]);
     const site = added.body.doc.domains[0].capabilities[1];
-    answers.set(
-      "studio.legacy",
-      JSON.stringify({
+    let reads = 0;
+    answers.set("studio.legacy.match", JSON.stringify({ items: [{ n: 1, id: site.id }] }));
+    answers.set("studio.legacy", () => {
+      reads++;
+      return JSON.stringify({
         features: [
           {
             name: "Site visit check",
-            capabilityId: site.id,
             code: [{ path: "apps/valuation/Rules.java", line: 2 }],
             rules: [
               {
@@ -653,8 +649,8 @@ describe("Product Studio routes", () => {
             fields: [{ name: "type", type: "string", values: ["DESKTOP", "VISIT"] }],
           },
         ],
-      }),
-    );
+      });
+    });
     await api("POST", `${base}/legacy/scan`, { module: "apps/valuation" });
     const done = await waitFor(
       () => api("GET", base),
@@ -687,7 +683,7 @@ describe("Product Studio routes", () => {
       epicId: epic.id,
       rules: [{ status: "changed", newStatement: "Loans over $2,500,000 need a site visit" }],
     });
-    // A rescan keeps the ids and the decisions.
+    // A rescan keeps the ids and the decisions, and asks no agent about code that hasn't changed.
     await api("POST", `${base}/legacy/scan`, { module: "apps/valuation" });
     const again = await waitFor(
       () => api("GET", base),
@@ -698,5 +694,102 @@ describe("Product Studio routes", () => {
       treatment: "carry",
       rules: [{ id: "BR-VALUATION-001", status: "changed" }],
     });
+    expect(reads).toBe(1);
+  });
+
+  it("takes one area through: both sides read, compared, and its gaps found", async () => {
+    const base = `/projects/${projectId}/studio`;
+    mkdirSync(join(projectDir, "src", "visits"), { recursive: true });
+    writeFileSync(
+      join(projectDir, "src", "visits", "order.ts"),
+      'export const order = () => post("/orders", { type: "HOME_VISIT" });\n',
+    );
+    answers.set(
+      "studio.areas",
+      JSON.stringify({
+        areas: [{ name: "Site visits", code: ["."], legacy: ["."], live: [] }],
+      }),
+    );
+    expect((await api("POST", `${base}/areas`)).status).toBe(200);
+    const found = await waitFor(
+      () => api("GET", base),
+      (r) => r.body.doc.outline?.status !== "running",
+    );
+    expect(found.body.doc.outline).toMatchObject({ status: "done", error: null });
+    const area = found.body.doc.areas.find((a: { kind: string }) => a.kind === "area");
+    expect(area).toMatchObject({ name: "Site visits", code: ["src/*", "src/visits"] });
+    expect((await api("PUT", `${base}/areas/${area.id}`, { code: ["nope"] })).status).toBe(400);
+    expect((await api("POST", `${base}/areas/nope/analyse`)).status).toBe(404);
+
+    answers.set(
+      "studio.codebase",
+      JSON.stringify({
+        purpose: "Orders visits.",
+        features: [{ name: "Order a site visit", at: "src/visits/order.ts:1" }],
+      }),
+    );
+    answers.set(
+      "studio.codebase.map",
+      JSON.stringify({
+        domains: [
+          {
+            name: "Whatever",
+            capabilities: [{ name: "Order a site visit", at: ["src/visits/order.ts:1"] }],
+          },
+        ],
+      }),
+    );
+    answers.set("studio.parity", JSON.stringify({ items: [] }));
+    answers.set(
+      "studio.contract",
+      JSON.stringify({
+        found: "yes",
+        target: "POST /orders",
+        code: { path: "src/visits/order.ts", line: 1 },
+        fields: [
+          {
+            name: "type",
+            type: "string",
+            sameValue: true,
+            values: [
+              { own: "HOME_VISIT", sent: "HOME_VISIT", means: "VISIT", code: null },
+              { own: "DESKTOP", sent: "DESKTOP", means: "DESKTOP", code: null },
+            ],
+          },
+        ],
+      }),
+    );
+    answers.set("studio.map", JSON.stringify({ summary: "Nothing else.", domains: [] }));
+    const started = await api("POST", `${base}/areas/${area.id}/analyse`);
+    expect(started.body.doc.areaWork[0]).toMatchObject({ areaId: area.id, status: "reading" });
+    const done = await waitFor(
+      () => api("GET", base),
+      (r) => ["done", "failed"].includes(r.body.doc.areaWork[0]?.status),
+    );
+    expect(done.body.doc.areaWork[0]).toMatchObject({ status: "done", error: null });
+    expect(done.body.doc.scans[0]).toMatchObject({ areaId: area.id, status: "done" });
+    const wrong = done.body.doc.parity.flatMap((p: { items: { kind: string }[] }) => p.items);
+    expect(wrong.find((i: { kind: string }) => i.kind === "enum")).toMatchObject({
+      result: "different",
+      system: "Order valuation",
+      values: [
+        { legacy: "DESKTOP", current: "DESKTOP", sent: "DESKTOP", ok: true },
+        { legacy: "VISIT", current: "HOME_VISIT", sent: "HOME_VISIT", ok: false },
+      ],
+    });
+    // One bug for the call, however many fields of it are wrong.
+    const bugs = done.body.doc.changes.filter(
+      (c: { op: string; status: string }) => c.op === "add-bug" && c.status === "pending",
+    );
+    expect(bugs).toHaveLength(1);
+    expect(bugs[0].story.acceptanceCriteria).toEqual([
+      '"HOME_VISIT" is sent to Order valuation as "VISIT"',
+    ]);
+
+    const same = await api("PUT", `${base}/legacy/systems`, {
+      system: "Order valuation",
+      changed: true,
+    });
+    expect(same.body.doc.changedSystems).toEqual(["Order valuation"]);
   });
 });

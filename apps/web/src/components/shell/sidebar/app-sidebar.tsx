@@ -40,8 +40,8 @@ function useSidebarProject(): Project | undefined {
 }
 
 /**
- * The app's sidebar on wider screens (§13): the project switcher, search (Ctrl K), Home, the
- * Inbox and Usage; the project's pages (Product Studio's first, when it's on); the sessions you
+ * The app's sidebar on wider screens (§13): search (Ctrl K), Home, the Inbox and
+ * Usage; the project switcher, and under it that project's pages (Product Studio's first, when it's on); the sessions you
  * have open; the project tree when pinned; and the runner's state and the app's actions at the
  * foot. Phones and portrait tablets use the navigation drawer instead (`MobileNavDrawer`).
  */
@@ -68,7 +68,7 @@ export function AppSidebar() {
         >
           <Logo className="size-5" />
         </Link>
-        <ProjectSwitcher className="min-w-0 flex-1 max-w-none" />
+        <span className="text-[13px] font-semibold tracking-tight">CodeFactory</span>
       </div>
       <div className="px-2 pb-2">
         <button
@@ -116,7 +116,14 @@ export function AppSidebar() {
             Usage
           </SideLink>
         </nav>
-        {project && <ProjectNav project={project} />}
+        {/* What is above covers every project; what is below belongs to the one chosen here. */}
+        <div className="flex flex-col gap-2 border-t border-sidebar-border pt-3">
+          <ProjectSwitcher
+            shown={project}
+            className="h-8 w-full max-w-none border border-sidebar-border bg-background/40 hover:border-input [&>svg:last-child]:ml-auto"
+          />
+          {project && <ProjectNav project={project} />}
+        </div>
         {pinned && (
           <div className="flex flex-col">
             <div className="flex h-7 items-center px-2 text-2xs font-medium text-muted-foreground">

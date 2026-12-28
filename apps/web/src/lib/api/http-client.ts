@@ -18,6 +18,7 @@ import {
   HideProviderHistoryResponse,
   InboxItem,
   LoginCommandResponse,
+  OverviewResponse,
   Project,
   ProjectChecksResponse,
   ProjectModelsResponse,
@@ -121,6 +122,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
   return {
     kind: "http",
     getSnapshot: () => get("/snapshot", (v) => Snapshot.parse(v)),
+    getOverview: () => get("/overview", (v) => OverviewResponse.parse(v)),
     getSessionSnapshot: (id, query = {}) => {
       const params = new URLSearchParams();
       if (query.turns !== undefined) params.set("turns", String(query.turns));

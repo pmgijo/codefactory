@@ -11,10 +11,11 @@ import {
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { StudioLegacyModule } from "@codefactory/contracts";
 import { badRequest } from "../errors";
-import { insideProject, readText, SKIP_DIRS, walk } from "./material";
+import { isTestFile } from "./inventory";
+import { insideProject, SKIP_DIRS, walk } from "./material";
 
 /**
- * The legacy app's code as a scan reads it (its modules, and one module's code, capped), and the
+ * The legacy app's code as a scan reads it (its modules, and one module's files), and the
  * inventory files in the project: `.codefactory/studio/legacy/<module>.json`, one per module.
  */
 
@@ -40,6 +41,7 @@ export const CODE_EXT = new Set([
   ".scala",
   ".groovy",
   ".sql",
+  ".prisma",
   ".pls",
   ".pks",
   ".pkb",
@@ -65,9 +67,6 @@ export const CODE_EXT = new Set([
   ".wsdl",
   ".xsd",
 ]);
-const FILE_MAX = 30_000;
-const MODULE_FILES_MAX = 60;
-const MODULE_TOTAL_MAX = 180_000;
 /** Folders whose children are the modules (a monorepo's apps/ or packages/). */
 const GROUPS = new Set(["apps", "packages", "modules", "services", "libs", "projects", "src"]);
 
@@ -102,47 +101,42 @@ export function legacyModules(root: string): string[] {
   return out.slice(0, 500);
 }
 
-/** One module's code as text, each file headed by its path in the legacy folder; capped. */
-export function moduleCode(
-  root: string,
-  module: string,
-): { text: string; files: number; cut: boolean } {
+/** Documents and data a legacy scan leaves out; its configuration (XML, properties) is read. */
+const NOT_LEGACY = /\.(json|ya?ml|md|txt)$/i;
+
+/** The legacy app's code files, relative to its folder: all of them, or one module's. */
+export function legacyCodeFiles(root: string, module = "."): string[] {
   const abs = resolve(root, module);
   const real = existsSync(abs) ? realpathSync(abs) : "";
   if (!real || (real !== root && !real.startsWith(root + sep))) {
     throw badRequest(`${module} isn't a module of the legacy folder`, "studio_legacy_module");
   }
-  const parts: string[] = [];
-  let total = 0;
-  let cut = false;
-  walk(real, 8, (file, entry) => {
-    if (!entry.isFile() || !CODE_EXT.has(extname(file).toLowerCase())) return true;
-    if (parts.length >= MODULE_FILES_MAX || total >= MODULE_TOTAL_MAX) {
-      cut = true;
-      return false;
-    }
-    const text = readText(file, FILE_MAX);
-    if (!text) return true;
-    const numbered = text
-      .split("\n")
-      .map((l, i) => `${i + 1}: ${l}`)
-      .join("\n");
-    parts.push(`=== ${relative(root, file).split(sep).join("/")}\n${numbered}`);
-    total += text.length;
+  const files: string[] = [];
+  walk(real, 24, (file, entry) => {
+    if (!entry.isFile()) return true;
+    const rel = relative(root, file).split(sep).join("/");
+    const ext = extname(file).toLowerCase();
+    if (CODE_EXT.has(ext) && !NOT_LEGACY.test(rel) && !isTestFile(rel)) files.push(rel);
     return true;
   });
-  return { text: parts.join("\n\n"), files: parts.length, cut };
+  return files;
 }
 
-/** A module's short code for ids: its last folder name, letters and digits, upper-case. */
-export function moduleCodeName(module: string): string {
+/**
+ * A module's short code for ids: its last folder name, letters and digits, upper-case, with a
+ * number when another module has it, so no two rules ever share an id.
+ */
+export function moduleCodeName(module: string, taken: string[] = []): string {
   const last = module.split("/").filter(Boolean).at(-1) ?? module;
-  return (
+  const base =
     last
       .replace(/[^A-Za-z0-9]/g, "")
       .toUpperCase()
-      .slice(0, 12) || "MOD"
-  );
+      .slice(0, 12) || "MOD";
+  for (let n = 1; ; n++) {
+    const code = n === 1 ? base : `${base}${n}`;
+    if (!taken.includes(code)) return code;
+  }
 }
 
 const fileName = (module: string) =>

@@ -2,6 +2,7 @@ import type { StudioView } from "@codefactory/contracts";
 import { GitCompareArrows, History, Layers, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { DownstreamSystems } from "./downstream-systems";
 import { ParityResults, parityPercent } from "./legacy-parity";
 import { AddSource } from "./sources-page";
 import { StepMark } from "./step-mark";
@@ -23,7 +24,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
   const done = view.doc.parity.filter((p) => p.status === "done");
   const pct = parityPercent(done.flatMap((p) => p.items));
   return (
-    <div className="mx-auto max-w-4xl space-y-3 p-4" data-testid="studio-legacy-tab">
+    <div className="space-y-3 px-5 py-4" data-testid="studio-legacy-tab">
       <p className="flex items-center gap-2 text-2xs text-muted-foreground">
         <History className="size-3.5" />
         <span className="truncate font-mono">{source.path}</span>
@@ -32,8 +33,8 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <Step
           n={1}
           state={mapping > 0 ? "now" : mapped > 0 ? "done" : "todo"}
-          title="Map the legacy app"
-          hint="Reads every module into its features, business rules, data fields and calls to other systems. Mapping again only reads modules that changed."
+          title="Read the live app"
+          hint="Reads every module into its features, business rules, data fields and calls to other systems. Reading again only reads modules that changed."
           value={
             mapping > 0
               ? `${mapped} of ${modules.length} modules, ${mapping} in progress`
@@ -44,15 +45,15 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <Step
           n={2}
           state={matched.length > 0 ? "done" : "todo"}
-          title="Match its features to this app"
-          hint="Each legacy feature is matched to a capability on this app's map. Anything that matches nothing is something this app doesn't do yet."
+          title="Match its features to the new version"
+          hint="Each feature is matched to a capability of the new version. Anything that matches nothing isn't in the new version yet."
           value={features.length ? `${matched.length} of ${features.length} matched` : undefined}
         />
         <Step
           n={3}
           state={checking.length > 0 ? "now" : done.length > 0 ? "done" : "todo"}
           title="Compare each capability"
-          hint="For each matched capability, an agent reads both apps' code and compares them rule by rule and field by field: validations, calculations, mappings, edge cases, errors and contracts. Comparing again skips what hasn't changed."
+          hint="For each matched capability, an agent reads both apps' code and compares them: rules, values, fields and the way through the screens. Calls to systems that aren't changing must match exactly. How data is stored isn't compared. Comparing again skips what hasn't changed."
           value={
             checking.length > 0
               ? `${checking.length} in progress`
@@ -85,10 +86,11 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         </p>
       )}
       <Unmatched projectId={projectId} view={view} />
+      <DownstreamSystems projectId={projectId} view={view} />
       <ParityResults view={view} />
       {done.length > 0 && (
         <p className="px-1 text-2xs text-muted-foreground">
-          The next Synthesize turns each difference into a bug and each missing point into work to
+          The next comparison turns each difference into a bug and each missing point into work to
           carry over, for you to review. Anything you retired is left out.
         </p>
       )}
@@ -144,7 +146,7 @@ function MapButton({
       onClick={map.mutate}
     >
       {busy ? <Loader2 className="animate-spin" /> : again ? <RefreshCw /> : <Layers />}
-      {busy ? "Mapping…" : again ? "Map again" : "Map legacy app"}
+      {busy ? "Reading…" : again ? "Read again" : "Read the live app"}
     </Button>
   );
 }
@@ -167,10 +169,10 @@ function CompareButton({
       variant={again ? "outline" : "default"}
       disabled={busy || !ready || run.isPending}
       onClick={run.mutate}
-      title={ready ? undefined : "Map the legacy app and match its features first"}
+      title={ready ? undefined : "Read the live app and match its features first"}
     >
       {busy ? <Loader2 className="animate-spin" /> : <GitCompareArrows />}
-      {busy ? "Comparing…" : again ? "Compare again" : "Compare with this app"}
+      {busy ? "Comparing…" : again ? "Compare again" : "Compare with the new version"}
     </Button>
   );
 }
@@ -201,8 +203,8 @@ function Unmatched({ projectId, view }: { projectId: string; view: StudioView })
         <span className="size-2 shrink-0 rounded-full bg-primary" />
         <span className="text-xs font-semibold">Where does each of these belong?</span>
         <span className="min-w-0 truncate text-2xs text-muted-foreground">
-          {loose.length} legacy {loose.length === 1 ? "feature matches" : "features match"} nothing
-          on this app's map. Pick a capability, or leave it as something this app doesn't do yet.
+          {loose.length} {loose.length === 1 ? "feature matches" : "features match"} nothing in the
+          new version. Pick a capability, or leave it as something the new version doesn't do yet.
         </span>
       </div>
       <ul className="divide-y divide-border/60">
@@ -252,11 +254,11 @@ function AddLegacy({ projectId }: { projectId: string }) {
   return (
     <div className="mx-auto max-w-2xl space-y-3 p-6" data-testid="studio-legacy-add">
       <div className="space-y-1">
-        <h3 className="text-sm font-medium">Replacing an older app?</h3>
+        <h3 className="text-sm font-medium">Where is the live app?</h3>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Point Studio at it. It maps the legacy app's features and business rules, matches them to
-          this app's capabilities, and compares the two rule by rule. Differences come back as bugs
-          and anything missing as work to carry over.
+          Give its web address, or its code: a folder on this computer or a repository link. Studio
+          lists what people do in it and checks each against the new version's code, so you see what
+          works, what's missing, and whether people can switch over.
         </p>
       </div>
       <div className="rounded-lg border border-border bg-card">

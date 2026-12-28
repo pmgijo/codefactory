@@ -28,6 +28,7 @@ import type {
   InboxItem,
   LoginCommandResponse,
   LoginToolId,
+  OverviewResponse,
   Project,
   ProjectChecksResponse,
   ProjectModelsResponse,
@@ -139,6 +140,8 @@ export interface CodeFactoryClient {
 
   // Realtime (§6): snapshot, then subscribe from its seq.
   getSnapshot(): Promise<Snapshot>;
+  /** Where every project stands, for Home: product analysis, how much is built, pull requests. */
+  getOverview(): Promise<OverviewResponse>;
   /**
    * A session's transcript: the whole session, or with `query.turns` its latest root turns
    * (`before` pages back, `item` reaches back to an item).

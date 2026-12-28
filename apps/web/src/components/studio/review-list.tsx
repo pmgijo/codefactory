@@ -30,9 +30,8 @@ import { useAcceptedToast } from "./review-toast";
 import { type Tag, type Tone, tagOf } from "./review-words";
 
 /**
- * The Review list, in three tiers that fold: Needs you (open), Quick check and Routine. Inside a
- * tier, changes sit under their feature and capability; routine edits of one kind are one line
- * per feature. Selecting a line opens it in the pane beside.
+ * The list to decide on, in three groups that fold: questions, the leading gaps, and the rest by
+ * area, where edits of one kind are one line per feature. Selecting a line opens it in the pane beside.
  */
 
 export function KindIcon({ kind, className }: { kind: ChangeKind; className?: string }) {
@@ -148,12 +147,15 @@ function Row({
   item,
   selected,
   showPath,
+  quiet,
   onSelect,
 }: {
   view: StudioView;
   item: ReviewItem;
   selected: boolean;
   showPath?: boolean;
+  /** In the list of the most valuable, how much each matters is already said. */
+  quiet?: boolean;
   onSelect: (id: string) => void;
 }) {
   const changes = changesOf(item);
@@ -161,13 +163,13 @@ function Row({
   const done = changes.every((c) => c.status !== "pending");
   const path = pathOf(view.doc, first);
   const under = item.type === "change" && item.under;
-  const tag = item.type === "change" ? tagOf(view.doc, first) : null;
+  const tag = item.type === "change" && !quiet ? tagOf(view.doc, first) : null;
   // Work shown apart from its capability names it; under it, it doesn't need to.
   const context =
     item.type !== "change" || under
       ? ""
       : showPath
-        ? path.capability || path.feature
+        ? (first.op !== "add-capability" && path.capability) || path.feature
         : first.op === "add-epic" || first.op === "add-story"
           ? path.capability
           : "";
@@ -180,7 +182,7 @@ function Row({
         aria-current={selected || undefined}
         onClick={() => onSelect(item.id)}
         className={cn(
-          "relative flex h-8 w-full items-center gap-2.5 pr-4 text-left text-xs outline-none transition-colors",
+          "relative flex min-h-8 w-full items-start gap-2.5 py-1.5 pr-3 text-left text-xs leading-4.5 outline-none transition-colors [&>svg]:mt-0.5",
           under ? "pl-9" : "pl-4",
           "hover:bg-muted/40 focus-visible:bg-muted/50",
           selected &&
@@ -199,19 +201,22 @@ function Row({
         ) : (
           <KindIcon kind={kindOf(first)} />
         )}
-        <span
-          className={cn(
-            "min-w-0 truncate font-medium",
-            done && "font-normal text-muted-foreground line-through",
-          )}
-        >
-          {item.type === "bundle" ? item.label : plainTitle(view.doc, first)}
-        </span>
-        {context && (
-          <span className="min-w-0 shrink-[2] truncate text-2xs text-muted-foreground">
-            {context}
+        {/* The whole title, over two lines when it needs them; what it belongs to goes under it. */}
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              "line-clamp-2 font-medium",
+              done && "font-normal text-muted-foreground line-through",
+            )}
+          >
+            {item.type === "bundle" ? item.label : plainTitle(view.doc, first)}
           </span>
-        )}
+          {context && (
+            <span className="block truncate text-2xs leading-4 text-muted-foreground">
+              {context}
+            </span>
+          )}
+        </span>
         <span className="ml-auto flex shrink-0 items-center gap-2">
           {done ? (
             <span
@@ -259,11 +264,11 @@ function AcceptRoutine({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {verbAll(view, changes)} {changes.length} routine suggestions?
+              {verbAll(view, changes)} the other {changes.length}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              They add smaller work to the backlog. No specialist objected to any of them. Needs you
-              and Quick check stay as they are.
+              They go to the Backlog, ready to send. Nothing is built until you send it. The ones
+              above stay as they are.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -309,6 +314,7 @@ export function TierSection({
       item={item}
       selected={item.id === selectedId}
       showPath={showPath}
+      quiet={tier.tier === "quick"}
       onSelect={onSelect}
     />
   );
@@ -319,7 +325,7 @@ export function TierSection({
     >
       <div
         className={cn(
-          "sticky top-0 z-10 flex min-h-10 items-center gap-2 bg-muted/70 px-4 py-1.5 backdrop-blur-sm",
+          "sticky top-0 z-10 flex min-h-8 items-center gap-2 bg-muted/70 px-4 py-1.5 backdrop-blur-sm",
           open && "border-b border-border",
         )}
       >
@@ -327,6 +333,7 @@ export function TierSection({
           type="button"
           aria-expanded={open}
           onClick={onToggle}
+          title={info.help}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
           <ChevronRight
@@ -348,7 +355,9 @@ export function TierSection({
           >
             {tier.waiting === 0 ? "Done" : tier.waiting}
           </span>
-          <span className="min-w-0 truncate text-2xs text-muted-foreground">{info.help}</span>
+          <span className="hidden min-w-0 truncate text-2xs text-muted-foreground 2xl:inline">
+            {info.help}
+          </span>
         </button>
         {tier.tier === "routine" && <AcceptRoutine projectId={projectId} view={view} tier={tier} />}
       </div>

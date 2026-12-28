@@ -2,6 +2,7 @@ import type {
   AddBriefSourceRequest,
   AddStudioSourceRequest,
   StudioSourceKind,
+  StudioSourcePurpose,
   StudioView,
 } from "@codefactory/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -16,11 +17,14 @@ import { cn } from "@/lib/utils";
 import { EvidenceList, liveFindings } from "./evidence-list";
 import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
+import { PurposeFields } from "./source-purpose";
 import { KIND_LABEL, SourceRow } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 
-type AddKind = Exclude<StudioSourceKind, "read">;
+const NO_PURPOSE: StudioSourcePurpose = { use: "needs", useNote: "" };
+
+type AddKind = Exclude<StudioSourceKind, "read" | "site">;
 
 export function AddSource({
   projectId,
@@ -35,10 +39,13 @@ export function AddSource({
   const [title, setTitle] = useState("");
   const [path, setPath] = useState("");
   const [text, setText] = useState("");
+  const [purpose, setPurpose] = useState<StudioSourcePurpose>(NO_PURPOSE);
   const add = useStudioAction(projectId, (c, id, req: AddStudioSourceRequest) =>
     c.studio.addSource(id, req),
   );
-  const ready = title.trim() && (kind === "note" ? text.trim() : path.trim());
+  // The live app needs no name of its own.
+  const name = title.trim() || (kind === "legacy" ? "Live app" : "");
+  const ready = name && (kind === "note" ? text.trim() : path.trim());
   return (
     <form
       className="space-y-2 px-5 py-3"
@@ -47,7 +54,7 @@ export function AddSource({
         e.preventDefault();
         if (!ready) return;
         add.mutate(
-          { kind, title: title.trim(), path: path.trim(), text: text.trim() },
+          { kind, title: name, path: path.trim(), text: text.trim(), ...purpose },
           { onSuccess: onDone },
         );
       }}
@@ -71,23 +78,25 @@ export function AddSource({
             ))}
           </fieldset>
         )}
-        <Input
-          aria-label="Title"
-          placeholder={
-            kind === "note" ? "Title, such as Team FAQ" : "Title, such as Security policy"
-          }
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-56"
-        />
+        {kind !== "legacy" && (
+          <Input
+            aria-label="Title"
+            placeholder={
+              kind === "note" ? "Title, such as Team FAQ" : "Title, such as Security policy"
+            }
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-56"
+          />
+        )}
         {kind !== "note" && (
           <Input
-            aria-label="Path"
+            aria-label={kind === "legacy" ? "Web address, folder or repository" : "Path"}
             placeholder={
               kind === "file"
                 ? "docs/credit-policy.md"
                 : kind === "legacy"
-                  ? "/home/me/code/old-loans-app or https://github.com/org/old-loans"
+                  ? "https://www.example.org, a folder, or a repository link"
                   : "docs/sops"
             }
             value={path}
@@ -110,14 +119,15 @@ export function AddSource({
         {kind === "note"
           ? "Studio reads the note into findings as written."
           : kind === "legacy"
-            ? "The legacy app: a folder in the project, another checkout on this computer, or a GitHub repository link (cloned once into Code Factory's data folder with your git sign-in). Studio maps its modules into features, business rules and contracts, then compares each with this app's code."
+            ? "A website: its public pages are read, about a minute or two; nothing is signed in to or submitted. A repository link is cloned once into CodeFactory's data folder with your git sign-in."
             : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
       </p>
+      {kind !== "legacy" && <PurposeFields value={purpose} onChange={setPurpose} />}
       <div className="flex gap-1.5">
         <Button type="submit" size="sm" disabled={!ready || add.isPending}>
-          Add source
+          {kind === "legacy" ? "Read the live app" : "Add source"}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        <Button type="button" size="sm" variant="ghost" onClick={onDone} hidden={kind === "legacy"}>
           Cancel
         </Button>
       </div>
@@ -143,18 +153,20 @@ export function SourcesPage({
   view: StudioView;
   tab: "sources" | "evidence";
 }) {
-  // The legacy app lives in Current state, beside this app's own code.
-  const sources = view.doc.sources.filter((s) => s.kind !== "legacy");
+  // The live app lives in What exists, beside this app's own code.
+  const sources = view.doc.sources.filter((s) => s.kind !== "legacy" && s.kind !== "site");
   const [picked, setPicked] = useState<SourceOptionKey | null>(null);
+  const [purpose, setPurpose] = useState<StudioSourcePurpose>(NO_PURPOSE);
   const read = useStudioAction(
     projectId,
-    (c, id, req: AddBriefSourceRequest) => c.studio.addReadSource(id, req),
+    (c, id, req: AddBriefSourceRequest & StudioSourcePurpose) => c.studio.addReadSource(id, req),
     { success: "Source added. It's being read into evidence." },
   );
   const navigate = useNavigate();
   const params = { projectId };
   const pick = (key: SourceOptionKey) => {
     setPicked(key);
+    setPurpose(NO_PURPOSE);
     if (tab !== "sources") {
       void navigate({ to: "/projects/$projectId/studio", params, search: { page: "sources" } });
     }
@@ -162,7 +174,12 @@ export function SourcesPage({
   const option = picked ? sourceOption(picked) : null;
   return (
     <>
-      <StudioHeader title={tab === "evidence" ? "Findings" : "Sources"}>
+      <StudioHeader
+        projectId={projectId}
+        view={view}
+        page={tab}
+        title={tab === "evidence" ? "Findings" : "Sources"}
+      >
         <AddSourceMenu onPick={pick} />
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page={tab} />
@@ -228,9 +245,11 @@ export function SourcesPage({
                   variant="inline"
                   mode={picked}
                   onOpenChange={(o) => !o && setPicked(null)}
-                  onAdd={(req) => read.mutateAsync(req)}
+                  onAdd={(req) => read.mutateAsync({ ...req, ...purpose })}
                   description={option.hint}
-                />
+                >
+                  <PurposeFields value={purpose} onChange={setPurpose} />
+                </AddSourceDialog>
               )}
             </div>
           </StudioSidePanel>

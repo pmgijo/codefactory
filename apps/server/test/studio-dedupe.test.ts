@@ -4,7 +4,8 @@ import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-d
 import { applyChange, blankChange, splitNewCapability } from "../src/services/studio/changes";
 import { ALREADY_IN_BACKLOG, dropInBacklog } from "../src/services/studio/coverage";
 import { settleFacts, settleUnreviewed } from "../src/services/studio/facts";
-import { parityChanges } from "../src/services/studio/parity-changes";
+import { parityPoints, workChange } from "../src/services/studio/parity-changes";
+import { settleWork } from "../src/services/studio/parity-work";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
   ({
@@ -274,15 +275,40 @@ describe("the parity check's results in Review", () => {
         ],
       },
     ] as unknown as StudioLegacyModule[];
-    const out = parityChanges(doc, inventory, "r", (op, domain, title) =>
-      blankChange("r", op, domain, title),
-    );
-    expect(out.filter((c) => c.op === "add-bug").map((c) => c.parity?.subject)).toEqual([
+    const points = parityPoints(doc, inventory, "New");
+    // A matching point and a retired rule ask for nothing.
+    expect(points.map((p) => p.item?.subject)).toEqual([
       "Notice period",
+      "Weekend visits",
       "Out of hours",
     ]);
-    const carry = out.find((c) => c.op === "add-epic");
-    expect(carry?.epic?.stories.map((s) => s.title)).toEqual(["Weekend visits"]);
+    const make = (answer: Parameters<typeof settleWork>[1], titles: string[] = []) => {
+      const got = settleWork(points, answer, titles);
+      const base = (op: StudioChange["op"], domain: string, title: string) =>
+        blankChange("r", op, domain, title);
+      return { ...got, out: got.work.flatMap((w) => workChange("r", base, w)) };
+    };
+    // Without an answer each point is work of its own; nothing is lost.
+    const { out } = make(null);
+    expect(out.map((c) => [c.op, c.story?.title ?? c.epic?.title])).toEqual([
+      ["add-bug", "Fix: Notice period"],
+      ["add-epic", "Add: Weekend visits"],
+      ["add-bug", "Check: Out of hours"],
+    ]);
+    // Points with one cause are one piece, and a decision on it covers each of them.
+    const joined = make(
+      {
+        work: [{ title: "Keep the notice period", points: ["P1", "P2"], value: "v", score: 5 }],
+        rest: [{ point: "P3", by: "Work nobody listed", why: "" }],
+      },
+      ["Other work"],
+    );
+    expect(joined.out.map((c) => c.story?.title)).toEqual([
+      "Keep the notice period",
+      "Check: Out of hours",
+    ]);
+    const settled = { ...joined.out[0], status: "rejected" } as StudioChange;
+    expect(parityPoints({ ...doc, changes: [settled] }, inventory, "New")).toHaveLength(1);
     const accepted = applyChange(doc.domains, out[0] as StudioChange);
     const story = accepted?.[0]?.capabilities[0]?.epics[0]?.stories[0];
     expect(story?.kind).toBe("bug");

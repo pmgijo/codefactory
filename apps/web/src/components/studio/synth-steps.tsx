@@ -2,7 +2,6 @@ import type { StudioScan, StudioView } from "@codefactory/contracts";
 import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { liveFindings } from "./evidence-list";
-import { buildTiers } from "./review-tiers";
 import { StepMark, type StepState } from "./step-mark";
 import { ReadingNow } from "./synth-flow";
 
@@ -26,12 +25,12 @@ export function Row({
         {mark}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs">{label}</span>
-        <span className="block text-2xs text-muted-foreground">{hint}</span>
+        <span className="flex items-baseline justify-between gap-3 text-xs">
+          <span>{label}</span>
+          {value && <span className={cn("shrink-0 font-medium tabular-nums", tone)}>{value}</span>}
+        </span>
+        <span className="block text-2xs leading-relaxed text-muted-foreground">{hint}</span>
       </span>
-      {value && (
-        <span className={cn("shrink-0 text-xs font-medium tabular-nums", tone)}>{value}</span>
-      )}
     </span>
   );
 }
@@ -63,7 +62,6 @@ export function SynthSteps({
   const state = (reached: boolean, current: boolean): StepState =>
     !run ? "todo" : current ? (failed ? "failed" : "now") : reached ? "done" : "todo";
   const changes = run ? view.doc.changes.filter((c) => c.runId === run.id) : [];
-  const tiers = buildTiers(view, changes);
   const questions = changes.filter((c) => c.op === "dispute" || c.op === "conflict").length;
   const f = run?.funnel;
   const skipped = (run?.leftOut ?? []).filter(
@@ -74,7 +72,7 @@ export function SynthSteps({
     <Row
       mark={<StepMark n={1} state={reading ? "now" : run ? "done" : "todo"} />}
       label="Reads what you gave it"
-      hint="Your current state map, the vision and your findings. Findings you dismissed are skipped."
+      hint="What exists, the vision and your findings."
       value={findings > 0 ? `${findings} findings` : undefined}
     />
   );
@@ -99,16 +97,16 @@ export function SynthSteps({
       <li>
         <Row
           mark={<StepMark n={2} state={state(mapDone || done, running && !reading && !mapDone)} />}
-          label="Drafts the changes"
-          hint="The lead analyst proposes the map, the gaps, and epics and stories to close them."
+          label="Names the gaps"
+          hint="Each rests on a goal, a finding or unfinished code, and is checked in the code."
           value={f ? `${f.proposed} proposed` : dash}
         />
       </li>
       <li>
         <Row
           mark={<StepMark n={3} state={state(done || gating, running && mapDone && !gating)} />}
-          label="Debates them"
-          hint="Specialists review each draft and the lead revises, up to three rounds, until only what needs you is left."
+          label="Plans and questions them"
+          hint="Specialists challenge each plan; only real decisions reach you."
           value={
             running && p && p.total > 0
               ? `${p.done} of ${p.total}`
@@ -124,24 +122,22 @@ export function SynthSteps({
       <li>
         <Row
           mark={<StepMark n={4} state={state(done, gating)} />}
-          label="Checks each adds value"
-          hint={`Work your code already does, or the backlog already holds, is skipped, and so is anything that adds nothing to the product, such as rewording.${skipped > 0 ? ` Skipped ${skipped} already built or already in backlog.` : ""}`}
+          label="Keeps what is worth doing"
+          hint={`Low-value and duplicate work is left out, with the reason.${skipped > 0 ? ` Skipped ${skipped} already built or already in backlog.` : ""}`}
           value={f ? `${f.proposed - f.kept} left out` : dash}
         />
       </li>
       <li>
         <Row
           mark={<StepMark n={5} state={state(done, false)} />}
-          label="Sorts them for you"
-          hint="Into Needs you, Quick check and Routine, so you read what matters first."
+          label="Puts the most valuable first"
+          hint="The top five lead; the rest are grouped by area."
           value={
-            done && changes.length > 0 ? (
-              <span title="Needs you · Quick check · Routine">
-                {tiers.map((t) => t.total).join(" · ")}
-              </span>
-            ) : done ? (
-              "Nothing to review"
-            ) : undefined
+            done && changes.length > 0
+              ? `${changes.length} for you`
+              : done
+                ? "Nothing to review"
+                : undefined
           }
         />
       </li>
@@ -181,12 +177,12 @@ function NowDebating({ run }: { run: StudioScan }) {
   };
   return (
     <li className="pb-1 pl-6.5 text-2xs text-muted-foreground" data-testid="studio-now-debating">
-      <p>Debating now, three at a time; the count moves as each one finishes:</p>
+      <p>Debating now, a few at a time; the count moves as each one finishes:</p>
       <ul>
         {rows.map((r) => (
           <li key={r.about} className="flex gap-2 tabular-nums">
             <span className="min-w-0 flex-1 truncate">{r.about}</span>
-            <span className="shrink-0">round {r.round} of 3</span>
+            <span className="shrink-0">round {r.round} of 2</span>
             <span className="w-10 shrink-0 text-right">{clock(r.since)}</span>
           </li>
         ))}

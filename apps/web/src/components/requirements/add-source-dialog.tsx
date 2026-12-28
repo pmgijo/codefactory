@@ -78,6 +78,7 @@ export function AddSourceDialog({
   mode: startMode = "text",
   variant = "dialog",
   description = "Anything that says what's needed: a Teams meeting or chat, a transcript, a chat, an email, a document or a page. Secret-looking values are masked, and the text stays on this computer.",
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -90,6 +91,8 @@ export function AddSourceDialog({
    */
   variant?: "dialog" | "inline";
   description?: string;
+  /** More fields to fill in before adding, shown last. */
+  children?: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
   const [mode, setMode] = useState<Mode>(startMode);
@@ -382,6 +385,7 @@ export function AddSourceDialog({
           <p className="text-2xs text-muted-foreground">{description}</p>
         </header>
         {fields}
+        {children}
         <div className="flex gap-1.5">{buttons}</div>
       </section>
     );

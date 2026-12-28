@@ -171,6 +171,7 @@ export function InboxActions({ item }: { item: InboxItem }) {
                 void navigate({
                   to: "/projects/$projectId",
                   params: { projectId: item.projectId as string },
+                  search: { tab: "factory" },
                   hash: SPOT_CHECKS_ANCHOR,
                 })
               }

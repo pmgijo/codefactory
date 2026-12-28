@@ -79,7 +79,7 @@ export function plainTitle(doc: StudioDoc, c: StudioChange): string {
     case "add-story":
       return c.story?.title ?? c.title.replace(/^Add story (.+) to .+$/, "$1");
     case "add-bug":
-      return c.parity?.subject ?? c.story?.title ?? c.title;
+      return c.story?.title ?? c.parity?.subject ?? c.title;
     case "edit-story":
       return `Reword story ${c.story?.title ?? c.title.replace(/^Reword story /, "")}`;
     case "merge-capabilities":

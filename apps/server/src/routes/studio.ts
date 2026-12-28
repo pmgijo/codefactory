@@ -1,23 +1,29 @@
 import {
-  AddBriefSourceRequest,
+  AddStudioReadSourceRequest,
   AddStudioSignalRequest,
   AddStudioSourceRequest,
   AdoptStudioIdeasRequest,
+  AskAboutStudioChangeRequest,
   ClearStudioRequest,
   DecideStudioChangesRequest,
   DecideStudioStoriesRequest,
   DismissStudioFindingsRequest,
   DraftStudioVisionRequest,
+  DropChecklistItemRequest,
   EditStudioChangeRequest,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
   ReworkStudioChangeRequest,
   RunStudioScanRequest,
   ScanLegacyModuleRequest,
+  SetStudioStartRequest,
+  SetStudioSystemRequest,
   StudioBrainstormRequest,
+  StudioSourcePurpose,
   type StudioView,
   UpdateLegacyFeatureRequest,
   UpdateLegacyRuleRequest,
+  UpdateStudioAreaRequest,
   UpdateStudioStoryRequest,
 } from "@codefactory/contracts";
 import { Hono } from "hono";
@@ -26,8 +32,7 @@ import { jsonBody } from "./validate";
 
 /**
  * `/api/projects/:id/studio/...`: a project's Product Studio. Mounted under `/projects`. Every
- * route answers 404 `studio_off` while Product Studio is switched off, and every change answers
- * the whole `StudioView`.
+ * change answers the whole `StudioView`.
  *
  * Vision: `vision/draft` starts the agent's draft of the vision file from a paragraph (409
  * `studio_vision_drafting` while one runs); DELETE discards it. The file itself is saved with
@@ -41,6 +46,18 @@ import { jsonBody } from "./validate";
  * `studio_scan_running`, 404 `studio_capability_not_found`); with `resume` a stopped run carries on
  * from its checkpoint as a new run (404 `studio_scan_not_found`); `scans/:runId/cancel` stops one; `changes/decide` accepts or rejects
  * the changes it proposed (400 `studio_change_not_found`).
+ *
+ * Current app: a source of kind `legacy` with a website's address is read page by page into the
+ * modernisation checklist (409 `studio_site_exists`, `studio_site_running`);
+ * `current-app/compare` checks it against the code (404 `studio_no_site`, 409
+ * `studio_codebase_needed`); `current-app/items/:id` leaves an item out or brings it back (404
+ * `studio_checklist_not_found`). `start` keeps what the project is.
+ *
+ * Areas: `areas` outlines the code and finds the areas and apps to work through (409
+ * `studio_areas_running`); `areas/:areaId` changes one (404 `studio_area_not_found`, 400
+ * `studio_area_folder`), `areas/:areaId/analyse` reads it on both sides, compares them and finds
+ * its gaps (409 `studio_busy`). `legacy/systems` says whether a system the legacy app calls
+ * changes too.
  *
  * Legacy: `legacy/scan` scans one module of the legacy source (409 `studio_no_legacy`,
  * `studio_legacy_scanning`; 400 `studio_legacy_module`, `studio_legacy_empty`) into its file in
@@ -71,6 +88,17 @@ export function projectStudioRoutes(s: AppServices) {
   const id = (c: { req: { param: (k: "id") => string } }) => c.req.param("id");
   return new Hono()
     .get("/:id/studio", (c) => c.json<StudioView>(s.studio.view(id(c))))
+    .put("/:id/studio/start", jsonBody(SetStudioStartRequest), (c) =>
+      c.json<StudioView>(s.studio.setStart(id(c), c.req.valid("json").start)),
+    )
+    .post("/:id/studio/current-app/compare", (c) =>
+      c.json<StudioView>(s.studio.currentApp.compare(id(c))),
+    )
+    .put("/:id/studio/current-app/items/:itemId", jsonBody(DropChecklistItemRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.currentApp.drop(id(c), c.req.param("itemId"), c.req.valid("json").dropped),
+      ),
+    )
     .post("/:id/studio/vision/draft", jsonBody(DraftStudioVisionRequest), (c) =>
       c.json<StudioView>(s.studio.vision.draft(id(c), c.req.valid("json").paragraph)),
     )
@@ -78,8 +106,13 @@ export function projectStudioRoutes(s: AppServices) {
     .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), async (c) =>
       c.json<StudioView>(await s.studio.scans.addSource(id(c), c.req.valid("json"))),
     )
-    .post("/:id/studio/sources/read", jsonBody(AddBriefSourceRequest), async (c) =>
+    .post("/:id/studio/sources/read", jsonBody(AddStudioReadSourceRequest), async (c) =>
       c.json<StudioView>(await s.studio.scans.addReadSource(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/sources/:sourceId/purpose", jsonBody(StudioSourcePurpose), (c) =>
+      c.json<StudioView>(
+        s.studio.scans.setPurpose(id(c), c.req.param("sourceId"), c.req.valid("json")),
+      ),
     )
     .delete("/:id/studio/sources/:sourceId", (c) =>
       c.json<StudioView>(s.studio.scans.removeSource(id(c), c.req.param("sourceId"))),
@@ -125,12 +158,28 @@ export function projectStudioRoutes(s: AppServices) {
         s.studio.rework.rework(id(c), c.req.param("changeId"), c.req.valid("json").note),
       ),
     )
+    .post("/:id/studio/changes/:changeId/ask", jsonBody(AskAboutStudioChangeRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.explain.ask(id(c), c.req.param("changeId"), c.req.valid("json").question),
+      ),
+    )
     .delete("/:id/studio/changes/:changeId/rework", (c) =>
       c.json<StudioView>(s.studio.rework.cancel(id(c), c.req.param("changeId"))),
     )
     .post("/:id/studio/sources/:sourceId/evidence", (c) =>
       c.json<StudioView>(s.studio.evidence.read(id(c), c.req.param("sourceId"))),
     )
+    .post("/:id/studio/areas", (c) => c.json<StudioView>(s.studio.areas.find(id(c))))
+    .put("/:id/studio/areas/:areaId", jsonBody(UpdateStudioAreaRequest), (c) =>
+      c.json<StudioView>(s.studio.areas.change(id(c), c.req.param("areaId"), c.req.valid("json"))),
+    )
+    .post("/:id/studio/areas/:areaId/analyse", (c) =>
+      c.json<StudioView>(s.studio.areas.analyse(id(c), c.req.param("areaId"))),
+    )
+    .put("/:id/studio/legacy/systems", jsonBody(SetStudioSystemRequest), (c) => {
+      const { system, changed } = c.req.valid("json");
+      return c.json<StudioView>(s.studio.legacy.setSystem(id(c), system, changed));
+    })
     .post("/:id/studio/legacy/map", (c) => c.json<StudioView>(s.studio.legacy.mapAll(id(c))))
     .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(s.studio.parity.run(id(c))))
     .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
@@ -167,7 +216,6 @@ export function projectStudioRoutes(s: AppServices) {
       c.json<StudioView>(s.studio.stories.decide(id(c), c.req.valid("json"))),
     )
     .post("/:id/studio/stories/hand", jsonBody(HandStudioStoriesRequest), async (c) => {
-      s.studio.assertOn();
       return c.json<HandStudioStoriesResponse>(
         await s.studio.handoffWork.hand(id(c), c.req.valid("json").storyIds),
       );

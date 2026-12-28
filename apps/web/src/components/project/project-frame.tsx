@@ -12,16 +12,17 @@ import { useAutomations } from "@/lib/automations";
 import { useContextDrafts } from "@/lib/context";
 import { useProject, useSnapshotData } from "@/lib/queries";
 import { activeSessions } from "@/lib/session-filter";
-import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
 import { CHIEF, useLayoutStore } from "@/stores/layout";
-import { type ProjectSection, ProjectTabs } from "./project-tabs";
+import { ProjectTabs } from "./project-tabs";
+import { groupOf, type ProjectSection } from "./sections";
+import { WorkFlow } from "./work-flow";
 
 /**
- * Every page of a project (§13): who it is and how it runs on top, one tab bar for all of it
- * (Overview, Sessions, GitHub, Automations, Context, Vision, Settings) with the open page's own
- * buttons at its right end, the page itself, and the project's Assistant docked beside it. One
+ * Every page of a project (§13): who it is and how it runs on top, the tabs of Work or Setup
+ * when the page is in one, its own buttons under them, how far the factory's work is,
+ * the page itself, and the project's Assistant docked beside it. One
  * main button, New session. Requirements has its own analyst panel, so the Assistant is hidden
  * there. On touch screens and narrow tablets the Assistant opens as a page of its own.
  */
@@ -33,7 +34,7 @@ export function ProjectFrame({
 }: {
   projectId: string;
   section: ProjectSection;
-  /** The open page's own buttons, at the right end of the tab bar. */
+  /** The open page's own buttons, in a row under the tabs. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -46,8 +47,8 @@ export function ProjectFrame({
   const sessions = useSnapshotData((s) => activeSessions(s.sessions, projectId).length, 0);
   const automations = useAutomations(projectId).data?.automations;
   const toReview = useContextDrafts(projectId).data?.drafts.length ?? 0;
-  const studio = useStudioEnabled();
   if (!project) return null;
+  const factory = isFactoryMode(project.autonomyMode);
   const on = automations?.filter((a) => a.states[0]?.enabled).length ?? 0;
   // Requirements and Product Studio have their own side panels and agents.
   const showAssistant = section !== "requirements" && section !== "studio";
@@ -102,13 +103,14 @@ export function ProjectFrame({
         projectId={projectId}
         section={section}
         counts={{ sessions, automations: on, context: toReview }}
-        factory={isFactoryMode(project.autonomyMode)}
-        github={project.kind === "github"}
-        jira={Boolean(project.jira)}
-        security={Boolean(project.security || project.sonar)}
-        studio={studio}
+        factory={factory}
         navHidden={!viewport.drawerNav}
         actions={actions}
+        lead={
+          factory && groupOf(section) === "work" ? (
+            <WorkFlow projectId={projectId} className="shrink-0 px-4 pt-2 sm:px-6" />
+          ) : undefined
+        }
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>

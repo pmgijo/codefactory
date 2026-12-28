@@ -6,7 +6,7 @@ import { ApiRequestError } from "@/lib/api/http";
 import { createMockClient } from "@/lib/api/mock";
 import { useGatedMerge } from "@/lib/merge-gates";
 import { InboxPage } from "@/routes/inbox";
-import { renderWithClient } from "./utils";
+import { openInboxRow, renderWithClient } from "./utils";
 
 /**
  * A person's merge while the gates are red or haven't finished (§9): the server's 409 opens the
@@ -90,11 +90,7 @@ describe("the pull request panel's Squash and merge", () => {
 /** The inbox's pull request item (the mock's PR 58, head 4b1c9e2) with its Merge clicked. */
 async function inboxMerge(client: ReturnType<typeof createMockClient>) {
   renderWithClient(<InboxPage />, client, { withRouter: true });
-  const entry = await waitFor(() => {
-    const el = document.getElementById("inbox-item-ib-pr");
-    if (!el) throw new Error("no entry");
-    return el;
-  });
+  const entry = await openInboxRow("ib-pr");
   // The item reads the pull request for its status line; the merge waits for its head.
   await within(entry).findByText(/files/);
   fireEvent.click(within(entry).getByRole("button", { name: "Merge" }));

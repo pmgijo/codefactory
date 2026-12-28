@@ -1,4 +1,4 @@
-import type { StudioChange } from "@codefactory/contracts";
+import type { StudioChange, StudioRisk } from "@codefactory/contracts";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 /** The pieces a change is shown with: texts side by side, Now and Becomes with the words marked. */
 
 /** Two or more texts side by side, each under a small caption, with no boxes. */
-export function Sides({ sides }: { sides: { key: string; label: string; body: ReactNode }[] }) {
+function Sides({ sides }: { sides: { key: string; label: string; body: ReactNode }[] }) {
   return (
     <div className={cn("grid gap-x-6 gap-y-3", sides.length > 1 && "sm:grid-cols-2")}>
       {sides.map((s) => (
@@ -76,16 +76,51 @@ export function Before({ change }: { change: StudioChange }) {
   return sides.length > 0 ? <Sides sides={sides} /> : null;
 }
 
-/** One side of a conflict or dispute, with the button that settles it that way. */
-export function Side({ says, onPick }: { says: string; onPick: (() => void) | null }) {
+/** Why a question is the person's, by what a wrong answer puts at risk. */
+export const RISK: Record<StudioRisk, string> = {
+  money: "You're asked because a wrong answer could cost money.",
+  law: "You're asked because it touches the law or your policies.",
+  access: "You're asked because it decides who can see or change what.",
+  promise: "You're asked because it's a promise to the people who use this.",
+};
+
+/**
+ * The answers to a question, one under the other, each a row with its own button. A specialist can
+ * offer more than one, so an option is known by its key, never by who said it.
+ */
+export function Options({
+  options,
+  onPick,
+}: {
+  options: { key: string; from: string; says: string; recommended?: boolean }[];
+  onPick: ((key: string) => void) | null;
+}) {
   return (
-    <>
-      <p>{says}</p>
-      {onPick && (
-        <Button size="xs" variant="outline" onClick={onPick}>
-          Go with this
-        </Button>
-      )}
-    </>
+    <ul className="divide-y divide-border overflow-hidden rounded-md border border-border">
+      {options.map((o) => (
+        <li key={o.key} className="flex items-center gap-3 px-3 py-2.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="leading-relaxed">{o.says}</p>
+            <p className="text-2xs text-muted-foreground">
+              {o.recommended && (
+                <span className="font-medium text-status-done">Recommended · </span>
+              )}
+              {o.from}
+            </p>
+          </div>
+          {onPick && (
+            <Button
+              size="sm"
+              variant={o.recommended ? "default" : "outline"}
+              className="shrink-0"
+              aria-label={`Choose: ${o.says}`}
+              onClick={() => onPick(o.key)}
+            >
+              Choose
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

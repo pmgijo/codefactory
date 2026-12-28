@@ -93,7 +93,6 @@ function setup(kind: "github" | "local" = "github", jiraOn = false) {
     project: () => project,
     complete: async () => null,
     factory: port,
-    enabled: () => true,
     now: () => new Date(at),
   });
   return { studio, raised, port, jiraRaised };
@@ -151,6 +150,7 @@ describe("Product Studio hand-off", () => {
           {
             id: "CT-VALUATION-01",
             name: "Order valuation",
+            system: "",
             target: "Valuer API",
             code: null,
             fields: [{ name: "type", type: "string", values: ["DESKTOP", "VISIT"], mapsFrom: "" }],
@@ -166,6 +166,7 @@ describe("Product Studio hand-off", () => {
             code: [],
             treatment: "carry",
             epicId: "e1",
+            steps: [],
             contractIds: ["CT-VALUATION-01"],
             rules: [
               {

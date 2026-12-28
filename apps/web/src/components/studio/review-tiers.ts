@@ -1,69 +1,79 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
-import { codeBacked, disputed, isFact, kindOf, pathOf, sided } from "./review-model";
+import { isFact, pathOf, sided } from "./review-model";
 import { gapOf } from "./review-words";
 
 /**
- * Review in three tiers, by how much attention a change needs, so a long changeset reads in
- * minutes: what needs the person's judgement, what is worth a quick look, and routine edits that
- * can go in together. Routine edits of one kind within a feature are bundled into one line
- * ("Update 12 descriptions"). Nothing is accepted without the person.
+ * The gaps to decide on, in three groups: questions only the person can answer, the few most
+ * valuable gaps to start with, and the rest by area. Edits of one kind within a feature are
+ * bundled into one line ("Update 12 descriptions"). Nothing is accepted without the person.
  */
 
 export type Tier = "needs" | "quick" | "routine";
 
+/** How many gaps lead the page. */
+export const TOP = 5;
+
 export const TIERS: Record<Tier, { label: string; help: string }> = {
   needs: {
-    label: "Needs you",
-    help: "Questions only you can answer. Pick an option for each.",
+    label: "Needs your answer",
+    help: "Questions only you can settle. Pick an option for each.",
   },
   quick: {
-    label: "Quick check",
-    help: "New capabilities, and work that matters most. Worth a look each.",
+    label: "Start with these",
+    help: "The most valuable gaps, best first.",
   },
   routine: {
-    label: "Routine",
-    help: "Smaller work, with no specialist objecting. Safe to add together.",
+    label: "The rest, by area",
+    help: "Worth doing, after the ones above.",
   },
 };
 
-export function tierOf(view: StudioView, c: StudioChange): Tier {
-  const { doc } = view;
-  // A change reworked from the person's note comes back to them first.
-  if (c.rework) return "needs";
-  // Only a real decision with options needs the person; an open concern is a quick look.
-  if (sided(c)) return "needs";
-  // A difference from the legacy app: one the check wasn't sure of needs a look at both sides.
-  if (c.op === "add-bug") return c.parity?.confidence === "low" ? "needs" : "quick";
-  if (disputed(doc, c)) return "quick";
-  // What the code already does is a fact to keep; a capability nothing does yet is worth a look.
-  if (c.op === "add-capability") return isFact(doc, c) ? "routine" : "quick";
-  if (c.op === "add-epic" || c.op === "add-story")
-    return gapOf(doc, c)?.impact === "high" ? "quick" : "routine";
-  if (kindOf(c) === "retire") return "quick";
-  if (c.op === "edit-capability" && c.fields?.state && !codeBacked(doc, c)) return "quick";
-  if (c.op === "edit-capability" && c.fields?.name) return "quick";
-  return "routine";
+const IMPACT = { high: 3, medium: 2, low: 1 } as const;
+
+/** How much a change is worth, to put the best first: its own score, else its gap's impact. */
+function worth(view: StudioView, c: StudioChange): number {
+  const gap = gapOf(view.doc, c);
+  return (c.value ?? 0) * 10 + (gap ? IMPACT[gap.impact] : 0);
 }
 
-const RANK: Record<Tier, number> = { needs: 0, quick: 1, routine: 2 };
+/** What a person can say yes to as work, rather than a fact or a rewording to keep the map right. */
+function isGap(view: StudioView, c: StudioChange): boolean {
+  return (
+    c.op === "add-epic" ||
+    c.op === "add-story" ||
+    c.op === "add-bug" ||
+    (c.op === "add-capability" && !isFact(view.doc, c))
+  );
+}
 
-/**
- * Each change's tier, keeping a new capability and the work on it together: they sit in the
- * tier the most pressing of them needs, so the work never shows apart from its capability.
- */
-function tiersOf(view: StudioView, changes: StudioChange[]): Map<string, Tier> {
-  const own = new Map(changes.map((c) => [c.id, tierOf(view, c)]));
-  const clusters = new Map<string, StudioChange[]>();
+/** What is decided together: a capability's changes, else the change alone. */
+const clusterOf = (c: StudioChange) => c.capabilityId ?? c.id;
+
+interface Placed {
+  tier: Map<string, Tier>;
+  /** The leading gaps' clusters, best first. */
+  top: string[];
+}
+
+/** Each change's group; a new capability and the work on it stay together. */
+function place(view: StudioView, changes: StudioChange[]): Placed {
+  const asks = (c: StudioChange) =>
+    Boolean(c.rework) || sided(c) || (c.op === "add-bug" && c.parity?.confidence === "low");
+  const score = new Map<string, number>();
   for (const c of changes)
-    if (c.op === "add-capability" && c.capabilityId) clusters.set(c.capabilityId, []);
-  for (const c of changes) if (c.capabilityId) clusters.get(c.capabilityId)?.push(c);
-  for (const members of clusters.values()) {
-    const top = members
-      .map((c) => own.get(c.id) as Tier)
-      .reduce((a, b) => (RANK[b] < RANK[a] ? b : a), "routine" as Tier);
-    for (const c of members) if (!c.rework && !sided(c)) own.set(c.id, top);
-  }
-  return own;
+    if (!asks(c) && isGap(view, c))
+      score.set(clusterOf(c), Math.max(score.get(clusterOf(c)) ?? 0, worth(view, c)));
+  const top = [...score]
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, TOP)
+    .map(([k]) => k);
+  const tier = new Map<string, Tier>();
+  for (const c of changes)
+    tier.set(
+      c.id,
+      asks(c) ? "needs" : top.includes(clusterOf(c)) && isGap(view, c) ? "quick" : "routine",
+    );
+  return { tier, top };
 }
 
 /** What a routine edit is, so edits of one kind in a feature share a line. */
@@ -112,7 +122,7 @@ export interface ReviewTier {
   /** Changes in it, decided or not, and still waiting. */
   total: number;
   waiting: number;
-  /** For "Needs you": one flat list. Otherwise by feature, then capability. */
+  /** Questions and the leading gaps: one list, in order. The rest: by feature, then capability. */
   flat: ReviewItem[];
   features: ReviewFeature[];
   /** Selectable items in the order shown, for the keyboard. */
@@ -200,11 +210,23 @@ function bundled(view: StudioView, feature: string, changes: StudioChange[]): Re
 }
 
 export function buildTiers(view: StudioView, changes: StudioChange[]): ReviewTier[] {
-  const tiers = tiersOf(view, changes);
+  const { tier: tiers, top } = place(view, changes);
   return (["needs", "quick", "routine"] as const).map((tier) => {
     const mine = changes.filter((c) => tiers.get(c.id) === tier);
-    const flat = tier === "needs" ? mine.map(single) : [];
-    const features = tier === "needs" ? [] : byFeature(view, mine, tier === "routine");
+    const flat =
+      tier === "needs"
+        ? mine.map(single)
+        : tier === "quick"
+          ? markUnder(
+              top.flatMap((k) =>
+                ordered(
+                  view,
+                  mine.filter((c) => clusterOf(c) === k),
+                ).map(single),
+              ),
+            )
+          : [];
+    const features = tier === "routine" ? byFeature(view, mine, true) : [];
     return {
       tier,
       total: mine.length,

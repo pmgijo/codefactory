@@ -1,158 +1,101 @@
+import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import {
-  Compass,
-  FolderSearch,
-  Layers,
-  LayoutList,
-  ListChecks,
-  Settings2,
-  Sparkles,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { Settings2 } from "lucide-react";
+import { chevron } from "@/components/common/chevron";
 import { cn } from "@/lib/utils";
+import { StepMark } from "./step-mark";
+import { PHASES, phaseDone, phaseOf } from "./studio-steps";
 
-/** The pages of Product Studio, in the order of its sidebar. */
+/** The pages of Product Studio. */
 export type StudioPageKey =
   | "current"
   | "vision"
   | "sources"
   | "evidence"
   | "synthesize"
-  /** The changes a synthesis proposed, waiting for an accept or reject. */
+  /** The gaps a comparison proposed, waiting for an accept or reject. */
   | "review"
-  /** The old name of Synthesize, kept so links still open it. */
+  /** The old name of the gap analysis, kept so links still open it. */
   | "scans"
   | "backlog"
   | "settings";
-/** The backlog's views: the heatmap (the default), the node graph, the domain map, the list. */
+/** The backlog's views: the heatmap (the default) and the list. Older links to the others open the heatmap. */
 export type BacklogMode = "nodes" | "heatmap" | "map" | "list";
 
-export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
-  current: "Current state",
-  vision: "Product vision",
-  sources: "Sources",
-  evidence: "Findings",
-  synthesize: "Synthesize",
-  scans: "Synthesize",
-  review: "Review",
-  backlog: "Backlog",
-  settings: "Studio settings",
-};
-
-const ROW =
-  "flex h-7 w-full min-w-0 items-center gap-2 rounded-[5px] px-2 text-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-10";
-const ACTIVE = "bg-accent font-medium text-foreground";
-
-function Row({
-  projectId,
-  page,
-  active,
-  icon,
-  count,
-}: {
-  projectId: string;
-  page: StudioPageKey;
-  active: boolean;
-  icon: ReactNode;
-  count?: number | string | null;
-}) {
-  return (
-    <Link
-      to="/projects/$projectId/studio"
-      params={{ projectId }}
-      search={{ page }}
-      aria-current={active ? "page" : undefined}
-      className={cn(ROW, active && ACTIVE)}
-    >
-      <span className="flex size-4 shrink-0 items-center justify-center [&_svg]:size-3.5">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1 truncate">{STUDIO_PAGE_TITLE[page]}</span>
-      {count !== undefined && count !== null && count !== 0 && (
-        <span className="text-2xs text-muted-foreground tabular-nums">{count}</span>
-      )}
-    </Link>
-  );
-}
-
 /**
- * Product Studio's sidebar: Current state, Vision, Sources (with their evidence), Synthesize, Review,
- * Backlog, then Settings. The product loop reads top to bottom: map what is built, write the vision, add sources, synthesize and
- * review the changes, then work the backlog.
+ * Product Studio's four steps as one thin row of chevrons over every page: ticked once done, the
+ * one on screen filled, the next one to do in the accent colour. Each opens its page.
  */
 export function StudioNav({
   projectId,
   page,
-  counts,
+  view,
+  settings,
 }: {
   projectId: string;
   page: StudioPageKey;
-  counts: {
-    current?: string | null;
-    goals: number;
-    sources: number;
-    toDecide: number;
-    toReview: number;
-  };
+  view: StudioView | undefined;
+  /** Where the sidebar is behind a menu button, the row links to Studio settings too. */
+  settings: boolean;
 }) {
+  const done = view ? phaseDone(view) : null;
+  const at = phaseOf(page);
+  const next = done ? PHASES.find((p) => !done[p.key])?.key : undefined;
   return (
     <nav
-      aria-label="Product Studio"
-      className="flex w-48 shrink-0 flex-col gap-px border-r border-border bg-sidebar px-2 py-3"
+      aria-label="Product Studio steps"
+      className="flex shrink-0 items-center gap-2 px-3 pt-2 sm:px-5"
       data-testid="studio-nav"
     >
-      <div className="flex items-center gap-1.5 px-2 pb-2 text-2xs font-medium text-muted-foreground">
-        <span className="size-1.5 rounded-[2px] bg-primary" aria-hidden="true" />
-        Product Studio
-      </div>
-      <Row
-        projectId={projectId}
-        page="current"
-        active={page === "current"}
-        icon={<Layers />}
-        count={counts.current}
-      />
-      <Row
-        projectId={projectId}
-        page="vision"
-        active={page === "vision"}
-        icon={<Compass />}
-        count={counts.goals ? `${counts.goals} goals` : null}
-      />
-      <Row
-        projectId={projectId}
-        page="sources"
-        active={page === "sources" || page === "evidence"}
-        icon={<FolderSearch />}
-        count={counts.sources}
-      />
-      <Row
-        projectId={projectId}
-        page="synthesize"
-        active={page === "synthesize" || page === "scans"}
-        icon={<Sparkles />}
-      />
-      <Row
-        projectId={projectId}
-        page="review"
-        active={page === "review"}
-        icon={<ListChecks />}
-        count={counts.toReview}
-      />
-      <Row
-        projectId={projectId}
-        page="backlog"
-        active={page === "backlog"}
-        icon={<LayoutList />}
-        count={counts.toDecide ? `${counts.toDecide} to decide` : null}
-      />
-      <div className="my-2 border-t border-border" />
-      <Row
-        projectId={projectId}
-        page="settings"
-        active={page === "settings"}
-        icon={<Settings2 />}
-      />
+      <ol className="flex min-w-0 flex-1">
+        {PHASES.map((p, i) => {
+          const here = at === p.key;
+          const ticked = Boolean(done?.[p.key]);
+          const busy = p.key === "compare" && view?.doc.scans[0]?.status === "running";
+          return (
+            <li key={p.key} className={cn("min-w-0 flex-auto sm:flex-1", i > 0 && "-ml-1")}>
+              <Link
+                to="/projects/$projectId/studio"
+                params={{ projectId }}
+                search={{ page: p.page }}
+                aria-current={here ? "step" : undefined}
+                title={p.about}
+                style={{ clipPath: chevron(i === 0) }}
+                className={cn(
+                  "flex h-7 items-center justify-center gap-1.5 bg-muted text-2xs whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:underline sm:text-xs pointer-coarse:h-9",
+                  i === 0 ? "pr-3 pl-2" : "pr-3 pl-4",
+                  ticked && "bg-status-done/12 text-foreground",
+                  p.key === next && "bg-primary/15 text-foreground",
+                  here && "font-semibold text-foreground",
+                  here && (ticked ? "bg-status-done/30" : "bg-primary/35"),
+                )}
+              >
+                {/* On a phone's width the marks give way, so all four names fit. */}
+                <span className="hidden min-[480px]:contents">
+                  <StepMark n={i + 1} state={busy ? "now" : ticked ? "done" : "todo"} />
+                </span>
+                <span className="truncate">{p.label}</span>
+                {ticked && <span className="sr-only">, done</span>}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+      {settings && (
+        <Link
+          to="/projects/$projectId/studio"
+          params={{ projectId }}
+          search={{ page: "settings" }}
+          aria-label="Studio settings"
+          aria-current={page === "settings" ? "page" : undefined}
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground",
+            page === "settings" && "bg-accent text-foreground",
+          )}
+        >
+          <Settings2 className="size-3.5" />
+        </Link>
+      )}
     </nav>
   );
 }

@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { Id } from "./common";
-import { StudioDoc, StudioGoal, StudioSourceKind } from "./studio";
+import { AddBriefSourceRequest } from "./requirements-api";
+import { StudioDoc, StudioGoal, StudioSourceKind, StudioSourcePurpose } from "./studio";
 import { STUDIO_NO_USAGE, StudioUsage } from "./studio-evidence";
 import { StudioLegacyView } from "./studio-legacy";
 
 /**
  * `/api/projects/:id/studio/...` (Product Studio). Every change answers with the whole
- * `StudioView`. While Product Studio is off every route answers 404 `studio_off`.
+ * `StudioView`.
  */
 
 /**
@@ -97,16 +98,24 @@ export type DraftStudioVisionRequest = z.infer<typeof DraftStudioVisionRequest>;
 
 export const AddStudioSourceRequest = z
   .object({
-    kind: StudioSourceKind.exclude(["read"]),
+    kind: StudioSourceKind.exclude(["read", "site"]),
     // A legacy source's path may be any folder on this computer (another checkout).
     title: z.string().trim().min(1).max(200),
     path: z.string().trim().max(1_000).default(""),
     text: z.string().trim().max(40_000).default(""),
+    ...StudioSourcePurpose.shape,
   })
   .refine((r) => (r.kind === "note" ? r.text.length > 0 : r.path.length > 0), {
     message: "A note needs its text; a file or folder needs its path",
   });
 export type AddStudioSourceRequest = z.infer<typeof AddStudioSourceRequest>;
+
+/** A source read the way Requirements reads one, with what it is for. */
+export const AddStudioReadSourceRequest = z.intersection(
+  AddBriefSourceRequest,
+  StudioSourcePurpose,
+);
+export type AddStudioReadSourceRequest = z.infer<typeof AddStudioReadSourceRequest>;
 
 /**
  * Clear Studio's data for a project: `all` empties the whole record (sources and their text, the
@@ -125,7 +134,8 @@ export type DismissStudioFindingsRequest = z.infer<typeof DismissStudioFindingsR
 
 /**
  * Accept or reject changes a synthesis proposed. For a conflict, `pick` is the evidence id of the
- * side the person goes with (accepting without one only notes it).
+ * side the person goes with; for a dispute, the option's `says`, as one specialist can offer more
+ * than one (accepting without a pick only notes it).
  */
 export const DecideStudioChangesRequest = z.object({
   ids: z.array(z.string().min(1)).min(1).max(1_000),
@@ -155,6 +165,12 @@ export const ReworkStudioChangeRequest = z.object({
   note: z.string().trim().min(1).max(2_000),
 });
 export type ReworkStudioChangeRequest = z.infer<typeof ReworkStudioChangeRequest>;
+
+/** Ask what a waiting change or question means; the answer decides nothing. */
+export const AskAboutStudioChangeRequest = z.object({
+  question: z.string().trim().min(1).max(1_000),
+});
+export type AskAboutStudioChangeRequest = z.infer<typeof AskAboutStudioChangeRequest>;
 
 /** Start a synthesis; `focus` names one domain or area to scan, empty for the whole product. */
 export const RunStudioScanRequest = z.object({

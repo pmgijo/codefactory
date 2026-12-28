@@ -174,7 +174,17 @@ export function VisionEditor({
       setReview(false);
       queryClient.setQueryData(factoryKeys.vision(projectId), res);
       void queryClient.invalidateQueries({ queryKey: ["factory", "status", projectId] });
-      toast.success("Vision saved", { description: res.path });
+      if (res.shareError)
+        toast.warning("Vision saved on this computer only", {
+          description: `No pull request was opened: ${res.shareError}`,
+        });
+      else
+        toast.success("Vision saved", {
+          description: res.pr ? `Pull request #${res.pr.number} commits it` : res.path,
+          ...(res.pr
+            ? { action: { label: "Open", onClick: () => window.open(res.pr?.url, "_blank") } }
+            : {}),
+        });
       onSaved?.();
     },
     onError: (e) => toast.error("Couldn't save the vision", { description: e.message }),
@@ -187,7 +197,9 @@ export function VisionEditor({
       {data && !exists && (
         <div className="flex items-center gap-2 border-b border-status-waiting/25 bg-status-waiting/[0.06] px-5 py-2 text-2xs">
           <FileWarning className="size-3.5 text-status-waiting" />
-          No vision file yet. This is the template; edit it and save to create {data.path}.
+          {proposed
+            ? `This draft isn't saved yet. Check it, then create ${data.path}.`
+            : `No vision file yet. This is the template; edit it and save to create ${data.path}.`}
         </div>
       )}
       <div className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-1.5">
@@ -284,6 +296,12 @@ export function VisionEditor({
         after={draft ?? ""}
         onConfirm={() => save.mutate()}
         saving={save.isPending}
+        notice={
+          project?.kind === "github"
+            ? "Saving also opens a pull request on GitHub with this file, so agents get it once you merge it."
+            : undefined
+        }
+        confirmLabel={project?.kind === "github" ? "Save and open pull request" : undefined}
       />
     </>
   );

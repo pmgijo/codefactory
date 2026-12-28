@@ -1,5 +1,6 @@
 import { STUDIO_CODE_SOURCE, type StudioChange, type StudioView } from "@codefactory/contracts";
 import {
+  ArrowLeft,
   ChevronRight,
   Code2,
   FileText,
@@ -11,7 +12,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Before, Side, Sides } from "./change-parts";
+import { AskAbout } from "./ask-about";
+import { Before, Options, RISK } from "./change-parts";
 import { DecideButton, DecidedPill } from "./decide-buttons";
 import { AskForm, EditForm, editable, ReworkNote } from "./review-actions";
 import { verbAll } from "./review-list";
@@ -48,6 +50,7 @@ export function ReviewDetail({
   onMode,
   onDecide,
   onShowDebate,
+  onClose,
 }: {
   projectId: string;
   view: StudioView;
@@ -57,6 +60,8 @@ export function ReviewDetail({
   onMode: (mode: DetailMode) => void;
   onDecide: (decision: "accept" | "reject", pick?: string) => void;
   onShowDebate: (change: StudioChange) => void;
+  /** On a phone, where the pane covers the list. */
+  onClose?: () => void;
 }) {
   const changes = changesOf(item);
   const first = changes[0] as StudioChange;
@@ -69,8 +74,13 @@ export function ReviewDetail({
       : suggestionOf(view.doc, first);
   return (
     <StudioSidePanel label="Change" testId="studio-review-detail">
-      <div className="flex shrink-0 items-start gap-2 border-b border-border px-4 py-3">
-        <div className="min-w-0 flex-1 space-y-1">
+      {onClose && (
+        <Button size="sm" variant="ghost" className="m-2 self-start" onClick={onClose}>
+          <ArrowLeft /> All gaps
+        </Button>
+      )}
+      <div className="flex shrink-0 flex-col items-start gap-2.5 border-b border-border px-4 py-3">
+        <div className="w-full min-w-0 space-y-1">
           <Crumbs view={view} item={item} />
           <h3 className="text-sm font-medium leading-snug">
             {item.type === "bundle" ? item.label : plainTitle(view.doc, first)}
@@ -86,50 +96,43 @@ export function ReviewDetail({
         </div>
         {waiting.length > 0 ? (
           !sided(first) && (
-            <div className="flex shrink-0 gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              <DecideButton
+                kind="accept"
+                size="sm"
+                wide={item.type === "bundle" || !!suggestion}
+                disabled={busy || first.rework?.status === "running"}
+                className="w-auto border-status-done bg-status-done px-3 text-white hover:border-status-done hover:bg-status-done hover:text-white hover:brightness-110 dark:text-black dark:hover:text-black"
+                onClick={() => onDecide("accept")}
+              >
+                {suggestion?.action ?? (item.type === "bundle" ? "Accept all" : undefined)}
+              </DecideButton>
               <DecideButton
                 kind="reject"
+                size="sm"
+                className="w-auto px-2.5 text-foreground"
                 wide={item.type === "bundle"}
                 disabled={busy}
                 onClick={() => onDecide("reject")}
               >
                 {item.type === "bundle" ? "Reject all" : undefined}
               </DecideButton>
-              <DecideButton
-                kind="accept"
-                wide={item.type === "bundle" || !!suggestion}
-                disabled={busy || first.rework?.status === "running"}
-                className="w-auto border-status-done/50 bg-status-done/10 px-2.5 text-status-done"
-                onClick={() => onDecide("accept")}
-              >
-                {suggestion?.action ?? (item.type === "bundle" ? "Accept all" : undefined)}
-              </DecideButton>
+              {item.type === "change" && editable(first) && mode === "view" && (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => onMode("edit")}>
+                    <Pencil /> Edit
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => onMode("ask")}>
+                    <MessageSquareText /> Ask for changes
+                  </Button>
+                </>
+              )}
             </div>
           )
         ) : (
           <DecidedPill status={first.status === "accepted" ? "accepted" : "rejected"} />
         )}
       </div>
-      {item.type === "change" && editable(first) && mode === "view" && (
-        <div className="flex shrink-0 gap-1 border-b border-border px-3 py-1">
-          <Button
-            size="xs"
-            variant="ghost"
-            className="text-muted-foreground"
-            onClick={() => onMode("edit")}
-          >
-            <Pencil /> Edit
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            className="text-muted-foreground"
-            onClick={() => onMode("ask")}
-          >
-            <MessageSquareText /> Ask for changes
-          </Button>
-        </div>
-      )}
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 text-xs scroll-thin">
         {item.type === "bundle" ? (
           <ul className="space-y-2">
@@ -165,6 +168,7 @@ export function ReviewDetail({
               onDecide={onDecide}
               onShowDebate={onShowDebate}
             />
+            <AskAbout key={first.id} projectId={projectId} change={first} />
           </>
         )}
       </div>
@@ -222,29 +226,32 @@ function ChangeBody({
           {concern.line}
         </p>
       )}
+      {sided(change) && change.why && <p className="leading-relaxed">{change.why}</p>}
       {change.op === "dispute" ? (
         <Section title="Choose one">
-          <Sides
-            sides={change.positions.map((p) => ({
-              key: p.who,
-              label: DEBATER_LABEL[p.who],
-              body: <Side says={p.says} onPick={pending ? () => pick(p.who) : null} />,
+          {change.risk && <p className="pb-1 text-muted-foreground">{RISK[change.risk]}</p>}
+          <Options
+            options={change.positions.map((p) => ({
+              key: p.says,
+              from: DEBATER_LABEL[p.who],
+              says: p.says,
+              recommended: p.recommended,
             }))}
+            onPick={pending ? pick : null}
           />
         </Section>
       ) : change.op === "conflict" ? (
         <Section title="Choose one">
-          <Sides
-            sides={change.sides.map((side) => {
+          <Options
+            options={change.sides.map((side) => {
               const e = doc.evidence.find((x) => x.id === side.evidenceId);
               return {
                 key: side.evidenceId,
-                label: e ? evidenceFrom(doc, e) : "A source",
-                body: (
-                  <Side says={side.says} onPick={pending ? () => pick(side.evidenceId) : null} />
-                ),
+                from: e ? evidenceFrom(doc, e) : "A source",
+                says: side.says,
               };
             })}
+            onPick={pending ? pick : null}
           />
         </Section>
       ) : plain ? (
@@ -253,15 +260,11 @@ function ChangeBody({
         <Before change={change} />
       )}
       {change.resolution && <p className="text-muted-foreground">{change.resolution}</p>}
-      {change.why &&
-        !plain &&
-        (sided(change) ? (
-          <p className="text-muted-foreground">{change.why}</p>
-        ) : (
-          <Section title="Why">
-            <p>{change.why}</p>
-          </Section>
-        ))}
+      {change.why && !plain && !sided(change) && (
+        <Section title="Why">
+          <p>{change.why}</p>
+        </Section>
+      )}
       {(verdicts.length > 0 || findings.length > 0 || change.original || files.length > 0) && (
         <button
           type="button"

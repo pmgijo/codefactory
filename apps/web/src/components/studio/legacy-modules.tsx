@@ -17,16 +17,14 @@ export function LegacyModules({ projectId, view }: { projectId: string; view: St
     <section className="border-b border-border" data-testid="studio-legacy-modules">
       <header className="flex items-center gap-2 px-5 pt-3 pb-1.5">
         <History className="size-3.5 text-muted-foreground" />
-        <h3 className="text-xs font-semibold">Legacy modules</h3>
+        <h3 className="text-xs font-semibold">The live app's modules</h3>
         <span className="text-2xs text-muted-foreground">
           Scan one at a time. Each module's features, rules and contracts are kept in
           .codefactory/studio/legacy/ in the project, to review and commit like code.
         </span>
       </header>
       {modules.length === 0 && (
-        <p className="px-5 pb-3 text-xs text-muted-foreground">
-          No modules found in the legacy folder.
-        </p>
+        <p className="px-5 pb-3 text-xs text-muted-foreground">No modules found in its folder.</p>
       )}
       <ul>
         {modules.map((m) => {

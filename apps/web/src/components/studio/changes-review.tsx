@@ -4,6 +4,7 @@ import { ArrowRight, CheckCheck, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { useViewport } from "@/lib/viewport";
 import { gistOf } from "./debate-view";
 import { editable } from "./review-actions";
 import { type DetailMode, ReviewDetail } from "./review-detail";
@@ -11,15 +12,15 @@ import { TierSection, useDecideMany } from "./review-list";
 import { mapPoints, sided } from "./review-model";
 import { buildTiers, changesOf, type ReviewItem, type Tier } from "./review-tiers";
 import { useAcceptedToast } from "./review-toast";
+import { waitingWords } from "./studio-steps";
 import { DEBATER_LABEL, usageText } from "./synth-bits";
 import { SynthSteps } from "./synth-steps";
 
 /**
- * The Review page: everything a synthesis proposes to the map, sorted by how much attention it
- * needs. Needs you (sources or specialists disagree) opens first; Quick check and Routine fold,
- * and routine edits of one kind are one line per feature. The selected line opens in the pane
- * beside. J and K move, A accepts, R rejects, and deciding moves on to the next line still
- * waiting. Nothing on the map changes until a change is accepted.
+ * The Decisions page: the gaps a synthesis found. Questions come first, then the few most valuable
+ * gaps, then the rest by area, folded. The selected line opens in the pane beside, or over the
+ * list on a phone. J and K move, A accepts, R rejects, and deciding moves on to the next line
+ * still waiting. Nothing on the map changes until a change is accepted.
  */
 
 /** The changes under review: those of every synthesis with changes waiting, else the latest. */
@@ -33,15 +34,16 @@ function inReview(view: StudioView): StudioChange[] {
   return changes.filter((c) => runs.has(c.runId));
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 export function ChangesReview({
   projectId,
   view,
+  start,
   onShowDebate,
 }: {
   projectId: string;
   view: StudioView;
+  /** The change to open at, from a link to it. */
+  start?: string;
   onShowDebate: (change: StudioChange) => void;
 }) {
   const all = inReview(view);
@@ -50,12 +52,12 @@ export function ChangesReview({
   const [how, setHow] = useState(false);
   const tiers = buildTiers(view, showDecided ? all : waiting);
   const [opened, setOpened] = useState<Partial<Record<Tier, boolean>>>({});
-  // Needs you opens by default; with nothing there, the first tier with something waiting.
+  // The questions and the leading gaps are open; the rest opens when nothing leads.
   const firstWaiting = tiers.find((t) => t.waiting > 0)?.tier ?? "needs";
-  const isOpen = (t: Tier) => opened[t] ?? (t === "needs" || t === firstWaiting);
+  const isOpen = (t: Tier) => opened[t] ?? (t !== "routine" || t === firstWaiting);
   const order = tiers.filter((t) => isOpen(t.tier)).flatMap((t) => t.order);
   const everything = tiers.flatMap((t) => t.order);
-  const [selectedId, setSelectedIdRaw] = useState<string | null>(null);
+  const [selectedId, setSelectedIdRaw] = useState<string | null>(start ?? null);
   const [mode, setMode] = useState<DetailMode>("view");
   const setSelectedId = (id: string | null) => {
     setSelectedIdRaw(id);
@@ -63,6 +65,10 @@ export function ChangesReview({
   };
   const selected: ReviewItem | null =
     everything.find((i) => i.id === selectedId) ?? order[0] ?? null;
+
+  // On a phone the pane covers the list, so it opens only when a line is picked.
+  const { phone } = useViewport();
+  const shown = phone ? (everything.find((i) => i.id === selectedId) ?? null) : selected;
 
   const decideOneAction = useStudioAction(
     projectId,
@@ -96,9 +102,11 @@ export function ChangesReview({
     if (open.length === 0) return;
     const first = open[0] as StudioChange;
     if (item.type === "change") {
-      if (decision === "accept" && sided(first) && !pick) return;
+      // Accepting a question takes the recommended answer; without one, an option is chosen.
+      const answer = pick ?? first.positions.find((p) => p.recommended)?.says;
+      if (decision === "accept" && sided(first) && !answer) return;
       decideOneAction.mutate(
-        { id: first.id, decision, pick: pick ?? null },
+        { id: first.id, decision, pick: answer ?? null },
         { onSuccess: () => decision === "accept" && !sided(first) && accepted([first]) },
       );
     } else {
@@ -138,13 +146,18 @@ export function ChangesReview({
   });
 
   if (all.length === 0) {
+    const finding = view.doc.scans.some((s) => s.status === "running");
     return (
       <div className="flex flex-1 items-center justify-center p-8" data-testid="studio-changes">
         <div className="max-w-sm space-y-1 text-center">
-          <p className="text-sm font-medium">Nothing to review</p>
+          <p className="text-sm font-medium">
+            {finding ? "The gaps are being worked out" : "Nothing to decide"}
+          </p>
           <p className="text-xs text-muted-foreground">
-            When a synthesis finds something new in your findings, each change it proposes waits
-            here for you to accept or reject. Nothing on the map changes until you do.
+            {finding
+              ? "They come here for your yes or no when the analysis is done."
+              : "The gaps found by the gap analysis wait here for your yes or no."}{" "}
+            Nothing becomes work until you accept it.
           </p>
         </div>
       </div>
@@ -160,26 +173,41 @@ export function ChangesReview({
   const agreed = agreedLine ? gistOf(agreedLine) : "";
   const raised = run ? mapPoints(view.doc, run.id) : [];
   const leftOut = runs.flatMap((r) => r.leftOut);
-  const counts = buildTiers(view, waiting);
-  const [needs, quick, routine] = counts.map((t) => t.waiting) as [number, number, number];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="studio-changes">
-      <div className="shrink-0 space-y-1.5 border-b border-border px-5 py-2.5">
-        <div className="flex items-center gap-3">
+      <div className="shrink-0 space-y-1.5 border-b border-border px-5 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="shrink-0 text-xs">
             {waiting.length > 0 ? (
-              <span className="font-medium tabular-nums">
-                {plural(needs, "needs you", "need you")} ·{" "}
-                {plural(quick, "quick check", "quick checks")} · {routine} routine
-              </span>
+              <span className="font-medium tabular-nums">{waitingWords(view.doc)} to decide</span>
             ) : (
               <span className="font-medium">All {all.length} decided</span>
             )}
           </p>
-          <div className="flex-1" />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 whitespace-nowrap hover:text-foreground"
+              aria-expanded={how}
+              onClick={() => setHow(!how)}
+            >
+              <ChevronRight className={cn("size-3 transition-transform", how && "rotate-90")} />
+              How this was decided
+            </button>
+            {decided > 0 && (
+              <button
+                type="button"
+                className="hover:text-foreground"
+                aria-pressed={showDecided}
+                onClick={() => setShowDecided(!showDecided)}
+              >
+                {showDecided ? "Hide decided" : `Show ${decided} decided`}
+              </button>
+            )}
+          </div>
           <div
-            className="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-muted"
+            className="hidden h-1 w-32 shrink-0 sm:block overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-label="Decided"
             aria-valuemin={0}
@@ -191,30 +219,9 @@ export function ChangesReview({
               style={{ width: `${(decided / all.length) * 100}%` }}
             />
           </div>
-          <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+          <span className="hidden shrink-0 text-2xs text-muted-foreground tabular-nums sm:inline">
             {decided} of {all.length} decided
           </span>
-        </div>
-        <div className="flex items-center gap-3 text-2xs text-muted-foreground">
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 hover:text-foreground"
-            aria-expanded={how}
-            onClick={() => setHow(!how)}
-          >
-            <ChevronRight className={cn("size-3 transition-transform", how && "rotate-90")} />
-            How this was decided
-          </button>
-          {decided > 0 && (
-            <button
-              type="button"
-              className="hover:text-foreground"
-              aria-pressed={showDecided}
-              onClick={() => setShowDecided(!showDecided)}
-            >
-              {showDecided ? "Hide decided" : `Show ${decided} decided`}
-            </button>
-          )}
         </div>
         {how && (
           <div className="space-y-2 pt-0.5 pl-4 text-xs leading-relaxed" data-testid="studio-how">
@@ -233,7 +240,7 @@ export function ChangesReview({
               ) : (
                 <p className="text-muted-foreground">
                   Your vision, sources and code don't name the product's users, so the panel judged
-                  for them in general. Name them in Vision to sharpen the next synthesis.
+                  for them in general. Name them in the vision to sharpen the next comparison.
                 </p>
               ))}
             {raised.length > 0 && (
@@ -253,7 +260,7 @@ export function ChangesReview({
               <details className="group">
                 <summary className="flex cursor-pointer list-none items-center gap-1 text-2xs text-muted-foreground hover:text-foreground">
                   <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
-                  {leftOut.length} left out as adding no product value
+                  {leftOut.length} left out as not worth doing now
                 </summary>
                 <ul className="space-y-0.5 pt-1 pl-4 text-2xs text-muted-foreground">
                   {leftOut.slice(0, 100).map((l) => (
@@ -276,7 +283,7 @@ export function ChangesReview({
                 <p className="min-w-0 flex-1 text-xs">
                   <span className="font-medium">All {all.length} decided.</span>{" "}
                   <span className="text-muted-foreground">
-                    Accepted changes are on the map, and their stories wait in the backlog.
+                    What you accepted is ready to send to be built.
                   </span>
                 </p>
                 <Link
@@ -306,14 +313,14 @@ export function ChangesReview({
                 ))}
             </div>
           </div>
-          <p className="flex h-8 shrink-0 items-center gap-3.5 overflow-hidden border-t border-border px-5 text-2xs whitespace-nowrap text-muted-foreground">
+          <p className="hidden h-8 shrink-0 items-center gap-3.5 overflow-hidden border-t border-border px-5 text-2xs whitespace-nowrap text-muted-foreground md:flex">
             {(
               [
                 [["J", "K"], "move"],
-                [["A"], "take the suggestion"],
+                [["A"], "accept"],
                 [["R"], "reject"],
                 [["E"], "edit"],
-                [["C"], "ask for changes"],
+                [["C"], "ask"],
               ] as const
             ).map(([keys, what]) => (
               <span key={what} className="inline-flex shrink-0 items-center gap-1">
@@ -323,18 +330,18 @@ export function ChangesReview({
                 <span>{what}</span>
               </span>
             ))}
-            <span className="ml-auto min-w-0 truncate">Deciding moves to the next one waiting</span>
           </p>
         </div>
-        {selected && (
+        {shown && (
           <ReviewDetail
             projectId={projectId}
             view={view}
-            item={selected}
+            item={shown}
+            onClose={phone ? () => setSelectedId(null) : undefined}
             busy={busy}
             mode={mode}
             onMode={setMode}
-            onDecide={(decision, pick) => decide(selected, decision, pick)}
+            onDecide={(decision, pick) => decide(shown, decision, pick)}
             onShowDebate={onShowDebate}
           />
         )}

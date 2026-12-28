@@ -11,6 +11,7 @@ import {
 import { conflict, errorMessage } from "../errors";
 import { readInventory } from "./legacy-files";
 import { type EpicLegacy, epicLegacy, legacyLines } from "./legacy-handoff";
+import { styleLines } from "./source-use";
 import { allStories, mapStories } from "./stories";
 import type { StudioService } from "./studio-service";
 import { visionFile } from "./vision";
@@ -27,7 +28,7 @@ export interface StudioFactoryPort {
   createItem(projectId: string, draft: StudioFactoryDraft): { id: string };
   /** The factory's work items, to show where each handed story got to. */
   factoryItems(projectId: string): FactoryItem[];
-  /** The project's Jira link (Code Factory's Jira sign-in), to raise each story there too. */
+  /** The project's Jira link (CodeFactory's Jira sign-in), to raise each story there too. */
   jira?: StudioJiraPort;
 }
 
@@ -63,6 +64,7 @@ export function issueBody(
   row: Row,
   qualityBar: string[] = [],
   legacy: EpicLegacy | null = null,
+  style: string[] = [],
 ): string {
   const { domain, capability, epic, story } = row;
   const index = epic.stories.findIndex((s) => s.id === story.id);
@@ -85,6 +87,14 @@ export function issueBody(
         ]
       : []),
     ...(legacy ? legacyLines(legacy) : []),
+    ...(style.length > 0
+      ? [
+          "",
+          "## Style to follow",
+          "Look at these before building anything a person sees:",
+          ...style,
+        ]
+      : []),
     "",
     "## Context",
     `- Capability: ${domain.name} › ${capability.name}`,
@@ -95,7 +105,7 @@ export function issueBody(
     ...(epic.source.label ? [`- Source: ${epic.source.label}`] : []),
     ...(capability.gap ? [`- Gap (${capability.gap.impact} impact): ${capability.gap.line}`] : []),
     "",
-    "_Handed to the factory from Code Factory's Product Studio._",
+    "_Handed to the factory from CodeFactory's Product Studio._",
   ]
     .filter((l, i) => l !== "" || i > 0)
     .join("\n");
@@ -189,7 +199,7 @@ export class StudioHandoffWork {
         description: [
           row.epic.summary,
           `Capability: ${row.domain.name} › ${row.capability.name}`,
-          "Raised from Code Factory's Product Studio.",
+          "Raised from CodeFactory's Product Studio.",
         ]
           .filter(Boolean)
           .join("\n\n"),
@@ -266,7 +276,12 @@ export class StudioHandoffWork {
         continue;
       }
       try {
-        const body = issueBody(row, qualityBar, epicLegacy(row.epic.id, inventory));
+        const body = issueBody(
+          row,
+          qualityBar,
+          epicLegacy(row.epic.id, inventory),
+          styleLines(this.studio.doc(projectId)),
+        );
         const item = this.port.createItem(projectId, {
           workKey: `studio:${row.story.id}`,
           title: row.story.title.slice(0, 200),

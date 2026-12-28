@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  STUDIO_CODE_SOURCE,
   STUDIO_DECIDED_CHANGES_KEPT,
   type StudioCapability,
   StudioChange,
@@ -25,10 +26,12 @@ export type SettleContext = {
   disputes: NonNullable<StudioScan["checkpoint"]>["disputes"];
   /**
    * A whole-map run replaces every change still waiting from earlier runs, so a re-run never
-   * stacks a second set on the first. A focused run or a breakdown replaces only the waiting
-   * changes it proposes again.
+   * stacks a second set on the first. A focused run or a breakdown replaces only what waits on
+   * the capabilities it proposes work for again.
    */
   replacesAll?: boolean;
+  /** An area's run went through all of these capabilities: what waited on them is replaced. */
+  replaces?: Set<string>;
   /** Changes already built and passed through the value gate; built here when absent. */
   prebuilt?: StudioChange[];
   /** What the value gate left out, kept on the run. */
@@ -47,6 +50,60 @@ const sameChange = (c: StudioChange) =>
     c.storyId ?? "",
     c.title.toLowerCase(),
   ].join("|");
+
+const GAP_OPS: StudioChange["op"][] = ["add-capability", "add-epic", "dispute", "conflict"];
+
+/**
+ * The changes from earlier runs that still wait after a run over one area. Work proposed afresh for
+ * a capability takes the place of the gaps and questions waiting on it, however they were worded;
+ * a run that only asks something, or that failed there, takes nothing away. What a customer signal
+ * brought stays, as no gap run proposes it again (its run id is `signal:…`).
+ */
+export function stillWaiting(
+  waiting: StudioChange[],
+  fresh: StudioChange[],
+  replaced: Set<string> = new Set(),
+  /** Earlier runs over the same area: whatever they left waiting is replaced. */
+  earlier: Set<string> = new Set(),
+): StudioChange[] {
+  const same = new Set(fresh.map(sameChange));
+  const redone = new Set(fresh.flatMap((c) => (c.op === "add-epic" ? [c.capabilityId] : [])));
+  return waiting.filter(
+    (c) =>
+      !same.has(sameChange(c)) &&
+      !earlier.has(c.runId) &&
+      !(
+        !c.runId.startsWith("signal:") &&
+        c.capabilityId &&
+        (replaced.has(c.capabilityId) || (redone.has(c.capabilityId) && GAP_OPS.includes(c.op)))
+      ),
+  );
+}
+
+/** The runs before this one over the same area; none for a run over the whole product. */
+function earlierRuns(doc: StudioDoc, runId: string): Set<string> {
+  const area = doc.scans.find((s) => s.id === runId)?.areaId;
+  return new Set(
+    doc.scans.flatMap((s) => (area && s.areaId === area && s.id !== runId ? [s.id] : [])),
+  );
+}
+
+/**
+ * Whether a conflict the panel named is one for the person: every side quotes someone saying what
+ * the product should do. The code and the live app only show how it is today, so a side that rests
+ * on them is the gap itself, said as a question.
+ */
+export function isConflict(doc: StudioDoc, conflict: MapAnswer["conflicts"][number]): boolean {
+  const notAsking = new Set(
+    doc.sources
+      .filter((s) => s.kind === "site" || s.use === "style" || s.use === "background")
+      .map((s) => s.id),
+  );
+  return conflict.sides.every((side) => {
+    const from = doc.evidence.find((e) => e.id === side.evidenceId)?.sourceId;
+    return from !== undefined && from !== STUDIO_CODE_SOURCE && !notAsking.has(from);
+  });
+}
 
 /** Whether a run fills the map directly (a lone breakdown) rather than proposing changes. */
 export const fillsDirectly = (_doc: StudioDoc, ctx: SettleContext) => ctx.direct === true;
@@ -70,6 +127,35 @@ export function baselineOf(proposed: StudioDomain[]): StudioDomain[] {
 // What the code already does goes straight on the map; only what's still to build is reviewed.
 const baseOf = (doc: StudioDoc, proposed: StudioDomain[]) =>
   withFacts(doc, doc.domains.length === 0 ? baselineOf(proposed) : doc.domains, proposed);
+
+/**
+ * The settled map without the gaps the code check couldn't confirm: a new capability drops out,
+ * one on the map stays as it was. They are listed on the run, to look at by hand.
+ */
+export function withoutUnsure(
+  doc: StudioDoc,
+  cp: NonNullable<StudioScan["checkpoint"]>,
+): { proposed: StudioDomain[]; unconfirmed: StudioScan["leftOut"] } {
+  const unsure = new Set(cp.unsure);
+  const onMap = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c] as const)));
+  const unconfirmed: StudioScan["leftOut"] = [];
+  const proposed = cp.proposed
+    .map((d) => ({
+      ...d,
+      capabilities: d.capabilities.flatMap((c) => {
+        if (!unsure.has(c.id)) return [c];
+        unconfirmed.push({
+          title: `${c.name}: ${c.gap?.line ?? ""}`.slice(0, 400),
+          why: NOT_CONFIRMED,
+        });
+        const was = onMap.get(c.id);
+        return was ? [was] : [];
+      }),
+    }))
+    .filter((d) => d.capabilities.length > 0);
+  return { proposed, unconfirmed };
+}
+export const NOT_CONFIRMED = "Not confirmed in the code";
 
 /** A partly built capability placed on the map this run, with no work proposed: its gap as work. */
 function gapChanges(
@@ -102,7 +188,7 @@ export function buildChanges(
     : diffMap(baseOf(doc, proposed), proposed, {
         runId,
         merges: ctx.merges,
-        conflicts: ctx.conflicts,
+        conflicts: ctx.conflicts.filter((k) => isConflict(doc, k)),
         turns: ctx.turns,
       });
   // What the panel couldn't settle waits for the person even when the map went straight in.
@@ -114,14 +200,19 @@ export function buildChanges(
       domain: proposed.find((d) => d.capabilities.some((c) => c.id === x.capabilityId))?.name ?? "",
       capabilityId: x.capabilityId,
       title: x.title,
-      why: `Only you can settle this for ${x.about}. Pick the option to go with; the next synthesis follows it.`,
+      why:
+        x.context ||
+        `About ${x.about.replace(/^The map/, "the map")}. The next gap analysis follows what you pick.`,
       positions: x.positions,
+      risk: x.risk,
       debate: x.turns.slice(0, 12),
     }),
   );
   if (!direct) changes.push(...gapChanges(doc, proposed, runId, changes));
   changes.push(...disputes);
-  return changes;
+  // Accepting a new capability's work puts the capability on the map too: one decision, not two.
+  const withWork = new Set(changes.flatMap((c) => (c.op === "add-epic" ? [c.capabilityId] : [])));
+  return changes.filter((c) => c.op !== "add-capability" || !withWork.has(c.capabilityId));
 }
 
 /** End the run: fill an empty map directly, or turn the proposal into changes to review. */
@@ -157,12 +248,14 @@ export function settleRun(
       evidence: direct || first ? tagEvidence(d.evidence, domains) : d.evidence,
       changes: dedupeChanges([
         ...changes,
-        ...d.changes.filter(
-          (c) =>
-            c.status === "pending" &&
-            !ctx.replacesAll &&
-            !changes.some((n) => sameChange(n) === sameChange(c)),
-        ),
+        ...(ctx.replacesAll
+          ? []
+          : stillWaiting(
+              d.changes.filter((c) => c.status === "pending"),
+              changes,
+              ctx.replaces,
+              earlierRuns(d, runId),
+            )),
         ...decidedChanges.slice(0, STUDIO_DECIDED_CHANGES_KEPT),
       ]),
       scans: d.scans.map((s) =>

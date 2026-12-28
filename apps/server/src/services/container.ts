@@ -105,7 +105,7 @@ import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
 import { StudioStore } from "./studio/store";
-import { productStudioOn, StudioService } from "./studio/studio-service";
+import { StudioService } from "./studio/studio-service";
 import { recordStudioUsage, studioUsageTotals } from "./studio/usage-ledger";
 import { TeamsService, type TeamsServiceDeps } from "./teams/service";
 import { notesSources, updateRegistry } from "./updates/registry";
@@ -270,7 +270,7 @@ export interface AppServices {
   briefAnalyst: BriefAnalystTools;
   /** A brief's work breakdown, its issues on GitHub or in Jira, and progress. */
   briefWork: BriefWork;
-  /** Product Studio (off unless `CODEFACTORY_PRODUCT_STUDIO=1`): vision, sources, scans, backlog. */
+  /** Product Studio: vision, sources, scans, backlog. */
   studio: StudioService;
   groundTruth: GroundTruthService;
   groundTruthSurveys: GroundTruthSurveys;
@@ -825,8 +825,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     settings: () => opts.settings.get().teams,
     serverUrl: () => opts.teams?.serverUrl?.() ?? "http://localhost",
     fetch: opts.teams?.fetch,
-    // SharePoint files are read for Product Studio's sources, so the sign-in asks only then.
-    files: () => productStudioOn(),
+    // SharePoint files are read for Product Studio's sources, so the sign-in asks for them.
+    files: () => true,
   });
   const briefs = new BriefService({
     store: briefStore,

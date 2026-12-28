@@ -18,6 +18,11 @@ const RESULT: Record<StudioParityItem["result"], Tag> = {
 };
 const ORDER: StudioParityItem["result"][] = ["different", "missing", "only-new", "matches"];
 
+const KIND: Partial<Record<StudioParityItem["kind"], string>> = {
+  enum: "values",
+  navigation: "way through",
+};
+
 const ref = (r: StudioParityItem["legacy"]) => (r ? `${r.path}${r.line ? `:${r.line}` : ""}` : "");
 
 /** The share of the legacy app's points this app matches, as a whole percent. */
@@ -45,7 +50,7 @@ export function ParityResults({ view }: { view: StudioView }) {
       <div className="flex h-9 items-center gap-2 border-b border-border bg-muted/70 px-4">
         <span className="text-xs font-semibold">Parity by capability</span>
         <span className="text-2xs text-muted-foreground">
-          What the legacy app does, checked against this app's code
+          What the live app does, checked against the new version's code
         </span>
       </div>
       <ul className="divide-y divide-border/60">
@@ -169,13 +174,16 @@ function ParityPoint({ item }: { item: StudioParityItem }) {
           </span>
         )}
         <span className="shrink-0 text-2xs text-muted-foreground">
-          {item.kind.replace("-", " ")}
+          {item.system ? `to ${item.system}` : (KIND[item.kind] ?? item.kind.replace("-", " "))}
         </span>
       </button>
       {open && (
-        <div className="grid gap-3 border-t border-border/60 px-3 py-2.5 text-xs sm:grid-cols-2">
-          <Side label="The legacy app" says={item.legacySays} at={ref(item.legacy)} />
-          <Side label="This app" says={item.currentSays} at={ref(item.current)} />
+        <div className="space-y-2.5 border-t border-border/60 px-3 py-2.5 text-xs">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Side label="Live app" says={item.legacySays} at={ref(item.legacy)} />
+            <Side label="New version" says={item.currentSays} at={ref(item.current)} />
+          </div>
+          {item.values.length > 0 && <ValueTraces item={item} />}
         </div>
       )}
     </div>
@@ -191,5 +199,49 @@ function Side({ label, says, at }: { label: string; says: string; at: string }) 
       </p>
       {at && <p className="truncate font-mono text-3xs text-muted-foreground">{at}</p>}
     </div>
+  );
+}
+
+/** Each of the live app's values, what stands for it now, and what an unchanged system is sent. */
+export function ValueTraces({ item }: { item: StudioParityItem }) {
+  const sends = item.contractId !== "";
+  const cell = (v: string | null, none: string) =>
+    v === null ? (
+      <span className="font-sans text-muted-foreground">{none}</span>
+    ) : (
+      <span className="whitespace-nowrap">{v}</span>
+    );
+  return (
+    <table className="w-full text-left text-2xs" data-testid="studio-value-traces">
+      <thead className="text-muted-foreground">
+        <tr className="border-b border-border/60">
+          <th className="py-1 pr-3 font-normal">Live app</th>
+          <th className="py-1 pr-3 font-normal">New version</th>
+          {sends && <th className="py-1 pr-3 font-normal">Sent to {item.system}</th>}
+          <th className="py-1 pr-3 font-normal">Where</th>
+          <th className="py-1 font-normal">
+            <span className="sr-only">Result</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody className="font-mono">
+        {item.values.map((v) => (
+          <tr key={`${v.legacy}|${v.current}|${v.sent}`} className="border-b border-border/40">
+            <td className="py-1 pr-3">{cell(v.legacy, "new")}</td>
+            <td className="py-1 pr-3">{cell(v.current, "nothing")}</td>
+            {sends && <td className="py-1 pr-3">{cell(v.sent, "not converted")}</td>}
+            <td
+              className="w-full max-w-0 truncate py-1 pr-3 text-muted-foreground"
+              title={ref(v.at)}
+            >
+              {ref(v.at).split("/").at(-1)}
+            </td>
+            <td className={cn("py-1 font-sans", v.ok ? "text-status-done" : "text-status-failed")}>
+              {v.ok ? "OK" : "Fix"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

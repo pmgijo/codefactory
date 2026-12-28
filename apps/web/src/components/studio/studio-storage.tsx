@@ -75,7 +75,7 @@ export function StudioStorage({ projectId, view }: { projectId: string; view: St
         ))}
       </dl>
       <p className="text-2xs text-muted-foreground">
-        Total {size(record + work + sources)} in Code Factory's data folder on this machine. Studio
+        Total {size(record + work + sources)} in CodeFactory's data folder on this machine. Studio
         keeps summaries and file references, never copies of your code, and only the latest five
         runs keep their full debate. Removing the project deletes all of it.
       </p>

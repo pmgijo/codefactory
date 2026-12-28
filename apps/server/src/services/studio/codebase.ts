@@ -1,46 +1,40 @@
-import { createHash } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { basename, extname, join, relative, sep } from "node:path";
+import { extname } from "node:path";
 import {
   addStudioUsage,
-  STUDIO_CODE_SOURCE,
   STUDIO_NO_USAGE,
-  type StudioAppProfile,
+  StudioAppProfile,
+  type StudioArea,
   type StudioCodebase,
+  type StudioCodeItem,
   type StudioDoc,
-  type StudioEvidence,
   type StudioUsage,
   type StudioView,
 } from "@codefactory/contracts";
-import { z } from "zod";
 import { conflict } from "../errors";
-import { askJson, eachLimited } from "./ask";
+import { fileOf } from "./area-scope";
+import { eachLimited } from "./ask";
+import { readUnit } from "./code-read";
+import { evidenceOf, mergeAreas, rollUp } from "./code-rollup";
+import { filesUnder, inFolders, readable } from "./folders";
 import { CODE_EXT } from "./legacy-files";
-import { someText, text, upTo } from "./lenient";
 import { readText, walk } from "./material";
+import { type Part, partsToRead, productFiles } from "./reading-parts";
 import type { StudioService } from "./studio-service";
 import { detectUnits } from "./units";
 
 /**
- * The codebase step: the repository's current state, read once and kept. One agent per unit (an
- * app or package of a monorepo, a module, or a chunk of one large codebase; `units.ts`), a few at
- * a time, profiles what the unit already does, with file:line references: its features, screens,
- * endpoints, data, integrations and what it depends on. A roll-up then turns the units' features
- * into an as-is map of what is built. Refresh redoes only the units whose files changed, and new
- * ones; adding a source never re-reads the code. A repository with no real code yet skips it.
+ * The codebase step: the repository's current state, read once and kept. Each part (an app or
+ * package of a monorepo, a module, or the folders an area needs; `reading-parts.ts`) is read
+ * whole, in pieces (`code-read.ts`), into what it already does and what is unfinished, with
+ * file:line references. A roll-up (`code-rollup.ts`) then turns them into a map of what is built.
+ * Reading again redoes only the parts whose files changed, and in them only the pieces that did;
+ * an area reads only its own code. A repository with no real code yet skips it.
  */
 
-const LANES = 4;
-const FILES_HASHED = 6_000;
-const PATHS_SHOWN = 200;
-const SAMPLE_FILES = 14;
-const SAMPLE_LINES = 80;
-const SAMPLE_CHARS = 32_000;
+const LANES = 3;
 /** Below this, the repository is a shell (a starter or an empty project): there's nothing to map. */
 const REAL_CODE_FILES = 15;
 const REAL_CODE_LINES = 600;
-const ENTRY =
-  /(route|router|controller|service|handler|page|screen|view|api|endpoint|resource|entity|model|schema|repository|client|gateway|index|main|app|program|startup)/i;
 /** Files that don't count as code when judging whether there is any. */
 const NOT_CODE = new Set([
   ".json",
@@ -52,42 +46,6 @@ const NOT_CODE = new Set([
   ".properties",
   ".config",
 ]);
-
-const Item = z.object({ name: someText(300), at: text(300).default("") });
-
-const ProfileAnswer = z.object({
-  purpose: text(1_000).default(""),
-  features: upTo(Item, 40).default([]),
-  screens: upTo(Item, 40).default([]),
-  endpoints: upTo(Item, 60).default([]),
-  entities: upTo(Item, 40).default([]),
-  integrations: upTo(Item, 30).default([]),
-  dependsOn: upTo(someText(200), 30).default([]),
-  terms: upTo(someText(100), 40).default([]),
-});
-
-const RollUp = z.object({
-  domains: upTo(
-    z.object({
-      name: someText(200),
-      capabilities: upTo(
-        z.object({
-          name: someText(200),
-          summary: text(1_000).default(""),
-          units: upTo(someText(200), 20).default([]),
-          at: upTo(someText(300), 10).default([]),
-        }),
-        80,
-      ).default([]),
-    }),
-    40,
-  ),
-});
-
-const SYSTEM = [
-  "You map one part of a codebase for a product team, from its paths and a sample of its files.",
-  "Answer with one JSON object and nothing else.",
-].join(" ");
 
 /** Whether the repository has real code, from a cheap count of its source files and lines. */
 export function codeStatus(root: string): { sourceFiles: number; lines: number; real: boolean } {
@@ -115,118 +73,23 @@ export function codeStatus(root: string): { sourceFiles: number; lines: number; 
 }
 const statusCache = new Map<string, { at: number; value: ReturnType<typeof codeStatus> }>();
 
-/** A unit's files (relative to the repository) and a fingerprint of their names and sizes. */
-function unitFiles(root: string, unit: string): { files: string[]; hash: string } {
-  const files: string[] = [];
-  const hash = createHash("sha256");
-  walk(join(root, unit), 10, (file, entry) => {
-    if (!entry.isFile()) return true;
-    const rel = relative(root, file).split(sep).join("/");
-    files.push(rel);
-    try {
-      hash.update(`${rel}:${statSync(file).size}\n`);
-    } catch {
-      hash.update(`${rel}\n`);
-    }
-    return files.length < FILES_HASHED;
-  });
-  return { files, hash: hash.digest("hex").slice(0, 16) };
-}
-
-function profilePrompt(root: string, unit: string, files: string[]): string {
-  const code = files.filter((f) => CODE_EXT.has(extname(f).toLowerCase()));
-  const sample = code.filter((f) => ENTRY.test(basename(f))).slice(0, SAMPLE_FILES);
-  let chars = 0;
-  const excerpts: string[] = [];
-  for (const f of sample) {
-    const head = readText(join(root, f), 30_000)
-      .split("\n")
-      .slice(0, SAMPLE_LINES)
-      .map((l, i) => `${i + 1}: ${l.slice(0, 200)}`)
-      .join("\n");
-    if (chars + head.length > SAMPLE_CHARS) break;
-    excerpts.push(`### ${f}\n${head}`);
-    chars += head.length;
-  }
-  const readme = ["README.md", "readme.md", "README"]
-    .map((n) => join(root, unit, n))
-    .filter((p) => existsSync(p))
-    .map((p) => readText(p, 3_000))
-    .find((t) => t);
-  return [
-    `Map the part of the codebase at "${unit === "." ? "the repository root" : unit}": what it already does.`,
-    "",
-    '- "purpose": two sentences on what it does, for its users or for other parts.',
-    '- "features": what it already does for users, each {"name", "at": "path:line" where it is done}.',
-    '- "screens": the screens or pages it shows, {"name", "at"}.',
-    '- "endpoints": the APIs, routes, jobs or messages it serves or handles, {"name", "at"}.',
-    '- "entities": the data it keeps (tables, entities, models), {"name", "at"}.',
-    '- "integrations": outside systems it calls, {"name", "at"}.',
-    '- "dependsOn": the other parts of the repository it uses (their folder names).',
-    '- "terms": the business words it uses, in its own vocabulary.',
-    'Only what the paths and files show; "at" from the numbered lines below, or a path alone. Leave a list empty rather than guess.',
-    "",
-    'Answer as {"purpose", "features": [], "screens": [], "endpoints": [], "entities": [], "integrations": [], "dependsOn": [], "terms": []}.',
-    "",
-    readme ? `## README\n${readme}\n` : "",
-    `## Paths (${files.length} files${code.length > PATHS_SHOWN ? `, first ${PATHS_SHOWN} code files` : ""})`,
-    code.slice(0, PATHS_SHOWN).join("\n") || files.slice(0, PATHS_SHOWN).join("\n"),
-    "",
-    "## A sample of its files (numbered lines)",
-    excerpts.join("\n\n") || "None.",
-  ].join("\n");
-}
-
-function rollUpPrompt(profiles: StudioAppProfile[]): string {
-  return [
-    "Roll the parts of this codebase up into an as-is map of what is already built: business domains, each with the capabilities the code already has, across parts.",
-    '- A capability is something the product does for its users (named in the product\'s own words, such as "Export a report"). Merge the same capability found in several parts.',
-    '- For each: "summary" (one sentence), "units" (the parts that do it), "at" (up to 5 path:line references from the parts).',
-    "Only what the parts below show.",
-    "",
-    'Answer as {"domains": [{"name", "capabilities": [{"name", "summary", "units": [], "at": []}]}]}.',
-    "",
-    ...profiles.map((p) =>
-      [
-        `## ${p.module}: ${p.purpose}`,
-        ...p.features.map((f) => `- feature: ${f.name}${f.at ? ` (${f.at})` : ""}`),
-        ...p.screens.slice(0, 15).map((f) => `- screen: ${f.name}${f.at ? ` (${f.at})` : ""}`),
-        ...p.endpoints.slice(0, 15).map((f) => `- endpoint: ${f.name}${f.at ? ` (${f.at})` : ""}`),
-      ].join("\n"),
-    ),
-  ].join("\n");
-}
-
-/** The code's evidence from the profiles: each feature, screen and endpoint, with where. */
-function evidenceOf(p: StudioAppProfile, at: string): StudioEvidence[] {
-  const name = p.module === "." ? "The codebase" : p.module;
-  const items = [
-    ...(p.purpose ? [{ claim: `${name}: ${p.purpose}`, at: p.module }] : []),
-    ...p.features.map((f) => ({ claim: `${name} does: ${f.name}`, at: f.at || p.module })),
-    ...p.screens
-      .slice(0, 15)
-      .map((f) => ({ claim: `${name} shows the screen ${f.name}`, at: f.at || p.module })),
-    ...p.endpoints
-      .slice(0, 15)
-      .map((f) => ({ claim: `${name} handles ${f.name}`, at: f.at || p.module })),
-  ];
-  return items.map((x, i) => ({
-    id: `app:${p.module}:${i}`,
-    sourceId: STUDIO_CODE_SOURCE,
-    location: x.at,
-    claim: x.claim.slice(0, 1_000),
-    kind: "code" as const,
-    capabilityId: null,
-    at,
-  }));
+/** What reading one side for an area came to. */
+export interface AreaRead {
+  files: number;
+  /** Files whose saved reading still held. */
+  kept: number;
+  changed: string[];
 }
 
 export class StudioCodebaseWork {
   constructor(private readonly studio: StudioService) {}
 
-  /** Map the codebase in the background (only changed and new units); 409 while it runs. */
+  /** Map the codebase in the background (only what changed and what is new); 409 while it runs. */
   index(projectId: string): StudioView {
-    if (this.studio.isRunning(projectId, "codebase")) {
+    if (
+      this.studio.isRunning(projectId, "codebase") ||
+      this.studio.anyRunning(projectId, "area:")
+    ) {
       throw conflict("The codebase is already being mapped", "studio_codebase_running");
     }
     const at = this.at();
@@ -234,6 +97,7 @@ export class StudioCodebaseWork {
       ...d,
       codebase: {
         status: "indexing",
+        scope: d.codebase?.scope ?? "whole",
         how: d.codebase?.how ?? "",
         units: d.codebase?.units ?? 0,
         reused: 0,
@@ -248,7 +112,15 @@ export class StudioCodebaseWork {
     }));
     this.studio.runInBackground(projectId, "codebase", async () => {
       try {
-        await this.run(projectId);
+        const say = (step: string) => this.patch(projectId, { step });
+        const read = await this.read(projectId, null, say);
+        const has = this.studio.doc(projectId).codebase?.asIs.length ?? 0;
+        if (read.todo > 0 || has === 0) {
+          say("Putting the parts together into one map of what is built");
+          await this.map(projectId, null);
+        }
+        this.finish(projectId, "whole");
+        this.studio.currentApp.afterMapping(projectId);
       } catch (error) {
         this.patch(projectId, {
           status: "failed",
@@ -261,76 +133,145 @@ export class StudioCodebaseWork {
     return this.studio.view(projectId);
   }
 
-  private async run(projectId: string): Promise<void> {
-    const root = this.studio.deps.project(projectId).path;
-    const { units, how } = detectUnits(root);
-    const known = new Map(this.studio.doc(projectId).appProfiles.map((p) => [p.module, p]));
-    const work = units.map((unit) => ({ unit, ...unitFiles(root, unit) }));
-    const todo = work.filter((w) => {
-      const was = known.get(w.unit);
-      return !(was?.status === "done" && was.hash === w.hash);
-    });
-    const reused = work.length - todo.length;
-    // Units no longer in the repository drop out; the rest keep their profile until redone.
+  /**
+   * Before a whole gap analysis: read again what changed since the code was read, so the map it
+   * works from is never older than the code. Answers the files that changed.
+   */
+  async sync(projectId: string, say: (step: string) => void): Promise<string[]> {
+    const cb = this.studio.doc(projectId).codebase;
+    if (cb?.status !== "done" || cb.scope !== "whole") return [];
+    const read = await this.read(projectId, null, say);
+    if (read.todo === 0) return [];
+    say("Updating the map of what is built");
+    await this.map(projectId, null);
+    this.finish(projectId, "whole");
+    return read.changed;
+  }
+
+  /** Read one area's code, only what is new or changed, and put what it does on the map. */
+  async readArea(
+    projectId: string,
+    area: StudioArea,
+    say: (step: string) => void,
+  ): Promise<AreaRead> {
+    if (area.code.length === 0) return { files: 0, kept: 0, changed: [] };
+    const at = this.at();
     this.studio.update(projectId, (d) => ({
       ...d,
-      appProfiles: work.map(
-        (w) =>
-          d.appProfiles.find((p) => p.module === w.unit) ?? {
-            module: w.unit,
-            status: "profiling" as const,
-            hash: null,
-            purpose: "",
-            features: [],
-            screens: [],
-            endpoints: [],
-            entities: [],
-            integrations: [],
-            dependsOn: [],
-            terms: [],
-            files: w.files.length,
-            usage: null,
-            error: null,
-            at: this.at(),
-          },
-      ),
+      codebase: d.codebase ?? {
+        status: "done",
+        scope: "areas",
+        how: "",
+        units: 0,
+        reused: 0,
+        refreshed: 0,
+        step: null,
+        error: null,
+        usage: STUDIO_NO_USAGE,
+        startedAt: at,
+        finishedAt: null,
+        asIs: [],
+      },
+    }));
+    const read = await this.read(projectId, area, say);
+    const failed = this.studio
+      .doc(projectId)
+      .appProfiles.find((p) => read.modules.includes(p.module) && p.status === "failed");
+    if (failed) throw new Error(`${failed.module} couldn't be read: ${failed.error}`);
+    const known = (this.studio.doc(projectId).codebase?.asIs ?? []).flatMap((d) => d.capabilities);
+    if (read.todo > 0 || !known.some((c) => holds(area, c))) {
+      say("Putting together what this area does today");
+      await this.map(projectId, area);
+    }
+    this.finish(projectId, this.studio.doc(projectId).codebase?.scope ?? "areas");
+    return { files: read.files, kept: read.files - read.changed.length, changed: read.changed };
+  }
+
+  /** Read the parts of an area, or of everything, whose files changed or were never read. */
+  private async read(
+    projectId: string,
+    area: StudioArea | null,
+    say: (step: string) => void,
+  ): Promise<{ todo: number; files: number; changed: string[]; modules: string[] }> {
+    const root = this.studio.deps.project(projectId).path;
+    const { units, how } = detectUnits(root);
+    const doc = this.studio.doc(projectId);
+    const parts = partsToRead(
+      root,
+      productFiles(readable(filesUnder(root)), units),
+      units,
+      doc.appProfiles.map((p) => ({
+        module: p.module,
+        folders: p.folders,
+        hash: p.hash,
+        done: p.status === "done",
+      })),
+      area ? { name: area.name, folders: area.code } : null,
+    );
+    const modules = parts.map((p) => p.module);
+    const todo = parts.filter((p) => !p.fresh);
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      appProfiles: [
+        // Reading everything drops the parts that are gone; an area leaves the others alone.
+        ...d.appProfiles.filter((p) => area !== null && !modules.includes(p.module)),
+        ...parts.map(
+          (p) =>
+            d.appProfiles.find((x) => x.module === p.module) ??
+            StudioAppProfile.parse({
+              module: p.module,
+              folders: p.folders,
+              status: "profiling",
+              files: p.files.length,
+              at: this.at(),
+            }),
+        ),
+      ],
     }));
     let done = 0;
-    const say = () =>
-      this.patch(projectId, {
-        how,
-        units: units.length,
-        reused,
-        refreshed: done,
-        step: `Mapping ${todo.length} of ${units.length} ${units.length === 1 ? "unit" : "units"} (${how}); ${reused} unchanged and reused; ${done} of ${todo.length} done`,
-      });
-    say();
-    await eachLimited(todo, LANES, async (w) => {
-      this.setProfile(projectId, w.unit, { status: "profiling", error: null, at: this.at() });
+    const changed: string[] = [];
+    const batches = new Map<string, { done: number; of: number }>();
+    const tell = () => {
+      const now = [...batches].map(([u, b]) => `${u === "." ? "the code" : u} ${b.done}/${b.of}`);
+      const kept = parts.length - todo.length;
+      if (!area) this.patch(projectId, { how, units: parts.length, reused: kept, refreshed: done });
+      if (todo.length === 0) return;
+      say(
+        `Reading the code: ${done} of ${todo.length} parts done${kept ? `, ${kept} unchanged and kept` : ""}${now.length ? ` (reading ${now.join(", ")})` : ""}`,
+      );
+    };
+    tell();
+    await eachLimited(todo, LANES, async (p) => {
+      this.setProfile(projectId, p.module, { status: "profiling", error: null, at: this.at() });
       let usage: StudioUsage | null = null;
-      const asked = await askJson(
+      const asked = await readUnit(
         this.studio,
         projectId,
-        "studio.codebase",
-        SYSTEM,
-        profilePrompt(root, w.unit, w.files),
-        ProfileAnswer,
-        {
-          onUsage: (u) => {
-            usage = usage ? addStudioUsage(usage, u) : u;
-            this.addUsage(projectId, u);
-          },
+        root,
+        p.module,
+        p,
+        (u) => {
+          usage = usage ? addStudioUsage(usage, u) : u;
+          this.addUsage(projectId, u);
+        },
+        (n, of) => {
+          batches.set(p.module, { done: n, of });
+          tell();
         },
       );
+      batches.delete(p.module);
+      changed.push(...asked.changed);
       this.setProfile(
         projectId,
-        w.unit,
+        p.module,
         asked.ok
           ? {
               status: "done",
-              hash: w.hash,
+              // A part some of which couldn't be read is tried again the next time.
+              hash: asked.data.support || asked.data.filesRead >= readCount(p) ? p.hash : null,
               ...asked.data,
-              files: w.files.length,
+              folders: p.folders,
+              files: p.files.length,
               usage,
               error: null,
               at: this.at(),
@@ -338,46 +279,60 @@ export class StudioCodebaseWork {
           : { status: "failed", usage, error: asked.error, at: this.at() },
       );
       done++;
-      say();
+      tell();
     });
-    // The roll-up: what is built, as domains and capabilities across the units.
-    const profiles = this.studio.doc(projectId).appProfiles.filter((p) => p.status === "done");
-    let asIs = this.studio.doc(projectId).codebase?.asIs ?? [];
-    if (profiles.length > 0 && (todo.length > 0 || asIs.length === 0)) {
-      this.patch(projectId, { step: "Rolling the units up into a map of what is built" });
-      const rolled = await askJson(
-        this.studio,
-        projectId,
-        "studio.codebase.map",
-        SYSTEM,
-        rollUpPrompt(profiles),
-        RollUp,
-        { onUsage: (u) => this.addUsage(projectId, u) },
-      );
-      if (rolled.ok) asIs = rolled.data.domains;
+    return {
+      todo: todo.length,
+      files: parts.reduce((n, p) => n + p.files.length, 0),
+      changed,
+      modules,
+    };
+  }
+
+  /** The roll-up: what is built, as areas and capabilities, for everything read or one area. */
+  private async map(projectId: string, area: StudioArea | null) {
+    const doc = this.studio.doc(projectId);
+    const done = doc.appProfiles.filter((p) => p.status === "done");
+    const profiles = area ? done.flatMap((p) => within(p, area)) : done;
+    if (profiles.length === 0) return;
+    const names = doc.domains.flatMap((d) => d.capabilities.map((c) => c.name));
+    const rolled = await rollUp(this.studio, projectId, profiles, names, area, (u) =>
+      this.addUsage(projectId, u),
+    );
+    if (!rolled) {
+      if (area) throw new Error("What the area does couldn't be put together. Try again.");
+      return;
     }
+    if (!area) return this.patch(projectId, { asIs: rolled });
+    const was = (doc.codebase?.asIs ?? [])
+      .map((d) => ({ ...d, capabilities: d.capabilities.filter((c) => !holds(area, c)) }))
+      .filter((d) => d.capabilities.length > 0);
+    this.patch(projectId, { asIs: mergeAreas([...was, ...rolled]) });
+  }
+
+  /** The code's findings written again from what was read, and the step closed. */
+  private finish(projectId: string, scope: StudioCodebase["scope"]) {
     const at = this.at();
-    const failed = this.studio
-      .doc(projectId)
-      .appProfiles.filter((p) => p.status === "failed").length;
     this.studio.update(projectId, (d) => {
+      const read = d.appProfiles.filter((p) => p.status === "done");
+      const failed = d.appProfiles.filter((p) => p.status === "failed").length;
       const tags = new Map(d.evidence.map((e) => [e.id, e.capabilityId]));
-      const fromProfiles = d.appProfiles
-        .filter((p) => p.status === "done")
+      const found = read
         .flatMap((p) => evidenceOf(p, at))
         .map((e) => ({ ...e, capabilityId: tags.get(e.id) ?? null }));
       return {
         ...d,
-        evidence: [...d.evidence.filter((e) => !e.id.startsWith("app:")), ...fromProfiles],
-        codeEvidence: { status: "done", hash: null, count: fromProfiles.length, error: null, at },
+        evidence: [...d.evidence.filter((e) => !e.id.startsWith("app:")), ...found],
+        codeEvidence: { status: "done", hash: null, count: found.length, error: null, at },
         codebase: d.codebase
           ? {
               ...d.codebase,
-              status: profiles.length > 0 ? "done" : "failed",
+              scope,
+              units: d.appProfiles.length,
+              status: read.length > 0 ? "done" : "failed",
               step: null,
-              asIs,
               error:
-                profiles.length === 0
+                read.length === 0
                   ? "No unit could be mapped. Check the agent in Settings, Agents, and try again."
                   : failed > 0
                     ? `${failed} ${failed === 1 ? "unit" : "units"} couldn't be mapped; Refresh tries them again.`
@@ -413,6 +368,25 @@ export class StudioCodebaseWork {
   private at(): string {
     return this.studio.now().toISOString();
   }
+}
+
+const readCount = (p: Part) => p.files.length;
+
+/** Whether a capability the code has is in an area, by where it is done. */
+const holds = (area: StudioArea, c: { at: string[] }) =>
+  c.at.length > 0 && c.at.filter((a) => inFolders(area.code, fileOf(a))).length * 2 >= c.at.length;
+
+/** What of a part belongs to an area; nothing when none of it does. */
+function within(p: StudioAppProfile, area: StudioArea): StudioAppProfile[] {
+  const here = (items: StudioCodeItem[]) => items.filter((i) => inFolders(area.code, fileOf(i.at)));
+  const cut = {
+    ...p,
+    features: here(p.features),
+    unfinished: here(p.unfinished),
+    screens: here(p.screens),
+    endpoints: here(p.endpoints),
+  };
+  return cut.features.length + cut.unfinished.length + cut.endpoints.length > 0 ? [cut] : [];
 }
 
 /** A codebase map left running by a server that stopped reads as failed, its units too. */

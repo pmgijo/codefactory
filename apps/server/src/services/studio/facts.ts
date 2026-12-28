@@ -66,14 +66,14 @@ function missingOf(line: string): string {
   return part.charAt(0).toUpperCase() + part.slice(1);
 }
 
-/** The work to close a partly built capability's gap, when no epic was proposed for it. */
+/** The work to close a gap, when no epic was proposed for it. */
 export function gapWork(
   runId: string,
   id: string,
   area: string,
   cap: StudioCapability,
 ): StudioChange | null {
-  if (cap.state !== "partial" || !cap.gap) return null;
+  if (cap.state === "built" || !cap.gap) return null;
   const missing = missingOf(cap.gap.line).slice(0, 300);
   const epicId = `gap-${cap.id}`.slice(0, 200);
   return {

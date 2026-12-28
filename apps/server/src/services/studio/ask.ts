@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { StudioUsage } from "@codefactory/contracts";
 import type { z } from "zod";
 import { parseIssue } from "./lenient";
@@ -40,10 +41,28 @@ export async function askJson<T>(
     onFailure?: (why: string) => void;
     /** Told that the first try failed and why, as the second starts. */
     onRetry?: (why: string) => void;
+    /**
+     * Answer from the database when the same agent job was asked exactly this before. The prompt
+     * holds the code itself, so a saved answer stops matching as soon as that code changes.
+     */
+    reuse?: boolean;
+    onReuse?: () => void;
   } = {},
 ): Promise<Asked<T>> {
+  const key = opts.reuse
+    ? createHash("sha256").update(`${job}\n${system}\n${prompt}`).digest("hex")
+    : null;
+  const saved = key ? schema.safeParse(studio.deps.store.answer(projectId, key)) : null;
+  if (saved?.success) {
+    opts.onReuse?.();
+    return { ok: true, data: saved.data };
+  }
+  const keep = (asked: Asked<T>): Asked<T> => {
+    if (key && asked.ok) studio.deps.store.keepAnswer(projectId, key, job, asked.data);
+    return asked;
+  };
   const first = await askOnce(studio, projectId, job, system, prompt, schema, opts);
-  if (first.ok) return first;
+  if (first.ok) return keep(first);
   opts.onRetry?.(first.error);
   // A reply that couldn't be read is asked again with what was wrong with it.
   const retry =
@@ -51,7 +70,7 @@ export async function askJson<T>(
       ? `${prompt}\n\n## Your last answer couldn't be read\nProblem: ${first.issue ?? "not valid JSON"}.\nAnswer again with only the JSON object in the shape asked for: no prose, no code fence.`
       : prompt;
   const second = await askOnce(studio, projectId, job, system, retry, schema, opts);
-  return second.ok ? second : { ...second, error: `${second.error} (tried twice)` };
+  return second.ok ? keep(second) : { ...second, error: `${second.error} (tried twice)` };
 }
 
 async function askOnce<T>(

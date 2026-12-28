@@ -100,7 +100,7 @@ export function AddSourceMenu({ onPick }: { onPick: (key: SourceOptionKey) => vo
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline">
+        <Button variant="outline">
           <Plus /> Add source
         </Button>
       </PopoverTrigger>
@@ -138,24 +138,26 @@ export function AddSourceMenu({ onPick }: { onPick: (key: SourceOptionKey) => vo
 /** With no sources yet: every way to add one, as cards. */
 export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void }) {
   return (
-    <div className="w-full max-w-4xl space-y-4 px-5 py-4" data-testid="studio-source-cards">
-      <h3 className="text-xs font-medium">Add your first source</h3>
+    <div className="space-y-5 px-5 py-4" data-testid="studio-source-cards">
+      <h3 className="text-sm font-semibold">Add your first source</h3>
       {(["add", "connected"] as const).map((group) => (
-        <section key={group} className="space-y-1.5">
-          <h4 className="text-2xs text-muted-foreground">
+        <section key={group} className="space-y-2">
+          <h4 className="text-xs text-muted-foreground">
             {group === "add" ? "From this computer or the web" : "Through a sign-in"}
           </h4>
-          <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
+          <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(230px,1fr))]">
             {SOURCE_OPTIONS.filter((o) => o.group === group).map((o) => (
               <button
                 key={o.key}
                 type="button"
                 onClick={() => onPick(o.key)}
-                className="flex items-start gap-2.5 rounded-md border border-border bg-card p-3 text-left transition-colors hover:border-input hover:bg-accent/50"
+                className="flex items-start gap-3 rounded-lg border border-border bg-card p-3.5 text-left transition-colors outline-none hover:border-button-edge hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <o.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent">
+                  <o.icon className="size-4 text-foreground/80" />
+                </span>
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="flex items-center gap-1.5 text-xs font-medium">
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
                     {o.label}
                     {isSignedSource(o.key) && <SignInTag kind={o.key} className="ml-auto" />}
                   </span>

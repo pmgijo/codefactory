@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ClientProvider, type CodeFactoryClient } from "@/lib/api";
@@ -39,4 +39,16 @@ export function renderWithClient(
     </ClientProvider>,
   );
   return { ...result, client, queryClient };
+}
+
+/** Open an Inbox row, so its answer card shows under it; answers the row. */
+export async function openInboxRow(id: string): Promise<HTMLElement> {
+  const row = await waitFor(() => {
+    const el = document.getElementById(`inbox-item-${id}`);
+    if (!el) throw new Error(`no row ${id}`);
+    return el;
+  });
+  const closed = row.querySelector<HTMLElement>("button[aria-expanded=false]");
+  if (closed) fireEvent.click(closed);
+  return row;
 }

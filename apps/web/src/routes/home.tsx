@@ -6,6 +6,7 @@ import { GetStarted } from "@/components/home/get-started";
 import { HomeProjects } from "@/components/home/home-projects";
 import { LowDisk } from "@/components/home/low-disk";
 import { NeedsYou } from "@/components/home/needs-you";
+import { ProjectOverviews } from "@/components/home/project-overview";
 import { ServerConnecting, ServerOffline } from "@/components/home/server-offline";
 import { UpNextJira } from "@/components/home/up-next-jira";
 import { useWorkingSessions, WorkingNow } from "@/components/home/working-now";
@@ -32,7 +33,7 @@ function Summary({ working, waiting }: { working: number; waiting: number }) {
 }
 
 /**
- * Home (§13): what needs you, what is working and your projects, with Chief always docked beside
+ * Home (§13): where every project stands, what needs you, what is working and your projects, with Chief always docked beside
  * it.
  * Spend is on Usage, in the sidebar. On touch screens and narrow tablets Chief is a page of its
  * own rather than a dock. Without the server it says so and how to start it, never zeros; with
@@ -91,7 +92,7 @@ export function HomePage() {
       {!sheet && <h1 className="sr-only">Home</h1>}
       <div ref={row} className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 basis-0 overflow-y-auto scroll-thin">
-          <div className="mx-auto w-full max-w-3xl space-y-9 px-4 pt-3 pb-6 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pt-3 pb-6 sm:px-6">
             <div>
               <h2 className={SECTION_TITLE}>What's going on</h2>
               {known ? (
@@ -107,6 +108,7 @@ export function HomePage() {
             {known && (
               <>
                 <LowDisk />
+                {progress.projects > 0 && <ProjectOverviews />}
                 <NeedsYou />
                 <WorkingNow sessions={working} />
                 <UpNextJira />

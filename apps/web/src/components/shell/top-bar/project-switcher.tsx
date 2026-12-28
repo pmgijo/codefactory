@@ -1,3 +1,4 @@
+import type { Project } from "@codefactory/contracts";
 import { useRouterState } from "@tanstack/react-router";
 import { ChevronDown, PanelLeft, PanelLeftClose, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -61,14 +62,22 @@ function focusIn(root: HTMLElement) {
  * panel instead (it stays pinned in this browser); the switcher keeps working beside it as a
  * quick jump list. It closes when you go somewhere, and focus returns to the trigger.
  */
-export function ProjectSwitcher({ className }: { className?: string } = {}) {
+export function ProjectSwitcher({
+  className,
+  shown,
+}: {
+  className?: string;
+  /** The project named on the button, when it isn't the one on screen (the sidebar's last one). */
+  shown?: Project;
+} = {}) {
   const open = useUiStore((s) => s.projectsOpen);
   const setOpen = useUiStore((s) => s.setProjectsOpen);
   const openAddProject = useUiStore((s) => s.setAddProjectOpen);
   const pinned = useLayoutStore((s) => s.projectsPinned);
   const setPinned = useLayoutStore((s) => s.setProjectsPinned);
   const { drawerNav } = useViewport();
-  const project = useCurrentProject();
+  const current = useCurrentProject();
+  const project = shown ?? current;
   const { data } = useSnapshot();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [query, setQuery] = useState("");

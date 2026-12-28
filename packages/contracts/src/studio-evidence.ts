@@ -98,10 +98,28 @@ export const StudioDebateTurn = z.object({
 });
 export type StudioDebateTurn = z.infer<typeof StudioDebateTurn>;
 
+/** An open choice the panel settled itself, so the person isn't asked but can check it. */
+export const StudioAnswer = z.object({
+  question: Text(400).min(1),
+  answer: Text(1_000).min(1),
+  /** Why that is a safe default, in a few words. */
+  why: Text(400).default(""),
+});
+export type StudioAnswer = z.infer<typeof StudioAnswer>;
+
+/**
+ * What a wrong answer to a question would put at risk. Only a question with a risk reaches the
+ * person; the panel answers the rest.
+ */
+export const StudioRisk = z.enum(["money", "law", "access", "promise"]);
+export type StudioRisk = z.infer<typeof StudioRisk>;
+
 /** What the panel settled on for a capability or epic, and where they still disagreed. */
 export const StudioDecision = z.object({
   agreed: Text(2_000).default(""),
   disagreed: Text(2_000).default(""),
+  /** The choices it made without asking the person. */
+  answers: z.array(StudioAnswer).max(12).default([]),
   /** The synthesis run that settled it. */
   runId: z.string().nullable().default(null),
 });
@@ -128,20 +146,29 @@ export type StudioCodeItem = z.infer<typeof StudioCodeItem>;
 export const StudioAppProfile = z.object({
   module: z.string().min(1),
   status: z.enum(["profiling", "done", "failed"]),
+  /** The folders it covers, when an area needed only some of the app; empty for all of it. */
+  folders: z.array(Text(1_000)).max(1_000).default([]),
   hash: z.string().nullable().default(null),
   purpose: Text(1_000).default(""),
   /** What it already does for its users, each with where. */
-  features: z.array(StudioCodeItem).max(40).default([]),
-  screens: z.array(StudioCodeItem).max(40).default([]),
-  endpoints: z.array(StudioCodeItem).max(60).default([]),
+  features: z.array(StudioCodeItem).max(300).default([]),
+  screens: z.array(StudioCodeItem).max(1_000).default([]),
+  endpoints: z.array(StudioCodeItem).max(2_000).default([]),
   /** The data it keeps (tables, entities, models). */
-  entities: z.array(StudioCodeItem).max(40).default([]),
+  entities: z.array(StudioCodeItem).max(1_000).default([]),
+  /** What is started but doesn't work yet: links that lead nowhere, stubs, unfinished parts. */
+  unfinished: z.array(StudioCodeItem).max(200).default([]),
+  /** Shared code other units use (a UI kit, config), with nothing of its own for users. */
+  support: z.boolean().default(false),
   /** Outside systems it talks to. */
   integrations: z.array(StudioCodeItem).max(30).default([]),
   /** Other units it depends on. */
   dependsOn: z.array(Text(200)).max(30).default([]),
   terms: z.array(Text(100)).max(40).default([]),
   files: z.int().nonnegative().default(0),
+  /** Its code files (without tests), and how many of them an agent read. */
+  codeFiles: z.int().nonnegative().default(0),
+  filesRead: z.int().nonnegative().default(0),
   usage: StudioUsage.nullable().default(null),
   error: z.string().nullable().default(null),
   at: Timestamp,
@@ -155,6 +182,8 @@ export type StudioAppProfile = z.infer<typeof StudioAppProfile>;
  */
 export const StudioCodebase = z.object({
   status: z.enum(["indexing", "done", "failed"]),
+  /** Whether all of the code was read, or only what the areas looked at so far needed. */
+  scope: z.enum(["whole", "areas"]).default("whole"),
   /** How the units were found, such as "pnpm workspace" or "top source folders". */
   how: z.string().default(""),
   units: z.int().nonnegative().default(0),
@@ -177,24 +206,49 @@ export const StudioCodebase = z.object({
               summary: Text(1_000).default(""),
               units: z.array(Text(200)).max(20).default([]),
               at: z.array(Text(300)).max(10).default([]),
+              /** What of it is started but doesn't work yet. */
+              unfinished: z.array(Text(500)).max(10).default([]),
             }),
           )
-          .max(80)
+          .max(400)
           .default([]),
       }),
     )
-    .max(40)
+    .max(400)
     .default([]),
 });
 export type StudioCodebase = z.infer<typeof StudioCodebase>;
 
-/** A question the panel couldn't settle: each specialist's position, for the person to decide. */
+/** How many of the person's questions about one change are kept, newest last. */
+export const STUDIO_ASKS_KEPT = 10;
+
+/** A question the person asked about a waiting change, and the plain answer to it. */
+export const StudioAsk = z.object({
+  id: Id,
+  question: Text(1_000).min(1),
+  answer: Text(2_000).nullable().default(null),
+  status: z.enum(["running", "done", "failed"]),
+  error: Text(1_000).nullable().default(null),
+  at: Timestamp,
+});
+export type StudioAsk = z.infer<typeof StudioAsk>;
+
+/** One possible answer to a question, by who proposes it; the panel recommends one. */
+export const StudioPosition = z.object({
+  who: StudioDebater,
+  says: Text(1_000).min(1),
+  recommended: z.boolean().default(false),
+});
+export type StudioPosition = z.infer<typeof StudioPosition>;
+
+/** A question the panel may not settle: the possible answers, for the person to decide. */
 export const StudioDispute = z.object({
   title: Text(400).min(1),
-  positions: z
-    .array(z.object({ who: StudioDebater, says: Text(1_000).min(1) }))
-    .min(1)
-    .max(6),
+  /** What a wrong answer would put at risk; null on questions from before it was asked for. */
+  risk: StudioRisk.nullable().default(null),
+  /** What happens today and why it matters, for someone who doesn't know the code. */
+  context: Text(1_000).default(""),
+  positions: z.array(StudioPosition).min(1).max(6),
 });
 export type StudioDispute = z.infer<typeof StudioDispute>;
 

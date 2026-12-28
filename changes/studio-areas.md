@@ -1,0 +1,8 @@
+---
+section: added
+---
+
+- **Gap analysis one area at a time.** For a large codebase, Product Studio finds the parts of the business (or the apps) in it from the folders alone, on both sides when you are modernising a live app. Analyse one and only its code is read. Each area shows its progress, what waits for you and how it differs from the live app, by type.
+- **Exact checks of calls to other systems.** When modernising, every call the live app makes to a system that isn't changing is compared field by field with what the new version sends. If the new version uses its own values, Studio traces each one to the old value and checks that it is converted back before it is sent. Say which systems change too under **Systems it calls**.
+- **Product Studio reads code once.** What it read is saved and used again until that code changes, in the live app or the new version, and a gap analysis first reads again whatever did.
+- **Broken forms are found.** A gap analysis compares what each screen sends with what the server accepts, so a form whose messages are refused, or that loses something people typed, shows up in **Decisions** even when both sides look finished.

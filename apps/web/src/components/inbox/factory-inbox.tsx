@@ -63,7 +63,11 @@ function DigestCard({ item }: { item: InboxItem }) {
         <div className="flex items-center gap-1.5">
           {item.projectId && (
             <Button size="sm" variant="outline" asChild>
-              <Link to="/projects/$projectId" params={{ projectId: item.projectId }}>
+              <Link
+                to="/projects/$projectId"
+                params={{ projectId: item.projectId }}
+                search={{ tab: "factory" }}
+              >
                 <Factory /> Factory panel
               </Link>
             </Button>

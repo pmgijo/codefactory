@@ -42,8 +42,10 @@ export type StudioLegacyRule = z.infer<typeof StudioLegacyRule>;
 export const StudioContract = z.object({
   id: Text(60).min(1),
   name: Text(300).min(1),
-  /** The system or endpoint called, such as "Valuation service POST /orders". */
+  /** The endpoint or queue called, such as "POST /orders". */
   target: Text(500).default(""),
+  /** The other system, such as "Valuation service"; empty on scans from before it was asked for. */
+  system: Text(200).default(""),
   code: StudioCodeRef.nullable().default(null),
   fields: z
     .array(
@@ -79,6 +81,8 @@ export const StudioLegacyFeature = z.object({
   /** For a feature carried over: the target epic that builds it. */
   epicId: z.string().nullable().default(null),
   rules: z.array(StudioLegacyRule).max(200).default([]),
+  /** How a person reaches it and goes through it, screen by screen. */
+  steps: z.array(Text(300)).max(20).default([]),
   /** Ids of the contracts (in the same module) it calls. */
   contractIds: z.array(z.string()).max(40).default([]),
 });
@@ -91,14 +95,16 @@ export const StudioLegacyModule = z.object({
   /** Short upper-case code used in ids, such as LOANS. */
   code: Text(20).min(1),
   scannedAt: Timestamp,
-  features: z.array(StudioLegacyFeature).max(200).default([]),
-  contracts: z.array(StudioContract).max(200).default([]),
+  features: z.array(StudioLegacyFeature).max(3_000).default([]),
+  contracts: z.array(StudioContract).max(2_000).default([]),
 });
 export type StudioLegacyModule = z.infer<typeof StudioLegacyModule>;
 
 /** A module's scan, as the Studio record keeps it. */
 export const StudioLegacyScan = z.object({
   module: Text(1_000).min(1),
+  /** The folders it covers, when an area needed only some of a module; empty for all of it. */
+  folders: z.array(Text(1_000)).max(1_000).default([]),
   status: z.enum(["scanning", "done", "failed"]),
   startedAt: Timestamp,
   error: z.string().nullable().default(null),
@@ -145,10 +151,36 @@ export const UpdateLegacyRuleRequest = z
   });
 export type UpdateLegacyRuleRequest = z.infer<typeof UpdateLegacyRuleRequest>;
 
+/** Say whether a system the legacy app calls changes too; until then its calls must stay the same. */
+export const SetStudioSystemRequest = z.object({
+  system: z.string().trim().min(1).max(300),
+  changed: z.boolean(),
+});
+export type SetStudioSystemRequest = z.infer<typeof SetStudioSystemRequest>;
+
+/**
+ * One value of a fixed set (a status, a type), traced from the legacy app to the new one. The new
+ * app may use a value of its own; `ok` says it stands for the old one and, in a call to another
+ * system, that the code turns it into exactly what that system expects before sending it.
+ */
+export const StudioValueTrace = z.object({
+  /** The legacy app's value; null for one only the new app has. */
+  legacy: z.string().max(200).nullable().default(null),
+  /** The new app's own value; null when nothing stands for the old one. */
+  current: z.string().max(200).nullable().default(null),
+  /** What really goes out in a call to another system; null outside one, or when never converted. */
+  sent: z.string().max(200).nullable().default(null),
+  /** Where the new code defines or converts it. */
+  at: StudioCodeRef.nullable().default(null),
+  ok: z.boolean(),
+});
+export type StudioValueTrace = z.infer<typeof StudioValueTrace>;
+
 /**
  * One point of a parity check: something the legacy app does (a rule, a validation, a
- * calculation, a data field or mapping, an edge case, error handling, a call to another system)
- * compared with what the new app does, with where each side does it.
+ * calculation, a field, a set of values, a way through its screens, an edge case, error handling,
+ * a call to another system) compared with what the new app does, with where each side does it.
+ * How either stores its data isn't compared.
  */
 export const StudioParityItem = z.object({
   id: Text(60).min(1),
@@ -163,6 +195,8 @@ export const StudioParityItem = z.object({
       "edge-case",
       "error-handling",
       "contract",
+      "enum",
+      "navigation",
     ])
     .catch("rule"),
   /** `different`: both do it, differently. `missing`: only the legacy app does it. */
@@ -174,6 +208,11 @@ export const StudioParityItem = z.object({
   confidence: z.enum(["high", "medium", "low"]).catch("medium"),
   /** The legacy business rule it checks, when one (`BR-<MODULE>-001`). */
   ruleId: Text(60).nullable().default(null),
+  /** For a point about a call to another system: the system, and the legacy contract's id. */
+  system: Text(300).default(""),
+  contractId: Text(60).default(""),
+  /** For a set of values: each traced from the old app to the new. */
+  values: z.array(StudioValueTrace).max(200).default([]),
 });
 export type StudioParityItem = z.infer<typeof StudioParityItem>;
 
@@ -188,10 +227,7 @@ export const StudioParity = z.object({
   startedAt: Timestamp,
   finishedAt: Timestamp.nullable().default(null),
   hash: z.string().nullable().default(null),
-  items: z.array(StudioParityItem).max(300).default([]),
+  items: z.array(StudioParityItem).max(3_000).default([]),
   error: z.string().nullable().default(null),
 });
 export type StudioParity = z.infer<typeof StudioParity>;
-
-/** Parity checks a project keeps: one per capability. */
-export const STUDIO_PARITY_KEPT = 500;
