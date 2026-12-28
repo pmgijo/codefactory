@@ -1,318 +1,52 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
-import { ChevronRight, MessagesSquare } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, CheckCheck, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { DecideActions, DecideButton, DecidedPill } from "./decide-buttons";
-import { ChangeGroups } from "./review-groups";
+import { ReviewDetail } from "./review-detail";
+import { buildList, ReviewList } from "./review-list";
+import { type ChangeKind, disputed, kindOf, sided } from "./review-model";
 import { time } from "./source-rows";
-import {
-  DEBATER_LABEL,
-  EvidenceChips,
-  evidenceFrom,
-  pendingChanges,
-  usageText,
-} from "./synth-bits";
+import { usageText } from "./synth-bits";
 
 /**
- * The Review page: everything syntheses (and drafted signals) propose to the map, waiting on the
- * person. Each row says what changes; opened, it shows what it was and what it becomes, why the
- * panel proposed it, the evidence behind it and the debate that led there. Accept applies it,
- * Reject drops it; nothing on the map changes otherwise.
+ * The Review page: everything a synthesis proposes to the map, waiting on the person. A list on
+ * the left (changes to pick a side on first, then by feature and capability), the selected change
+ * in a pane on the right, a count of what's decided and filters on top. J and K move, A accepts,
+ * R rejects, and deciding moves on to the next change still waiting. Nothing on the map changes
+ * until a change is accepted.
  */
 
-const OP_LABEL: Record<StudioChange["op"], string> = {
-  "add-capability": "New capability",
-  "edit-capability": "Update details",
-  "merge-capabilities": "Merge",
-  "add-epic": "New epic",
-  "add-story": "New story",
-  "edit-story": "Reword",
-  conflict: "Conflict",
-  dispute: "Needs your decision",
-};
+type Filter = "waiting" | ChangeKind | "split" | "all";
 
-/**
- * A change's name without the verb its label already says, and what an added epic or story goes
- * under. "Add story Open a session to Replay sessions" reads as "Open a session", in
- * "Replay sessions".
- */
-export function changeName(change: StudioChange): { name: string; under: string | null } {
-  const added = change.capability?.name ?? change.epic?.title ?? change.story?.title;
-  const rest = change.title.replace(
-    /^(Add (capability|epic|story)|Update capability|Reword story|Merge) /,
-    "",
-  );
-  if (added && change.op.startsWith("add-") && rest.startsWith(`${added} to `)) {
-    const under = rest.slice(added.length + 4);
-    return { name: added, under: under === change.domain ? null : under };
+const FILTERS: { key: Filter; label: string; title: string }[] = [
+  { key: "waiting", label: "Waiting", title: "Changes you haven't decided yet" },
+  { key: "decide", label: "To decide", title: "Sources or specialists disagree: pick a side" },
+  { key: "new", label: "New", title: "Adds a capability, epic or story" },
+  { key: "changed", label: "Changed", title: "Changes something already on the map" },
+  { key: "retire", label: "Retire", title: "Folds capabilities into another" },
+  { key: "split", label: "Specialists split", title: "Not every specialist agreed" },
+  { key: "all", label: "All", title: "Everything from this synthesis, decided or not" },
+];
+
+/** The changes under review: those of every synthesis with changes waiting, else the latest. */
+function inReview(view: StudioView): StudioChange[] {
+  const { changes } = view.doc;
+  const runs = new Set(changes.filter((c) => c.status === "pending").map((c) => c.runId));
+  if (runs.size === 0) {
+    const latest = view.doc.scans.find((s) => changes.some((c) => c.runId === s.id));
+    if (latest) runs.add(latest.id);
   }
-  return { name: rest, under: null };
+  return changes.filter((c) => runs.has(c.runId));
 }
 
-/** Two or more texts side by side, each under a small caption, with no boxes. */
-function Sides({ sides }: { sides: { key: string; label: string; body: ReactNode }[] }) {
-  return (
-    <div className={cn("grid gap-x-6 gap-y-3", sides.length > 1 && "sm:grid-cols-2")}>
-      {sides.map((s) => (
-        <div key={s.key} className="min-w-0 space-y-1">
-          <p className="text-2xs text-muted-foreground">{s.label}</p>
-          {s.body}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * A text with the words the other side doesn't have marked: struck through on the old side,
- * highlighted on the new, so what accepting changes stands out.
- */
-function Marked({ text, other, old }: { text: string; other: string | null; old: boolean }) {
-  const theirs = new Set((other ?? "").toLowerCase().split(/\s+/));
-  // Each word keyed by where it starts in the text, since words repeat.
-  let offset = 0;
-  return (
-    <p className={cn("whitespace-pre-wrap", old && "text-muted-foreground")}>
-      {text.split(/(\s+)/).map((w) => {
-        const at = offset;
-        offset += w.length;
-        const changed = other !== null && w.trim() && !theirs.has(w.toLowerCase());
-        return changed ? (
-          <span
-            key={`w${at}`}
-            className={
-              old
-                ? "line-through decoration-status-failed/60"
-                : "rounded-[3px] bg-status-done/20 px-0.5 text-foreground"
-            }
-          >
-            {w}
-          </span>
-        ) : (
-          w
-        );
-      })}
-    </p>
-  );
-}
-
-function Before({ change }: { change: StudioChange }) {
-  const sides = [
-    ...(change.before
-      ? [
-          {
-            key: "now",
-            label: "Now",
-            body: <Marked text={change.before} other={change.after} old />,
-          },
-        ]
-      : []),
-    ...(change.after
-      ? [
-          {
-            key: "after",
-            label: change.before ? "Becomes" : "Adds",
-            body: <Marked text={change.after} other={change.before} old={false} />,
-          },
-        ]
-      : []),
-  ];
-  return sides.length > 0 ? <Sides sides={sides} /> : null;
-}
-
-/** What an update changes, in a couple of words: rename, new status, gap or description. */
-function opLabel(change: StudioChange): string {
-  if (change.op !== "edit-capability" || !change.fields) return OP_LABEL[change.op];
-  const keys = Object.keys(change.fields);
-  if (keys.length > 1) return "Update details";
-  return (
-    { name: "Rename", state: "Change status", gap: "Update gap", summary: "Update description" }[
-      keys[0] as "name" | "state" | "gap" | "summary"
-    ] ?? "Update"
-  );
-}
-
-/** A change that needs a side picked, not a plain accept. */
-export const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
-
-/** One side of a conflict or dispute, with the button that settles it that way. */
-function Side({ says, onPick }: { says: string; onPick: (() => void) | null }) {
-  return (
-    <>
-      <p>{says}</p>
-      {onPick && (
-        <Button size="xs" variant="outline" onClick={onPick}>
-          Go with this
-        </Button>
-      )}
-    </>
-  );
-}
-
-export function ChangeRow({
-  projectId,
-  view,
-  change,
-  onShowDebate,
-  grouped = false,
-}: {
-  projectId: string;
-  view: StudioView;
-  change: StudioChange;
-  onShowDebate: (change: StudioChange) => void;
-  /** Under its capability and feature, which already name it, so the row doesn't repeat them. */
-  grouped?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const { name, under } = changeName(change);
-  const decide = useStudioAction(
-    projectId,
-    (c, id, req: { decision: "accept" | "reject"; pick?: string | null }) =>
-      c.studio.decideChanges(id, {
-        ids: [change.id],
-        decision: req.decision,
-        pick: req.pick ?? null,
-      }),
-  );
-  const pending = change.status === "pending";
-  const pick = (side: string) =>
-    !decide.isPending && decide.mutate({ decision: "accept", pick: side });
-  const doc = view.doc;
-  const debate = view.doc.scans.find((s) => s.id === change.runId)?.debate ?? [];
-  const behind = debate.filter((t) => change.debate.includes(t.id) && t.step !== "draft");
-  return (
-    <li className="border-b border-border" data-testid="studio-change">
-      <div className="group/row flex min-h-10 items-center gap-2 px-5 py-1.5 text-xs">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        >
-          <ChevronRight
-            className={cn(
-              "size-3 shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-90",
-            )}
-          />
-          <span
-            className={cn(
-              "w-28 shrink-0 text-2xs",
-              sided(change) ? "text-status-waiting" : "text-muted-foreground",
-            )}
-          >
-            {opLabel(change)}
-          </span>
-          {grouped && change.op === "edit-capability" ? (
-            <span className="min-w-0 truncate text-muted-foreground">{change.why}</span>
-          ) : (
-            <span className="min-w-0 truncate font-medium">{name}</span>
-          )}
-          {under && (
-            <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
-              in {under}
-            </span>
-          )}
-          {change.domain && !grouped && (
-            <span className="ml-auto w-44 shrink-0 truncate text-right text-2xs text-muted-foreground">
-              {change.domain}
-            </span>
-          )}
-        </button>
-        {pending ? (
-          sided(change) ? (
-            <DecideActions reveal={!open}>
-              <Button size="xs" variant="outline" className="w-full" onClick={() => setOpen(true)}>
-                Pick a side
-              </Button>
-            </DecideActions>
-          ) : (
-            <DecideActions reveal={!open}>
-              <DecideButton
-                kind="reject"
-                wide
-                aria-label={`Reject ${change.title}`}
-                disabled={decide.isPending}
-                onClick={() => decide.mutate({ decision: "reject" })}
-              />
-              <DecideButton
-                kind="accept"
-                wide
-                aria-label={`Accept ${change.title}`}
-                disabled={decide.isPending}
-                onClick={() => decide.mutate({ decision: "accept" })}
-              />
-            </DecideActions>
-          )
-        ) : (
-          <DecideActions>
-            <DecidedPill status={change.status === "accepted" ? "accepted" : "rejected"} />
-          </DecideActions>
-        )}
-      </div>
-      {open && (
-        <div className="space-y-3 pt-1 pr-5 pb-4 pl-10 text-xs">
-          {change.op === "dispute" ? (
-            <Sides
-              sides={change.positions.map((p) => ({
-                key: p.who,
-                label: DEBATER_LABEL[p.who],
-                body: <Side says={p.says} onPick={pending ? () => pick(p.who) : null} />,
-              }))}
-            />
-          ) : change.op === "conflict" ? (
-            <Sides
-              sides={change.sides.map((side) => {
-                const e = doc.evidence.find((x) => x.id === side.evidenceId);
-                return {
-                  key: side.evidenceId,
-                  label: e ? evidenceFrom(doc, e) : "A source",
-                  body: (
-                    <Side says={side.says} onPick={pending ? () => pick(side.evidenceId) : null} />
-                  ),
-                };
-              })}
-            />
-          ) : (
-            <Before change={change} />
-          )}
-          {change.resolution && <p className="text-muted-foreground">{change.resolution}</p>}
-          {change.why && (
-            <div className="space-y-1">
-              <p className="text-2xs text-muted-foreground">Why</p>
-              <p>{change.why}</p>
-            </div>
-          )}
-          {change.evidence.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-2xs text-muted-foreground">Findings</p>
-              <EvidenceChips doc={doc} ids={change.evidence} />
-            </div>
-          )}
-          {behind.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-2xs text-muted-foreground">What the specialists said</p>
-              {behind.slice(0, 5).map((t) => (
-                <p key={t.id}>
-                  <span className="font-medium">{DEBATER_LABEL[t.who]}:</span> {t.line}
-                </p>
-              ))}
-              <Button
-                size="xs"
-                variant="ghost"
-                className="-ml-2"
-                onClick={() => onShowDebate(change)}
-              >
-                <MessagesSquare /> See the whole debate
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
-    </li>
-  );
+function matches(view: StudioView, c: StudioChange, f: Filter): boolean {
+  if (f === "all") return true;
+  if (c.status !== "pending") return false;
+  if (f === "waiting") return true;
+  if (f === "split") return disputed(view.doc, c);
+  return kindOf(c) === f;
 }
 
 export function ChangesReview({
@@ -324,108 +58,222 @@ export function ChangesReview({
   view: StudioView;
   onShowDebate: (change: StudioChange) => void;
 }) {
-  const pending = pendingChanges(view.doc);
-  const decided = view.doc.changes.filter((c) => c.status !== "pending");
-  const decideAll = useStudioAction(
-    projectId,
-    (c, id, decision: "accept" | "reject") =>
-      c.studio.decideChanges(id, {
-        // Conflicts and disputes wait for a side to be picked; Accept all leaves them.
-        ids: pending.filter((x) => decision === "reject" || !sided(x)).map((x) => x.id),
-        decision,
-        pick: null,
-      }),
-    { success: "Done" },
+  const all = inReview(view);
+  const waiting = all.filter((c) => c.status === "pending");
+  const [filter, setFilter] = useState<Filter>("waiting");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const model = buildList(
+    view,
+    all.filter((c) => matches(view, c, filter)),
   );
-  const runs = [...new Set(pending.map((c) => c.runId))]
-    .map((id) => view.doc.scans.find((s) => s.id === id))
-    .filter((s) => s !== undefined);
-  const [showDecided, setShowDecided] = useState(false);
-  // The panel's summary of the whole run, said once here rather than on every change.
+  const selected = all.find((c) => c.id === selectedId) ?? model.order[0] ?? null;
+
+  const decide = useStudioAction(
+    projectId,
+    (c, id, req: { id: string; decision: "accept" | "reject"; pick: string | null }) =>
+      c.studio.decideChanges(id, { ids: [req.id], decision: req.decision, pick: req.pick }),
+  );
+  /** The next change still waiting after this one, in the order shown. */
+  const nextAfter = (id: string) => {
+    const at = model.order.findIndex((c) => c.id === id);
+    const rest = [...model.order.slice(at + 1), ...model.order.slice(0, Math.max(at, 0))];
+    return rest.find((c) => c.status === "pending" && c.id !== id) ?? null;
+  };
+  const decideOne = (change: StudioChange, decision: "accept" | "reject", pick?: string) => {
+    if (decide.isPending || change.status !== "pending") return;
+    if (decision === "accept" && sided(change) && !pick) return;
+    decide.mutate({ id: change.id, decision, pick: pick ?? null });
+    const next = nextAfter(change.id);
+    if (next) setSelectedId(next.id);
+  };
+  const move = (step: 1 | -1) => {
+    const at = model.order.findIndex((c) => c.id === selected?.id);
+    const id = model.order[Math.min(model.order.length - 1, Math.max(0, at + step))]?.id;
+    if (!id) return;
+    setSelectedId(id);
+    document.querySelector(`[data-change-id="${id}"]`)?.scrollIntoView({ block: "nearest" });
+  };
+
+  // Keyboard: J/K or the arrows move, A accepts, R rejects. Not while typing in a field.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (
+        t instanceof Element &&
+        t.closest("input, textarea, select, [contenteditable=true], [role=dialog]")
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if (k === "j" || k === "arrowdown") move(1);
+      else if (k === "k" || k === "arrowup") move(-1);
+      else if (k === "a" && selected) decideOne(selected, "accept");
+      else if (k === "r" && selected) decideOne(selected, "reject");
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  if (all.length === 0) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-8" data-testid="studio-changes">
+        <div className="max-w-sm space-y-1 text-center">
+          <p className="text-sm font-medium">Nothing to review</p>
+          <p className="text-xs text-muted-foreground">
+            When a synthesis finds something new in your findings, each change it proposes waits
+            here for you to accept or reject. Nothing on the map changes until you do.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const decided = all.length - waiting.length;
+  const runs = view.doc.scans.filter((s) => all.some((c) => c.runId === s.id));
   const agreed =
     runs[0]?.debate.find((t) => t.step === "agree" && !t.capabilityId && t.status === "done")
       ?.line ?? "";
+  const count = (f: Filter) => all.filter((c) => matches(view, c, f)).length;
+
   return (
-    <div data-testid="studio-changes">
-      {pending.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2">
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {pending.length} {pending.length === 1 ? "change" : "changes"} waiting
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="studio-changes">
+      <div className="shrink-0 space-y-2 border-b border-border px-5 py-2.5">
+        <div className="flex items-center gap-3">
+          <p className="shrink-0 text-xs">
+            <span className="font-medium tabular-nums">
+              {decided} of {all.length} decided
             </span>
-            {runs.map((r) => (
-              <span key={r.id} className="ml-2 text-2xs" title={usageText(r.usage)}>
-                from the synthesis on {time(r.startedAt)}
+            {runs[0] && (
+              <span
+                className="ml-2 text-2xs text-muted-foreground"
+                title={usageText(runs[0].usage)}
+              >
+                from the synthesis on {time(runs[0].startedAt)}
               </span>
-            ))}
+            )}
           </p>
-          <DecideActions>
-            <DecideButton
-              kind="reject"
-              wide
-              disabled={decideAll.isPending}
-              onClick={() => decideAll.mutate("reject")}
-            >
-              Reject all
-            </DecideButton>
-            <DecideButton
-              kind="accept"
-              wide
-              disabled={decideAll.isPending || pending.every(sided)}
-              onClick={() => decideAll.mutate("accept")}
-            >
-              Accept all
-            </DecideButton>
-          </DecideActions>
-        </div>
-      ) : (
-        <p className="border-b border-border px-5 py-4 text-xs text-muted-foreground">
-          Nothing to review. When a synthesis finds something new in the evidence, each change waits
-          here for your accept or reject.
-        </p>
-      )}
-      {agreed && (
-        <details className="group border-b border-border px-5 py-2 text-xs">
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">
-            <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
-            What the panel agreed for this synthesis
-          </summary>
-          <p className="pt-1.5 pl-4.5 leading-relaxed">{agreed}</p>
-        </details>
-      )}
-      <ChangeGroups
-        projectId={projectId}
-        view={view}
-        changes={pending}
-        onShowDebate={onShowDebate}
-      />
-      {decided.length > 0 && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowDecided(!showDecided)}
-            className="flex w-full items-center gap-1.5 px-5 py-2 text-2xs text-muted-foreground hover:text-foreground"
+          <div
+            className="h-1 min-w-24 flex-1 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="Decided"
+            aria-valuemin={0}
+            aria-valuemax={all.length}
+            aria-valuenow={decided}
           >
-            <ChevronRight
-              className={cn("size-3 transition-transform", showDecided && "rotate-90")}
+            <div
+              className="h-full rounded-full bg-status-done transition-[width]"
+              style={{ width: `${(decided / all.length) * 100}%` }}
             />
-            Decided ({decided.length})
-          </button>
-          {showDecided && (
-            <ul>
-              {decided.slice(0, 100).map((c) => (
-                <ChangeRow
-                  key={c.id}
-                  projectId={projectId}
-                  view={view}
-                  change={c}
-                  onShowDebate={onShowDebate}
-                />
-              ))}
-            </ul>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Filter">
+          {FILTERS.filter((f) => f.key === "waiting" || f.key === "all" || count(f.key) > 0).map(
+            (f) => (
+              <button
+                key={f.key}
+                type="button"
+                title={f.title}
+                aria-pressed={filter === f.key}
+                onClick={() => setFilter(f.key)}
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-2xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                  filter === f.key
+                    ? "border-foreground/20 bg-foreground/[0.07] font-medium text-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f.label}
+                <span className="tabular-nums opacity-70">{count(f.key)}</span>
+              </button>
+            ),
           )}
         </div>
-      )}
+        {agreed && (
+          <details className="group text-xs">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">
+              <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
+              What the panel agreed for this synthesis
+            </summary>
+            <p className="pt-1.5 pl-4.5 leading-relaxed">{agreed}</p>
+          </details>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
+            {waiting.length === 0 && (
+              <div className="flex items-center gap-3 border-b border-border bg-status-done/5 px-5 py-3">
+                <CheckCheck className="size-4 shrink-0 text-status-done" />
+                <p className="min-w-0 flex-1 text-xs">
+                  <span className="font-medium">All {all.length} decided.</span>{" "}
+                  <span className="text-muted-foreground">
+                    Accepted changes are on the map, and their stories wait in the backlog.
+                  </span>
+                </p>
+                <Link
+                  to="/projects/$projectId/studio"
+                  params={{ projectId }}
+                  search={{ page: "backlog" }}
+                  className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  Next: Backlog <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
+            )}
+            {model.order.length > 0 ? (
+              <ReviewList
+                projectId={projectId}
+                view={view}
+                model={model}
+                selectedId={selected?.id ?? null}
+                onSelect={setSelectedId}
+              />
+            ) : (
+              <p className="px-5 py-6 text-xs text-muted-foreground">
+                {waiting.length === 0 ? "Nothing waiting." : "Nothing matches this filter."}{" "}
+                <button
+                  type="button"
+                  className="text-foreground underline-offset-2 hover:underline"
+                  onClick={() => setFilter("all")}
+                >
+                  Show all {all.length}
+                </button>
+              </p>
+            )}
+          </div>
+          <p className="flex h-8 shrink-0 items-center gap-3 border-t border-border px-5 text-2xs text-muted-foreground">
+            <span>
+              <Key>J</Key> <Key>K</Key> move
+            </span>
+            <span>
+              <Key>A</Key> accept
+            </span>
+            <span>
+              <Key>R</Key> reject
+            </span>
+            <span className="ml-auto truncate">Deciding moves on to the next change waiting</span>
+          </p>
+        </div>
+        {selected && (
+          <ReviewDetail
+            view={view}
+            change={selected}
+            busy={decide.isPending}
+            onDecide={(decision, pick) => decideOne(selected, decision, pick)}
+            onShowDebate={onShowDebate}
+          />
+        )}
+      </div>
     </div>
+  );
+}
+
+function Key({ children }: { children: string }) {
+  return (
+    <kbd className="inline-flex h-4 min-w-4 items-center justify-center rounded-[3px] border border-border bg-muted/50 px-1 font-sans text-3xs">
+      {children}
+    </kbd>
   );
 }

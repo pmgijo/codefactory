@@ -1,0 +1,144 @@
+import type {
+  StudioChange,
+  StudioDebater,
+  StudioDebateTurn,
+  StudioDoc,
+} from "@codefactory/contracts";
+
+/**
+ * What the Review page says about a change, worked out from the change itself: its kind, a
+ * plain title, what it does to the backlog and how the specialists voted. No new data; it reads
+ * the changeset and the run's debate.
+ */
+
+/** The four kinds a person sorts changes by. */
+export type ChangeKind = "new" | "changed" | "retire" | "decide";
+
+export const KIND_LABEL: Record<ChangeKind, string> = {
+  new: "New",
+  changed: "Changed",
+  retire: "Retire",
+  decide: "To decide",
+};
+
+/** A change that needs a side picked, not a plain accept. */
+export const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
+
+export function kindOf(c: StudioChange): ChangeKind {
+  if (sided(c)) return "decide";
+  if (c.op.startsWith("add-")) return "new";
+  if (c.op === "merge-capabilities") return "retire";
+  return "changed";
+}
+
+const STATE_WORD = { built: "built", partial: "partly built", missing: "not started" } as const;
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function capabilityOf(doc: StudioDoc, id: string | null) {
+  if (!id) return null;
+  for (const d of doc.domains) {
+    const c = d.capabilities.find((x) => x.id === id);
+    if (c) return { capability: c, feature: d.name };
+  }
+  return null;
+}
+
+/** Where a change lands: its feature, then its capability, when it has one. */
+export function pathOf(doc: StudioDoc, c: StudioChange): { feature: string; capability: string } {
+  const known = capabilityOf(doc, c.capabilityId);
+  return {
+    feature: known?.feature ?? c.domain ?? "",
+    capability: known?.capability.name ?? c.capability?.name ?? "",
+  };
+}
+
+/** The change as a plain sentence: "Mark Desktop app as partly built", "Add epic Search". */
+export function plainTitle(doc: StudioDoc, c: StudioChange): string {
+  const cap = pathOf(doc, c).capability || "this capability";
+  switch (c.op) {
+    case "add-capability":
+      return `Add capability ${c.capability?.name ?? cap}`;
+    case "add-epic": {
+      const n = c.epic?.stories.length ?? 0;
+      return `Add epic ${c.epic?.title ?? c.title}${n ? ` with ${plural(n, "story", "stories")}` : ""}`;
+    }
+    case "add-story":
+      return `Add story ${c.story?.title ?? c.title}`;
+    case "edit-story":
+      return `Reword story ${c.story?.title ?? c.title.replace(/^Reword story /, "")}`;
+    case "merge-capabilities":
+      return `Retire ${plural(c.mergeIds.length, "capability", "capabilities")} into ${cap}`;
+    case "conflict":
+      return `Sources disagree about ${cap}`;
+    case "dispute":
+      return `Specialists disagree about ${cap}`;
+    case "edit-capability": {
+      const f = c.fields ?? {};
+      const keys = Object.keys(f);
+      if (keys.length === 1 && f.state) return `Mark ${cap} as ${STATE_WORD[f.state]}`;
+      if (keys.length === 1 && f.name) return `Rename ${cap} to ${f.name}`;
+      if (keys.length === 1 && "gap" in f)
+        return f.gap ? `Update the gap in ${cap}` : `Close the gap in ${cap}`;
+      if (keys.length === 1 && f.summary) return `Update the description of ${cap}`;
+      const parts = [
+        f.name && "name",
+        f.state && "status",
+        f.summary && "description",
+        "gap" in f && "gap",
+      ].filter(Boolean);
+      return `Update ${cap}: ${parts.join(", ")}`;
+    }
+  }
+}
+
+/** What accepting does to the backlog, in one line. */
+export function impactLine(c: StudioChange): string {
+  switch (c.op) {
+    case "add-capability": {
+      const epics = c.capability?.epics ?? [];
+      const stories = epics.reduce((n, e) => n + e.stories.length, 0);
+      return epics.length
+        ? `Adds a capability with ${plural(epics.length, "epic")} and ${plural(stories, "story", "stories")}`
+        : "Adds a capability, with no epics yet";
+    }
+    case "add-epic":
+      return `Adds 1 epic and ${plural(c.epic?.stories.length ?? 0, "story", "stories")}`;
+    case "add-story":
+      return "Adds 1 story";
+    case "edit-story":
+      return "Rewords 1 story; nothing is added or removed";
+    case "merge-capabilities":
+      return `Folds ${plural(c.mergeIds.length, "capability", "capabilities")} into one`;
+    case "conflict":
+    case "dispute":
+      return "Nothing changes until you pick a side";
+    case "edit-capability": {
+      const keys = Object.keys(c.fields ?? {});
+      if (keys.length === 1 && keys[0] === "state") return "Changes the status only";
+      if (keys.length === 1 && keys[0] === "name") return "Changes the name only";
+      return "Changes the capability's details; no epics or stories change";
+    }
+  }
+}
+
+export interface Verdict {
+  who: StudioDebater;
+  verdict: "agree" | "concern" | "object";
+  line: string;
+}
+
+/** Each specialist's last word on the change, with a verdict. */
+export function verdictsOf(doc: StudioDoc, c: StudioChange): Verdict[] {
+  const debate: StudioDebateTurn[] = doc.scans.find((s) => s.id === c.runId)?.debate ?? [];
+  const last = new Map<StudioDebater, Verdict>();
+  for (const t of debate) {
+    if (!c.debate.includes(t.id) || t.who === "lead" || !t.verdict) continue;
+    last.set(t.who, { who: t.who, verdict: t.verdict, line: t.line });
+  }
+  return [...last.values()];
+}
+
+/** Specialists didn't all agree, or the change is a dispute between them. */
+export const disputed = (doc: StudioDoc, c: StudioChange) =>
+  c.op === "dispute" || verdictsOf(doc, c).some((v) => v.verdict !== "agree");

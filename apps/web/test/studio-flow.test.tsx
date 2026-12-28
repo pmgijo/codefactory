@@ -94,10 +94,15 @@ describe("Product Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: /Synthesize/ }));
     view.unmount();
     view = show("review");
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Accept Add capability Valuer panel/ }),
-    );
-    expect(await screen.findByText(/Nothing to review/)).toBeTruthy();
+    // The list on the left, the first change open beside it; A accepts it.
+    expect(
+      await screen.findByText("Add capability Valuer panel", { selector: "span" }),
+    ).toBeTruthy();
+    const detail = within(screen.getByTestId("studio-review-detail"));
+    expect(detail.getByRole("heading", { name: "Add capability Valuer panel" })).toBeTruthy();
+    expect(detail.getByText(/Adds a capability/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: "a" });
+    expect(await screen.findByText(/All 1 decided/)).toBeTruthy();
     view.unmount();
     // The node view: domains around the product; a domain opens its capabilities as nodes, and
     // one opens its panel.
