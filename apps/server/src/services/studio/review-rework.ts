@@ -3,6 +3,7 @@ import type {
   StudioChange,
   StudioDebateTurn,
   StudioDoc,
+  StudioGap,
   StudioView,
 } from "@codefactory/contracts";
 import { z } from "zod";
@@ -20,7 +21,14 @@ import { evidenceLines, SYNTH_SYSTEM } from "./synth-prompts";
  * back through the lead and the specialists and puts the rework back in Review for them.
  */
 
-type Edit = Omit<EditStudioChangeRequest, "accept">;
+type Edit = Omit<EditStudioChangeRequest, "accept" | "gap"> & { gap?: string | null };
+
+/** The gap with the person's words for what's missing; null when they leave it unchanged. */
+function gapOf(gap: StudioGap | null, line: string | null | undefined): StudioGap | null {
+  if (line === null || line === undefined) return gap;
+  if (!line) return null;
+  return { impact: gap?.impact ?? "medium", line, goalId: gap?.goalId ?? null };
+}
 
 /** The change with what it becomes replaced by the edit, or null when it can't be edited. */
 export function editedChange(doc: StudioDoc, c: StudioChange, e: Edit): StudioChange | null {
@@ -34,6 +42,7 @@ export function editedChange(doc: StudioDoc, c: StudioChange, e: Edit): StudioCh
         name: e.title,
         summary: e.summary,
         state: e.state ?? c.capability.state,
+        gap: gapOf(c.capability.gap, e.gap),
       };
       return {
         ...c,
@@ -50,6 +59,7 @@ export function editedChange(doc: StudioDoc, c: StudioChange, e: Edit): StudioCh
         ...c.fields,
         ...(e.summary ? { summary: e.summary } : {}),
         ...(e.state ? { state: e.state } : {}),
+        ...(e.gap !== null ? { gap: gapOf(c.fields.gap ?? was?.gap ?? null, e.gap) } : {}),
       };
       return {
         ...c,

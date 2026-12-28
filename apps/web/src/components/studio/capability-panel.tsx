@@ -14,7 +14,7 @@ import { BreakDownButton, evidenceFrom } from "./synth-bits";
 export const LOOK_LABEL: Record<CapabilityLook, string> = {
   built: "Built",
   partial: "Partly built",
-  missing: "Missing",
+  missing: "Not started",
 };
 
 /** A capability's mark: green when built, half when partly built, an outline when missing. */

@@ -3,7 +3,6 @@ import {
   ChevronRight,
   Code2,
   FileText,
-  Layers,
   MessageSquareText,
   MessagesSquare,
   Pencil,
@@ -14,7 +13,6 @@ import { cn } from "@/lib/utils";
 import { Before, Side, Sides } from "./change-parts";
 import { DecideButton, DecidedPill } from "./decide-buttons";
 import { AskForm, EditForm, editable, ReworkNote } from "./review-actions";
-import { KindIcon } from "./review-list";
 import {
   impactLine,
   KIND_LABEL,
@@ -164,7 +162,6 @@ function Crumbs({ view, item }: { view: StudioView; item: ReviewItem }) {
   const kind = kindOf(first);
   return (
     <p className="flex min-w-0 items-center gap-1 text-2xs text-muted-foreground">
-      {item.type === "bundle" ? <Layers className="size-3.5 shrink-0" /> : <KindIcon kind={kind} />}
       <span className="sr-only">{KIND_LABEL[kind]}</span>
       {(item.type === "bundle" ? item.feature : path.feature) && (
         <span className="truncate">{item.type === "bundle" ? item.feature : path.feature}</span>

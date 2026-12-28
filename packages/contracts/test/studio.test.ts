@@ -204,6 +204,7 @@ describe("studio current state", () => {
     expect(EditStudioChangeRequest.parse({ title: " Pick a slot " })).toMatchObject({
       title: "Pick a slot",
       state: null,
+      gap: null,
       accept: false,
     });
     expect(() => ReworkStudioChangeRequest.parse({ note: "  " })).toThrow();

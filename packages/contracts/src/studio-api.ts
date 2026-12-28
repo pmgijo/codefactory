@@ -143,6 +143,8 @@ export const EditStudioChangeRequest = z.object({
   title: z.string().trim().min(1).max(400),
   summary: z.string().trim().max(4_000).default(""),
   state: z.enum(["built", "partial", "missing"]).nullable().default(null),
+  /** What is still missing (a capability's gap); null leaves it as it is, "" clears it. */
+  gap: z.string().trim().max(1_000).nullable().default(null),
   acceptanceCriteria: z.array(z.string().trim().min(1).max(1_000)).max(12).default([]),
   accept: z.boolean().default(false),
 });

@@ -94,7 +94,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
               <option value="all">Everything</option>
               <option value="impact">High impact gaps</option>
               <option value="decide">Waiting on your yes</option>
-              <option value="partial">Partial only</option>
+              <option value="partial">Partly built only</option>
               <option value="missing">Not started only</option>
             </select>
           </label>

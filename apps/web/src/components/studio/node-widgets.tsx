@@ -279,8 +279,8 @@ export function Lane({
 }
 
 export function Legend() {
-  const item = (mark: Mark, label: string) => (
-    <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+  const item = (mark: Mark, label: string, hint: string) => (
+    <span key={label} title={hint} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       <span style={markStyle(mark)} />
       {label}
     </span>
@@ -295,10 +295,10 @@ export function Legend() {
         color: "var(--muted-foreground)",
       }}
     >
-      {item("done", "Done")}
-      {item("partial", "Partial")}
-      {item("missing", "Not started")}
-      {item("proposed", "Needs your yes")}
+      {item("done", "Built", "Works end to end")}
+      {item("partial", "Partly built", "Some of it exists, with a gap")}
+      {item("missing", "Not started", "Nothing of it exists yet")}
+      {item("proposed", "Needs your yes", "Proposed stories waiting for your accept")}
     </div>
   );
 }
