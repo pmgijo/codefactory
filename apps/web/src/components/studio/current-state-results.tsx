@@ -1,10 +1,9 @@
 import type { StudioAppProfile, StudioView } from "@codefactory/contracts";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleX, Search } from "lucide-react";
+import { CircleX, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { type BuiltCapability, UnitChip, unitKind, unitName } from "./current-state-bits";
+import { type BuiltCapability, mainParts, unitKind, unitName } from "./current-state-bits";
 import { BuiltCapabilityPanel, UnitPanel } from "./current-state-panels";
 import { time } from "./source-rows";
 import { usageText } from "./synth-bits";
@@ -21,7 +20,7 @@ type Open = { kind: "capability"; c: BuiltCapability } | { kind: "unit"; module:
 const SWITCH =
   "flex h-[26px] items-center rounded-[5px] px-2.5 text-xs text-muted-foreground hover:text-foreground";
 
-export function CurrentStateResults({ projectId, view }: { projectId: string; view: StudioView }) {
+export function CurrentStateResults({ view }: { view: StudioView }) {
   const cb = view.doc.codebase;
   const profiles = view.doc.appProfiles;
   const [mode, setMode] = useState<Mode>("areas");
@@ -49,58 +48,49 @@ export function CurrentStateResults({ projectId, view }: { projectId: string; vi
       .includes(needle);
   const sum = (k: "screens" | "endpoints") => profiles.reduce((n, p) => n + p[k].length, 0);
   const stats: [string, number, string][] = [
-    ["Parts mapped", cb.units, "Apps, packages or modules, each read by its own agent"],
-    ["Capabilities built", capabilities.length, "What the code already does for users"],
-    ["Screens", sum("screens"), "Pages and routes users see"],
-    ["Endpoints", sum("endpoints"), "APIs, jobs and messages it handles"],
+    [
+      "parts",
+      cb.units,
+      `Apps, packages or modules, found as ${cb.how || "folders"}; each read by its own agent`,
+    ],
+    ["capabilities", capabilities.length, "What the code already does for users"],
+    ["screens", sum("screens"), "Pages and routes users see"],
+    ["endpoints", sum("endpoints"), "APIs, jobs and messages it handles"],
   ];
   const unit = open?.kind === "unit" ? profiles.find((p) => p.module === open.module) : undefined;
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
-        <div className="space-y-3 border-b border-border px-5 py-4">
-          <div className="flex flex-wrap items-start gap-x-6 gap-y-1">
-            <p
-              className="min-w-0 flex-1 text-xs leading-relaxed"
-              data-testid="current-state-summary"
-            >
-              Found <b>{capabilities.length} capabilities already built</b> across{" "}
-              <b>
-                {cb.units} {cb.units === 1 ? "part" : "parts"}
-              </b>{" "}
-              of this repository, in {cb.asIs.length} business{" "}
-              {cb.asIs.length === 1 ? "area" : "areas"}. Synthesize uses these as what is already
-              built, then compares your Vision and Sources with them to find the gaps to build.
-            </p>
-            <Link
-              to="/projects/$projectId/studio"
-              params={{ projectId }}
-              search={{ page: "vision" }}
-              className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              Next: Vision <ArrowRight className="size-3" />
-            </Link>
-          </div>
-          <dl className="flex flex-wrap divide-x divide-border">
-            {stats.map(([label, n, hint]) => (
-              <div key={label} className="flex flex-col gap-0.5 px-4 first:pl-0" title={hint}>
-                <dd className="text-sm font-semibold tabular-nums">{n.toLocaleString()}</dd>
-                <dt className="text-2xs text-muted-foreground">{label}</dt>
-              </div>
-            ))}
-          </dl>
-          <p className="text-2xs text-muted-foreground">
-            {cb.finishedAt ? `Mapped ${time(cb.finishedAt)}` : "Not finished"}
-            {cb.how ? ` · parts found as ${cb.how}` : ""} · last refresh mapped {cb.refreshed} and
-            kept {cb.reused} unchanged · {usageText(cb.usage)}
+        <div className="space-y-2 border-b border-border px-5 py-3">
+          <p className="text-xs leading-relaxed" data-testid="current-state-summary">
+            <b>{capabilities.length} capabilities</b> are already built across{" "}
+            <b>
+              {cb.units} {cb.units === 1 ? "part" : "parts"}
+            </b>{" "}
+            of this repo. Synthesize treats them as built and looks for the gaps against your Vision
+            and Sources.
           </p>
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              {stats.map(([label, n, hint]) => (
+                <div key={label} className="flex items-baseline gap-1.5" title={hint}>
+                  <dd className="text-xs font-semibold tabular-nums">{n.toLocaleString()}</dd>
+                  <dt className="text-2xs text-muted-foreground">{label}</dt>
+                </div>
+              ))}
+            </dl>
+            <p className="ml-auto text-2xs text-muted-foreground">
+              {cb.finishedAt ? `Mapped ${time(cb.finishedAt)}` : "Not finished"} · last refresh
+              mapped {cb.refreshed}, kept {cb.reused} · {usageText(cb.usage)}
+            </p>
+          </div>
           {cb.error && (
             <p className="flex items-center gap-1.5 text-xs text-status-failed">
               <CircleX className="size-3.5 shrink-0" /> {cb.error}
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 px-5 py-2">
           <div
             className="flex rounded-md border border-border p-0.5"
             role="tablist"
@@ -150,16 +140,6 @@ export function CurrentStateResults({ projectId, view }: { projectId: string; vi
             onOpen={(module) => setOpen({ kind: "unit", module })}
           />
         )}
-        <div className="mt-auto flex justify-end px-5 py-4">
-          <Link
-            to="/projects/$projectId/studio"
-            params={{ projectId }}
-            search={{ page: "vision" }}
-            className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-          >
-            Next: Vision <ArrowRight className="size-3" />
-          </Link>
-        </div>
       </div>
       {open?.kind === "capability" && (
         <BuiltCapabilityPanel
@@ -231,34 +211,18 @@ function Areas({
                   key={c.name}
                   type="button"
                   onClick={() => onOpen(c)}
-                  className="flex flex-col gap-1 rounded-md px-2.5 py-2 text-left transition-[filter] hover:brightness-110"
-                  style={{
-                    background: "var(--st-card)",
-                    border: `1px solid ${on ? "var(--st-done)" : "var(--st-line)"}`,
-                  }}
-                >
-                  <span className="flex items-start gap-2">
-                    <span
-                      className="mt-1 size-1.5 shrink-0 rounded-full"
-                      style={{ background: "var(--st-done)" }}
-                    />
-                    <span className="line-clamp-2 text-xs leading-tight font-medium">{c.name}</span>
-                  </span>
-                  {c.summary && (
-                    <span className="line-clamp-2 pl-3.5 text-2xs text-muted-foreground">
-                      {c.summary}
-                    </span>
+                  className={cn(
+                    "flex flex-col gap-0.5 rounded-md border px-2.5 py-1.5 text-left transition-colors hover:bg-accent/60",
+                    on ? "border-primary/60 bg-accent/60" : "border-border",
                   )}
-                  {c.units.length > 0 && (
-                    <span className="flex flex-wrap gap-1 pl-3.5">
-                      {c.units.slice(0, 2).map((u) => (
-                        <UnitChip key={u} module={u} />
-                      ))}
-                      {c.units.length > 2 && (
-                        <span className="text-2xs text-muted-foreground">
-                          +{c.units.length - 2}
-                        </span>
-                      )}
+                >
+                  <span className="line-clamp-2 text-xs font-medium">{c.name}</span>
+                  {c.summary && (
+                    <span className="line-clamp-2 text-2xs text-muted-foreground">{c.summary}</span>
+                  )}
+                  {mainParts(c.units).length > 0 && (
+                    <span className="truncate font-mono text-2xs text-muted-foreground/80">
+                      {mainParts(c.units).join(" · ")}
                     </span>
                   )}
                 </button>

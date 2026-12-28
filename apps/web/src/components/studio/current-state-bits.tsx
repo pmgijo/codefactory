@@ -21,6 +21,18 @@ export function unitKind(module: string): string {
   return "Module";
 }
 
+const SHARED = /(^|\/)(contracts?|shared|common|ui|config|types?|utils?|core|lib)$/i;
+
+/**
+ * The parts that really do a capability, for a tile: shared packages (contracts, types, ui,
+ * config) are left out unless they're all there is, and at most two are named.
+ */
+export function mainParts(units: string[]): string[] {
+  const main = units.filter((u) => !SHARED.test(u));
+  const list = main.length > 0 ? main : units;
+  return list.length > 2 ? [...list.slice(0, 2), `+${list.length - 2}`] : list;
+}
+
 /** The units a unit uses, matched by folder name, and the units that use it. */
 export function links(profiles: StudioAppProfile[], p: StudioAppProfile) {
   const base = (m: string) => m.split("/").pop()?.toLowerCase() ?? m;

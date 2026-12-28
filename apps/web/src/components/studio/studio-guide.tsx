@@ -56,17 +56,22 @@ function done(view: StudioView): Record<Step, boolean> {
   };
 }
 
-/** The step to do next: the first that isn't done. */
-function nextStep(view: StudioView): Step | null {
-  const d = done(view);
-  return STEPS.find((s) => !d[s.key])?.key ?? null;
+/** The step after the page you're on, in the path's order. */
+function stepAfter(page: StudioPageKey): (typeof STEPS)[number] | null {
+  const at = STEPS.findIndex(
+    (s) => s.page === page || (page === "evidence" && s.key === "sources"),
+  );
+  if (at < 0) return null;
+  // Review changes lives on the Synthesize page, so its next is the backlog.
+  const next = STEPS.slice(at + 1).find((s) => s.page !== page);
+  return next && next.key !== "factory" ? next : null;
 }
 
 /**
- * The studio's path, under each page's header: Current state, Vision, Sources, Synthesize, Review changes,
- * Backlog, Factory, each
- * ticked once done, the page you're on marked, a line on what to do here, and a link to the
- * next step that isn't done.
+ * The studio's path, one compact row under each page's header: Current state, Vision, Sources,
+ * Synthesize, Review changes, Backlog, Factory. Each step is numbered, ticked once done, and says
+ * what it holds; hovering it says what it's for. The page you're on is marked, and one Next link
+ * on the right goes to the step after it.
  */
 export function StudioGuide({
   projectId,
@@ -78,54 +83,53 @@ export function StudioGuide({
   page: StudioPageKey;
 }) {
   const d = done(view);
-  const next = nextStep(view);
-  // What each input holds, on its chip, with what synthesis takes from it on hover.
   const inputs = Object.fromEntries(synthInputs(view).map((i) => [i.page, i]));
   const pending = pendingChanges(view.doc).length;
-  const extra = (s: (typeof STEPS)[number]) =>
-    s.key === "review"
-      ? pending
-        ? `${pending}`
-        : null
-      : s.key === "synthesize"
-        ? null
-        : (inputs[s.page]?.value ?? null);
+  const lastRun = view.doc.scans.find((s) => s.status === "done")?.finishedAt;
+  const extra = (s: (typeof STEPS)[number]): string | null => {
+    if (s.key === "review") return pending ? `${pending} to review` : null;
+    if (s.key === "synthesize") {
+      if (view.doc.scans[0]?.status === "running") return "running";
+      return lastRun
+        ? new Date(lastRun).toLocaleDateString(undefined, { day: "numeric", month: "short" })
+        : "not run";
+    }
+    return inputs[s.page]?.value ?? null;
+  };
   const here = (s: (typeof STEPS)[number]) =>
     (s.page === page || (page === "evidence" && s.key === "sources")) &&
     s.key !== "factory" &&
     s.key !== "review";
-  const nextStepDef = STEPS.find((s) => s.key === next);
-  const showNext = nextStepDef && !here(nextStepDef) && nextStepDef.key !== "factory";
+  const next = stepAfter(page);
   return (
     <div
-      className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border px-5 py-2"
+      className="flex h-10 shrink-0 items-center gap-4 border-b border-border px-5"
       data-testid="studio-guide"
     >
-      <ol className="flex items-center gap-1" aria-label="Product Studio steps">
+      <ol
+        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scroll-thin"
+        aria-label="Product Studio steps"
+      >
         {STEPS.map((s, i) => (
-          <li key={s.key} className="flex items-center gap-1">
-            {i > 0 && <span className="h-px w-3 bg-border" aria-hidden="true" />}
+          <li key={s.key} className="flex shrink-0 items-center gap-1">
+            {i > 0 && <span className="h-px w-2.5 bg-border" aria-hidden="true" />}
             <Link
               to="/projects/$projectId/studio"
               params={{ projectId }}
               search={{ page: s.page }}
-              title={
-                ["current", "vision", "sources"].includes(s.key) ? inputs[s.page]?.gives : undefined
-              }
+              title={inputs[s.page]?.gives ?? NOW[s.page]}
               aria-current={here(s) ? "step" : undefined}
               className={cn(
-                "flex h-6 items-center gap-1.5 rounded-full border px-2 text-2xs transition-colors hover:bg-accent",
+                "flex h-6 items-center gap-1.5 rounded-full border px-2 text-2xs whitespace-nowrap transition-colors hover:bg-accent",
                 here(s)
-                  ? "border-primary/60 text-foreground"
-                  : d[s.key]
-                    ? "border-border text-muted-foreground"
-                    : "border-dashed border-border text-muted-foreground",
+                  ? "border-primary/60 bg-accent text-foreground"
+                  : "border-border text-muted-foreground",
               )}
             >
               {d[s.key] ? (
                 <Check className="size-3 text-status-done" />
               ) : (
-                <span className="tabular-nums">{i + 1}</span>
+                <span className="w-3 text-center tabular-nums">{i + 1}</span>
               )}
               {s.label}
               {extra(s) && <span className="text-muted-foreground">· {extra(s)}</span>}
@@ -133,15 +137,14 @@ export function StudioGuide({
           </li>
         ))}
       </ol>
-      <p className="min-w-0 flex-1 text-xs text-muted-foreground">{NOW[page]}</p>
-      {showNext && nextStepDef && (
+      {next && (
         <Link
           to="/projects/$projectId/studio"
           params={{ projectId }}
-          search={{ page: nextStepDef.page }}
-          className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          search={{ page: next.page }}
+          className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
         >
-          Next: {nextStepDef.label} <ArrowRight className="size-3" />
+          Next: {next.label} <ArrowRight className="size-3" />
         </Link>
       )}
     </div>

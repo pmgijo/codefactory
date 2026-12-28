@@ -1,6 +1,5 @@
 import type { StudioAppProfile, StudioView } from "@codefactory/contracts";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
+import { Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { CurrentStateResults } from "./current-state-results";
@@ -43,26 +42,26 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
   const cb = view.doc.codebase;
   return (
     <>
-      <StudioHeader title="Current state" detail="What the existing code already does">
+      <StudioHeader title="Current state">
         {cb && <MapCodebaseButton projectId={projectId} view={view} />}
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page="current" />
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {!view.code.real && !cb ? (
-          <NotNeeded projectId={projectId} view={view} />
+          <NotNeeded view={view} />
         ) : !cb ? (
           <FirstTime projectId={projectId} view={view} />
         ) : cb.status === "indexing" ? (
           <Progress view={view} />
         ) : (
-          <CurrentStateResults projectId={projectId} view={view} />
+          <CurrentStateResults view={view} />
         )}
       </div>
     </>
   );
 }
 
-function NotNeeded({ projectId, view }: { projectId: string; view: StudioView }) {
+function NotNeeded({ view }: { view: StudioView }) {
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-3 px-6 py-16 text-center">
       <span className="flex size-9 items-center justify-center rounded-full bg-status-done/15">
@@ -74,14 +73,6 @@ function NotNeeded({ projectId, view }: { projectId: string; view: StudioView })
         {view.code.sourceFiles === 1 ? "file" : "files"}, so nothing is built yet. Synthesis treats
         every capability as new. Once real code is here, this step offers to map it.
       </p>
-      <Link
-        to="/projects/$projectId/studio"
-        params={{ projectId }}
-        search={{ page: "vision" }}
-        className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-      >
-        Next: Vision <ArrowRight className="size-3" />
-      </Link>
     </div>
   );
 }
