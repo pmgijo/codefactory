@@ -132,11 +132,11 @@ export function breakdownEpics(cap: StudioCapability, answer: BreakdownAnswer): 
   return out;
 }
 
-const storyText = (s: StudioStory) =>
+export const storyText = (s: StudioStory) =>
   [s.title, s.summary, ...s.acceptanceCriteria.map((c) => `- ${c}`)].filter(Boolean).join("\n");
 const STATE_WORD = { built: "built", partial: "partly built", missing: "not started" } as const;
 
-const capText = (c: StudioCapability) =>
+export const capText = (c: StudioCapability) =>
   [
     `${c.name} (${STATE_WORD[c.state]})`,
     c.summary,
@@ -182,6 +182,9 @@ export function diffMap(
     debate: [],
     status: "pending",
     resolution: null,
+    edited: false,
+    original: null,
+    rework: null,
   });
   for (const d of proposed)
     for (const c of d.capabilities) {

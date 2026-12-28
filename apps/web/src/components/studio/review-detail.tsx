@@ -1,10 +1,19 @@
 import { STUDIO_CODE_SOURCE, type StudioChange, type StudioView } from "@codefactory/contracts";
-import { ChevronRight, Code2, FileText, Layers, MessagesSquare } from "lucide-react";
+import {
+  ChevronRight,
+  Code2,
+  FileText,
+  Layers,
+  MessageSquareText,
+  MessagesSquare,
+  Pencil,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Before, Side, Sides } from "./change-parts";
 import { DecideButton, DecidedPill } from "./decide-buttons";
+import { AskForm, EditForm, editable, ReworkNote } from "./review-actions";
 import { KindIcon } from "./review-list";
 import {
   impactLine,
@@ -27,16 +36,24 @@ import { DEBATER_LABEL, evidenceFrom } from "./synth-bits";
  * to the backlog, Now beside Becomes and why; the specialists and findings behind it wait under
  * "Show reasoning". A bundle lists the edits it holds, each with what it becomes.
  */
+export type DetailMode = "view" | "edit" | "ask";
+
 export function ReviewDetail({
+  projectId,
   view,
   item,
   busy,
+  mode,
+  onMode,
   onDecide,
   onShowDebate,
 }: {
+  projectId: string;
   view: StudioView;
   item: ReviewItem;
   busy: boolean;
+  mode: DetailMode;
+  onMode: (mode: DetailMode) => void;
   onDecide: (decision: "accept" | "reject", pick?: string) => void;
   onShowDebate: (change: StudioChange) => void;
 }) {
@@ -73,7 +90,8 @@ export function ReviewDetail({
               <DecideButton
                 kind="accept"
                 wide={item.type === "bundle"}
-                disabled={busy}
+                disabled={busy || first.rework?.status === "running"}
+                className="border-status-done/50 bg-status-done/10 text-status-done"
                 onClick={() => onDecide("accept")}
               >
                 {item.type === "bundle" ? "Accept all" : undefined}
@@ -84,6 +102,26 @@ export function ReviewDetail({
           <DecidedPill status={first.status === "accepted" ? "accepted" : "rejected"} />
         )}
       </div>
+      {item.type === "change" && editable(first) && mode === "view" && (
+        <div className="flex shrink-0 gap-1 border-b border-border px-3 py-1">
+          <Button
+            size="xs"
+            variant="ghost"
+            className="text-muted-foreground"
+            onClick={() => onMode("edit")}
+          >
+            <Pencil /> Edit
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            className="text-muted-foreground"
+            onClick={() => onMode("ask")}
+          >
+            <MessageSquareText /> Ask for changes
+          </Button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 text-xs scroll-thin">
         {item.type === "bundle" ? (
           <ul className="space-y-4">
@@ -94,14 +132,26 @@ export function ReviewDetail({
               </li>
             ))}
           </ul>
-        ) : (
-          <ChangeBody
+        ) : mode === "edit" && editable(first) ? (
+          <EditForm
+            projectId={projectId}
             view={view}
             change={first}
-            busy={busy}
-            onDecide={onDecide}
-            onShowDebate={onShowDebate}
+            onDone={() => onMode("view")}
           />
+        ) : mode === "ask" && editable(first) ? (
+          <AskForm projectId={projectId} change={first} onDone={() => onMode("view")} />
+        ) : (
+          <>
+            <ReworkNote projectId={projectId} change={first} />
+            <ChangeBody
+              view={view}
+              change={first}
+              busy={busy}
+              onDecide={onDecide}
+              onShowDebate={onShowDebate}
+            />
+          </>
         )}
       </div>
     </StudioSidePanel>
@@ -194,7 +244,7 @@ function ChangeBody({
             <p>{change.why}</p>
           </Section>
         ))}
-      {(verdicts.length > 0 || findings.length > 0) && (
+      {(verdicts.length > 0 || findings.length > 0 || change.original) && (
         <button
           type="button"
           aria-expanded={reasoning}
@@ -204,6 +254,13 @@ function ChangeBody({
           <ChevronRight className={cn("size-3 transition-transform", reasoning && "rotate-90")} />
           How this was decided
         </button>
+      )}
+      {reasoning && change.original && (
+        <Section title="What the panel proposed">
+          <p className="whitespace-pre-wrap text-muted-foreground">
+            {change.original.after ?? change.original.title}
+          </p>
+        </Section>
       )}
       {reasoning && verdicts.length > 0 && (
         <Section title="Specialists" aside={verdictSummary(verdicts)}>

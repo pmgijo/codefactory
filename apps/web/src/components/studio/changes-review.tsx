@@ -4,7 +4,8 @@ import { ArrowRight, CheckCheck, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { ReviewDetail } from "./review-detail";
+import { editable } from "./review-actions";
+import { type DetailMode, ReviewDetail } from "./review-detail";
 import { TierSection, useDecideMany } from "./review-list";
 import { mapPoints, sided } from "./review-model";
 import { buildTiers, changesOf, type ReviewItem, type Tier } from "./review-tiers";
@@ -52,7 +53,12 @@ export function ChangesReview({
   const isOpen = (t: Tier) => opened[t] ?? (t === "needs" || t === firstWaiting);
   const order = tiers.filter((t) => isOpen(t.tier)).flatMap((t) => t.order);
   const everything = tiers.flatMap((t) => t.order);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedIdRaw] = useState<string | null>(null);
+  const [mode, setMode] = useState<DetailMode>("view");
+  const setSelectedId = (id: string | null) => {
+    setSelectedIdRaw(id);
+    setMode("view");
+  };
   const selected: ReviewItem | null =
     everything.find((i) => i.id === selectedId) ?? order[0] ?? null;
 
@@ -116,6 +122,8 @@ export function ChangesReview({
       else if (k === "k" || k === "arrowup") move(-1);
       else if (k === "a" && selected) decide(selected, "accept");
       else if (k === "r" && selected) decide(selected, "reject");
+      else if ((k === "e" || k === "c") && selected?.type === "change" && editable(selected.change))
+        setMode(k === "e" ? "edit" : "ask");
       else return;
       e.preventDefault();
     };
@@ -299,6 +307,12 @@ export function ChangesReview({
             <span>
               <Key>R</Key> reject
             </span>
+            <span>
+              <Key>E</Key> edit
+            </span>
+            <span>
+              <Key>C</Key> ask for changes
+            </span>
             <span className={cn("ml-auto truncate")}>
               Deciding moves on to the next line waiting
             </span>
@@ -306,9 +320,12 @@ export function ChangesReview({
         </div>
         {selected && (
           <ReviewDetail
+            projectId={projectId}
             view={view}
             item={selected}
             busy={busy}
+            mode={mode}
+            onMode={setMode}
             onDecide={(decision, pick) => decide(selected, decision, pick)}
             onShowDebate={onShowDebate}
           />

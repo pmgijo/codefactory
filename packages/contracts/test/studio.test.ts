@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { AddStudioSignalRequest, EventEnvelope, StudioDoc, StudioView } from "../src";
+import {
+  AddStudioSignalRequest,
+  EditStudioChangeRequest,
+  EventEnvelope,
+  ReworkStudioChangeRequest,
+  StudioChange,
+  StudioDoc,
+  StudioView,
+} from "../src";
 
 const at = "2026-12-27T10:00:00.000Z";
 
@@ -176,5 +184,28 @@ describe("studio current state", () => {
     expect(StudioDoc.parse(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
     expect(doc.appProfiles[0]?.endpoints).toEqual([]);
     expect(doc.codebase?.usage.calls).toBe(0);
+  });
+
+  it("keeps a change the person edited or asked to rework", () => {
+    const change = StudioChange.parse({
+      id: "x1",
+      runId: "r1",
+      op: "add-story",
+      title: "Add story Pick a slot",
+      edited: true,
+      original: { title: "Add story Pick slot", after: "Pick slot" },
+      rework: { note: "Make it one week ahead", status: "running", at },
+    });
+    expect(StudioChange.parse(JSON.parse(JSON.stringify(change)))).toEqual(change);
+    expect(change.rework?.error).toBeNull();
+    expect(StudioChange.parse({ id: "x2", runId: "r1", op: "add-story", title: "t" }).edited).toBe(
+      false,
+    );
+    expect(EditStudioChangeRequest.parse({ title: " Pick a slot " })).toMatchObject({
+      title: "Pick a slot",
+      state: null,
+      accept: false,
+    });
+    expect(() => ReworkStudioChangeRequest.parse({ note: "  " })).toThrow();
   });
 });

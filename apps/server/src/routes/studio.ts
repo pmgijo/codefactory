@@ -8,8 +8,10 @@ import {
   DecideStudioStoriesRequest,
   DismissStudioFindingsRequest,
   DraftStudioVisionRequest,
+  EditStudioChangeRequest,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
+  ReworkStudioChangeRequest,
   RunStudioScanRequest,
   ScanLegacyModuleRequest,
   StudioBrainstormRequest,
@@ -112,6 +114,17 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
       c.json<StudioView>(s.studio.review.decide(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/changes/:changeId/edit", jsonBody(EditStudioChangeRequest), (c) =>
+      c.json<StudioView>(s.studio.rework.edit(id(c), c.req.param("changeId"), c.req.valid("json"))),
+    )
+    .post("/:id/studio/changes/:changeId/rework", jsonBody(ReworkStudioChangeRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.rework.rework(id(c), c.req.param("changeId"), c.req.valid("json").note),
+      ),
+    )
+    .delete("/:id/studio/changes/:changeId/rework", (c) =>
+      c.json<StudioView>(s.studio.rework.cancel(id(c), c.req.param("changeId"))),
     )
     .post("/:id/studio/sources/:sourceId/evidence", (c) =>
       c.json<StudioView>(s.studio.evidence.read(id(c), c.req.param("sourceId"))),

@@ -74,7 +74,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     legacy.set(projectId, (legacy.get(projectId) ?? []).map(f));
     return view(projectId);
   };
-  return {
+  const client: StudioApi = {
     // The mock hands stories over at once, with made-up issue numbers.
     handStories: async (projectId, storyIds) => {
       const handed: { storyId: string; number: number; url: string; jiraKey: null }[] = [];
@@ -250,6 +250,48 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         });
         return { ...d, domains, changes };
       }),
+    // The mock keeps the person's edit (and accepts it when asked), and reworks a change at once.
+    editChange: async (projectId, changeId, req) => {
+      const v = await change(projectId, (d) => ({
+        ...d,
+        changes: d.changes.map((c) =>
+          c.id === changeId
+            ? {
+                ...c,
+                edited: true,
+                original: c.original ?? { title: c.title, after: c.after },
+                after: [req.title, req.summary, ...req.acceptanceCriteria.map((a) => `- ${a}`)]
+                  .filter(Boolean)
+                  .join("\n"),
+                ...(c.capability
+                  ? { capability: { ...c.capability, name: req.title, summary: req.summary } }
+                  : {}),
+              }
+            : c,
+        ),
+      }));
+      return req.accept
+        ? client.decideChanges(projectId, { ids: [changeId], decision: "accept", pick: null })
+        : v;
+    },
+    reworkChange: async (projectId, changeId, note) =>
+      change(projectId, (d) => ({
+        ...d,
+        changes: d.changes.map((c) =>
+          c.id === changeId
+            ? {
+                ...c,
+                after: `${c.after ?? ""}\n(Reworked: ${note})`.trim(),
+                rework: { note, status: "done" as const, error: null, at: now() },
+              }
+            : c,
+        ),
+      })),
+    cancelRework: async (projectId, changeId) =>
+      change(projectId, (d) => ({
+        ...d,
+        changes: d.changes.map((c) => (c.id === changeId ? { ...c, rework: null } : c)),
+      })),
     addSignal: async (projectId, req) =>
       change(projectId, (d) => ({
         ...d,
@@ -501,4 +543,5 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     discardVision: async (projectId) =>
       change(projectId, (d) => ({ ...d, vision: { draft: null } })),
   };
+  return client;
 }

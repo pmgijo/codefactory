@@ -5,6 +5,7 @@ import {
   type AdoptStudioIdeasRequest,
   type DecideStudioChangesRequest,
   type DecideStudioStoriesRequest,
+  type EditStudioChangeRequest,
   HandStudioStoriesResponse,
   type StudioBrainstormRequest,
   StudioView,
@@ -53,6 +54,16 @@ export interface StudioApi {
   readEvidence(projectId: string, sourceId: string): Promise<StudioView>;
   /** Accept or reject changes a synthesis proposed; 400 `studio_change_not_found`. */
   decideChanges(projectId: string, req: DecideStudioChangesRequest): Promise<StudioView>;
+  /** Edit what a waiting change becomes; with `accept`, apply it as edited. */
+  editChange(
+    projectId: string,
+    changeId: string,
+    req: EditStudioChangeRequest,
+  ): Promise<StudioView>;
+  /** Send one waiting change back to the panel with a note; 409 `studio_rework_running`. */
+  reworkChange(projectId: string, changeId: string, note: string): Promise<StudioView>;
+  /** Stop waiting for a change's rework. */
+  cancelRework(projectId: string, changeId: string): Promise<StudioView>;
   /** Add an audit finding, incident, feedback or metric as a change signal. */
   addSignal(projectId: string, req: AddStudioSignalRequest): Promise<StudioView>;
   /** Read the sources again for changed clauses; 409 `studio_watch_running`. */
@@ -113,6 +124,10 @@ export function httpStudioApi(http: Fetcher): StudioApi {
       post(`${base(id)}/findings/dismiss`, { ids, dismissed }, asView),
     readEvidence: (id, s) => post(`${base(id)}/sources/${enc(s)}/evidence`, {}, asView),
     decideChanges: (id, req) => post(`${base(id)}/changes/decide`, req, asView),
+    editChange: (id, c, req) => post(`${base(id)}/changes/${enc(c)}/edit`, req, asView),
+    reworkChange: (id, c, note) => post(`${base(id)}/changes/${enc(c)}/rework`, { note }, asView),
+    cancelRework: (id, c) =>
+      call("DELETE", `${base(id)}/changes/${enc(c)}/rework`, undefined, asView),
     addSignal: (id, req) => post(`${base(id)}/signals`, req, asView),
     checkSignals: (id) => post(`${base(id)}/signals/check`, {}, asView),
     draftSignal: (id, g) => post(`${base(id)}/signals/${enc(g)}/draft`, {}, asView),

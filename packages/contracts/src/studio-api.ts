@@ -134,6 +134,26 @@ export const DecideStudioChangesRequest = z.object({
 });
 export type DecideStudioChangesRequest = z.infer<typeof DecideStudioChangesRequest>;
 
+/**
+ * The person's edit of what a waiting change becomes: its title, description, status (for a
+ * capability) and acceptance criteria (for a story). Only the parts that apply are used; with
+ * `accept`, the edited change is applied to the map at once.
+ */
+export const EditStudioChangeRequest = z.object({
+  title: z.string().trim().min(1).max(400),
+  summary: z.string().trim().max(4_000).default(""),
+  state: z.enum(["built", "partial", "missing"]).nullable().default(null),
+  acceptanceCriteria: z.array(z.string().trim().min(1).max(1_000)).max(12).default([]),
+  accept: z.boolean().default(false),
+});
+export type EditStudioChangeRequest = z.infer<typeof EditStudioChangeRequest>;
+
+/** Ask the panel to rework one waiting change, following the person's note. */
+export const ReworkStudioChangeRequest = z.object({
+  note: z.string().trim().min(1).max(2_000),
+});
+export type ReworkStudioChangeRequest = z.infer<typeof ReworkStudioChangeRequest>;
+
 /** Start a synthesis; `focus` names one domain or area to scan, empty for the whole product. */
 export const RunStudioScanRequest = z.object({
   focus: z.string().trim().max(200).default(""),

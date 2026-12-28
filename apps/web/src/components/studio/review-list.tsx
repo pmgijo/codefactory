@@ -1,5 +1,5 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
-import { ChevronRight, GitMerge, Layers, PencilLine, Plus, Scale } from "lucide-react";
+import { ChevronRight, GitMerge, Layers, Loader2, PencilLine, Plus, Scale } from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -113,6 +113,11 @@ function Row({
       >
         {item.type === "bundle" ? (
           <Layers className="size-3.5 shrink-0 text-muted-foreground" />
+        ) : first.rework?.status === "running" ? (
+          <Loader2
+            className="size-3.5 shrink-0 animate-spin text-status-running"
+            aria-label="Being reworked"
+          />
         ) : (
           <KindIcon kind={kindOf(first)} />
         )}

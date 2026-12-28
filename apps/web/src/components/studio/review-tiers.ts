@@ -29,6 +29,8 @@ const codeBacked = (view: StudioView, c: StudioChange) =>
   view.doc.evidence.some((e) => c.evidence.includes(e.id) && e.sourceId === STUDIO_CODE_SOURCE);
 
 export function tierOf(view: StudioView, c: StudioChange): Tier {
+  // A change reworked from the person's note comes back to them first.
+  if (c.rework) return "needs";
   if (sided(c) || disputed(view.doc, c)) return "needs";
   const kind = kindOf(c);
   if (kind === "new" || kind === "retire") return "quick";

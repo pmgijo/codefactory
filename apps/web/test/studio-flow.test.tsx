@@ -101,7 +101,11 @@ describe("Product Studio", () => {
     const detail = within(screen.getByTestId("studio-review-detail"));
     expect(detail.getByRole("heading", { name: "Add capability Valuer panel" })).toBeTruthy();
     expect(detail.getByText(/Adds a capability/)).toBeTruthy();
-    fireEvent.keyDown(window, { key: "a" });
+    // E edits what it becomes; Accept as edited applies the person's version.
+    fireEvent.keyDown(window, { key: "e" });
+    const form = within(await screen.findByTestId("studio-change-edit"));
+    fireEvent.change(form.getByLabelText("Title"), { target: { value: "Valuer panel and fees" } });
+    fireEvent.click(form.getByRole("button", { name: "Accept as edited" }));
     expect((await screen.findAllByText(/All 1 decided/)).length).toBeGreaterThan(0);
     view.unmount();
     // The node view: domains around the product; a domain opens its capabilities as nodes, and

@@ -374,6 +374,25 @@ export const StudioChange = z.object({
   status: z.enum(["pending", "accepted", "rejected"]).default("pending"),
   /** For a conflict the person settled: what they went with. */
   resolution: Text(1_000).nullable().default(null),
+  /** The person edited what it becomes; `original` keeps what the panel proposed. */
+  edited: z.boolean().default(false),
+  original: z
+    .object({ title: Text(400), after: Text(4_000).nullable() })
+    .nullable()
+    .default(null),
+  /**
+   * The person asked for changes: their note, and the panel's rework of this one change from it
+   * (running, done, or failed with why).
+   */
+  rework: z
+    .object({
+      note: Text(2_000).min(1),
+      status: z.enum(["running", "done", "failed"]),
+      error: Text(1_000).nullable().default(null),
+      at: Timestamp,
+    })
+    .nullable()
+    .default(null),
 });
 export type StudioChange = z.infer<typeof StudioChange>;
 

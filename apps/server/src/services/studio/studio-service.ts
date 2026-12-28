@@ -22,6 +22,7 @@ import { StudioEvidenceWork, settleEvidence } from "./evidence";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
 import { StudioReviewWork } from "./review";
+import { StudioReworkWork, settleReworks } from "./review-rework";
 import { StudioScans } from "./scans";
 import { StudioSignals, settleSignals } from "./signals";
 import { StudioSpecialists } from "./specialists";
@@ -103,6 +104,8 @@ export class StudioService {
   readonly synthesis: StudioSynthesis = new StudioSynthesis(this);
   /** The person's accept or reject of a synthesis's changes. */
   readonly review: StudioReviewWork = new StudioReviewWork(this);
+  /** The person's edit of a waiting change, or the panel's rework of it from their note. */
+  readonly rework: StudioReworkWork = new StudioReworkWork(this);
   /** The person's decisions on stories. */
   readonly stories: StudioStories = new StudioStories(this);
   /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
@@ -293,10 +296,13 @@ export class StudioService {
     const running = (job: string) =>
       job === "scan" ? this.anyRunning(doc.projectId, "scan:") : this.isRunning(doc.projectId, job);
     return settleDuplicates(
-      settleCodebase(
-        settleEvidence(settleSignals(next, running, why), running, why),
-        running("codebase"),
-        why,
+      settleReworks(
+        settleCodebase(
+          settleEvidence(settleSignals(next, running, why), running, why),
+          running("codebase"),
+          why,
+        ),
+        running,
       ),
     );
   }
