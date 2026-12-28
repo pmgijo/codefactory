@@ -17,7 +17,7 @@ import { time } from "./source-rows";
 import { SplitBar, StatChips, type StatTone, TONE } from "./stat-chips";
 
 /**
- * The modernisation checklist: what people do in the live app, each checked against this
+ * The modernisation checklist: what people do in the old app, each checked against this
  * repository's code, and in one line whether they could switch over yet.
  */
 
@@ -28,7 +28,7 @@ const STATE: Record<Filter, { label: string; icon: typeof Check; tone: StatTone;
     label: "Missing",
     icon: CircleX,
     tone: "missing",
-    what: "The new version doesn't do these yet.",
+    what: "The new app doesn't do these yet.",
   },
   partial: {
     label: "Partly there",
@@ -46,7 +46,7 @@ const STATE: Record<Filter, { label: string; icon: typeof Check; tone: StatTone;
     label: "Working",
     icon: Check,
     tone: "done",
-    what: "The new version already does these.",
+    what: "The new app already does these.",
   },
   dropped: {
     label: "Left out",
@@ -88,7 +88,7 @@ function Item({ projectId, item }: { projectId: string; item: StudioChecklistIte
       {Icon && <Icon className={cn("mt-0.5 hidden size-4 shrink-0 sm:block", tone)} />}
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-sm font-medium">{item.name}</p>
-        <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+        <p className="max-w-5xl text-xs leading-relaxed text-muted-foreground">
           {item.note || item.detail}
         </p>
         <p className="flex flex-wrap items-center gap-x-3 text-2xs text-muted-foreground">
@@ -99,7 +99,7 @@ function Item({ projectId, item }: { projectId: string; item: StudioChecklistIte
               rel="noreferrer"
               className="inline-flex items-center gap-1 font-medium text-foreground/80 underline-offset-2 hover:text-foreground hover:underline"
             >
-              See it in the live app <ExternalLink className="size-2.5" />
+              See it in the old app <ExternalLink className="size-2.5" />
             </a>
           )}
           {item.at[0] && (
@@ -119,7 +119,7 @@ function Item({ projectId, item }: { projectId: string; item: StudioChecklistIte
           title={
             item.dropped
               ? "Carry it over after all"
-              : "Not needed in the new version: it won't count as a gap"
+              : "Not needed in the new app: it won't count as a gap"
           }
         >
           {item.dropped ? "Bring back" : "Leave out"}
@@ -195,10 +195,10 @@ export function SiteChecklist({ projectId, view }: { projectId: string; view: St
       {app.items.length > 0 && !settled && (
         <section className="overflow-clip rounded-lg border border-border bg-card">
           <p className="border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
-            {app.items.length} things people do in the live app.{" "}
+            {app.items.length} things people do in the old app.{" "}
             {mapped
-              ? "Each is now checked against the new version's code."
-              : "They are compared as soon as the new version's code is read."}
+              ? "Each is now checked against the new app's code."
+              : "They are compared as soon as the new app's code is read."}
           </p>
           <ul className="divide-y divide-border/60">
             {app.items.map((i) => (

@@ -15,7 +15,7 @@ import { isTestFile } from "./inventory";
 import { insideProject, SKIP_DIRS, walk } from "./material";
 
 /**
- * The legacy app's code as a scan reads it (its modules, and one module's files), and the
+ * The old app's code as a scan reads it (its modules, and one module's files), and the
  * inventory files in the project: `.codefactory/studio/legacy/<module>.json`, one per module.
  */
 
@@ -104,7 +104,7 @@ export function legacyModules(root: string): string[] {
 /** Documents and data a legacy scan leaves out; its configuration (XML, properties) is read. */
 const NOT_LEGACY = /\.(json|ya?ml|md|txt)$/i;
 
-/** The legacy app's code files, relative to its folder: all of them, or one module's. */
+/** The old app's code files, relative to its folder: all of them, or one module's. */
 export function legacyCodeFiles(root: string, module = "."): string[] {
   const abs = resolve(root, module);
   const real = existsSync(abs) ? realpathSync(abs) : "";

@@ -42,7 +42,7 @@ export class StudioAreasWork {
         };
         const code = await outlineOf(root, say("the code"));
         const legacy = source
-          ? await outlineOf(legacyRoot(root, source.path), say("the live app's code"))
+          ? await outlineOf(legacyRoot(root, source.path), say("the old app's code"))
           : { folders: [] };
         const sides = { apps: code.apps, code: code.folders, legacy: legacy.folders };
         this.outline(projectId, { ...sides, step: "Working out the areas" });

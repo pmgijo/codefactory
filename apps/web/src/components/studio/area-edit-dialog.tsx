@@ -50,10 +50,10 @@ export function AreaEditDialog({
         </div>
         <div className={there.length > 0 ? "grid gap-4 sm:grid-cols-2" : ""}>
           {there.length > 0 && (
-            <Folders title="Live app" all={there} picked={legacy} onChange={setLegacy} />
+            <Folders title="Old app" all={there} picked={legacy} onChange={setLegacy} />
           )}
           <Folders
-            title={there.length > 0 ? "New version" : "Folders"}
+            title={there.length > 0 ? "New app" : "Folders"}
             all={here}
             picked={code}
             onChange={setCode}

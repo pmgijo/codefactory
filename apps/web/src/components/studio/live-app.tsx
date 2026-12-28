@@ -7,26 +7,26 @@ import { LegacyTab } from "./legacy-tab";
 import { SiteChecklist } from "./site-checklist";
 import { AddSource } from "./sources-page";
 
-/** The two ways Studio knows the live app: what people see on its website, and its code. */
+/** The two ways Studio knows the old app: what people see on its website, and its code. */
 type Part = "site" | "code";
 
 const PART: Record<Part, { label: string; add: string; title: string; why: string }> = {
   site: {
     label: "Website",
     add: "Add its website",
-    title: "Where is the live app's website?",
-    why: "Studio lists what people can do there and checks each against the new version. The code you added stays.",
+    title: "Where is the old app's website?",
+    why: "Studio lists what people can do there and checks each against the new app. The code you added stays.",
   },
   code: {
     label: "Old code",
     add: "Add the old code",
     title: "Where is the old app's code?",
-    why: "Studio reads the rules, values and calls to other systems a website doesn't show, and compares them with the new version. The website and its checklist stay.",
+    why: "Studio reads the rules, values and calls to other systems a website doesn't show, and compares them with the new app. The website and its checklist stay.",
   },
 };
 
 /**
- * The live app in What exists: its website's checklist, its code, or both. With one of them added,
+ * The old app in What exists: its website's checklist, its code, or both. With one of them added,
  * a button adds the other; with both, a switch moves between them.
  */
 export function LiveApp({ projectId, view }: { projectId: string; view: StudioView }) {
@@ -47,7 +47,7 @@ export function LiveApp({ projectId, view }: { projectId: string; view: StudioVi
         {both ? (
           <fieldset
             className="m-0 flex gap-0.5 rounded-md border border-input p-0.5"
-            aria-label="Live app"
+            aria-label="Old app"
           >
             {(["site", "code"] as const).map((p) => (
               <button
@@ -86,7 +86,7 @@ export function LiveApp({ projectId, view }: { projectId: string; view: StudioVi
         >
           <div className="space-y-1 px-5 pt-3">
             <h3 className="text-sm font-medium">{PART[other].title}</h3>
-            <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
+            <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">
               {PART[other].why}
             </p>
           </div>

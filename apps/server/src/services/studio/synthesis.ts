@@ -334,7 +334,7 @@ export class StudioSynthesis extends StudioRunRecord {
       // Only what adds value to the product reaches Review.
       this.step(projectId, runId, "Checking that each change adds something to the product");
       const settled = buildChanges(doc, proposed, runId, ctx);
-      // Every other gap the code or the live app shows: covered by that work, or work of its own.
+      // Every other gap the code or the old app shows: covered by that work, or work of its own.
       const inventory = this.inventory(projectId);
       const seen = scopeDoc(doc, area, inventory);
       const onMap = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));
@@ -360,7 +360,7 @@ export class StudioSynthesis extends StudioRunRecord {
               await (requests ?? this.requests(projectId, area, log)),
             );
       if (!this.stillRunning(projectId, runId)) return;
-      // What the comparison with the live app found, as few pieces of work as really differ.
+      // What the comparison with the old app found, as few pieces of work as really differ.
       const older = await parityWork(
         this.studio,
         projectId,
@@ -369,7 +369,7 @@ export class StudioSynthesis extends StudioRunRecord {
         area ? areaInventory(area, inventory) : inventory,
         {
           base: (op, domain, title) => blankChange(runId, op, domain, title),
-          newArea: area?.name ?? "From the live app",
+          newArea: area?.name ?? "From the old app",
           others: [...settled, ...rest.changes].filter((c) => c.epic || c.story),
           onUsage: log.usage,
         },

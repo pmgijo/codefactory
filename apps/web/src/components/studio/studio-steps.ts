@@ -37,10 +37,10 @@ export function phaseOf(page: StudioPageKey): PhaseKey | null {
 const stories = (view: StudioView) =>
   view.doc.domains.flatMap((d) => d.capabilities.flatMap((c) => c.epics.flatMap((e) => e.stories)));
 
-/** Whether what exists today is known: the code, and the live app when modernising one. */
+/** Whether what exists today is known: the code, and the old app when modernising one. */
 export function existingDone(view: StudioView): boolean {
   if (!currentStateDone(view)) return false;
-  // A live app that was added counts, whatever the first question was answered.
+  // An old app that was added counts, whatever the first question was answered.
   if (view.doc.start !== "modernise" && !view.doc.currentApp) return true;
   return (
     view.doc.currentApp?.status === "done" ||

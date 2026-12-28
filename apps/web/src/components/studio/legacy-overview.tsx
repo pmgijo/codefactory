@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { CoverageLine } from "./legacy-panel";
 
 /**
- * Above the backlog, when a legacy app is mapped: the whole coverage of its rules and contracts,
+ * Above the backlog, when an old app is mapped: the whole coverage of its rules and contracts,
  * and the legacy features no capability holds yet (each a gap), to place on the map.
  */
 export function LegacyOverview({ projectId, view }: { projectId: string; view: StudioView }) {
@@ -37,7 +37,7 @@ export function LegacyOverview({ projectId, view }: { projectId: string; view: S
           className={cn("size-3 text-muted-foreground transition-transform", open && "rotate-90")}
         />
         <History className="size-3.5 text-muted-foreground" />
-        <span className="font-medium">Live app</span>
+        <span className="font-medium">Old app</span>
         <span className="min-w-0 flex-1 truncate">
           <CoverageLine cov={legacyCoverage(view, null)} />
         </span>
@@ -47,7 +47,7 @@ export function LegacyOverview({ projectId, view }: { projectId: string; view: S
       </button>
       {open && unplaced.length === 0 && (
         <p className="mt-1.5 pl-5 text-2xs text-muted-foreground">
-          Every feature of the live app is on the map. Open a capability to carry its features over
+          Every feature of the old app is on the map. Open a capability to carry its features over
           or retire them, rule by rule.
         </p>
       )}

@@ -3,8 +3,8 @@ import { useStudioAction } from "@/lib/studio";
 import { systemsCalled } from "./area-rows";
 
 /**
- * The other systems the live app calls. One that stays as it is has to get exactly the same
- * calls from the new version; the person says when one changes too.
+ * The other systems the old app calls. One that stays as it is has to get exactly the same
+ * calls from the new app; the person says when one changes too.
  */
 export function DownstreamSystems({ projectId, view }: { projectId: string; view: StudioView }) {
   const set = useStudioAction(projectId, (c, id, req: { system: string; changed: boolean }) =>
@@ -20,8 +20,8 @@ export function DownstreamSystems({ projectId, view }: { projectId: string; view
       <div className="flex min-h-9 items-center gap-2 border-b border-border bg-muted/70 px-4 py-1.5">
         <span className="shrink-0 text-xs font-semibold">Systems it calls</span>
         <span className="min-w-0 truncate text-2xs text-muted-foreground">
-          The new version must send an unchanged system exactly what it gets today: endpoint, fields
-          and values. Applies from the next comparison.
+          The new app must send an unchanged system exactly what it gets today: endpoint, fields and
+          values. Applies from the next comparison.
         </span>
       </div>
       <ul className="divide-y divide-border/60">

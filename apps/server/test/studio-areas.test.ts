@@ -278,7 +278,7 @@ describe("calls to a system that isn't changing", () => {
     if (amount) Object.assign(amount, { sameValue: false, differs: "dollars, not cents." });
     expect(results(cents)["field amount sent to Valuation service"]).toMatchObject({
       result: "different",
-      currentSays: "In the new version its value isn't the same: dollars, not cents.",
+      currentSays: "In the new app its value isn't the same: dollars, not cents.",
     });
     // A wrong value is one difference, not one for the field as well.
     const status = now();

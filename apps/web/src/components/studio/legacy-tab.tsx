@@ -8,9 +8,9 @@ import { AddSource } from "./sources-page";
 import { StepMark } from "./step-mark";
 
 /**
- * The legacy app, beside this app's code in Current state: add it, map all its modules, then
+ * The old app, beside this app's code in Current state: add it, map all its modules, then
  * compare each capability with this app rule by rule. What doesn't match comes into Synthesize as
- * bugs, and what the legacy app does that this one doesn't, as work to carry over.
+ * bugs, and what the old app does that this one doesn't, as work to carry over.
  */
 export function LegacyTab({ projectId, view }: { projectId: string; view: StudioView }) {
   const source = view.doc.sources.find((s) => s.kind === "legacy");
@@ -33,7 +33,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <Step
           n={1}
           state={mapping > 0 ? "now" : mapped > 0 ? "done" : "todo"}
-          title="Read the live app"
+          title="Read the old app"
           hint="Reads every module into its features, business rules, data fields and calls to other systems. Reading again only reads modules that changed."
           value={
             mapping > 0
@@ -45,8 +45,8 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <Step
           n={2}
           state={matched.length > 0 ? "done" : "todo"}
-          title="Match its features to the new version"
-          hint="Each feature is matched to a capability of the new version. Anything that matches nothing isn't in the new version yet."
+          title="Match its features to the new app"
+          hint="Each feature is matched to a capability of the new app. Anything that matches nothing isn't in the new app yet."
           value={features.length ? `${matched.length} of ${features.length} matched` : undefined}
         />
         <Step
@@ -146,7 +146,7 @@ function MapButton({
       onClick={map.mutate}
     >
       {busy ? <Loader2 className="animate-spin" /> : again ? <RefreshCw /> : <Layers />}
-      {busy ? "Reading…" : again ? "Read again" : "Read the live app"}
+      {busy ? "Reading…" : again ? "Read again" : "Read the old app"}
     </Button>
   );
 }
@@ -169,10 +169,10 @@ function CompareButton({
       variant={again ? "outline" : "default"}
       disabled={busy || !ready || run.isPending}
       onClick={run.mutate}
-      title={ready ? undefined : "Read the live app and match its features first"}
+      title={ready ? undefined : "Read the old app and match its features first"}
     >
       {busy ? <Loader2 className="animate-spin" /> : <GitCompareArrows />}
-      {busy ? "Comparing…" : again ? "Compare again" : "Compare with the new version"}
+      {busy ? "Comparing…" : again ? "Compare again" : "Compare with the new app"}
     </Button>
   );
 }
@@ -204,7 +204,7 @@ function Unmatched({ projectId, view }: { projectId: string; view: StudioView })
         <span className="text-xs font-semibold">Where does each of these belong?</span>
         <span className="min-w-0 truncate text-2xs text-muted-foreground">
           {loose.length} {loose.length === 1 ? "feature matches" : "features match"} nothing in the
-          new version. Pick a capability, or leave it as something the new version doesn't do yet.
+          new app. Pick a capability, or leave it as something the new app doesn't do yet.
         </span>
       </div>
       <ul className="divide-y divide-border/60">
@@ -252,12 +252,12 @@ function Unmatched({ projectId, view }: { projectId: string; view: StudioView })
 
 function AddLegacy({ projectId }: { projectId: string }) {
   return (
-    <div className="mx-auto max-w-2xl space-y-3 p-6" data-testid="studio-legacy-add">
+    <div className="space-y-3 px-5 py-4" data-testid="studio-legacy-add">
       <div className="space-y-1">
-        <h3 className="text-sm font-medium">Where is the live app?</h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">
+        <h3 className="text-sm font-medium">Where is the old app?</h3>
+        <p className="max-w-4xl text-xs leading-relaxed text-muted-foreground">
           Give its web address, or its code: a folder on this computer or a repository link. Studio
-          lists what people do in it and checks each against the new version's code, so you see what
+          lists what people do in it and checks each against the new app's code, so you see what
           works, what's missing, and whether people can switch over.
         </p>
       </div>

@@ -30,7 +30,7 @@ const doc = StudioDoc.parse({
 });
 
 describe("what a source is for", () => {
-  it("lets only needs, rules and the live app point at a gap", () => {
+  it("lets only needs, rules and the old app point at a gap", () => {
     expect(gapEvidence(doc).map((e) => e.sourceId)).toEqual(["asks", "live"]);
   });
 

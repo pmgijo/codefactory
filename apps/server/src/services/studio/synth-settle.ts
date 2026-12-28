@@ -90,7 +90,7 @@ function earlierRuns(doc: StudioDoc, runId: string): Set<string> {
 
 /**
  * Whether a conflict the panel named is one for the person: every side quotes someone saying what
- * the product should do. The code and the live app only show how it is today, so a side that rests
+ * the product should do. The code and the old app only show how it is today, so a side that rests
  * on them is the gap itself, said as a question.
  */
 export function isConflict(doc: StudioDoc, conflict: MapAnswer["conflicts"][number]): boolean {

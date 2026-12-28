@@ -112,7 +112,7 @@ export function areasFrom(
         summary: "",
         code: [app],
         legacy: [...new Set(exist("legacy", matched.get(app) ?? [], false))],
-        // What the live app does in the areas this app has a part in.
+        // What the old app does in the areas this app has a part in.
         live: areas.filter((a) => a.code.some((f) => inApp.has(f))).flatMap((a) => a.live),
         edited: false,
       },
@@ -134,9 +134,9 @@ export async function findAreas(
     "",
     "An area is a part of the business people would recognise by name (such as Payments, or Member records) that could be finished and switched over as one piece. It holds several things people do, and its code usually runs across apps: the page, its admin screen and the endpoints behind them belong together. Aim for areas one team would take on, of roughly similar size.",
     "",
-    'For each: "name" and "summary" in plain words for a product owner, "code" (folders of the new version), "legacy" (folders of the old one), "live" (ids from the live app\'s list). Copy folders exactly as listed. Put each folder and item in the one area it mostly serves; leave out shared code that serves them all.',
+    'For each: "name" and "summary" in plain words for a product owner, "code" (folders of the new app), "legacy" (folders of the old one), "live" (ids from the old app\'s list). Copy folders exactly as listed. Put each folder and item in the one area it mostly serves; leave out shared code that serves them all.',
     outline.legacy.length > 0
-      ? '"apps": for each app of the new version, the old folders that did its job.'
+      ? '"apps": for each app of the new app, the old folders that did its job.'
       : "",
     "",
     'Answer as {"areas": [{"name", "summary", "code": [], "legacy": [], "live": []}], "apps": [{"app", "legacy": []}]}.',
@@ -144,15 +144,15 @@ export async function findAreas(
     names.length
       ? `## Areas already named on the map (keep these names)\n${names.join("\n")}\n`
       : "",
-    `## Apps of the new version\n${outline.apps.join("\n")}`,
+    `## Apps of the new app\n${outline.apps.join("\n")}`,
     "",
-    "## Folders of the new version",
+    "## Folders of the new app",
     ...outline.code.map(line),
     ...(outline.legacy.length
       ? ["", "## Folders of the old version", ...outline.legacy.map(line)]
       : []),
     ...(items.length
-      ? ["", "## What people do in the live app", ...items.map((i) => `[${i.id}] ${i.name}`)]
+      ? ["", "## What people do in the old app", ...items.map((i) => `[${i.id}] ${i.name}`)]
       : []),
   ].join("\n");
   const asked = await askJson(

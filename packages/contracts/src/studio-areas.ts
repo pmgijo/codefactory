@@ -50,10 +50,10 @@ export const StudioArea = z.object({
   kind: z.enum(["area", "app"]),
   name: Text(200).min(1),
   summary: Text(1_000).default(""),
-  /** Its folders in this repository, and in the legacy app's code. */
+  /** Its folders in this repository, and in the old app's code. */
   code: z.array(StudioFolderPath).max(1_000).default([]),
   legacy: z.array(StudioFolderPath).max(1_000).default([]),
-  /** The live app's checklist items that belong to it, by id. */
+  /** The old app's checklist items that belong to it, by id. */
   live: z.array(z.string()).max(500).default([]),
   /** The person changed it: finding the areas again leaves it alone. */
   edited: z.boolean().default(false),

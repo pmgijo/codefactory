@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-/** A way to add a source: read by Requirements' readers, or a project path, or the legacy app. */
+/** A way to add a source: read by Requirements' readers, or a project path, or the old app. */
 export type SourceOptionKey = SourceMode | "project" | "legacy";
 
 export interface SourceOption {

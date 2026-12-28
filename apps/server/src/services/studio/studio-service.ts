@@ -111,7 +111,7 @@ export class StudioService {
   readonly stories: StudioStories = new StudioStories(this);
   /** Brainstorms on capabilities and epics, whose ideas become proposed stories. */
   readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
-  /** The legacy app's modules, features, business rules and contracts. */
+  /** The old app's modules, features, business rules and contracts. */
   readonly legacy: StudioLegacy = new StudioLegacy(this);
   /** The current app's website and the modernisation checklist. */
   readonly currentApp: StudioCurrentAppWork = new StudioCurrentAppWork(this);

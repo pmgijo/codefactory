@@ -1,14 +1,14 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
 import { ValueTraces } from "./legacy-parity";
 
-/** "In the new version it is sent as X" under a "New version" label says so twice. */
+/** "In the new app it is sent as X" under a "New app" label says so twice. */
 const short = (says: string) => {
-  const rest = says.replace(/^In the new version,?\s+/i, "");
+  const rest = says.replace(/^In the new (?:app|version),?\s+/i, "");
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 };
 
 /**
- * Every difference one piece of work settles, each with the live app beside the new version. Falls
+ * Every difference one piece of work settles, each with the old app beside the new app. Falls
  * back to the work's own words when the comparison has been run again since.
  */
 export function WhatDiffers({ view, change }: { view: StudioView; change: StudioChange }) {
@@ -34,9 +34,9 @@ export function WhatDiffers({ view, change }: { view: StudioView; change: Studio
             <ValueTraces item={i} />
           ) : (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
-              <dt className="text-muted-foreground">Live app</dt>
+              <dt className="text-muted-foreground">Old app</dt>
               <dd>{i.legacySays || "Does it, as the code shows."}</dd>
-              <dt className="text-muted-foreground">New version</dt>
+              <dt className="text-muted-foreground">New app</dt>
               <dd>{i.currentSays ? short(i.currentSays) : "Doesn't do it."}</dd>
             </dl>
           )}

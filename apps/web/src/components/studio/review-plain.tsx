@@ -25,7 +25,7 @@ export function filesOf(view: StudioView, change: StudioChange): string[] {
   const p = change.parity;
   const sides = p
     ? [
-        p.legacy && `Live app: ${p.legacy.path}${p.legacy.line ? `:${p.legacy.line}` : ""}`,
+        p.legacy && `Old app: ${p.legacy.path}${p.legacy.line ? `:${p.legacy.line}` : ""}`,
         p.current && `This app: ${p.current.path}${p.current.line ? `:${p.current.line}` : ""}`,
       ].filter((x): x is string => !!x)
     : [];
@@ -89,8 +89,8 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
           </>
         ) : (
           <>
-            <Block label="Live app">{p.legacySays || "Does it, as the code shows."}</Block>
-            <Block label="New version">{p.currentSays || "Doesn't do it."}</Block>
+            <Block label="Old app">{p.legacySays || "Does it, as the code shows."}</Block>
+            <Block label="New app">{p.currentSays || "Doesn't do it."}</Block>
           </>
         )}
         {p.confidence !== "high" && (

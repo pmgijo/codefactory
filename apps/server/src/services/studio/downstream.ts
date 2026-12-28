@@ -16,7 +16,7 @@ import { fileText } from "./verify";
 
 /**
  * Calls to systems that stay as they are, compared exactly. The legacy scan recorded what the
- * legacy app sends (`StudioContract`); an agent reads what the new code sends in the same call,
+ * old app sends (`StudioContract`); an agent reads what the new code sends in the same call,
  * and the two are then compared here, field by field and value by value, by plain code. The new
  * app may use names and values of its own, as long as the code turns each into what the other
  * system expects: where it does is kept as a trace, and a value with no way back is a difference.
@@ -42,7 +42,7 @@ const Sent = z.object({
       name: someText(200),
       type: text(100).default(""),
       mapsFrom: text(300).default(""),
-      /** Whether the value comes from the same thing as in the legacy app; null when unclear. */
+      /** Whether the value comes from the same thing as in the old app; null when unclear. */
       sameValue: z.boolean().nullable().catch(null).default(null),
       /** What makes it another value, when it is. */
       differs: text(300).default(""),
@@ -238,7 +238,7 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
         confidence: wrong.length === 0 && n.sameValue === null ? "medium" : "high",
         legacySays,
         currentSays: wrong.length
-          ? `In the new version ${wrong.join(", and ")}.`
+          ? `In the new app ${wrong.join(", and ")}.`
           : [n.type, n.mapsFrom && `from ${n.mapsFrom}`].filter(Boolean).join(", "),
       }),
     );
@@ -253,7 +253,7 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
         currentSays: (n.values.length === 0
           ? "The values it can send weren't found in the code."
           : problems
-            ? `In the new version ${problems}.`
+            ? `In the new app ${problems}.`
             : "Every value is sent as the system expects."
         ).slice(0, 1_000),
         values,
@@ -267,7 +267,7 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
           result: "different",
           confidence: "medium",
           current: f.code ?? now.code,
-          legacySays: "The legacy app doesn't send this field.",
+          legacySays: "The old app doesn't send this field.",
           currentSays: [f.type, f.mapsFrom && `from ${f.mapsFrom}`].filter(Boolean).join(", "),
         }),
       );
@@ -276,12 +276,12 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
 
 function prompt(contract: StudioContract, legacy: string, files: Map<string, string>): string {
   return [
-    `The old version of this product calls another system, "${systemOf(contract)}", which isn't changing. Find the same call in the new version's code below and record exactly what it sends.`,
+    `The old version of this product calls another system, "${systemOf(contract)}", which isn't changing. Find the same call in the new app's code below and record exactly what it sends.`,
     "",
     '- "found": "yes" when this code makes the call, "no" when the files that would make it are here and don\'t, "unsure" when it may be in files not shown.',
     '- "target": the method and path or queue it calls, as "POST /orders". "sameEndpoint": whether it is the same one as below, or null when unclear.',
     '- "fields": every field of the payload as it leaves this app, with its name exactly as sent (after any renaming or serialising), "type", "mapsFrom" (where the value comes from here), "differs" (for the same record, what the other system would receive that isn\'t exactly what it got from the old version: another source, unit, scale, rounding, format, or handling of empty ones; empty when nothing. How the code reads it, such as a getter or a property, is no difference, and how a value of a fixed set is spelled goes under "values"), "sameValue" (false when what you wrote under "differs" would reach the other system, true when it gets the same, null when unclear) and "code" {"path", "line"}.',
-    '- "values", for a field with a fixed set of values: one entry for each value the new version uses: "own" (its own value), "sent" (the value that really goes out, after any conversion in the code; null when the code never converts it to one), "means" (the old version\'s value it stands for, or null) and "code" {"path", "line"} of the line that converts or sends it. Copy values exactly, letter case included.',
+    '- "values", for a field with a fixed set of values: one entry for each value the new app uses: "own" (its own value), "sent" (the value that really goes out, after any conversion in the code; null when the code never converts it to one), "means" (the old version\'s value it stands for, or null) and "code" {"path", "line"} of the line that converts or sends it. Copy values exactly, letter case included.',
     '- "need": up to 4 files, functions or types not shown that would settle it, such as the mapper or the enum.',
     "Record what the code does, never what it should do.",
     "",
@@ -295,7 +295,7 @@ function prompt(contract: StudioContract, legacy: string, files: Map<string, str
     ),
     legacy ? `\n### Its code\n${legacy}` : "",
     "",
-    "## The new version's code (line numbers before each |)",
+    "## The new app's code (line numbers before each |)",
     [...files].map(([p, t]) => `### ${p}\n${t}`).join("\n") || "No file looks close.",
   ].join("\n");
 }

@@ -93,7 +93,7 @@ export async function parityWork(
   };
 }
 
-/** Points without the features the new version turns out to have, though nothing matched them. */
+/** Points without the features the new app turns out to have, though nothing matched them. */
 async function really(
   studio: StudioService,
   projectId: string,
@@ -111,7 +111,7 @@ async function really(
     onVerdict: (claim, v) => {
       if (v?.state !== "built") return;
       drop.add(claim.id);
-      leftOut.push({ title: claim.name, why: "The new version already does this" });
+      leftOut.push({ title: claim.name, why: "The new app already does this" });
     },
   });
   return { points: points.filter((p) => !drop.has(p.id)), leftOut };
@@ -119,7 +119,7 @@ async function really(
 
 function brief(points: Point[], titles: string[]): string {
   return [
-    "Below is what a product's live version does that its new version does differently, or not at all. People switch over once the new version does everything that matters here. Turn it into the pieces of work a product owner would say yes or no to.",
+    "Below is what a product's live version does that its new version does differently, or not at all. People switch over once the new app does everything that matters here. Turn it into the pieces of work a product owner would say yes or no to.",
     "",
     'Points with one cause, or that one fix settles, are one piece. Points that need separate decisions stay apart. Every point is in exactly one piece, or in "rest".',
     "",
@@ -136,7 +136,7 @@ function brief(points: Point[], titles: string[]): string {
     "## Points",
     ...points.map((p, i) =>
       [
-        `[P${i + 1}] ${p.area} › ${p.about}: ${p.item ? p.item.subject : "a whole feature the new version lacks"}`,
+        `[P${i + 1}] ${p.area} › ${p.about}: ${p.item ? p.item.subject : "a whole feature the new app lacks"}`,
         p.item
           ? `Live: ${p.item.legacySays || "(not said)"} New: ${p.item.currentSays || "doesn't do it."}${p.item.confidence === "low" ? " (not certain)" : ""}`
           : `Live: ${p.feature?.summary} ${p.feature?.rules.map((r) => r.statement).join(" ")}`,

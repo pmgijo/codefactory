@@ -608,7 +608,7 @@ describe("Product Studio routes", () => {
     expect((await api("POST", `${base}/epics/nope/review`)).status).toBe(404);
   });
 
-  it("maps a legacy app module by module into features, rules and contracts", async () => {
+  it("maps an old app module by module into features, rules and contracts", async () => {
     const base = `/projects/${projectId}/studio`;
     const legacyDir = join(home, "old-loans");
     mkdirSync(join(legacyDir, "apps", "valuation"), { recursive: true });

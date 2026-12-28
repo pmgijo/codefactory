@@ -18,18 +18,18 @@ import { overlap } from "./value-gate";
 
 /**
  * The coverage check of a whole gap analysis. The panel names the gaps most worth closing, and
- * one piece of work often closes several, so a gap the code or the live app shows could end up in
+ * one piece of work often closes several, so a gap the code or the old app shows could end up in
  * nobody's work without a word. One call matches every known gap to the work proposed, planned or
  * turned down; what is left becomes work of its own, which the value gate then judges like any
  * other.
  */
 
-/** A known gap: a capability not fully built, or something the live app does that this one lacks. */
+/** A known gap: a capability not fully built, or something the old app does that this one lacks. */
 export interface KnownGap {
   id: string;
   area: string;
   cap: StudioCapability;
-  /** Read from the live app, so its area is still to choose. */
+  /** Read from the old app, so its area is still to choose. */
   live: boolean;
 }
 
@@ -61,7 +61,7 @@ const Answer = z.object({
 });
 export type UncoveredAnswer = z.infer<typeof Answer>;
 
-/** Every gap worth work: the map's of medium impact and up, then the live app's. */
+/** Every gap worth work: the map's of medium impact and up, then the old app's. */
 export function knownGaps(
   doc: StudioDoc,
   proposed: StudioDomain[],
@@ -245,13 +245,13 @@ export async function coverGaps(
     "- Join gaps that one piece of work would close, and gaps that say the same thing in different words. Never join unrelated ones to shorten the list.",
     "- Small dead ends (links to pages that don't exist, buttons that do nothing) are one piece of work together, with a check for each.",
     "- Leave out gaps the product's users wouldn't notice, wording and polish, and anything a line doesn't clearly show is missing or broken.",
-    "- The most valuable first: broken things and dead ends people hit, then what the live app does and this one can't.",
+    "- The most valuable first: broken things and dead ends people hit, then what the old app does and this one can't.",
     '- "title": the work as a short action a product owner understands, under 70 characters, starting with a verb, no file names or jargon.',
     "- \"line\": in one or two sentences, what a person can't do today that this work fixes. Leave out every problem in the gap's line that listed work already closes.",
     '- "criteria": 1 to 5 checks a tester could do as a user, one sentence each, only on what the gap\'s line says.',
     '- "area": the business area it belongs to, from the areas listed.',
     "",
-    '- "rest": every known gap you put in no work, one entry each: "by" is the title of the listed work that closes it, copied as listed; or "by" null and "why" in a few words when it isn\'t worth work. Something the live app does that is missing here is always worth work unless listed work builds it. Account for every gap, by its id.',
+    '- "rest": every known gap you put in no work, one entry each: "by" is the title of the listed work that closes it, copied as listed; or "by" null and "why" in a few words when it isn\'t worth work. Something the old app does that is missing here is always worth work unless listed work builds it. Account for every gap, by its id.',
     "",
     'Answer as {"work": [{"title", "gaps": ["G1"], "line", "area", "criteria": ["..."]}], "rest": [{"gap": "G2", "by", "why"}]}.',
     "",
@@ -262,7 +262,7 @@ export async function coverGaps(
     "## Known gaps",
     ...gaps.map(
       (g) =>
-        `[${g.id}] ${g.live ? "In the live app" : g.area || "What a screen sends"} › ${g.cap.name} (${g.cap.state}, ${g.cap.gap?.impact}): ${g.cap.gap?.line}`,
+        `[${g.id}] ${g.live ? "In the old app" : g.area || "What a screen sends"} › ${g.cap.name} (${g.cap.state}, ${g.cap.gap?.impact}): ${g.cap.gap?.line}`,
     ),
   ].join("\n");
   const asked = await askJson(

@@ -46,7 +46,7 @@ const doc = StudioDoc.parse({
 describe("gaps outside the proposed work", () => {
   const gaps = knownGaps(doc, doc.domains);
 
-  it("counts the map's real gaps and the live app's, not small, unsure or left-out ones", () => {
+  it("counts the map's real gaps and the old app's, not small, unsure or left-out ones", () => {
     expect(gaps.map((g) => [g.id, g.cap.name])).toEqual([
       ["G1", "Cap a"],
       ["G2", "Cap d"],

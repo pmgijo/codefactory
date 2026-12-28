@@ -336,8 +336,8 @@ function DomainColumn({
                     </span>
                   )}
                   {legacy.has(c.id) && (
-                    <span className="flex items-center gap-0.5" title="The live app does this">
-                      <History size={10} /> Live app
+                    <span className="flex items-center gap-0.5" title="The old app does this">
+                      <History size={10} /> Old app
                     </span>
                   )}
                 </span>

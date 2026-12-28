@@ -154,7 +154,7 @@ function Row({
     c.studio.analyseArea(id, areaId),
   );
   const size = [
-    row.olderFiles > 0 ? `${plural(row.olderFiles, "file")} in the live app` : "",
+    row.olderFiles > 0 ? `${plural(row.olderFiles, "file")} in the old app` : "",
     `${plural(row.files, "file")}${row.olderFiles > 0 ? " here" : ""}`,
     area.live.length > 0 ? `${plural(area.live.length, "thing")} people do today` : "",
   ].filter(Boolean);
@@ -197,7 +197,7 @@ function Row({
           </p>
         )}
         {row.differences.length > 0 && (
-          <p className="truncate" title="Where the new version does something else, or nothing">
+          <p className="truncate" title="Where the new app does something else, or nothing">
             Differs: {row.differences.map((d) => `${d.count} ${d.label}`).join(", ")}
           </p>
         )}

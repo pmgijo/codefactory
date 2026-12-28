@@ -101,8 +101,8 @@ export function HandToFactory({
             </h3>
             <p className="text-xs text-muted-foreground">
               Each goes straight into the factory's queue, highest impact first, with its acceptance
-              criteria, the quality bar and any of the live app's rules. Bugs go as bugs. The
-              factory builds each one and opens its pull request
+              criteria, the quality bar and any of the old app's rules. Bugs go as bugs. The factory
+              builds each one and opens its pull request
               {repo ? ` in ${repo}` : ""}; the story follows it until it merges.
             </p>
           </div>

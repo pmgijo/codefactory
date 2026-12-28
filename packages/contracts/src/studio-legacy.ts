@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Timestamp } from "./common";
 
 /**
- * Product Studio's legacy mapping (`docs/product-studio.md`): a legacy app's code, scanned module
+ * Product Studio's legacy mapping (`docs/product-studio.md`): an old app's code, scanned module
  * by module, as features with their business rules and downstream calls. Each module's inventory
  * is one JSON file in the project (`.codefactory/studio/legacy/<module>.json`), so it is
  * reviewed and versioned like code; the Studio record keeps only which modules were scanned.
@@ -64,7 +64,7 @@ export const StudioContract = z.object({
 export type StudioContract = z.infer<typeof StudioContract>;
 
 /**
- * A feature of the legacy app, mapped to a capability on the map. Its treatment is the person's
+ * A feature of the old app, mapped to a capability on the map. Its treatment is the person's
  * call: carry it over (linked one-to-one to a target epic) or retire it. A feature carried over
  * with no epic linked is a gap.
  */
@@ -151,7 +151,7 @@ export const UpdateLegacyRuleRequest = z
   });
 export type UpdateLegacyRuleRequest = z.infer<typeof UpdateLegacyRuleRequest>;
 
-/** Say whether a system the legacy app calls changes too; until then its calls must stay the same. */
+/** Say whether a system the old app calls changes too; until then its calls must stay the same. */
 export const SetStudioSystemRequest = z.object({
   system: z.string().trim().min(1).max(300),
   changed: z.boolean(),
@@ -159,12 +159,12 @@ export const SetStudioSystemRequest = z.object({
 export type SetStudioSystemRequest = z.infer<typeof SetStudioSystemRequest>;
 
 /**
- * One value of a fixed set (a status, a type), traced from the legacy app to the new one. The new
+ * One value of a fixed set (a status, a type), traced from the old app to the new one. The new
  * app may use a value of its own; `ok` says it stands for the old one and, in a call to another
  * system, that the code turns it into exactly what that system expects before sending it.
  */
 export const StudioValueTrace = z.object({
-  /** The legacy app's value; null for one only the new app has. */
+  /** The old app's value; null for one only the new app has. */
   legacy: z.string().max(200).nullable().default(null),
   /** The new app's own value; null when nothing stands for the old one. */
   current: z.string().max(200).nullable().default(null),
@@ -177,7 +177,7 @@ export const StudioValueTrace = z.object({
 export type StudioValueTrace = z.infer<typeof StudioValueTrace>;
 
 /**
- * One point of a parity check: something the legacy app does (a rule, a validation, a
+ * One point of a parity check: something the old app does (a rule, a validation, a
  * calculation, a field, a set of values, a way through its screens, an edge case, error handling,
  * a call to another system) compared with what the new app does, with where each side does it.
  * How either stores its data isn't compared.
@@ -199,7 +199,7 @@ export const StudioParityItem = z.object({
       "navigation",
     ])
     .catch("rule"),
-  /** `different`: both do it, differently. `missing`: only the legacy app does it. */
+  /** `different`: both do it, differently. `missing`: only the old app does it. */
   result: z.enum(["matches", "different", "missing", "only-new"]),
   legacy: StudioCodeRef.nullable().default(null),
   current: StudioCodeRef.nullable().default(null),

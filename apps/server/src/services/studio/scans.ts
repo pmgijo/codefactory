@@ -43,13 +43,13 @@ export class StudioScans {
     if (req.kind === "legacy" && doc.sources.some((s) => s.kind === "legacy")) {
       throw conflict("The project already has a legacy source", "studio_legacy_exists");
     }
-    // The live app's website is read page by page into the modernisation checklist.
+    // The old app's website is read page by page into the modernisation checklist.
     if (req.kind === "legacy" && looksLikeSite(req.path)) {
       if (doc.sources.some((s) => s.kind === "site"))
-        throw conflict("The project already has its live app's website", "studio_site_exists");
+        throw conflict("The project already has its old app's website", "studio_site_exists");
       return this.studio.currentApp.start(projectId, new URL(req.path.trim()).href);
     }
-    // A legacy app on GitHub (or any git URL) is cloned once into the data folder.
+    // An old app on GitHub (or any git URL) is cloned once into the data folder.
     const repoUrl = req.kind === "legacy" && looksLikeRepo(req.path) ? req.path.trim() : null;
     const path =
       req.kind === "note"
@@ -91,7 +91,7 @@ export class StudioScans {
         },
       ],
     }));
-    // A legacy app is read module by module (`legacy.ts`); every other source into evidence.
+    // An old app is read module by module (`legacy.ts`); every other source into evidence.
     return req.kind === "legacy"
       ? this.studio.view(projectId)
       : this.studio.evidence.read(projectId, sourceId);
@@ -169,7 +169,7 @@ export class StudioScans {
   /** Every source as the agent reads it: id, title and text (empty when it can't be read). */
   readSources(projectId: string, doc: StudioDoc): { id: string; title: string; text: string }[] {
     const root = this.root(projectId);
-    // The legacy app is read module by module (`legacy.ts`), not whole.
+    // The old app is read module by module (`legacy.ts`), not whole.
     return doc.sources
       .filter((s) => s.kind !== "legacy" && s.kind !== "site")
       .map((s) => ({

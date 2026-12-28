@@ -73,11 +73,11 @@ describe("Product Studio", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Improve this app/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Read the code/ }));
     expect(await screen.findByText("Order a valuation")).toBeTruthy();
-    // Modernising puts the live app first, beside this app's code.
+    // Modernising puts the old app first, beside this app's code.
     fireEvent.pointerDown(screen.getByRole("button", { name: /Project type/ }), { button: 0 });
-    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Modernising a live app/ }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Modernising an old app/ }));
     expect(await screen.findByTestId("studio-legacy-add")).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "New version" }));
+    fireEvent.click(screen.getByRole("tab", { name: "New app" }));
     fireEvent.click(screen.getByRole("tab", { name: /By part of the repo/ }));
     expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
     fireEvent.click(screen.getByText(/Orders property valuations/));
@@ -143,7 +143,7 @@ describe("Product Studio", () => {
     expect(review.closest("li")?.textContent).toContain("Policy and risk");
     view.unmount();
 
-    // A live app known by its code: read a module, see its badge on the heatmap, carry its feature over to an epic.
+    // An old app known by its code: read a module, see its badge on the heatmap, carry its feature over to an epic.
     await client.studio.addSource(projectId, {
       kind: "legacy",
       title: "Old loans app",
@@ -152,16 +152,16 @@ describe("Product Studio", () => {
     });
     view = show("current");
     const legacyTab = within(await screen.findByTestId("studio-legacy-tab"));
-    fireEvent.click(legacyTab.getByRole("button", { name: /Read the live app/ }));
+    fireEvent.click(legacyTab.getByRole("button", { name: /Read the old app/ }));
     expect(await legacyTab.findByText(/1 of 1 matched/)).toBeTruthy();
     // Comparing lists each capability with its parity and the differences inside.
-    fireEvent.click(legacyTab.getByRole("button", { name: /Compare with the new version/ }));
+    fireEvent.click(legacyTab.getByRole("button", { name: /Compare with the new app/ }));
     fireEvent.click(within(await legacyTab.findByTestId("studio-parity-row")).getByRole("button"));
     expect(await legacyTab.findByText("Minimum notice for a site visit")).toBeTruthy();
     expect(legacyTab.getByText("50%")).toBeTruthy();
     view.unmount();
     view = show("backlog");
-    const site = await screen.findByRole("button", { name: /Site visit.*Live app/ });
+    const site = await screen.findByRole("button", { name: /Site visit.*Old app/ });
     fireEvent.click(site);
     const legacyPanel = within(await screen.findByTestId("studio-legacy-panel"));
     expect(legacyPanel.getByTestId("studio-legacy-coverage").textContent).toContain("2 gaps");

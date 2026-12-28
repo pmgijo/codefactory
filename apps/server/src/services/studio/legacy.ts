@@ -85,13 +85,13 @@ export class StudioLegacy {
   }
 
   /**
-   * Map the whole legacy app: every module with code, a few at a time, skipping a module whose
+   * Map the whole old app: every module with code, a few at a time, skipping a module whose
    * code hasn't changed since it was last mapped. 409 while a mapping runs.
    */
   mapAll(projectId: string): StudioView {
     const root = this.root(projectId);
     if (this.studio.anyRunning(projectId, "legacy:") || this.studio.anyRunning(projectId, "area:"))
-      throw conflict("The legacy app is already being mapped", "studio_legacy_scanning");
+      throw conflict("The old app is already being mapped", "studio_legacy_scanning");
     const todo = this.parts(projectId, root, null).filter((p) => !p.fresh);
     this.mark(projectId, todo);
     if (todo.length > 0)
@@ -142,7 +142,7 @@ export class StudioLegacy {
     const changed: string[] = [];
     let done = 0;
     const tell = () =>
-      say(`Reading the live app's code: ${done} of ${todo.length} parts that changed or are new`);
+      say(`Reading the old app's code: ${done} of ${todo.length} parts that changed or are new`);
     if (todo.length > 0) tell();
     await eachLimited(todo, LEGACY_LANES, async (p) => {
       changed.push(...(await this.read(projectId, root, p, area)));
@@ -157,8 +157,7 @@ export class StudioLegacy {
 
   private root(projectId: string): string {
     const source = this.source(this.studio.doc(projectId));
-    if (!source)
-      throw conflict("Add the legacy app's folder as a source first", "studio_no_legacy");
+    if (!source) throw conflict("Add the old app's folder as a source first", "studio_no_legacy");
     return legacyRoot(this.projectRoot(projectId), source.path);
   }
 
@@ -287,7 +286,7 @@ export class StudioLegacy {
     return [...changed];
   }
 
-  /** Say whether another system the legacy app calls changes with the new version. */
+  /** Say whether another system the old app calls changes with the new app. */
   setSystem(projectId: string, system: string, changed: boolean): StudioView {
     this.studio.update(projectId, (d) => ({
       ...d,

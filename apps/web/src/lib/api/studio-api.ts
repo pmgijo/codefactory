@@ -65,15 +65,15 @@ export interface StudioApi {
   updateArea(projectId: string, areaId: string, req: UpdateStudioAreaRequest): Promise<StudioView>;
   /** Read one area on both sides, compare them and find its gaps; 409 `studio_busy`. */
   analyseArea(projectId: string, areaId: string): Promise<StudioView>;
-  /** Say whether a system the live app calls changes too. */
+  /** Say whether a system the old app calls changes too. */
   setSystem(projectId: string, system: string, changed: boolean): Promise<StudioView>;
   /** Map the current state of the code (only units that changed); 409 while it runs. */
   mapCodebase(projectId: string): Promise<StudioView>;
   /** Say what the project is: new, improving this app, or modernising a current one. */
   setStart(projectId: string, start: StudioStart): Promise<StudioView>;
-  /** Check the live app's checklist against the code; 409 `studio_codebase_needed`. */
+  /** Check the old app's checklist against the code; 409 `studio_codebase_needed`. */
   compareCurrentApp(projectId: string): Promise<StudioView>;
-  /** Leave a checklist item out of the new version, or bring it back. */
+  /** Leave a checklist item out of the new app, or bring it back. */
   dropChecklistItem(projectId: string, itemId: string, dropped: boolean): Promise<StudioView>;
   /** Clear Studio's data for the project: everything, or only the current-state map. */
   clearStudio(projectId: string, what: "all" | "code"): Promise<StudioView>;

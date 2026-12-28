@@ -29,8 +29,8 @@ export const KIND_LABEL: Record<StudioSourceKind, string> = {
   folder: "Folder",
   note: "Note",
   read: "Read",
-  legacy: "Live app",
-  site: "Live app",
+  legacy: "Old app",
+  site: "Old app",
 };
 const READ_LABEL: Record<BriefSourceKind, string> = {
   transcript: "Transcript",

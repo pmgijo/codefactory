@@ -37,7 +37,7 @@ export interface AreaRow {
   area: StudioArea;
   work: StudioAreaWork | undefined;
   state: StepState;
-  /** Files of this app and of the live app's code in its folders. */
+  /** Files of this app and of the old app's code in its folders. */
   files: number;
   olderFiles: number;
   /** One line on how it stands. */
@@ -109,7 +109,7 @@ export const areaBusy = (view: StudioView): boolean =>
 export const isLarge = (view: StudioView) =>
   view.code.lines > 300_000 || view.code.sourceFiles > 3_000;
 
-/** The systems the live app calls, each with how many calls and whether it changes too. */
+/** The systems the old app calls, each with how many calls and whether it changes too. */
 export function systemsCalled(
   view: StudioView,
 ): { name: string; calls: string[]; changed: boolean }[] {

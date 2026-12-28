@@ -35,8 +35,8 @@ const CHOICES: {
 }[] = [
   {
     key: "modernise",
-    label: "Modernise a live app",
-    type: "Modernising a live app",
+    label: "Modernise an old app",
+    type: "Modernising an old app",
     line: "People use an app today, and this repository is its new version. Studio reads both and lists what isn't carried over yet.",
     icon: History,
   },
@@ -56,13 +56,13 @@ const CHOICES: {
   },
 ];
 
-/** The live app as given: its website, its code, or both. */
+/** The old app as given: its website, its code, or both. */
 const liveApps = (view: StudioView) =>
   view.doc.sources.filter((s) => s.kind === "site" || s.kind === "legacy");
 
 /**
  * The project's type, small in the page's title row, with what each choice means in its menu.
- * While a live app is added the project is a modernisation, so the others can't be chosen.
+ * While an old app is added the project is a modernisation, so the others can't be chosen.
  */
 export function ProjectType({ projectId, view }: { projectId: string; view: StudioView }) {
   const set = useStudioAction(projectId, (c, id, start: StudioStart) =>
@@ -114,13 +114,13 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
             <>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
-                With a live app added, this is a modernisation.
+                With an old app added, this is a modernisation.
               </DropdownMenuLabel>
               {lives.map((s) => (
                 <DropdownMenuItem key={s.id} className="text-xs" onSelect={() => setRemoving(s.id)}>
                   <Trash2 />
                   {lives.length === 1
-                    ? "Remove the live app…"
+                    ? "Remove the old app…"
                     : s.kind === "site"
                       ? "Remove its website…"
                       : "Remove the old code…"}
@@ -136,7 +136,7 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
             <AlertDialogTitle>
               {target?.kind === "legacy"
                 ? "Remove the old app's code?"
-                : `Remove ${target?.title}?`}
+                : "Remove the old app's website?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {target?.kind === "site"

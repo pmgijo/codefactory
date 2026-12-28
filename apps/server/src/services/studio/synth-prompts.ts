@@ -169,7 +169,7 @@ const START = {
   new: "This is a new product.",
   improve: "This is an existing product being improved.",
   modernise:
-    "This product modernises an app people use today: it has to do what the live app does before they can switch over, and then more. What the live app has and this one lacks comes first.",
+    "This product modernises an app people use today: it has to do what the old app does before they can switch over, and then more. What the old app has and this one lacks comes first.",
 } as const;
 
 export function mapBrief(

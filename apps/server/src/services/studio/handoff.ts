@@ -71,7 +71,7 @@ export function issueBody(
   const siblings = epic.stories.filter((s) => s.id !== story.id && s.status !== "rejected");
   return [
     ...(story.kind === "bug"
-      ? ["**Bug:** this app does it differently from the legacy app it replaces.", ""]
+      ? ["**Bug:** this app does it differently from the old app it replaces.", ""]
       : []),
     story.summary,
     "",

@@ -5,7 +5,7 @@ import { createMockClient } from "@/lib/api/mock";
 import { StudioPage } from "@/routes/studio";
 import { renderWithClient } from "./utils";
 
-it("keeps the live app's website when its code is added, and removes either alone", async () => {
+it("keeps the old app's website when its code is added, and removes either alone", async () => {
   const client = createMockClient();
   const projectId = "p-storefront";
   const sources = async () => (await client.studio.view(projectId)).doc.sources.map((s) => s.kind);

@@ -250,7 +250,7 @@ function Feature({
 }
 
 /**
- * The legacy side of a capability: what the legacy app does here (features, each with its
+ * The legacy side of a capability: what the old app does here (features, each with its
  * business rules and the calls it makes), how each is treated, and how much is covered. Shown
  * only when the project has a legacy source.
  */
@@ -270,7 +270,7 @@ export function LegacyPanel({
     <section className="space-y-1.5" data-testid="studio-legacy-panel">
       <header className="flex items-center gap-1.5">
         <History className="size-3.5 text-muted-foreground" />
-        <h4 className="text-xs font-semibold">In the live app</h4>
+        <h4 className="text-xs font-semibold">In the old app</h4>
       </header>
       <CoverageLine cov={cov} />
       <ul className="border-t border-border">

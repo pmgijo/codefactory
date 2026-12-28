@@ -98,7 +98,7 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
         epic = {
           id: randomUUID(),
           title: BUG_EPIC,
-          summary: "Where this app does something differently from the legacy app it replaces.",
+          summary: "Where this app does something differently from the old app it replaces.",
           source: { kind: "code", ref: null, label: "Parity check" },
           stories: [],
           jira: null,
@@ -118,4 +118,4 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
 }
 
 /** The epic a capability's bugs from the parity check sit under. */
-export const BUG_EPIC = "Fix differences from the legacy app";
+export const BUG_EPIC = "Fix differences from the old app";

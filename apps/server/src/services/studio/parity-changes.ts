@@ -9,8 +9,8 @@ import type {
 import { splitNewCapability } from "./changes";
 
 /**
- * The comparison with the live app as changes for Review: what differs is a bug to fix, what only
- * the live app does is work to carry over, and a feature with no counterpart is a new capability.
+ * The comparison with the old app as changes for Review: what differs is a bug to fix, what only
+ * the old app does is work to carry over, and a feature with no counterpart is a new capability.
  * One piece of work may settle several points (`parity-work.ts` groups them). Points the person
  * already decided, and retired rules, stay out.
  */
@@ -21,7 +21,7 @@ type Feature = StudioLegacyModule["features"][number];
 const id = (...parts: string[]) =>
   createHash("sha1").update(parts.join("|")).digest("hex").slice(0, 24);
 
-/** One thing the live app does that the new version does differently, or not at all. */
+/** One thing the old app does that the new app does differently, or not at all. */
 export type Point = {
   /** The same in every run, so a decision on it holds. */
   id: string;
@@ -87,7 +87,7 @@ export function parityPoints(doc: StudioDoc, inventory: StudioLegacyModule[], ne
       .filter((i) => !decided.has(i.id) && !(i.ruleId && retired.has(i.ruleId)))
       .map((item) => ({ id: item.id, area: d.name, about: cap.name, capabilityId: cap.id, item }));
   });
-  // A live app's feature mapped to nothing here is a capability the new version doesn't have.
+  // An old app's feature mapped to nothing here is a capability the new app doesn't have.
   const onMap = new Set(caps.map((c) => c.cap.id));
   for (const mod of inventory)
     for (const feature of mod.features) {
@@ -120,11 +120,11 @@ export function callFixes(doc: StudioDoc, base: Base): StudioChange[] {
 
 const both = (i: StudioParityItem) =>
   [
-    i.legacySays && `The live app: ${i.legacySays}`,
-    `The new version: ${i.currentSays || "doesn't do it."}`,
+    i.legacySays && `The old app: ${i.legacySays}`,
+    `The new app: ${i.currentSays || "doesn't do it."}`,
   ].filter((l) => l !== "");
 
-/** What has to hold once a point is settled, in the live app's own terms. */
+/** What has to hold once a point is settled, in the old app's own terms. */
 const holds = (p: Point): string[] =>
   p.item
     ? [
@@ -170,7 +170,7 @@ export function workChange(runId: string, base: Base, work: Work): StudioChange[
         parity: main ?? null,
         why: doubt
           ? "The comparison wasn't sure this differs; look at both sides before adding it."
-          : "The new version does it differently from the live app.",
+          : "The new app does it differently from the old app.",
         ...common,
       },
     ];
@@ -194,14 +194,13 @@ export function workChange(runId: string, base: Base, work: Work): StudioChange[
         epicId: epic.id,
         epic,
         after: [work.title, ...items.map((i) => `- ${i.subject}`)].join("\n"),
-        why: "The live app does this, and the new version doesn't yet.",
+        why: "The old app does this, and the new app doesn't yet.",
         ...common,
       },
     ];
   }
   const name = added.about;
-  const why =
-    work.value?.line ?? "The live app does this, and nothing in the new version does yet.";
+  const why = work.value?.line ?? "The old app does this, and nothing in the new app does yet.";
   // Accepting the work puts the capability on the map too, so it is one decision.
   const parts = splitNewCapability({
     ...base("add-capability", lead.area, `Add capability ${name}`),
@@ -214,7 +213,7 @@ export function workChange(runId: string, base: Base, work: Work): StudioChange[
       state: "missing",
       gap: {
         impact: "medium",
-        line: "The live app does this; the new version doesn't yet.",
+        line: "The old app does this; the new app doesn't yet.",
         goalId: null,
       },
       decision: null,
@@ -234,7 +233,7 @@ export const plainTitle = (p: Point): string =>
     ? `${p.item.confidence === "low" ? "Check" : p.item.result === "missing" ? "Add" : "Fix"}: ${p.item.subject}`
     : `Add: ${p.about}`;
 
-/** One call to another system that doesn't send what the live app sends, as one bug. */
+/** One call to another system that doesn't send what the old app sends, as one bug. */
 function callFix(
   base: Base,
   domain: string,
@@ -247,7 +246,7 @@ function callFix(
   const gone = items.some((i) => i.kind === "contract" && i.result === "missing");
   const title = gone
     ? `${sure ? "Add" : "Check"} the call to ${system}`
-    : `${sure ? "Send" : "Check that we send"} ${system} exactly what the live app sends`;
+    : `${sure ? "Send" : "Check that we send"} ${system} exactly what the old app sends`;
   const checks = items.flatMap((i) =>
     i.kind === "enum"
       ? i.values
@@ -259,7 +258,7 @@ function callFix(
                 ? `"${v.current}" is sent to ${system} as "${v.legacy}"`
                 : `"${v.legacy}" can be sent to ${system}`,
           )
-      : [`${i.subject}: ${i.legacySays || "left out, as in the live app"}`],
+      : [`${i.subject}: ${i.legacySays || "left out, as in the old app"}`],
   );
   return {
     ...base("add-bug", domain, title),

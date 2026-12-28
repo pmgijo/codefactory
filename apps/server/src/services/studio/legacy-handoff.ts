@@ -5,7 +5,7 @@ import type {
   StudioLegacyRule,
 } from "@codefactory/contracts";
 
-/** What a target epic carries over from the legacy app: rules to meet, retired rules, contracts. */
+/** What a target epic carries over from the old app: rules to meet, retired rules, contracts. */
 export interface EpicLegacy {
   features: string[];
   rules: StudioLegacyRule[];
@@ -40,12 +40,12 @@ export function ruleCriterion(r: StudioLegacyRule): string {
     : `[${r.id}] ${r.statement}`;
 }
 
-/** The issue body's lines for what an epic carries over from the legacy app. */
+/** The issue body's lines for what an epic carries over from the old app. */
 export function legacyLines(l: EpicLegacy): string[] {
   if (l.features.length === 0) return [];
   return [
     "",
-    `Carried over from the legacy app (${l.features.join(", ")}): each business rule keeps its id.`,
+    `Carried over from the old app (${l.features.join(", ")}): each business rule keeps its id.`,
     ...l.rules.map((r) => `- [ ] ${ruleCriterion(r)}${at(r.code)}`),
     ...l.contracts.map(
       (c) =>

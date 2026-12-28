@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 
 /**
- * The legacy app's modules, under Sources: each scanned on its own (a deep read of its code into
+ * The old app's modules, under Sources: each scanned on its own (a deep read of its code into
  * features, business rules and contracts), with what the last scan found.
  */
 export function LegacyModules({ projectId, view }: { projectId: string; view: StudioView }) {
@@ -17,7 +17,7 @@ export function LegacyModules({ projectId, view }: { projectId: string; view: St
     <section className="border-b border-border" data-testid="studio-legacy-modules">
       <header className="flex items-center gap-2 px-5 pt-3 pb-1.5">
         <History className="size-3.5 text-muted-foreground" />
-        <h3 className="text-xs font-semibold">The live app's modules</h3>
+        <h3 className="text-xs font-semibold">The old app's modules</h3>
         <span className="text-2xs text-muted-foreground">
           Scan one at a time. Each module's features, rules and contracts are kept in
           .codefactory/studio/legacy/ in the project, to review and commit like code.

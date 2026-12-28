@@ -21,10 +21,10 @@ import { readText } from "./material";
 import type { StudioService } from "./studio-service";
 
 /**
- * The parity check: for each capability the legacy app's features are mapped to, one agent reads
+ * The parity check: for each capability the old app's features are mapped to, one agent reads
  * the legacy code for those features and the new app's code for the capability, and compares
  * them rule by rule and field by field. Each point is Matches, Different, Missing (only the
- * legacy app does it) or Only in new, with where each side does it and how sure the agent is.
+ * old app does it) or Only in new, with where each side does it and how sure the agent is.
  * Calls to other systems that stay as they are must send exactly the same (`downstream.ts`); how
  * either app stores its data isn't compared. An answer is saved with the code it was given, so
  * checking again asks only where either side changed. Retired features and rules are left out.
@@ -131,7 +131,7 @@ export function settleItem(
     })),
     result: lost.length === 0 ? "matches" : lost.length === old.length ? "missing" : "different",
     currentSays: lost.length
-      ? `Nothing in the new version stands for ${lost.map((v) => `"${v.legacy}"`).join(", ")}.`.slice(
+      ? `Nothing in the new app stands for ${lost.map((v) => `"${v.legacy}"`).join(", ")}.`.slice(
           0,
           1_000,
         )
@@ -163,7 +163,7 @@ export class StudioParityWork {
   private plan(projectId: string, only: Set<string> | null): Check[] {
     const doc = this.studio.doc(projectId);
     const source = doc.sources.find((s) => s.kind === "legacy");
-    if (!source) throw conflict("Add the legacy app first", "studio_no_legacy");
+    if (!source) throw conflict("Add the old app first", "studio_no_legacy");
     const project = this.studio.deps.project(projectId).path;
     const root = legacyRoot(project, source.path);
     const byCap = legacyByCapability(readInventory(project));
@@ -277,7 +277,7 @@ export class StudioParityWork {
         ),
     ]);
     return [
-      `Compare an old app with its new version for one thing people do: "${domain} › ${cap.name}". People switch over once the new version does everything that matters here, so find what it does differently or not at all.`,
+      `Compare an old app with its new version for one thing people do: "${domain} › ${cap.name}". People switch over once the new app does everything that matters here, so find what it does differently or not at all.`,
       "",
       "Look at the business rules, validations, calculations, edge cases, error handling, what a person sees and fills in, and how they get there and move through it. How each app stores its data is its own business: don't compare tables or columns.",
       contracts.length
@@ -287,9 +287,9 @@ export class StudioParityWork {
       "",
       'For each point: "subject" (a short plain name), "kind" (rule, validation, calculation, mapping, field, edge-case, error-handling, enum or navigation), "legacy" and "current" as {"path", "line"} from the code below, "legacySays", "currentSays", "ruleId" (the listed rule it checks, or null) and:',
       '- "result": "matches" (the same outcome for the person), "different" (both do it, with another outcome: say exactly how), "missing" (only the old app does it), "only-new" (worth knowing).',
-      '- kind "enum": a fixed set of values, such as statuses or types. The new version may use names of its own, so give "values": for each old value "legacy", the "current" one that means the same (null when none does), and "at" {"path", "line"} where the new code defines or converts it.',
+      '- kind "enum": a fixed set of values, such as statuses or types. The new app may use names of its own, so give "values": for each old value "legacy", the "current" one that means the same (null when none does), and "at" {"path", "line"} where the new code defines or converts it.',
       '- kind "navigation": whether a person can still reach and finish it. Another route to the same outcome matches; a step or a way in they need that is gone is "missing".',
-      '- "confidence": "high" when both sides are in the code shown, "medium" when one is inferred, "low" when the new version may do it in code not shown.',
+      '- "confidence": "high" when both sides are in the code shown, "medium" when one is inferred, "low" when the new app may do it in code not shown.',
       'A rule marked "changed on purpose" is compared with its new statement.',
       "",
       'Answer as {"items": [{"subject", "kind", "result", "legacy", "current", "legacySays", "currentSays", "confidence", "ruleId", "values": []}]}, what matters most first.',

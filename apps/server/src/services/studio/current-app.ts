@@ -18,7 +18,7 @@ import { overlap } from "./value-gate";
 import { verifyClaims } from "./verify";
 
 /**
- * Modernising a live app known by its live website: read its pages (`site-crawl.ts`), list
+ * Modernising an old app known by its live website: read its pages (`site-crawl.ts`), list
  * what people do there, and check each against this repository's code (`verify.ts`) into a
  * checklist: working, partly there, missing, or unsure. Partly there and missing become findings
  * for the next synthesis; unsure never does. The person can leave an item out on purpose.
@@ -65,7 +65,7 @@ export class StudioCurrentAppWork {
   /** Read the website (again) in the background, then compare it once the code is mapped. */
   start(projectId: string, url: string): StudioView {
     if (this.studio.isRunning(projectId, JOB))
-      throw conflict("The live app is already being read", "studio_site_running");
+      throw conflict("The old app is already being read", "studio_site_running");
     this.studio.update(projectId, (d) => {
       const was = d.sources.find((s) => s.kind === "site");
       const sourceId = was?.id ?? randomUUID();
@@ -80,7 +80,7 @@ export class StudioCurrentAppWork {
               {
                 id: sourceId,
                 kind: "site" as const,
-                title: `Live app (${new URL(url).host})`,
+                title: `Old app (${new URL(url).host})`,
                 use: "needs",
                 useNote: "",
                 path: "",
@@ -122,11 +122,11 @@ export class StudioCurrentAppWork {
   /** Compare the checklist with the code in the background; 409 until the code is mapped. */
   compare(projectId: string): StudioView {
     const app = this.studio.doc(projectId).currentApp;
-    if (!app?.items.length) throw notFound("No live app has been read yet", "studio_no_site");
+    if (!app?.items.length) throw notFound("No old app has been read yet", "studio_no_site");
     if (!this.mapped(projectId))
       throw conflict("Map this app's code first", "studio_codebase_needed");
     if (this.studio.isRunning(projectId, JOB))
-      throw conflict("The live app is already being compared", "studio_site_running");
+      throw conflict("The old app is already being compared", "studio_site_running");
     this.studio.runInBackground(projectId, JOB, () =>
       this.guard(projectId, () => this.compareAll(projectId)),
     );
@@ -360,7 +360,7 @@ function withFindings(
         sourceId: app.sourceId,
         location: i.url.slice(0, 300),
         claim:
-          `People can do this in the live app: ${i.name}. In the new version it ${i.state === "missing" ? "is missing" : "only partly works"}: ${i.note}`.slice(
+          `People can do this in the old app: ${i.name}. In the new app it ${i.state === "missing" ? "is missing" : "only partly works"}: ${i.note}`.slice(
             0,
             1_000,
           ),

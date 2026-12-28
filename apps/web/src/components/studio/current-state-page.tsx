@@ -4,7 +4,7 @@ import { Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
-import { cn } from "@/lib/utils";
+import { type AppTab, AppTabs } from "./app-tabs";
 import { isLarge } from "./area-rows";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
 import { LiveApp } from "./live-app";
@@ -51,7 +51,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
   const cb = doc.codebase;
   const older = doc.sources.some((s) => s.kind === "legacy" || s.kind === "site");
   const modernise = doc.start === "modernise" || older;
-  const [picked, setPicked] = useState<"code" | "older" | null>(null);
+  const [picked, setPicked] = useState<AppTab | null>(null);
   const tab = !modernise ? "code" : (picked ?? "older");
   const ask = !doc.start && !cb && !older;
   return (
@@ -64,32 +64,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
         {!ask && tab === "code" && <CurrentStateFacts view={view} />}
       </StudioGuide>
       {!ask && modernise && (
-        <div
-          className="mx-5 mt-3 flex shrink-0 gap-0.5 self-start rounded-lg border border-border bg-muted p-0.5"
-          role="tablist"
-        >
-          {(
-            [
-              ["older", "Live app"],
-              ["code", "New version"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setPicked(key)}
-              className={cn(
-                "flex h-6 items-center rounded-[5px] px-2.5 text-xs text-muted-foreground hover:text-foreground",
-                tab === key &&
-                  "bg-background font-medium text-foreground shadow-sm ring-1 ring-border",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <AppTabs projectId={projectId} view={view} tab={tab} onPick={setPicked} />
       )}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {ask ? (
@@ -99,7 +74,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
             {older && view.code.real && !cb && (
               <div className="flex items-center gap-3 px-5 pt-4 text-xs">
                 <p className="min-w-0 flex-1 text-muted-foreground">
-                  To compare, Studio also needs to read the new version's code.
+                  To compare, Studio also needs to read the new app's code.
                 </p>
                 <MapCodebaseButton projectId={projectId} view={view} />
               </div>
@@ -143,8 +118,8 @@ export const readTime = (files: number) =>
 function FirstTime({ projectId, view }: { projectId: string; view: StudioView }) {
   const map = useStudioCommand(projectId, (c, id) => c.studio.mapCodebase(id));
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-12">
-      <div className="flex flex-col items-center gap-2 text-center">
+    <div className="flex flex-col gap-4 px-5 py-5">
+      <div className="flex max-w-4xl flex-col items-start gap-2">
         <h3 className="text-base font-semibold">Read what the code already does</h3>
         <p className="text-xs text-muted-foreground">
           Agents read all {view.code.sourceFiles.toLocaleString()} source files:{" "}
@@ -171,7 +146,7 @@ function FirstTime({ projectId, view }: { projectId: string; view: StudioView })
         )}
       </div>
       <h4 className="pt-2 text-xs font-medium">How it works</h4>
-      <ol className="flex flex-col gap-2 text-xs">
+      <ol className="grid gap-3 text-xs md:grid-cols-3">
         {[
           [
             "Finds the parts",

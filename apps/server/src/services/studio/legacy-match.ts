@@ -6,7 +6,7 @@ import { upTo } from "./lenient";
 import type { StudioService } from "./studio-service";
 
 /**
- * Which capability of the new version each feature of the legacy app belongs to. Asked apart from
+ * Which capability of the new app each feature of the old app belongs to. Asked apart from
  * reading the code, so the reading can be reused as the map grows.
  */
 
@@ -40,7 +40,7 @@ export async function matchFeatures<T extends Feature>(
         "",
         'Answer as {"items": [{"n", "id"}]}, one per feature.',
         "",
-        "## Capabilities of the new version",
+        "## Capabilities of the new app",
         ...capabilities.map((c) => `[${c.cap.id}] ${c.area} › ${c.cap.name}: ${c.cap.summary}`),
         "",
         "## Features of the old version",

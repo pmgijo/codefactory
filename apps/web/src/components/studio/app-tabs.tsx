@@ -1,0 +1,83 @@
+import type { StudioView } from "@codefactory/contracts";
+import { GitBranch, Globe } from "lucide-react";
+import { useProject } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+
+export type AppTab = "older" | "code";
+
+/** Where the old app is read from: its website, its code, or both. */
+function oldAppAt(view: StudioView): string {
+  const site = view.doc.currentApp?.url ?? view.doc.sources.find((s) => s.kind === "site")?.url;
+  const code = view.doc.sources.some((s) => s.kind === "legacy");
+  const parts = [site ? new URL(site).host : "", code ? (site ? "its code" : "Its code") : ""];
+  return parts.filter(Boolean).join(" and ") || "Not added yet";
+}
+
+/**
+ * The two apps of a modernisation in What exists, as wide tabs: each says what it is and where it
+ * points, so it's clear which is the one people use today and which is being built.
+ */
+export function AppTabs({
+  projectId,
+  view,
+  tab,
+  onPick,
+}: {
+  projectId: string;
+  view: StudioView;
+  tab: AppTab;
+  onPick: (tab: AppTab) => void;
+}) {
+  const project = useProject(projectId);
+  const repo =
+    project?.kind === "github"
+      ? `${project.github.owner}/${project.github.repo}`
+      : (project?.name ?? "This project");
+  const tabs = [
+    { key: "older", label: "Old app", what: "Used today", at: oldAppAt(view), icon: Globe },
+    { key: "code", label: "New app", what: "Built so far", at: repo, icon: GitBranch },
+  ] as const;
+  return (
+    <div className="mx-5 mt-3 grid shrink-0 grid-cols-2 gap-2" role="tablist" aria-label="Apps">
+      {tabs.map((t) => {
+        const on = tab === t.key;
+        return (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            aria-label={t.label}
+            onClick={() => onPick(t.key)}
+            className={cn(
+              "flex min-w-0 items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors",
+              on
+                ? "border-primary/70 bg-primary/10"
+                : "border-border bg-card hover:border-foreground/25 hover:bg-accent/50",
+            )}
+          >
+            <span
+              className={cn(
+                "hidden size-7 shrink-0 items-center justify-center rounded-md sm:flex",
+                on ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground",
+              )}
+            >
+              <t.icon className="size-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className={cn("text-[13px] font-semibold", !on && "text-muted-foreground")}>
+                  {t.label}
+                </span>
+                <span className="text-2xs text-muted-foreground">{t.what}</span>
+              </span>
+              <span className="block truncate text-2xs text-muted-foreground" title={t.at}>
+                {t.at}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

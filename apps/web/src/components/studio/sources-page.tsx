@@ -32,13 +32,13 @@ const SITE_HINT =
 const CODE_HINT =
   "A repository link is copied once into CodeFactory's data folder with your git sign-in. The old app's code is only read, never changed.";
 
-/** What the live app's form asks for: either way of giving it, or only the one still missing. */
+/** What the old app's form asks for: either way of giving it, or only the one still missing. */
 const LIVE_APP = {
   either: {
     label: "Web address, folder or repository",
     example: "https://www.example.org, a folder, or a repository link",
     hint: `A website: its public pages are read, about a minute or two; nothing is signed in to or submitted. ${CODE_HINT}`,
-    button: "Read the live app",
+    button: "Read the old app",
   },
   site: {
     label: "Web address",
@@ -63,7 +63,7 @@ export function AddSource({
 }: {
   projectId: string;
   start: AddKind;
-  /** Only the live app's website or only its code, when the other is there already. */
+  /** Only the old app's website or only its code, when the other is there already. */
   part?: "site" | "code";
   onDone: () => void;
   onAdded?: () => void;
@@ -77,8 +77,8 @@ export function AddSource({
   const add = useStudioAction(projectId, (c, id, req: AddStudioSourceRequest) =>
     c.studio.addSource(id, req),
   );
-  // The live app needs no name of its own.
-  const name = title.trim() || (kind === "legacy" ? "Live app" : "");
+  // The old app needs no name of its own.
+  const name = title.trim() || (kind === "legacy" ? "Old app" : "");
   const ready = name && (kind === "note" ? text.trim() : path.trim());
   return (
     <>
@@ -142,7 +142,7 @@ export function AddSource({
               }
               value={path}
               onChange={(e) => setPath(e.target.value)}
-              className={cn("font-mono text-xs", part ? "w-full max-w-lg" : "w-72")}
+              className={cn("font-mono text-xs", kind === "legacy" ? "min-w-56 flex-1" : "w-72")}
             />
           )}
           {kind === "legacy" && part !== "site" && (
@@ -221,7 +221,7 @@ export function SourcesPage({
   view: StudioView;
   tab: "sources" | "evidence";
 }) {
-  // The live app lives in What exists, beside this app's own code.
+  // The old app lives in What exists, beside this app's own code.
   const sources = view.doc.sources.filter((s) => s.kind !== "legacy" && s.kind !== "site");
   const [picked, setPicked] = useState<SourceOptionKey | null>(null);
   const [purpose, setPurpose] = useState<StudioSourcePurpose>(NO_PURPOSE);

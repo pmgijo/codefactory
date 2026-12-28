@@ -67,7 +67,7 @@ export type StudioVision = z.infer<typeof StudioVision>;
  * `read` was read in the way Requirements reads its sources (§12.9): a meeting transcript, chat,
  * email or document (pasted or from a file), a public link, or a Teams meeting or chat. A read
  * source's text is kept in Code Factory's data folder, never in the project or the record.
- * `legacy` is the folder of a legacy app's code (inside the project or another folder on this
+ * `legacy` is the folder of an old app's code (inside the project or another folder on this
  * computer), scanned module by module into features, business rules and contracts
  * (`studio-legacy.ts`). `site` is the current app's live website, read page by page into a
  * checklist (`studio-current-app.ts`).
@@ -247,7 +247,7 @@ export const StudioStory = z.object({
   evidence: z.array(z.string()).max(40).default([]),
   /** The factory work item it was handed to, once handed. */
   factoryItemId: z.string().nullable().default(null),
-  /** A bug: something the app does, but differently from the legacy app it replaces. */
+  /** A bug: something the app does, but differently from the old app it replaces. */
   kind: z.enum(["story", "bug"]).default("story"),
 });
 export type StudioStory = z.infer<typeof StudioStory>;
@@ -348,7 +348,7 @@ export const StudioChangeOp = z.enum([
   "add-epic",
   "add-story",
   "edit-story",
-  /** A difference from the legacy app, as a bug story to fix. */
+  /** A difference from the old app, as a bug story to fix. */
   "add-bug",
   "conflict",
   /** A question the panel couldn't settle, for the person to decide. */
@@ -426,7 +426,7 @@ export const StudioChange = z.object({
   asks: z.array(StudioAsk).max(STUDIO_ASKS_KEPT).default([]),
   /** For a bug: the parity point it comes from, with both sides. */
   parity: StudioParityItem.nullable().default(null),
-  /** The points of the comparison with the live app it settles, so none is raised again. */
+  /** The points of the comparison with the old app it settles, so none is raised again. */
   settles: z.array(z.string().max(200)).max(1_000).default([]),
   /** How much it gives the product's users, 5 the most; null when it wasn't judged. */
   value: z.int().min(1).max(5).nullable().default(null),
@@ -487,9 +487,9 @@ export const StudioDoc = z.object({
   currentApp: StudioCurrentApp.nullable().default(null),
   /** Scans of the legacy source's modules, newest first per module (the inventory is in files). */
   legacyScans: z.array(StudioLegacyScan).default([]),
-  /** The parity check of each capability against the legacy app, one per capability. */
+  /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
-  /** Systems the legacy app calls that change too, so calls to them needn't stay the same. */
+  /** Systems the old app calls that change too, so calls to them needn't stay the same. */
   changedSystems: z.array(z.string().min(1).max(300)).max(1_000).default([]),
   /** The areas and apps the product can be worked through by, one at a time. */
   areas: z.array(StudioArea).max(1_000).default([]),
