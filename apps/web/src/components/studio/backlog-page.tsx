@@ -9,6 +9,7 @@ import { download, ruleInventoryCsv } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
 import { BacklogHeatmap } from "./backlog-heatmap";
 import { BacklogList } from "./backlog-list";
+import { FactoryOff } from "./factory-off";
 import { HandToFactory } from "./hand-dialog";
 import { LegacyOverview } from "./legacy-overview";
 import { StudioGuide } from "./studio-guide";
@@ -136,7 +137,7 @@ export function BacklogPage({
         <BacklogMakeup projectId={projectId} view={view} />
         {view.handoff.note &&
           rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
-            <p className="text-xs text-status-waiting">{view.handoff.note}</p>
+            <FactoryOff projectId={projectId} note={view.handoff.note} />
           )}
         {view.doc.domains.length > 0 && (
           <QualityBar items={view.vision.qualityBar} projectId={projectId} />

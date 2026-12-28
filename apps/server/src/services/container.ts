@@ -705,6 +705,10 @@ export function createServices(opts: ServicesOptions): AppServices {
       read: (projectId, source, opts) => security.source(projectId, source, opts),
       claims: (projectId) => security.claims(projectId),
     },
+    // Made below; read only when the loop runs.
+    studio: {
+      takeAccepted: (projectId, most) => studio.handoffWork.takeAccepted(projectId, most),
+    },
     store: opts.store,
     projects,
     repo: sessionRepo,

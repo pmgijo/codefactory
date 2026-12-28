@@ -89,9 +89,11 @@ A requirement is one story, at the story level: its Given/When/Then lines are th
 
 ## Hand-off
 
-Handing over accepted stories raises one GitHub issue per story, labelled for the factory (`codefactory-factory` and its type label) with the acceptance criteria as a checklist, followed by the quality bar. The factory takes labelled issues in as usual, so nothing in the factory changed. The story then follows the issue: **waiting** until a pull request links it, **PR open**, then **merged**. A capability whose stories have all merged shows as built (green) on the map. Hand-off needs a GitHub project; the factory builds the issues once the project runs in a factory mode.
+**Send to factory** puts each accepted story straight into the factory's queue as a feature or a bug, highest impact first, with its acceptance criteria and the quality bar. No GitHub issue is made. The story then follows its work item: **waiting**, **building**, **PR open**, then **merged**. A capability whose stories have all merged shows as built (green) on the map.
 
-When the project is linked to Jira (Code Factory's existing Jira sign-in), each handed story is also raised as a Jira story, under a Jira epic made for its epic, with the GitHub issue's link. Jira is a mirror: if it refuses, the issues are raised all the same and the hand-off says why.
+The factory builds them once the project runs in a factory mode. While it is off, the backlog and the Send panel say so, and **Turn on the factory** opens the mode settings on Automated Workflow, showing what is still missing, such as a daily budget.
+
+To skip pressing Send, pick **Product Studio backlog** under **Take work from** in those settings. The factory then takes accepted stories by itself, highest impact first: only as many as can start soon, and an epic's stories one at a time, each after the one before it merged or closed. The rest stay in the backlog, where you can still change them.
 
 ## Reading this app's code
 

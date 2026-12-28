@@ -1,4 +1,9 @@
-import { type Project, type StudioDoc, StudioDoc as StudioDocSchema } from "@codefactory/contracts";
+import {
+  type FactoryItem,
+  type Project,
+  type StudioDoc,
+  StudioDoc as StudioDocSchema,
+} from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import {
   issueBody,
@@ -8,7 +13,7 @@ import {
 } from "../src/services/studio/handoff";
 import { epicLegacy } from "../src/services/studio/legacy-handoff";
 import type { StudioStore } from "../src/services/studio/store";
-import { allStories } from "../src/services/studio/stories";
+import { allStories, mapStories } from "../src/services/studio/stories";
 import { StudioService } from "../src/services/studio/studio-service";
 
 const at = "2026-12-27T10:00:00.000Z";
@@ -117,6 +122,19 @@ describe("Product Studio hand-off", () => {
     expect(res.view.handoff.note).toMatch(/factory is off/);
     const again = await studio.handoffWork.hand("p1", ["a"]);
     expect(again.failed[0]?.message).toBe("Already handed to the factory");
+  });
+
+  it("gives a factory that reads the backlog one story of an epic at a time", async () => {
+    const { studio, raised, port } = setup();
+    studio.update("p1", (doc) => mapStories(doc, (s) => ({ ...s, status: "accepted" })));
+    const keys = () => raised.map((r) => r.workKey);
+    await studio.handoffWork.takeAccepted("p1", 5);
+    // The second story builds on the first, so it waits for it.
+    await studio.handoffWork.takeAccepted("p1", 5);
+    expect(keys()).toEqual(["studio:a"]);
+    port.factoryItems = () => [{ id: "item-1", stage: "merged", pr: null } as FactoryItem];
+    await studio.handoffWork.takeAccepted("p1", 5);
+    expect(keys()).toEqual(["studio:a", "studio:b"]);
   });
 
   it("keeps hand-off to the local factory, even with a linked Jira project", async () => {

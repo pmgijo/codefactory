@@ -158,7 +158,7 @@ export class StudioHandoffWork {
       };
     }
     const note = !isFactoryMode(project.autonomyMode)
-      ? "The factory is off for this project: handed stories wait in its queue until you switch it to the software or dark factory."
+      ? "The factory is off for this project, so stories you send wait in its queue. They start by themselves once you turn it on."
       : project.kind !== "github"
         ? "This project has no GitHub remote, so the factory can't open pull requests for handed stories yet."
         : null;
@@ -234,6 +234,32 @@ export class StudioHandoffWork {
         r.story.factoryItemId ? items.get(r.story.factoryItemId) : undefined,
       );
     return out;
+  }
+
+  /**
+   * Hand over up to `most` accepted stories, highest impact first, for a factory that takes its
+   * work from this backlog. An epic's stories go one at a time, each once the one before it has
+   * merged or closed, since later ones build on earlier ones.
+   */
+  async takeAccepted(projectId: string, most: number): Promise<void> {
+    const doc = this.studio.doc(projectId);
+    const rows = allStories(doc);
+    if (!rows.some((r) => r.story.status === "accepted")) return;
+    const progress = this.progress(projectId, doc);
+    const done = (id: string) => ["merged", "closed"].includes(progress[id]?.stage ?? "waiting");
+    const busy = new Set(
+      rows.filter((r) => r.story.status === "handed" && !done(r.story.id)).map((r) => r.epic.id),
+    );
+    const next: Row[] = [];
+    for (const r of rows) {
+      if (r.story.status !== "accepted" || busy.has(r.epic.id)) continue;
+      busy.add(r.epic.id);
+      next.push(r);
+    }
+    const rank = (r: Row) => RANK[r.capability.gap?.impact ?? "low"];
+    next.sort((a, b) => rank(a) - rank(b));
+    const ids = next.slice(0, most).map((r) => r.story.id);
+    if (ids.length > 0) await this.hand(projectId, ids);
   }
 
   /**

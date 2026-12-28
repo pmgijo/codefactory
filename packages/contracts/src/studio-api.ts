@@ -33,7 +33,7 @@ export const StudioHandoff = z.object({
   ready: z.boolean(),
   /** Why hand-off can't happen (not a GitHub project), or null. */
   reason: z.string().nullable(),
-  /** Set when hand-off works but the factory won't pick the issues up yet. */
+  /** Set when hand-off works but the factory won't build the stories yet. */
   note: z.string().nullable(),
   /**
    * The linked Jira project ("PAY on bank.atlassian.net") when the project is linked to Jira:

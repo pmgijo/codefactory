@@ -14,6 +14,7 @@ import {
   nothingToTake,
   trustFindingsBatches,
 } from "../src/services/factory/intake-security";
+import { intakeStudioStories } from "../src/services/factory/intake-studio";
 import { builderPrompt } from "../src/services/factory/prompts";
 import { createFactoryEnv, type FactoryEnv } from "./support/factory-env";
 
@@ -96,8 +97,38 @@ describe("which intake a tick runs", () => {
     expect(plain(at("software_factory", "github"))).toEqual([true, false, undefined]);
     expect(plain(at("software_factory", "jira"))).toEqual([false, true, undefined]);
     expect(plain(at("software_factory", "sonar"))).toEqual([false, false, "sonar"]);
+    expect(plain(at("software_factory", "studio"))).toEqual([false, false, undefined]);
+    expect(intakeFrom({ ...project, factoryIntake: intake({ source: "studio" }) }).studio).toBe(
+      true,
+    );
     // The dark factory keeps the earlier intake whatever was picked.
     expect(plain(at("dark_factory", "snyk"))).toEqual([true, true, undefined]);
+  });
+});
+
+describe("intake from Product Studio", () => {
+  it("asks only for as many stories as could start soon", async () => {
+    const asked: number[] = [];
+    (env.factory.ctx as { studio?: unknown }).studio = {
+      takeAccepted: async (_projectId: string, most: number) => void asked.push(most),
+    };
+    const limits = { ...project.factoryLimits, maxConcurrentSessions: 2 };
+    const run = () => intakeStudioStories(env.factory.ctx, { ...project, factoryLimits: limits });
+    const queue = (workKey: string) =>
+      env.factory.ctx.store.createItem({
+        projectId: project.id,
+        workKey,
+        title: workKey,
+        summary: "",
+        source: "studio",
+        stage: "backlog",
+      });
+    await run();
+    queue("studio:a");
+    await run();
+    queue("studio:b");
+    await run();
+    expect(asked).toEqual([2, 1]);
   });
 });
 

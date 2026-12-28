@@ -4,16 +4,18 @@ import { SECURITY_FIX_MAX, SecuritySeverity, SecuritySource } from "./security";
 
 /**
  * Where the Automated Workflow (the software factory, §10.1 Intake) takes its new work from: one
- * source a person picks per project. `github`: issues; `jira`: the person's tasks labelled for
+ * source a person picks per project. `studio`: the stories accepted in Product Studio's backlog
+ * (`docs/product-studio.md`); `github`: issues; `jira`: the person's tasks labelled for
  * CodeFactory (`docs/jira-issue-source.md`); `snyk`, `sonar`, `wiz`: open findings from that one
  * tool (`docs/security-issues.md`), never mixed with another's.
  */
-export const FactoryIntakeSource = z.enum(["github", "jira", "snyk", "sonar", "wiz"]);
+export const FactoryIntakeSource = z.enum(["github", "studio", "jira", "snyk", "sonar", "wiz"]);
 export type FactoryIntakeSource = z.infer<typeof FactoryIntakeSource>;
 
 /** The display name of each source, in the order the picker lists them. */
 export const FACTORY_INTAKE_SOURCE_NAMES: Record<FactoryIntakeSource, string> = {
   github: "GitHub issues",
+  studio: "Product Studio backlog",
   jira: "Jira tasks",
   snyk: "Snyk",
   sonar: "SonarQube",
@@ -35,7 +37,7 @@ export const FactoryIntake = z.object({
 });
 export type FactoryIntake = z.infer<typeof FactoryIntake>;
 
-/** The findings tool a source reads, or null for an issue source (GitHub, Jira). */
+/** The findings tool a source reads, or null for the others (GitHub, Product Studio, Jira). */
 export function findingsSourceOf(source: FactoryIntakeSource): SecuritySource | null {
   return source === "snyk" || source === "sonar" || source === "wiz" ? source : null;
 }

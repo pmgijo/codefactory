@@ -9,10 +9,11 @@ import { useClient } from "@/lib/api";
 import { useProject } from "@/lib/queries";
 import { studioKeys } from "@/lib/studio";
 import type { StoryRow } from "@/lib/studio-backlog";
+import { FactoryOff } from "./factory-off";
 
 /**
- * Send to factory: confirm in a small panel under the button (no dialog), then raise one GitHub
- * issue per accepted story, labelled for the factory, which builds it. Stories that aren't
+ * Send to factory: confirm in a small panel under the button (no dialog), then put each
+ * accepted story in the factory's queue, which builds it once the factory is on. Stories that aren't
  * accepted, or are already with the factory, are left out and said so.
  */
 export function HandToFactory({
@@ -43,6 +44,7 @@ export function HandToFactory({
           `Sent ${res.handed.length} ${res.handed.length === 1 ? "story" : "stories"} to the factory`,
           {
             description:
+              res.view.handoff.note ??
               "Highest impact first. The factory builds each and opens its pull request.",
             action: {
               label: "View",
@@ -126,7 +128,7 @@ export function HandToFactory({
               or already with the factory, and stay here.
             </p>
           )}
-          {handoff.note && <p className="text-xs text-status-waiting">{handoff.note}</p>}
+          <FactoryOff projectId={projectId} note={handoff.note} />
           <div className="flex gap-1.5">
             <Button
               size="sm"

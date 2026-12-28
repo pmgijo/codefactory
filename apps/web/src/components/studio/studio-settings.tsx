@@ -1,4 +1,5 @@
 import type { StudioView } from "@codefactory/contracts";
+import { FactoryOff } from "./factory-off";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import { StudioStorage } from "./studio-storage";
@@ -48,7 +49,7 @@ export function StudioSettings({ projectId, view }: { projectId: string; view: S
             request until it merges.
           </p>
           {handoff.reason && <p className="text-xs text-status-waiting">{handoff.reason}</p>}
-          {handoff.note && <p className="text-xs text-status-waiting">{handoff.note}</p>}
+          <FactoryOff projectId={projectId} note={handoff.note} />
         </section>
       </div>
     </>
