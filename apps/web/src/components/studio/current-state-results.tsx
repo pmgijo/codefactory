@@ -59,15 +59,28 @@ export function CurrentStateResults({ projectId, view }: { projectId: string; vi
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
         <div className="space-y-3 border-b border-border px-5 py-4">
-          <p className="text-xs leading-relaxed" data-testid="current-state-summary">
-            Found <b>{capabilities.length} capabilities already built</b> across{" "}
-            <b>
-              {cb.units} {cb.units === 1 ? "part" : "parts"}
-            </b>{" "}
-            of this repository, in {cb.asIs.length} business{" "}
-            {cb.asIs.length === 1 ? "area" : "areas"}. Synthesize counts these as built and plans
-            only what your vision and sources still need.
-          </p>
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-1">
+            <p
+              className="min-w-0 flex-1 text-xs leading-relaxed"
+              data-testid="current-state-summary"
+            >
+              Found <b>{capabilities.length} capabilities already built</b> across{" "}
+              <b>
+                {cb.units} {cb.units === 1 ? "part" : "parts"}
+              </b>{" "}
+              of this repository, in {cb.asIs.length} business{" "}
+              {cb.asIs.length === 1 ? "area" : "areas"}. Synthesize uses these as what is already
+              built, then compares your Vision and Sources with them to find the gaps to build.
+            </p>
+            <Link
+              to="/projects/$projectId/studio"
+              params={{ projectId }}
+              search={{ page: "vision" }}
+              className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              Next: Vision <ArrowRight className="size-3" />
+            </Link>
+          </div>
           <dl className="flex flex-wrap divide-x divide-border">
             {stats.map(([label, n, hint]) => (
               <div key={label} className="flex flex-col gap-0.5 px-4 first:pl-0" title={hint}>

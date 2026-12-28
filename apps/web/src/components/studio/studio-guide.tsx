@@ -4,6 +4,8 @@ import { ArrowRight, Check } from "lucide-react";
 import { currentStateDone } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import type { StudioPageKey } from "./studio-nav";
+import { pendingChanges } from "./synth-bits";
+import { synthInputs } from "./synth-inputs";
 
 type Step = "current" | "vision" | "sources" | "synthesize" | "review" | "backlog" | "factory";
 
@@ -77,6 +79,17 @@ export function StudioGuide({
 }) {
   const d = done(view);
   const next = nextStep(view);
+  // What each input holds, on its chip, with what synthesis takes from it on hover.
+  const inputs = Object.fromEntries(synthInputs(view).map((i) => [i.page, i]));
+  const pending = pendingChanges(view.doc).length;
+  const extra = (s: (typeof STEPS)[number]) =>
+    s.key === "review"
+      ? pending
+        ? `${pending}`
+        : null
+      : s.key === "synthesize"
+        ? null
+        : (inputs[s.page]?.value ?? null);
   const here = (s: (typeof STEPS)[number]) =>
     (s.page === page || (page === "evidence" && s.key === "sources")) &&
     s.key !== "factory" &&
@@ -96,6 +109,9 @@ export function StudioGuide({
               to="/projects/$projectId/studio"
               params={{ projectId }}
               search={{ page: s.page }}
+              title={
+                ["current", "vision", "sources"].includes(s.key) ? inputs[s.page]?.gives : undefined
+              }
               aria-current={here(s) ? "step" : undefined}
               className={cn(
                 "flex h-6 items-center gap-1.5 rounded-full border px-2 text-2xs transition-colors hover:bg-accent",
@@ -112,9 +128,7 @@ export function StudioGuide({
                 <span className="tabular-nums">{i + 1}</span>
               )}
               {s.label}
-              {s.key === "current" && !view.code.real && (
-                <span className="text-muted-foreground/70">· not needed</span>
-              )}
+              {extra(s) && <span className="text-muted-foreground">· {extra(s)}</span>}
             </Link>
           </li>
         ))}

@@ -11,6 +11,7 @@ import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import { pendingChanges, SynthesizeButton, usageText } from "./synth-bits";
 import { Flow, RunLine } from "./synth-flow";
+import { SynthInputs } from "./synth-inputs";
 
 /**
  * Synthesize: the one step that changes the map. Its flow reads left to right (evidence, the
@@ -62,6 +63,7 @@ export function SynthesizePage({ projectId, view }: { projectId: string; view: S
       <StudioGuide projectId={projectId} view={view} page="synthesize" />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
+          <SynthInputs projectId={projectId} view={view} />
           <Flow
             projectId={projectId}
             view={view}
