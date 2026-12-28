@@ -211,6 +211,9 @@ export function workChange(runId: string, base: Base, work: Work): StudioChange[
       name,
       summary: added.feature.summary,
       state: "missing",
+      target: "",
+      builtCheck: null,
+      confirmed: null,
       gap: {
         impact: "medium",
         line: "The old app does this; the new app doesn't yet.",

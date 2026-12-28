@@ -5,6 +5,7 @@ import {
   AdoptStudioIdeasRequest,
   AskAboutStudioChangeRequest,
   ClearStudioRequest,
+  ConfirmStudioBuiltRequest,
   DecideStudioChangesRequest,
   DecideStudioStoriesRequest,
   DismissStudioFindingsRequest,
@@ -187,6 +188,9 @@ export function projectStudioRoutes(s: AppServices) {
       const { system, changed } = c.req.valid("json");
       return c.json<StudioView>(s.studio.legacy.setSystem(id(c), system, changed));
     })
+    .post("/:id/studio/built/confirm", jsonBody(ConfirmStudioBuiltRequest), (c) =>
+      c.json<StudioView>(s.studio.built.confirm(id(c), c.req.valid("json"))),
+    )
     .post("/:id/studio/legacy/map", (c) => c.json<StudioView>(s.studio.legacy.mapAll(id(c))))
     .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(s.studio.parity.run(id(c))))
     .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>

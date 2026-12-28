@@ -91,6 +91,31 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     },
     updateStory: async (projectId, storyId, req) =>
       change(projectId, (d) => eachStory(d, (s) => (s.id === storyId ? { ...s, ...req } : s))),
+    confirmBuilt: async (projectId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        domains: d.domains.map((dom) => ({
+          ...dom,
+          capabilities: dom.capabilities.map((c) =>
+            req.capabilityIds.includes(c.id)
+              ? {
+                  ...c,
+                  confirmed: req.answer,
+                  ...(req.answer === "no"
+                    ? {
+                        state: "partial" as const,
+                        gap: {
+                          impact: "medium" as const,
+                          line: "Not fully built yet",
+                          goalId: null,
+                        },
+                      }
+                    : {}),
+                }
+              : c,
+          ),
+        })),
+      })),
     decideStories: async (projectId, req) =>
       change(projectId, (d) =>
         eachStory(d, (s) =>

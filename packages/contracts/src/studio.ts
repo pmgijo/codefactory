@@ -329,12 +329,35 @@ export const StudioGap = z.object({
 });
 export type StudioGap = z.infer<typeof StudioGap>;
 
+/**
+ * The agent's check of a capability the code calls built, against what the vision asks of it:
+ * `meets` keeps it built, `short` turns it partly built with `why` as its gap. `basis` is a
+ * fingerprint of the evidence and the vision it was judged on, so a change to either checks again.
+ */
+export const StudioBuiltCheck = z.object({
+  verdict: z.enum(["meets", "short"]),
+  why: Text(1_000).default(""),
+  basis: z.string().max(64),
+  at: Timestamp,
+});
+export type StudioBuiltCheck = z.infer<typeof StudioBuiltCheck>;
+
+/** What the person said of a built capability: it is, it isn't, or trust the agent's check. */
+export const StudioBuiltAnswer = z.enum(["yes", "no", "trusted"]);
+export type StudioBuiltAnswer = z.infer<typeof StudioBuiltAnswer>;
+
 export const StudioCapability = z.object({
   id: Id,
   name: Text(200).min(1),
   summary: Text(2_000).default(""),
   state: StudioCapabilityState.default("missing"),
   gap: StudioGap.nullable().default(null),
+  /** What the vision asks of it, in one line: what "built" is judged against. Empty until checked. */
+  target: Text(1_000).default(""),
+  /** The agent's check of the code against `target`; null until a built capability is checked. */
+  builtCheck: StudioBuiltCheck.nullable().default(null),
+  /** The person's word on "built"; null until they give it. */
+  confirmed: StudioBuiltAnswer.nullable().default(null),
   epics: z.array(StudioEpic).default([]),
   /** What the synthesis panel agreed on for it, and where they disagreed. */
   decision: StudioDecision.nullable().default(null),
@@ -485,6 +508,14 @@ export const STUDIO_BRAINSTORM_ROUNDS_KEPT = 12;
 /** A project's whole Product Studio record (one row, `studio.doc.updated` after each change). */
 export const StudioDoc = z.object({
   projectId: Id,
+  /**
+   * The map as last written to or read from the repository (`.codefactory/studio/map/`), as a
+   * fingerprint: a map file that differs from it was changed elsewhere (a pull) and is read in.
+   */
+  mapSync: z
+    .object({ hash: z.string().max(64), at: Timestamp })
+    .nullable()
+    .default(null),
   vision: StudioVision.default({ draft: null }),
   sources: z.array(StudioSource).default([]),
   /** Newest first, at most `STUDIO_SCANS_KEPT`. */

@@ -119,6 +119,8 @@ A big project has ten sources or more, so no single source reworks the map:
 
 A drafted change signal waits under Decisions the same way.
 
+**Is it really built?** "Built" is the one claim that hides work: a built capability gets no epics and no review. So once the vision exists, one batched call (`built-check.ts`) writes each built capability's target (what the vision asks of it, in one line) and judges the code against that target, not against unfinished code. One that falls short turns partly built, and its missing part waits in Decisions as work. A line on top of Decisions says how many are marked built from the code and how many fall short; opened, it shows a few at a time with the target, the check and where in the code, for **Built** or **Not yet**, and **Trust the check** for the rest. The person's word stands: a later run that calls a capability built again doesn't undo their "Not yet" or a check that found it short. A changed vision or new evidence checks it again.
+
 ## Running it for real
 
 1. Start Code Factory with Studio on (above), and add the repository as a project if it isn't one yet.

@@ -5,6 +5,7 @@ import {
   type StudioDoc,
   type StudioDomain,
 } from "@codefactory/contracts";
+import { heldBack } from "./changes";
 import { overlap } from "./value-gate";
 
 /**
@@ -43,9 +44,11 @@ export function seedMap(doc: StudioDoc): StudioDomain[] {
             : null,
       };
       if (was) {
+        // The code calling it built again doesn't undo the vision check or the person's "no".
+        const held = fact.state === "built" && heldBack(was);
         const merged: StudioCapability = {
           ...was,
-          ...fact,
+          ...(held ? {} : fact),
           evidence: [...new Set([...was.evidence, ...evidence])].slice(0, 200),
         };
         out = out.map((d) => ({
@@ -62,6 +65,9 @@ export function seedMap(doc: StudioDoc): StudioDomain[] {
         epics: [],
         decision: null,
         evidence,
+        target: "",
+        builtCheck: null,
+        confirmed: null,
       };
       const at = out.findIndex((d) => key(d.name) === key(area.name));
       out =

@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { Id } from "./common";
 import { AddBriefSourceRequest } from "./requirements-api";
-import { StudioDoc, StudioGoal, StudioSourceKind, StudioSourcePurpose } from "./studio";
+import {
+  StudioBuiltAnswer,
+  StudioDoc,
+  StudioGoal,
+  StudioSourceKind,
+  StudioSourcePurpose,
+} from "./studio";
 import { STUDIO_NO_USAGE, StudioUsage } from "./studio-evidence";
 import { StudioLegacyView } from "./studio-legacy";
 
@@ -197,6 +203,13 @@ export const DecideStudioStoriesRequest = z.object({
   status: z.enum(["proposed", "accepted", "rejected"]),
 });
 export type DecideStudioStoriesRequest = z.infer<typeof DecideStudioStoriesRequest>;
+
+/** The person's word on capabilities the code calls built (`StudioBuiltAnswer`). */
+export const ConfirmStudioBuiltRequest = z.object({
+  capabilityIds: z.array(Id).min(1).max(500),
+  answer: StudioBuiltAnswer,
+});
+export type ConfirmStudioBuiltRequest = z.infer<typeof ConfirmStudioBuiltRequest>;
 
 /** Hand accepted stories to the factory: one issue each. */
 export const HandStudioStoriesRequest = z.object({

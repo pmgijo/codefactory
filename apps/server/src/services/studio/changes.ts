@@ -21,6 +21,10 @@ const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 export const decided = (s: StudioStory) => s.status !== "proposed" || s.fromBrainstorm;
 
 /** The map the panel settled, with ids kept for what was already there. */
+/** Turned down as built: the person said no, or the vision check found it short. */
+export const heldBack = (c: StudioCapability) =>
+  c.confirmed === "no" || (c.builtCheck?.verdict === "short" && c.confirmed !== "yes");
+
 export function proposeMap(
   current: StudioDomain[],
   answer: MapAnswer,
@@ -43,8 +47,13 @@ export function proposeMap(
         // What is on the map keeps its words: a run finds gaps, it doesn't reword.
         name: prev?.name ?? c.name,
         summary: prev?.summary || c.summary,
-        state: c.state,
-        gap: c.state === "built" ? null : c.gap,
+        // A "built" the vision check or the person turned down stays as it was.
+        ...(c.state === "built" && prev && heldBack(prev)
+          ? { state: prev.state, gap: prev.gap }
+          : { state: c.state, gap: c.state === "built" ? null : c.gap }),
+        target: prev?.target ?? "",
+        builtCheck: prev?.builtCheck ?? null,
+        confirmed: prev?.confirmed ?? null,
         epics: prev?.epics ?? [],
         decision: prev?.decision ?? null,
         evidence: [...new Set([...(prev?.evidence ?? []), ...c.evidence])].slice(0, 200),

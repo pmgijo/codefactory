@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { isLarge } from "./area-rows";
 import { AreasPanel } from "./areas-panel";
+import { BuiltCheck } from "./built-check";
 import { ChangesReview } from "./changes-review";
 import { DebateView } from "./debate-view";
 import { EvidencePanel } from "./evidence-panel";
@@ -47,6 +48,7 @@ export function SynthesizePage({
       <>
         <StudioHeader projectId={projectId} view={view} page="review" title="Decisions" />
         <StudioGuide projectId={projectId} view={view} page="review" />
+        <BuiltCheck projectId={projectId} view={view} />
         <ChangesReview
           projectId={projectId}
           view={view}

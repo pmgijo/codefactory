@@ -93,6 +93,9 @@ describe("a new capability and the work on its gap", () => {
     decision: null,
   };
   const cap = {
+    target: "",
+    builtCheck: null,
+    confirmed: null,
     id: "c9",
     name: "Run automations",
     summary: "Runs automations.",

@@ -18,6 +18,7 @@ import type { SourceReaders } from "../requirements/sources";
 import type { CompleteUsage } from "../utility";
 import { StudioAreasWork } from "./areas";
 import { StudioBrainstorms } from "./brainstorm";
+import { StudioBuiltCheckWork } from "./built-check";
 import { codeStatus, StudioCodebaseWork } from "./codebase";
 import { StudioCurrentAppWork } from "./current-app";
 import { StudioEvidenceWork } from "./evidence";
@@ -125,6 +126,8 @@ export class StudioService {
   readonly currentApp: StudioCurrentAppWork = new StudioCurrentAppWork(this);
   readonly parity: StudioParityWork = new StudioParityWork(this);
   readonly gapTitles: StudioGapTitles = new StudioGapTitles(this);
+  /** The code's "built", checked against the vision's target and confirmed by the person. */
+  readonly built: StudioBuiltCheckWork = new StudioBuiltCheckWork(this);
   /** The specialists' reviews of epics. */
   readonly specialists: StudioSpecialists = new StudioSpecialists(this);
   /** Change signals: the policy watcher and the signals the person adds. */
@@ -295,6 +298,7 @@ export class StudioService {
   view(projectId: string): StudioView {
     const doc = this.doc(projectId);
     this.gapTitles.maybeStart(projectId, doc);
+    this.built.maybeStart(projectId, doc);
     const { path, exists, goals, qualityBar } = visionFile(this.deps.project(projectId));
     return {
       doc,
