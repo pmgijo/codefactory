@@ -18,32 +18,48 @@ const REVIEW_TIMEOUT_MS = 180_000;
 /** How much of all the sources together a specialist reads. */
 const SOURCES_MAX = 60_000;
 
-/** Who each specialist is, and what they read beside the epic. */
-export const SPECIALISTS: Record<
-  StudioSpecialist,
-  { who: string; lens: string; reads: "sources" | "code" | "none" }
-> = {
-  experience: {
-    who: "a customer experience designer",
-    lens: "how a borrower, broker or loan officer would actually use this: the steps, what they see, where they would get stuck, and what is missing for them to finish their job",
-    reads: "sources",
-  },
-  policy: {
-    who: "a policy and risk expert at a bank",
-    lens: "credit policy, procedures, regulation and security standards: whether each story follows the sources, which clause it relies on, and what it breaks or leaves out. Name the clause or source for every point, and say plainly when the sources don't cover something",
-    reads: "sources",
-  },
-  codebase: {
-    who: "a codebase analyst",
-    lens: "what the code already does: whether the stories repeat work that exists, depend on parts that are missing, or are bigger than one pull request each",
-    reads: "code",
-  },
-  users: {
-    who: "a panel of the product's users, as the procedures in the sources describe them (for example a loan officer and a credit assessor)",
-    lens: "walking through the stories as each person in turn, doing their daily work: what breaks their process, what they would ask for, and what they would never use",
-    reads: "sources",
-  },
-};
+/** The specialists, in the order they speak. */
+export const SPECIALIST_NAMES: StudioSpecialist[] = ["experience", "policy", "codebase", "users"];
+
+/**
+ * Who each specialist is and what they read beside the draft, for this product: `users` are the
+ * roles the panel read from the vision, the sources and the code. With none named, they judge for
+ * "the product's users" and say so, rather than assume an industry the material doesn't show.
+ */
+export function specialist(
+  name: StudioSpecialist,
+  users: string[] = [],
+): { who: string; lens: string; reads: "sources" | "code" | "none" } {
+  const people = users.length
+    ? users.join(", ")
+    : "the product's users (work out who they are from the vision, the sources and the code; if nothing names them, say so rather than assume an industry or audience)";
+  switch (name) {
+    case "experience":
+      return {
+        who: "a customer experience designer",
+        lens: `how ${people} would actually use this: the steps, what they see, where they would get stuck, and what is missing for them to finish their job`,
+        reads: "sources",
+      };
+    case "policy":
+      return {
+        who: "a policy, risk and security expert",
+        lens: "the rules this product must follow, as the sources state them: its policies, procedures, regulation and security standards. Say whether each point follows the sources, which clause it relies on, and what it breaks or leaves out. Name the clause or source for every point, and say plainly when the sources don't cover something",
+        reads: "sources",
+      };
+    case "codebase":
+      return {
+        who: "a codebase analyst",
+        lens: "what the code already does: whether the stories repeat work that exists, depend on parts that are missing, or are bigger than one pull request each",
+        reads: "code",
+      };
+    case "users":
+      return {
+        who: `a panel of this product's users: ${people}`,
+        lens: "walking through the stories as each person in turn, doing their daily work: what breaks their process, what they would ask for, and what they would never use",
+        reads: "sources",
+      };
+  }
+}
 
 const Answer = z.object({
   verdict: z.enum(["agree", "concern", "object"]),
@@ -126,6 +142,8 @@ export class StudioSpecialists {
       code: [outline.readme && `README:\n${outline.readme}`, outline.paths.join("\n")]
         .filter(Boolean)
         .join("\n\n"),
+      // The users the latest synthesis read for this product, so the review judges for them.
+      users: doc.scans.find((s) => s.users?.length)?.users ?? [],
     };
     this.studio.runInBackground(projectId, job, () =>
       this.run(projectId, epicId, startedAt, context),
@@ -137,12 +155,12 @@ export class StudioSpecialists {
     projectId: string,
     epicId: string,
     startedAt: string,
-    context: { epic: string; vision: string; sources: string; code: string },
+    context: { epic: string; vision: string; sources: string; code: string; users: string[] },
   ): Promise<void> {
-    const names = Object.keys(SPECIALISTS) as StudioSpecialist[];
+    const names = SPECIALIST_NAMES;
     const answers = await Promise.all(
       names.map(async (name): Promise<StudioSpecialistNote | null> => {
-        const s = SPECIALISTS[name];
+        const s = specialist(name, context.users);
         const prompt = [
           `You are ${s.who}, reviewing an epic for a software product before it is built.`,
           `Look only at ${s.lens}.`,

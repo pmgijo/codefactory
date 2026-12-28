@@ -27,7 +27,7 @@ function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: 
         value={paragraph}
         onChange={(e) => setParagraph(e.target.value)}
         rows={5}
-        placeholder="We help brokers get home loans approved faster…"
+        placeholder="Who the product is for and what it helps them do…"
         className="text-xs leading-relaxed"
       />
       <div className="flex items-center gap-2">

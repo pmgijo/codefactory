@@ -48,8 +48,14 @@ describe("Product Studio contracts", () => {
           ],
         },
       ],
+      scans: [
+        { id: "r1", status: "done", startedAt: at, users: ["Broker", "Credit assessor"] },
+        { id: "r0", status: "done", startedAt: at },
+      ],
     });
     expect(StudioDoc.parse(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
+    // The users a run read are kept; a run from before they were recorded has none (null).
+    expect(doc.scans.map((s) => s.users)).toEqual([["Broker", "Credit assessor"], null]);
     expect(doc.domains[0]?.capabilities[0]?.epics[0]?.stories[0]?.status).toBe("proposed");
     const view = StudioView.parse({
       doc,

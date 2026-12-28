@@ -25,7 +25,7 @@ export function ImportSiteFields({
           type="url"
           value={value.url}
           onChange={(e) => onChange({ url: e.target.value })}
-          placeholder="https://policies.example/lending/"
+          placeholder="https://docs.example/policies/"
           autoFocus
         />
       </Field>
@@ -35,7 +35,7 @@ export function ImportSiteFields({
           value={value.notes}
           onChange={(e) => onChange({ notes: e.target.value })}
           rows={3}
-          placeholder="Only the lending policies; skip HR pages."
+          placeholder="Only the policy pages; skip HR pages."
         />
       </Field>
       <ImportLimits id={id} value={value} onChange={onChange} />

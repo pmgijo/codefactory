@@ -139,6 +139,12 @@ export const StudioScan = z.object({
   /** Changes it proposed for review (0 when it filled an empty map directly). */
   changes: z.int().nonnegative().default(0),
   focus: z.string().default(""),
+  /**
+   * Who the product's users are, as the panel read them from the vision, the sources and the code
+   * (roles such as "maintainer"), so the specialists judge for this product and no other. Empty
+   * when nothing named them; null for runs from before the panel recorded them.
+   */
+  users: z.array(z.string().min(1).max(200)).max(12).nullable().default(null),
   /** When the current step started, for its running time. */
   stepAt: Timestamp.nullable().default(null),
   /**

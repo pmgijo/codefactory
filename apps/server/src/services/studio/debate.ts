@@ -17,7 +17,7 @@ import {
   settlePrompt,
 } from "./debate-prompts";
 import { someText, text, upTo } from "./lenient";
-import { SPECIALISTS } from "./specialists";
+import { specialist } from "./specialists";
 import type { StudioService } from "./studio-service";
 
 /**
@@ -50,6 +50,8 @@ export interface DebateInput<T> {
   schema: z.ZodType<T>;
   /** The draft as plain text for the specialists. */
   describe: (draft: T) => string;
+  /** Who the product's users are, so the specialists judge for them; empty to let them infer. */
+  users?: string[];
 }
 
 export interface DebateResult<T> {
@@ -176,7 +178,7 @@ export async function debate<T>(
   // 2. Each specialist critiques it, side by side.
   const critiques = await Promise.all(
     DEBATERS.map(async (who) => {
-      const s = SPECIALISTS[who];
+      const s = specialist(who, input.users);
       const turn = start("critique", who);
       const asked = await askJson(
         studio,
@@ -252,7 +254,7 @@ export async function debate<T>(
   const responses = (
     await Promise.all(
       askers.map(async (who) => {
-        const s = SPECIALISTS[who];
+        const s = specialist(who, input.users);
         const turn = start("respond", who, 2);
         const mine = open.filter((o) => o.who === who);
         const asked = await askJson(

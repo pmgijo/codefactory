@@ -163,7 +163,7 @@ function profilePrompt(root: string, unit: string, files: string[]): string {
     '- "entities": the data it keeps (tables, entities, models), {"name", "at"}.',
     '- "integrations": outside systems it calls, {"name", "at"}.',
     '- "dependsOn": the other parts of the repository it uses (their folder names).',
-    '- "terms": the business words it uses (such as valuation, settlement, broker).',
+    '- "terms": the business words it uses, in its own vocabulary.',
     'Only what the paths and files show; "at" from the numbered lines below, or a path alone. Leave a list empty rather than guess.',
     "",
     'Answer as {"purpose", "features": [], "screens": [], "endpoints": [], "entities": [], "integrations": [], "dependsOn": [], "terms": []}.',
@@ -180,7 +180,7 @@ function profilePrompt(root: string, unit: string, files: string[]): string {
 function rollUpPrompt(profiles: StudioAppProfile[]): string {
   return [
     "Roll the parts of this codebase up into an as-is map of what is already built: business domains, each with the capabilities the code already has, across parts.",
-    '- A capability is something the product does for its users (such as "Order a valuation"). Merge the same capability found in several parts.',
+    '- A capability is something the product does for its users (named in the product\'s own words, such as "Export a report"). Merge the same capability found in several parts.',
     '- For each: "summary" (one sentence), "units" (the parts that do it), "at" (up to 5 path:line references from the parts).',
     "Only what the parts below show.",
     "",

@@ -216,7 +216,7 @@ export function ChangesReview({
         <p className="text-2xs text-muted-foreground" data-testid="studio-filter-help">
           {FILTERS.find((f) => f.key === filter)?.title}
         </p>
-        {(agreed || raised.length > 0) && (
+        {(agreed || raised.length > 0 || runs[0]?.users) && (
           <details className="group text-xs">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">
               <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
@@ -224,6 +224,18 @@ export function ChangesReview({
             </summary>
             <div className="space-y-2 pt-1.5 pl-4.5 leading-relaxed">
               {agreed && <p>{agreed}</p>}
+              {runs[0]?.users &&
+                (runs[0].users.length > 0 ? (
+                  <p>
+                    <span className="text-muted-foreground">The panel judged for </span>
+                    {runs[0].users.join(", ")}
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">
+                    Your vision, sources and code don't name the product's users, so the panel
+                    judged for them in general. Name them in Vision to sharpen the next synthesis.
+                  </p>
+                ))}
               {raised.length > 0 && (
                 <div className="space-y-1">
                   <p className="text-2xs text-muted-foreground">

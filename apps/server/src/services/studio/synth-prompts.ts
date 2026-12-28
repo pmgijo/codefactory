@@ -29,6 +29,11 @@ const Gap = z
 
 export const MapAnswer = z.object({
   summary: text(2_000).default(""),
+  users: z
+    .array(someText(200))
+    .transform((a) => a.slice(0, 12))
+    .default([])
+    .catch([]),
   domains: z
     .array(
       z.object({
@@ -158,7 +163,8 @@ export function mapBrief(
     "Settle the product's map: business domains, each with the capabilities the product has or needs, judged from all the evidence below (the sources and the code).",
     "",
     "Rules:",
-    "- A domain is a business area (such as Valuation or Settlement). A capability is something the product does for its users within it.",
+    '- "users": who uses this product, as roles the vision, the sources or the code name (a few words each). Only roles the material names: never assume an industry or users it doesn\'t show. An empty list when it names none.',
+    "- A domain is a business area of this product, named in its own words. A capability is something the product does for its users within it.",
     '- Keep every capability already on the map that the evidence still supports, with its "id" exactly as given and its name unless the evidence calls for a better one. A new capability has "id": null.',
     '- Two capabilities on the map that are really one: keep one and list the other\'s id in its "mergeIds".',
     '- "state": "built" (the code clearly does it), "partial" or "missing", from the code evidence.',
@@ -168,7 +174,7 @@ export function mapBrief(
     "- Don't invent rules the evidence doesn't state.",
     focus ? `- Settle only this area: ${focus}. Leave every other domain out.` : "",
     "",
-    'Answer as {"summary": "two sentences on what changed", "domains": [{"name", "summary", "capabilities": [{"id", "name", "summary", "state", "gap", "evidence": [], "mergeIds": []}]}], "conflicts": [{"capabilityId", "title", "sides": [{"evidenceId", "says"}]}]}.',
+    'Answer as {"summary": "two sentences on what changed", "users": ["..."], "domains": [{"name", "summary", "capabilities": [{"id", "name", "summary", "state", "gap", "evidence": [], "mergeIds": []}]}], "conflicts": [{"capabilityId", "title", "sides": [{"evidenceId", "says"}]}]}.',
     "",
     "## Vision",
     goals(vision),

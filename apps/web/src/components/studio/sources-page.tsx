@@ -75,7 +75,7 @@ function AddSource({
         <Input
           aria-label="Title"
           placeholder={
-            kind === "note" ? "Title, such as Broker FAQ" : "Title, such as Credit policy"
+            kind === "note" ? "Title, such as Team FAQ" : "Title, such as Security policy"
           }
           value={title}
           onChange={(e) => setTitle(e.target.value)}

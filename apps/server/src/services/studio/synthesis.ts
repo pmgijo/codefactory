@@ -108,6 +108,8 @@ export class StudioSynthesis {
       counts: null,
       progress: was?.progress ?? null,
       debate: was?.debate ?? [],
+      // Until the map debate names them: the users an earlier run read, for a lone breakdown.
+      users: was?.users ?? doc.scans.find((s) => s.users?.length)?.users ?? null,
       usage: STUDIO_NO_USAGE,
       changes: 0,
       focus: was ? was.focus : cap ? cap.c.name : focus,
@@ -182,6 +184,8 @@ export class StudioSynthesis {
         this.fail(projectId, runId, `The panel couldn't settle the map: ${mapped.error}`);
         return;
       }
+      // Who the product is for, as the panel read it: the breakdowns judge for these users.
+      this.patch(projectId, runId, { users: mapped.answer.users });
       const settled = new Set(
         mapped.answer.domains.flatMap((x) => x.capabilities.map((y) => y.name)),
       );
@@ -378,6 +382,7 @@ export class StudioSynthesis {
       material: brief.slice(brief.indexOf("## The capability")),
       schema: BreakdownAnswer,
       describe: describeBreakdown,
+      users: doc.scans.find((s) => s.id === runId)?.users ?? [],
     });
     if ("error" in result) return null;
     const epics = breakdownEpics(cap, result.answer).map((e) =>
