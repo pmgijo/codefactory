@@ -41,7 +41,7 @@ export function CurrentStateFacts({ view }: { view: StudioView }) {
 }
 
 /**
- * The current-state map once it is made: what is built, either by business area (tiles, like the backlog's heatmap)
+ * The current-state map once it is made: what is built, either by feature (tiles, like the backlog's heatmap)
  * or by part of the repository. A tile or a part opens its detail in the side panel.
  */
 
@@ -92,7 +92,7 @@ export function CurrentStateResults({ view }: { view: StudioView }) {
           >
             {(
               [
-                ["areas", "By business area"],
+                ["areas", "By feature"],
                 ["parts", "By part of the repo"],
               ] as const
             ).map(([key, label]) => (
@@ -195,7 +195,9 @@ function Areas({
           >
             <header className="flex items-baseline gap-2 border-b border-border pb-1.5">
               <h3 className="min-w-0 flex-1 truncate text-xs font-medium">{d.name}</h3>
-              <span className="text-2xs text-muted-foreground tabular-nums">{caps.length}</span>
+              <span className="text-2xs text-muted-foreground tabular-nums">
+                {caps.length} {caps.length === 1 ? "capability" : "capabilities"} built
+              </span>
             </header>
             {caps.map((c) => {
               const on = selected?.name === c.name && selected.domain === c.domain;
