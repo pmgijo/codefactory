@@ -119,7 +119,7 @@ export class StudioReworkWork {
 
   private pending(projectId: string, changeId: string): StudioChange {
     const c = this.studio.doc(projectId).changes.find((x) => x.id === changeId);
-    if (!c || c.status !== "pending")
+    if (c?.status !== "pending")
       throw badRequest("No pending change matches", "studio_change_not_found");
     return c;
   }
