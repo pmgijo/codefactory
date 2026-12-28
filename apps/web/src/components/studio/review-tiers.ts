@@ -22,7 +22,7 @@ export const TIERS: Record<Tier, { label: string; help: string }> = {
   },
   routine: {
     label: "Routine",
-    help: "What your code already does, and smaller work, with no specialist objecting. Safe to accept together.",
+    help: "Smaller work, with no specialist objecting. Safe to add together.",
   },
 };
 

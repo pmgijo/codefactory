@@ -9,6 +9,7 @@ import {
 } from "@codefactory/contracts";
 import { dedupeChanges } from "./change-dedupe";
 import { countBacklog, diffMap, tagEvidence } from "./changes";
+import { gapWork, isFact, withFacts } from "./facts";
 import type { StudioService } from "./studio-service";
 import type { MapAnswer } from "./synth-prompts";
 
@@ -66,8 +67,27 @@ export function baselineOf(proposed: StudioDomain[]): StudioDomain[] {
     .filter((d) => d.capabilities.length > 0);
 }
 
+// What the code already does goes straight on the map; only what's still to build is reviewed.
 const baseOf = (doc: StudioDoc, proposed: StudioDomain[]) =>
-  doc.domains.length === 0 ? baselineOf(proposed) : doc.domains;
+  withFacts(doc, doc.domains.length === 0 ? baselineOf(proposed) : doc.domains, proposed);
+
+/** A partly built capability placed on the map this run, with no work proposed: its gap as work. */
+function gapChanges(
+  doc: StudioDoc,
+  proposed: StudioDomain[],
+  runId: string,
+  changes: StudioChange[],
+) {
+  const before = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));
+  return proposed.flatMap((d) =>
+    d.capabilities.flatMap((c) => {
+      if (before.has(c.id) || !isFact(doc, c) || c.epics.length > 0) return [];
+      if (changes.some((x) => x.capabilityId === c.id)) return [];
+      const work = gapWork(runId, randomUUID(), d.name, c);
+      return work ? [work] : [];
+    }),
+  );
+}
 
 /** The changes a run proposes: the map's differences, then what waits on the person. */
 export function buildChanges(
@@ -99,6 +119,7 @@ export function buildChanges(
       debate: x.turns.slice(0, 12),
     }),
   );
+  if (!direct) changes.push(...gapChanges(doc, proposed, runId, changes));
   changes.push(...disputes);
   return changes;
 }

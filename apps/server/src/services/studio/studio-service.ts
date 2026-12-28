@@ -19,6 +19,7 @@ import { StudioBrainstorms } from "./brainstorm";
 import { settleDuplicates } from "./change-dedupe";
 import { codeStatus, StudioCodebaseWork, settleCodebase } from "./codebase";
 import { StudioEvidenceWork, settleEvidence } from "./evidence";
+import { settleFacts } from "./facts";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
 import { StudioParityWork } from "./parity";
@@ -310,13 +311,15 @@ export class StudioService {
     const running = (job: string) =>
       job === "scan" ? this.anyRunning(doc.projectId, "scan:") : this.isRunning(doc.projectId, job);
     return settleDuplicates(
-      settleReworks(
-        settleCodebase(
-          settleEvidence(settleSignals(next, running, why), running, why),
-          running("codebase"),
-          why,
+      settleFacts(
+        settleReworks(
+          settleCodebase(
+            settleEvidence(settleSignals(next, running, why), running, why),
+            running("codebase"),
+            why,
+          ),
+          running,
         ),
-        running,
       ),
     );
   }

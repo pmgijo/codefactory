@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-dedupe";
 import { applyChange, blankChange, splitNewCapability } from "../src/services/studio/changes";
 import { ALREADY_IN_BACKLOG, dropInBacklog } from "../src/services/studio/coverage";
+import { settleFacts } from "../src/services/studio/facts";
 import { parityChanges } from "../src/services/studio/parity-changes";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
@@ -284,5 +285,49 @@ describe("the parity check's results in Review", () => {
     const accepted = applyChange(doc.domains, out[0] as StudioChange);
     const story = accepted?.[0]?.capabilities[0]?.epics[0]?.stories[0];
     expect(story?.kind).toBe("bug");
+  });
+});
+
+describe("what the code already does", () => {
+  it("goes on the map with no review item, and a partly built gap becomes work", () => {
+    const cap = (id: string, state: string, epics: unknown[] = []) => ({
+      id,
+      name: `Cap ${id}`,
+      summary: "",
+      state,
+      gap:
+        state === "partial"
+          ? {
+              impact: "high",
+              line: "The code edits files (a.ts), but nothing lists servers",
+              goalId: null,
+            }
+          : null,
+      decision: null,
+      evidence: ["code-1"],
+      epics,
+    });
+    const doc = {
+      evidence: [{ id: "code-1", sourceId: "code", claim: "Edits files" }],
+      domains: [],
+      changes: [
+        change("k1", "Add capability", {
+          op: "add-capability",
+          domain: "Agents",
+          capabilityId: "b1",
+          capability: cap("b1", "built") as never,
+        }),
+        change("k2", "Add capability", {
+          op: "add-capability",
+          domain: "Agents",
+          capabilityId: "p1",
+          capability: cap("p1", "partial") as never,
+        }),
+      ],
+    } as unknown as StudioDoc;
+    const out = settleFacts(doc);
+    expect(out.domains[0]?.capabilities.map((c) => c.id)).toEqual(["b1", "p1"]);
+    expect(out.changes.map((c) => c.op)).toEqual(["add-epic"]);
+    expect(out.changes[0]?.epic?.title).toBe("Nothing lists servers");
   });
 });

@@ -38,6 +38,12 @@ export function filesOf(view: StudioView, change: StudioChange): string[] {
   ];
 }
 
+/** Work made from the gap itself: its only content is the Missing line already shown. */
+const gapOnly = (c: StudioChange, gapLine?: string) =>
+  !!c.epic &&
+  (!c.epic.summary || c.epic.summary === gapLine) &&
+  c.epic.stories.every((s) => s.title === c.epic?.title);
+
 export function Block({
   label,
   aside,
@@ -115,7 +121,7 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
           </Block>
         )
       )}
-      {change.op === "add-epic" && change.epic && (
+      {change.op === "add-epic" && change.epic && !gapOnly(change, gap?.line) && (
         <Block label="The work">
           {change.epic.summary && <p>{liftFiles(change.epic.summary).text}</p>}
           {change.epic.stories.length > 0 && (

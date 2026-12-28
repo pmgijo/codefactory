@@ -262,8 +262,8 @@ function AcceptRoutine({
               {verbAll(view, changes)} {changes.length} routine suggestions?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              They keep what your code already does on the map, and add smaller work to the backlog.
-              No specialist objected to any of them. Needs you and Quick check stay as they are.
+              They add smaller work to the backlog. No specialist objected to any of them. Needs you
+              and Quick check stay as they are.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
