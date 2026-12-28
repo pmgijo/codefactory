@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { DecideButton, DecidedPill } from "./decide-buttons";
+import { DecideActions, DecideButton, DecidedPill } from "./decide-buttons";
 import { ChangeGroups } from "./review-groups";
 import { time } from "./source-rows";
 import {
@@ -184,7 +184,7 @@ export function ChangeRow({
   const behind = debate.filter((t) => change.debate.includes(t.id) && t.step !== "draft");
   return (
     <li className="border-b border-border" data-testid="studio-change">
-      <div className="flex min-h-10 items-center gap-2 px-5 py-1.5 text-xs">
+      <div className="group/row flex min-h-10 items-center gap-2 px-5 py-1.5 text-xs">
         <button
           type="button"
           aria-expanded={open}
@@ -223,32 +223,33 @@ export function ChangeRow({
         </button>
         {pending ? (
           sided(change) ? (
-            <Button
-              size="xs"
-              variant="outline"
-              className="w-[9.25rem]"
-              onClick={() => setOpen(true)}
-            >
-              Pick a side
-            </Button>
+            <DecideActions reveal={!open}>
+              <Button size="xs" variant="outline" className="w-full" onClick={() => setOpen(true)}>
+                Pick a side
+              </Button>
+            </DecideActions>
           ) : (
-            <>
+            <DecideActions reveal={!open}>
               <DecideButton
                 kind="reject"
+                wide
                 aria-label={`Reject ${change.title}`}
                 disabled={decide.isPending}
                 onClick={() => decide.mutate({ decision: "reject" })}
               />
               <DecideButton
                 kind="accept"
+                wide
                 aria-label={`Accept ${change.title}`}
                 disabled={decide.isPending}
                 onClick={() => decide.mutate({ decision: "accept" })}
               />
-            </>
+            </DecideActions>
           )
         ) : (
-          <DecidedPill status={change.status === "accepted" ? "accepted" : "rejected"} />
+          <DecideActions>
+            <DecidedPill status={change.status === "accepted" ? "accepted" : "rejected"} />
+          </DecideActions>
         )}
       </div>
       {open && (
@@ -358,22 +359,24 @@ export function ChangesReview({
               </span>
             ))}
           </p>
-          <DecideButton
-            kind="reject"
-            wide
-            disabled={decideAll.isPending}
-            onClick={() => decideAll.mutate("reject")}
-          >
-            Reject all
-          </DecideButton>
-          <DecideButton
-            kind="accept"
-            wide
-            disabled={decideAll.isPending || pending.every(sided)}
-            onClick={() => decideAll.mutate("accept")}
-          >
-            Accept all
-          </DecideButton>
+          <DecideActions>
+            <DecideButton
+              kind="reject"
+              wide
+              disabled={decideAll.isPending}
+              onClick={() => decideAll.mutate("reject")}
+            >
+              Reject all
+            </DecideButton>
+            <DecideButton
+              kind="accept"
+              wide
+              disabled={decideAll.isPending || pending.every(sided)}
+              onClick={() => decideAll.mutate("accept")}
+            >
+              Accept all
+            </DecideButton>
+          </DecideActions>
         </div>
       ) : (
         <p className="border-b border-border px-5 py-4 text-xs text-muted-foreground">

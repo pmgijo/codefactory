@@ -56,3 +56,29 @@ export function DecidedPill({ status }: { status: "accepted" | "rejected" }) {
     </span>
   );
 }
+
+/**
+ * The right-hand actions column of a Review row: the same width and gap on every kind of row
+ * (feature, capability, change), so the buttons line up in one column down the page. With
+ * `reveal`, the buttons show on hover or keyboard focus (always on touch screens), and keep
+ * their space so nothing moves when they appear.
+ */
+export function DecideActions({
+  reveal = false,
+  children,
+}: {
+  reveal?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex w-[12.375rem] shrink-0 items-center justify-end gap-1.5",
+        reveal &&
+          "opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100",
+      )}
+    >
+      {children}
+    </div>
+  );
+}

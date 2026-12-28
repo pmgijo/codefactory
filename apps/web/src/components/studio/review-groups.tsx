@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ChangeRow, sided } from "./changes-review";
-import { DecideButton } from "./decide-buttons";
+import { DecideActions, DecideButton } from "./decide-buttons";
 
 /**
  * Review grouped by feature, then capability: each feature a header with Accept all, each
@@ -75,7 +75,7 @@ function GroupSection({
   const acceptable = group.changes.filter((c) => !sided(c)).length;
   return (
     <li className="border-b border-border" data-testid="studio-change-group">
-      <div className="flex min-h-9 items-center gap-2 py-1 pr-5 pl-9">
+      <div className="group/row flex min-h-9 items-center gap-2 py-1 pr-5 pl-9">
         <button
           type="button"
           aria-expanded={open}
@@ -93,23 +93,25 @@ function GroupSection({
             {mix(group.changes)}
           </span>
         </button>
-        <DecideButton
-          kind="reject"
-          wide
-          disabled={decide.isPending}
-          onClick={() => decide.mutate("reject")}
-        >
-          Reject all
-        </DecideButton>
-        <DecideButton
-          kind="accept"
-          wide
-          disabled={decide.isPending || acceptable === 0}
-          title={acceptable === 0 ? "Pick a side on each decision inside first" : undefined}
-          onClick={() => decide.mutate("accept")}
-        >
-          Accept all
-        </DecideButton>
+        <DecideActions reveal={!open}>
+          <DecideButton
+            kind="reject"
+            wide
+            disabled={decide.isPending}
+            onClick={() => decide.mutate("reject")}
+          >
+            Reject all
+          </DecideButton>
+          <DecideButton
+            kind="accept"
+            wide
+            disabled={decide.isPending || acceptable === 0}
+            title={acceptable === 0 ? "Pick a side on each decision inside first" : undefined}
+            onClick={() => decide.mutate("accept")}
+          >
+            Accept all
+          </DecideButton>
+        </DecideActions>
       </div>
       {open && (
         <ul className="border-t border-border bg-muted/20 pl-8">
@@ -154,23 +156,25 @@ function FeatureHeader({
       <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
         {groups.length} {groups.length === 1 ? "capability" : "capabilities"} · {mix(changes)}
       </span>
-      <div className="ml-auto flex shrink-0 gap-1">
-        <DecideButton
-          kind="reject"
-          wide
-          disabled={decide.isPending}
-          onClick={() => decide.mutate("reject")}
-        >
-          Reject all
-        </DecideButton>
-        <DecideButton
-          kind="accept"
-          wide
-          disabled={decide.isPending || acceptable === 0}
-          onClick={() => decide.mutate("accept")}
-        >
-          Accept all
-        </DecideButton>
+      <div className="ml-auto">
+        <DecideActions>
+          <DecideButton
+            kind="reject"
+            wide
+            disabled={decide.isPending}
+            onClick={() => decide.mutate("reject")}
+          >
+            Reject all
+          </DecideButton>
+          <DecideButton
+            kind="accept"
+            wide
+            disabled={decide.isPending || acceptable === 0}
+            onClick={() => decide.mutate("accept")}
+          >
+            Accept all
+          </DecideButton>
+        </DecideActions>
       </div>
     </div>
   );
