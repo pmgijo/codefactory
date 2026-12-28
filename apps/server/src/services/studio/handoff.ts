@@ -9,6 +9,7 @@ import {
   type WorkType,
 } from "@codefactory/contracts";
 import { conflict, errorMessage } from "../errors";
+import { planOrder, prerequisites, type Where, whereLines } from "./handoff-plan";
 import { readInventory } from "./legacy-files";
 import { type EpicLegacy, epicLegacy, legacyLines } from "./legacy-handoff";
 import { styleLines } from "./source-use";
@@ -65,6 +66,8 @@ export function issueBody(
   qualityBar: string[] = [],
   legacy: EpicLegacy | null = null,
   style: string[] = [],
+  /** Which apps to change, the sources behind it, its size and what it builds on. */
+  where: Where | null = null,
 ): string {
   const { domain, capability, epic, story } = row;
   const index = epic.stories.findIndex((s) => s.id === story.id);
@@ -95,6 +98,7 @@ export function issueBody(
           ...style,
         ]
       : []),
+    ...(where ? whereLines(where) : []),
     "",
     "## Context",
     `- Capability: ${domain.name} › ${capability.name}`,
@@ -133,7 +137,6 @@ export function storyProgress(item: FactoryItem | undefined): StudioStoryProgres
 }
 
 const IMPACT_SCORE = { high: 0.9, medium: 0.6, low: 0.3 } as const;
-const RANK = { high: 0, medium: 1, low: 2 } as const;
 
 /**
  * Hand-off: each accepted story becomes a factory work item directly, typed as a feature or a
@@ -250,15 +253,21 @@ export class StudioHandoffWork {
     const busy = new Set(
       rows.filter((r) => r.story.status === "handed" && !done(r.story.id)).map((r) => r.epic.id),
     );
+    // A story whose apps use the apps of another one still to build waits for it to land.
+    const open = rows.filter(
+      (r) => r.story.status === "accepted" || (r.story.status === "handed" && !done(r.story.id)),
+    );
+    const pre = prerequisites(doc, open);
     const next: Row[] = [];
     for (const r of rows) {
       if (r.story.status !== "accepted" || busy.has(r.epic.id)) continue;
+      if ((pre.get(r.story.id) ?? []).length > 0) continue;
       busy.add(r.epic.id);
       next.push(r);
     }
-    const rank = (r: Row) => RANK[r.capability.gap?.impact ?? "low"];
-    next.sort((a, b) => rank(a) - rank(b));
-    const ids = next.slice(0, most).map((r) => r.story.id);
+    const ids = planOrder(doc, next)
+      .slice(0, most)
+      .map((p) => p.row.story.id);
     if (ids.length > 0) await this.hand(projectId, ids);
   }
 
@@ -275,14 +284,19 @@ export class StudioHandoffWork {
     const qualityBar = visionFile(project).qualityBar;
     const inventory = readInventory(project.path);
     const wanted = new Set(storyIds);
-    const all = allStories(this.studio.doc(projectId));
-    const rows = all
-      .filter((r) => wanted.has(r.story.id))
-      .sort(
-        (a, b) =>
-          RANK[a.capability.gap?.impact ?? "low"] - RANK[b.capability.gap?.impact ?? "low"] ||
-          all.indexOf(a) - all.indexOf(b),
-      );
+    const doc = this.studio.doc(projectId);
+    const all = allStories(doc);
+    const picked = all.filter((r) => wanted.has(r.story.id));
+    // What it builds on first, then impact, then size; each with where to change it.
+    const plan = planOrder(
+      doc,
+      picked.filter((r) => r.story.status === "accepted"),
+    );
+    const rows = [
+      ...plan.map((p) => p.row),
+      ...picked.filter((r) => r.story.status !== "accepted"),
+    ];
+    const planned = new Map(plan.map((p) => [p.row.story.id, p]));
     const handed: HandStudioStoriesResponse["handed"] = [];
     const failed: HandStudioStoriesResponse["failed"] = [];
     // Jira is a mirror: the first refusal stops it for this hand-off, and the items still go.
@@ -302,11 +316,13 @@ export class StudioHandoffWork {
         continue;
       }
       try {
+        const p = planned.get(row.story.id);
         const body = issueBody(
           row,
           qualityBar,
           epicLegacy(row.epic.id, inventory),
-          styleLines(this.studio.doc(projectId)),
+          styleLines(doc),
+          p?.where ?? null,
         );
         const item = this.port.createItem(projectId, {
           workKey: `studio:${row.story.id}`,
@@ -314,7 +330,7 @@ export class StudioHandoffWork {
           summary: body.slice(0, 8_000),
           acceptanceCriteria: [...row.story.acceptanceCriteria, ...qualityBar],
           type: row.story.kind === "bug" ? "bug" : "feature",
-          score: IMPACT_SCORE[row.capability.gap?.impact ?? "low"],
+          score: p?.score ?? IMPACT_SCORE[row.capability.gap?.impact ?? "low"],
         });
         const at = this.studio.now().toISOString();
         this.studio.update(projectId, (doc) =>

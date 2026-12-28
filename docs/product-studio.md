@@ -89,11 +89,11 @@ A requirement is one story, at the story level: its Given/When/Then lines are th
 
 ## Hand-off
 
-**Send to factory** puts each accepted story straight into the factory's queue as a feature or a bug, highest impact first, with its acceptance criteria and the quality bar. No GitHub issue is made. The story then follows its work item: **waiting**, **building**, **PR open**, then **merged**. A capability whose stories have all merged shows as built (green) on the map.
+**Send to factory** puts each accepted story straight into the factory's queue as a feature or a bug, with its acceptance criteria and the quality bar. No GitHub issue is made. Each also says where to change it (the apps and files its code evidence sits in), the sources and policy clauses behind it, a rough size and the stories it builds on (`handoff-plan.ts`). They go in an order that respects what depends on what: a story whose apps use the apps of another waiting story goes after it, and its factory score is kept below that story's, so the factory keeps the order too. Then the highest impact goes first, and the smaller of two equal ones. The story then follows its work item: **waiting**, **building**, **PR open**, then **merged**. A capability whose stories have all merged shows as built (green) on the map.
 
 The factory builds them once the project runs in a factory mode. While it is off, the backlog and the Send panel say so, and **Turn on the factory** opens the mode settings on Automated Workflow, showing what is still missing, such as a daily budget.
 
-To skip pressing Send, pick **Product Studio backlog** under **Take work from** in those settings. The factory then takes accepted stories by itself, highest impact first: only as many as can start soon, and an epic's stories one at a time, each after the one before it merged or closed. The rest stay in the backlog, where you can still change them.
+To skip pressing Send, pick **Product Studio backlog** under **Take work from** in those settings. The factory then takes accepted stories by itself in the same order: only as many as can start soon, an epic's stories one at a time, each after the one before it merged or closed, and a story that builds on another only once that one has merged or closed. The rest stay in the backlog, where you can still change them.
 
 ## Reading this app's code
 

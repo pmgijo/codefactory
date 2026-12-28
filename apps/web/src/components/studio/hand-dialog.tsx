@@ -45,7 +45,7 @@ export function HandToFactory({
           {
             description:
               res.view.handoff.note ??
-              "Highest impact first. The factory builds each and opens its pull request.",
+              "What others build on first, then the highest impact. The factory builds each and opens its pull request.",
             action: {
               label: "View",
               onClick: () =>
@@ -102,8 +102,9 @@ export function HandToFactory({
               Send {accepted.length} {accepted.length === 1 ? "story" : "stories"} to the factory?
             </h3>
             <p className="text-xs text-muted-foreground">
-              Each goes straight into the factory's queue, highest impact first, with its acceptance
-              criteria, the quality bar and any of the old app's rules. Bugs go as bugs. The factory
+              Each goes straight into the factory's queue with its acceptance criteria, the quality
+              bar, any of the old app's rules, the apps to change and the sources behind it. Work
+              that others build on goes first, then the highest impact. Bugs go as bugs. The factory
               builds each one and opens its pull request
               {repo ? ` in ${repo}` : ""}; the story follows it until it merges.
             </p>
