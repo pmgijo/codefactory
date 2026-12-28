@@ -112,7 +112,7 @@ export function VisionRead({ contents, outline = true }: { contents: string; out
                       const { head, rest } = lead(item);
                       return (
                         <li
-                          key={`${s.id}-${i}`}
+                          key={`${s.id}-${item}`}
                           className={cn("flex gap-3 py-1.5", i > 0 && "border-t border-border/60")}
                         >
                           <span className="w-4 shrink-0 text-right text-2xs text-muted-foreground tabular-nums leading-5">
