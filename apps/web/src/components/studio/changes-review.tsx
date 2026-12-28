@@ -10,8 +10,8 @@ import { TierSection, useDecideMany } from "./review-list";
 import { mapPoints, sided } from "./review-model";
 import { buildTiers, changesOf, type ReviewItem, type Tier } from "./review-tiers";
 import { useAcceptedToast } from "./review-toast";
-import { time } from "./source-rows";
 import { DEBATER_LABEL, usageText } from "./synth-bits";
+import { SynthSteps } from "./synth-steps";
 
 /**
  * The Review page: everything a synthesis proposes to the map, sorted by how much attention it
@@ -216,10 +216,9 @@ export function ChangesReview({
         {how && (
           <div className="space-y-2 pt-0.5 pl-4 text-xs leading-relaxed" data-testid="studio-how">
             {run && (
-              <p className="text-2xs text-muted-foreground" title={usageText(run.usage)}>
-                The specialists debated the findings in the synthesis on {time(run.startedAt)} and
-                settled everything they could among themselves; only the final changes are listed.
-              </p>
+              <div className="max-w-xl" title={usageText(run.usage)}>
+                <SynthSteps view={view} run={run} />
+              </div>
             )}
             {agreed && <p>{agreed}</p>}
             {run?.users &&

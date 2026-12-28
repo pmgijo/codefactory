@@ -1,6 +1,16 @@
 import type { StudioScan, StudioView } from "@codefactory/contracts";
 import { Check, CircleX, Loader2, Play, Square } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { evidenceStatus } from "./evidence-list";
@@ -84,8 +94,24 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
   const cancel = useStudioAction(projectId, (c, id, r: string) => c.studio.cancelScan(id, r));
   const resume = useStudioAction(projectId, (c, id, r: string) => c.studio.resumeScan(id, r));
   const done = run.checkpoint?.done.length ?? 0;
+  const [stopping, setStopping] = useState(false);
   return (
-    <div className="min-w-0 flex-1 space-y-0.5 text-xs" data-testid="studio-run">
+    <div className="min-w-0 flex-1 basis-72 space-y-0.5 text-xs" data-testid="studio-run">
+      <AlertDialog open={stopping} onOpenChange={setStopping}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Stop this run?</AlertDialogTitle>
+            <AlertDialogDescription>
+              What it has finished so far is kept. Resume carries on from the last step it finished;
+              nothing reaches Review until a run completes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep running</AlertDialogCancel>
+            <AlertDialogAction onClick={() => cancel.mutate(run.id)}>Stop run</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <span className="font-medium">
           {running
@@ -109,11 +135,12 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         {running && (
           <Button
             size="xs"
-            variant="ghost"
+            variant="outline"
+            className="text-muted-foreground"
             disabled={cancel.isPending}
-            onClick={() => cancel.mutate(run.id)}
+            onClick={() => setStopping(true)}
           >
-            <Square /> Cancel
+            <Square className="size-2.5 fill-current" /> Stop run
           </Button>
         )}
         {run.status === "failed" && (
@@ -144,7 +171,7 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         </p>
       )}
       {running && (
-        <p className="text-2xs text-muted-foreground">
+        <p className="max-w-2xl text-2xs break-words whitespace-normal text-muted-foreground">
           Each agent call gets up to six minutes and one more try. A specialist that still doesn't
           answer is marked and the debate goes on without them.
         </p>

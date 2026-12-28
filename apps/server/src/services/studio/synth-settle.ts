@@ -32,6 +32,8 @@ export type SettleContext = {
   prebuilt?: StudioChange[];
   /** What the value gate left out, kept on the run. */
   leftOut?: StudioScan["leftOut"];
+  /** How many changes the panel proposed and how many passed the value gate. */
+  funnel?: StudioScan["funnel"];
 };
 
 /** What makes two proposed changes the same change, whichever run proposed them. */
@@ -153,6 +155,7 @@ export function settleRun(
               summary,
               changes: changes.length,
               leftOut: ctx.leftOut ?? [],
+              funnel: ctx.funnel ?? null,
               counts: countBacklog(domains),
               finishedAt: studio.now().toISOString(),
             }

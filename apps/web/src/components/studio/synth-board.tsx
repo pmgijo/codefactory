@@ -3,11 +3,9 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Compass, FolderSearch, Layers } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { liveFindings } from "./evidence-list";
-import { StepMark, type StepState } from "./step-mark";
 import { pendingChanges } from "./synth-bits";
-import { ReadingNow } from "./synth-flow";
 import { synthInputs } from "./synth-inputs";
+import { Row, SynthSteps } from "./synth-steps";
 
 /**
  * The top of the Synthesize page: one card that reads left to right. What goes in, what
@@ -44,36 +42,6 @@ function Column({
       <h3 className="pb-1.5 text-xs font-medium">{title}</h3>
       {children}
     </section>
-  );
-}
-
-/** One row of any column: a mark, what it is, a hint under it, and its value on the right. */
-function Row({
-  mark,
-  label,
-  hint,
-  value,
-  tone,
-}: {
-  mark: ReactNode;
-  label: string;
-  hint: string;
-  value?: ReactNode;
-  tone?: string;
-}) {
-  return (
-    <span className="flex items-start gap-2.5 py-1.5">
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-3.5">
-        {mark}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs">{label}</span>
-        <span className="block text-2xs text-muted-foreground">{hint}</span>
-      </span>
-      {value && (
-        <span className={cn("shrink-0 text-xs font-medium tabular-nums", tone)}>{value}</span>
-      )}
-    </span>
   );
 }
 
@@ -134,23 +102,6 @@ export function SynthBoard({
   onEvidence: () => void;
   children: ReactNode;
 }) {
-  const claims = liveFindings(view).length;
-  const running = run?.status === "running";
-  const failed = run?.status === "failed";
-  const mapTurns = run?.debate.filter((t) => !t.capabilityId) ?? [];
-  const mapDone = mapTurns.some((t) => t.step === "agree" && t.status === "done");
-  const reading = running && mapTurns.length === 0;
-  const p = run?.progress;
-  const mapState: StepState =
-    !run || reading ? "todo" : mapDone ? "done" : failed ? "failed" : running ? "now" : "done";
-  const breakState: StepState =
-    !run || (running && !mapDone) || (failed && !mapDone)
-      ? "todo"
-      : running
-        ? "now"
-        : failed
-          ? "failed"
-          : "done";
   return (
     <div className="rounded-lg border border-border" data-testid="studio-synth-board">
       <div className="grid lg:grid-cols-3">
@@ -177,41 +128,7 @@ export function SynthBoard({
           })}
         </Column>
         <Column title="What Synthesize does">
-          <ol aria-label="How synthesis works" data-testid="studio-flow">
-            <li>
-              <button
-                type="button"
-                onClick={onEvidence}
-                disabled={claims === 0}
-                title={claims > 0 ? "See the findings" : undefined}
-                className="-mx-2 block w-[calc(100%+1rem)] rounded-md px-2 text-left enabled:hover:bg-accent/50"
-              >
-                <Row
-                  mark={<StepMark n={1} state={reading ? "now" : run ? "done" : "todo"} />}
-                  label="Gathers the findings"
-                  hint="Sources and code, as short findings"
-                  value={claims > 0 ? `${claims} findings` : undefined}
-                />
-              </button>
-              {reading && <ReadingNow view={view} run={run} />}
-            </li>
-            <li>
-              <Row
-                mark={<StepMark n={2} state={mapState} />}
-                label="Debates what's missing"
-                hint="Four specialists challenge a first draft"
-                value={mapState === "done" ? "Agreed" : undefined}
-              />
-            </li>
-            <li>
-              <Row
-                mark={<StepMark n={3} state={breakState} />}
-                label="Breaks down each gap"
-                hint="Into epics and stories you can build"
-                value={p && p.total > 0 ? `${p.done} of ${p.total}` : undefined}
-              />
-            </li>
-          </ol>
+          <SynthSteps view={view} run={run} onEvidence={onEvidence} />
         </Column>
         <Column title="What comes out">
           <Output view={view} />

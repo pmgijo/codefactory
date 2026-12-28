@@ -119,6 +119,7 @@ export class StudioSynthesis {
       // Until the map debate names them: the users an earlier run read, for a lone breakdown.
       users: was?.users ?? doc.scans.find((s) => s.users?.length)?.users ?? null,
       leftOut: [],
+      funnel: null,
       usage: STUDIO_NO_USAGE,
       changes: 0,
       focus: was ? was.focus : cap ? cap.c.name : focus,
@@ -307,16 +308,22 @@ export class StudioSynthesis {
     if (!fillsDirectly(doc, ctx)) {
       // Only what adds value to the product reaches Review.
       this.step(projectId, runId, "Checking that each change adds something to the product");
+      const built = buildChanges(doc, final.proposed, runId, ctx);
       const gated = await gateValue(
         this.studio,
         projectId,
-        buildChanges(doc, final.proposed, runId, ctx),
+        built,
         doc.scans.find((s) => s.id === runId)?.users ?? [],
         log.usage,
       );
       if (!this.stillRunning(projectId, runId)) return;
       ctx.prebuilt = gated.changes;
       ctx.leftOut = gated.leftOut;
+      const asks = (c: { op: string }) => c.op === "dispute" || c.op === "conflict";
+      ctx.funnel = {
+        proposed: built.filter((c) => !asks(c)).length,
+        kept: gated.changes.filter((c) => !asks(c)).length,
+      };
     }
     this.settle(projectId, runId, this.studio.doc(projectId), final.proposed, ctx);
   }

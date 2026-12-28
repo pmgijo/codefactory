@@ -153,6 +153,14 @@ export const StudioScan = z.object({
     .array(z.object({ title: z.string().min(1).max(400), why: z.string().max(400).default("") }))
     .max(500)
     .default([]),
+  /**
+   * How the run's changes narrowed: how many the panel proposed after its debate, and how many
+   * passed the value check into Review. Null for runs from before it was counted.
+   */
+  funnel: z
+    .object({ proposed: z.int().nonnegative(), kept: z.int().nonnegative() })
+    .nullable()
+    .default(null),
   /** When the current step started, for its running time. */
   stepAt: Timestamp.nullable().default(null),
   /**

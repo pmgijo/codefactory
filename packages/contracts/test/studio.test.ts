@@ -63,6 +63,7 @@ describe("Product Studio contracts", () => {
           startedAt: at,
           users: ["Broker", "Credit assessor"],
           leftOut: [{ title: "Reword story Pick a slot", why: "Wording only" }],
+          funnel: { proposed: 12, kept: 7 },
           debate: [
             {
               id: "t1",
@@ -86,6 +87,8 @@ describe("Product Studio contracts", () => {
     // A concern left for the person after the third round keeps its kind.
     expect(doc.scans[0]?.debate[0]?.concern).toBe("human");
     expect(doc.scans[0]?.leftOut[0]?.why).toBe("Wording only");
+    expect(doc.scans[0]?.funnel).toEqual({ proposed: 12, kept: 7 });
+    expect(doc.scans[1]?.funnel).toBeNull();
     expect(doc.domains[0]?.capabilities[0]?.epics[0]?.stories[0]?.status).toBe("proposed");
     const view = StudioView.parse({
       doc,
