@@ -9,6 +9,7 @@ import { type DetailMode, ReviewDetail } from "./review-detail";
 import { TierSection, useDecideMany } from "./review-list";
 import { mapPoints, sided } from "./review-model";
 import { buildTiers, changesOf, type ReviewItem, type Tier } from "./review-tiers";
+import { useAcceptedToast } from "./review-toast";
 import { time } from "./source-rows";
 import { DEBATER_LABEL, usageText } from "./synth-bits";
 
@@ -68,6 +69,7 @@ export function ChangesReview({
       c.studio.decideChanges(id, { ids: [req.id], decision: req.decision, pick: req.pick }),
   );
   const decideMany = useDecideMany(projectId);
+  const accepted = useAcceptedToast(projectId);
   const busy = decideOneAction.isPending || decideMany.isPending;
 
   /** The next line still waiting after this one; opens the next tier when this one is done. */
@@ -94,7 +96,10 @@ export function ChangesReview({
     const first = open[0] as StudioChange;
     if (item.type === "change") {
       if (decision === "accept" && sided(first) && !pick) return;
-      decideOneAction.mutate({ id: first.id, decision, pick: pick ?? null });
+      decideOneAction.mutate(
+        { id: first.id, decision, pick: pick ?? null },
+        { onSuccess: () => decision === "accept" && !sided(first) && accepted([first]) },
+      );
     } else {
       decideMany.mutate({ changes: open, decision });
     }

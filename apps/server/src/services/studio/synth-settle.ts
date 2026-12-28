@@ -45,9 +45,27 @@ const sameChange = (c: StudioChange) =>
     c.title.toLowerCase(),
   ].join("|");
 
-/** Whether a run fills the map directly (an empty map) rather than proposing changes. */
-export const fillsDirectly = (doc: StudioDoc, ctx: SettleContext) =>
-  doc.domains.length === 0 || ctx.direct === true;
+/** Whether a run fills the map directly (a lone breakdown) rather than proposing changes. */
+export const fillsDirectly = (_doc: StudioDoc, ctx: SettleContext) => ctx.direct === true;
+
+/**
+ * On an empty map, only what the code shows is already built goes straight on, as the map's
+ * baseline (with no epics: nothing to build there). Everything still to build, and every epic and
+ * story, waits in Review like any other change.
+ */
+export function baselineOf(proposed: StudioDomain[]): StudioDomain[] {
+  return proposed
+    .map((d) => ({
+      ...d,
+      capabilities: d.capabilities
+        .filter((c) => c.state === "built")
+        .map((c) => ({ ...c, epics: [], decision: null })),
+    }))
+    .filter((d) => d.capabilities.length > 0);
+}
+
+const baseOf = (doc: StudioDoc, proposed: StudioDomain[]) =>
+  doc.domains.length === 0 ? baselineOf(proposed) : doc.domains;
 
 /** The changes a run proposes: the map's differences, then what waits on the person. */
 export function buildChanges(
@@ -59,7 +77,7 @@ export function buildChanges(
   const direct = fillsDirectly(doc, ctx);
   const changes: StudioChange[] = direct
     ? []
-    : diffMap(doc.domains, proposed, {
+    : diffMap(baseOf(doc, proposed), proposed, {
         runId,
         merges: ctx.merges,
         conflicts: ctx.conflicts,
@@ -102,17 +120,18 @@ export function settleRun(
   studio.update(projectId, (d) => {
     const run = d.scans.find((s) => s.id === runId);
     if (run?.status !== "running") return d;
-    const domains = direct ? proposed : d.domains;
+    const first = !direct && d.domains.length === 0;
+    const domains = direct ? proposed : baseOf(d, proposed);
     const summary = direct
       ? `${ctx.summary || "The map is in."}${disputes.length ? ` ${disputes.length} questions need your decision.` : ""}${failedLine}`
       : changes.length > 0
-        ? `${changes.length} changes to review${disputes.length ? `, ${disputes.length} of them for your decision` : ""}.${failedLine}`
+        ? `${first ? `${countBuilt(domains)} capabilities the code already does are on the map. ` : ""}${changes.length} changes to review${disputes.length ? `, ${disputes.length} of them for your decision` : ""}.${failedLine}`
         : `Nothing to change: the map already matches the evidence.${failedLine}`;
     const decidedChanges = d.changes.filter((c) => c.status !== "pending");
     return {
       ...d,
       domains,
-      evidence: direct ? tagEvidence(d.evidence, domains) : d.evidence,
+      evidence: direct || first ? tagEvidence(d.evidence, domains) : d.evidence,
       changes: dedupeChanges([
         ...changes,
         ...d.changes.filter(
@@ -157,3 +176,6 @@ export function replaceCap(domains: StudioDomain[], cap: StudioCapability): Stud
     capabilities: d.capabilities.map((c) => (c.id === cap.id ? cap : c)),
   }));
 }
+
+const countBuilt = (domains: StudioDomain[]) =>
+  domains.reduce((n, d) => n + d.capabilities.length, 0);

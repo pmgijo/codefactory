@@ -155,6 +155,7 @@ export function BacklogPage({
         </div>
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page="backlog">
+        <BacklogMakeup view={view} />
         {pending > 0 && (
           <p className="text-xs text-muted-foreground" data-testid="studio-changes-banner">
             {pending} proposed {pending === 1 ? "change isn't" : "changes aren't"} on this map yet.{" "}
@@ -207,5 +208,34 @@ export function BacklogPage({
         <BacklogNodes projectId={projectId} view={view} />
       )}
     </>
+  );
+}
+
+/**
+ * What the backlog holds, by where it came from: what the code already does (the map's baseline,
+ * nothing for the factory), and new work, which arrives through Review. Accepting a change in
+ * Review is the yes to its stories, so they're ready to send; stories from before Review existed
+ * still wait for a yes here.
+ */
+function BacklogMakeup({ view }: { view: StudioView }) {
+  const caps = view.doc.domains.flatMap((d) => d.capabilities);
+  const built = caps.filter((c) => c.state === "built").length;
+  const stories = caps.flatMap((c) => c.epics.flatMap((e) => e.stories));
+  const ready = stories.filter((s) => s.status === "accepted").length;
+  const waiting = stories.filter((s) => s.status === "proposed").length;
+  const handed = stories.filter((s) => s.status === "handed").length;
+  if (caps.length === 0) return null;
+  return (
+    <p className="text-xs" data-testid="studio-backlog-makeup">
+      <span className="font-medium">Already built: {built}</span>{" "}
+      <span className="text-muted-foreground">
+        {built === 1 ? "capability" : "capabilities"} your code already does, nothing to send.
+      </span>{" "}
+      <span className="font-medium">New work: {ready} ready</span>{" "}
+      <span className="text-muted-foreground">
+        for the factory{waiting ? `, ${waiting} waiting for your yes` : ""}
+        {handed ? `, ${handed} already sent` : ""}.
+      </span>
+    </p>
   );
 }

@@ -238,7 +238,16 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         const changes = d.changes.map((c) => {
           if (!req.ids.includes(c.id) || c.status !== "pending") return c;
           if (req.decision === "accept" && c.op === "add-capability" && c.capability) {
-            const cap = c.capability;
+            // Accepting is the yes to the stories it adds.
+            const cap = {
+              ...c.capability,
+              epics: c.capability.epics.map((e) => ({
+                ...e,
+                stories: e.stories.map((st) =>
+                  st.status === "proposed" ? { ...st, status: "accepted" as const } : st,
+                ),
+              })),
+            };
             domains = domains.map((dm, i) =>
               i === 0 ? { ...dm, capabilities: [...dm.capabilities, cap] } : dm,
             );

@@ -328,13 +328,27 @@ describe("Product Studio routes", () => {
       () => api("GET", base),
       (r) => r.body.doc.scans[0]?.status !== "running",
     );
-    // The first synthesis fills the empty map directly, after the panel's debate.
-    const scan = done.body.doc.scans[0];
-    expect(scan).toMatchObject({
-      status: "done",
-      changes: 0,
-      counts: { domains: 1, capabilities: 2, epics: 1, stories: 2 },
+    // The first synthesis puts only what the code already does on the map; everything to build
+    // waits in Review, and accepting it brings it onto the map.
+    const first = done.body.doc.scans[0];
+    expect(first.status).toBe("done");
+    expect(first.changes).toBeGreaterThan(0);
+    expect(
+      done.body.doc.domains.flatMap((d: { capabilities: { state: string }[] }) => d.capabilities),
+    ).toEqual(
+      done.body.doc.domains
+        .flatMap((d: { capabilities: { state: string }[] }) => d.capabilities)
+        .filter((c: { state: string }) => c.state === "built"),
+    );
+    const waiting = done.body.doc.changes
+      .filter((c: { status: string; op: string }) => c.status === "pending" && c.op !== "dispute")
+      .map((c: { id: string }) => c.id);
+    const settled = await api("POST", `${base}/changes/decide`, {
+      ids: waiting,
+      decision: "accept",
     });
+    expect(settled.body.doc.domains[0].capabilities).toHaveLength(2);
+    const scan = first;
     expect(scan.read.join(" ")).toMatch(/Credit policy: 1 pieces of evidence/);
     expect(scan.debate.map((t: { step: string; who: string }) => `${t.step}:${t.who}`)).toContain(
       "critique:policy",
@@ -347,7 +361,9 @@ describe("Product Studio routes", () => {
     ).toBe(true);
     expect(done.body.usage.total.costUsd).toBeGreaterThan(0);
     expect(done.body.doc.evidence.length).toBeGreaterThan(0);
-    const site = done.body.doc.domains[0].capabilities[1];
+    const site = settled.body.doc.domains[0].capabilities.find(
+      (c: { name: string }) => c.name === "Site visit",
+    );
     expect(site).toMatchObject({ name: "Site visit", state: "missing", gap: { impact: "high" } });
     expect(site.decision.agreed).toBe("Site visits are missing.");
     expect(site.epics[0].source).toMatchObject({ kind: "source", label: "Credit policy 4.2.1" });
@@ -371,7 +387,7 @@ describe("Product Studio routes", () => {
           capabilities: [
             ...(map.domains[0]?.capabilities ?? []).map((c, i) => ({
               ...c,
-              id: done.body.doc.domains[0].capabilities[i].id,
+              id: settled.body.doc.domains[0].capabilities[i].id,
             })),
             {
               name: "Settlement booking",
@@ -544,7 +560,8 @@ describe("Product Studio routes", () => {
       (e: { id: string }) => e.id === after.epicId,
     );
     expect(epic.source).toMatchObject({ kind: "signal", ref: signal.id });
-    expect(epic.stories[0].status).toBe("proposed");
+    // Accepting the change is the yes to its stories.
+    expect(epic.stories[0].status).toBe("accepted");
     // A signal the person adds, then dismisses.
     const added = await api("POST", `${base}/signals`, {
       kind: "incident",

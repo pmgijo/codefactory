@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { DecideActions, DecideButton } from "./decide-buttons";
 import { type ChangeKind, kindOf, pathOf, plainTitle, sided } from "./review-model";
 import { changesOf, type ReviewItem, type ReviewTier, TIERS } from "./review-tiers";
+import { useAcceptedToast } from "./review-toast";
 
 /**
  * The Review list, in three tiers that fold: Needs you (open), Quick check and Routine. Inside a
@@ -42,16 +43,27 @@ export function KindIcon({ kind, className }: { kind: ChangeKind; className?: st
 
 /** Accept or reject every change still waiting among these, in one go. */
 export function useDecideMany(projectId: string) {
-  return useStudioAction(
+  const accepted = useAcceptedToast(projectId);
+  const action = useStudioAction(
     projectId,
     (c, id, req: { changes: StudioChange[]; decision: "accept" | "reject" }) =>
       c.studio.decideChanges(id, {
-        ids: req.changes.filter((x) => x.status === "pending" && !sided(x)).map((x) => x.id),
+        ids: open(req.changes).map((x) => x.id),
         decision: req.decision,
         pick: null,
       }),
   );
+  return {
+    isPending: action.isPending,
+    mutate: (req: { changes: StudioChange[]; decision: "accept" | "reject" }) =>
+      action.mutate(req, {
+        onSuccess: () => req.decision === "accept" && accepted(open(req.changes)),
+      }),
+  };
 }
+
+const open = (changes: StudioChange[]) =>
+  changes.filter((x) => x.status === "pending" && !sided(x));
 
 function Bulk({ projectId, changes }: { projectId: string; changes: StudioChange[] }) {
   const open = changes.filter((c) => c.status === "pending" && !sided(c));

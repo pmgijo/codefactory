@@ -1,7 +1,7 @@
 import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { currentStateDone } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { StepMark, type StepState } from "./step-mark";
@@ -111,8 +111,19 @@ export function StudioGuide({
   const values = Object.fromEntries(synthInputs(view).map((i) => [i.page, i.value]));
   const pending = pendingChanges(view.doc).length;
   const running = view.doc.scans[0]?.status === "running";
+  // New stories in the backlog since it was last opened, shown on its step until it is.
+  const ready = view.doc.domains
+    .flatMap((d) => d.capabilities.flatMap((c) => c.epics.flatMap((e) => e.stories)))
+    .filter((s) => s.status === "accepted").length;
+  const seenKey = `codefactory.studio.backlogSeen.${projectId}`;
+  const seen = Number(localStorage.getItem(seenKey) ?? Number.NaN);
+  useEffect(() => {
+    if (page === "backlog" || Number.isNaN(seen)) localStorage.setItem(seenKey, String(ready));
+  }, [page, seen, seenKey, ready]);
+  const fresh = page !== "backlog" && !Number.isNaN(seen) && ready > seen ? ready - seen : 0;
   const holds = (step: Step): string | null => {
     if (step === "review") return pending ? `${pending} waiting` : null;
+    if (step === "backlog" && fresh) return `+${fresh} new`;
     if (step === "synthesize") return running ? "Running" : null;
     return values[step] ?? null;
   };
@@ -152,7 +163,14 @@ export function StudioGuide({
                   <StepMark n={i + 1} state={state(s.key)} />
                   {s.label}
                   {value && (
-                    <span className="text-2xs font-normal text-muted-foreground">{value}</span>
+                    <span
+                      className={cn(
+                        "text-2xs font-normal",
+                        s.key === "backlog" && fresh ? "text-status-done" : "text-muted-foreground",
+                      )}
+                    >
+                      {value}
+                    </span>
                   )}
                 </StepLink>
               </li>

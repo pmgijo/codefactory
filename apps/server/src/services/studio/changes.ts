@@ -322,6 +322,11 @@ const findCap = (domains: StudioDomain[], id: string | null) =>
   domains.flatMap((d) => d.capabilities).find((c) => c.id === id);
 
 /** The map with one accepted change applied; null when what it changes is no longer there. */
+/** Accepting a change is the person's yes to the stories it adds: they arrive accepted. */
+const yes = (s: StudioStory): StudioStory =>
+  s.status === "proposed" ? { ...s, status: "accepted" } : s;
+const epicYes = (e: StudioEpic): StudioEpic => ({ ...e, stories: e.stories.map(yes) });
+
 export function applyChange(domains: StudioDomain[], change: StudioChange): StudioDomain[] | null {
   const next: StudioDomain[] = structuredClone(domains);
   const cap = findCap(next, change.capabilityId);
@@ -339,7 +344,10 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
         };
         next.push(domain);
       }
-      domain.capabilities.push(change.capability);
+      domain.capabilities.push({
+        ...change.capability,
+        epics: change.capability.epics.map(epicYes),
+      });
       return next;
     }
     case "edit-capability": {
@@ -362,7 +370,7 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
     }
     case "add-epic": {
       if (!cap || !change.epic) return null;
-      if (!cap.epics.some((e) => e.id === change.epic?.id)) cap.epics.push(change.epic);
+      if (!cap.epics.some((e) => e.id === change.epic?.id)) cap.epics.push(epicYes(change.epic));
       return next;
     }
     case "add-story":
@@ -371,7 +379,7 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
       if (!epic || !change.story) return null;
       const at = epic.stories.findIndex((s) => s.id === change.storyId);
       if (change.op === "add-story") {
-        if (at < 0) epic.stories.push(change.story);
+        if (at < 0) epic.stories.push(yes(change.story));
         return next;
       }
       const old = epic.stories[at];

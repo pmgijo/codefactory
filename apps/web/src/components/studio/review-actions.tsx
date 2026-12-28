@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
+import { useAcceptedToast } from "./review-toast";
 
 /**
  * Review's two answers besides accept and reject: edit what a change becomes and accept it as
@@ -112,6 +113,7 @@ export function EditForm({
   onDone: () => void;
 }) {
   const start = draftOf(view, change);
+  const accepted = useAcceptedToast(projectId);
   const show = start.show;
   const [title, setTitle] = useState(start.title);
   const [summary, setSummary] = useState(start.summary);
@@ -139,7 +141,13 @@ export function EditForm({
       data-testid="studio-change-edit"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate(true, { onSuccess: onDone });
+        save.mutate(true, {
+          onSuccess: (v) => {
+            const now = v.doc.changes.find((x) => x.id === change.id);
+            if (now) accepted([now]);
+            onDone();
+          },
+        });
       }}
     >
       <p className="text-2xs text-muted-foreground">
