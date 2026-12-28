@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { ChangeGroups } from "./review-groups";
 import { time } from "./source-rows";
 import {
   DEBATER_LABEL,
@@ -77,7 +78,7 @@ function Before({ change }: { change: StudioChange }) {
 }
 
 /** A change that needs a side picked, not a plain accept. */
-const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
+export const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
 
 /** One side of a conflict or dispute, with the button that settles it that way. */
 function Side({ says, onPick }: { says: string; onPick: (() => void) | null }) {
@@ -93,7 +94,7 @@ function Side({ says, onPick }: { says: string; onPick: (() => void) | null }) {
   );
 }
 
-function ChangeRow({
+export function ChangeRow({
   projectId,
   view,
   change,
@@ -319,17 +320,12 @@ export function ChangesReview({
           here for your accept or reject.
         </p>
       )}
-      <ul>
-        {pending.map((c) => (
-          <ChangeRow
-            key={c.id}
-            projectId={projectId}
-            view={view}
-            change={c}
-            onShowDebate={onShowDebate}
-          />
-        ))}
-      </ul>
+      <ChangeGroups
+        projectId={projectId}
+        view={view}
+        changes={pending}
+        onShowDebate={onShowDebate}
+      />
       {decided.length > 0 && (
         <div>
           <button
