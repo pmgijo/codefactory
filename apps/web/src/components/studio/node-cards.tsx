@@ -1,6 +1,6 @@
 import type { StudioCapability } from "@codefactory/contracts";
 import { History } from "lucide-react";
-import { C, cardStyle, Impact, KindTag, type Mark, StatusMark } from "./node-parts";
+import { C, cardStyle, Impact, type Mark, StatusMark } from "./node-parts";
 
 /** The node view's cards for a capability and an epic, in the Studio mockup's look. */
 
@@ -39,7 +39,6 @@ export function CapabilityCard({
       onClick={onClick}
       style={cardStyle({ x, y, width: 218, selected, opacity: faded ? 0.28 : 1 })}
     >
-      <KindTag kind="Capability" />
       <span style={{ display: "flex", alignItems: "center", gap: 7, width: "100%" }}>
         <StatusMark mark={mark} />
         <span style={{ flex: 1, fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>
@@ -73,22 +72,28 @@ export function CapabilityCard({
           boxSizing: "border-box",
         }}
       >
-        {epicMarks.map((m, i) => {
-          return (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: one bar per epic, in order.
-              key={i}
-              style={{
-                width: 12,
-                height: 4,
-                borderRadius: 2,
-                background: m === "done" ? C.muted : m === "partial" ? "var(--st-mid)" : C.ringBack,
-              }}
-            />
-          );
-        })}
+        {epicMarks.length > 1 &&
+          epicMarks.map((m, i) => {
+            return (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: one bar per epic, in order.
+                key={i}
+                style={{
+                  width: 12,
+                  height: 4,
+                  borderRadius: 2,
+                  background:
+                    m === "done" ? C.muted : m === "partial" ? "var(--st-mid)" : C.ringBack,
+                }}
+              />
+            );
+          })}
         <span style={{ marginLeft: "auto", fontSize: 11, color: C.muted }}>
-          {capability.epics.length === 0 ? "No epics yet" : `${capability.epics.length} epics`}
+          {capability.epics.length > 0
+            ? `${capability.epics.length} ${capability.epics.length === 1 ? "epic" : "epics"}`
+            : mark === "done"
+              ? "Built"
+              : "No epics yet"}
         </span>
       </span>
       {mark !== "done" && capability.gap && (
@@ -133,7 +138,6 @@ export function EpicCard({
       onClick={onClick}
       style={cardStyle({ x, y, width: 250, selected, proposed })}
     >
-      <KindTag kind="Epic" />
       <span style={{ display: "flex", alignItems: "center", gap: 7, width: "100%" }}>
         <StatusMark mark={proposed ? "proposed" : mark} />
         <span style={{ flex: 1, fontSize: 13, fontWeight: 600, lineHeight: 1.2 }}>{title}</span>

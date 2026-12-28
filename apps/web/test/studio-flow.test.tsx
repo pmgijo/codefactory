@@ -10,7 +10,7 @@ describe("Product Studio", () => {
     const client = createMockClient();
     const projectId = "p-storefront";
     const show = (
-      page?: "current" | "vision" | "sources" | "synthesize" | "backlog",
+      page?: "current" | "vision" | "sources" | "synthesize" | "review" | "backlog",
       mode?: "nodes" | "heatmap" | "map" | "list",
     ) =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
@@ -65,6 +65,8 @@ describe("Product Studio", () => {
     fireEvent.click(side.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByTestId("studio-source-panel")).toBeNull());
     // The repository has code, so Synthesize leads to Current state first: map it once.
+    view.unmount();
+    view = show("synthesize");
     fireEvent.click(await screen.findByRole("button", { name: /Map current state first/ }));
     view.unmount();
     view = show("current");
@@ -78,18 +80,20 @@ describe("Product Studio", () => {
     expect(part.getByText("/valuations")).toBeTruthy();
     view.unmount();
     // Synthesize: the panel's debate shows, then the first run fills the empty map.
-    view = show("sources");
-    fireEvent.click(await screen.findByRole("button", { name: /Synthesize/ }));
-    view.unmount();
     view = show("synthesize");
+    fireEvent.click(await screen.findByRole("button", { name: /Synthesize/ }));
     expect(await screen.findByTestId("studio-flow")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Debate" }));
     const debate = within(await screen.findByTestId("studio-debate"));
+    // Each topic is a row that opens to how the panel got there.
+    fireEvent.click(
+      within(debate.getAllByTestId("studio-debate-topic")[0] as HTMLElement).getByRole("button"),
+    );
     expect(debate.getAllByTestId("studio-critique").length).toBe(4);
     expect(debate.getByTestId("studio-agreed").textContent).toMatch(/The panel agreed/);
     // A second synthesis only proposes a change, which waits for the person's accept.
     fireEvent.click(screen.getByRole("button", { name: /Synthesize/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Review changes/ }));
+    view.unmount();
+    view = show("review");
     fireEvent.click(
       await screen.findByRole("button", { name: /Accept Add capability Valuer panel/ }),
     );

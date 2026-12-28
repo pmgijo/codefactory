@@ -22,13 +22,23 @@ const SECTIONS: { key: keyof Omit<ParsedVision, "protectedAreas">; label: string
 ];
 
 /** What the server will read from the draft: sections and the protected areas. */
-function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPaths: string[] }) {
+function VisionPreview({
+  parsed,
+  extraPaths,
+  compact,
+}: {
+  parsed: ParsedVision;
+  extraPaths: string[];
+  compact: boolean;
+}) {
   const { globs, topics } = parsed.protectedAreas;
+  const small = compact ? "text-2xs" : "text-3xs";
+  const label = compact ? "text-xs tracking-normal text-foreground normal-case" : undefined;
   return (
     <div className="space-y-5" data-testid="vision-preview">
       <div>
-        <SectionLabel className="mb-2">Sections</SectionLabel>
-        <div className="space-y-1 text-[13px]">
+        <SectionLabel className={cn("mb-2", label)}>Sections</SectionLabel>
+        <div className={cn("space-y-1", compact ? "text-xs" : "text-[13px]")}>
           {SECTIONS.map((s) => {
             const n = parsed[s.key].length;
             return (
@@ -40,7 +50,7 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
                   )}
                 />
                 <span className={n ? "" : "text-muted-foreground"}>{s.label}</span>
-                <span className="ml-auto text-3xs text-muted-foreground tabular-nums">
+                <span className={cn("ml-auto text-muted-foreground tabular-nums", small)}>
                   {n || "empty"}
                 </span>
               </div>
@@ -49,7 +59,7 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
         </div>
       </div>
       <div>
-        <SectionLabel className="mb-2 flex items-center gap-1.5">
+        <SectionLabel className={cn("mb-2 flex items-center gap-1.5", label)}>
           <ShieldAlert className="size-3.5" /> Protected areas
         </SectionLabel>
         <p className="mb-2 text-2xs text-muted-foreground">
@@ -57,8 +67,18 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
         </p>
         <div className="flex flex-wrap gap-1" data-testid="protected-globs">
           {globs.map((g) => (
-            <code key={g} className="rounded bg-muted px-1.5 py-0.5 font-mono text-3xs">
-              {g}
+            <code
+              key={g}
+              className={cn(
+                "rounded bg-muted px-1.5 py-0.5 font-mono",
+                small,
+                compact && "max-w-full wrap-break-word",
+              )}
+            >
+              {/* A long path breaks at its last folder, not in the middle of a name. */}
+              {g.slice(0, g.lastIndexOf("/") + 1)}
+              <wbr />
+              {g.slice(g.lastIndexOf("/") + 1)}
             </code>
           ))}
           {globs.length === 0 && <span className="text-2xs text-status-waiting">No paths</span>}
@@ -68,7 +88,10 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
             {topics.map((t) => (
               <span
                 key={t}
-                className="rounded-full border border-status-waiting/30 bg-status-waiting/8 px-2 py-0.5 text-3xs text-status-waiting"
+                className={cn(
+                  "rounded-full border border-status-waiting/30 bg-status-waiting/8 px-2 py-0.5 text-status-waiting",
+                  small,
+                )}
               >
                 {t}
               </span>
@@ -76,12 +99,12 @@ function VisionPreview({ parsed, extraPaths }: { parsed: ParsedVision; extraPath
           </div>
         )}
         {topics.length > 0 && (
-          <p className="mt-1.5 text-3xs text-muted-foreground">
+          <p className={cn("mt-1.5 text-muted-foreground", small)}>
             Topics are also searched for in PR titles and descriptions.
           </p>
         )}
         {extraPaths.length > 0 && (
-          <p className="mt-2 text-3xs text-muted-foreground">
+          <p className={cn("mt-2 text-muted-foreground", small)}>
             Plus from the limits: <span className="font-mono">{extraPaths.join(", ")}</span>
           </p>
         )}
@@ -100,8 +123,11 @@ export function VisionEditor({
   projectId,
   proposed,
   onSaved,
+  compact = false,
 }: {
   projectId: string;
+  /** Product Studio: its page already says what the vision is for, and its text is a size down. */
+  compact?: boolean;
   proposed?: { key: string; contents: string } | null;
   onSaved?: () => void;
 }) {
@@ -176,12 +202,18 @@ export function VisionEditor({
           )}
         </div>
         <aside className="hidden w-80 shrink-0 overflow-y-auto p-5 scroll-thin lg:block">
-          <p className="mb-5 text-[13px] text-muted-foreground">
-            The Assistant scores every candidate against this file, the reviewer checks changes
-            against it, and Product Studio's scans rank gaps by its goals. Keep it short and
-            concrete.
-          </p>
-          <VisionPreview parsed={parsed} extraPaths={project?.factoryLimits.protectedPaths ?? []} />
+          {!compact && (
+            <p className="mb-5 text-[13px] text-muted-foreground">
+              The Assistant scores every candidate against this file, the reviewer checks changes
+              against it, and Product Studio's scans rank gaps by its goals. Keep it short and
+              concrete.
+            </p>
+          )}
+          <VisionPreview
+            compact={compact}
+            parsed={parsed}
+            extraPaths={project?.factoryLimits.protectedPaths ?? []}
+          />
         </aside>
       </div>
       <SaveDiffDialog

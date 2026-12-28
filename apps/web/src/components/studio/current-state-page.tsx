@@ -2,7 +2,8 @@ import type { StudioAppProfile, StudioView } from "@codefactory/contracts";
 import { Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
-import { CurrentStateResults } from "./current-state-results";
+import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
+import { StepMark } from "./step-mark";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import { usageText } from "./synth-bits";
@@ -45,7 +46,9 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
       <StudioHeader title="Current state">
         {cb && <MapCodebaseButton projectId={projectId} view={view} />}
       </StudioHeader>
-      <StudioGuide projectId={projectId} view={view} page="current" />
+      <StudioGuide projectId={projectId} view={view} page="current">
+        <CurrentStateFacts view={view} />
+      </StudioGuide>
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {!view.code.real && !cb ? (
           <NotNeeded view={view} />
@@ -84,51 +87,40 @@ function FirstTime({ projectId, view }: { projectId: string; view: StudioView })
       <div className="flex flex-col items-center gap-2 text-center">
         <h3 className="text-sm font-medium">Map what the code already does, once</h3>
         <p className="text-xs text-muted-foreground">
-          This repository has {view.code.sourceFiles.toLocaleString()} source files. Mapping them
-          first means synthesis knows what is built and only plans what is missing.
+          This repository has {view.code.sourceFiles.toLocaleString()} source files. After the first
+          time, Refresh maps only what changed. It keeps short summaries and file references, never
+          copies of your code.
         </p>
         <Button size="sm" className="mt-1" disabled={map.isPending} onClick={map.mutate}>
           {map.isPending ? <Loader2 className="animate-spin" /> : <Layers />}
           Map existing code
         </Button>
-        <p className="text-2xs text-muted-foreground">
-          Runs once. Afterwards Refresh, at the top right, maps only what changed.
-        </p>
       </div>
-      <h4 className="pt-2 text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-        How it works
-      </h4>
+      <h4 className="pt-2 text-xs font-medium">How it works</h4>
       <ol className="flex flex-col gap-2 text-xs">
         {[
           [
-            "Finds the units",
+            "Finds the parts",
             "Apps and packages of a monorepo, modules, or parts of one large codebase.",
           ],
           [
-            "One agent per unit, a few at a time",
-            "Each lists what its unit does: features, screens, endpoints, data and outside systems, with file and line.",
+            "One agent per part, a few at a time",
+            "Each lists what its part does: features, screens, endpoints, data and outside systems, with file and line.",
           ],
           [
             "Rolls them up",
-            "Into one map of what is built, across units, that you can browse here.",
-          ],
-          [
-            "Kept, and refreshed only where code changed",
-            "Adding sources never maps the code again. Refresh redoes only changed and new units.",
+            "Into one map of what is built, across parts, that you can browse here.",
           ],
         ].map(([title, line], i) => (
-          <li key={title} className="flex gap-3">
-            <span className="w-3 shrink-0 text-muted-foreground tabular-nums">{i + 1}</span>
+          <li key={title} className="flex gap-2">
+            <StepMark n={i + 1} state="todo" />
             <span>
               <span className="font-medium">{title}</span>
-              <span className="text-muted-foreground"> · {line}</span>
+              <span className="block text-2xs text-muted-foreground">{line}</span>
             </span>
           </li>
         ))}
       </ol>
-      <p className="text-2xs text-muted-foreground">
-        It keeps short summaries and file references, never copies of your code.
-      </p>
     </div>
   );
 }

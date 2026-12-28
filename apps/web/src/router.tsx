@@ -346,6 +346,7 @@ const STUDIO_PAGES = [
   "evidence",
   "synthesize",
   "scans",
+  "review",
   "backlog",
   "settings",
 ] as const;

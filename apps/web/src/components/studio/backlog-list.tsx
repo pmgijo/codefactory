@@ -132,7 +132,7 @@ export function BacklogList({
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto scroll-thin">
-        <table className="w-full text-xs" data-testid="studio-list">
+        <table className="w-full table-fixed text-xs" data-testid="studio-list">
           <thead className="sticky top-0 z-10 bg-background">
             <tr className="border-b border-border text-left text-2xs text-muted-foreground">
               <th className="w-10 py-1.5 pl-5 font-normal">
@@ -146,10 +146,10 @@ export function BacklogList({
                   className="accent-[var(--primary)]"
                 />
               </th>
-              <th className="py-1.5 font-normal">Story</th>
-              <th className="py-1.5 font-normal">Capability › epic</th>
+              <th className="w-[33%] py-1.5 font-normal">Story</th>
+              <th className="w-[31%] py-1.5 font-normal">Capability › epic</th>
               <th className="py-1.5 font-normal">Source</th>
-              <th className="py-1.5 text-right font-normal">Criteria</th>
+              <th className="w-16 py-1.5 text-right font-normal">Criteria</th>
               <th className="w-28 py-1.5 pr-5 pl-3 font-normal">Status</th>
             </tr>
           </thead>
@@ -173,7 +173,7 @@ export function BacklogList({
                         className="accent-[var(--primary)]"
                       />
                     </td>
-                    <td className="max-w-0 py-1">
+                    <td className="max-w-0 py-1 pr-4">
                       <button
                         type="button"
                         aria-expanded={isOpen}

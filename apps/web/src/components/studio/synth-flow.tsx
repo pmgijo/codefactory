@@ -1,170 +1,16 @@
 import type { StudioScan, StudioView } from "@codefactory/contracts";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, CircleX, Loader2, Play, Square } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Check, CircleX, Loader2, Play, Square } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
-import { cn } from "@/lib/utils";
 import { evidenceStatus } from "./evidence-list";
 import { time } from "./source-rows";
-import { newEvidence, pendingChanges, usageText } from "./synth-bits";
+import { usageText } from "./synth-bits";
 
-/** The Synthesize page's flow strip and its latest run's line. */
-
-type State = "done" | "now" | "todo" | "failed";
-
-function FlowStep({
-  n,
-  title,
-  line,
-  state,
-  children,
-}: {
-  n: number;
-  title: string;
-  line: string;
-  state: State;
-  children?: ReactNode;
-}) {
-  return (
-    <li
-      className={cn(
-        "min-w-0 flex-1 space-y-0.5 rounded-md border px-3 py-2",
-        state === "now" ? "border-primary/60 bg-accent/40" : "border-border",
-      )}
-    >
-      <div className="flex items-center gap-1.5 text-2xs font-medium">
-        {state === "done" ? (
-          <Check className="size-3 text-status-done" />
-        ) : state === "now" ? (
-          <Loader2 className="size-3 animate-spin text-status-running" />
-        ) : state === "failed" ? (
-          <CircleX className="size-3 text-status-failed" />
-        ) : (
-          <span className="text-muted-foreground tabular-nums">{n}</span>
-        )}
-        {title}
-      </div>
-      <p className="text-2xs text-muted-foreground">{line}</p>
-      {children}
-    </li>
-  );
-}
-
-export function Flow({
-  projectId,
-  view,
-  run,
-  onEvidence,
-}: {
-  projectId: string;
-  view: StudioView;
-  run: StudioScan | undefined;
-  onEvidence: () => void;
-}) {
-  const doc = view.doc;
-  const unmapped = doc.evidence.filter((e) => !e.capabilityId).length;
-  const sources = doc.sources.filter((s) => s.kind !== "legacy").length;
-  const fresh = newEvidence(doc);
-  const pending = pendingChanges(doc).length;
-  const running = run?.status === "running";
-  const mapTurns = run?.debate.filter((t) => !t.capabilityId) ?? [];
-  const mapDone = mapTurns.some((t) => t.step === "agree" && t.status === "done");
-  const p = run?.progress;
-  const reading = running && mapTurns.length === 0;
-  const evidenceState: State = reading ? "now" : doc.evidence.length > 0 ? "done" : "todo";
-  const mapState: State = !run
-    ? "todo"
-    : running
-      ? mapDone
-        ? "done"
-        : reading
-          ? "todo"
-          : "now"
-      : run.status === "failed" && !mapDone
-        ? "failed"
-        : "done";
-  const breakState: State = !run
-    ? "todo"
-    : running
-      ? mapDone
-        ? "now"
-        : "todo"
-      : run.status === "failed"
-        ? "failed"
-        : "done";
-  return (
-    <ol
-      className="flex flex-wrap gap-2 px-5 py-3"
-      aria-label="How synthesis works"
-      data-testid="studio-flow"
-    >
-      <FlowStep
-        n={1}
-        title="Evidence"
-        state={evidenceState}
-        line={
-          doc.evidence.length === 0
-            ? "Each source you add is read into short claims, each citing where it came from."
-            : `${doc.evidence.length} claims from ${sources} sources and the code${fresh ? `, ${fresh} new` : ""}${unmapped ? `, ${unmapped} not on the map yet` : ""}.`
-        }
-      >
-        {reading && <ReadingNow view={view} run={run} />}
-        <button
-          type="button"
-          onClick={onEvidence}
-          className="text-2xs text-primary hover:underline"
-        >
-          See the evidence
-        </button>
-      </FlowStep>
-      <FlowStep
-        n={2}
-        title="Panel debates the map"
-        state={mapState}
-        line="The lead analyst drafts domains and capabilities; four specialists critique; they agree."
-      />
-      <FlowStep
-        n={3}
-        title="Gaps broken down"
-        state={breakState}
-        line={
-          p && p.total > 0
-            ? `${p.done} of ${p.total} capabilities broken into epics and stories.`
-            : "Each partly built or missing capability gets epics, stories and acceptance criteria, debated the same way."
-        }
-      />
-      <FlowStep
-        n={4}
-        title="You review"
-        state={pending > 0 ? "now" : run?.status === "done" ? "done" : "todo"}
-        line={
-          pending > 0
-            ? `${pending} changes wait for your accept or reject.`
-            : "The first synthesis fills an empty map; after that each change waits for you."
-        }
-      />
-      <FlowStep
-        n={5}
-        title="Backlog"
-        state={doc.domains.length > 0 ? "done" : "todo"}
-        line="Accepted changes land on the map. Accept stories there and hand them to the factory."
-      >
-        <Link
-          to="/projects/$projectId/studio"
-          params={{ projectId }}
-          search={{ page: "backlog" }}
-          className="flex items-center gap-1 text-2xs text-primary hover:underline"
-        >
-          Open the backlog <ArrowRight className="size-3" />
-        </Link>
-      </FlowStep>
-    </ol>
-  );
-}
+/** The latest synthesis: what it is reading, and its line in the card's footer. */
 
 /** While sources are read: each one's state, the claims so far and how long it has taken. */
-function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | undefined }) {
+export function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | undefined }) {
   const { doc } = view;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -179,7 +25,7 @@ function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | undefin
   ];
   const secs = run ? Math.max(0, Math.round((now - new Date(run.startedAt).getTime()) / 1_000)) : 0;
   return (
-    <div className="space-y-0.5 pt-1" data-testid="studio-reading-now">
+    <div className="space-y-0.5 pb-1.5 pl-6.5" data-testid="studio-reading-now">
       {reads.map((r) => (
         <p
           key={r.id}
@@ -239,26 +85,23 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
   const resume = useStudioAction(projectId, (c, id, r: string) => c.studio.resumeScan(id, r));
   const done = run.checkpoint?.done.length ?? 0;
   return (
-    <div
-      className="space-y-0.5 border-y border-border bg-accent/20 px-5 py-2 text-xs"
-      data-testid="studio-run"
-    >
+    <div className="min-w-0 flex-1 space-y-0.5 text-xs" data-testid="studio-run">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <span className="font-medium">
           {running
             ? `${run.summary || "Synthesizing"}…`
             : run.status === "done"
               ? run.focus
-                ? `Synthesis of ${run.focus}`
-                : "Synthesis finished"
-              : "Synthesis stopped"}
+                ? `Last run: ${run.focus}`
+                : "Last run"
+              : "Last run stopped"}
         </span>
         <span className="text-2xs text-muted-foreground">
           {time(run.startedAt)}
           {running && ` · running ${runClock}`}
         </span>
         <span
-          className="ml-auto text-2xs text-muted-foreground tabular-nums"
+          className="text-2xs text-muted-foreground tabular-nums"
           data-testid="studio-run-usage"
         >
           {usageText(run.usage)}
@@ -289,7 +132,7 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
           {run.step} · this step {stepClock}
         </p>
       )}
-      {run.status !== "running" && run.summary && (
+      {run.status === "failed" && run.summary && (
         <p className="text-muted-foreground">{run.summary}</p>
       )}
       {run.error && (

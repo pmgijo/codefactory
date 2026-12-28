@@ -146,19 +146,12 @@ export function AddSourceMenu({ onPick }: { onPick: (key: SourceOptionKey) => vo
 /** With no sources yet: every way to add one, as cards. */
 export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-8" data-testid="studio-source-cards">
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">Add your first source</h3>
-        <p className="text-xs text-muted-foreground">
-          Studio always reads the code. Add the policies, SOPs and docs the product has to follow,
-          and the meetings, chats and mail where people said what they need, so the backlog can
-          point to them.
-        </p>
-      </div>
+    <div className="w-full max-w-4xl space-y-4 px-5 py-4" data-testid="studio-source-cards">
+      <h3 className="text-xs font-medium">Add your first source</h3>
       {(["add", "connected"] as const).map((group) => (
         <section key={group} className="space-y-1.5">
-          <h4 className="text-2xs font-medium text-muted-foreground">
-            {group === "add" ? "Add" : "Connected"}
+          <h4 className="text-2xs text-muted-foreground">
+            {group === "add" ? "From this computer or the web" : "Through a sign-in"}
           </h4>
           <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]">
             {SOURCE_OPTIONS.filter((o) => o.group === group).map((o) => (

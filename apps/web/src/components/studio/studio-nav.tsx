@@ -1,5 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Compass, FolderSearch, Layers, LayoutList, Settings2, Sparkles } from "lucide-react";
+import {
+  Compass,
+  FolderSearch,
+  Layers,
+  LayoutList,
+  ListChecks,
+  Settings2,
+  Sparkles,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +18,8 @@ export type StudioPageKey =
   | "sources"
   | "evidence"
   | "synthesize"
+  /** The changes a synthesis proposed, waiting for an accept or reject. */
+  | "review"
   /** The old name of Synthesize, kept so links still open it. */
   | "scans"
   | "backlog"
@@ -19,13 +29,14 @@ export type BacklogMode = "nodes" | "heatmap" | "map" | "list";
 
 export const STUDIO_PAGE_TITLE: Record<StudioPageKey, string> = {
   current: "Current state",
-  vision: "Vision",
+  vision: "Product vision",
   sources: "Sources",
   evidence: "Evidence",
   synthesize: "Synthesize",
   scans: "Synthesize",
+  review: "Review",
   backlog: "Backlog",
-  settings: "Settings",
+  settings: "Studio settings",
 };
 
 const ROW =
@@ -65,8 +76,8 @@ function Row({
 }
 
 /**
- * Product Studio's sidebar: Current state, Vision, Sources (with their evidence), Synthesize, Backlog, then
- * Settings. The product loop reads top to bottom: map what is built, write the vision, add sources, synthesize and
+ * Product Studio's sidebar: Current state, Vision, Sources (with their evidence), Synthesize, Review,
+ * Backlog, then Settings. The product loop reads top to bottom: map what is built, write the vision, add sources, synthesize and
  * review the changes, then work the backlog.
  */
 export function StudioNav({
@@ -120,7 +131,13 @@ export function StudioNav({
         page="synthesize"
         active={page === "synthesize" || page === "scans"}
         icon={<Sparkles />}
-        count={counts.toReview ? `${counts.toReview} to review` : null}
+      />
+      <Row
+        projectId={projectId}
+        page="review"
+        active={page === "review"}
+        icon={<ListChecks />}
+        count={counts.toReview}
       />
       <Row
         projectId={projectId}

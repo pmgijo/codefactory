@@ -49,10 +49,7 @@ export function EvidenceList({ projectId, view }: { projectId: string; view: Stu
   return (
     <div data-testid="studio-evidence">
       <div className="flex items-center gap-3 border-b border-border px-5 py-2 text-xs text-muted-foreground">
-        <p className="min-w-0 flex-1">
-          {doc.evidence.length} claims. Adding or changing a source only adds evidence here; the map
-          changes when you synthesize.
-        </p>
+        <p className="min-w-0 flex-1">{doc.evidence.length} claims</p>
         <label className="flex shrink-0 items-center gap-1.5">
           <input
             type="checkbox"
@@ -60,7 +57,7 @@ export function EvidenceList({ projectId, view }: { projectId: string; view: Stu
             onChange={(e) => setOnlyUnmapped(e.target.checked)}
             className="size-3.5"
           />
-          Only not on the map ({unmapped})
+          Not on the map yet ({unmapped})
         </label>
       </div>
       {groups.map((g) => {
@@ -69,8 +66,8 @@ export function EvidenceList({ projectId, view }: { projectId: string; view: Stu
         );
         if (onlyUnmapped && items.length === 0) return null;
         return (
-          <section key={g.id} className="border-b border-border">
-            <header className="flex h-9 items-center gap-2 bg-muted/30 px-5 text-xs">
+          <section key={g.id} className="border-b border-border pb-1">
+            <header className="flex h-10 items-center gap-2 px-5 text-xs">
               <span className="font-medium">{g.title}</span>
               <span
                 className={cn(
@@ -106,23 +103,21 @@ export function EvidenceList({ projectId, view }: { projectId: string; view: Stu
                 {items.map((e) => (
                   <li
                     key={e.id}
-                    className="flex items-start gap-2.5 border-t border-border/60 px-5 py-1.5 text-xs"
+                    className="mx-5 flex items-start gap-4 border-t border-border py-2 text-xs"
                   >
-                    <span className="w-20 shrink-0 text-2xs text-muted-foreground">
+                    <span className="w-20 shrink-0 text-2xs leading-4 text-muted-foreground">
                       {KIND[e.kind]}
                     </span>
                     <span className="min-w-0 flex-1">
                       {e.claim}
                       {e.location && (
-                        <span className="ml-1.5 font-mono text-2xs text-muted-foreground">
-                          {e.location}
-                        </span>
+                        <span className="block text-2xs text-muted-foreground">{e.location}</span>
                       )}
                     </span>
                     <span
                       className={cn(
-                        "w-48 shrink-0 truncate text-right text-2xs",
-                        e.capabilityId ? "text-muted-foreground" : "text-status-waiting",
+                        "w-64 shrink-0 truncate text-right text-2xs leading-4 text-muted-foreground",
+                        !e.capabilityId && "opacity-70",
                       )}
                     >
                       {e.capabilityId

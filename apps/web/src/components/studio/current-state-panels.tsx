@@ -7,6 +7,7 @@ import {
   CodeRef,
   links,
   MethodBadge,
+  ownParts,
   Section,
   splitEndpoint,
   UnitChip,
@@ -15,13 +16,21 @@ import {
 } from "./current-state-bits";
 import { StudioSidePanel } from "./side-panel";
 
-function PanelHead({ kind, title, onClose }: { kind: string; title: string; onClose: () => void }) {
+function PanelHead({
+  kind,
+  title,
+  onClose,
+}: {
+  kind?: string;
+  title: string;
+  onClose: () => void;
+}) {
   return (
     <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
-      <span className="shrink-0 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {kind}
-      </span>
-      <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h3>
+      <h3 className="min-w-0 truncate text-sm font-medium" title={title}>
+        {title}
+      </h3>
+      <span className="mr-auto shrink-0 text-2xs text-muted-foreground">{kind}</span>
       <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
         <X />
       </Button>
@@ -55,6 +64,7 @@ export function BuiltCapabilityPanel({
   onClose: () => void;
 }) {
   const known = new Set(profiles.map((p) => p.module));
+  const parts = ownParts(capability.units);
   // The features of its parts that sit in the same files, as what the capability is made of.
   const files = new Set(capability.at.map((a) => a.split(":")[0]));
   const features = profiles
@@ -64,28 +74,24 @@ export function BuiltCapabilityPanel({
     .slice(0, 12);
   return (
     <StudioSidePanel label={capability.name} testId="studio-built-panel">
-      <PanelHead kind="Built" title={capability.name} onClose={onClose} />
+      <PanelHead title={capability.name} onClose={onClose} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 scroll-thin">
         <div className="space-y-1">
-          <p className="text-2xs text-muted-foreground">
-            Already in the code · {capability.domain}
-          </p>
+          <p className="text-2xs text-muted-foreground">Built · {capability.domain}</p>
           {capability.summary && <p className="text-xs">{capability.summary}</p>}
         </div>
-        <div className="space-y-1.5">
-          <h4 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-            Done in
-          </h4>
-          <div className="flex flex-wrap gap-1.5">
-            {capability.units.map((u) => (
-              <UnitChip key={u} module={u} onOpen={known.has(u) ? onUnit : undefined} />
-            ))}
+        {parts.length > 0 && (
+          <div className="space-y-1.5">
+            <h4 className="text-xs font-medium">Built in</h4>
+            <div className="flex flex-wrap gap-1.5">
+              {parts.map((u) => (
+                <UnitChip key={u} module={u} onOpen={known.has(u) ? onUnit : undefined} />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
         <div className="space-y-1.5">
-          <h4 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-            Where in the code
-          </h4>
+          <h4 className="text-xs font-medium">Where in the code</h4>
           {capability.at.length > 0 ? (
             <div className="flex flex-col items-start">
               {capability.at.map((a) => (
@@ -98,15 +104,10 @@ export function BuiltCapabilityPanel({
         </div>
         {features.length > 0 && (
           <div className="space-y-1.5">
-            <h4 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-              Features in those files
-            </h4>
+            <h4 className="text-xs font-medium">Features in those files</h4>
             <Items items={features} />
           </div>
         )}
-        <p className="text-2xs text-muted-foreground">
-          Synthesize counts this as built, so it plans only what the vision and sources still need.
-        </p>
       </div>
     </StudioSidePanel>
   );
@@ -143,7 +144,7 @@ export function UnitPanel({
           {p.status === "failed" ? (
             <p className="text-xs text-status-failed">{p.error}</p>
           ) : (
-            p.purpose && <p className="text-xs leading-relaxed">{p.purpose}</p>
+            p.purpose && <p className="text-xs">{p.purpose.replaceAll("`", "")}</p>
           )}
         </div>
         <Section
@@ -157,14 +158,12 @@ export function UnitPanel({
                 <button
                   type="button"
                   onClick={() => onCapability(c)}
-                  className="flex w-full items-center gap-2 rounded-[4px] px-1 py-0.5 text-left text-xs hover:bg-accent"
+                  className="flex w-full items-center gap-2 rounded-[4px] py-0.5 text-left text-xs hover:underline"
                 >
-                  <span
-                    className="size-1.5 shrink-0 rounded-full"
-                    style={{ background: "var(--st-done)" }}
-                  />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  <span className="text-2xs text-muted-foreground">{c.domain}</span>
+                  <span className="max-w-[45%] shrink-0 truncate text-2xs text-muted-foreground">
+                    {c.domain}
+                  </span>
                 </button>
               </li>
             ))}

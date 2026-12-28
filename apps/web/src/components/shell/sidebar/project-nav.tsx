@@ -132,6 +132,13 @@ export function ProjectNav({ project }: { project: Project }) {
             Synthesize
           </SideLink>
           <SideLink
+            link={{ to: "/projects/$projectId/studio", params, search: { page: "review" } }}
+            active={studioActive(["review"])}
+            icon={<ListChecks />}
+          >
+            Review
+          </SideLink>
+          <SideLink
             link={{ to: "/projects/$projectId/studio", params, search: { page: "backlog" } }}
             active={studioActive(["backlog"])}
             icon={<LayoutList />}

@@ -59,10 +59,8 @@ export function StudioStorage({ projectId, view }: { projectId: string; view: St
   const ask = asking ? WHAT[asking] : null;
   return (
     <section className="space-y-1.5" data-testid="studio-storage">
-      <h2 className="text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-        Storage
-      </h2>
-      <dl className="grid grid-cols-3 gap-3 text-xs">
+      <h2 className="text-xs font-medium">Storage</h2>
+      <dl className="grid grid-cols-3 gap-6 text-xs">
         {(
           [
             ["Map and decisions", record],
@@ -70,7 +68,7 @@ export function StudioStorage({ projectId, view }: { projectId: string; view: St
             ["Sources' saved text", sources],
           ] as const
         ).map(([label, bytes]) => (
-          <div key={label} className="rounded-md border border-border px-3 py-2">
+          <div key={label}>
             <dt className="text-2xs text-muted-foreground">{label}</dt>
             <dd className="mt-0.5 font-medium tabular-nums">{size(bytes)}</dd>
           </div>

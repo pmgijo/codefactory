@@ -51,8 +51,9 @@ function Body({
   if (page === "sources" || page === "evidence") {
     return <SourcesPage projectId={projectId} view={view} tab={page} />;
   }
-  if (page === "synthesize" || page === "scans") {
-    return <SynthesizePage projectId={projectId} view={view} />;
+  if (page === "synthesize" || page === "scans" || page === "review") {
+    // One component for both, so a change's "See the whole debate" opens the right run.
+    return <SynthesizePage projectId={projectId} view={view} review={page === "review"} />;
   }
   return <BacklogPage projectId={projectId} view={view} mode={mode} />;
 }

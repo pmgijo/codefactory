@@ -27,25 +27,32 @@ const TOGGLE =
  */
 function QualityBar({ items, projectId }: { items: string[]; projectId: string }) {
   const [open, setOpen] = useState(false);
+  if (items.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        No quality bar yet: requirements for every story, such as security or accessibility.{" "}
+        <Link
+          to="/projects/$projectId/studio"
+          params={{ projectId }}
+          search={{ page: "vision" }}
+          className="text-primary hover:underline"
+        >
+          Add one to the vision
+        </Link>
+      </p>
+    );
+  }
   return (
-    <div
-      className="shrink-0 border-b border-border px-5 py-1.5 text-xs"
-      data-testid="studio-quality-bar"
-    >
+    <div className="text-xs" data-testid="studio-quality-bar">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-2 text-left"
+        className="flex items-center gap-1 text-left text-muted-foreground hover:text-foreground"
       >
-        <ChevronRight
-          className={cn("size-3 text-muted-foreground transition-transform", open && "rotate-90")}
-        />
-        <span className="font-medium">Applies to every story</span>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {items.length} app-wide {items.length === 1 ? "requirement" : "requirements"} from the
-          vision's quality bar, added to every story handed to the factory
-        </span>
+        <ChevronRight className={cn("-ml-0.5 size-3 transition-transform", open && "rotate-90")} />
+        {items.length} quality {items.length === 1 ? "requirement applies" : "requirements apply"}{" "}
+        to every story
       </button>
       {open && (
         <div className="mt-1.5 space-y-1 pl-5">
@@ -85,19 +92,11 @@ export function BacklogPage({
   mode: BacklogMode;
 }) {
   const rows = storyRows(view.doc, view.progress);
-  const toDecide = rows.filter((r) => r.stage === "proposed").length;
-  const merged = rows.filter((r) => r.stage === "merged").length;
+  const pending = pendingChanges(view.doc).length;
   const params = { projectId };
   return (
     <>
-      <StudioHeader
-        title="Backlog"
-        detail={
-          rows.length > 0
-            ? `${rows.length} stories · ${toDecide} to decide · ${merged} merged`
-            : null
-        }
-      >
+      <StudioHeader title="Backlog">
         {view.legacy.inventory.length > 0 && (
           <Button
             size="sm"
@@ -146,48 +145,29 @@ export function BacklogPage({
           </Link>
         </div>
       </StudioHeader>
-      <StudioGuide projectId={projectId} view={view} page="backlog" />
-      {view.handoff.note &&
-        rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
-          <p className="border-b border-border px-5 py-1.5 text-xs text-status-waiting">
-            {view.handoff.note}
+      <StudioGuide projectId={projectId} view={view} page="backlog">
+        {pending > 0 && (
+          <p className="text-xs text-muted-foreground" data-testid="studio-changes-banner">
+            {pending} proposed {pending === 1 ? "change isn't" : "changes aren't"} on this map yet.{" "}
+            <Link
+              to="/projects/$projectId/studio"
+              params={params}
+              search={{ page: "review" }}
+              className="text-primary hover:underline"
+            >
+              Review them
+            </Link>
           </p>
         )}
-      {pendingChanges(view.doc).length > 0 && (
-        <p
-          className="shrink-0 border-b border-border bg-accent/40 px-5 py-1.5 text-xs"
-          data-testid="studio-changes-banner"
-        >
-          {pendingChanges(view.doc).length} changes from the latest synthesis wait for your review.
-          The map below doesn't have them yet.{" "}
-          <Link
-            to="/projects/$projectId/studio"
-            params={params}
-            search={{ page: "synthesize" }}
-            className="font-medium text-primary hover:underline"
-          >
-            Review changes
-          </Link>
-        </p>
-      )}
+        {view.handoff.note &&
+          rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
+            <p className="text-xs text-status-waiting">{view.handoff.note}</p>
+          )}
+        {view.doc.domains.length > 0 && (
+          <QualityBar items={view.vision.qualityBar} projectId={projectId} />
+        )}
+      </StudioGuide>
       <LegacyOverview projectId={projectId} view={view} />
-      {view.vision.qualityBar.length > 0 && view.doc.domains.length > 0 && (
-        <QualityBar items={view.vision.qualityBar} projectId={projectId} />
-      )}
-      {view.vision.qualityBar.length === 0 && view.doc.domains.length > 0 && (
-        <p className="shrink-0 border-b border-border px-5 py-1.5 text-xs text-muted-foreground">
-          No quality bar yet. Add app-wide requirements (security, accessibility, audit) to the
-          vision&apos;s Quality bar and they go on every story handed to the factory.{" "}
-          <Link
-            to="/projects/$projectId/studio"
-            params={params}
-            search={{ page: "vision" }}
-            className="text-primary hover:underline"
-          >
-            Open the vision
-          </Link>
-        </p>
-      )}
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="No backlog yet" className="flex-1">
           Add sources, then press Synthesize. A panel of specialists weighs your vision, the

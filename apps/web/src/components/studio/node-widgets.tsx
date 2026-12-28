@@ -1,5 +1,5 @@
 import type { StudioDomain, StudioStory } from "@codefactory/contracts";
-import { C, KindTag, type Mark, markStyle, rad } from "./node-parts";
+import { C, type Mark, markStyle, rad } from "./node-parts";
 
 /** The node view's domains, story lanes, legend and mini map, in the Studio mockup's look. */
 
@@ -21,10 +21,7 @@ export function DomainRing({
   dots: { mark: Mark; on: boolean }[];
   onOpen: () => void;
 }) {
-  const dot = { done: "var(--st-dot-done)", partial: "var(--st-missing)" } as Record<
-    string,
-    string
-  >;
+  const dot = { done: "var(--st-dot-done)", partial: C.partial } as Record<string, string>;
   return (
     <button
       type="button"
@@ -82,8 +79,8 @@ export function DomainRing({
               aria-hidden="true"
               style={{
                 position: "absolute",
-                left: 46 + 68 * Math.cos(a) - 4,
-                top: 46 + 68 * Math.sin(a) - 4,
+                left: 46 + 60 * Math.cos(a) - 4,
+                top: 46 + 60 * Math.sin(a) - 4,
                 width: 8,
                 height: 8,
                 borderRadius: "50%",
@@ -97,7 +94,7 @@ export function DomainRing({
       <span
         style={{
           marginTop: 26,
-          fontSize: 13,
+          fontSize: 14,
           fontWeight: 600,
           color: C.text,
           whiteSpace: "nowrap",
@@ -108,8 +105,9 @@ export function DomainRing({
       >
         {domain.name}
       </span>
-      <span style={{ fontSize: 11, color: C.muted }}>
-        Domain · {domain.capabilities.length} capabilities
+      <span style={{ fontSize: 12, color: C.muted }}>
+        {domain.capabilities.length}{" "}
+        {domain.capabilities.length === 1 ? "capability" : "capabilities"}
       </span>
     </button>
   );
@@ -228,9 +226,6 @@ export function Lane({
         border: `1px solid ${C.line}`,
       }}
     >
-      <div style={{ padding: "0 2px 6px" }}>
-        <KindTag kind="Story" />
-      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "0 2px 8px" }}>
         <span style={markStyle(mark)} />
         <span style={{ fontSize: 12.5, fontWeight: 700 }}>{label}</span>
@@ -296,7 +291,7 @@ export function Legend() {
         display: "flex",
         flexWrap: "wrap",
         gap: 10,
-        fontSize: 12,
+        fontSize: 11,
         color: "var(--muted-foreground)",
       }}
     >
@@ -327,7 +322,7 @@ export function NeedsYou({
     return <span className="text-xs text-muted-foreground">Nothing waits on you</span>;
   }
   const chip =
-    "inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors hover:bg-accent";
+    "inline-flex h-6 items-center gap-1.5 rounded-full border px-2 text-2xs transition-colors hover:bg-accent";
   return (
     <span className="flex flex-wrap items-center gap-1.5" data-testid="studio-needs-you">
       {toDecide > 0 && (

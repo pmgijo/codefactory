@@ -74,9 +74,9 @@ export function EvidenceChips({
         <span
           key={e.id}
           title={e.claim}
-          className="inline-flex h-5 max-w-56 items-center truncate rounded-[4px] border border-border bg-muted/40 px-1.5 text-2xs text-muted-foreground"
+          className="inline-flex h-5 max-w-64 items-center rounded-[4px] border border-border px-1.5 text-2xs text-muted-foreground"
         >
-          {evidenceFrom(doc, e)}
+          <span className="truncate">{evidenceFrom(doc, e)}</span>
         </span>
       ))}
       {found.length > max && (

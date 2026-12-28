@@ -107,14 +107,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
   const showForm = !draft && (asking || !view.vision.exists);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <StudioHeader
-        title="Vision"
-        detail={
-          view.vision.exists
-            ? `${view.vision.goals.length} goals in ${view.vision.path}`
-            : "No vision file yet"
-        }
-      >
+      <StudioHeader title="Product vision">
         {!draft && !showForm && (
           <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
             <Sparkles /> Draft from a paragraph
@@ -136,6 +129,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
       )}
       <VisionEditor
         projectId={projectId}
+        compact
         proposed={
           draft?.status === "ready" ? { key: draft.updatedAt, contents: draft.contents } : null
         }

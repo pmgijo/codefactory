@@ -17,7 +17,7 @@ import {
   SIDE,
   sideColumn,
 } from "./node-layout";
-import { C, Edge, FocusRing, type Kind, KindTag, type Mark, pctOf, ring } from "./node-parts";
+import { C, Edge, FocusRing, type Mark, pctOf, ring } from "./node-parts";
 import { DomainRing, Lane, Legend, NeedsYou, SmallDomain } from "./node-widgets";
 import { BreakDownButton } from "./synth-bits";
 
@@ -48,7 +48,7 @@ const LANES: { label: string; stages: StoryStage[]; mark: Mark }[] = [
   { label: "Merged", stages: ["merged"], mark: "merged" },
 ];
 
-/** One line under the breadcrumb on what this level shows and what a click does. */
+/** One line under the stage on what this level shows and what a click does. */
 const HINT: Record<Level["at"], string> = {
   product: "Each ring is a domain, filled as far as it is built. Open one to see its capabilities.",
   domain:
@@ -176,8 +176,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             textAlign: "center",
           }}
         >
-          <div style={{ fontSize: 11, color: C.muted }}>Product</div>
-          <div style={{ fontSize: 14, fontWeight: 700, marginTop: 2, color: C.text }}>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>
             {domains.length} domains, {all.length} capabilities
           </div>
           <div
@@ -199,13 +198,12 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             <span
               style={{
                 width: `${(product.p / Math.max(1, product.n)) * 100}%`,
-                background: "var(--st-missing)",
+                background: C.partial,
               }}
             />
           </div>
           <div style={{ marginTop: 7, fontSize: 12, color: C.soft }}>
-            <b style={{ color: C.text }}>{pctOf(product.d, product.p, product.n)}%</b> of target
-            built
+            <b style={{ color: C.text }}>{pctOf(product.d, product.p, product.n)}%</b> built
           </div>
         </div>
         {domains.map((d, i) => {
@@ -286,14 +284,13 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           );
         })}
         <FocusRing
-          kind="Domain"
           x={f[0]}
           y={f[1]}
           fill={ring(k.d, k.p, k.n)}
           value={`${pctOf(k.d, k.p, k.n)}%`}
           unit="built"
           name={domain.name}
-          sub={`${n} capabilities`}
+          sub={`${n} ${n === 1 ? "capability" : "capabilities"}`}
         />
         {domain.capabilities.map((c, j) => {
           const [x, y] = capPos[j] ?? f;
@@ -362,14 +359,13 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           );
         })}
         <FocusRing
-          kind="Capability"
           x={cx}
           y={cy}
           fill={ring(k.d, k.p, k.n)}
           value={`${pctOf(k.d, k.p, k.n)}%`}
           unit="built"
           name={capability.name}
-          sub={`${r} epics · ${k.d} done, ${k.p} partial, ${r - k.d - k.p} not started`}
+          sub={`${r} ${r === 1 ? "epic" : "epics"} · ${k.d} done, ${k.p} partial, ${r - k.d - k.p} not started`}
         />
         {capability.epics.map((e, i) => {
           const [x, y] = pos[i] ?? [0, 0];
@@ -378,8 +374,8 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           const proposed = st.includes("proposed");
           const n = (s: StoryStage) => st.filter((x) => x === s).length;
           const bars: [number, string][] = [
-            [n("merged"), C.muted],
-            [n("pr_open"), "var(--st-missing)"],
+            [n("merged"), C.done],
+            [n("pr_open"), C.partial],
             [n("in_factory"), "var(--st-mid)"],
             [n("accepted"), C.yes],
             [n("proposed"), "var(--st-rejected)"],
@@ -425,7 +421,6 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
           />
         ))}
         <FocusRing
-          kind="Epic"
           x={ex}
           y={stageH / 2}
           size={120}
@@ -454,26 +449,24 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
     );
   }
 
-  const crumbs: [string, Level, Kind][] = [];
-  if (domain) crumbs.push([domain.name, { at: "domain", domain: domain.id }, "Domain"]);
+  const crumbs: [string, Level][] = [];
+  if (domain) crumbs.push([domain.name, { at: "domain", domain: domain.id }]);
   if (domain && capability)
     crumbs.push([
       capability.name,
       { at: "capability", domain: domain.id, capability: capability.id },
-      "Capability",
     ]);
   if (domain && capability && epic)
     crumbs.push([
       epic.title,
       { at: "epic", domain: domain.id, capability: capability.id, epic: epic.id },
-      "Epic",
     ]);
   const crumb = (last: boolean) =>
     ({
       border: 0,
       background: "transparent",
-      padding: "4px 2px",
-      fontSize: 13,
+      padding: "4px 0",
+      fontSize: 12,
       color: last ? "var(--foreground)" : "var(--muted-foreground)",
       fontWeight: last ? 600 : 400,
     }) as const;
@@ -484,7 +477,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-wrap items-center gap-2.5 px-3.5 pt-3 pb-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-5 py-3">
           <nav aria-label="Map location" className="flex min-w-0 flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -493,7 +486,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             >
               Product
             </button>
-            {crumbs.map(([label, to, kind], i) => (
+            {crumbs.map(([label, to], i) => (
               <span key={label} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="text-muted-foreground/50">
                   /
@@ -508,12 +501,17 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
                     gap: 6,
                   }}
                 >
-                  <KindTag kind={kind} color="var(--muted-foreground)" />
                   {label}
                 </button>
               </span>
             ))}
           </nav>
+          <NeedsYou
+            toDecide={scope.reduce((a, c) => a + capabilitySummary(c, progress).toDecide, 0)}
+            highGaps={scope.filter((c) => capMark(c) !== "done" && c.gap?.impact === "high").length}
+            onDecide={() => setFilter("decide")}
+            onGaps={() => setFilter("impact")}
+          />
           <div className="ml-auto">
             <Legend />
           </div>
@@ -532,24 +530,10 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             </select>
           </label>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3.5 pb-2.5">
-          <span className="text-xs text-muted-foreground">{HINT[level.at]}</span>
-          <span className="ml-auto">
-            <NeedsYou
-              toDecide={scope.reduce((a, c) => a + capabilitySummary(c, progress).toDecide, 0)}
-              highGaps={
-                scope.filter((c) => capMark(c) !== "done" && c.gap?.impact === "high").length
-              }
-              onDecide={() => setFilter("decide")}
-              onGaps={() => setFilter("impact")}
-            />
-          </span>
-        </div>
         <div
           ref={panel.ref}
           className="relative min-h-[480px] flex-1 cursor-grab overflow-hidden active:cursor-grabbing"
           style={{
-            borderTop: "1px solid var(--st-line-soft)",
             backgroundColor: C.stage,
             backgroundImage: "radial-gradient(var(--st-grid) 1px, transparent 1px)",
             backgroundSize: "22px 22px",
@@ -572,7 +556,7 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             {stage}
           </div>
           <div
-            className="absolute right-3.5 bottom-3 flex flex-col overflow-hidden rounded-md"
+            className="absolute right-5 bottom-3 flex flex-col overflow-hidden rounded-md"
             style={{ background: "var(--st-overlay)", border: `1px solid ${C.line}` }}
           >
             <button
@@ -605,6 +589,9 @@ export function BacklogNodes({ projectId, view }: { projectId: string; view: Stu
             </button>
           </div>
         </div>
+        <p className="shrink-0 border-t border-border px-5 py-2 text-2xs text-muted-foreground">
+          {HINT[level.at]}
+        </p>
       </div>
       {panelCap && (
         <CapabilityPanel

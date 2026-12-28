@@ -83,7 +83,7 @@ function DomainBar({ built, partial, total }: { built: number; partial: number; 
   return (
     <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted-foreground/20">
       <span className="bg-status-done" style={{ width: `${(built / total) * 100}%` }} />
-      <span className="bg-muted-foreground" style={{ width: `${(partial / total) * 100}%` }} />
+      <span style={{ width: `${(partial / total) * 100}%`, background: "var(--st-partial)" }} />
     </span>
   );
 }
@@ -143,7 +143,11 @@ function DomainBlock({
         <DomainBar built={built} partial={partial} total={domain.capabilities.length} />
         {folded && (high > 0 || toDecide > 0) && (
           <span className="flex gap-2 text-2xs text-muted-foreground">
-            {high > 0 && <span>{high} high impact gaps</span>}
+            {high > 0 && (
+              <span>
+                {high} high impact {high === 1 ? "gap" : "gaps"}
+              </span>
+            )}
             {toDecide > 0 && <span className="text-violet-400">{toDecide} to decide</span>}
           </span>
         )}

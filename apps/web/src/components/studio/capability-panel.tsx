@@ -75,29 +75,31 @@ function CapabilityWhy({ view, capability }: { view: StudioView; capability: Stu
   return (
     <div className="space-y-2" data-testid="studio-capability-why">
       {d?.agreed && (
-        <div className="space-y-0.5 rounded-md bg-accent/40 px-3 py-2 text-xs">
-          <p className="text-2xs font-medium text-muted-foreground">The panel agreed</p>
+        <div className="space-y-0.5 text-xs">
+          <h4 className="font-medium">What the specialists agreed</h4>
           <p>{d.agreed}</p>
           {d.disagreed && (
             <p className="text-2xs text-status-waiting">Still disputed: {d.disagreed}</p>
           )}
         </div>
       )}
-      <details className="text-xs" open={evidence.length > 0 && evidence.length <= 4}>
-        <summary className="cursor-pointer text-2xs text-muted-foreground select-none">
-          {evidence.length === 0
-            ? "No evidence backs it yet"
-            : `Backed by ${evidence.length} ${evidence.length === 1 ? "claim" : "claims"} from ${sources} ${sources === 1 ? "source" : "sources"}`}
-        </summary>
-        <ul className="mt-1 space-y-1">
-          {evidence.slice(0, 30).map((e) => (
-            <li key={e.id} className="text-2xs">
-              <span>{e.claim}</span>
-              <span className="ml-1.5 text-muted-foreground">({evidenceFrom(doc, e)})</span>
-            </li>
-          ))}
-        </ul>
-      </details>
+      {evidence.length === 0 ? (
+        <p className="text-2xs text-muted-foreground">No evidence backs it yet</p>
+      ) : (
+        <details className="text-xs" open={evidence.length <= 4}>
+          <summary className="cursor-pointer text-xs font-medium select-none">
+            {`Backed by ${evidence.length} ${evidence.length === 1 ? "claim" : "claims"} from ${sources} ${sources === 1 ? "source" : "sources"}`}
+          </summary>
+          <ul className="mt-1.5 space-y-1.5">
+            {evidence.slice(0, 30).map((e) => (
+              <li key={e.id}>
+                {e.claim}
+                <span className="block text-2xs text-muted-foreground">{evidenceFrom(doc, e)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -125,10 +127,9 @@ export function CapabilityPanel({
     <StudioSidePanel label={capability.name} testId="studio-capability-panel">
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
         <LookMark look={sum.look} />
-        <span className="shrink-0 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
-          Capability
-        </span>
-        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{capability.name}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-medium" title={capability.name}>
+          {capability.name}
+        </h3>
         {!brainstorm && (
           <Button
             size="sm"
@@ -158,8 +159,10 @@ export function CapabilityPanel({
               <p className="text-2xs text-muted-foreground">{LOOK_LABEL[sum.look]}</p>
               {capability.summary && <p className="text-xs">{capability.summary}</p>}
               {capability.gap && sum.look !== "built" && (
-                <p className="flex items-center gap-2 text-xs">
-                  <ImpactBars gap={capability.gap} />
+                <p className="flex items-start gap-2 pt-1 text-xs">
+                  <span className="flex h-4 shrink-0 items-center">
+                    <ImpactBars gap={capability.gap} />
+                  </span>
                   <span>{capability.gap.line}</span>
                 </p>
               )}
@@ -167,7 +170,7 @@ export function CapabilityPanel({
             <CapabilityWhy view={view} capability={capability} />
             <LegacyPanel projectId={projectId} view={view} capability={capability} />
             {capability.epics.length === 0 ? (
-              <div className="space-y-2 rounded-md border border-dashed border-border px-3 py-3 text-xs">
+              <div className="space-y-2 border-t border-border pt-4 text-xs">
                 <p className="text-muted-foreground">
                   {sum.look === "built"
                     ? "Built, so no epics are needed. Break it down anyway if there's more to do."
@@ -194,13 +197,8 @@ export function CapabilityPanel({
               <section key={epic.id} className="space-y-1">
                 <header className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <h4 className="text-xs font-semibold">
-                      <span className="mr-1.5 text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
-                        Epic
-                      </span>
-                      {epic.title}
-                    </h4>
-                    <p className="text-2xs text-muted-foreground">Source: {sourceLabel(epic)}</p>
+                    <h4 className="text-xs font-medium">{epic.title}</h4>
+                    <p className="text-2xs text-muted-foreground">Epic from {sourceLabel(epic)}</p>
                     {epic.decision?.agreed &&
                       epic.decision.agreed !== capability.decision?.agreed && (
                         <p className="text-2xs text-muted-foreground">

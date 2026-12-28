@@ -20,7 +20,6 @@ import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "
 import { KIND_LABEL, SourceRow } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
-import { SynthesizeButton } from "./synth-bits";
 
 type AddKind = Exclude<StudioSourceKind, "read">;
 
@@ -133,7 +132,7 @@ const TAB =
 /**
  * Product Studio's Sources: the list of what Studio reads beside the code, one Add source menu
  * (each way opens its form in a side panel, never a dialog), and the Evidence each source was read
- * into. Synthesize turns the evidence into the map. With no sources yet, the ways to add one show
+ * into. Synthesize, the next step, turns the evidence into the map. With no sources yet, the ways to add one show
  * as cards.
  */
 export function SourcesPage({
@@ -165,10 +164,9 @@ export function SourcesPage({
     <>
       <StudioHeader title={tab === "evidence" ? "Evidence" : "Sources"}>
         <AddSourceMenu onPick={pick} />
-        <SynthesizeButton projectId={projectId} view={view} />
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page={tab} />
-      <div className="flex items-center gap-1 border-b border-border px-4 py-1">
+      <div className="flex items-center gap-1 border-b border-border px-3 py-1">
         <Link
           to="/projects/$projectId/studio"
           params={params}

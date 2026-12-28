@@ -91,7 +91,7 @@ export function StatusMark({ mark }: { mark: Mark }) {
   return <span aria-hidden="true" style={markStyle(mark)} />;
 }
 
-/** A ring filled light grey for how much is built (partly built counts half). */
+/** A ring filled green for how much is built (partly built counts half). */
 export function ring(done: number, partial: number, total: number): string {
   const a = ((done + partial / 2) / Math.max(1, total)) * 100;
   return `conic-gradient(${C.ring} 0 ${a}%, ${C.ringBack} ${a}% 100%)`;
@@ -176,11 +176,8 @@ export function FocusRing({
   unit,
   name,
   sub,
-  kind,
   size = 132,
 }: {
-  /** What it is, shown above its name. */
-  kind: Kind;
   x: number;
   y: number;
   fill: string;
@@ -243,14 +240,11 @@ export function FocusRing({
           <span style={{ fontSize: 11, color: C.muted }}>{unit}</span>
         </div>
       </div>
-      <div style={{ marginTop: 10 }}>
-        <KindTag kind={kind} />
-      </div>
       <div
         style={{
-          marginTop: 4,
+          marginTop: 12,
           fontSize: 14,
-          fontWeight: 700,
+          fontWeight: 600,
           textAlign: "center",
           lineHeight: 1.2,
           color: C.text,
@@ -298,25 +292,4 @@ export function cardStyle(opts: {
       ? "0 0 0 5px var(--st-glow), 0 20px 40px var(--st-shadow)"
       : "0 10px 24px var(--st-shadow)",
   };
-}
-
-/** What a node is: Domain, Capability, Epic or Story, as a small caption. */
-export type Kind = "Product" | "Domain" | "Capability" | "Epic" | "Story";
-
-export function KindTag({ kind, color = C.faint }: { kind: Kind; color?: string }) {
-  return (
-    <span
-      data-kind={kind}
-      style={{
-        fontSize: 10,
-        fontWeight: 600,
-        letterSpacing: "0.06em",
-        textTransform: "uppercase",
-        lineHeight: 1,
-        color,
-      }}
-    >
-      {kind}
-    </span>
-  );
 }

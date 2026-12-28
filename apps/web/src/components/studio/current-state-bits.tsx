@@ -21,15 +21,19 @@ export function unitKind(module: string): string {
   return "Module";
 }
 
+/** Packages every part leans on (contracts, types, config), which say nothing about a capability. */
 const SHARED = /(^|\/)(contracts?|shared|common|ui|config|types?|utils?|core|lib)$/i;
+const isShared = (module: string) => unitKind(module) !== "App" && SHARED.test(module);
 
 /**
- * The parts that really do a capability, for a tile: shared packages (contracts, types, ui,
- * config) are left out unless they're all there is, and at most two are named.
+ * The parts that really do a capability: shared packages are left out, even when they are all
+ * that was found.
  */
+export const ownParts = (units: string[]) => units.filter((u) => !isShared(u));
+
+/** A tile's parts: at most two are named, then how many more. */
 export function mainParts(units: string[]): string[] {
-  const main = units.filter((u) => !SHARED.test(u));
-  const list = main.length > 0 ? main : units;
+  const list = ownParts(units);
   return list.length > 2 ? [...list.slice(0, 2), `+${list.length - 2}`] : list;
 }
 
@@ -99,7 +103,7 @@ export function CodeRef({ at }: { at: string }) {
           () => toast.error("Couldn't copy"),
         );
       }}
-      className="group inline-flex max-w-full items-center gap-1 rounded-[4px] px-1 font-mono text-2xs text-muted-foreground hover:bg-accent hover:text-foreground"
+      className="group -ml-1 inline-flex max-w-full items-center gap-1 rounded-[4px] px-1 font-mono text-2xs text-muted-foreground hover:bg-accent hover:text-foreground"
     >
       <span className="truncate">{at}</span>
       {copied ? (
@@ -172,12 +176,12 @@ export function Section({
 }) {
   const [open, setOpen] = useState(defaultOpen && count > 0);
   return (
-    <section className="border-t border-border first:border-t-0">
+    <section className="border-t border-border">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-1.5 py-2.5 text-left text-2xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
+        className="flex w-full items-center gap-1.5 py-2.5 text-left text-xs font-medium hover:text-foreground"
       >
         <ChevronRight
           className={cn("size-3.5 text-muted-foreground transition-transform", open && "rotate-90")}

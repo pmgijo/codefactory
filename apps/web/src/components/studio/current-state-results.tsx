@@ -3,16 +3,50 @@ import { CircleX, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { type BuiltCapability, mainParts, unitKind, unitName } from "./current-state-bits";
+import { type BuiltCapability, mainParts, unitName } from "./current-state-bits";
 import { BuiltCapabilityPanel, UnitPanel } from "./current-state-panels";
 import { time } from "./source-rows";
 import { usageText } from "./synth-bits";
 
+/** The map's counts, when it was made, and why it stopped if it did, in one line of meta. */
+export function CurrentStateFacts({ view }: { view: StudioView }) {
+  const cb = view.doc.codebase;
+  if (!cb || cb.status === "indexing") return null;
+  const count = (n: number, one: string) => `${n.toLocaleString()} ${n === 1 ? one : `${one}s`}`;
+  const sum = (k: "screens" | "endpoints") =>
+    view.doc.appProfiles.reduce((n, p) => n + p[k].length, 0);
+  const built = cb.asIs.reduce((n, d) => n + d.capabilities.length, 0);
+  return (
+    <>
+      <p
+        className="text-2xs text-muted-foreground"
+        data-testid="current-state-summary"
+        title={`The last refresh mapped ${cb.refreshed} and kept ${cb.reused} · ${usageText(cb.usage)}`}
+      >
+        {[
+          `${built} ${built === 1 ? "capability" : "capabilities"} built`,
+          count(cb.units, "part"),
+          count(sum("screens"), "screen"),
+          count(sum("endpoints"), "endpoint"),
+          cb.finishedAt ? `mapped ${time(cb.finishedAt)}` : "not finished",
+        ].join(" · ")}
+      </p>
+      {cb.error && (
+        <p className="flex items-center gap-1.5 text-xs text-status-failed">
+          <CircleX className="size-3.5 shrink-0" /> {cb.error}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
- * The current-state map once it is made: a summary in plain words, four counts that say what
- * they count, then what is built either by business area (tiles, like the backlog's heatmap) or
- * by part of the repository. A tile or a part opens its detail in the side panel.
+ * The current-state map once it is made: what is built, either by business area (tiles, like the backlog's heatmap)
+ * or by part of the repository. A tile or a part opens its detail in the side panel.
  */
+
+/** The parts table's columns, shared by its header and rows so they line up. */
+const PART_COLS = "grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)_3.5rem_3.5rem_3.5rem] gap-x-4";
 
 type Mode = "areas" | "parts";
 type Open = { kind: "capability"; c: BuiltCapability } | { kind: "unit"; module: string } | null;
@@ -46,51 +80,11 @@ export function CurrentStateResults({ view }: { view: StudioView }) {
       .join(" ")
       .toLowerCase()
       .includes(needle);
-  const sum = (k: "screens" | "endpoints") => profiles.reduce((n, p) => n + p[k].length, 0);
-  const stats: [string, number, string][] = [
-    [
-      "parts",
-      cb.units,
-      `Apps, packages or modules, found as ${cb.how || "folders"}; each read by its own agent`,
-    ],
-    ["capabilities", capabilities.length, "What the code already does for users"],
-    ["screens", sum("screens"), "Pages and routes users see"],
-    ["endpoints", sum("endpoints"), "APIs, jobs and messages it handles"],
-  ];
   const unit = open?.kind === "unit" ? profiles.find((p) => p.module === open.module) : undefined;
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-thin">
-        <div className="space-y-2 border-b border-border px-5 py-3">
-          <p className="text-xs leading-relaxed" data-testid="current-state-summary">
-            <b>{capabilities.length} capabilities</b> are already built across{" "}
-            <b>
-              {cb.units} {cb.units === 1 ? "part" : "parts"}
-            </b>{" "}
-            of this repo. Synthesize treats them as built and looks for the gaps against your Vision
-            and Sources.
-          </p>
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-            <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              {stats.map(([label, n, hint]) => (
-                <div key={label} className="flex items-baseline gap-1.5" title={hint}>
-                  <dd className="text-xs font-semibold tabular-nums">{n.toLocaleString()}</dd>
-                  <dt className="text-2xs text-muted-foreground">{label}</dt>
-                </div>
-              ))}
-            </dl>
-            <p className="ml-auto text-2xs text-muted-foreground">
-              {cb.finishedAt ? `Mapped ${time(cb.finishedAt)}` : "Not finished"} · last refresh
-              mapped {cb.refreshed}, kept {cb.reused} · {usageText(cb.usage)}
-            </p>
-          </div>
-          {cb.error && (
-            <p className="flex items-center gap-1.5 text-xs text-status-failed">
-              <CircleX className="size-3.5 shrink-0" /> {cb.error}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 px-5 py-2">
+        <div className="flex flex-wrap items-center gap-2 px-5 py-3">
           <div
             className="flex rounded-md border border-border p-0.5"
             role="tablist"
@@ -187,22 +181,21 @@ function Areas({
   }
   return (
     <div
-      className="grid items-start gap-x-5 gap-y-6 px-5 pt-2 pb-4"
-      style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}
+      className="px-5 pt-1 pb-4 [column-gap:1.25rem] [columns:240px]"
       data-testid="current-state-areas"
     >
       {asIs.map((d) => {
         const caps = d.capabilities.map((c) => ({ ...c, domain: d.name })).filter(hit);
         if (caps.length === 0) return null;
         return (
-          <section key={d.name} aria-label={d.name} className="flex flex-col gap-2">
+          <section
+            key={d.name}
+            aria-label={d.name}
+            className="mb-6 flex break-inside-avoid flex-col gap-1.5"
+          >
             <header className="flex items-baseline gap-2 border-b border-border pb-1.5">
-              <h3 className="min-w-0 flex-1 truncate text-2xs font-medium tracking-wide text-muted-foreground uppercase">
-                {d.name}
-              </h3>
-              <span className="text-2xs text-muted-foreground tabular-nums">
-                {caps.length} built
-              </span>
+              <h3 className="min-w-0 flex-1 truncate text-xs font-medium">{d.name}</h3>
+              <span className="text-2xs text-muted-foreground tabular-nums">{caps.length}</span>
             </header>
             {caps.map((c) => {
               const on = selected?.name === c.name && selected.domain === c.domain;
@@ -221,7 +214,7 @@ function Areas({
                     <span className="line-clamp-2 text-2xs text-muted-foreground">{c.summary}</span>
                   )}
                   {mainParts(c.units).length > 0 && (
-                    <span className="truncate font-mono text-2xs text-muted-foreground/80">
+                    <span className="truncate text-2xs text-muted-foreground">
                       {mainParts(c.units).join(" · ")}
                     </span>
                   )}
@@ -250,11 +243,17 @@ function Parts({
   const rows = view.doc.appProfiles.filter(hit);
   return (
     <div className="px-5 pb-2" data-testid="current-state-parts">
-      <div className="grid grid-cols-[minmax(0,1.2fr)_5rem_minmax(0,2fr)_auto] gap-x-4 border-b border-border px-2 pb-1.5 text-3xs font-medium tracking-wide text-muted-foreground uppercase">
+      <div
+        className={cn(
+          "grid border-b border-border pb-1.5 text-2xs text-muted-foreground",
+          PART_COLS,
+        )}
+      >
         <span>Part</span>
-        <span>Kind</span>
         <span>What it does</span>
-        <span className="text-right">Features · screens · endpoints</span>
+        <span className="text-right">Features</span>
+        <span className="text-right">Screens</span>
+        <span className="text-right">Endpoints</span>
       </div>
       <ul className="flex flex-col">
         {rows.map((p) => {
@@ -265,7 +264,8 @@ function Parts({
                 type="button"
                 onClick={() => onOpen(p.module)}
                 className={cn(
-                  "grid w-full grid-cols-[minmax(0,1.2fr)_5rem_minmax(0,2fr)_auto] items-center gap-x-4 border-b border-border px-2 py-2 text-left hover:bg-accent/50",
+                  "grid w-full items-center border-b border-border py-2 text-left hover:bg-accent/50",
+                  PART_COLS,
                   selected === p.module && "bg-accent",
                 )}
               >
@@ -290,13 +290,22 @@ function Parts({
                   />
                   <span className="truncate text-xs font-medium">{unitName(p.module)}</span>
                 </span>
-                <span className="text-2xs text-muted-foreground">{unitKind(p.module)}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {p.status === "failed" ? (p.error ?? "Couldn't be mapped") : p.purpose}
+                  {p.status === "failed"
+                    ? (p.error ?? "Couldn't be mapped")
+                    : p.files === 0
+                      ? "Empty folder, nothing to map"
+                      : p.purpose.replaceAll("`", "")}
                 </span>
-                <span className="text-right text-2xs text-muted-foreground tabular-nums">
-                  {p.features.length} · {p.screens.length} · {p.endpoints.length}
-                </span>
+                {[p.features, p.screens, p.endpoints].map((list, i) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: three fixed columns.
+                    key={i}
+                    className="text-right text-2xs text-muted-foreground tabular-nums"
+                  >
+                    {list.length}
+                  </span>
+                ))}
               </button>
             </li>
           );

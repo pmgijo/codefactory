@@ -1,6 +1,6 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
 import { Check, ChevronRight, MessagesSquare, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,7 @@ import {
 } from "./synth-bits";
 
 /**
- * Review changes: everything syntheses (and drafted signals) propose to the map, waiting on the
+ * The Review page: everything syntheses (and drafted signals) propose to the map, waiting on the
  * person. Each row says what changes; opened, it shows what it was and what it becomes, why the
  * panel proposed it, the evidence behind it and the debate that led there. Accept applies it,
  * Reject drops it; nothing on the map changes otherwise.
@@ -31,31 +31,65 @@ const OP_LABEL: Record<StudioChange["op"], string> = {
   dispute: "Needs your decision",
 };
 
-function Before({ change }: { change: StudioChange }) {
-  if (!change.before && !change.after) return null;
+/**
+ * A change's name without the verb its label already says, and what an added epic or story goes
+ * under. "Add story Open a session to Replay sessions" reads as "Open a session", in
+ * "Replay sessions".
+ */
+export function changeName(change: StudioChange): { name: string; under: string | null } {
+  const added = change.capability?.name ?? change.epic?.title ?? change.story?.title;
+  const rest = change.title.replace(
+    /^(Add (capability|epic|story)|Update capability|Reword story|Merge) /,
+    "",
+  );
+  if (added && change.op.startsWith("add-") && rest.startsWith(`${added} to `)) {
+    const under = rest.slice(added.length + 4);
+    return { name: added, under: under === change.domain ? null : under };
+  }
+  return { name: rest, under: null };
+}
+
+/** Two or more texts side by side, each under a small caption, with no boxes. */
+function Sides({ sides }: { sides: { key: string; label: string; body: ReactNode }[] }) {
   return (
-    <div className={cn("grid gap-2", change.before && "sm:grid-cols-2")}>
-      {change.before && (
-        <div className="min-w-0">
-          <p className="text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Now
-          </p>
-          <pre className="whitespace-pre-wrap rounded-md border border-border bg-muted/30 px-2.5 py-2 font-sans text-2xs text-muted-foreground">
-            {change.before}
-          </pre>
+    <div className={cn("grid gap-x-6 gap-y-3", sides.length > 1 && "sm:grid-cols-2")}>
+      {sides.map((s) => (
+        <div key={s.key} className="min-w-0 space-y-1">
+          <p className="text-2xs text-muted-foreground">{s.label}</p>
+          {s.body}
         </div>
-      )}
-      {change.after && (
-        <div className="min-w-0">
-          <p className="text-3xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {change.before ? "Becomes" : "Adds"}
-          </p>
-          <pre className="whitespace-pre-wrap rounded-md border border-border bg-card px-2.5 py-2 font-sans text-2xs">
-            {change.after}
-          </pre>
-        </div>
-      )}
+      ))}
     </div>
+  );
+}
+
+function Before({ change }: { change: StudioChange }) {
+  const text = (t: string, old = false) => (
+    <p className={cn("whitespace-pre-wrap", old && "text-muted-foreground")}>{t}</p>
+  );
+  const sides = [
+    ...(change.before ? [{ key: "now", label: "Now", body: text(change.before, true) }] : []),
+    ...(change.after
+      ? [{ key: "after", label: change.before ? "Becomes" : "Adds", body: text(change.after) }]
+      : []),
+  ];
+  return sides.length > 0 ? <Sides sides={sides} /> : null;
+}
+
+/** A change that needs a side picked, not a plain accept. */
+const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
+
+/** One side of a conflict or dispute, with the button that settles it that way. */
+function Side({ says, onPick }: { says: string; onPick: (() => void) | null }) {
+  return (
+    <>
+      <p>{says}</p>
+      {onPick && (
+        <Button size="xs" variant="outline" onClick={onPick}>
+          Go with this
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -71,6 +105,7 @@ function ChangeRow({
   onShowDebate: (change: StudioChange) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { name, under } = changeName(change);
   const decide = useStudioAction(
     projectId,
     (c, id, req: { decision: "accept" | "reject"; pick?: string | null }) =>
@@ -81,6 +116,8 @@ function ChangeRow({
       }),
   );
   const pending = change.status === "pending";
+  const pick = (side: string) =>
+    !decide.isPending && decide.mutate({ decision: "accept", pick: side });
   const doc = view.doc;
   const debate = view.doc.scans.find((s) => s.id === change.runId)?.debate ?? [];
   const behind = debate.filter((t) => change.debate.includes(t.id) && t.step !== "draft");
@@ -101,23 +138,26 @@ function ChangeRow({
           />
           <span
             className={cn(
-              "shrink-0 rounded-[4px] border px-1.5 text-2xs font-medium",
-              change.op === "conflict" || change.op === "dispute"
-                ? "border-status-waiting/50 text-status-waiting"
-                : "border-border text-muted-foreground",
+              "w-24 shrink-0 text-2xs",
+              sided(change) ? "text-status-waiting" : "text-muted-foreground",
             )}
           >
             {OP_LABEL[change.op]}
           </span>
-          <span className="min-w-0 truncate">{change.title}</span>
+          <span className="min-w-0 truncate font-medium">{name}</span>
+          {under && (
+            <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
+              in {under}
+            </span>
+          )}
           {change.domain && (
-            <span className="shrink-0 truncate text-2xs text-muted-foreground">
+            <span className="ml-auto w-44 shrink-0 truncate text-right text-2xs text-muted-foreground">
               {change.domain}
             </span>
           )}
         </button>
         {pending ? (
-          change.op === "conflict" || change.op === "dispute" ? (
+          sided(change) ? (
             <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
               Pick a side
             </Button>
@@ -155,76 +195,49 @@ function ChangeRow({
         )}
       </div>
       {open && (
-        <div className="space-y-2.5 pr-5 pb-3 pl-10 text-xs">
+        <div className="space-y-3 pt-1 pr-5 pb-4 pl-10 text-xs">
           {change.op === "dispute" ? (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {change.positions.map((p) => (
-                <div key={p.who} className="space-y-1.5 rounded-md border border-border px-3 py-2">
-                  <p className="text-2xs font-medium text-muted-foreground">
-                    {DEBATER_LABEL[p.who]}
-                  </p>
-                  <p>{p.says}</p>
-                  {pending && (
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      disabled={decide.isPending}
-                      onClick={() => decide.mutate({ decision: "accept", pick: p.who })}
-                    >
-                      Go with this
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
+            <Sides
+              sides={change.positions.map((p) => ({
+                key: p.who,
+                label: DEBATER_LABEL[p.who],
+                body: <Side says={p.says} onPick={pending ? () => pick(p.who) : null} />,
+              }))}
+            />
           ) : change.op === "conflict" ? (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {change.sides.map((side) => {
+            <Sides
+              sides={change.sides.map((side) => {
                 const e = doc.evidence.find((x) => x.id === side.evidenceId);
-                return (
-                  <div
-                    key={side.evidenceId}
-                    className="space-y-1.5 rounded-md border border-border px-3 py-2"
-                  >
-                    <p className="text-2xs font-medium text-muted-foreground">
-                      {e ? evidenceFrom(doc, e) : "A source"}
-                    </p>
-                    <p>{side.says}</p>
-                    {pending && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={decide.isPending}
-                        onClick={() => decide.mutate({ decision: "accept", pick: side.evidenceId })}
-                      >
-                        Go with this
-                      </Button>
-                    )}
-                  </div>
-                );
+                return {
+                  key: side.evidenceId,
+                  label: e ? evidenceFrom(doc, e) : "A source",
+                  body: (
+                    <Side says={side.says} onPick={pending ? () => pick(side.evidenceId) : null} />
+                  ),
+                };
               })}
-            </div>
+            />
           ) : (
             <Before change={change} />
           )}
           {change.resolution && <p className="text-muted-foreground">{change.resolution}</p>}
           {change.why && (
-            <p>
-              <span className="text-muted-foreground">Why: </span>
-              {change.why}
-            </p>
+            <div className="space-y-1">
+              <p className="text-2xs text-muted-foreground">Why</p>
+              <p>{change.why}</p>
+            </div>
           )}
           {change.evidence.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-2xs text-muted-foreground">Evidence:</span>
+            <div className="space-y-1">
+              <p className="text-2xs text-muted-foreground">Evidence</p>
               <EvidenceChips doc={doc} ids={change.evidence} />
             </div>
           )}
           {behind.length > 0 && (
-            <div className="space-y-1 rounded-md bg-accent/40 px-3 py-2">
-              <p className="text-2xs font-medium text-muted-foreground">From the panel's debate</p>
+            <div className="space-y-1">
+              <p className="text-2xs text-muted-foreground">What the specialists said</p>
               {behind.slice(0, 5).map((t) => (
-                <p key={t.id} className="text-2xs">
+                <p key={t.id}>
                   <span className="font-medium">{DEBATER_LABEL[t.who]}:</span> {t.line}
                 </p>
               ))}
@@ -243,9 +256,6 @@ function ChangeRow({
     </li>
   );
 }
-
-/** A change that needs a side picked, not a plain accept. */
-const sided = (c: StudioChange) => c.op === "conflict" || c.op === "dispute";
 
 export function ChangesReview({
   projectId,
@@ -278,12 +288,12 @@ export function ChangesReview({
       {pending.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-2">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            {pending.length} {pending.length === 1 ? "change" : "changes"} to review. Nothing on the
-            map changes until you accept.
+            <span className="font-medium text-foreground">
+              {pending.length} {pending.length === 1 ? "change" : "changes"} waiting
+            </span>
             {runs.map((r) => (
-              <span key={r.id}>
-                {" "}
-                From the synthesis of {time(r.startedAt)}: {usageText(r.usage)}.
+              <span key={r.id} className="ml-2 text-2xs" title={usageText(r.usage)}>
+                from the synthesis on {time(r.startedAt)}
               </span>
             ))}
           </p>
