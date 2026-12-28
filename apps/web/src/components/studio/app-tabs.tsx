@@ -5,6 +5,14 @@ import { cn } from "@/lib/utils";
 
 export type AppTab = "older" | "code";
 
+/** The new app is always the project itself: its repository, or its name when it's a local folder. */
+export function useRepoName(projectId: string): string {
+  const project = useProject(projectId);
+  return project?.kind === "github"
+    ? `${project.github.owner}/${project.github.repo}`
+    : (project?.name ?? "This project");
+}
+
 /** Where the old app is read from: its website, its code, or both. */
 function oldAppAt(view: StudioView): string {
   const site = view.doc.currentApp?.url ?? view.doc.sources.find((s) => s.kind === "site")?.url;
@@ -28,11 +36,7 @@ export function AppTabs({
   tab: AppTab;
   onPick: (tab: AppTab) => void;
 }) {
-  const project = useProject(projectId);
-  const repo =
-    project?.kind === "github"
-      ? `${project.github.owner}/${project.github.repo}`
-      : (project?.name ?? "This project");
+  const repo = useRepoName(projectId);
   const tabs = [
     { key: "older", label: "Old app", what: "Used today", at: oldAppAt(view), icon: Globe },
     { key: "code", label: "New app", what: "Built so far", at: repo, icon: GitBranch },

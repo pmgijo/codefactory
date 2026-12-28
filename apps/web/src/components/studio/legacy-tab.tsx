@@ -1,7 +1,9 @@
 import type { StudioView } from "@codefactory/contracts";
-import { GitCompareArrows, History, Layers, Loader2, RefreshCw } from "lucide-react";
+import { GitCompareArrows, Layers, Loader2, RefreshCw } from "lucide-react";
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { useRepoName } from "./app-tabs";
 import { DownstreamSystems } from "./downstream-systems";
 import { ParityResults, parityPercent } from "./legacy-parity";
 import { ModuleProgress } from "./read-progress";
@@ -23,13 +25,12 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
   const matched = features.filter((f) => f.capabilityId);
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   const done = view.doc.parity.filter((p) => p.status === "done");
+  // Nothing built yet: the old app is all there is to go by.
+  const empty = !view.code.real && !view.doc.codebase;
   const pct = parityPercent(done.flatMap((p) => p.items));
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-legacy-tab">
-      <p className="flex items-center gap-2 text-2xs text-muted-foreground">
-        <History className="size-3.5" />
-        <span className="truncate font-mono">{source.path}</span>
-      </p>
+      <Pair projectId={projectId} view={view} old={source.url || source.path} />
       {/* While it reads, what is happening comes first. */}
       {mapping > 0 && <ModuleProgress projectId={projectId} view={view} />}
       <ol className="overflow-clip rounded-lg border border-border bg-card">
@@ -49,14 +50,22 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
           n={2}
           state={matched.length > 0 ? "done" : "todo"}
           title="Match its features to the new app"
-          hint="Each feature is matched to a capability of the new app. Anything that matches nothing isn't in the new app yet."
+          hint={
+            empty
+              ? "The new app has no code yet, so there is nothing to match. Everything the old app does counts as still to build."
+              : "Done for you as each module is read: each feature is matched to what the new app does. Anything that matches nothing isn't in the new app yet, and you can place it yourself below."
+          }
           value={features.length ? `${matched.length} of ${features.length} matched` : undefined}
         />
         <Step
           n={3}
           state={checking.length > 0 ? "now" : done.length > 0 ? "done" : "todo"}
           title="Compare each capability"
-          hint="For each matched capability, an agent reads both apps' code and compares them: rules, values, fields and the way through the screens. Calls to systems that aren't changing must match exactly. How data is stored isn't compared. Comparing again skips what hasn't changed."
+          hint={
+            empty
+              ? "Not needed yet. Go on to Gap analysis: it plans the work from what the old app does. Compare once some of the new app is built."
+              : "For each matched capability, an agent reads both apps' code and compares them: rules, values, fields and the way through the screens. Calls to systems that aren't changing must match exactly. How data is stored isn't compared. Comparing again skips what hasn't changed."
+          }
           value={
             checking.length > 0
               ? `${checking.length} in progress`
@@ -65,12 +74,14 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
                 : undefined
           }
           action={
-            <CompareButton
-              projectId={projectId}
-              busy={checking.length > 0}
-              ready={matched.length > 0 && mapping === 0}
-              again={done.length > 0}
-            />
+            !empty && (
+              <CompareButton
+                projectId={projectId}
+                busy={checking.length > 0}
+                ready={matched.length > 0 && mapping === 0}
+                again={done.length > 0}
+              />
+            )
           }
         />
       </ol>
@@ -98,6 +109,42 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
           carry over, for you to review. Anything you retired is left out.
         </p>
       )}
+    </div>
+  );
+}
+
+/** The two apps being compared: the one added here, and always the project itself. */
+function Pair({ projectId, view, old }: { projectId: string; view: StudioView; old: string }) {
+  const repo = useRepoName(projectId);
+  const read = view.doc.codebase?.status === "done";
+  const sides = [
+    { label: "Old app", at: old, note: "" },
+    {
+      label: "New app",
+      at: repo,
+      note: read ? "" : view.code.real ? "Its code isn't read yet" : "No code yet",
+    },
+  ];
+  return (
+    <div
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+      data-testid="studio-app-pair"
+    >
+      {sides.map((s, i) => (
+        <Fragment key={s.label}>
+          {i > 0 && (
+            <GitCompareArrows className="size-3.5 text-muted-foreground" aria-label="with" />
+          )}
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            <span className="shrink-0 font-medium">{s.label}</span>
+            <span className="truncate font-mono text-2xs text-muted-foreground" title={s.at}>
+              {s.at}
+            </span>
+            {s.note && <span className="shrink-0 text-2xs text-primary">{s.note}</span>}
+          </span>
+        </Fragment>
+      ))}
+      <span className="text-2xs text-muted-foreground">The new app is always this project.</span>
     </div>
   );
 }

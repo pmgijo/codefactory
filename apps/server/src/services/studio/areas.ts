@@ -125,14 +125,14 @@ export class StudioAreasWork {
     const step = (line: string) => this.work(projectId, area.id, { step: line });
     const read = await this.studio.codebase.readArea(projectId, area, step);
     this.work(projectId, area.id, { files: read.files, kept: read.kept });
-    // What this area's code does goes on the map, so the old version is matched to it.
+    // What this area's code does goes on the map, so the old app is matched to it.
     this.studio.update(projectId, (d) => ({ ...d, domains: seedMap(d) }));
     const root = this.studio.deps.project(projectId).path;
     const mine = () => areaCapabilities(this.studio.doc(projectId), area, readInventory(root));
     if (this.studio.legacy.source(this.studio.doc(projectId)) && area.legacy.length > 0) {
       const old = await this.studio.legacy.readArea(projectId, area, step);
       this.work(projectId, area.id, { files: read.files + old.files, kept: read.kept + old.kept });
-      step("Comparing the old version with the new one");
+      step("Comparing the old app with the new one");
       await this.studio.parity.compare(projectId, mine());
     }
     this.work(projectId, area.id, { capabilityIds: [...mine()] });

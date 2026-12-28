@@ -194,7 +194,9 @@ export function SiteChecklist({ projectId, view }: { projectId: string; view: St
             {app.items.length} things people do in the old app.{" "}
             {mapped
               ? "Each is now checked against the new app's code."
-              : "They are compared as soon as the new app's code is read."}
+              : view.code.real
+                ? "They are compared as soon as the new app's code is read."
+                : "The new app has no code yet, so the gap analysis plans all of them as work to do."}
           </p>
           <ul className="divide-y divide-border/60">
             {app.items.map((i) => (

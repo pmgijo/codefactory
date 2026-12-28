@@ -55,6 +55,21 @@ describe("gaps outside the proposed work", () => {
     expect(knownGaps({ ...doc, start: "improve" }, doc.domains)).toHaveLength(2);
   });
 
+  it("counts all the old app does while the new one has no code, and only checked gaps after", () => {
+    const app = doc.currentApp;
+    if (!app) throw new Error("no current app");
+    const items = [
+      { ...app.items[0], state: null },
+      { ...app.items[2], state: null },
+    ] as typeof app.items;
+    const empty = { ...doc, domains: [], currentApp: { ...app, items } };
+    expect(knownGaps(empty, []).map((g) => [g.cap.name, g.cap.state])).toEqual([
+      ["Item x", "missing"],
+    ]);
+    const codebase = { status: "done" } as unknown as typeof doc.codebase;
+    expect(knownGaps({ ...empty, codebase }, [])).toEqual([]);
+  });
+
   it("makes one piece of work for joined gaps, under the capability on the map", () => {
     const work = uncoveredWork("r", gaps, {
       work: [

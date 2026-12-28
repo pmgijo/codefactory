@@ -61,7 +61,10 @@ const Answer = z.object({
 });
 export type UncoveredAnswer = z.infer<typeof Answer>;
 
-/** Every gap worth work: the map's of medium impact and up, then the old app's. */
+/**
+ * Every gap worth work: the map's of medium impact and up, then the old app's. A new app with no
+ * code yet has nothing to check the old app's list against, so all of it is still to build.
+ */
 export function knownGaps(
   doc: StudioDoc,
   proposed: StudioDomain[],
@@ -73,6 +76,7 @@ export function knownGaps(
       .map((cap) => ({ area: d.name, cap, live: false })),
   );
   const live = (doc.start === "modernise" ? (doc.currentApp?.items ?? []) : [])
+    .map((i) => (i.state === null && !doc.codebase ? { ...i, state: "missing" as const } : i))
     .filter((i) => !i.dropped && (i.state === "missing" || i.state === "partial"))
     .map((i) => ({
       area: "",
