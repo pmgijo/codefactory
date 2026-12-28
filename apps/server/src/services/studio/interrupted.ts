@@ -70,7 +70,7 @@ export function settleInterrupted(studio: StudioService, doc: StudioDoc): Studio
       ...next,
       legacyScans: next.legacyScans.map((s) =>
         s.status === "scanning" && legacyStuck(s.module)
-          ? { ...s, status: "failed", error: why }
+          ? { ...s, status: "failed", progress: null, error: why }
           : s,
       ),
     };

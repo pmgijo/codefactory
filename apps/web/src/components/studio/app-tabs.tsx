@@ -38,7 +38,11 @@ export function AppTabs({
     { key: "code", label: "New app", what: "Built so far", at: repo, icon: GitBranch },
   ] as const;
   return (
-    <div className="mx-5 mt-3 grid shrink-0 grid-cols-2 gap-2" role="tablist" aria-label="Apps">
+    <div
+      className="mx-5 mt-3 mb-1.5 grid shrink-0 grid-cols-2 gap-2"
+      role="tablist"
+      aria-label="Apps"
+    >
       {tabs.map((t) => {
         const on = tab === t.key;
         return (

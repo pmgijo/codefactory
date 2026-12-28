@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
+import { StudioProgress } from "./studio-legacy";
 
 /**
  * The current app a project modernises, when it is known by its live website
@@ -56,6 +57,8 @@ export const StudioCurrentApp = z.object({
   status: z.enum(["reading", "comparing", "read", "done", "failed"]),
   /** What it is doing now, while it works. */
   step: Text(300).nullable().default(null),
+  /** How far that is: pages opened, batches listed or things checked. */
+  progress: StudioProgress.nullable().default(null),
   error: Text(1_000).nullable().default(null),
   pages: z.array(StudioSitePage).max(200).default([]),
   /** Pages found on the site in all, opened or not. */

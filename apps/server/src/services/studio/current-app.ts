@@ -101,6 +101,7 @@ export class StudioCurrentAppWork {
           url,
           status: "reading" as const,
           step: "Opening the site",
+          progress: null,
           error: null,
           pages: [],
           found: 0,
@@ -176,22 +177,24 @@ export class StudioCurrentAppWork {
 
   private async read(projectId: string, url: string) {
     let told = 0;
-    const site = await readSite(url, this.studio.deps.readers?.fetch, (step) => {
+    const site = await readSite(url, this.studio.deps.readers?.fetch, (step, done, total) => {
       // The record is an event log: progress is written now and then, not for each page.
       if (Date.now() - told < 4_000) return;
       told = Date.now();
-      this.patch(projectId, { step });
-    });
-    this.patch(projectId, {
-      pages: site.pages.slice(0, 200),
-      found: site.found,
-      step: `Listing what people do on its ${site.pages.length} pages`,
+      this.patch(projectId, { step, progress: { done, total } });
     });
     const groups: StudioSitePage[][] = [];
     for (let i = 0; i < site.pages.length; i += PAGE_BATCH)
       groups.push(site.pages.slice(i, i + PAGE_BATCH));
+    this.patch(projectId, {
+      pages: site.pages.slice(0, 200),
+      found: site.found,
+      step: `Listing what people do on its ${site.pages.length} pages`,
+      progress: { done: 0, total: groups.length },
+    });
     const found: Listed[][] = groups.map(() => []);
     let error = "";
+    let listed = 0;
     await eachLimited(groups, 3, async (group, i) => {
       const asked = await askJson(
         this.studio,
@@ -214,6 +217,7 @@ export class StudioCurrentAppWork {
       );
       if (asked.ok) found[i] = asked.data.items;
       else error = asked.error;
+      this.patch(projectId, { progress: { done: ++listed, total: groups.length } });
     });
     const all = found.flat();
     const items = joinItems(
@@ -221,7 +225,7 @@ export class StudioCurrentAppWork {
       this.studio.doc(projectId).currentApp?.items ?? [],
     );
     if (items.length === 0) throw new Error(error || "Nothing could be listed from its pages");
-    this.patch(projectId, { items, status: "read", step: null, readAt: this.at() });
+    this.patch(projectId, { items, status: "read", step: null, progress: null, readAt: this.at() });
   }
 
   /** One list from the batches' lists: the same thing on many pages is one item. */
@@ -274,7 +278,8 @@ export class StudioCurrentAppWork {
     this.patch(projectId, {
       status: "comparing",
       error: null,
-      step: `Checking ${todo.length} things against this app's code`,
+      step: `Checking ${todo.length} things against the new app's code`,
+      progress: { done: 0, total: todo.length },
     });
     const results = new Map<string, Partial<StudioChecklistItem>>();
     let told = Date.now();
@@ -296,7 +301,8 @@ export class StudioCurrentAppWork {
         // Results show as they come in.
         this.patch(projectId, {
           items: apply(this.studio.doc(projectId).currentApp?.items ?? [], results),
-          step: `Checked ${results.size} of ${todo.length} against this app's code`,
+          step: `Checked ${results.size} of ${todo.length} against the new app's code`,
+          progress: { done: results.size, total: todo.length },
         });
       },
     });
@@ -309,6 +315,7 @@ export class StudioCurrentAppWork {
           items: apply(a.items, results),
           status: "done",
           step: null,
+          progress: null,
           comparedAt: at,
         }),
         at,
@@ -389,5 +396,8 @@ function withFindings(
 export function settleCurrentApp(doc: StudioDoc, running: boolean, why: string): StudioDoc {
   const app = doc.currentApp;
   if (running || (app?.status !== "reading" && app?.status !== "comparing")) return doc;
-  return { ...doc, currentApp: { ...app, status: "failed", step: null, error: why } };
+  return {
+    ...doc,
+    currentApp: { ...app, status: "failed", step: null, progress: null, error: why },
+  };
 }

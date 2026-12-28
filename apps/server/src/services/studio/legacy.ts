@@ -28,6 +28,8 @@ import type { StudioService } from "./studio-service";
 
 /** Modules mapped at the same time, and pieces of one. */
 const LEGACY_LANES = 3;
+/** How often a module says how far it is. */
+const PROGRESS_MS = 4_000;
 const PIECE_LANES = 2;
 
 /**
@@ -192,6 +194,7 @@ export class StudioLegacy {
           startedAt,
           error: null,
           hash: null,
+          progress: null,
         })),
         ...d.legacyScans.filter((s) => !names.has(s.module)),
       ],
@@ -219,6 +222,17 @@ export class StudioLegacy {
     }
   }
 
+  /** Show how much of a module is read; answers when it was told. */
+  private tellProgress(projectId: string, module: string, done: number, total: number): number {
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      legacyScans: d.legacyScans.map((s) =>
+        s.module === module && s.status === "scanning" ? { ...s, progress: { done, total } } : s,
+      ),
+    }));
+    return Date.now();
+  }
+
   /** Read one part, a piece at a time, into its inventory; answers the files read afresh. */
   private async read(
     projectId: string,
@@ -231,6 +245,8 @@ export class StudioLegacy {
     try {
       const pieces = piecesOf(legacy, part.files);
       const answers: LegacyAnswer[] = pieces.map(() => ({ features: [], contracts: [] }));
+      let read = 0;
+      let told = this.tellProgress(projectId, part.module, 0, pieces.length);
       await eachLimited(pieces, PIECE_LANES, async (piece, i) => {
         const asked = await askJson(
           this.studio,
@@ -248,6 +264,10 @@ export class StudioLegacy {
         );
         if (asked.ok) answers[i] = asked.data;
         else error = asked.error;
+        read++;
+        // The record is an event log: progress is written now and then, not for each piece.
+        if (read === pieces.length || Date.now() - told >= PROGRESS_MS)
+          told = this.tellProgress(projectId, part.module, read, pieces.length);
       });
       if (!error) {
         const root = this.projectRoot(projectId);
@@ -279,7 +299,13 @@ export class StudioLegacy {
       ...d,
       legacyScans: d.legacyScans.map((s) =>
         s.module === part.module
-          ? { ...s, status: error ? "failed" : "done", error, hash: error ? null : part.hash }
+          ? {
+              ...s,
+              status: error ? "failed" : "done",
+              progress: null,
+              error,
+              hash: error ? null : part.hash,
+            }
           : s,
       ),
     }));

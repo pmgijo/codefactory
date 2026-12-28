@@ -100,6 +100,13 @@ export const StudioLegacyModule = z.object({
 });
 export type StudioLegacyModule = z.infer<typeof StudioLegacyModule>;
 
+/** How far a piece of work is, for a progress bar. */
+export const StudioProgress = z.object({
+  done: z.int().nonnegative(),
+  total: z.int().nonnegative(),
+});
+export type StudioProgress = z.infer<typeof StudioProgress>;
+
 /** A module's scan, as the Studio record keeps it. */
 export const StudioLegacyScan = z.object({
   module: Text(1_000).min(1),
@@ -110,6 +117,8 @@ export const StudioLegacyScan = z.object({
   error: z.string().nullable().default(null),
   /** A hash of the module's code when scanned: mapping again skips a module that hasn't changed. */
   hash: z.string().nullable().default(null),
+  /** While `scanning`: the pieces of its code read so far; null while it waits for its turn. */
+  progress: StudioProgress.nullable().default(null),
 });
 export type StudioLegacyScan = z.infer<typeof StudioLegacyScan>;
 

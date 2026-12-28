@@ -656,7 +656,7 @@ describe("Product Studio routes", () => {
       () => api("GET", base),
       (r) => r.body.doc.legacyScans[0]?.status !== "scanning",
     );
-    expect(done.body.doc.legacyScans[0].status).toBe("done");
+    expect(done.body.doc.legacyScans[0]).toMatchObject({ status: "done", progress: null });
     const mod = done.body.legacy.inventory[0];
     expect(mod.features[0]).toMatchObject({
       id: "LF-VALUATION-01",

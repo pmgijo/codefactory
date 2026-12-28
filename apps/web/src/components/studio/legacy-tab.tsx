@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
 import { DownstreamSystems } from "./downstream-systems";
 import { ParityResults, parityPercent } from "./legacy-parity";
+import { ModuleProgress } from "./read-progress";
 import { AddSource } from "./sources-page";
 import { StepMark } from "./step-mark";
 
@@ -29,6 +30,8 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <History className="size-3.5" />
         <span className="truncate font-mono">{source.path}</span>
       </p>
+      {/* While it reads, what is happening comes first. */}
+      {mapping > 0 && <ModuleProgress projectId={projectId} view={view} />}
       <ol className="overflow-clip rounded-lg border border-border bg-card">
         <Step
           n={1}
@@ -71,6 +74,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
           }
         />
       </ol>
+      {mapping === 0 && <ModuleProgress projectId={projectId} view={view} />}
       {checking.length > 0 && (
         <p className="px-1 text-2xs text-muted-foreground">
           Comparing{" "}

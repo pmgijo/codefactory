@@ -53,7 +53,7 @@ When you have the old app's code, give that too, or instead: with one of them ad
 - each feature's **steps**, how a person reaches it and goes through it;
 - the **calls to other systems** as **contracts** (`CT-<MODULE>-01`): the system, the endpoint, and the payload's fields with their types, enum values and where each comes from.
 
-Each module's inventory is a JSON file in the project, `.codefactory/studio/legacy/<module>.json`, to review and commit like code. A rescan keeps every id and every decision.
+While it reads, a list shows each module waiting, being read (with how many of its parts), done or failed, and what was found in it. Each module's inventory is a JSON file in the project, `.codefactory/studio/legacy/<module>.json`, to review and commit like code. A rescan keeps every id and every decision.
 
 **Compare** (`parity.ts`) then checks each capability with features mapped to it:
 

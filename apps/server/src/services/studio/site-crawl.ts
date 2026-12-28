@@ -158,7 +158,7 @@ async function get(
 export async function readSite(
   link: string,
   doFetch: typeof fetch = publicFetch,
-  onStep: (line: string) => void = () => {},
+  onStep: (line: string, opened: number, max: number) => void = () => {},
 ): Promise<SiteRead> {
   let site = new URL(link);
   let first: Awaited<ReturnType<typeof get>> = null;
@@ -242,7 +242,11 @@ export async function readSite(
         } catch {
           // A page that doesn't answer is left out; the rest are still read.
         }
-        onStep(`Reading ${site.host}: ${pages.size} pages opened, ${seen.size} found`);
+        onStep(
+          `Reading ${site.host}: ${pages.size} pages opened, ${seen.size} found`,
+          pages.size,
+          Math.min(PAGES_MAX, Math.max(pages.size, seen.size)),
+        );
       }
     }),
   );

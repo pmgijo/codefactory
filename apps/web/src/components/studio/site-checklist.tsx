@@ -6,13 +6,13 @@ import {
   CircleX,
   ExternalLink,
   GitCompareArrows,
-  Loader2,
   RefreshCw,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { SiteProgress } from "./read-progress";
 import { time } from "./source-rows";
 import { SplitBar, StatChips, type StatTone, TONE } from "./stat-chips";
 
@@ -181,11 +181,7 @@ export function SiteChecklist({ projectId, view }: { projectId: string; view: St
           </span>
         )}
       </div>
-      {busy && (
-        <p className="flex items-center gap-2 text-xs" role="status">
-          <Loader2 className="size-3.5 animate-spin text-primary" /> {app.step ?? "Working"}
-        </p>
-      )}
+      {busy && <SiteProgress app={app} />}
       {app.error && <p className="text-xs text-status-failed">{app.error}</p>}
       {settled && !busy && (
         <p className="text-sm font-medium" data-testid="studio-switch-line">
