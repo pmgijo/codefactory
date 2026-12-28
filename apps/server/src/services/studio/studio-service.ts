@@ -20,6 +20,7 @@ import { settleDuplicates } from "./change-dedupe";
 import { codeStatus, StudioCodebaseWork, settleCodebase } from "./codebase";
 import { StudioEvidenceWork, settleEvidence } from "./evidence";
 import { settleFacts } from "./facts";
+import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioLegacy } from "./legacy";
 import { StudioParityWork } from "./parity";
@@ -115,6 +116,7 @@ export class StudioService {
   /** The legacy app's modules, features, business rules and contracts. */
   readonly legacy: StudioLegacy = new StudioLegacy(this);
   readonly parity: StudioParityWork = new StudioParityWork(this);
+  readonly gapTitles: StudioGapTitles = new StudioGapTitles(this);
   /** The specialists' reviews of epics. */
   readonly specialists: StudioSpecialists = new StudioSpecialists(this);
   /** Change signals: the policy watcher and the signals the person adds. */
@@ -383,6 +385,7 @@ export class StudioService {
 
   view(projectId: string): StudioView {
     const doc = this.doc(projectId);
+    this.gapTitles.maybeStart(projectId, doc);
     const { path, exists, goals, qualityBar } = visionFile(this.deps.project(projectId));
     return {
       doc,
