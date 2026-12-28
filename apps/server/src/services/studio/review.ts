@@ -29,6 +29,25 @@ export class StudioReviewWork {
         if (!wanted.has(change.id) || change.status !== "pending") continue;
         if (req.decision === "reject") {
           decided.set(change.id, { ...change, status: "rejected" });
+          // Leaving a capability off the map leaves off the work on it that waits with it.
+          if (change.op === "add-capability") {
+            const onMap = domains.some((x) =>
+              x.capabilities.some((c) => c.id === change.capabilityId),
+            );
+            for (const w of d.changes)
+              if (
+                !onMap &&
+                w.status === "pending" &&
+                w.id !== change.id &&
+                w.capabilityId === change.capabilityId &&
+                (w.op === "add-epic" || w.op === "add-story")
+              )
+                decided.set(w.id, {
+                  ...w,
+                  status: "rejected",
+                  resolution: "You left its capability off the map.",
+                });
+          }
           continue;
         }
         if (change.op === "dispute") {

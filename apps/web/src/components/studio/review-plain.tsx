@@ -1,0 +1,131 @@
+import type { StudioChange, StudioView } from "@codefactory/contracts";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { TagPill } from "./review-list";
+import { pathOf, plainTitle } from "./review-model";
+import { gapOf, isFact, liftFiles, splitGap, tagOf, whyItMatters } from "./review-words";
+
+/**
+ * A new capability or a piece of work, said plainly in three short blocks: what exists today,
+ * what's missing, and why it matters (or the work itself). File names stay out of the prose;
+ * they are listed under "How this was decided".
+ */
+
+export const PLAIN_OPS: StudioChange["op"][] = ["add-capability", "add-epic", "add-story"];
+
+/** The files a change's words name, for "How this was decided". */
+export function filesOf(view: StudioView, change: StudioChange): string[] {
+  const gap = gapOf(view.doc, change);
+  return [
+    ...new Set(
+      [gap?.line ?? "", change.capability?.summary ?? "", change.why].flatMap(
+        (t) => liftFiles(t).files,
+      ),
+    ),
+  ];
+}
+
+export function Block({
+  label,
+  aside,
+  children,
+}: {
+  label: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-1">
+      <h4 className="flex items-center gap-2 text-2xs text-muted-foreground">
+        {label}
+        {aside}
+      </h4>
+      <div className="leading-relaxed">{children}</div>
+    </section>
+  );
+}
+
+export function PlainBody({ view, change }: { view: StudioView; change: StudioChange }) {
+  const { doc } = view;
+  const gap = gapOf(doc, change);
+  const split = gap ? splitGap(liftFiles(gap.line).text) : null;
+  const summary = liftFiles(change.capability?.summary ?? "").text;
+  const why = whyItMatters(view.vision.goals, gap);
+  const tag = tagOf(doc, change);
+  const impact = gap && change.op !== "add-capability" ? tag : null;
+  const work = doc.changes.filter(
+    (c) =>
+      c.capabilityId === change.capabilityId &&
+      c.id !== change.id &&
+      c.status === "pending" &&
+      (c.op === "add-epic" || c.op === "add-story"),
+  );
+  const cap = pathOf(doc, change).capability;
+  return (
+    <div className="space-y-4">
+      {change.op === "add-capability" && !isFact(doc, change) ? (
+        <>
+          <Block label="Today">Nothing in your code does this yet.</Block>
+          {summary && <Block label="What it is">{summary}</Block>}
+        </>
+      ) : (
+        <Block label="Today">{split?.today ?? (summary || `Your code already does ${cap}.`)}</Block>
+      )}
+      {change.op === "add-capability" && isFact(doc, change) && !gap ? (
+        <Block label="Missing">Nothing. Your code does all of it.</Block>
+      ) : (
+        split && (
+          <Block label="Missing" aside={impact && <TagPill tag={impact} />}>
+            {split.missing}
+          </Block>
+        )
+      )}
+      {change.op === "add-epic" && change.epic && (
+        <Block label="The work">
+          {change.epic.summary && <p>{liftFiles(change.epic.summary).text}</p>}
+          {change.epic.stories.length > 0 && (
+            <ul className={cn("space-y-0.5", change.epic.summary && "pt-1.5")}>
+              {change.epic.stories.map((s) => (
+                <li key={s.id} className="flex gap-2">
+                  <span className="text-muted-foreground">·</span>
+                  <span>{s.title}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+      )}
+      {change.op === "add-story" && change.story && (
+        <Block label="The work">
+          {change.story.summary && <p>{liftFiles(change.story.summary).text}</p>}
+          {change.story.acceptanceCriteria.length > 0 && (
+            <ul className="space-y-0.5 pt-1.5">
+              {change.story.acceptanceCriteria.map((a) => (
+                <li key={a} className="flex gap-2">
+                  <span className="text-muted-foreground">·</span>
+                  <span>{a}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Block>
+      )}
+      {why && change.op !== "add-capability" && <Block label="Why it matters">{why}</Block>}
+      {change.op === "add-capability" && work.length > 0 && (
+        <Block label="Work to close the gap">
+          <ul className="space-y-0.5">
+            {work.map((w) => (
+              <li key={w.id} className="flex items-center gap-2">
+                <span className="text-muted-foreground">·</span>
+                <span className="min-w-0 flex-1 truncate">{plainTitle(doc, w)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="pt-1 text-2xs text-muted-foreground">
+            Each is its own line in the list. Adding the work also keeps this capability.
+          </p>
+        </Block>
+      )}
+    </div>
+  );
+}

@@ -1,5 +1,14 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
-import { ChevronRight, GitMerge, Layers, Loader2, PencilLine, Plus, Scale } from "lucide-react";
+import {
+  ChevronRight,
+  CornerDownRight,
+  GitMerge,
+  Layers,
+  Loader2,
+  PencilLine,
+  Plus,
+  Scale,
+} from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -17,6 +26,7 @@ import { DecideActions, DecideButton } from "./decide-buttons";
 import { type ChangeKind, kindOf, pathOf, plainTitle, sided } from "./review-model";
 import { changesOf, type ReviewItem, type ReviewTier, TIERS } from "./review-tiers";
 import { useAcceptedToast } from "./review-toast";
+import { type Tag, type Tone, tagOf } from "./review-words";
 
 /**
  * The Review list, in three tiers that fold: Needs you (open), Quick check and Routine. Inside a
@@ -91,6 +101,28 @@ function Bulk({ projectId, changes }: { projectId: string; changes: StudioChange
   );
 }
 
+const TONE: Record<Tone, string> = {
+  done: "bg-status-done/10 text-status-done",
+  waiting: "bg-status-waiting/10 text-status-waiting",
+  failed: "bg-status-failed/10 text-status-failed",
+  accent: "bg-primary/10 text-primary",
+  muted: "bg-muted text-muted-foreground",
+};
+
+/** A small tag: how built a capability is, or how much a piece of work matters. */
+export function TagPill({ tag }: { tag: Tag }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-4.5 shrink-0 items-center rounded px-1.5 text-3xs font-medium whitespace-nowrap",
+        TONE[tag.tone],
+      )}
+    >
+      {tag.label}
+    </span>
+  );
+}
+
 function Row({
   view,
   item,
@@ -108,6 +140,17 @@ function Row({
   const first = changes[0] as StudioChange;
   const done = changes.every((c) => c.status !== "pending");
   const path = pathOf(view.doc, first);
+  const under = item.type === "change" && item.under;
+  const tag = item.type === "change" ? tagOf(view.doc, first) : null;
+  // Work shown apart from its capability names it; under it, it doesn't need to.
+  const context =
+    item.type !== "change" || under
+      ? ""
+      : showPath
+        ? [path.feature, path.capability].filter(Boolean).join(" › ")
+        : first.op === "add-epic" || first.op === "add-story"
+          ? path.capability
+          : "";
   return (
     <li>
       <button
@@ -117,13 +160,16 @@ function Row({
         aria-current={selected || undefined}
         onClick={() => onSelect(item.id)}
         className={cn(
-          "relative flex h-8 w-full items-center gap-2 pr-5 pl-12 text-left text-xs outline-none",
-          "hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring/50 focus-visible:ring-inset",
+          "relative flex h-9 w-full items-center gap-2.5 pr-4 text-left text-xs outline-none transition-colors",
+          under ? "pl-12" : "pl-7",
+          "hover:bg-muted/40 focus-visible:bg-muted/50",
           selected &&
-            "bg-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary hover:bg-accent",
+            "bg-muted/70 before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-foreground/70 hover:bg-muted/70",
         )}
       >
-        {item.type === "bundle" ? (
+        {under ? (
+          <CornerDownRight className="size-3.5 shrink-0 text-muted-foreground/60" />
+        ) : item.type === "bundle" ? (
           <Layers className="size-3.5 shrink-0 text-muted-foreground" />
         ) : first.rework?.status === "running" ? (
           <Loader2
@@ -133,24 +179,33 @@ function Row({
         ) : (
           <KindIcon kind={kindOf(first)} />
         )}
-        <span className={cn("min-w-0 truncate", done && "text-muted-foreground line-through")}>
+        <span
+          className={cn(
+            "min-w-0 truncate font-medium",
+            done && "font-normal text-muted-foreground line-through",
+          )}
+        >
           {item.type === "bundle" ? item.label : plainTitle(view.doc, first)}
         </span>
-        {showPath && path.feature && (
-          <span className="min-w-0 truncate text-2xs text-muted-foreground">
-            in {[path.feature, path.capability].filter(Boolean).join(" › ")}
+        {context && (
+          <span className="min-w-0 shrink-[2] truncate text-2xs text-muted-foreground">
+            {context}
           </span>
         )}
-        {done && (
-          <span
-            className={cn(
-              "ml-auto shrink-0 text-2xs",
-              first.status === "accepted" ? "text-status-done" : "text-muted-foreground",
-            )}
-          >
-            {first.status === "accepted" ? "Accepted" : "Rejected"}
-          </span>
-        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {done ? (
+            <span
+              className={cn(
+                "text-2xs",
+                first.status === "accepted" ? "text-status-done" : "text-muted-foreground",
+              )}
+            >
+              {first.status === "accepted" ? "Accepted" : "Rejected"}
+            </span>
+          ) : (
+            tag && <TagPill tag={tag} />
+          )}
+        </span>
       </button>
     </li>
   );
@@ -177,9 +232,8 @@ function AcceptRoutine({ projectId, tier }: { projectId: string; tier: ReviewTie
           <AlertDialogHeader>
             <AlertDialogTitle>Accept {changes.length} routine changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              They update descriptions and wording, and statuses the code confirms. No specialist
-              objected to any of them. They go onto the map now; Needs you and Quick check stay as
-              they are.
+              They keep what your code already does on the map, and add smaller work to the backlog.
+              No specialist objected to any of them. Needs you and Quick check stay as they are.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -255,8 +309,8 @@ export function TierSection({
           {tier.flat.length > 0 && <ul className="pb-1">{tier.flat.map((i) => row(i, true))}</ul>}
           {tier.features.map((f) => (
             <div key={f.name}>
-              <div className="group/row flex h-8 items-center gap-2 pr-5 pl-8">
-                <span className="min-w-0 truncate text-2xs font-medium tracking-wide text-muted-foreground uppercase">
+              <div className="group/row flex h-8 items-end gap-2 pr-4 pb-1 pl-7">
+                <span className="min-w-0 truncate text-3xs font-medium tracking-wider text-muted-foreground/80 uppercase">
                   {f.name}
                 </span>
                 <div className="ml-auto">
@@ -268,10 +322,7 @@ export function TierSection({
               </div>
               {f.groups.map((g) => (
                 <div key={g.key} data-testid="studio-change-group">
-                  {g.name && (
-                    <p className="flex h-7 items-center pr-5 pl-10 text-xs font-medium">{g.name}</p>
-                  )}
-                  <ul>{g.items.map((i) => row(i))}</ul>
+                  <ul className="pb-1">{g.items.map((i) => row(i))}</ul>
                 </div>
               ))}
             </div>

@@ -1,4 +1,5 @@
 import type { StudioChange, StudioDoc } from "@codefactory/contracts";
+import { splitNewCapability } from "./changes";
 import { noiseReason } from "./value-gate";
 
 /**
@@ -82,6 +83,12 @@ export function settleDuplicates(doc: StudioDoc): StudioDoc {
   const dropped: { runId: string; title: string; why: string }[] = [];
   const tidied = doc.changes.flatMap((c) => {
     if (c.status !== "pending") return [c];
+    // A new capability's epics are their own decisions (runs before this held them inside it).
+    const split = splitNewCapability(c);
+    if (split.length > 1) {
+      touched = true;
+      return split;
+    }
     // Wording and renames add nothing to the product: left out, and listed on their run.
     const noise = noiseReason(c);
     if (noise) {

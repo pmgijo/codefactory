@@ -1,8 +1,9 @@
-import type {
-  StudioChange,
-  StudioDebater,
-  StudioDebateTurn,
-  StudioDoc,
+import {
+  STUDIO_CODE_SOURCE,
+  type StudioChange,
+  type StudioDebater,
+  type StudioDebateTurn,
+  type StudioDoc,
 } from "@codefactory/contracts";
 
 /**
@@ -53,18 +54,28 @@ export function pathOf(doc: StudioDoc, c: StudioChange): { feature: string; capa
   };
 }
 
+/** The change's findings include one from the code. */
+export const codeBacked = (doc: StudioDoc, c: StudioChange) =>
+  doc.evidence.some((e) => c.evidence.includes(e.id) && e.sourceId === STUDIO_CODE_SOURCE);
+
+/** A capability the code already does, fully or in part: a fact to keep, not new work. */
+export const isFact = (doc: StudioDoc, c: StudioChange) =>
+  c.op === "add-capability" &&
+  !!c.capability &&
+  c.capability.state !== "missing" &&
+  codeBacked(doc, c);
+
 /** The change as a plain sentence: "Mark Desktop app as partly built", "Add epic Search". */
 export function plainTitle(doc: StudioDoc, c: StudioChange): string {
   const cap = pathOf(doc, c).capability || "this capability";
   switch (c.op) {
+    // A capability reads as itself; a new one says so. Work reads as the work.
     case "add-capability":
-      return `Add capability ${c.capability?.name ?? cap}`;
-    case "add-epic": {
-      const n = c.epic?.stories.length ?? 0;
-      return `Add epic ${c.epic?.title ?? c.title}${n ? ` with ${plural(n, "story", "stories")}` : ""}`;
-    }
+      return isFact(doc, c) ? (c.capability?.name ?? cap) : `New: ${c.capability?.name ?? cap}`;
+    case "add-epic":
+      return c.epic?.title ?? c.title.replace(/^Add epic (.+) to .+$/, "$1");
     case "add-story":
-      return `Add story ${c.story?.title ?? c.title}`;
+      return c.story?.title ?? c.title.replace(/^Add story (.+) to .+$/, "$1");
     case "edit-story":
       return `Reword story ${c.story?.title ?? c.title.replace(/^Reword story /, "")}`;
     case "merge-capabilities":

@@ -1,6 +1,7 @@
 import type { StudioChange, StudioDoc } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-dedupe";
+import { applyChange, splitNewCapability } from "../src/services/studio/changes";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
   ({
@@ -73,5 +74,49 @@ describe("noise left out of Review", () => {
     const out = settleDuplicates(doc);
     expect(out.changes.map((c) => c.id)).toEqual(["c"]);
     expect(out.scans[0]?.leftOut.map((l) => l.why)).toEqual(["Rename only", "Wording only"]);
+  });
+});
+
+describe("a new capability and the work on its gap", () => {
+  const epic = {
+    id: "e1",
+    title: "Show conflict results",
+    summary: "",
+    source: { kind: "code" as const, ref: null, label: "" },
+    stories: [],
+    jira: null,
+    review: null,
+    decision: null,
+  };
+  const cap = {
+    id: "c9",
+    name: "Run automations",
+    summary: "Runs automations.",
+    state: "partial" as const,
+    gap: { impact: "medium" as const, line: "Nothing shows conflicts", goalId: null },
+    epics: [epic],
+    decision: null,
+    evidence: [],
+  };
+  const added = change("a1", "Add capability Run automations to Automations", {
+    op: "add-capability",
+    domain: "Automations",
+    capabilityId: "c9",
+    capability: cap,
+  });
+
+  it("splits into the capability and one change per epic, with the same ids each time", () => {
+    const once = splitNewCapability(added);
+    expect(once.map((c) => c.op)).toEqual(["add-capability", "add-epic"]);
+    expect(once[0]?.capability?.epics).toEqual([]);
+    expect(splitNewCapability(added).map((c) => c.id)).toEqual(once.map((c) => c.id));
+  });
+
+  it("brings the capability onto the map when only its work is accepted", () => {
+    const work = splitNewCapability(added)[1] as StudioChange;
+    const map = applyChange([], work);
+    const onMap = map?.[0]?.capabilities[0];
+    expect(onMap?.id).toBe("c9");
+    expect(onMap?.epics.map((e) => e.id)).toEqual(["e1"]);
   });
 });

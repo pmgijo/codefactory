@@ -194,15 +194,17 @@ export function diffMap(
       const debate = ctx.turns(c.id).slice(0, 12);
       const closes = c.gap?.line ? `Closes the gap: ${c.gap.line}` : "";
       if (!was) {
-        out.push({
-          ...base("add-capability", d.name, `Add capability ${c.name} to ${d.name}`),
-          capabilityId: c.id,
-          capability: c,
-          after: capText(c),
-          why: c.gap?.line ?? "",
-          evidence: c.evidence.slice(0, 40),
-          debate,
-        });
+        out.push(
+          ...splitNewCapability({
+            ...base("add-capability", d.name, `Add capability ${c.name} to ${d.name}`),
+            capabilityId: c.id,
+            capability: c,
+            after: capText(c),
+            why: c.gap?.line ?? "",
+            evidence: c.evidence.slice(0, 40),
+            debate,
+          }),
+        );
         continue;
       }
       const fields: NonNullable<StudioChange["fields"]> = {};
@@ -318,6 +320,37 @@ export function diffMap(
   return out;
 }
 
+/**
+ * A new capability as two kinds of decision: the capability itself (is it part of the product?),
+ * and each epic that closes its gap as its own change. The epic's change carries the capability,
+ * so accepting the work also puts the capability on the map. Ids derive from the first change's,
+ * so splitting an older stored change again gives the same ids.
+ */
+export function splitNewCapability(change: StudioChange): StudioChange[] {
+  const cap = change.capability;
+  if (change.op !== "add-capability" || !cap || cap.epics.length === 0) return [change];
+  const bare = { ...cap, epics: [] };
+  const closes = cap.gap?.line ? `Closes the gap: ${cap.gap.line}` : "";
+  return [
+    { ...change, capability: bare },
+    ...cap.epics.map((e) => ({
+      ...change,
+      id: `${change.id}:${e.id}`.slice(0, 200),
+      op: "add-epic" as const,
+      title: `Add epic ${e.title} to ${cap.name}`,
+      epicId: e.id,
+      epic: e,
+      capability: bare,
+      before: null,
+      after: [e.title, e.summary, ...e.stories.map((s) => `- ${s.title}`)]
+        .filter(Boolean)
+        .join("\n"),
+      why: closes,
+      evidence: e.stories.flatMap((s) => s.evidence).slice(0, 40),
+    })),
+  ];
+}
+
 const findCap = (domains: StudioDomain[], id: string | null) =>
   domains.flatMap((d) => d.capabilities).find((c) => c.id === id);
 
@@ -369,7 +402,17 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
       return next.filter((d) => d.capabilities.length > 0);
     }
     case "add-epic": {
-      if (!cap || !change.epic) return null;
+      if (!change.epic) return null;
+      // The work on a capability not yet on the map brings the capability with it.
+      if (!cap && change.capability) {
+        const withCap = applyChange(next, {
+          ...change,
+          op: "add-capability",
+          capability: { ...change.capability, epics: [] },
+        });
+        return withCap ? applyChange(withCap, change) : null;
+      }
+      if (!cap) return null;
       if (!cap.epics.some((e) => e.id === change.epic?.id)) cap.epics.push(epicYes(change.epic));
       return next;
     }

@@ -303,25 +303,24 @@ export function ChangesReview({
                 />
               ))}
           </div>
-          <p className="flex h-8 shrink-0 items-center gap-3 border-t border-border px-5 text-2xs text-muted-foreground">
-            <span>
-              <Key>J</Key> <Key>K</Key> move
-            </span>
-            <span>
-              <Key>A</Key> accept
-            </span>
-            <span>
-              <Key>R</Key> reject
-            </span>
-            <span>
-              <Key>E</Key> edit
-            </span>
-            <span>
-              <Key>C</Key> ask for changes
-            </span>
-            <span className={cn("ml-auto truncate")}>
-              Deciding moves on to the next line waiting
-            </span>
+          <p className="flex h-8 shrink-0 items-center gap-3.5 overflow-hidden border-t border-border px-5 text-2xs whitespace-nowrap text-muted-foreground">
+            {(
+              [
+                [["J", "K"], "move"],
+                [["A"], "take the suggestion"],
+                [["R"], "reject"],
+                [["E"], "edit"],
+                [["C"], "ask for changes"],
+              ] as const
+            ).map(([keys, what]) => (
+              <span key={what} className="inline-flex shrink-0 items-center gap-1">
+                {keys.map((k) => (
+                  <Key key={k}>{k}</Key>
+                ))}
+                <span>{what}</span>
+              </span>
+            ))}
+            <span className="ml-auto min-w-0 truncate">Deciding moves to the next one waiting</span>
           </p>
         </div>
         {selected && (

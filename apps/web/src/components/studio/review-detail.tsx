@@ -6,6 +6,7 @@ import {
   MessageSquareText,
   MessagesSquare,
   Pencil,
+  Sparkles,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,6 @@ import { Before, Side, Sides } from "./change-parts";
 import { DecideButton, DecidedPill } from "./decide-buttons";
 import { AskForm, EditForm, editable, ReworkNote } from "./review-actions";
 import {
-  impactLine,
   KIND_LABEL,
   kindOf,
   openConcern,
@@ -25,7 +25,9 @@ import {
   verdictSummary,
   verdictsOf,
 } from "./review-model";
+import { filesOf, PLAIN_OPS, PlainBody } from "./review-plain";
 import { changesOf, type ReviewItem } from "./review-tiers";
+import { isFact, suggestionOf } from "./review-words";
 import { StudioSidePanel } from "./side-panel";
 import { DEBATER_LABEL, evidenceFrom } from "./synth-bits";
 
@@ -58,6 +60,12 @@ export function ReviewDetail({
   const changes = changesOf(item);
   const first = changes[0] as StudioChange;
   const waiting = changes.filter((c) => c.status === "pending");
+  const suggestion =
+    item.type === "bundle"
+      ? sided(first)
+        ? null
+        : { line: bundleLine(view, item.changes), action: bundleAction(view, item.changes) }
+      : suggestionOf(view.doc, first);
   return (
     <StudioSidePanel label="Change" testId="studio-review-detail">
       <div className="flex shrink-0 items-start gap-2 border-b border-border px-4 py-3">
@@ -66,11 +74,12 @@ export function ReviewDetail({
           <h3 className="text-sm font-medium leading-snug">
             {item.type === "bundle" ? item.label : plainTitle(view.doc, first)}
           </h3>
-          {!sided(first) && (
-            <p className="text-2xs text-muted-foreground">
-              {item.type === "bundle"
-                ? "Each one changes a status only; no epics or stories are added or removed"
-                : impactLine(first)}
+          {suggestion && (
+            <p className="flex items-start gap-1.5 pt-0.5 text-2xs text-muted-foreground">
+              <Sparkles className="mt-px size-3 shrink-0" />
+              <span>
+                Suggested: {suggestion.line.charAt(0).toLowerCase() + suggestion.line.slice(1)}
+              </span>
             </p>
           )}
         </div>
@@ -87,12 +96,12 @@ export function ReviewDetail({
               </DecideButton>
               <DecideButton
                 kind="accept"
-                wide={item.type === "bundle"}
+                wide={item.type === "bundle" || !!suggestion}
                 disabled={busy || first.rework?.status === "running"}
-                className="border-status-done/50 bg-status-done/10 text-status-done"
+                className="w-auto border-status-done/50 bg-status-done/10 px-2.5 text-status-done"
                 onClick={() => onDecide("accept")}
               >
-                {item.type === "bundle" ? "Accept all" : undefined}
+                {suggestion?.action ?? (item.type === "bundle" ? "Accept all" : undefined)}
               </DecideButton>
             </div>
           )
@@ -196,6 +205,8 @@ function ChangeBody({
   const findings = change.evidence.flatMap((id) => doc.evidence.filter((e) => e.id === id));
   const pick = (side: string) => !busy && onDecide("accept", side);
   const concern = sided(change) ? null : openConcern(doc, change);
+  const plain = PLAIN_OPS.includes(change.op);
+  const files = plain ? filesOf(view, change) : [];
   return (
     <>
       {concern && (
@@ -229,11 +240,14 @@ function ChangeBody({
             })}
           />
         </Section>
+      ) : plain ? (
+        <PlainBody view={view} change={change} />
       ) : (
         <Before change={change} />
       )}
       {change.resolution && <p className="text-muted-foreground">{change.resolution}</p>}
       {change.why &&
+        !plain &&
         (sided(change) ? (
           <p className="text-muted-foreground">{change.why}</p>
         ) : (
@@ -241,7 +255,7 @@ function ChangeBody({
             <p>{change.why}</p>
           </Section>
         ))}
-      {(verdicts.length > 0 || findings.length > 0 || change.original) && (
+      {(verdicts.length > 0 || findings.length > 0 || change.original || files.length > 0) && (
         <button
           type="button"
           aria-expanded={reasoning}
@@ -257,6 +271,17 @@ function ChangeBody({
           <p className="whitespace-pre-wrap text-muted-foreground">
             {change.original.after ?? change.original.title}
           </p>
+        </Section>
+      )}
+      {reasoning && files.length > 0 && (
+        <Section title="Code it found" aside={String(files.length)}>
+          <ul className="space-y-0.5 font-mono text-2xs text-muted-foreground">
+            {files.map((f) => (
+              <li key={f} className="truncate">
+                {f}
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       {reasoning && verdicts.length > 0 && (
@@ -363,4 +388,15 @@ function VerdictRow({ v }: { v: Verdict }) {
       </button>
     </li>
   );
+}
+
+/** What accepting a bundle does, in the suggestion's words. */
+function bundleLine(view: StudioView, changes: StudioChange[]): string {
+  if (changes.every((c) => isFact(view.doc, c)))
+    return "Keep them on the map: your code already does each of them";
+  return "Accept them together; each only changes wording or a status the code confirms";
+}
+
+function bundleAction(view: StudioView, changes: StudioChange[]): string {
+  return changes.every((c) => isFact(view.doc, c)) ? "Keep all" : "Accept all";
 }
