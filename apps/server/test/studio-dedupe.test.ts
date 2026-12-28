@@ -2,6 +2,7 @@ import type { StudioChange, StudioDoc } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
 import { dedupeChanges, settleDuplicates } from "../src/services/studio/change-dedupe";
 import { applyChange, splitNewCapability } from "../src/services/studio/changes";
+import { ALREADY_IN_BACKLOG, dropInBacklog } from "../src/services/studio/coverage";
 
 const change = (id: string, title: string, extra: Partial<StudioChange> = {}): StudioChange =>
   ({
@@ -118,5 +119,63 @@ describe("a new capability and the work on its gap", () => {
     const onMap = map?.[0]?.capabilities[0];
     expect(onMap?.id).toBe("c9");
     expect(onMap?.epics.map((e) => e.id)).toEqual(["e1"]);
+  });
+});
+
+describe("work the backlog already holds", () => {
+  it("leaves out stories already in the backlog, keeping the rest of the epic", () => {
+    const story = (id: string, title: string) => ({
+      id,
+      title,
+      summary: "",
+      acceptanceCriteria: [],
+      status: "proposed" as const,
+      issue: null,
+      handedAt: null,
+      jira: null,
+      fromBrainstorm: false,
+      evidence: [],
+    });
+    const epic = (stories: ReturnType<typeof story>[]) => ({
+      id: "e1",
+      title: "Conflict results",
+      summary: "",
+      source: { kind: "code" as const, ref: null, label: "" },
+      stories,
+      jira: null,
+      review: null,
+      decision: null,
+    });
+    const doc = {
+      evidence: [],
+      domains: [
+        {
+          id: "d",
+          name: "Automations",
+          summary: "",
+          capabilities: [
+            {
+              id: "c1",
+              name: "Run automations",
+              summary: "",
+              state: "partial",
+              gap: null,
+              decision: null,
+              evidence: [],
+              epics: [epic([story("s0", "Show the conflict results after a run")])],
+            },
+          ],
+        },
+      ],
+    } as unknown as StudioDoc;
+    const proposed = change("x", "Add epic", {
+      epic: epic([
+        story("s1", "Show conflict results after a run"),
+        story("s2", "Email the owner when a run fails"),
+      ]),
+    });
+    const out = dropInBacklog(doc, [proposed]);
+    expect(out.changes[0]?.epic?.stories.map((s) => s.id)).toEqual(["s2"]);
+    expect(out.leftOut.map((l) => l.why)).toEqual([ALREADY_IN_BACKLOG]);
   });
 });

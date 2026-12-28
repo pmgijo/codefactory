@@ -66,6 +66,9 @@ export function SynthSteps({
   const tiers = buildTiers(view, changes);
   const questions = changes.filter((c) => c.op === "dispute" || c.op === "conflict").length;
   const f = run?.funnel;
+  const skipped = (run?.leftOut ?? []).filter(
+    (l) => l.why === "Already built" || l.why === "Already in the backlog",
+  ).length;
   const dash = done ? "—" : undefined;
   const first = (
     <Row
@@ -122,7 +125,7 @@ export function SynthSteps({
         <Row
           mark={<StepMark n={4} state={state(done, gating)} />}
           label="Checks each adds value"
-          hint="A change that adds nothing to the product, such as rewording or a rename, is left out."
+          hint={`Work your code already does, or the backlog already holds, is skipped, and so is anything that adds nothing to the product, such as rewording.${skipped > 0 ? ` Skipped ${skipped} already built or already in backlog.` : ""}`}
           value={f ? `${f.proposed - f.kept} left out` : dash}
         />
       </li>

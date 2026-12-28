@@ -50,7 +50,12 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
   const gap = gapOf(doc, change);
   const split = gap ? splitGap(liftFiles(gap.line).text) : null;
   const summary = liftFiles(change.capability?.summary ?? "").text;
-  const why = whyItMatters(view.vision.goals, gap);
+  // The value gate's sentence on what it gives the product, when the change has one.
+  const valueLine =
+    change.why && !/^Closes the gap/.test(change.why) && change.why !== gap?.line
+      ? liftFiles(change.why).text
+      : null;
+  const why = valueLine ?? whyItMatters(view.vision.goals, gap);
   const tag = tagOf(doc, change);
   const impact = gap && change.op !== "add-capability" ? tag : null;
   const work = doc.changes.filter(

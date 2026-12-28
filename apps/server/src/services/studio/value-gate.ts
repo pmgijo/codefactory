@@ -1,6 +1,7 @@
 import type { StudioChange, StudioUsage } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
+import { ALREADY_BUILT } from "./coverage";
 import { text } from "./lenient";
 import type { StudioService } from "./studio-service";
 
@@ -21,7 +22,7 @@ const words = (s: string) =>
     .filter((w) => w.length > 2);
 
 /** How much two texts share, as a share of the longer one's words. */
-function overlap(a: string, b: string): number {
+export function overlap(a: string, b: string): number {
   const x = words(a);
   const y = new Set(words(b));
   if (x.length === 0 || y.size === 0) return 0;
@@ -41,11 +42,19 @@ export function noiseReason(c: StudioChange): string | null {
   return null;
 }
 
+const newWork = (c: StudioChange) => c.op === "add-epic" || c.op === "add-story";
+
 const asks = (c: StudioChange) => c.op === "dispute" || c.op === "conflict";
 
 const Answer = z.object({
   items: z
-    .array(z.object({ id: z.string(), value: text(400).nullable().default(null).catch(null) }))
+    .array(
+      z.object({
+        id: z.string(),
+        value: text(400).nullable().default(null).catch(null),
+        built: z.boolean().default(false).catch(false),
+      }),
+    )
     .default([])
     .catch([]),
 });
@@ -61,6 +70,8 @@ export async function gateValue(
   changes: StudioChange[],
   users: string[],
   onUsage: (u: StudioUsage) => void,
+  /** What the code check found the code already does, by capability id. */
+  code: (capabilityId: string | null) => string[] = () => [],
 ): Promise<Gated> {
   const leftOut: Gated["leftOut"] = [];
   const kept: StudioChange[] = [];
@@ -77,8 +88,10 @@ export async function gateValue(
     "Leave out moving or regrouping things between areas, renames, rewording, splitting or merging for tidiness, internal bookkeeping, and nice-to-haves no source asks for.",
     `The product's users: ${users.length ? users.join(", ") : "not named; judge for the product's users in general"}.`,
     "",
-    'For each change, answer {"id", "value"}: "value" is one plain sentence on what it gives the product, written for the product owner, or null when it adds no value.',
-    'Answer as {"items": [{"id", "value"}]} covering every change.',
+    "Nothing the code already does may become new work. Where a change adds an epic or a story and the code check's findings listed with it show the code already does that work, mark it built.",
+    "",
+    'For each change, answer {"id", "value", "built"}: "value" is one plain sentence on what it gives the product, written for the product owner, or null when it adds no value. "built" is true only for an epic or story the listed code findings show is already done.',
+    'Answer as {"items": [{"id", "value", "built"}]} covering every change.',
     "",
     "## Changes",
     ...judged.map((c) =>
@@ -87,6 +100,11 @@ export async function gateValue(
         c.before ? `Now: ${c.before.slice(0, 600)}` : "",
         c.after ? `Becomes: ${c.after.slice(0, 600)}` : "",
         c.why ? `Proposed because: ${c.why.slice(0, 300)}` : "",
+        newWork(c) && code(c.capabilityId).length
+          ? `What the code check found the code already does:\n${code(c.capabilityId)
+              .map((l) => `- ${l.slice(0, 300)}`)
+              .join("\n")}`
+          : "",
       ]
         .filter(Boolean)
         .join("\n"),
@@ -103,7 +121,12 @@ export async function gateValue(
   );
   if (!asked.ok) return { changes: kept, leftOut };
   const values = new Map(asked.data.items.map((i) => [i.id, i.value]));
+  const built = new Set(asked.data.items.filter((i) => i.built).map((i) => i.id));
   const out = kept.flatMap((c) => {
+    if (newWork(c) && built.has(c.id)) {
+      leftOut.push({ title: c.title, why: ALREADY_BUILT });
+      return [];
+    }
     if (asks(c) || !values.has(c.id)) return [c];
     const value = values.get(c.id);
     if (!value) {

@@ -18,6 +18,7 @@ import { eachLimited } from "./ask";
 import { breakdownEpics, mergesOf, proposeMap } from "./changes";
 import { searchCode, searchTerms, unitsOf } from "./code-index";
 import { codeStatus } from "./codebase";
+import { codeClaims, dropInBacklog } from "./coverage";
 import { type DebateLog, debate } from "./debate";
 import type { StudioService } from "./studio-service";
 import { checkCode, type RunHandle } from "./synth-check";
@@ -309,16 +310,22 @@ export class StudioSynthesis {
       // Only what adds value to the product reaches Review.
       this.step(projectId, runId, "Checking that each change adds something to the product");
       const built = buildChanges(doc, final.proposed, runId, ctx);
+      // Work the backlog already holds never comes back; the gate then drops what the code does.
+      const fresh = dropInBacklog(doc, built);
+      const evidenceOf = new Map(
+        final.proposed.flatMap((d) => d.capabilities.map((c) => [c.id, c.evidence])),
+      );
       const gated = await gateValue(
         this.studio,
         projectId,
-        built,
+        fresh.changes,
         doc.scans.find((s) => s.id === runId)?.users ?? [],
         log.usage,
+        (id) => codeClaims(doc, (id && evidenceOf.get(id)) || []),
       );
       if (!this.stillRunning(projectId, runId)) return;
       ctx.prebuilt = gated.changes;
-      ctx.leftOut = gated.leftOut;
+      ctx.leftOut = [...fresh.leftOut, ...gated.leftOut];
       const asks = (c: { op: string }) => c.op === "dispute" || c.op === "conflict";
       ctx.funnel = {
         proposed: built.filter((c) => !asks(c)).length,

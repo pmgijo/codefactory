@@ -254,7 +254,8 @@ export function diffMap(
         });
       }
       const epics = new Map(was.epics.map((e) => [e.id, e]));
-      for (const e of c.epics) {
+      // A capability the code fully does gets no new work.
+      for (const e of c.state === "built" ? [] : c.epics) {
         const prev = epics.get(e.id);
         if (!prev) {
           out.push({
@@ -330,6 +331,8 @@ export function splitNewCapability(change: StudioChange): StudioChange[] {
   const cap = change.capability;
   if (change.op !== "add-capability" || !cap || cap.epics.length === 0) return [change];
   const bare = { ...cap, epics: [] };
+  // What the code already does only confirms the map: it never becomes backlog work.
+  if (cap.state === "built") return [{ ...change, capability: bare }];
   const closes = cap.gap?.line ? `Closes the gap: ${cap.gap.line}` : "";
   return [
     { ...change, capability: bare },
