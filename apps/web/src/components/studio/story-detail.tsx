@@ -38,19 +38,39 @@ export function sourceLabel(epic: StudioEpic): string {
   return kind === "goal" ? "A vision goal" : kind === "source" ? "A source" : "The code";
 }
 
-/** The story's issue, pull request and factory session, once handed. */
-function FactoryLinks({ story, progress }: { story: StudioStory; progress?: StudioStoryProgress }) {
-  if (!story.issue) return null;
+/** The story's factory work item, pull request and session, once handed. */
+function FactoryLinks({
+  projectId,
+  story,
+  progress,
+}: {
+  projectId: string;
+  story: StudioStory;
+  progress?: StudioStoryProgress;
+}) {
+  if (!story.factoryItemId && !story.issue) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <a
-        href={story.issue.url}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
-      >
-        Issue #{story.issue.number} <ExternalLink className="size-3" />
-      </a>
+      {story.factoryItemId ? (
+        <Link
+          to="/projects/$projectId/factory/$itemId"
+          params={{ projectId, itemId: story.factoryItemId }}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          In the factory
+        </Link>
+      ) : (
+        story.issue && (
+          <a
+            href={story.issue.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+          >
+            Issue #{story.issue.number} <ExternalLink className="size-3" />
+          </a>
+        )
+      )}
       {story.jira && (
         <a
           href={story.jira.url}
@@ -143,7 +163,7 @@ export function StoryDetail({
               </li>
             ))}
           </ul>
-          <FactoryLinks story={story} progress={progress} />
+          <FactoryLinks projectId={projectId} story={story} progress={progress} />
         </>
       ) : (
         <>

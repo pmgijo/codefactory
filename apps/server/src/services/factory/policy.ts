@@ -53,6 +53,8 @@ const QUEUE_TIER: Record<FactoryItemSource, number> = {
   snyk: 1,
   sonar: 1,
   wiz: 1,
+  // A story a person accepted in Product Studio and handed over: their request.
+  studio: 1,
   discovery: 2,
 };
 

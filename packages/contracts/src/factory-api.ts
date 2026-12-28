@@ -78,6 +78,8 @@ export const FactoryItemSource = z.enum([
   "snyk",
   "sonar",
   "wiz",
+  /** A story handed over from Product Studio's backlog. */
+  "studio",
 ]);
 export type FactoryItemSource = z.infer<typeof FactoryItemSource>;
 

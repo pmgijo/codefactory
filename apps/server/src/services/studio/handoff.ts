@@ -1,18 +1,14 @@
 import {
-  FACTORY_INTAKE_SOURCE_NAMES,
   type FactoryItem,
-  type GithubIssue,
-  type GithubPr,
   type HandStudioStoriesResponse,
   isFactoryMode,
   type Project,
   type StudioDoc,
   type StudioHandoff,
   type StudioStoryProgress,
+  type WorkType,
 } from "@codefactory/contracts";
 import { conflict, errorMessage } from "../errors";
-import { TYPE_LABEL } from "../factory/classify";
-import { FACTORY_LABEL } from "../factory/intake";
 import { readInventory } from "./legacy-files";
 import { type EpicLegacy, epicLegacy, legacyLines } from "./legacy-handoff";
 import { allStories, mapStories } from "./stories";
@@ -25,19 +21,25 @@ import { visionFile } from "./vision";
  */
 const RAISE_IN_JIRA = false;
 
-/** What the hand-off needs from GitHub and the factory. */
+/** What the hand-off needs from the factory: making a work item, and reading them. */
 export interface StudioFactoryPort {
-  createIssue(
-    projectId: string,
-    req: { title: string; body: string; labels: string[] },
-  ): Promise<{ number: number; url: string }>;
-  /** The project's synced issues and pull requests, open and closed. */
-  issues(projectId: string): GithubIssue[];
-  prs(projectId: string): GithubPr[];
-  /** The factory's work items, to link a story to the item and session that took it. */
+  /** Make a factory work item for a handed story, queued for a free agent. */
+  createItem(projectId: string, draft: StudioFactoryDraft): { id: string };
+  /** The factory's work items, to show where each handed story got to. */
   factoryItems(projectId: string): FactoryItem[];
   /** The project's Jira link (Code Factory's Jira sign-in), to raise each story there too. */
   jira?: StudioJiraPort;
+}
+
+/** A handed story as the factory takes it: already typed, so it skips Identify type. */
+export interface StudioFactoryDraft {
+  workKey: string;
+  title: string;
+  summary: string;
+  acceptanceCriteria: string[];
+  type: WorkType;
+  /** 0..1, higher first: the gap's impact. */
+  score: number;
 }
 
 /** What the hand-off needs from Jira: the linked project, and creating an issue in it. */
@@ -63,7 +65,12 @@ export function issueBody(
   legacy: EpicLegacy | null = null,
 ): string {
   const { domain, capability, epic, story } = row;
+  const index = epic.stories.findIndex((s) => s.id === story.id);
+  const siblings = epic.stories.filter((s) => s.id !== story.id && s.status !== "rejected");
   return [
+    ...(story.kind === "bug"
+      ? ["**Bug:** this app does it differently from the legacy app it replaces.", ""]
+      : []),
     story.summary,
     "",
     "## Acceptance criteria",
@@ -81,7 +88,10 @@ export function issueBody(
     "",
     "## Context",
     `- Capability: ${domain.name} › ${capability.name}`,
-    `- Epic: ${epic.title}`,
+    `- Epic: ${epic.title}, part ${index + 1} of ${epic.stories.length}`,
+    ...(siblings.length > 0
+      ? [`- The rest of the epic: ${siblings.map((s) => s.title).join("; ")}`]
+      : []),
     ...(epic.source.label ? [`- Source: ${epic.source.label}`] : []),
     ...(capability.gap ? [`- Gap (${capability.gap.impact} impact): ${capability.gap.line}`] : []),
     "",
@@ -91,39 +101,36 @@ export function issueBody(
     .join("\n");
 }
 
-/** Where a handed story got to, from the issue, the pull requests that link it and the factory. */
-export function storyProgress(
-  number: number,
-  inputs: { issues: GithubIssue[]; prs: GithubPr[]; items: FactoryItem[] },
-): StudioStoryProgress {
-  const prs = inputs.prs.filter((p) => p.linkedIssues.includes(number));
-  const merged = prs.find((p) => p.state === "merged");
-  const open = prs.find((p) => p.state === "open" || p.state === "draft");
-  const issue = inputs.issues.find((i) => i.number === number);
-  const item = inputs.items.find((i) => i.issue?.number === number);
-  const pr = merged ?? open ?? null;
-  const stage: StudioStoryProgress["stage"] = merged
-    ? "merged"
-    : open
-      ? "pr_open"
-      : item?.stage === "merged"
-        ? "merged"
-        : issue?.state === "closed"
-          ? "closed"
-          : "waiting";
+/** Where a handed story got to, read from the factory work item it became. */
+export function storyProgress(item: FactoryItem | undefined): StudioStoryProgress {
+  if (!item) return { stage: "waiting", pr: null, factoryItemId: null, sessionId: null };
+  const stage: StudioStoryProgress["stage"] =
+    item.stage === "merged" || item.stage === "watching"
+      ? "merged"
+      : item.stage === "rejected" || item.stage === "failed" || item.stage === "reverted"
+        ? "closed"
+        : item.pr
+          ? "pr_open"
+          : item.stage === "building" || item.stage === "verifying" || item.stage === "escalated"
+            ? "building"
+            : "waiting";
   return {
     stage,
-    pr: pr ? { number: pr.number, url: pr.url, state: pr.state } : null,
-    factoryItemId: item?.id ?? null,
-    sessionId: item?.builderSessionId ?? null,
+    pr: item.pr ? { number: item.pr.number, url: item.pr.url, state: item.stage } : null,
+    factoryItemId: item.id,
+    sessionId: item.builderSessionId ?? null,
   };
 }
 
+const IMPACT_SCORE = { high: 0.9, medium: 0.6, low: 0.3 } as const;
+const RANK = { high: 0, medium: 1, low: 2 } as const;
+
 /**
- * Hand-off: each accepted story becomes a GitHub issue labelled for the factory, which takes it
- * in like any other labelled issue (nothing in the factory changes). When the project is linked
- * to Jira, the story is raised there too, under a Jira epic for its epic, with the issue's link. Where a story got to after
- * that is read from GitHub's synced state and the factory's items on every read, never stored.
+ * Hand-off: each accepted story becomes a factory work item directly, typed as a feature or a
+ * bug, with the story, its criteria, the quality bar and any legacy rules, and queued by the
+ * gap's impact. The factory builds it like any other item and opens its pull request on GitHub.
+ * Where a story got to is read from the factory's items on every read, never stored. When the
+ * project is linked to Jira (switched off for now), the story is raised there too.
  */
 export class StudioHandoffWork {
   constructor(
@@ -140,20 +147,10 @@ export class StudioHandoffWork {
         jira: null,
       };
     }
-    if (project.kind !== "github") {
-      return {
-        ready: false,
-        reason:
-          "Hand-off raises GitHub issues for the factory, and this project has no GitHub remote",
-        note: null,
-        jira: null,
-      };
-    }
-    const intake = project.factoryIntake?.source;
     const note = !isFactoryMode(project.autonomyMode)
-      ? "The factory is off for this project: the issues wait until you switch it to the software or dark factory."
-      : intake && intake !== "github"
-        ? `This project's factory takes its work from ${FACTORY_INTAKE_SOURCE_NAMES[intake]}, so it won't pick these issues up until its intake is GitHub issues.`
+      ? "The factory is off for this project: handed stories wait in its queue until you switch it to the software or dark factory."
+      : project.kind !== "github"
+        ? "This project has no GitHub remote, so the factory can't open pull requests for handed stories yet."
         : null;
     return {
       ready: true,
@@ -179,7 +176,6 @@ export class StudioHandoffWork {
     projectId: string,
     jira: StudioJiraPort,
     row: Row,
-    issueUrl: string,
     body: string,
   ): Promise<{ key: string; url: string }> {
     const epicNow = allStories(this.studio.doc(projectId)).find(
@@ -213,27 +209,27 @@ export class StudioHandoffWork {
     return jira.createIssue(projectId, {
       type: "Story",
       summary: row.story.title.slice(0, 250),
-      description: `${body}\n\nGitHub issue for the factory: ${issueUrl}`,
+      description: body,
       parentKey: parent.key,
     });
   }
 
   progress(projectId: string, doc: StudioDoc): Record<string, StudioStoryProgress> {
-    const handed = allStories(doc).filter((r) => r.story.issue);
+    const handed = allStories(doc).filter((r) => r.story.factoryItemId || r.story.issue);
     if (!this.port || handed.length === 0) return {};
-    const inputs = {
-      issues: this.port.issues(projectId),
-      prs: this.port.prs(projectId),
-      items: this.port.factoryItems(projectId),
-    };
+    const items = new Map(this.port.factoryItems(projectId).map((i) => [i.id, i]));
     const out: Record<string, StudioStoryProgress> = {};
-    for (const r of handed) {
-      if (r.story.issue) out[r.story.id] = storyProgress(r.story.issue.number, inputs);
-    }
+    for (const r of handed)
+      out[r.story.id] = storyProgress(
+        r.story.factoryItemId ? items.get(r.story.factoryItemId) : undefined,
+      );
     return out;
   }
 
-  /** Raise an issue for each accepted story among `storyIds`, one at a time. */
+  /**
+   * Make a factory work item for each accepted story among `storyIds`, highest impact first and
+   * an epic's stories together in their order. One that fails is reported, so it can be retried.
+   */
   async hand(projectId: string, storyIds: string[]): Promise<HandStudioStoriesResponse> {
     const project = this.studio.deps.project(projectId);
     const status = this.status(project);
@@ -243,10 +239,17 @@ export class StudioHandoffWork {
     const qualityBar = visionFile(project).qualityBar;
     const inventory = readInventory(project.path);
     const wanted = new Set(storyIds);
-    const rows = allStories(this.studio.doc(projectId)).filter((r) => wanted.has(r.story.id));
+    const all = allStories(this.studio.doc(projectId));
+    const rows = all
+      .filter((r) => wanted.has(r.story.id))
+      .sort(
+        (a, b) =>
+          RANK[a.capability.gap?.impact ?? "low"] - RANK[b.capability.gap?.impact ?? "low"] ||
+          all.indexOf(a) - all.indexOf(b),
+      );
     const handed: HandStudioStoriesResponse["handed"] = [];
     const failed: HandStudioStoriesResponse["failed"] = [];
-    // Jira is a mirror: the first refusal stops it for this hand-off, and the issues still go.
+    // Jira is a mirror: the first refusal stops it for this hand-off, and the items still go.
     let jira = RAISE_IN_JIRA && this.jiraLink(projectId) ? this.port.jira : undefined;
     let jiraError: string | null = null;
     for (const id of storyIds) {
@@ -263,34 +266,27 @@ export class StudioHandoffWork {
         continue;
       }
       try {
-        const issue = await this.port.createIssue(projectId, {
-          title: row.story.title.slice(0, 256),
-          body: issueBody(row, qualityBar, epicLegacy(row.epic.id, inventory)),
-          labels: [FACTORY_LABEL, TYPE_LABEL.feature],
+        const body = issueBody(row, qualityBar, epicLegacy(row.epic.id, inventory));
+        const item = this.port.createItem(projectId, {
+          workKey: `studio:${row.story.id}`,
+          title: row.story.title.slice(0, 200),
+          summary: body.slice(0, 8_000),
+          acceptanceCriteria: [...row.story.acceptanceCriteria, ...qualityBar],
+          type: row.story.kind === "bug" ? "bug" : "feature",
+          score: IMPACT_SCORE[row.capability.gap?.impact ?? "low"],
         });
         const at = this.studio.now().toISOString();
         this.studio.update(projectId, (doc) =>
           mapStories(doc, (s) =>
             s.id === row.story.id
-              ? {
-                  ...s,
-                  status: "handed",
-                  issue: { number: issue.number, url: issue.url },
-                  handedAt: at,
-                }
+              ? { ...s, status: "handed", factoryItemId: item.id, handedAt: at }
               : s,
           ),
         );
         let jiraKey: string | null = null;
         if (jira) {
           try {
-            const raised = await this.raiseInJira(
-              projectId,
-              jira,
-              row,
-              issue.url,
-              issueBody(row, qualityBar, epicLegacy(row.epic.id, inventory)),
-            );
+            const raised = await this.raiseInJira(projectId, jira, row, body);
             jiraKey = raised.key;
             this.studio.update(projectId, (doc) =>
               mapStories(doc, (s) => (s.id === row.story.id ? { ...s, jira: raised } : s)),
@@ -303,7 +299,7 @@ export class StudioHandoffWork {
             );
           }
         }
-        handed.push({ storyId: row.story.id, number: issue.number, url: issue.url, jiraKey });
+        handed.push({ storyId: row.story.id, itemId: item.id, jiraKey });
       } catch (error) {
         failed.push({ storyId: row.story.id, message: errorMessage(error) });
         this.studio.deps.log?.(`studio: handing ${row.story.id}: ${errorMessage(error)}`);

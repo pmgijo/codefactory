@@ -1,5 +1,6 @@
 import type { HandStudioStoriesResponse, StudioView } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Factory } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -31,25 +32,37 @@ export function HandToFactory({
   const project = useProject(projectId);
   const client = useClient();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const accepted = rows.filter((r) => r.story.status === "accepted");
   const hand = useMutation({
-    mutationFn: () =>
-      client.studio.handStories(
-        projectId,
-        accepted.map((r) => r.story.id),
-      ),
+    mutationFn: (ids: string[]) => client.studio.handStories(projectId, ids),
     onSuccess: (res: HandStudioStoriesResponse) => {
       queryClient.setQueryData(studioKeys.view(projectId), res.view);
       if (res.handed.length > 0) {
         toast.success(
-          res.handed.length === 1
-            ? `Handed to the factory as issue #${res.handed[0]?.number}`
-            : `Handed ${res.handed.length} stories to the factory`,
+          `Sent ${res.handed.length} ${res.handed.length === 1 ? "story" : "stories"} to the factory`,
+          {
+            description:
+              "Highest impact first. The factory builds each and opens its pull request.",
+            action: {
+              label: "View",
+              onClick: () =>
+                void navigate({ to: "/projects/$projectId/factory", params: { projectId } }),
+            },
+          },
         );
       }
-      for (const f of res.failed) toast.error(f.message);
+      // Something failed partway: say which, and offer to send just those again.
+      const retry = res.failed.filter((f) => f.message !== "Already handed to the factory");
+      if (retry.length > 0)
+        toast.error(
+          `${retry.length} ${retry.length === 1 ? "story" : "stories"} didn't go: ${retry[0]?.message}`,
+          {
+            action: { label: "Retry", onClick: () => hand.mutate(retry.map((f) => f.storyId)) },
+          },
+        );
       if (res.jiraError)
-        toast.error(res.jiraError, { description: "The GitHub issues were raised." });
+        toast.error(res.jiraError, { description: "The stories went to the factory." });
       setOpen(false);
       onDone();
     },
@@ -67,7 +80,7 @@ export function HandToFactory({
           handoff.reason ??
           (accepted.length === 0
             ? "Nothing is ready yet: open a capability and accept its stories first"
-            : "Raise a GitHub issue per accepted story for the factory to build")
+            : "Send each accepted story straight to the factory to build")
         }
         onClick={() => setOpen(!open)}
       >
@@ -87,9 +100,10 @@ export function HandToFactory({
               Send {accepted.length} {accepted.length === 1 ? "story" : "stories"} to the factory?
             </h3>
             <p className="text-xs text-muted-foreground">
-              Each becomes a GitHub issue{repo ? ` in ${repo}` : ""}, labelled for the factory, with
-              its acceptance criteria as a checklist. The factory builds it like any other issue,
-              and the story follows its pull request until it merges.
+              Each goes straight into the factory's queue, highest impact first, with its acceptance
+              criteria, the quality bar and any legacy rules. Bugs go as bugs. The factory builds
+              each one and opens its pull request
+              {repo ? ` in ${repo}` : ""}; the story follows it until it merges.
             </p>
           </div>
           <ul className="max-h-48 space-y-1 overflow-y-auto text-xs scroll-thin">
@@ -114,8 +128,12 @@ export function HandToFactory({
           )}
           {handoff.note && <p className="text-xs text-status-waiting">{handoff.note}</p>}
           <div className="flex gap-1.5">
-            <Button size="sm" disabled={hand.isPending} onClick={() => hand.mutate()}>
-              Raise {accepted.length} {accepted.length === 1 ? "issue" : "issues"}
+            <Button
+              size="sm"
+              disabled={hand.isPending}
+              onClick={() => hand.mutate(accepted.map((r) => r.story.id))}
+            >
+              Send {accepted.length} {accepted.length === 1 ? "story" : "stories"}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
               Cancel

@@ -199,7 +199,7 @@ describe("Product Studio", () => {
         name: /Send to factory/,
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Raise 1 issue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send 1 story" }));
     fireEvent.click(await screen.findByRole("button", { name: /^In factory/ }));
     expect(
       await within(screen.getByTestId("studio-list")).findByText(

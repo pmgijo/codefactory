@@ -135,6 +135,7 @@ describe("work the backlog already holds", () => {
       issue: null,
       handedAt: null,
       jira: null,
+      factoryItemId: null,
       fromBrainstorm: false,
       kind: "story" as const,
       evidence: [],

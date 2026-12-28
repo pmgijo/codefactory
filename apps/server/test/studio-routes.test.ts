@@ -115,8 +115,9 @@ describe("Product Studio routes", () => {
     const res = await api("GET", `/projects/${projectId}/studio`);
     expect(res.status).toBe(200);
     expect(res.body.doc).toMatchObject({ projectId, sources: [], domains: [] });
-    // A local project can't hand stories to the factory: it raises GitHub issues.
-    expect(res.body.handoff.ready).toBe(false);
+    // A local project hands stories to the factory too; its pull requests need GitHub.
+    expect(res.body.handoff.ready).toBe(true);
+    expect(res.body.handoff.note).toMatch(/factory is off|no GitHub remote/);
   });
 
   it("drafts the vision file from a paragraph, saved through the vision route", async () => {

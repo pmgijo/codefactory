@@ -223,6 +223,7 @@ export class StudioBrainstorms {
         issue: null,
         handedAt: null,
         jira: null,
+        factoryItemId: null,
         fromBrainstorm: true,
         kind: "story" as const,
         evidence: [],

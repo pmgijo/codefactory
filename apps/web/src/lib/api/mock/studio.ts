@@ -75,16 +75,16 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     return view(projectId);
   };
   const client: StudioApi = {
-    // The mock hands stories over at once, with made-up issue numbers.
+    // The mock hands stories over at once, as made-up factory items.
     handStories: async (projectId, storyIds) => {
-      const handed: { storyId: string; number: number; url: string; jiraKey: null }[] = [];
+      const handed: { storyId: string; itemId: string; jiraKey: null }[] = [];
       const v = await change(projectId, (d) =>
         eachStory(d, (s) => {
           if (!storyIds.includes(s.id) || s.status !== "accepted") return s;
           issue += 1;
-          const url = `https://github.com/example/loans/issues/${issue}`;
-          handed.push({ storyId: s.id, number: issue, url, jiraKey: null });
-          return { ...s, status: "handed", issue: { number: issue, url }, handedAt: now() };
+          const itemId = `item-${issue}`;
+          handed.push({ storyId: s.id, itemId, jiraKey: null });
+          return { ...s, status: "handed", factoryItemId: itemId, handedAt: now() };
         }),
       );
       return { view: v, handed, failed: [], jiraError: null };

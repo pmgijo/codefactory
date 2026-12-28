@@ -95,6 +95,7 @@ function newStory(
     issue: null,
     handedAt: null,
     jira: null,
+    factoryItemId: null,
     fromBrainstorm: false,
     kind: "story" as const,
     evidence: s.evidence.slice(0, 40),

@@ -28,6 +28,7 @@ const story = (title: string, summary: string, criteria: string[], kind: StudioS
     issue: null,
     handedAt: null,
     jira: null,
+    factoryItemId: null,
     fromBrainstorm: false,
     evidence: [],
     kind,

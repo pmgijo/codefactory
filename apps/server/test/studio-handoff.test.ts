@@ -1,6 +1,11 @@
 import { type Project, type StudioDoc, StudioDoc as StudioDocSchema } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { issueBody, type StudioFactoryPort, storyProgress } from "../src/services/studio/handoff";
+import {
+  issueBody,
+  type StudioFactoryDraft,
+  type StudioFactoryPort,
+  storyProgress,
+} from "../src/services/studio/handoff";
 import { epicLegacy } from "../src/services/studio/legacy-handoff";
 import type { StudioStore } from "../src/services/studio/store";
 import { allStories } from "../src/services/studio/stories";
@@ -59,18 +64,13 @@ function setup(kind: "github" | "local" = "github", jiraOn = false) {
     recordBytes: () => 0,
     workBytes: () => 0,
   } as unknown as StudioStore;
-  const raised: { title: string; body: string; labels: string[] }[] = [];
+  const raised: StudioFactoryDraft[] = [];
   const jiraRaised: { type: string; summary: string; parentKey?: string | null }[] = [];
   const port: StudioFactoryPort = {
-    createIssue: async (_projectId, req) => {
-      raised.push(req);
-      return {
-        number: 41 + raised.length,
-        url: `https://github.com/o/r/issues/${41 + raised.length}`,
-      };
+    createItem: (_projectId, draft) => {
+      raised.push(draft);
+      return { id: `item-${raised.length}` };
     },
-    issues: () => [],
-    prs: () => [],
     factoryItems: () => [],
     jira: {
       linked: () => (jiraOn ? "PAY on bank.atlassian.net" : null),
@@ -100,20 +100,19 @@ function setup(kind: "github" | "local" = "github", jiraOn = false) {
 }
 
 describe("Product Studio hand-off", () => {
-  it("raises a labelled issue per accepted story and locks it", async () => {
+  it("puts each accepted story straight into the factory's queue and locks it", async () => {
     const { studio, raised } = setup();
     const res = await studio.handoffWork.hand("p1", ["a", "b"]);
-    expect(res.handed).toEqual([
-      { storyId: "a", number: 42, url: "https://github.com/o/r/issues/42", jiraKey: null },
-    ]);
+    expect(res.handed).toEqual([{ storyId: "a", itemId: "item-1", jiraKey: null }]);
     expect(res.failed).toEqual([{ storyId: "b", message: "Accept it first" }]);
-    expect(raised[0]?.labels).toEqual(["codefactory-factory", "factory:feature"]);
-    expect(raised[0]?.body).toContain("- [ ] It works");
-    expect(raised[0]?.body).toContain("Source: Credit policy 4.2.1");
+    expect(raised[0]).toMatchObject({ workKey: "studio:a", type: "feature", score: 0.9 });
+    expect(raised[0]?.summary).toContain("- [ ] It works");
+    expect(raised[0]?.summary).toContain("Source: Credit policy 4.2.1");
+    expect(raised[0]?.summary).toContain("Epic: Book visits, part 1 of 2");
     // No vision file here, so no quality bar is added.
-    expect(raised[0]?.body).not.toContain("Applies to every story");
+    expect(raised[0]?.summary).not.toContain("Applies to every story");
     const handed = res.view.doc.domains[0]?.capabilities[0]?.epics[0]?.stories[0];
-    expect(handed).toMatchObject({ status: "handed", issue: { number: 42 } });
+    expect(handed).toMatchObject({ status: "handed", factoryItemId: "item-1" });
     // The factory is off for this project: hand-off works, with a note.
     expect(res.view.handoff).toMatchObject({ ready: true });
     expect(res.view.handoff.note).toMatch(/factory is off/);
@@ -125,7 +124,7 @@ describe("Product Studio hand-off", () => {
     const { studio, jiraRaised } = setup("github", true);
     expect(studio.view("p1").handoff.jira).toBeNull();
     const res = await studio.handoffWork.hand("p1", ["a"]);
-    expect(res.handed[0]?.number).toBe(42);
+    expect(res.handed[0]?.itemId).toBe("item-1");
     expect(jiraRaised).toEqual([]);
   });
 
@@ -199,35 +198,24 @@ describe("Product Studio hand-off", () => {
     expect(body).toContain("`type` (string), one of: DESKTOP, VISIT");
   });
 
-  it("isn't available on a local project", async () => {
-    const { studio } = setup("local");
-    expect(studio.view("p1").handoff.ready).toBe(false);
-    await expect(studio.handoffWork.hand("p1", ["a"])).rejects.toThrow(/no GitHub remote/);
+  it("hands over on a local project too, saying pull requests need GitHub", async () => {
+    const { studio, raised } = setup("local");
+    expect(studio.view("p1").handoff.ready).toBe(true);
+    const res = await studio.handoffWork.hand("p1", ["a"]);
+    expect(res.handed).toHaveLength(1);
+    expect(raised).toHaveLength(1);
   });
 
-  it("follows the issue to its pull request and the merge", () => {
-    const issue = { number: 42, state: "open" } as never;
-    const pr = (state: string) =>
-      ({ number: 7, url: "https://github.com/o/r/pull/7", state, linkedIssues: [42] }) as never;
-    const item = {
-      id: "i1",
-      issue: { number: 42 },
-      builderSessionId: "s1",
-      stage: "building",
-    } as never;
-    expect(storyProgress(42, { issues: [issue], prs: [], items: [] }).stage).toBe("waiting");
-    expect(storyProgress(42, { issues: [issue], prs: [pr("open")], items: [item] })).toMatchObject({
-      stage: "pr_open",
-      pr: { number: 7 },
-      factoryItemId: "i1",
-      sessionId: "s1",
-    });
-    expect(storyProgress(42, { issues: [issue], prs: [pr("merged")], items: [] }).stage).toBe(
-      "merged",
-    );
-    const closed = { number: 42, state: "closed" } as never;
-    expect(storyProgress(42, { issues: [closed], prs: [pr("closed")], items: [] }).stage).toBe(
-      "closed",
-    );
+  it("follows the factory item to its pull request and the merge", () => {
+    const item = (stage: string, pr: unknown = null) =>
+      ({ id: "i1", stage, pr, builderSessionId: "s1" }) as never;
+    expect(storyProgress(undefined).stage).toBe("waiting");
+    expect(storyProgress(item("backlog")).stage).toBe("waiting");
+    expect(storyProgress(item("building")).stage).toBe("building");
+    expect(
+      storyProgress(item("verifying", { number: 7, url: "https://github.com/o/r/pull/7" })),
+    ).toMatchObject({ stage: "pr_open", pr: { number: 7 }, factoryItemId: "i1", sessionId: "s1" });
+    expect(storyProgress(item("merged")).stage).toBe("merged");
+    expect(storyProgress(item("rejected")).stage).toBe("closed");
   });
 });

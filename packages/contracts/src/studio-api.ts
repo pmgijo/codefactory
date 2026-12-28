@@ -15,12 +15,12 @@ import { StudioLegacyView } from "./studio-legacy";
  * `pr_open`, `merged`, or `closed` (the issue was closed without a merged pull request).
  */
 export const StudioStoryProgress = z.object({
-  stage: z.enum(["waiting", "pr_open", "merged", "closed"]),
+  stage: z.enum(["waiting", "building", "pr_open", "merged", "closed"]),
   pr: z
     .object({ number: z.int().positive(), url: z.string(), state: z.string() })
     .nullable()
     .default(null),
-  /** The factory work item that took the issue in, when there is one. */
+  /** The factory work item that took it, when there is one. */
   factoryItemId: z.string().nullable().default(null),
   /** The factory's builder session, for a link to it. */
   sessionId: z.string().nullable().default(null),
@@ -193,14 +193,14 @@ export const HandStudioStoriesResponse = z.object({
   handed: z.array(
     z.object({
       storyId: Id,
-      number: z.int().positive(),
-      url: z.string(),
+      /** The factory work item it became. */
+      itemId: Id,
       /** The Jira story raised beside it, when the project is linked to Jira. */
       jiraKey: z.string().nullable().default(null),
     }),
   ),
   failed: z.array(z.object({ storyId: Id, message: z.string() })),
-  /** What went wrong on the Jira side; the GitHub issues were raised all the same. */
+  /** What went wrong on the Jira side; the work items were made all the same. */
   jiraError: z.string().nullable().default(null),
 });
 export type HandStudioStoriesResponse = z.infer<typeof HandStudioStoriesResponse>;

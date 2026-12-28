@@ -229,6 +229,8 @@ export const StudioStory = z.object({
   fromBrainstorm: z.boolean().default(false),
   /** Evidence ids it rests on. */
   evidence: z.array(z.string()).max(40).default([]),
+  /** The factory work item it was handed to, once handed. */
+  factoryItemId: z.string().nullable().default(null),
   /** A bug: something the app does, but differently from the legacy app it replaces. */
   kind: z.enum(["story", "bug"]).default("story"),
 });

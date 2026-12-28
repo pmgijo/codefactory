@@ -896,9 +896,28 @@ export function createServices(opts: ServicesOptions): AppServices {
       }
     },
     factory: {
-      createIssue: (projectId, req) => github.createIssue(projectId, req),
-      issues: (projectId) => github.data.issues(projectId, "all", 1_000),
-      prs: (projectId) => github.data.prs(projectId, "all", 500),
+      // A handed story goes straight into the factory's queue, already typed.
+      createItem: (projectId, draft) =>
+        factory.data.createItem({
+          projectId,
+          workKey: draft.workKey,
+          title: draft.title,
+          summary: draft.summary,
+          source: "studio",
+          stage: "backlog",
+          acceptanceCriteria: draft.acceptanceCriteria,
+          score: draft.score,
+          type: draft.type,
+          classification: {
+            type: draft.type,
+            confidence: "high",
+            rationale: "Accepted in Product Studio and handed over as this type.",
+            by: "user",
+            at: new Date().toISOString(),
+          },
+          trust: "trusted",
+          note: "Handed over from Product Studio",
+        }),
       factoryItems: (projectId) => factory.data.items(projectId),
       jira: {
         linked: (projectId) => {

@@ -247,6 +247,7 @@ export class StudioSignals {
           issue: null,
           handedAt: null,
           jira: null,
+          factoryItemId: null,
           fromBrainstorm: false,
           kind: "story" as const,
           evidence: [],

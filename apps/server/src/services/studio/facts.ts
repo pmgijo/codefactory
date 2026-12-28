@@ -97,6 +97,7 @@ export function gapWork(
           issue: null,
           handedAt: null,
           jira: null,
+          factoryItemId: null,
           fromBrainstorm: false,
           evidence: [],
           kind: "story",
