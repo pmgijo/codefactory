@@ -1,5 +1,5 @@
 import type { StudioScan, StudioView } from "@codefactory/contracts";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { liveFindings } from "./evidence-list";
 import { buildTiers } from "./review-tiers";
@@ -117,6 +117,7 @@ export function SynthSteps({
           }
         />
       </li>
+      {running && run && p && p.total > 0 && <NowDebating run={run} />}
       <li>
         <Row
           mark={<StepMark n={4} state={state(done, gating)} />}
@@ -142,5 +143,51 @@ export function SynthSteps({
         />
       </li>
     </ol>
+  );
+}
+
+/**
+ * The capabilities being debated right now, each with the round it's in and how long it has
+ * run, so a long run reads as slow and not stuck. The count above moves only as each one finishes.
+ */
+function NowDebating({ run }: { run: StudioScan }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(t);
+  }, []);
+  const live = new Map<string, { about: string; round: number; since: number }>();
+  for (const t of run.debate) {
+    if (!t.capabilityId) continue;
+    const at = new Date(t.at).getTime();
+    const was = live.get(t.capabilityId);
+    live.set(t.capabilityId, {
+      about: t.about,
+      round: Math.max(was?.round ?? 1, t.round),
+      since: Math.min(was?.since ?? at, at),
+    });
+  }
+  const running = new Set(
+    run.debate.filter((t) => t.status === "running" && t.capabilityId).map((t) => t.capabilityId),
+  );
+  const rows = [...live.entries()].filter(([id]) => running.has(id)).map(([, v]) => v);
+  if (rows.length === 0) return null;
+  const clock = (since: number) => {
+    const secs = Math.max(0, Math.round((now - since) / 1_000));
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  };
+  return (
+    <li className="pb-1 pl-6.5 text-2xs text-muted-foreground" data-testid="studio-now-debating">
+      <p>Debating now, three at a time; the count moves as each one finishes:</p>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.about} className="flex gap-2 tabular-nums">
+            <span className="min-w-0 flex-1 truncate">{r.about}</span>
+            <span className="shrink-0">round {r.round} of 3</span>
+            <span className="w-10 shrink-0 text-right">{clock(r.since)}</span>
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }
