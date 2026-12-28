@@ -258,6 +258,7 @@ export function breakdownBrief(
     "",
     "In the answer:",
     '- An epic\'s "title" is the outcome in under 70 characters, starting with a verb, such as "Let members pay online": no file names or jargon.',
+    '- An epic\'s "summary" is for the product owner deciding on it: one or two plain sentences on what people can\'t do today and what they can do once it is done. Notes for whoever builds it (files, endpoints, order, sizes, what is blocked, who reviews the code) go in a story\'s "summary".',
     '- "acceptanceCriteria": what a test can check. Quote a rule\'s clause where the evidence gives one.',
     '- What is already there keeps its "id" and wording unless the evidence changes what it must do, and a story the person decided on stays. A new one has "id": null.',
     '- "source": what calls for the epic: kind "goal" (ref = the goal id), "source" (ref = the evidence id; label = the clause or section, such as "Security policy 4.2") or "code". "evidence": the ids each epic and story rests on.',

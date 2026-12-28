@@ -30,6 +30,8 @@ export interface BrokenRequest {
   line: string;
   /** Refused outright, rather than part of it lost. */
   refused: boolean;
+  /** Nothing there does it at all (`dead-ends.ts`), rather than two halves that don't fit. */
+  absent?: boolean;
   /** The sending line, as path:line. */
   at: string;
 }

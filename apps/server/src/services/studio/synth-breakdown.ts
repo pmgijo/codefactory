@@ -1,4 +1,5 @@
 import type { StudioCapability, StudioDispute, StudioDoc } from "@codefactory/contracts";
+import { withNotesInStory } from "./build-notes";
 import { breakdownEpics } from "./changes";
 import { searchCode, searchTerms, unitsOf } from "./code-index";
 import { type DebateLog, debate } from "./debate";
@@ -41,9 +42,10 @@ export async function breakDown(
     users: doc.scans.find((s) => s.id === runId)?.users ?? [],
   });
   if ("error" in result) return null;
-  const epics = breakdownEpics(cap, result.answer).map((e) =>
-    e.decision ? e : { ...e, decision: result.decision },
-  );
+  const had = new Set(cap.epics.map((e) => e.id));
+  const epics = breakdownEpics(cap, result.answer)
+    .map((e) => (had.has(e.id) ? e : withNotesInStory(e)))
+    .map((e) => (e.decision ? e : { ...e, decision: result.decision }));
   return {
     cap: { ...cap, epics, decision: cap.decision ?? result.decision },
     turns: result.turns,

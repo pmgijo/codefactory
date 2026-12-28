@@ -15,6 +15,7 @@ import { eachLimited } from "./ask";
 import { blankChange, mergesOf, proposeMap } from "./changes";
 import { codeStatus } from "./codebase";
 import { codeClaims, dropInBacklog } from "./coverage";
+import { deadEnds } from "./dead-ends";
 import { type DebateLog, debate } from "./debate";
 import { parityWork } from "./parity-work";
 import { type BrokenRequest, brokenRequests } from "./requests";
@@ -424,7 +425,11 @@ export class StudioSynthesis extends StudioRunRecord {
     log: DebateLog,
   ): Promise<BrokenRequest[]> {
     const doc = this.studio.doc(projectId);
-    return brokenRequests(this.studio, projectId, doc, log.usage, area?.code).catch(() => []);
+    return Promise.all(
+      [brokenRequests, deadEnds].map((find) =>
+        find(this.studio, projectId, doc, log.usage, area?.code).catch(() => []),
+      ),
+    ).then((found) => found.flat());
   }
 
   private async breakDownOne(projectId: string, runId: string, capabilityId: string) {

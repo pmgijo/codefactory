@@ -100,7 +100,7 @@ export function knownGaps(
       id: `request-${b.at}`.slice(0, 200),
       name: b.name,
       summary: b.line,
-      state: "partial",
+      state: b.absent ? "missing" : "partial",
       gap: { impact: b.refused ? "high" : "medium", line: b.line },
     }),
   }));

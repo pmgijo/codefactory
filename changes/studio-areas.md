@@ -10,3 +10,5 @@ section: added
 - **Progress while the old app is read.** Its code shows module by module: waiting, being read, done or failed, with the features, rules and calls to other systems found in each. A website shows its three stages and how many pages are read.
 - **Modernising before anything is built.** With no code in the new app yet, a gap analysis plans everything the old app does, from its website or its code, and the page says there is nothing to compare yet.
 - **Broken forms are found.** A gap analysis compares what each screen sends with what the server accepts, so a form whose messages are refused, or that loses something people typed, shows up in **Decisions** even when both sides look finished.
+- **Dead ends are found.** A gap analysis lists every request a screen makes to an address the server doesn't have, and every "coming soon", so a button that can't work shows up in **Decisions** each time, not only when an agent happens to notice it.
+- **Plainer decisions.** What you read when deciding on work says what people gain. Notes for whoever builds it, such as files, order and reviews, are in its stories.
