@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   STUDIO_CODE_SOURCE,
   type StudioCapability,
@@ -6,6 +5,7 @@ import {
   type StudioDomain,
 } from "@codefactory/contracts";
 import { heldBack } from "./changes";
+import { mapIds, stableId } from "./ids";
 import { overlap } from "./value-gate";
 
 /**
@@ -57,8 +57,10 @@ export function seedMap(doc: StudioDoc): StudioDomain[] {
         }));
         continue;
       }
+      const at = out.findIndex((d) => key(d.name) === key(area.name));
+      const taken = mapIds(out);
       const cap: StudioCapability = {
-        id: randomUUID(),
+        id: stableId("cap", `${area.name} ${c.name}`, taken),
         name: c.name,
         summary: c.summary,
         ...fact,
@@ -69,10 +71,17 @@ export function seedMap(doc: StudioDoc): StudioDomain[] {
         builtCheck: null,
         confirmed: null,
       };
-      const at = out.findIndex((d) => key(d.name) === key(area.name));
       out =
         at < 0
-          ? [...out, { id: randomUUID(), name: area.name, summary: "", capabilities: [cap] }]
+          ? [
+              ...out,
+              {
+                id: stableId("dom", area.name, taken),
+                name: area.name,
+                summary: "",
+                capabilities: [cap],
+              },
+            ]
           : out.map((d, i) => (i === at ? { ...d, capabilities: [...d.capabilities, cap] } : d));
     }
   return out;

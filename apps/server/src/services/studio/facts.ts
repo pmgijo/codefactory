@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   STUDIO_CODE_SOURCE,
   type StudioCapability,
@@ -7,6 +6,7 @@ import {
   type StudioDomain,
 } from "@codefactory/contracts";
 import { blankChange, splitNewCapability } from "./changes";
+import { mapIds, stableId } from "./ids";
 
 /**
  * What the code already does is a fact, not a decision: a built or partly built capability the
@@ -38,7 +38,12 @@ export function placeCap(
   if (at < 0)
     return [
       ...domains,
-      { id: randomUUID(), name: area || "Other", summary: "", capabilities: [bare] },
+      {
+        id: stableId("dom", area || "Other", mapIds(domains)),
+        name: area || "Other",
+        summary: "",
+        capabilities: [bare],
+      },
     ];
   return domains.map((d, i) => (i === at ? { ...d, capabilities: [...d.capabilities, bare] } : d));
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { StudioChange, StudioDomain, StudioEpic, StudioStory } from "@codefactory/contracts";
+import { mapIds, stableId } from "./ids";
 
 /** One accepted change applied to the map. */
 
@@ -24,7 +25,7 @@ export function applyChange(domains: StudioDomain[], change: StudioChange): Stud
       let domain = next.find((d) => key(d.name) === key(change.domain));
       if (!domain) {
         domain = {
-          id: randomUUID(),
+          id: stableId("dom", change.domain || "Other", mapIds(next)),
           name: change.domain || "Other",
           summary: "",
           capabilities: [],

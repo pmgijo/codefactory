@@ -33,8 +33,8 @@ const WHAT = {
   all: {
     title: "Clear all of Product Studio's data for this project?",
     lines: [
-      "Deleted: sources and their saved text, findings, the backlog and its decisions, synthesis runs and debates, signals, brainstorms, and the current-state map.",
-      "Kept: files in your repository, such as the vision file and the legacy inventory, and the usage already counted.",
+      "Deleted: sources and their saved text, findings, decisions still waiting, synthesis runs and debates, signals, brainstorms, and the current-state map.",
+      "Kept: files in your repository (the vision file, the accepted map in .codefactory/studio/map and the legacy inventory), so the map comes back from them, and the usage already counted.",
       "This can't be undone.",
     ],
     button: "Clear all Studio data",

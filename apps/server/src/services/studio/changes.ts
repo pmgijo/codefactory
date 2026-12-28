@@ -7,6 +7,7 @@ import type {
   StudioEvidence,
   StudioStory,
 } from "@codefactory/contracts";
+import { stableId } from "./ids";
 import type { BreakdownAnswer, MapAnswer } from "./synth-prompts";
 
 /**
@@ -20,11 +21,11 @@ const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 /** True when the person decided on the story, or added it: it is theirs. */
 export const decided = (s: StudioStory) => s.status !== "proposed" || s.fromBrainstorm;
 
-/** The map the panel settled, with ids kept for what was already there. */
 /** Turned down as built: the person said no, or the vision check found it short. */
 export const heldBack = (c: StudioCapability) =>
   c.confirmed === "no" || (c.builtCheck?.verdict === "short" && c.confirmed !== "yes");
 
+/** The map the panel settled, with ids kept for what was already there. */
 export function proposeMap(
   current: StudioDomain[],
   answer: MapAnswer,
@@ -34,8 +35,10 @@ export function proposeMap(
   const byName = new Map(current.flatMap((d) => d.capabilities.map((c) => [key(c.name), c])));
   const domains = new Map(current.map((d) => [key(d.name), d]));
   const used = new Set<string>();
+  const taken = new Set([...current.map((d) => d.id), ...caps.keys()]);
   const out: StudioDomain[] = answer.domains.map((d) => {
     const was = domains.get(key(d.name));
+    const domainId = was?.id ?? stableId("dom", d.name, taken);
     const capabilities: StudioCapability[] = [];
     for (const c of d.capabilities) {
       const prev = (c.id && caps.get(c.id)) || byName.get(key(c.name));
@@ -43,7 +46,7 @@ export function proposeMap(
       if (prev) used.add(prev.id);
       for (const m of c.mergeIds) used.add(m);
       capabilities.push({
-        id: prev?.id ?? randomUUID(),
+        id: prev?.id ?? stableId("cap", `${d.name} ${c.name}`, taken),
         // What is on the map keeps its words: a run finds gaps, it doesn't reword.
         name: prev?.name ?? c.name,
         summary: prev?.summary || c.summary,
@@ -60,7 +63,7 @@ export function proposeMap(
       });
     }
     return {
-      id: was?.id ?? randomUUID(),
+      id: domainId,
       name: d.name,
       summary: d.summary || (was?.summary ?? ""),
       capabilities,

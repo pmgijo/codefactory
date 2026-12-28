@@ -27,6 +27,7 @@ import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { settleInterrupted } from "./interrupted";
 import { StudioLegacy } from "./legacy";
+import { adoptMap, syncMap } from "./map-files";
 import { StudioParityWork } from "./parity";
 import { StudioReviewWork } from "./review";
 import { StudioReworkWork } from "./review-rework";
@@ -152,11 +153,12 @@ export class StudioService {
 
   /** The project's record, or a new empty one (not saved until something changes). */
   doc(projectId: string): StudioDoc {
-    this.deps.project(projectId);
-    const found = this.deps.store.find(projectId);
-    if (found) return settleInterrupted(this, found);
+    const { path } = this.deps.project(projectId);
     const at = this.now().toISOString();
-    return StudioDoc.parse({ projectId, createdAt: at, updatedAt: at });
+    // The map in the repository wins when it changed since this machine last wrote or read it.
+    const found = this.deps.store.find(projectId);
+    if (found) return settleInterrupted(this, adoptMap(found, path, at));
+    return adoptMap(StudioDoc.parse({ projectId, createdAt: at, updatedAt: at }), path, at);
   }
 
   /**
@@ -230,7 +232,10 @@ export class StudioService {
   /** Change the record and save it whole; answers the saved record. */
   update(projectId: string, change: (doc: StudioDoc) => StudioDoc): StudioDoc {
     const next = change(this.doc(projectId));
-    return this.deps.store.save({ ...next, updatedAt: this.now().toISOString() });
+    const at = this.now().toISOString();
+    // A changed map is written to the repository too, so it follows the code.
+    const { path } = this.deps.project(projectId);
+    return this.deps.store.save(syncMap({ ...next, updatedAt: at }, path, at));
   }
 
   /**
