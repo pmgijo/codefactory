@@ -21,13 +21,35 @@ import { usageText } from "./synth-bits";
 type Filter = "waiting" | ChangeKind | "split" | "all";
 
 const FILTERS: { key: Filter; label: string; title: string }[] = [
-  { key: "waiting", label: "Waiting", title: "Changes you haven't decided yet" },
-  { key: "decide", label: "To decide", title: "Sources or specialists disagree: pick a side" },
-  { key: "new", label: "New", title: "Adds a capability, epic or story" },
-  { key: "changed", label: "Changed", title: "Changes something already on the map" },
-  { key: "retire", label: "Retire", title: "Folds capabilities into another" },
-  { key: "split", label: "Specialists split", title: "Not every specialist agreed" },
-  { key: "all", label: "All", title: "Everything from this synthesis, decided or not" },
+  {
+    key: "waiting",
+    label: "Waiting",
+    title: "Every change you haven't accepted or rejected yet.",
+  },
+  {
+    key: "decide",
+    label: "Pick a side",
+    title:
+      "Two sources, or two specialists, say different things. Nothing changes until you choose which one to go with.",
+  },
+  { key: "new", label: "New", title: "Adds a capability, epic or story to the map." },
+  {
+    key: "changed",
+    label: "Changed",
+    title: "Changes something already on the map: its status, name, description or gap.",
+  },
+  {
+    key: "retire",
+    label: "Retire",
+    title: "Folds capabilities that describe the same thing into one.",
+  },
+  {
+    key: "split",
+    label: "Specialists disagree",
+    title:
+      "The specialists who reviewed this change (customer experience, policy and risk, codebase, users) didn't all agree. Worth reading their views before you decide.",
+  },
+  { key: "all", label: "All", title: "Everything from this synthesis, decided or not." },
 ];
 
 /** The changes under review: those of every synthesis with changes waiting, else the latest. */
@@ -190,6 +212,9 @@ export function ChangesReview({
             ),
           )}
         </div>
+        <p className="text-2xs text-muted-foreground" data-testid="studio-filter-help">
+          {FILTERS.find((f) => f.key === filter)?.title}
+        </p>
         {agreed && (
           <details className="group text-xs">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-2xs text-muted-foreground hover:text-foreground">

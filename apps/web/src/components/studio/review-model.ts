@@ -18,7 +18,7 @@ export const KIND_LABEL: Record<ChangeKind, string> = {
   new: "New",
   changed: "Changed",
   retire: "Retire",
-  decide: "To decide",
+  decide: "Pick a side",
 };
 
 /** A change that needs a side picked, not a plain accept. */

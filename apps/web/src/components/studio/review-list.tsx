@@ -160,7 +160,12 @@ function Row({
         )}
         <span className="ml-auto flex shrink-0 items-center gap-2 text-2xs">
           {!done && change.op !== "dispute" && disputed(view.doc, change) && (
-            <span className="text-status-waiting">Specialists split</span>
+            <span
+              className="text-status-waiting"
+              title="The specialists who reviewed this change didn't all agree. Their views are in the panel."
+            >
+              Specialists disagree
+            </span>
           )}
           {done && (
             <span
@@ -205,9 +210,9 @@ export function ReviewList({
       {model.pinned.length > 0 && (
         <section className="border-b border-border">
           <div className="flex h-9 items-center gap-2 bg-status-waiting/5 px-5">
-            <h3 className="text-xs font-semibold">To decide first</h3>
+            <h3 className="text-xs font-semibold">Pick a side first</h3>
             <span className="text-2xs text-muted-foreground">
-              Sources or specialists disagree, so pick a side on each
+              Two sources or two specialists say different things; choose which to go with
             </span>
           </div>
           <ul>{model.pinned.map((c) => row(c, true))}</ul>
