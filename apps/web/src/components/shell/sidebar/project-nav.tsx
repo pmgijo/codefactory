@@ -19,16 +19,17 @@ import {
   SquareKanban,
   Workflow,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { groupTabs } from "@/components/project/project-tabs";
 import { groupOf, sectionAt } from "@/components/project/sections";
 import { useContextDrafts } from "@/lib/context";
 import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
-import { activeSessions } from "@/lib/session-filter";
+import { activeSessions, openSessions } from "@/lib/session-filter";
 import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { rowActive, rowBase } from "./nav-row";
+import { childGroup, rowActive, rowBase } from "./nav-row";
+import { ProjectSessions } from "./project-sessions";
 
 /** Product Studio's four steps, in order; Discovery holds three pages. */
 const STUDIO_STEPS = [
@@ -111,12 +112,15 @@ const Count = ({ children }: { children: ReactNode }) => (
  * A project's entries in the sidebar (§13): its Overview, then three areas, each listing its
  * pages: **Product** (Product Studio's steps, when it's switched on), **Work** (Sessions, Factory,
  * Pull requests, GitHub issues, Jira, Security, Automations) and **Setup** (Context, Settings).
+ * The sessions going on now are listed under Sessions, so each is one click away.
  * With Studio off, Requirements joins Work and Vision joins Setup, as they were before it.
  */
 export function ProjectNav({ project }: { project: Project }) {
   const location = useRouterState({ select: (s) => s.location });
   const studio = useStudioEnabled();
   const sessions = useSnapshotData((s) => activeSessions(s.sessions, project.id).length, 0);
+  const onScreen = /^\/sessions\/([^/]+)/.exec(location.pathname)?.[1];
+  const open = useSnapshotData((s) => openSessions(s.sessions, project.id, onScreen), []);
   const decisions =
     useOverview().data?.projects.find((p) => p.projectId === project.id)?.analysis?.decisions ?? 0;
   const toReview = useContextDrafts(project.id).data?.drafts.length ?? 0;
@@ -171,15 +175,21 @@ export function ProjectNav({ project }: { project: Project }) {
           },
           studio,
         ).map((t) => (
-          <SideLink
-            key={t.label}
-            link={t.link}
-            active={group === "work" && t.on}
-            icon={WORK_ICON[t.label] ?? <Hammer />}
-            after={t.count !== undefined && <Count>{t.count}</Count>}
-          >
-            {t.label}
-          </SideLink>
+          <Fragment key={t.label}>
+            <SideLink
+              link={t.link}
+              active={group === "work" && t.on}
+              icon={WORK_ICON[t.label] ?? <Hammer />}
+              after={t.count !== undefined && <Count>{t.count}</Count>}
+            >
+              {t.label}
+            </SideLink>
+            {t.label === "Sessions" && open.length > 0 && (
+              <div className={childGroup} data-testid="sidebar-open-sessions">
+                <ProjectSessions sessions={open} />
+              </div>
+            )}
+          </Fragment>
         ))}
       </Section>
       <Section label="Setup" mark="bg-muted-foreground/50">

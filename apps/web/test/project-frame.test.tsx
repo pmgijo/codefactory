@@ -37,6 +37,8 @@ describe("project tab bar", () => {
     const nav = within(await screen.findByTestId("sidebar-project-nav"));
     const links = nav
       .getAllByRole("link")
+      // The sessions going on now are listed under Sessions.
+      .filter((l) => !l.closest("[data-testid=sidebar-open-sessions]"))
       .map((l) => l.textContent?.replace(/\s*\d.*$/, "").trim());
     expect(links[0]).toBe("Overview");
     // Every page of Work and Setup is one click away in the sidebar, under its area.
@@ -51,6 +53,13 @@ describe("project tab bar", () => {
       "Context",
       "Settings",
     ]);
+  });
+
+  it("lists the sessions going on now under Sessions", async () => {
+    renderWithClient(<SidebarNav projectId={PROJECT} />, createMockClient(), { withRouter: true });
+    const open = within(await screen.findByTestId("sidebar-open-sessions"));
+    const links = open.getAllByRole("link").map((l) => l.getAttribute("href") ?? "");
+    expect(links.every((href) => href.startsWith("/sessions/"))).toBe(true);
   });
 
   it("says how to set up a tab with nothing connected behind it", async () => {
