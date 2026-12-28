@@ -19,6 +19,12 @@ import { allStories, mapStories } from "./stories";
 import type { StudioService } from "./studio-service";
 import { visionFile } from "./vision";
 
+/**
+ * Whether handing stories to the factory also raises them in a linked Jira project. Off: the
+ * person chose to keep hand-off to the local factory only. The Jira code stays for when it's back.
+ */
+const RAISE_IN_JIRA = false;
+
 /** What the hand-off needs from GitHub and the factory. */
 export interface StudioFactoryPort {
   createIssue(
@@ -149,7 +155,12 @@ export class StudioHandoffWork {
       : intake && intake !== "github"
         ? `This project's factory takes its work from ${FACTORY_INTAKE_SOURCE_NAMES[intake]}, so it won't pick these issues up until its intake is GitHub issues.`
         : null;
-    return { ready: true, reason: null, note, jira: this.jiraLink(project.id) };
+    return {
+      ready: true,
+      reason: null,
+      note,
+      jira: RAISE_IN_JIRA ? this.jiraLink(project.id) : null,
+    };
   }
 
   private jiraLink(projectId: string): string | null {
@@ -236,7 +247,7 @@ export class StudioHandoffWork {
     const handed: HandStudioStoriesResponse["handed"] = [];
     const failed: HandStudioStoriesResponse["failed"] = [];
     // Jira is a mirror: the first refusal stops it for this hand-off, and the issues still go.
-    let jira = this.jiraLink(projectId) ? this.port.jira : undefined;
+    let jira = RAISE_IN_JIRA && this.jiraLink(projectId) ? this.port.jira : undefined;
     let jiraError: string | null = null;
     for (const id of storyIds) {
       if (!rows.some((r) => r.story.id === id))

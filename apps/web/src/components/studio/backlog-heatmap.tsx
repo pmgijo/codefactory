@@ -1,9 +1,11 @@
 import type { StudioCapability, StudioDomain, StudioView } from "@codefactory/contracts";
 import { History } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
-import { capabilitySummary } from "@/lib/studio-backlog";
+import { capabilitySummary, storyRows } from "@/lib/studio-backlog";
 import { legacyFeatures } from "@/lib/studio-legacy";
+import { cn } from "@/lib/utils";
 import { CapabilityPanel } from "./capability-panel";
+import { HandToFactory } from "./hand-dialog";
 import { C, Impact, type Mark, StatusMark } from "./node-parts";
 import { Legend, NeedsYou } from "./node-widgets";
 import { BreakDownButton } from "./synth-bits";
@@ -27,6 +29,19 @@ const TILE: Record<"done" | "partial" | "missing", CSSProperties> = {
 export function BacklogHeatmap({ projectId, view }: { projectId: string; view: StudioView }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<string | null>(null);
+  // Capabilities ticked for sending to the factory; their accepted stories go.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const pick = (ids: string[], on: boolean) =>
+    setPicked((p) => {
+      const next = new Set(p);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const pickedRows = storyRows(view.doc, view.progress).filter((r) => picked.has(r.capability.id));
+  const ready = pickedRows.filter((r) => r.story.status === "accepted").length;
   const domains = view.doc.domains;
   const progress = view.progress;
   const legacy = new Set<string>();
@@ -65,7 +80,8 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
             onDecide={() => setFilter("decide")}
             onGaps={() => setFilter("impact")}
           />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-2xs text-muted-foreground">Each box is a capability</span>
             <Legend />
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -83,6 +99,32 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
             </select>
           </label>
         </div>
+        {picked.size > 0 && (
+          <div
+            className="flex shrink-0 items-center gap-3 border-y border-border bg-accent/40 px-5 py-1.5"
+            data-testid="studio-heatmap-selection"
+          >
+            <span className="text-xs">
+              {picked.size} {picked.size === 1 ? "capability" : "capabilities"} selected · {ready}{" "}
+              accepted {ready === 1 ? "story" : "stories"} ready to send
+            </span>
+            <button
+              type="button"
+              onClick={() => setPicked(new Set())}
+              className="text-2xs text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+            <div className="ml-auto">
+              <HandToFactory
+                projectId={projectId}
+                view={view}
+                rows={pickedRows}
+                onDone={() => setPicked(new Set())}
+              />
+            </div>
+          </div>
+        )}
         <div
           className="min-h-0 flex-1 overflow-auto px-5 pt-1 pb-4 scroll-thin"
           style={{ color: C.text }}
@@ -98,6 +140,8 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                 legacy={legacy}
                 selected={selected}
                 onSelect={(id) => setSelected(id === selected ? null : id)}
+                picked={picked}
+                onPick={pick}
                 breakDown={(c) =>
                   c.state !== "built" && c.epics.length === 0 ? (
                     <BreakDownButton projectId={projectId} view={view} capabilityId={c.id} />
@@ -128,6 +172,8 @@ function DomainColumn({
   legacy,
   selected,
   onSelect,
+  picked,
+  onPick,
   breakDown,
 }: {
   domain: StudioDomain;
@@ -139,6 +185,8 @@ function DomainColumn({
   legacy: Set<string>;
   selected: string | null;
   onSelect: (id: string) => void;
+  picked: Set<string>;
+  onPick: (ids: string[], on: boolean) => void;
   /** The Break down button for a capability with nothing under it yet. */
   breakDown: (c: StudioCapability) => ReactNode;
 }) {
@@ -155,6 +203,18 @@ function DomainColumn({
           <h3 className="min-w-0 flex-1 truncate text-xs font-medium" title={domain.name}>
             {domain.name}
           </h3>
+          {domain.capabilities.length > 0 && (
+            <button
+              type="button"
+              className="text-2xs text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                const ids = domain.capabilities.map((c) => c.id);
+                onPick(ids, !ids.every((id) => picked.has(id)));
+              }}
+            >
+              {domain.capabilities.every((c) => picked.has(c.id)) ? "Clear" : "Select all"}
+            </button>
+          )}
           <span className="text-2xs tabular-nums" style={{ color: C.soft }}>
             {pct}%
           </span>
@@ -181,7 +241,7 @@ function DomainColumn({
           <div
             key={c.id}
             data-look={mark}
-            className="flex flex-col rounded-md transition-[filter] hover:brightness-125"
+            className="group relative flex flex-col rounded-md transition-[filter] hover:brightness-125"
             style={{
               ...TILE[mark],
               ...(on
@@ -191,6 +251,16 @@ function DomainColumn({
               color: C.text,
             }}
           >
+            <input
+              type="checkbox"
+              aria-label={`Select ${c.name} to send to the factory`}
+              checked={picked.has(c.id)}
+              onChange={(e) => onPick([c.id], e.target.checked)}
+              className={cn(
+                "absolute top-2 right-2 z-10 size-3.5",
+                picked.size === 0 && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+              )}
+            />
             <button
               type="button"
               aria-pressed={on}

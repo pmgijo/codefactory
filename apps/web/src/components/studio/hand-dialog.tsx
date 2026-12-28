@@ -10,19 +10,22 @@ import { studioKeys } from "@/lib/studio";
 import type { StoryRow } from "@/lib/studio-backlog";
 
 /**
- * Hand to Factory: confirm in a panel under the selection (no dialog), then raise one GitHub
- * issue per accepted story, labelled for the factory. Stories that aren't accepted are left out and said so.
+ * Send to factory: confirm in a small panel under the button (no dialog), then raise one GitHub
+ * issue per accepted story, labelled for the factory, which builds it. Stories that aren't
+ * accepted, or are already with the factory, are left out and said so.
  */
 export function HandToFactory({
   projectId,
   view,
   rows,
   onDone,
+  variant = "default",
 }: {
   projectId: string;
   view: StudioView;
   rows: StoryRow[];
   onDone: () => void;
+  variant?: "default" | "outline";
 }) {
   const [open, setOpen] = useState(false);
   const project = useProject(projectId);
@@ -55,31 +58,38 @@ export function HandToFactory({
   const { handoff } = view;
   const repo = project?.kind === "github" ? `${project.github.owner}/${project.github.repo}` : null;
   return (
-    <>
+    <div className="relative">
       <Button
         size="sm"
+        variant={variant}
         disabled={accepted.length === 0 || !handoff.ready}
-        title={handoff.reason ?? (accepted.length === 0 ? "Accept the stories first" : undefined)}
-        onClick={() => setOpen(true)}
+        title={
+          handoff.reason ??
+          (accepted.length === 0
+            ? "Nothing is ready yet: open a capability and accept its stories first"
+            : "Raise a GitHub issue per accepted story for the factory to build")
+        }
+        onClick={() => setOpen(!open)}
       >
-        <Factory /> Hand to Factory
+        <Factory /> Send to factory
+        <span className="rounded-full bg-primary-foreground/20 px-1.5 text-2xs tabular-nums">
+          {accepted.length} ready
+        </span>
       </Button>
       {open && (
         <section
-          aria-label="Hand to Factory"
-          className="order-last basis-full space-y-2 rounded-md border border-border bg-panel p-3"
+          aria-label="Send to factory"
+          className="absolute top-full right-0 z-30 mt-1.5 w-[26rem] space-y-2 rounded-md border border-border bg-popover p-3 text-left shadow-lg"
           data-testid="studio-hand-panel"
         >
           <div className="space-y-1">
             <h3 className="text-sm font-medium">
-              Hand {accepted.length} {accepted.length === 1 ? "story" : "stories"} to the factory?
+              Send {accepted.length} {accepted.length === 1 ? "story" : "stories"} to the factory?
             </h3>
             <p className="text-xs text-muted-foreground">
               Each becomes a GitHub issue{repo ? ` in ${repo}` : ""}, labelled for the factory, with
               its acceptance criteria as a checklist. The factory builds it like any other issue,
               and the story follows its pull request until it merges.
-              {handoff.jira &&
-                ` It's raised in Jira too (${handoff.jira}), under an epic for its epic, with a link to the issue.`}
             </p>
           </div>
           <ul className="max-h-48 space-y-1 overflow-y-auto text-xs scroll-thin">
@@ -98,8 +108,8 @@ export function HandToFactory({
           {rows.length > accepted.length && (
             <p className="text-2xs text-muted-foreground">
               {rows.length - accepted.length} selected{" "}
-              {rows.length - accepted.length === 1 ? "story isn't" : "stories aren't"} accepted and
-              will stay here.
+              {rows.length - accepted.length === 1 ? "story isn't" : "stories aren't"} accepted yet
+              or already with the factory, and stay here.
             </p>
           )}
           {handoff.note && <p className="text-xs text-status-waiting">{handoff.note}</p>}
@@ -113,6 +123,6 @@ export function HandToFactory({
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 }

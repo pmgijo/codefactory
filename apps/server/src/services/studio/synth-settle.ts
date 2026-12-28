@@ -7,6 +7,7 @@ import {
   type StudioDomain,
   type StudioScan,
 } from "@codefactory/contracts";
+import { dedupeChanges } from "./change-dedupe";
 import { countBacklog, diffMap, tagEvidence } from "./changes";
 import type { StudioService } from "./studio-service";
 import type { MapAnswer } from "./synth-prompts";
@@ -21,7 +22,24 @@ export type SettleContext = {
   failed: number;
   direct?: boolean;
   disputes: NonNullable<StudioScan["checkpoint"]>["disputes"];
+  /**
+   * A whole-map run replaces every change still waiting from earlier runs, so a re-run never
+   * stacks a second set on the first. A focused run or a breakdown replaces only the waiting
+   * changes it proposes again.
+   */
+  replacesAll?: boolean;
 };
+
+/** What makes two proposed changes the same change, whichever run proposed them. */
+const sameChange = (c: StudioChange) =>
+  [
+    c.op,
+    c.domain,
+    c.capabilityId ?? "",
+    c.epicId ?? "",
+    c.storyId ?? "",
+    c.title.toLowerCase(),
+  ].join("|");
 
 /** End the run: fill an empty map directly, or turn the proposal into changes to review. */
 export function settleRun(
@@ -75,11 +93,16 @@ export function settleRun(
       ...d,
       domains,
       evidence: direct ? tagEvidence(d.evidence, domains) : d.evidence,
-      changes: [
+      changes: dedupeChanges([
         ...changes,
-        ...d.changes.filter((c) => c.status === "pending"),
+        ...d.changes.filter(
+          (c) =>
+            c.status === "pending" &&
+            !ctx.replacesAll &&
+            !changes.some((n) => sameChange(n) === sameChange(c)),
+        ),
         ...decidedChanges.slice(0, STUDIO_DECIDED_CHANGES_KEPT),
-      ],
+      ]),
       scans: d.scans.map((s) =>
         s.id === runId
           ? {

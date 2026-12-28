@@ -287,6 +287,7 @@ export class StudioSynthesis {
       summary: final.summary,
       failed,
       disputes: final.disputes,
+      replacesAll: !focus,
     });
   }
 

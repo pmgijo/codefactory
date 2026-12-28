@@ -106,6 +106,15 @@ export function BacklogPage({
             <Download /> Export rules
           </Button>
         )}
+        {mode !== "list" && view.doc.domains.length > 0 && (
+          <HandToFactory
+            projectId={projectId}
+            view={view}
+            rows={rows}
+            onDone={() => undefined}
+            variant="outline"
+          />
+        )}
         <div className="flex rounded-md border border-input p-0.5" data-testid="studio-mode">
           <Link
             to="/projects/$projectId/studio"

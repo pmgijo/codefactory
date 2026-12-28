@@ -16,6 +16,7 @@ import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
 import type { CompleteUsage } from "../utility";
 import { StudioBrainstorms } from "./brainstorm";
+import { settleDuplicates } from "./change-dedupe";
 import { codeStatus, StudioCodebaseWork, settleCodebase } from "./codebase";
 import { StudioEvidenceWork, settleEvidence } from "./evidence";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
@@ -291,10 +292,12 @@ export class StudioService {
     }
     const running = (job: string) =>
       job === "scan" ? this.anyRunning(doc.projectId, "scan:") : this.isRunning(doc.projectId, job);
-    return settleCodebase(
-      settleEvidence(settleSignals(next, running, why), running, why),
-      running("codebase"),
-      why,
+    return settleDuplicates(
+      settleCodebase(
+        settleEvidence(settleSignals(next, running, why), running, why),
+        running("codebase"),
+        why,
+      ),
     );
   }
 

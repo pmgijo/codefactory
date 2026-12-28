@@ -8,6 +8,17 @@ import {
 } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Layers, Loader2, Sparkles } from "lucide-react";
+import { useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { money, tokens } from "@/components/usage/format";
 import { currentStateDone, useStudioAction } from "@/lib/studio";
@@ -107,6 +118,7 @@ export function SynthesizeButton({
   const running = view.doc.scans.some((s) => s.status === "running");
   const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
   const fresh = newEvidence(view.doc);
+  const [asking, setAsking] = useState(false);
   // With existing code that isn't mapped yet, the button leads to Current state first.
   if (!currentStateDone(view) && !running) {
     return (
@@ -129,33 +141,68 @@ export function SynthesizeButton({
       </Button>
     );
   }
+  const pending = pendingChanges(view.doc).length;
+  const start = () =>
+    run.mutate(focus.trim(), {
+      onSuccess: () => {
+        setAsking(false);
+        onStarted?.();
+        void navigate({
+          to: "/projects/$projectId/studio",
+          params: { projectId },
+          search: { page: "synthesize" },
+        });
+      },
+    });
   return (
-    <Button
-      size="sm"
-      className={className}
-      disabled={running || run.isPending}
-      title="The specialist panel weighs all the findings and the code, debates, and proposes changes for you to review"
-      onClick={() =>
-        run.mutate(focus.trim(), {
-          onSuccess: () => {
-            onStarted?.();
-            void navigate({
-              to: "/projects/$projectId/studio",
-              params: { projectId },
-              search: { page: "synthesize" },
-            });
-          },
-        })
-      }
-    >
-      {running ? <Loader2 className="animate-spin" /> : <Sparkles />}
-      {running ? "Synthesizing…" : "Synthesize"}
-      {!running && fresh > 0 && (
-        <span className="rounded-full bg-primary-foreground/20 px-1.5 text-2xs tabular-nums">
-          {fresh} new
-        </span>
-      )}
-    </Button>
+    <>
+      <Button
+        size="sm"
+        className={className}
+        disabled={running || run.isPending}
+        title="The specialist panel weighs all the findings and the code, debates, and proposes changes for you to review"
+        onClick={() => (pending > 0 ? setAsking(true) : start())}
+      >
+        {running ? <Loader2 className="animate-spin" /> : <Sparkles />}
+        {running ? "Synthesizing…" : "Synthesize"}
+        {!running && fresh > 0 && (
+          <span className="rounded-full bg-primary-foreground/20 px-1.5 text-2xs tabular-nums">
+            {fresh} new
+          </span>
+        )}
+      </Button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {pending} {pending === 1 ? "change is" : "changes are"} still waiting in Review
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {focus.trim()
+                ? `A synthesis of ${focus.trim()} replaces the waiting changes it proposes again and keeps the rest.`
+                : "A new synthesis replaces the waiting changes with a fresh set."}{" "}
+              What you already accepted stays on the map and stays locked.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={() =>
+                void navigate({
+                  to: "/projects/$projectId/studio",
+                  params: { projectId },
+                  search: { page: "review" },
+                })
+              }
+            >
+              Review first
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={start} disabled={run.isPending}>
+              Synthesize again
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 

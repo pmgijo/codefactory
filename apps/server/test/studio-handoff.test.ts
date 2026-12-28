@@ -117,18 +117,12 @@ describe("Product Studio hand-off", () => {
     expect(again.failed[0]?.message).toBe("Already handed to the factory");
   });
 
-  it("raises the story in the linked Jira project too, under an epic", async () => {
+  it("keeps hand-off to the local factory, even with a linked Jira project", async () => {
     const { studio, jiraRaised } = setup("github", true);
-    expect(studio.view("p1").handoff.jira).toBe("PAY on bank.atlassian.net");
+    expect(studio.view("p1").handoff.jira).toBeNull();
     const res = await studio.handoffWork.hand("p1", ["a"]);
-    expect(res.handed[0]?.jiraKey).toBe("PAY-2");
-    expect(jiraRaised.map((i) => [i.type, i.parentKey ?? null])).toEqual([
-      ["Epic", null],
-      ["Story", "PAY-1"],
-    ]);
-    const epic = res.view.doc.domains[0]?.capabilities[0]?.epics[0];
-    expect(epic?.jira?.key).toBe("PAY-1");
-    expect(epic?.stories[0]?.jira?.key).toBe("PAY-2");
+    expect(res.handed[0]?.number).toBe(42);
+    expect(jiraRaised).toEqual([]);
   });
 
   it("adds the vision's quality bar to every story's acceptance criteria", () => {

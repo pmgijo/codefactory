@@ -180,7 +180,11 @@ describe("Product Studio", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: /^Accepted/ }));
     fireEvent.click(await screen.findByLabelText("Select Flag loans that need a site visit"));
-    fireEvent.click(screen.getByRole("button", { name: /Hand to Factory/ }));
+    fireEvent.click(
+      within(screen.getByTestId("studio-selection")).getByRole("button", {
+        name: /Send to factory/,
+      }),
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Raise 1 issue" }));
     fireEvent.click(await screen.findByRole("button", { name: /^In factory/ }));
     expect(
