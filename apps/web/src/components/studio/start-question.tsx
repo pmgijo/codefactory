@@ -56,8 +56,9 @@ const CHOICES: {
   },
 ];
 
-const liveApp = (view: StudioView) =>
-  view.doc.sources.find((s) => s.kind === "site" || s.kind === "legacy");
+/** The live app as given: its website, its code, or both. */
+const liveApps = (view: StudioView) =>
+  view.doc.sources.filter((s) => s.kind === "site" || s.kind === "legacy");
 
 /**
  * The project's type, small in the page's title row, with what each choice means in its menu.
@@ -70,8 +71,10 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
   const remove = useStudioAction(projectId, (c, id, source: string) =>
     c.studio.removeSource(id, source),
   );
-  const [removing, setRemoving] = useState(false);
-  const live = liveApp(view);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const lives = liveApps(view);
+  const live = lives.length > 0;
+  const target = lives.find((s) => s.id === removing);
   const now = live ? "modernise" : (view.doc.start ?? "improve");
   return (
     <>
@@ -95,7 +98,7 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
               <DropdownMenuRadioItem
                 key={c.key}
                 value={c.key}
-                disabled={Boolean(live) && c.key !== "modernise"}
+                disabled={live && c.key !== "modernise"}
                 className="items-start"
               >
                 <span className="space-y-0.5">
@@ -113,19 +116,30 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
               <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
                 With a live app added, this is a modernisation.
               </DropdownMenuLabel>
-              <DropdownMenuItem className="text-xs" onSelect={() => setRemoving(true)}>
-                <Trash2 /> Remove the live app…
-              </DropdownMenuItem>
+              {lives.map((s) => (
+                <DropdownMenuItem key={s.id} className="text-xs" onSelect={() => setRemoving(s.id)}>
+                  <Trash2 />
+                  {lives.length === 1
+                    ? "Remove the live app…"
+                    : s.kind === "site"
+                      ? "Remove its website…"
+                      : "Remove the old code…"}
+                </DropdownMenuItem>
+              ))}
             </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <AlertDialog open={removing} onOpenChange={setRemoving}>
+      <AlertDialog open={Boolean(target)} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {live?.title}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {target?.kind === "legacy"
+                ? "Remove the old app's code?"
+                : `Remove ${target?.title}?`}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {live?.kind === "site"
+              {target?.kind === "site"
                 ? "What Studio read from it, and its checklist, are removed too."
                 : "Studio no longer compares this project with it."}{" "}
               The app itself, your code and your decisions stay as they are.
@@ -136,7 +150,7 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
             <AlertDialogAction
               variant="destructive"
               disabled={remove.isPending}
-              onClick={() => live && remove.mutate(live.id)}
+              onClick={() => target && remove.mutate(target.id)}
             >
               Remove
             </AlertDialogAction>

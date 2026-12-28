@@ -7,8 +7,7 @@ import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { isLarge } from "./area-rows";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
-import { LegacyTab } from "./legacy-tab";
-import { SiteChecklist } from "./site-checklist";
+import { LiveApp } from "./live-app";
 import { ProjectType, StartQuestion } from "./start-question";
 import { StepMark } from "./step-mark";
 import { StudioGuide } from "./studio-guide";
@@ -96,7 +95,17 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
         {ask ? (
           <StartQuestion projectId={projectId} view={view} />
         ) : tab === "older" ? (
-          <OlderApp projectId={projectId} view={view} />
+          <>
+            {older && view.code.real && !cb && (
+              <div className="flex items-center gap-3 px-5 pt-4 text-xs">
+                <p className="min-w-0 flex-1 text-muted-foreground">
+                  To compare, Studio also needs to read the new version's code.
+                </p>
+                <MapCodebaseButton projectId={projectId} view={view} />
+              </div>
+            )}
+            <LiveApp projectId={projectId} view={view} />
+          </>
         ) : !view.code.real && !cb ? (
           <NotNeeded view={view} />
         ) : !cb ? (
@@ -107,26 +116,6 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           <CurrentStateResults view={view} />
         )}
       </div>
-    </>
-  );
-}
-
-/** The live app: its checklist when it's a website, its mapped code when it's a repository. */
-function OlderApp({ projectId, view }: { projectId: string; view: StudioView }) {
-  const code = view.doc.sources.some((s) => s.kind === "legacy");
-  const needsMap = view.code.real && !view.doc.codebase;
-  return (
-    <>
-      {(view.doc.currentApp || code) && needsMap && (
-        <div className="flex items-center gap-3 px-5 pt-4 text-xs">
-          <p className="min-w-0 flex-1 text-muted-foreground">
-            To compare, Studio also needs to read the new version's code.
-          </p>
-          <MapCodebaseButton projectId={projectId} view={view} />
-        </div>
-      )}
-      {view.doc.currentApp && <SiteChecklist projectId={projectId} view={view} />}
-      {(code || !view.doc.currentApp) && <LegacyTab projectId={projectId} view={view} />}
     </>
   );
 }

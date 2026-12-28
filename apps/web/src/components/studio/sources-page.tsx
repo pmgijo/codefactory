@@ -26,14 +26,46 @@ const NO_PURPOSE: StudioSourcePurpose = { use: "needs", useNote: "" };
 
 type AddKind = Exclude<StudioSourceKind, "read" | "site">;
 
+const SITE_HINT =
+  "Its public pages are read, about a minute or two; nothing is signed in to or submitted.";
+const CODE_HINT =
+  "A repository link is copied once into CodeFactory's data folder with your git sign-in. The old app's code is only read, never changed.";
+
+/** What the live app's form asks for: either way of giving it, or only the one still missing. */
+const LIVE_APP = {
+  either: {
+    label: "Web address, folder or repository",
+    example: "https://www.example.org, a folder, or a repository link",
+    hint: `A website: its public pages are read, about a minute or two; nothing is signed in to or submitted. ${CODE_HINT}`,
+    button: "Read the live app",
+  },
+  site: {
+    label: "Web address",
+    example: "https://www.example.org",
+    hint: SITE_HINT,
+    button: "Read the website",
+  },
+  code: {
+    label: "Old app's code: repository link or folder",
+    example: "https://github.com/owner/old-app, or a folder",
+    hint: CODE_HINT,
+    button: "Add the old code",
+  },
+};
+
 export function AddSource({
   projectId,
   start,
+  part,
   onDone,
+  onAdded,
 }: {
   projectId: string;
   start: AddKind;
+  /** Only the live app's website or only its code, when the other is there already. */
+  part?: "site" | "code";
   onDone: () => void;
+  onAdded?: () => void;
 }) {
   const [kind, setKind] = useState<AddKind>(start);
   const [title, setTitle] = useState("");
@@ -55,10 +87,16 @@ export function AddSource({
         if (!ready) return;
         add.mutate(
           { kind, title: name, path: path.trim(), text: text.trim(), ...purpose },
-          { onSuccess: onDone },
+          {
+            onSuccess: () => {
+              onAdded?.();
+              onDone();
+            },
+          },
         );
       }}
     >
+      {part && <p className="text-xs font-medium">{LIVE_APP[part].label}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
         {start !== "legacy" && (
           <fieldset className="m-0 flex rounded-md border border-input p-0.5" aria-label="Kind">
@@ -91,17 +129,17 @@ export function AddSource({
         )}
         {kind !== "note" && (
           <Input
-            aria-label={kind === "legacy" ? "Web address, folder or repository" : "Path"}
+            aria-label={kind === "legacy" ? LIVE_APP[part ?? "either"].label : "Path"}
             placeholder={
               kind === "file"
                 ? "docs/credit-policy.md"
                 : kind === "legacy"
-                  ? "https://www.example.org, a folder, or a repository link"
+                  ? LIVE_APP[part ?? "either"].example
                   : "docs/sops"
             }
             value={path}
             onChange={(e) => setPath(e.target.value)}
-            className="w-72 font-mono text-xs"
+            className={cn("font-mono text-xs", part ? "w-full max-w-lg" : "w-72")}
           />
         )}
       </div>
@@ -119,15 +157,25 @@ export function AddSource({
         {kind === "note"
           ? "Studio reads the note into findings as written."
           : kind === "legacy"
-            ? "A website: its public pages are read, about a minute or two; nothing is signed in to or submitted. A repository link is cloned once into CodeFactory's data folder with your git sign-in."
+            ? LIVE_APP[part ?? "either"].hint
             : "A path inside the project folder. Folders are read for Markdown, text, CSV, JSON, YAML and HTML files."}
       </p>
       {kind !== "legacy" && <PurposeFields value={purpose} onChange={setPurpose} />}
       <div className="flex gap-1.5">
         <Button type="submit" size="sm" disabled={!ready || add.isPending}>
-          {kind === "legacy" ? "Read the live app" : "Add source"}
+          {kind !== "legacy"
+            ? "Add source"
+            : add.isPending
+              ? "Adding…"
+              : LIVE_APP[part ?? "either"].button}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone} hidden={kind === "legacy"}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onDone}
+          hidden={kind === "legacy" && !part}
+        >
           Cancel
         </Button>
       </div>

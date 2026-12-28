@@ -11,7 +11,7 @@ The sidebar's **Product** section lists Studio's four steps for the project you'
 | **Decisions** | Decisions | Say yes or no to each gap, most valuable first |
 | **Backlog** | Backlog | Send accepted stories to the factory |
 
-The first question is **what you are doing with the project**: modernising a live app, improving the app in the repository, or building something new. It decides what "What exists" asks for, and can be changed later. It stays in the title row as **Project type**, a small menu that says what each choice means; while a live app is added the project is a modernisation, and the menu can remove that app.
+The first question is **what you are doing with the project**: modernising a live app, improving the app in the repository, or building something new. It decides what "What exists" asks for, and can be changed later. It stays in the title row as **Project type**, a small menu that says what each choice means; while a live app is added the project is a modernisation, and the menu can remove that app (its website and its code separately).
 
 1. **What exists.** This app's code (below) and, when modernising, the live app first.
 2. **Target vision.** Where the product should end up. The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there is the approval. In a GitHub project saving also opens a pull request with the file: the dialog says so before you save, and the result names the pull request, or why there is none. Its goals are numbered `g1`, `g2`… for comparisons to cite.
@@ -46,7 +46,7 @@ A live app whose code you have is read more deeply, as below.
 
 ## Modernising the live app: its code
 
-When you have the live app's code, give that instead: a folder in the project, another checkout on this computer, or a GitHub link (cloned once, shallow, with your own git sign-in, into the data folder). Its modules (top folders, or the children of `apps/`, `packages/` and the like) are listed under What exists, and each is scanned on its own, deeply: the utility model reads the module's code (with line numbers) and records
+When you have the live app's code, give that too, or instead: with one of them added, **Add the old code** or **Add its website** in What exists adds the other, and each can be removed on its own. The code is a folder in the project, another checkout on this computer, or a GitHub link (cloned once, shallow, with your own git sign-in, into the data folder). Its modules (top folders, or the children of `apps/`, `packages/` and the like) are listed under What exists, and each is scanned on its own, deeply: the utility model reads the module's code (with line numbers) and records
 
 - **features**, each mapped to a capability on the map (or suggested by name, to place);
 - each feature's **business rules**, one checkable sentence each, with a stable id (`BR-<MODULE>-001`) and the file and line that enforces it;
