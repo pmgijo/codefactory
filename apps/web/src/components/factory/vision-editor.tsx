@@ -1,7 +1,7 @@
 import { type ParsedVision, parseVision } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileWarning, ShieldAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { SectionLabel } from "@/components/common/bits";
 import { SaveDiffDialog } from "@/components/editor/save-diff-dialog";
@@ -124,8 +124,14 @@ export function VisionEditor({
   proposed,
   onSaved,
   compact = false,
+  onCancel,
+  renderPreview,
 }: {
   projectId: string;
+  /** A Cancel button beside Save, which asks first when there are unsaved changes. */
+  onCancel?: () => void;
+  /** Product Studio: a live preview of the draft in place of the parsed sections. */
+  renderPreview?: (draft: string) => ReactNode;
   /** Product Studio: its page already says what the vision is for, and its text is a size down. */
   compact?: boolean;
   proposed?: { key: string; contents: string } | null;
@@ -175,9 +181,22 @@ export function VisionEditor({
         <code className="hidden font-mono text-2xs text-muted-foreground lg:block">
           {data?.path ?? project?.visionPath}
         </code>
+        {onCancel && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => {
+              if (!dirty || window.confirm("Discard your unsaved changes to the vision?"))
+                onCancel();
+            }}
+          >
+            Cancel
+          </Button>
+        )}
         <Button
           size="sm"
-          className="ml-auto"
+          className={onCancel ? undefined : "ml-auto"}
           disabled={!dirty}
           onClick={() => setReview(true)}
           data-testid="vision-save"
@@ -201,20 +220,29 @@ export function VisionEditor({
             />
           )}
         </div>
-        <aside className="hidden w-80 shrink-0 overflow-y-auto p-5 scroll-thin lg:block">
-          {!compact && (
-            <p className="mb-5 text-[13px] text-muted-foreground">
-              The Assistant scores every candidate against this file, the reviewer checks changes
-              against it, and Product Studio's scans rank gaps by its goals. Keep it short and
-              concrete.
-            </p>
-          )}
-          <VisionPreview
-            compact={compact}
-            parsed={parsed}
-            extraPaths={project?.factoryLimits.protectedPaths ?? []}
-          />
-        </aside>
+        {renderPreview ? (
+          <aside
+            className="hidden min-w-0 flex-1 overflow-hidden lg:flex"
+            data-testid="vision-live-preview"
+          >
+            {renderPreview(draft ?? "")}
+          </aside>
+        ) : (
+          <aside className="hidden w-80 shrink-0 overflow-y-auto p-5 scroll-thin lg:block">
+            {!compact && (
+              <p className="mb-5 text-[13px] text-muted-foreground">
+                The Assistant scores every candidate against this file, the reviewer checks changes
+                against it, and Product Studio's scans rank gaps by its goals. Keep it short and
+                concrete.
+              </p>
+            )}
+            <VisionPreview
+              compact={compact}
+              parsed={parsed}
+              extraPaths={project?.factoryLimits.protectedPaths ?? []}
+            />
+          </aside>
+        )}
       </div>
       <SaveDiffDialog
         open={review}

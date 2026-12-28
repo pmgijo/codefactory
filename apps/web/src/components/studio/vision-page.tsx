@@ -1,12 +1,14 @@
 import type { StudioView } from "@codefactory/contracts";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Pencil, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VisionEditor } from "@/components/factory/vision-editor";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useVision } from "@/lib/factory";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
+import { VisionRead } from "./vision-read";
 
 /** Write a paragraph and have the agent draft the whole vision file from it. */
 function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: () => void }) {
@@ -92,25 +94,37 @@ function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }
 }
 
 /**
- * Product Studio's vision: the project's vision file, the same one the factory works to, with a
- * way to draft it from a paragraph. The draft goes into the editor; saving it is the approval.
+ * Product Studio's vision: the project's vision file, the same one the factory works to. It opens
+ * as a document to read (sections, numbered goals, an outline); Edit opens the markdown beside a
+ * live preview, and saving writes the file. A draft from a paragraph opens in the editor, where
+ * saving it is the approval.
  */
 export function VisionPage({ projectId, view }: { projectId: string; view: StudioView }) {
   const draft = view.doc.vision.draft;
+  const { data: vision } = useVision(projectId);
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState(false);
   // Once a draft starts, the form has done its job: discarding the draft goes back to the file.
   const drafted = Boolean(draft);
   useEffect(() => {
     if (drafted) setAsking(false);
   }, [drafted]);
   const discard = useStudioCommand(projectId, (c, id) => c.studio.discardVision(id));
-  const showForm = !draft && (asking || !view.vision.exists);
+  const exists = view.vision.exists;
+  const showForm = !draft && asking;
+  // A ready draft is always shown in the editor, to check and save.
+  const edit = editing || draft?.status === "ready";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <StudioHeader title="Product vision">
         {!draft && !showForm && (
-          <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
+          <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>
             <Sparkles /> Draft from a paragraph
+          </Button>
+        )}
+        {exists && !edit && (
+          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <Pencil /> Edit
           </Button>
         )}
       </StudioHeader>
@@ -120,24 +134,50 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
           {draft ? (
             <DraftPanel projectId={projectId} view={view} />
           ) : (
-            <ParagraphForm
-              projectId={projectId}
-              onCancel={view.vision.exists ? () => setAsking(false) : undefined}
-            />
+            <ParagraphForm projectId={projectId} onCancel={() => setAsking(false)} />
           )}
         </div>
       )}
-      <VisionEditor
-        projectId={projectId}
-        compact
-        proposed={
-          draft?.status === "ready" ? { key: draft.updatedAt, contents: draft.contents } : null
-        }
-        onSaved={() => {
-          if (draft) discard.mutate();
-          setAsking(false);
-        }}
-      />
+      {edit ? (
+        <VisionEditor
+          projectId={projectId}
+          compact
+          proposed={
+            draft?.status === "ready" ? { key: draft.updatedAt, contents: draft.contents } : null
+          }
+          onCancel={() => {
+            if (draft) discard.mutate();
+            setEditing(false);
+          }}
+          renderPreview={(text) => <VisionRead contents={text} outline={false} />}
+          onSaved={() => {
+            if (draft) discard.mutate();
+            setAsking(false);
+            setEditing(false);
+          }}
+        />
+      ) : !exists ? (
+        !showForm &&
+        !draft && (
+          <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-16 text-center">
+            <h3 className="text-sm font-medium">No vision yet</h3>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              The vision says where the product is going: its goals, users and quality bar.
+              Synthesize compares it with the current state to find what is still to build.
+            </p>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => setEditing(true)}>
+                <Pencil /> Write vision
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setAsking(true)}>
+                <Sparkles /> Draft from a paragraph
+              </Button>
+            </div>
+          </div>
+        )
+      ) : vision ? (
+        <VisionRead contents={vision.contents} />
+      ) : null}
     </div>
   );
 }
