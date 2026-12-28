@@ -78,6 +78,7 @@ export class MockWorld {
       scheduled: structuredClone(scheduled),
       runner,
       runners: structuredClone(runners),
+      features: { productStudio: true },
     };
     const fixtures = [
       orchestratorTranscript,

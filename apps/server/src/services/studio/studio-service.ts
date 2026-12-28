@@ -1,6 +1,7 @@
 import {
   type DismissStudioFindingsRequest,
   type OverviewAnalysis,
+  PRODUCT_STUDIO_ENV,
   type Project,
   STUDIO_CODE_SOURCE,
   STUDIO_NO_USAGE,
@@ -11,7 +12,7 @@ import {
   type StudioUsage,
   type StudioView,
 } from "@codefactory/contracts";
-import { conflict } from "../errors";
+import { conflict, notFound } from "../errors";
 import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
 import type { CompleteUsage } from "../utility";
@@ -80,6 +81,13 @@ export interface StudioDeps {
   usageTotals?: (projectId: string) => { total: StudioUsage; month: StudioUsage };
   now?: () => Date;
   log?: (line: string) => void;
+  /** Whether Product Studio is switched on; read on every call. Default: the environment. */
+  enabled?: () => boolean;
+}
+
+/** True when the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Read on every call. */
+export function productStudioOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[PRODUCT_STUDIO_ENV] === "1";
 }
 
 /**
@@ -127,6 +135,16 @@ export class StudioService {
   constructor(readonly deps: StudioDeps) {
     this.now = deps.now ?? (() => new Date());
     this.handoffWork = new StudioHandoffWork(this, deps.factory);
+  }
+
+  /** Whether Product Studio is switched on. Off, its routes answer 404 and nothing reads it. */
+  enabled(): boolean {
+    return (this.deps.enabled ?? productStudioOn)();
+  }
+
+  /** Throws 404 `studio_off` while Product Studio is switched off. */
+  assertOn(): void {
+    if (!this.enabled()) throw notFound("Product Studio is switched off", "studio_off");
   }
 
   /** The project's record, or a new empty one (not saved until something changes). */
@@ -299,6 +317,7 @@ export class StudioService {
 
   /** How far the project's analysis has got, for Home; null when it was never used. */
   overview(projectId: string): OverviewAnalysis | null {
+    if (!this.enabled()) return null;
     const doc = this.doc(projectId);
     const project = this.deps.project(projectId);
     return studioSummary({

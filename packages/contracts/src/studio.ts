@@ -25,8 +25,18 @@ import { StudioClause, StudioSignal } from "./studio-signals";
 /**
  * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
  * vision, the sources it reads, its scans and the backlog they produce (domain > capability >
- * epic > story), and the hand-off of accepted stories to the factory. One document per project, written whole after each change.
+ * epic > story), and the hand-off of accepted stories to the factory. Off unless the server runs
+ * with `CODEFACTORY_PRODUCT_STUDIO=1`; one document per project, written whole after each change.
  */
+
+/** The environment variable that switches Product Studio on (`1`); anything else leaves it off. */
+export const PRODUCT_STUDIO_ENV = "CODEFACTORY_PRODUCT_STUDIO";
+
+/** Features the server switched on, for the UI to show or hide (`Snapshot.features`). */
+export const ServerFeatures = z.object({
+  productStudio: z.boolean().default(false),
+});
+export type ServerFeatures = z.infer<typeof ServerFeatures>;
 
 const Text = (max: number) => z.string().trim().max(max);
 

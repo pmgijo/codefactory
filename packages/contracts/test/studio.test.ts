@@ -4,6 +4,7 @@ import {
   EditStudioChangeRequest,
   EventEnvelope,
   ReworkStudioChangeRequest,
+  ServerFeatures,
   StudioChange,
   StudioDoc,
   StudioParity,
@@ -14,6 +15,11 @@ import {
 const at = "2026-12-27T10:00:00.000Z";
 
 describe("Product Studio contracts", () => {
+  it("leaves Product Studio off unless the server says it's on", () => {
+    expect(ServerFeatures.parse({})).toEqual({ productStudio: false });
+    expect(ServerFeatures.parse({ productStudio: true })).toEqual({ productStudio: true });
+  });
+
   it("fills an empty record and round-trips a full one", () => {
     const empty = StudioDoc.parse({ projectId: "p1", createdAt: at, updatedAt: at });
     expect(empty).toMatchObject({

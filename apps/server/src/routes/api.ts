@@ -217,5 +217,6 @@ function buildSnapshot(ctx: ApiContext): Snapshot {
     scheduled: s.orchestration.automation.listScheduledRuns(null, 20),
     roleSessions: s.orchestration.roles.refs(),
     ...ctx.runnerStatus(),
+    features: { productStudio: s.studio.enabled() },
   };
 }

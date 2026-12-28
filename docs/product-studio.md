@@ -1,8 +1,8 @@
 # Product Studio
 
-Product Studio is the product loop in front of the factory. Every project has it; there is nothing to switch on.
+Product Studio is the product loop in front of the factory. It is off unless the server runs with `CODEFACTORY_PRODUCT_STUDIO=1`. Switched off, its routes answer 404 `studio_off`, the factory never reads its backlog, projects keep their Vision and Requirements tabs, and the Microsoft sign-in doesn't ask to read SharePoint files.
 
-The sidebar's **Product** section lists Studio's four steps for the project you're in, which take the place of the project's Vision and Requirements tabs (Studio covers both). Every page carries the same four steps as one thin row of chevrons: ticked once done, the current one filled, the next one to do in the accent colour. Each page says in one line what it is for and, when there is something to do elsewhere, what comes **Next**, worked out from what is really done (`studio-steps.ts`), not from the page's place in a list.
+Switched on, the sidebar's **Product** section lists Studio's four steps for the project you're in, which take the place of the project's Vision and Requirements tabs (Studio covers both). Every page carries the same four steps as one thin row of chevrons: ticked once done, the current one filled, the next one to do in the accent colour. Each page says in one line what it is for and, when there is something to do elsewhere, what comes **Next**, worked out from what is really done (`studio-steps.ts`), not from the page's place in a list.
 
 | Step | Pages | What the person does |
 |---|---|---|

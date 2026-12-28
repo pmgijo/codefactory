@@ -26,6 +26,7 @@ import { useContextDrafts } from "@/lib/context";
 import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
 import { activeSessions } from "@/lib/session-filter";
+import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { rowActive, rowBase } from "./nav-row";
 
@@ -108,11 +109,13 @@ const Count = ({ children }: { children: ReactNode }) => (
 
 /**
  * A project's entries in the sidebar (§13): its Overview, then three areas, each listing its
- * pages: **Product** (Product Studio's steps), **Work** (Sessions, Factory, Pull requests,
- * GitHub issues, Jira, Security, Automations) and **Setup** (Context, Settings).
+ * pages: **Product** (Product Studio's steps, when it's switched on), **Work** (Sessions, Factory,
+ * Pull requests, GitHub issues, Jira, Security, Automations) and **Setup** (Context, Settings).
+ * With Studio off, Requirements joins Work and Vision joins Setup, as they were before it.
  */
 export function ProjectNav({ project }: { project: Project }) {
   const location = useRouterState({ select: (s) => s.location });
+  const studio = useStudioEnabled();
   const sessions = useSnapshotData((s) => activeSessions(s.sessions, project.id).length, 0);
   const decisions =
     useOverview().data?.projects.find((p) => p.projectId === project.id)?.analysis?.decisions ?? 0;
@@ -135,32 +138,39 @@ export function ProjectNav({ project }: { project: Project }) {
       >
         Overview
       </SideLink>
-      <Section label="Product" mark="bg-violet-400">
-        {STUDIO_STEPS.map((step) => (
+      {studio && (
+        <Section label="Product" mark="bg-violet-400">
+          {STUDIO_STEPS.map((step) => (
+            <SideLink
+              key={step.page}
+              link={{ to: "/projects/$projectId/studio", params, search: { page: step.page } }}
+              active={studioActive(step.pages)}
+              icon={<step.icon />}
+              after={step.page === "review" && decisions > 0 && <Count>{decisions}</Count>}
+            >
+              {step.label}
+            </SideLink>
+          ))}
           <SideLink
-            key={step.page}
-            link={{ to: "/projects/$projectId/studio", params, search: { page: step.page } }}
-            active={studioActive(step.pages)}
-            icon={<step.icon />}
-            after={step.page === "review" && decisions > 0 && <Count>{decisions}</Count>}
+            link={{ to: "/projects/$projectId/studio", params, search: { page: "settings" } }}
+            active={studioActive(["settings"])}
+            icon={<Settings2 />}
           >
-            {step.label}
+            Studio settings
           </SideLink>
-        ))}
-        <SideLink
-          link={{ to: "/projects/$projectId/studio", params, search: { page: "settings" } }}
-          active={studioActive(["settings"])}
-          icon={<Settings2 />}
-        >
-          Studio settings
-        </SideLink>
-      </Section>
+        </Section>
+      )}
       <Section label="Work" mark="bg-primary">
-        {groupTabs(project.id, group === "work" && section ? section : "sessions", {
-          sessions,
-          automations: 0,
-          context: toReview,
-        }).map((t) => (
+        {groupTabs(
+          project.id,
+          group === "work" && section ? section : "sessions",
+          {
+            sessions,
+            automations: 0,
+            context: toReview,
+          },
+          studio,
+        ).map((t) => (
           <SideLink
             key={t.label}
             link={t.link}
@@ -173,11 +183,16 @@ export function ProjectNav({ project }: { project: Project }) {
         ))}
       </Section>
       <Section label="Setup" mark="bg-muted-foreground/50">
-        {groupTabs(project.id, group === "setup" && section ? section : "context", {
-          sessions,
-          automations: 0,
-          context: toReview,
-        }).map((t) => (
+        {groupTabs(
+          project.id,
+          group === "setup" && section ? section : "context",
+          {
+            sessions,
+            automations: 0,
+            context: toReview,
+          },
+          studio,
+        ).map((t) => (
           <SideLink
             key={t.label}
             link={t.link}

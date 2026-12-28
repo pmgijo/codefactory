@@ -1,6 +1,7 @@
 import type { EventEnvelope, StudioView } from "@codefactory/contracts";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useSnapshotData } from "@/lib/queries";
 import { type CodeFactoryClient, useClient } from "./api";
 
 /** Query keys of Product Studio. */
@@ -32,6 +33,11 @@ export function invalidateStudio(queryClient: QueryClient, env: EventEnvelope): 
     queryKey: studioKeys.view(env.payload.doc.projectId),
     exact: true,
   });
+}
+
+/** True when the server runs with Product Studio switched on. */
+export function useStudioEnabled(): boolean {
+  return useSnapshotData((s) => s.features?.productStudio ?? false, false);
 }
 
 /** How often the view is read again while the agent drafts or scans. */

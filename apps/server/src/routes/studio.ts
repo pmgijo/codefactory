@@ -32,7 +32,8 @@ import { jsonBody } from "./validate";
 
 /**
  * `/api/projects/:id/studio/...`: a project's Product Studio. Mounted under `/projects`. Every
- * change answers the whole `StudioView`.
+ * route answers 404 `studio_off` while Product Studio is switched off, and every change answers
+ * the whole `StudioView`.
  *
  * Vision: `vision/draft` starts the agent's draft of the vision file from a paragraph (409
  * `studio_vision_drafting` while one runs); DELETE discards it. The file itself is saved with
@@ -86,7 +87,13 @@ import { jsonBody } from "./validate";
  */
 export function projectStudioRoutes(s: AppServices) {
   const id = (c: { req: { param: (k: "id") => string } }) => c.req.param("id");
+  const off = async (_c: unknown, next: () => Promise<void>) => {
+    s.studio.assertOn();
+    await next();
+  };
   return new Hono()
+    .use("/:id/studio", off)
+    .use("/:id/studio/*", off)
     .get("/:id/studio", (c) => c.json<StudioView>(s.studio.view(id(c))))
     .put("/:id/studio/start", jsonBody(SetStudioStartRequest), (c) =>
       c.json<StudioView>(s.studio.setStart(id(c), c.req.valid("json").start)),

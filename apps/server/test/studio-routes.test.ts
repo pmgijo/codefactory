@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CreateProjectResponse } from "@codefactory/contracts";
+import { CreateProjectResponse, PRODUCT_STUDIO_ENV } from "@codefactory/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type RunningServer, startServer } from "../src";
 import { NoopUtilityService } from "../src/services/utility";
@@ -14,6 +14,7 @@ let home: string;
 let server: RunningServer;
 let projectId: string;
 let projectDir: string;
+const before = process.env[PRODUCT_STUDIO_ENV];
 
 /**
  * Scripted utility model: answers each Product Studio job from `answers`, by job name, and
@@ -93,12 +94,21 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  if (before === undefined) delete process.env[PRODUCT_STUDIO_ENV];
+  else process.env[PRODUCT_STUDIO_ENV] = before;
   await server?.close();
   await removeTree(home);
 });
 
 describe("Product Studio routes", () => {
-  it("answer an empty record, with nothing to switch on", async () => {
+  it("answer 404 while switched off, and an empty record once switched on", async () => {
+    delete process.env[PRODUCT_STUDIO_ENV];
+    const off = await api("GET", `/projects/${projectId}/studio`);
+    expect(off.status).toBe(404);
+    expect(off.body.error.code).toBe("studio_off");
+    expect((await api("GET", "/snapshot")).body.features).toEqual({ productStudio: false });
+    process.env[PRODUCT_STUDIO_ENV] = "1";
+    expect((await api("GET", "/snapshot")).body.features).toEqual({ productStudio: true });
     const res = await api("GET", `/projects/${projectId}/studio`);
     expect(res.status).toBe(200);
     expect(res.body.doc).toMatchObject({ projectId, sources: [], domains: [] });

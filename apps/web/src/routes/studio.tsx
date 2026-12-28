@@ -13,7 +13,7 @@ import { nextStep } from "@/components/studio/studio-steps";
 import { SynthesizePage } from "@/components/studio/synthesize-page";
 import { VisionPage } from "@/components/studio/vision-page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useStudio } from "@/lib/studio";
+import { useStudio, useStudioEnabled } from "@/lib/studio";
 import { useViewport } from "@/lib/viewport";
 
 /** Where a project's studio opens: at the next thing to do, else the backlog. */
@@ -74,7 +74,8 @@ export function StudioPage({
 }) {
   // On wider screens the app's sidebar lists the studio's pages; phones get its strip of steps.
   const { drawerNav } = useViewport();
-  const { data: view, isPending, error } = useStudio(projectId);
+  const enabled = useStudioEnabled();
+  const { data: view, isPending, error } = useStudio(projectId, enabled);
   useBreakdownToast(projectId, view);
   // The landing page is chosen once, when the record first loads, so saving the vision
   // doesn't move you off the page you're on.
@@ -84,7 +85,13 @@ export function StudioPage({
   }, [view, landing]);
   const open = page ?? landing ?? "vision";
   let body: ReactNode;
-  if (isPending) {
+  if (!enabled) {
+    body = (
+      <EmptyState icon={<Compass />} title="Product Studio is switched off" className="flex-1">
+        Start the server with CODEFACTORY_PRODUCT_STUDIO=1 to use it.
+      </EmptyState>
+    );
+  } else if (isPending) {
     body = (
       <div className="space-y-2 p-6">
         <Skeleton className="h-7 w-64" />

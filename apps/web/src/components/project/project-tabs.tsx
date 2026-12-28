@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
+import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { groupOf, type ProjectSection, workHome } from "./sections";
 
@@ -24,6 +25,8 @@ export function groupTabs(
   projectId: string,
   section: ProjectSection,
   counts: { sessions: number; automations: number; context: number },
+  /** Product Studio is switched on: its pages take the place of Requirements and Vision. */
+  studio: boolean,
 ): Tab[] {
   const params = { projectId };
   const group = groupOf(section);
@@ -44,6 +47,15 @@ export function groupTabs(
       page("Pull requests", "github"),
       page("GitHub issues", "issues"),
       page("Jira", "jira"),
+      ...(studio
+        ? []
+        : [
+            {
+              label: "Requirements",
+              link: { to: "/projects/$projectId/requirements", params },
+              on: section === "requirements",
+            } satisfies Tab,
+          ]),
       page("Security", "security"),
       {
         label: "Automations",
@@ -61,6 +73,15 @@ export function groupTabs(
         on: section === "context",
         count: counts.context ? `${counts.context} to review` : undefined,
       },
+      ...(studio
+        ? []
+        : [
+            {
+              label: "Vision",
+              link: { to: "/projects/$projectId/vision", params },
+              on: section === "vision",
+            } satisfies Tab,
+          ]),
       {
         label: "Settings",
         link: { to: "/projects/$projectId", params, search: { tab: "settings" } },
@@ -72,7 +93,12 @@ export function groupTabs(
 }
 
 /** The project's own entries, for phones, where the left panel is behind a menu button. */
-function mainTabs(projectId: string, section: ProjectSection, factory: boolean): Tab[] {
+function mainTabs(
+  projectId: string,
+  section: ProjectSection,
+  factory: boolean,
+  studio: boolean,
+): Tab[] {
   const params = { projectId };
   const group = groupOf(section);
   return [
@@ -81,11 +107,15 @@ function mainTabs(projectId: string, section: ProjectSection, factory: boolean):
       link: { to: "/projects/$projectId", params, search: {} },
       on: section === "overview",
     },
-    {
-      label: "Product Studio",
-      link: { to: "/projects/$projectId/studio", params },
-      on: section === "studio",
-    },
+    ...(studio
+      ? [
+          {
+            label: "Product Studio",
+            link: { to: "/projects/$projectId/studio", params },
+            on: section === "studio",
+          } satisfies Tab,
+        ]
+      : []),
     {
       label: "Work",
       link: { to: "/projects/$projectId", params, search: { tab: workHome(factory) } },
@@ -183,13 +213,14 @@ export function ProjectTabs({
   lead?: ReactNode;
   actions?: ReactNode;
 }) {
-  const tabs = groupTabs(projectId, section, counts);
+  const studio = useStudioEnabled();
+  const tabs = groupTabs(projectId, section, counts, studio);
   return (
     <>
       {!navHidden && (
         <TabRow
           label="Project"
-          tabs={mainTabs(projectId, section, factory)}
+          tabs={mainTabs(projectId, section, factory, studio)}
           testId="project-tabs"
         />
       )}
