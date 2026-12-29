@@ -28,7 +28,7 @@ import { useSnapshotData } from "@/lib/queries";
 import { activeSessions, openSessions } from "@/lib/session-filter";
 import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { childGroup, rowActive, rowBase } from "./nav-row";
+import { areaGroup, childGroup, rowActive, rowBase, treeBranch } from "./nav-row";
 import { ProjectSessions } from "./project-sessions";
 
 /** Product Studio's four steps, in order; Discovery holds three pages. */
@@ -91,27 +91,35 @@ export function SideLink({
   );
 }
 
-/** A small section heading with a coloured mark: amber for engineering, violet for product. */
-function Section({ label, mark, children }: { label: string; mark: string; children: ReactNode }) {
+/** An area of the project's tree, with a coloured mark: amber for engineering, violet for product. */
+function Area({ label, mark, children }: { label: string; mark: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-px">
-      <div className="flex h-7 items-center gap-1.5 px-2 text-2xs font-medium text-muted-foreground">
+    <section aria-label={label} className={treeBranch}>
+      <div className="flex h-7 items-center gap-1.5 px-2 text-[13px] font-medium pointer-coarse:h-10">
         <span className={cn("size-1.5 rounded-[2px]", mark)} aria-hidden="true" />
         {label}
       </div>
-      {children}
-    </div>
+      <div className={areaGroup}>{children}</div>
+    </section>
   );
 }
+
+/** The heading of a group of pages inside an area. */
+const GroupLabel = ({ children }: { children: ReactNode }) => (
+  <div className="flex h-6 items-center px-2 text-2xs font-medium text-muted-foreground">
+    {children}
+  </div>
+);
 
 const Count = ({ children }: { children: ReactNode }) => (
   <span className="text-2xs text-muted-foreground tabular-nums">{children}</span>
 );
 
 /**
- * A project's entries in the sidebar (§13): its Overview, then three areas, each listing its
- * pages: **Product** (Product Studio's steps, when it's switched on), **Work** (Sessions, Factory,
- * Pull requests, GitHub issues, Jira, Security, Automations) and **Setup** (Context, Settings).
+ * A project's entries in the sidebar (§13), as the branches of a tree under its name: its
+ * Overview, then **Product** (Product Studio's steps, when it's switched on) and **Engineering**,
+ * which holds Work (Sessions, Factory, Pull requests, GitHub issues, Jira, Security, Automations)
+ * and Setup (Context, Settings).
  * The sessions going on now are listed under Sessions, so each is one click away.
  * With Studio off, Requirements joins Work and Vision joins Setup, as they were before it.
  */
@@ -134,16 +142,18 @@ export function ProjectNav({ project }: { project: Project }) {
   const studioActive = (pages: readonly string[]) =>
     path === `${base}/studio` && pages.includes(search.page ?? "");
   return (
-    <nav aria-label="Project" className="flex flex-col gap-3" data-testid="sidebar-project-nav">
-      <SideLink
-        link={{ to: "/projects/$projectId", params, search: {} }}
-        active={section === "overview"}
-        icon={<LayoutDashboard />}
-      >
-        Overview
-      </SideLink>
+    <nav aria-label="Project" className="flex flex-col" data-testid="sidebar-project-nav">
+      <div className={treeBranch}>
+        <SideLink
+          link={{ to: "/projects/$projectId", params, search: {} }}
+          active={section === "overview"}
+          icon={<LayoutDashboard />}
+        >
+          Overview
+        </SideLink>
+      </div>
       {studio && (
-        <Section label="Product" mark="bg-violet-400">
+        <Area label="Product" mark="bg-violet-400">
           {STUDIO_STEPS.map((step) => (
             <SideLink
               key={step.page}
@@ -162,9 +172,10 @@ export function ProjectNav({ project }: { project: Project }) {
           >
             Studio settings
           </SideLink>
-        </Section>
+        </Area>
       )}
-      <Section label="Work" mark="bg-primary">
+      <Area label="Engineering" mark="bg-primary">
+        <GroupLabel>Work</GroupLabel>
         {groupTabs(
           project.id,
           group === "work" && section ? section : "sessions",
@@ -186,13 +197,12 @@ export function ProjectNav({ project }: { project: Project }) {
             </SideLink>
             {t.label === "Sessions" && open.length > 0 && (
               <div className={childGroup} data-testid="sidebar-open-sessions">
-                <ProjectSessions sessions={open} />
+                <ProjectSessions sessions={open} slim />
               </div>
             )}
           </Fragment>
         ))}
-      </Section>
-      <Section label="Setup" mark="bg-muted-foreground/50">
+        <GroupLabel>Setup</GroupLabel>
         {groupTabs(
           project.id,
           group === "setup" && section ? section : "context",
@@ -213,7 +223,7 @@ export function ProjectNav({ project }: { project: Project }) {
             {t.label}
           </SideLink>
         ))}
-      </Section>
+      </Area>
     </nav>
   );
 }

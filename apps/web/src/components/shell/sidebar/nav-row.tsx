@@ -16,6 +16,15 @@ export const childGroup = "ml-3.5 flex flex-col gap-px border-l border-sidebar-f
  * bar lands on the guide line.
  */
 export const childRow = "pl-5 before:-left-[6px]";
+/**
+ * One branch of the sidebar's project tree: a line runs down from the project's tile and turns
+ * into the branch's first row. The last branch ends the line.
+ */
+export const treeBranch =
+  "relative ml-[18px] pt-1 pb-1 pl-3 last:pb-0 before:absolute before:top-0 before:left-0 before:h-[18px] pointer-coarse:before:h-6 before:w-2.5 before:border-b before:border-sidebar-foreground/35 last:before:rounded-bl-md last:before:border-l not-last:after:absolute not-last:after:inset-y-0 not-last:after:left-0 not-last:after:border-l not-last:after:border-sidebar-foreground/35";
+/** The pages under an area of that tree: the area's own line, drawn under its mark. */
+export const areaGroup =
+  "ml-[11px] flex flex-col gap-px border-l border-sidebar-foreground/15 pl-1";
 /** A nested group inside a child row's group (automation items): its guide sits under the icon. */
 export const grandchildGroup =
   "ml-6.5 flex flex-col gap-px border-l border-sidebar-foreground/15 pl-1";

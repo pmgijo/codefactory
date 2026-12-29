@@ -50,9 +50,10 @@ function RenameField({
 
 /**
  * A session in a project group. Right-click, the ⋯ button (on hover or focus) or Shift+F10
- * open its menu; the ⋯ takes the age's place while it shows.
+ * open its menu; the ⋯ takes the age's place while it shows. `slim`, deep in the project's tree,
+ * leaves the issue or PR badge out, so the title has room.
  */
-export function SessionRow({ session }: { session: Session }) {
+export function SessionRow({ session, slim = false }: { session: Session; slim?: boolean }) {
   const actions = useSessionActions(session);
   const menu = useRowMenu();
   const [renaming, setRenaming] = useState(false);
@@ -62,7 +63,7 @@ export function SessionRow({ session }: { session: Session }) {
   const title = session.title ?? session.purpose;
   const jiraKey = jiraKeyOf(session.workKey);
   const entries = sessionMenuEntries(actions, () => setRenaming(true));
-  const rowClass = childRow;
+  const rowClass = slim ? "gap-1.5 pr-1.5 pl-1.5" : childRow;
 
   return (
     <RowMenu menu={menu} entries={entries}>
@@ -93,7 +94,7 @@ export function SessionRow({ session }: { session: Session }) {
             >
               {title}
             </span>
-            {session.pr ? (
+            {slim ? null : session.pr ? (
               <PrBadge pr={session.pr} />
             ) : session.issue ? (
               <IssueBadge issue={session.issue} />

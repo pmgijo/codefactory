@@ -64,11 +64,11 @@ export function AppSidebar() {
         <Link
           to="/"
           aria-label="CodeFactory home"
-          className="flex shrink-0 items-center rounded-md p-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex min-w-0 items-center gap-1 rounded-md p-1 pr-2 outline-none transition-colors hover:bg-sidebar-accent/70 focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <Logo className="size-5" />
+          <span className="text-[13px] font-semibold tracking-tight">CodeFactory</span>
         </Link>
-        <span className="text-[13px] font-semibold tracking-tight">CodeFactory</span>
       </div>
       <div className="px-2 pb-2">
         <button
@@ -116,8 +116,8 @@ export function AppSidebar() {
             Usage
           </SideLink>
         </nav>
-        {/* What is above covers every project; what is below belongs to the one chosen here. */}
-        <div className="flex flex-col gap-2 border-t border-sidebar-border pt-3">
+        {/* What is above covers every project. Below is a tree: the project chosen, and its pages. */}
+        <div className="flex flex-col border-t border-sidebar-border pt-3">
           <ProjectSwitcher
             shown={project}
             className="h-8 w-full max-w-none border border-sidebar-border bg-background/40 hover:border-input [&>svg:last-child]:ml-auto"

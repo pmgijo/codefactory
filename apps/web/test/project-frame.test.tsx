@@ -41,6 +41,9 @@ describe("project tab bar", () => {
       .filter((l) => !l.closest("[data-testid=sidebar-open-sessions]"))
       .map((l) => l.textContent?.replace(/\s*\d.*$/, "").trim());
     expect(links[0]).toBe("Overview");
+    // The project's pages hang from its two areas, as the branches of a tree.
+    const areas = nav.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(areas).toEqual(["Product", "Engineering"]);
     // Every page of Work and Setup is one click away in the sidebar, under its area.
     expect(links.slice(links.indexOf("Studio settings") + 1)).toEqual([
       "Sessions",

@@ -12,7 +12,13 @@ const LIMIT = 6;
  * the running ones, then the rest by recency (`ProjectGroup` sorts them). The Assistant and the
  * automations are tabs of the project, so they are not rows here.
  */
-export function ProjectSessions({ sessions }: { sessions: Session[] }) {
+export function ProjectSessions({
+  sessions,
+  slim = false,
+}: {
+  sessions: Session[];
+  slim?: boolean;
+}) {
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? sessions : sessions.slice(0, LIMIT);
   if (sessions.length === 0) {
@@ -28,13 +34,13 @@ export function ProjectSessions({ sessions }: { sessions: Session[] }) {
   return (
     <>
       {visible.map((s) => (
-        <SessionRow key={s.id} session={s} />
+        <SessionRow key={s.id} session={s} slim={slim} />
       ))}
       {sessions.length > LIMIT && (
         <button
           type="button"
           onClick={() => setShowAll((v) => !v)}
-          className={cn(rowBase, "h-7 pl-7 text-xs text-muted-foreground")}
+          className={cn(rowBase, "h-7 text-xs text-muted-foreground", slim ? "pl-5" : "pl-7")}
         >
           {showAll ? "Show less" : `Show ${sessions.length - LIMIT} more`}
         </button>
