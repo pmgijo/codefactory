@@ -344,6 +344,11 @@ export const StudioCapability = z.object({
   builtCheck: StudioBuiltCheck.nullable().default(null),
   /** The person's word on "built"; null until they give it. */
   confirmed: StudioBuiltAnswer.nullable().default(null),
+  /**
+   * The person's word that the old app has nothing like it: new in this app by design, so it is
+   * no parity gap and counts in no parity share.
+   */
+  newInApp: z.boolean().default(false),
   epics: z.array(StudioEpic).default([]),
   /** What the synthesis panel agreed on for it, and where they disagreed. */
   decision: StudioDecision.nullable().default(null),

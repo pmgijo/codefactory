@@ -167,6 +167,7 @@ export function mergeLegacy(
       capabilityName: f.capabilityName,
       code: f.code.filter((c): c is NonNullable<typeof c> => c !== null),
       treatment: was?.treatment ?? null,
+      retireReason: was?.retireReason ?? null,
       epicId: was?.epicId ?? null,
       suggestedCapabilityId: was?.suggestedCapabilityId ?? null,
       rules,

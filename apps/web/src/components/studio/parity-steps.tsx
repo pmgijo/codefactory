@@ -104,7 +104,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
         </span>
         <span className="min-w-0 truncate text-2xs text-muted-foreground">
           Matching couldn't place {loose.length === 1 ? "it" : "these"} for sure. The best guess is
-          picked: confirm it, pick another capability, or retire the feature.
+          picked: confirm it, pick another capability, or mark it not applicable.
         </span>
       </div>
       <ul className="divide-y divide-border/60">
@@ -190,9 +190,9 @@ function UnclearRow({
         className="text-muted-foreground"
         disabled={busy}
         onClick={onRetire}
-        title="Leave it behind: the new app won't carry it over"
+        title="Left behind on purpose: the new app won't carry it over, and its rules never become work"
       >
-        Retire
+        Not applicable
       </Button>
     </li>
   );

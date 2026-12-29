@@ -16,6 +16,7 @@ import {
   EditStudioChangeRequest,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
+  MarkStudioNewRequest,
   ReworkStudioChangeRequest,
   RunStudioScanRequest,
   SayInVisionTalkRequest,
@@ -213,6 +214,9 @@ export function projectStudioRoutes(s: AppServices) {
     })
     .post("/:id/studio/built/confirm", jsonBody(ConfirmStudioBuiltRequest), (c) =>
       c.json<StudioView>(s.studio.built.confirm(id(c), c.req.valid("json"))),
+    )
+    .post("/:id/studio/capabilities/new", jsonBody(MarkStudioNewRequest), (c) =>
+      c.json<StudioView>(s.studio.built.markNew(id(c), c.req.valid("json"))),
     )
     .post("/:id/studio/legacy/map", (c) => c.json<StudioView>(s.studio.legacy.mapAll(id(c))))
     .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(s.studio.parity.run(id(c))))

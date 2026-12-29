@@ -134,6 +134,7 @@ export function traceMarkdown(t: CapabilityTrace): string {
     `# ${t.name}`,
     "",
     `Area: ${t.area}. ${t.summary}`.trim(),
+    ...(t.newInApp ? ["", "New in this app: the old app has nothing like it."] : []),
     "",
     `Old app: ${t.oldModules.join(", ") || "not matched"}. New app: ${t.newUnits.join(", ") || "not found in the code"}.`,
     `Links: ${t.links.confirmed} of ${t.links.total} confirmed, ${t.links.guess} the agents' guesses, the rest not compared yet.`,
@@ -143,7 +144,7 @@ export function traceMarkdown(t: CapabilityTrace): string {
       ? ["No feature of the old app is matched to this capability."]
       : t.features.map(
           (f) =>
-            `- ${f.id} ${f.name} (${f.oldAt || f.module}) -> ${f.treatment === "retire" ? "retired" : f.newAt || "not in the new app yet"} [${MARK[f.mark]}]`,
+            `- ${f.id} ${f.name} (${f.oldAt || f.module}) -> ${f.treatment === "retire" ? `not applicable${f.reason ? `: ${f.reason}` : ""}` : `${f.newAt || "not in the new app yet"} [${MARK[f.mark]}]`}`,
         )),
     "",
     "## Business rules",

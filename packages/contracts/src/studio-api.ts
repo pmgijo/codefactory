@@ -216,6 +216,13 @@ export const ConfirmStudioBuiltRequest = z.object({
 });
 export type ConfirmStudioBuiltRequest = z.infer<typeof ConfirmStudioBuiltRequest>;
 
+/** Say that capabilities are new in this app (the old app has nothing like them), or take it back. */
+export const MarkStudioNewRequest = z.object({
+  capabilityIds: z.array(Id).min(1).max(500),
+  newInApp: z.boolean(),
+});
+export type MarkStudioNewRequest = z.infer<typeof MarkStudioNewRequest>;
+
 /** Hand accepted stories to the factory: one issue each. */
 export const HandStudioStoriesRequest = z.object({
   storyIds: z.array(Id).min(1).max(100),

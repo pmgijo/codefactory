@@ -2,6 +2,7 @@ import type { CapabilityTrace, TraceMark, TraceRule } from "@codefactory/contrac
 import { Fragment, type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CodeRef, MethodBadge, splitEndpoint } from "./current-state-bits";
+import { NotApplicable } from "./parity-decisions";
 
 /** The five parts of a capability's trace: features, rules, screens, data, downstream calls. */
 
@@ -69,10 +70,11 @@ function Part({
 }
 
 const box = "overflow-clip rounded-lg border border-border bg-card";
+const ROW = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-6";
 const head = "border-b border-border bg-muted/70 px-4 py-1.5 text-2xs text-muted-foreground";
 const empty = "px-4 py-3 text-2xs text-muted-foreground";
 
-export function TraceSections({ trace }: { trace: CapabilityTrace }) {
+export function TraceSections({ projectId, trace }: { projectId: string; trace: CapabilityTrace }) {
   const [onlyGuesses, setOnlyGuesses] = useState(false);
   const keep = (m: TraceMark) => !onlyGuesses || m === "guess";
   return (
@@ -91,9 +93,10 @@ export function TraceSections({ trace }: { trace: CapabilityTrace }) {
         line="Each feature of the old app, linked to what does it in the new app."
       >
         <div className={box}>
-          <div className={cn(head, "grid grid-cols-2 gap-x-6")}>
+          <div className={cn(head, ROW)}>
             <span>Old app</span>
             <span>New app</span>
+            <span className="sr-only">Decision</span>
           </div>
           {trace.features.filter((f) => keep(f.mark)).length === 0 ? (
             <p className={empty}>No feature of the old app is matched here.</p>
@@ -102,15 +105,26 @@ export function TraceSections({ trace }: { trace: CapabilityTrace }) {
               {trace.features
                 .filter((f) => keep(f.mark))
                 .map((f) => (
-                  <li key={f.id} className="grid grid-cols-2 gap-x-6 px-4 py-2 text-xs">
+                  <li
+                    key={f.id}
+                    className={cn(
+                      ROW,
+                      "items-start px-4 py-2 text-xs",
+                      f.treatment === "retire" && "text-muted-foreground",
+                    )}
+                  >
                     <span className="min-w-0">
-                      <span className="block truncate">{f.name}</span>
+                      <span
+                        className={cn("block truncate", f.treatment === "retire" && "line-through")}
+                      >
+                        {f.name}
+                      </span>
                       <CodeRef at={f.oldAt} />
                     </span>
                     <span className="min-w-0">
                       {f.treatment === "retire" ? (
-                        <span className="text-2xs text-muted-foreground">
-                          Retired: not carried over
+                        <span className="text-2xs">
+                          Not applicable{f.reason ? `: ${f.reason}` : ""}
                         </span>
                       ) : f.newAt ? (
                         <>
@@ -124,6 +138,15 @@ export function TraceSections({ trace }: { trace: CapabilityTrace }) {
                         <span className="text-2xs text-status-failed">Not in the new app yet</span>
                       )}
                     </span>
+                    <NotApplicable
+                      projectId={projectId}
+                      feature={{
+                        id: f.id,
+                        name: f.name,
+                        treatment: f.treatment,
+                        retireReason: f.reason || null,
+                      }}
+                    />
                   </li>
                 ))}
             </ul>

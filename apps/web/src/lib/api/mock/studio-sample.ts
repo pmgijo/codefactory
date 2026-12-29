@@ -126,6 +126,7 @@ export function sampleLegacy(module: string, at: string): StudioLegacyModule[] {
           capabilityName: "",
           code: [{ path: `${module}/Rules.java`, line: 12 }],
           treatment: null,
+          retireReason: null,
           epicId: null,
           suggestedCapabilityId: null,
           rules: [

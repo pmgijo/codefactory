@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type {
   ConfirmStudioBuiltRequest,
+  MarkStudioNewRequest,
   StudioBuiltCheck,
   StudioCapability,
   StudioDoc,
@@ -255,6 +256,24 @@ export class StudioBuiltCheckWork {
   }
 
   /** The person's word on capabilities the code calls built. */
+  /**
+   * The person's word that capabilities are new in this app (the old app has nothing like them),
+   * or taking it back. A new capability is no parity gap and counts in no parity share.
+   */
+  markNew(projectId: string, req: MarkStudioNewRequest): StudioView {
+    const doc = this.studio.doc(projectId);
+    const known = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));
+    const missing = req.capabilityIds.find((id) => !known.has(id));
+    if (missing) throw badRequest(`No capability ${missing}`, "studio_capability_not_found");
+    this.studio.update(projectId, (d) =>
+      req.capabilityIds.reduce(
+        (out, id) => withCap(out, id, (c) => ({ ...c, newInApp: req.newInApp })),
+        d,
+      ),
+    );
+    return this.studio.view(projectId);
+  }
+
   confirm(projectId: string, req: ConfirmStudioBuiltRequest): StudioView {
     const doc = this.studio.doc(projectId);
     const known = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));

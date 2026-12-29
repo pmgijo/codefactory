@@ -78,6 +78,8 @@ export const StudioLegacyFeature = z.object({
   capabilityName: Text(200).default(""),
   code: z.array(StudioCodeRef).max(20).default([]),
   treatment: z.enum(["carry", "retire"]).nullable().default(null),
+  /** For a retired feature ("Not applicable"): why, in a line, when the person gave one. */
+  retireReason: Text(300).nullable().default(null),
   /** For a feature carried over: the target epic that builds it. */
   epicId: z.string().nullable().default(null),
   /**
@@ -164,6 +166,8 @@ export const UpdateLegacyFeatureRequest = z.object({
   treatment: z.enum(["carry", "retire"]).nullable().optional(),
   epicId: z.string().nullable().optional(),
   capabilityId: z.string().nullable().optional(),
+  /** Why a retired feature is not applicable; cleared when it is no longer retired. */
+  reason: z.string().trim().max(300).nullable().optional(),
 });
 export type UpdateLegacyFeatureRequest = z.infer<typeof UpdateLegacyFeatureRequest>;
 

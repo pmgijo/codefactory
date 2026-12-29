@@ -1,4 +1,4 @@
-import type { StudioView } from "@codefactory/contracts";
+import { notApplicableRules, type StudioView } from "@codefactory/contracts";
 import { GitBranch, GitCompareArrows, Globe } from "lucide-react";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,11 @@ function parityAt(view: StudioView): string {
   if (view.doc.legacyMatch?.status !== "done") return "Once both apps are read and matched";
   const done = view.doc.parity.filter((p) => p.status === "done");
   if (done.length === 0) return "Matched, not compared yet";
-  const items = done.flatMap((p) => p.items).filter((i) => i.result !== "only-new");
+  // Points about features marked not applicable don't count.
+  const skip = notApplicableRules(view.legacy.inventory);
+  const items = done
+    .flatMap((p) => p.items)
+    .filter((i) => i.result !== "only-new" && !(i.ruleId && skip.has(i.ruleId)));
   const same = items.filter((i) => i.result === "matches").length;
   return items.length ? `${Math.round((same / items.length) * 100)}% of rules match` : "Compared";
 }

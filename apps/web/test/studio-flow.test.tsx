@@ -218,6 +218,11 @@ describe("Product Studio", () => {
     const trace = within(await screen.findByTestId("studio-trace"));
     expect(await trace.findByText("Minimum notice for a site visit")).toBeTruthy();
     expect(trace.getByText(/links confirmed/)).toBeTruthy();
+    // An old feature can be marked not applicable, and taken back.
+    fireEvent.click(trace.getByRole("button", { name: /Not applicable/ }));
+    fireEvent.click(trace.getByRole("button", { name: "Mark not applicable" }));
+    fireEvent.click(await trace.findByRole("button", { name: /Undo/ }));
+    expect(await trace.findByRole("button", { name: /Not applicable/ })).toBeTruthy();
     fireEvent.click(trace.getByRole("tab", { name: "Builder hand-off" }));
     expect(trace.getByText(/Verify: \[BR-VALUATION-001\]/)).toBeTruthy();
     view.unmount();

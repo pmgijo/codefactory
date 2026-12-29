@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   capabilityTrace,
+  MarkStudioNewRequest,
   StudioCapability,
   StudioLegacyModule,
   StudioParity,
   traceFileName,
   traceMarkdown,
+  UpdateLegacyFeatureRequest,
 } from "../src";
 
 /** A capability's trace is built from what was read and compared, and marks what is a guess. */
@@ -95,6 +97,43 @@ describe("a capability's trace", () => {
     expect(traceFileName("Top-up serviceability")).toBe("top-up-serviceability.md");
   });
 
+  it("leaves out a feature marked not applicable, and its points", () => {
+    const off = inventory.map((m) => ({
+      ...m,
+      features: m.features.map((f) => ({
+        ...f,
+        treatment: "retire" as const,
+        retireReason: "Dropped",
+      })),
+    }));
+    const t = capabilityTrace({
+      capability,
+      area: "Assessment",
+      inventory: off,
+      parity,
+      evidence: [],
+      profiles: [],
+      asIs: [],
+    });
+    expect(t.parity).toBe("unmatched");
+    expect(t.rules).toEqual([]);
+    expect(t.notApplicable).toBe(1);
+    expect(traceMarkdown(t)).toContain("not applicable: Dropped");
+  });
+
+  it("is new in this app when the person says the old app has nothing like it", () => {
+    const t = capabilityTrace({
+      capability: StudioCapability.parse({ id: "cap.other", name: "Other", newInApp: true }),
+      area: "Assessment",
+      inventory,
+      parity: undefined,
+      evidence: [],
+      profiles: [],
+      asIs: [],
+    });
+    expect(t.parity).toBe("new");
+  });
+
   it("is unmatched when no old feature belongs to it", () => {
     const t = capabilityTrace({
       capability: StudioCapability.parse({ id: "cap.other", name: "Other" }),
@@ -107,5 +146,12 @@ describe("a capability's trace", () => {
     });
     expect(t.parity).toBe("unmatched");
     expect(t.features).toEqual([]);
+  });
+
+  it("round-trips the two parity decisions", () => {
+    const mark = { capabilityIds: ["cap.other"], newInApp: true };
+    expect(MarkStudioNewRequest.parse(JSON.parse(JSON.stringify(mark)))).toEqual(mark);
+    const na = { treatment: "retire" as const, reason: "Branch-only process" };
+    expect(UpdateLegacyFeatureRequest.parse(JSON.parse(JSON.stringify(na)))).toEqual(na);
   });
 });

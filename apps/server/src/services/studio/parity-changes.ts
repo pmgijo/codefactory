@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import type {
-  StudioChange,
-  StudioDoc,
-  StudioLegacyModule,
-  StudioParityItem,
-  StudioStory,
+import {
+  notApplicableRules,
+  type StudioChange,
+  type StudioDoc,
+  type StudioLegacyModule,
+  type StudioParityItem,
+  type StudioStory,
 } from "@codefactory/contracts";
 import { splitNewCapability } from "./changes";
 
@@ -73,11 +74,13 @@ const differs = (i: StudioParityItem) => i.result === "different" || i.result ==
 
 /** Every open point but those about calls to other systems, which `callFixes` covers. */
 export function parityPoints(doc: StudioDoc, inventory: StudioLegacyModule[], newArea: string) {
-  const retired = new Set(
-    inventory.flatMap((m) =>
+  // Retired rules, and every rule of a feature the person marked not applicable, never become work.
+  const retired = new Set([
+    ...inventory.flatMap((m) =>
       m.features.flatMap((f) => f.rules.filter((r) => r.status === "retired").map((r) => r.id)),
     ),
-  );
+    ...notApplicableRules(inventory),
+  ]);
   const decided = decidedOn(doc);
   const caps = doc.domains.flatMap((d) => d.capabilities.map((cap) => ({ d, cap })));
   const points: Point[] = caps.flatMap(({ d, cap }) => {
@@ -214,6 +217,7 @@ export function workChange(runId: string, base: Base, work: Work): StudioChange[
       target: "",
       builtCheck: null,
       confirmed: null,
+      newInApp: false,
       gap: {
         impact: "medium",
         line: "The old app does this; the new app doesn't yet.",

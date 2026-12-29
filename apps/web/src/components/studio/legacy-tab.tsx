@@ -42,7 +42,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <MapButton projectId={projectId} busy={reading > 0} again={read > 0} />
       </div>
       <ModuleProgress projectId={projectId} view={view} />
-      <OldAppMap view={view} />
+      <OldAppMap projectId={projectId} view={view} />
     </div>
   );
 }

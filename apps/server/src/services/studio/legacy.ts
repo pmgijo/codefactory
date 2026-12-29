@@ -357,6 +357,11 @@ export class StudioLegacy {
                 // A retired feature is built by no epic.
                 ...(req.epicId !== undefined ? { epicId: req.epicId } : {}),
                 ...(req.treatment === "retire" ? { epicId: null } : {}),
+                // Why it's not applicable; gone once it is no longer retired.
+                ...(req.reason !== undefined ? { retireReason: req.reason || null } : {}),
+                ...(req.treatment !== undefined && req.treatment !== "retire"
+                  ? { retireReason: null }
+                  : {}),
               },
         ),
       }),

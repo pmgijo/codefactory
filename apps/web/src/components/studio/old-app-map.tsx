@@ -4,6 +4,7 @@ import { ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeRef, Section } from "./current-state-bits";
+import { NotApplicable } from "./parity-decisions";
 import { StudioSidePanel } from "./side-panel";
 import { time } from "./source-rows";
 import { Treemap } from "./treemap";
@@ -42,7 +43,7 @@ export function oldAppLine(view: StudioView): string {
     .join(" · ");
 }
 
-export function OldAppMap({ view }: { view: StudioView }) {
+export function OldAppMap({ projectId, view }: { projectId: string; view: StudioView }) {
   const [open, setOpen] = useState<Open>(null);
   const inv = view.legacy.inventory.filter((m) => m.features.length > 0);
   if (inv.length === 0) return null;
@@ -53,11 +54,29 @@ export function OldAppMap({ view }: { view: StudioView }) {
     items: m.features.map((f) => ({ f, m })),
   }));
   const mod = open?.kind === "module" ? inv.find((m) => m.module === open.module) : undefined;
+  const notApplicable = inv.reduce(
+    (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
+    0,
+  );
+  // The open feature as it is now, so a decision on it shows at once.
+  const fresh =
+    open?.kind === "feature"
+      ? inv
+          .find((m) => m.module === open.tile.m.module)
+          ?.features.find((f) => f.id === open.tile.f.id)
+      : undefined;
   return (
     <div className="flex min-h-0">
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="text-2xs text-muted-foreground">
           Box size is the features in a module; tile size is the rules in a feature.
+          {notApplicable > 0 && (
+            <>
+              {" "}
+              <span className="line-through">Struck</span> tiles ({notApplicable}) are marked not
+              applicable.
+            </>
+          )}
         </p>
         <Treemap<Tile>
           label="Old app features by module"
@@ -83,7 +102,13 @@ export function OldAppMap({ view }: { view: StudioView }) {
           onGroup={(module) => setOpen({ kind: "module", module })}
         />
       </div>
-      {open?.kind === "feature" && <FeaturePanel tile={open.tile} onClose={() => setOpen(null)} />}
+      {open?.kind === "feature" && (
+        <FeaturePanel
+          projectId={projectId}
+          tile={{ f: fresh ?? open.tile.f, m: open.tile.m }}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {mod && (
         <ModulePanel
           mod={mod}
@@ -109,7 +134,15 @@ function Head({ title, kind, onClose }: { title: string; kind: string; onClose: 
   );
 }
 
-function FeaturePanel({ tile, onClose }: { tile: Tile; onClose: () => void }) {
+function FeaturePanel({
+  projectId,
+  tile,
+  onClose,
+}: {
+  projectId: string;
+  tile: Tile;
+  onClose: () => void;
+}) {
   const { f, m } = tile;
   const calls = f.contractIds
     .map((id) => m.contracts.find((c) => c.id === id))
@@ -123,6 +156,9 @@ function FeaturePanel({ tile, onClose }: { tile: Tile; onClose: () => void }) {
           {f.code.slice(0, 3).map((c) => (
             <CodeRef key={refText(c)} at={refText(c)} />
           ))}
+          <div className="pt-1">
+            <NotApplicable projectId={projectId} feature={f} />
+          </div>
         </div>
         <Section title="Business rules" count={f.rules.length} empty="No rules were found.">
           <ul className="space-y-2">

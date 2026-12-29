@@ -96,6 +96,7 @@ describe("a new capability and the work on its gap", () => {
     target: "",
     builtCheck: null,
     confirmed: null,
+    newInApp: false,
     id: "c9",
     name: "Run automations",
     summary: "Runs automations.",

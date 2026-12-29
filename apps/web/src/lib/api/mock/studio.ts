@@ -96,6 +96,16 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     },
     updateStory: async (projectId, storyId, req) =>
       change(projectId, (d) => eachStory(d, (s) => (s.id === storyId ? { ...s, ...req } : s))),
+    markNew: async (projectId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        domains: d.domains.map((dom) => ({
+          ...dom,
+          capabilities: dom.capabilities.map((c) =>
+            req.capabilityIds.includes(c.id) ? { ...c, newInApp: req.newInApp } : c,
+          ),
+        })),
+      })),
     confirmBuilt: async (projectId, req) =>
       change(projectId, (d) => ({
         ...d,
@@ -499,6 +509,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
                 ...(req.treatment !== undefined ? { treatment: req.treatment } : {}),
                 ...(req.epicId !== undefined ? { epicId: req.epicId } : {}),
                 ...(req.capabilityId !== undefined ? { capabilityId: req.capabilityId } : {}),
+                ...(req.reason !== undefined ? { retireReason: req.reason || null } : {}),
+                ...(req.treatment !== undefined && req.treatment !== "retire"
+                  ? { retireReason: null }
+                  : {}),
               },
         ),
       })),

@@ -1,4 +1,5 @@
 import {
+  notApplicableRules,
   type StudioCapability,
   type StudioView,
   type TraceParity,
@@ -9,6 +10,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CapabilityTracePage } from "./capability-trace";
 import { DownstreamSystems } from "./downstream-systems";
+import { NewInApp } from "./parity-decisions";
 import { CompareButton, Unmatched } from "./parity-steps";
 import { Treemap } from "./treemap";
 
@@ -43,19 +45,32 @@ export const PARITY_LOOK: Record<TraceParity, { label: string; tile: string; dot
     tile: "bg-muted text-foreground/80 outline outline-1 -outline-offset-2 outline-dashed outline-foreground/30",
     dot: "border border-dashed border-foreground/50",
   },
+  new: {
+    label: "New in this app",
+    tile: "bg-violet-500/40 text-foreground",
+    dot: "bg-violet-500",
+  },
   unmatched: {
-    label: "No old feature",
+    label: "No old feature yet",
     tile: "bg-muted/50 text-muted-foreground",
     dot: "bg-muted-foreground/40",
   },
 };
 
-const ORDER: TraceParity[] = ["matches", "different", "missing", "not-compared", "unmatched"];
+const ORDER: TraceParity[] = [
+  "matches",
+  "different",
+  "missing",
+  "not-compared",
+  "new",
+  "unmatched",
+];
 
 type Row = { cap: StudioCapability; area: string; areaId: string; parity: TraceParity };
 
 /** Each capability on the map with where it stands against the old app. */
 export function parityRows(view: StudioView): Row[] {
+  const skip = notApplicableRules(view.legacy.inventory);
   const live = new Set(
     view.legacy.inventory.flatMap((m) =>
       m.features
@@ -68,10 +83,12 @@ export function parityRows(view: StudioView): Row[] {
       cap,
       area: d.name,
       areaId: d.id,
-      parity: traceParity(
-        live.has(cap.id),
-        view.doc.parity.find((p) => p.capabilityId === cap.id),
-      ),
+      parity: traceParity({
+        hasOld: live.has(cap.id),
+        parity: view.doc.parity.find((p) => p.capabilityId === cap.id),
+        newInApp: cap.newInApp,
+        skipRules: skip,
+      }),
     })),
   );
 }
@@ -92,6 +109,7 @@ export function ParityTab({ projectId, view }: { projectId: string; view: Studio
     if (row)
       return (
         <CapabilityTracePage
+          projectId={projectId}
           view={view}
           capability={row.cap}
           area={row.area}
@@ -105,6 +123,7 @@ export function ParityTab({ projectId, view }: { projectId: string; view: Studio
     if (d)
       return (
         <AreaList
+          projectId={projectId}
           name={d.name}
           rows={rows.filter((r) => r.areaId === d.id)}
           onBack={() => setLevel({ kind: "map" })}
@@ -205,7 +224,11 @@ function ParityMap({
   const counts = Object.fromEntries(
     ORDER.map((k) => [k, rows.filter((r) => r.parity === k).length]),
   ) as Record<TraceParity, number>;
-  const comparable = rows.length - counts.unmatched;
+  const comparable = rows.length - counts.unmatched - counts.new;
+  const notApplicable = view.legacy.inventory.reduce(
+    (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
+    0,
+  );
   const groups = view.doc.domains
     .map((d) => {
       const items = rows.filter((r) => r.areaId === d.id);
@@ -233,6 +256,15 @@ function ParityMap({
           <li className="flex items-center gap-1.5 text-2xs text-muted-foreground">
             <span className="h-[3px] w-3 rounded-full bg-foreground/45" /> Built
           </li>
+          {notApplicable > 0 && (
+            <li
+              className="flex items-center gap-1.5 text-2xs text-muted-foreground"
+              title="Old features marked not applicable: left behind on purpose, so they count as no gap"
+            >
+              <span className="text-muted-foreground line-through">Aa</span> Old features not
+              applicable <span className="text-foreground tabular-nums">{notApplicable}</span>
+            </li>
+          )}
         </ul>
         <div className="ml-auto flex items-center gap-2">
           {checking.length > 0 ? (
@@ -307,17 +339,20 @@ export function Crumbs({ items }: { items: { label: string; onClick?: () => void
 }
 
 function AreaList({
+  projectId,
   name,
   rows,
   onBack,
   onOpen,
 }: {
+  projectId: string;
   name: string;
   rows: Row[];
   onBack: () => void;
   onOpen: (id: string) => void;
 }) {
   const built = builtShare(rows.map((r) => r.cap));
+  const cols = "grid grid-cols-[minmax(0,1fr)_5rem_8.5rem_minmax(0,13rem)] items-center gap-x-4";
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-area">
       <Crumbs items={[{ label: "Parity", onClick: onBack }, { label: name }]} />
@@ -333,37 +368,51 @@ function AreaList({
         </p>
       </div>
       <div className="overflow-clip rounded-lg border border-border bg-card">
-        <div className="grid grid-cols-[minmax(0,1fr)_7rem_9rem] gap-x-4 border-b border-border bg-muted/70 px-4 py-2 text-2xs text-muted-foreground">
+        <div
+          className={cn(
+            cols,
+            "border-b border-border bg-muted/70 px-4 py-2 text-2xs text-muted-foreground",
+          )}
+        >
           <span>Capability</span>
           <span>Built</span>
           <span>Parity with old app</span>
+          <span className="sr-only">Decision</span>
         </div>
         <ul className="divide-y divide-border/60">
           {rows.map((r) => (
-            <li key={r.cap.id}>
+            <li key={r.cap.id} className={cn(cols, "px-4 py-1.5 text-xs hover:bg-muted/40")}>
               <button
                 type="button"
                 onClick={() => onOpen(r.cap.id)}
-                className="grid w-full grid-cols-[minmax(0,1fr)_7rem_9rem] items-center gap-x-4 px-4 py-2 text-left text-xs hover:bg-muted/40"
+                className="min-w-0 py-0.5 text-left"
+                title="Open its trace"
               >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{r.cap.name}</span>
-                  {r.cap.summary && (
-                    <span className="block truncate text-2xs text-muted-foreground">
-                      {r.cap.summary}
-                    </span>
-                  )}
-                </span>
-                <span className="text-2xs text-muted-foreground">
-                  {r.cap.state === "partial" ? "Partly" : r.cap.state === "built" ? "Yes" : "No"}
-                </span>
-                <span className="flex items-center gap-1.5 text-2xs">
-                  <span
-                    className={cn("size-2.5 shrink-0 rounded-[3px]", PARITY_LOOK[r.parity].dot)}
-                  />
-                  {PARITY_LOOK[r.parity].label}
-                </span>
+                <span className="block truncate font-medium hover:underline">{r.cap.name}</span>
+                {r.cap.summary && (
+                  <span className="block truncate text-2xs text-muted-foreground">
+                    {r.cap.summary}
+                  </span>
+                )}
               </button>
+              <span className="text-2xs text-muted-foreground">
+                {r.cap.state === "partial" ? "Partly" : r.cap.state === "built" ? "Yes" : "No"}
+              </span>
+              <span className="flex items-center gap-1.5 text-2xs">
+                <span
+                  className={cn("size-2.5 shrink-0 rounded-[3px]", PARITY_LOOK[r.parity].dot)}
+                />
+                {PARITY_LOOK[r.parity].label}
+              </span>
+              <span className="flex justify-end">
+                {(r.parity === "unmatched" || r.parity === "new") && (
+                  <NewInApp
+                    projectId={projectId}
+                    capabilityId={r.cap.id}
+                    newInApp={r.cap.newInApp}
+                  />
+                )}
+              </span>
             </li>
           ))}
         </ul>

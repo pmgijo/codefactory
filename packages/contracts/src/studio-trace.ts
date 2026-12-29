@@ -26,7 +26,13 @@ import type {
 export type TraceMark = "confirmed" | "guess" | "unchecked";
 
 /** Where a capability stands against the old app, for the Parity map's colours. */
-export type TraceParity = "matches" | "different" | "missing" | "unmatched" | "not-compared";
+export type TraceParity =
+  | "matches"
+  | "different"
+  | "missing"
+  | "not-compared"
+  | "unmatched"
+  | "new";
 
 export interface TraceFeature {
   id: string;
@@ -37,8 +43,9 @@ export interface TraceFeature {
   newName: string;
   newAt: string;
   mark: TraceMark;
-  /** The person's call, when they made one. */
+  /** The person's call, when they made one: "retire" is "Not applicable". */
   treatment: "carry" | "retire" | null;
+  reason: string;
 }
 
 export interface TraceRule {
@@ -95,6 +102,10 @@ export interface CapabilityTrace {
   data: { name: string; at: string }[];
   contracts: TraceContract[];
   parity: TraceParity;
+  /** The person said the old app has nothing like it. */
+  newInApp: boolean;
+  /** Old features of it the person marked not applicable. */
+  notApplicable: number;
   /** When it was last compared; null when never. */
   comparedAt: string | null;
   /** Every link of the trace: confirmed, a guess to check, or the rest not compared yet. */
@@ -154,19 +165,39 @@ export interface TraceInput {
   asIs: AsIs;
 }
 
-/** Where a capability stands against the old app, from its features and its last compare. */
-export function traceParity(hasOld: boolean, parity: StudioParity | undefined): TraceParity {
-  if (!hasOld) return "unmatched";
-  const items = parity?.status === "done" ? parity.items : null;
-  if (!items) return "not-compared";
+/**
+ * Where a capability stands against the old app, from its features and its last compare. Points
+ * about rules of features the person marked not applicable don't count.
+ */
+export function traceParity(a: {
+  hasOld: boolean;
+  parity: StudioParity | undefined;
+  newInApp: boolean;
+  skipRules?: Set<string>;
+}): TraceParity {
+  if (!a.hasOld) return a.newInApp ? "new" : "unmatched";
+  if (a.parity?.status !== "done") return "not-compared";
+  const items = a.parity.items.filter((i) => !(i.ruleId && a.skipRules?.has(i.ruleId)));
   if (items.some((i) => i.result === "missing")) return "missing";
   if (items.some((i) => i.result === "different")) return "different";
   return "matches";
 }
 
+/** Ids of the rules of old features the person marked not applicable. */
+export function notApplicableRules(inventory: StudioLegacyModule[]): Set<string> {
+  return new Set(
+    inventory.flatMap((m) =>
+      m.features.filter((f) => f.treatment === "retire").flatMap((f) => f.rules.map((r) => r.id)),
+    ),
+  );
+}
+
 export function capabilityTrace(input: TraceInput): CapabilityTrace {
   const { capability: cap, area, inventory, evidence, profiles, asIs } = input;
-  const items = input.parity?.status === "done" ? input.parity.items : [];
+  const skip = notApplicableRules(inventory);
+  const items = (input.parity?.status === "done" ? input.parity.items : []).filter(
+    (i) => !(i.ruleId && skip.has(i.ruleId)),
+  );
   const files = newFiles(cap, area, evidence, asIs);
   const filePaths = new Set(files.refs.map(pathOf));
   const units = [
@@ -195,6 +226,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       newAt: refText(seen?.current) || firstNew,
       mark: sure ? (seen?.confidence === "high" ? "confirmed" : "guess") : "guess",
       treatment: f.treatment,
+      reason: f.retireReason ?? "",
     };
   });
   const live = own.filter(({ f }) => f.treatment !== "retire");
@@ -263,7 +295,14 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
     screens,
     data,
     contracts,
-    parity: traceParity(live.length > 0, input.parity),
+    parity: traceParity({
+      hasOld: live.length > 0,
+      parity: input.parity,
+      newInApp: cap.newInApp,
+      skipRules: skip,
+    }),
+    newInApp: cap.newInApp,
+    notApplicable: own.length - live.length,
     comparedAt: input.parity?.status === "done" ? input.parity.finishedAt : null,
     links: {
       confirmed: marks.filter((m) => m === "confirmed").length,

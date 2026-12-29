@@ -9,6 +9,7 @@ import {
 } from "@codefactory/contracts";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { NewInApp } from "./parity-decisions";
 import { Crumbs, PARITY_LOOK } from "./parity-tab";
 import { time } from "./source-rows";
 import { TraceSections } from "./trace-sections";
@@ -30,12 +31,14 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 export function CapabilityTracePage({
+  projectId,
   view,
   capability,
   area,
   onBack,
   onArea,
 }: {
+  projectId: string;
   view: StudioView;
   capability: StudioCapability;
   area: string;
@@ -77,6 +80,14 @@ export function CapabilityTracePage({
           <p className="max-w-3xl text-xs leading-relaxed text-muted-foreground">
             {capability.summary}
           </p>
+        )}
+        {(trace.parity === "unmatched" || trace.parity === "new") && (
+          <NewInApp
+            projectId={projectId}
+            capabilityId={capability.id}
+            newInApp={capability.newInApp}
+            suggest={view.doc.legacyMatch?.status === "done"}
+          />
         )}
         <div className="flex flex-wrap gap-2 text-2xs">
           <Side label="Old app" value={trace.oldModules.join(", ") || "Not matched"} />
@@ -134,7 +145,7 @@ export function CapabilityTracePage({
           The same trace for you, your team and the agent that builds it
         </span>
       </div>
-      {tab === "trace" && <TraceSections trace={trace} />}
+      {tab === "trace" && <TraceSections projectId={projectId} trace={trace} />}
       {tab === "repo" && (
         <Text
           label={`.codefactory/studio/trace/${traceFileName(capability.name)}`}

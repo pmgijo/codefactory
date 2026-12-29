@@ -184,6 +184,7 @@ describe("Product Studio hand-off", () => {
             suggestedCapabilityId: null,
             code: [],
             treatment: "carry",
+            retireReason: null,
             epicId: "e1",
             steps: [],
             contractIds: ["CT-VALUATION-01"],

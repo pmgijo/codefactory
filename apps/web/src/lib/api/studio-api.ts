@@ -8,6 +8,7 @@ import {
   type DecideStudioStoriesRequest,
   type EditStudioChangeRequest,
   HandStudioStoriesResponse,
+  type MarkStudioNewRequest,
   type StudioBrainstormRequest,
   type StudioSourcePurpose,
   type StudioStart,
@@ -125,6 +126,8 @@ export interface StudioApi {
   decideStories(projectId: string, req: DecideStudioStoriesRequest): Promise<StudioView>;
   /** The person's word on capabilities the code calls built. */
   confirmBuilt(projectId: string, req: ConfirmStudioBuiltRequest): Promise<StudioView>;
+  /** Say capabilities are new in this app, with nothing like them in the old app, or take it back. */
+  markNew(projectId: string, req: MarkStudioNewRequest): Promise<StudioView>;
   /** Map every legacy module that changed, a few at a time; 409 while a mapping runs. */
   mapLegacy(projectId: string): Promise<StudioView>;
   /** Compare each capability the legacy features map to with the new code; 409 while it runs. */
@@ -210,6 +213,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     updateStory: (id, s, req) => call("PUT", `${base(id)}/stories/${enc(s)}`, req, asView),
     decideStories: (id, req) => post(`${base(id)}/stories/decide`, req, asView),
     confirmBuilt: (id, req) => post(`${base(id)}/built/confirm`, req, asView),
+    markNew: (id, req) => post(`${base(id)}/capabilities/new`, req, asView),
     mapLegacy: (id) => post(`${base(id)}/legacy/map`, {}, asView),
     runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),
