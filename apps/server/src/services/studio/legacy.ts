@@ -1,6 +1,7 @@
 import type {
   StudioArea,
   StudioDoc,
+  StudioLegacyCheck,
   StudioLegacyModule,
   StudioLegacyView,
   StudioSource,
@@ -12,7 +13,7 @@ import { badRequest, conflict, notFound } from "../errors";
 import { areaCapabilities } from "./area-scope";
 import { askJson, eachLimited } from "./ask";
 import type { AreaRead } from "./codebase";
-import { byPath, hashOfFiles, piecesOf } from "./folders";
+import { byPath, hashOfFiles, piecesOf, warmFingerprints } from "./folders";
 import {
   legacyCodeFiles,
   legacyModules,
@@ -96,17 +97,47 @@ export class StudioLegacy {
     const root = this.root(projectId);
     if (this.studio.anyRunning(projectId, "legacy:") || this.studio.anyRunning(projectId, "area:"))
       throw conflict("The old app is already being mapped", "studio_legacy_scanning");
-    const todo = this.parts(projectId, root, null).filter((p) => !p.fresh);
-    this.mark(projectId, todo);
-    if (todo.length > 0)
-      this.studio.runInBackground(projectId, "legacy:all", async () => {
+    // Which modules changed is worked out in the background: after a restart it reads every file.
+    this.check(projectId, { status: "checking", step: "Checking what changed", changed: null });
+    this.studio.runInBackground(projectId, "legacy:all", async () => {
+      try {
+        await this.warm(projectId, root);
+        const todo = this.parts(projectId, root, null).filter((p) => !p.fresh);
+        this.check(projectId, { status: "done", step: null, changed: todo.length });
+        this.mark(projectId, todo);
         await eachLimited(todo, LEGACY_LANES, async (p) => {
           await this.read(projectId, root, p, null);
         });
-        // Matching starts by itself once the new app is read too.
-        setImmediate(() => this.studio.matching.maybeStart(projectId, this.studio.doc(projectId)));
-      });
+      } catch (error) {
+        this.check(projectId, {
+          status: "done",
+          step: `Couldn't check: ${String(error)}`,
+          changed: null,
+        });
+      }
+      // Matching starts by itself once the new app is read too.
+      setImmediate(() => this.studio.matching.maybeStart(projectId, this.studio.doc(projectId)));
+    });
     return this.studio.view(projectId);
+  }
+
+  private check(projectId: string, c: Omit<StudioLegacyCheck, "at">) {
+    const at = this.studio.now().toISOString();
+    this.studio.update(projectId, (d) => ({ ...d, legacyCheck: { ...c, at } }));
+  }
+
+  /** Fingerprint the old app's files a slice at a time, saying how far it is. */
+  private async warm(projectId: string, root: string, say?: (step: string) => void) {
+    const files = legacyCodeFiles(root);
+    let last = 0;
+    await warmFingerprints(root, files, (done, total) => {
+      // A line now and then, not one per slice.
+      if (done < total && done - last < Math.max(500, total / 50)) return;
+      last = done;
+      const step = `Checking what changed: ${done.toLocaleString()} of ${total.toLocaleString()} files`;
+      if (say) say(step);
+      else this.check(projectId, { status: "checking", step, changed: null });
+    });
   }
 
   /** Before a gap analysis: read again the modules already mapped whose code changed since. */
@@ -115,6 +146,7 @@ export class StudioLegacy {
     if (!this.source(doc) || doc.legacyScans.length === 0) return [];
     const root = this.root(projectId);
     const known = new Set(doc.legacyScans.map((s) => s.module));
+    await this.warm(projectId, root, say);
     const parts = this.parts(projectId, root, null).filter((p) => known.has(p.module));
     return this.readAll(projectId, root, parts, null, say);
   }
@@ -126,6 +158,7 @@ export class StudioLegacy {
     say: (step: string) => void,
   ): Promise<AreaRead> {
     const root = this.root(projectId);
+    await this.warm(projectId, root, say);
     const parts = this.parts(projectId, root, area);
     const changed = await this.readAll(projectId, root, parts, area, say);
     const failed = this.studio

@@ -21,6 +21,7 @@ import {
 } from "./studio-evidence";
 import { StudioFocus, StudioScope, StudioScopeTagging } from "./studio-focus";
 import {
+  StudioLegacyCheck,
   StudioLegacyMatch,
   StudioLegacyScan,
   StudioParity,
@@ -524,6 +525,8 @@ export const StudioDoc = z.object({
   legacyScans: z.array(StudioLegacyScan).default([]),
   /** Matching the old app to the new one, once both are read; null until it first runs. */
   legacyMatch: StudioLegacyMatch.nullable().default(null),
+  /** Read again checking which old-app modules changed; null until it first runs. */
+  legacyCheck: StudioLegacyCheck.nullable().default(null),
   /** The focus, such as "Home loan top-up": what is outside it goes faint and isn't planned. */
   focus: StudioFocus.nullable().default(null),
   /** Tagging both apps with product and journey, after matching; null until it first runs. */

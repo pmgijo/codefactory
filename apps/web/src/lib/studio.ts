@@ -56,6 +56,7 @@ export function studioWorking(view: StudioView | undefined): boolean {
     view.doc.areaWork.some((w) => w.status === "reading" || w.status === "analysing") ||
     view.doc.currentApp?.status === "reading" ||
     view.legacy.scans.some((s) => s.status === "scanning") ||
+    view.doc.legacyCheck?.status === "checking" ||
     view.doc.legacyMatch?.status === "matching" ||
     view.doc.scopeTagging?.status === "tagging" ||
     view.doc.parity.some((p) => p.status === "checking") ||

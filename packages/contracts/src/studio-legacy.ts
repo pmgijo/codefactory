@@ -149,6 +149,20 @@ export const StudioLegacyMatch = z.object({
 });
 export type StudioLegacyMatch = z.infer<typeof StudioLegacyMatch>;
 
+/**
+ * Read again's first step: checking which of the old app's modules changed since they were read,
+ * by fingerprinting their files. After a restart every file is read once for that, which takes a
+ * while on a large app, so it shows how far it is, and says when nothing changed.
+ */
+export const StudioLegacyCheck = z.object({
+  status: z.enum(["checking", "done"]),
+  step: z.string().nullable().default(null),
+  /** Once done: how many modules changed or are new. */
+  changed: z.int().nonnegative().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioLegacyCheck = z.infer<typeof StudioLegacyCheck>;
+
 /** The legacy side of the view: the modules there are, their scans and inventories. */
 export const StudioLegacyView = z.object({
   /** The legacy source's id, or null when there's none. */

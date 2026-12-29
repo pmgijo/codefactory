@@ -19,6 +19,8 @@ export function discoveryActivity(view: StudioView | undefined): StudioActivity 
   const working = (text: string): StudioActivity => ({ state: "working", text });
   if (doc.codebase?.status === "indexing")
     return working(`Reading the new app: ${doc.codebase.step ?? "working"}`);
+  if (doc.legacyCheck?.status === "checking")
+    return working(`Old app: ${doc.legacyCheck.step ?? "checking what changed"}`);
   const scanning = legacy.scans.filter((s) => s.status === "scanning").length;
   if (scanning > 0)
     return working(

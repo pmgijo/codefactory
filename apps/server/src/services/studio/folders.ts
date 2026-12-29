@@ -67,6 +67,24 @@ function fingerprint(abs: string): string {
   }
 }
 
+/**
+ * Fingerprint files ahead, a slice at a time, so the server stays free to answer while a large
+ * folder is read after a restart (when no fingerprint is remembered). The values are the same as
+ * `hashOfFiles` computes, which then finds them all remembered.
+ */
+export async function warmFingerprints(
+  root: string,
+  files: string[],
+  onProgress: (done: number, total: number) => void,
+): Promise<void> {
+  const SLICE = 200;
+  for (let i = 0; i < files.length; i += SLICE) {
+    for (const f of files.slice(i, i + SLICE)) fingerprint(join(root, f));
+    onProgress(Math.min(i + SLICE, files.length), files.length);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+
 /** One fingerprint for a set of code files: it changes when any of them does. */
 export function hashOfFiles(root: string, files: string[]): string {
   const hash = createHash("sha256").update("pieces-1\n");

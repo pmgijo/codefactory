@@ -18,6 +18,8 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
   const { modules, scans, inventory } = view.legacy;
   const reading = scans.filter((s) => s.status === "scanning").length;
   const read = inventory.length;
+  const check = view.doc.legacyCheck;
+  const checking = check?.status === "checking";
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-legacy-tab">
       <Pair projectId={projectId} view={view} old={source.url || source.path} />
@@ -26,20 +28,33 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         data-testid="studio-old-status"
       >
         <span className="text-xs font-medium">
-          {reading > 0
-            ? "Reading the old app"
-            : read === 0
-              ? "Read the old app"
-              : read < modules.length
-                ? `Old app: ${read} of ${modules.length} modules read`
-                : "Old app read"}
+          {checking
+            ? "Checking what changed"
+            : reading > 0
+              ? "Reading the old app"
+              : read === 0
+                ? "Read the old app"
+                : read < modules.length
+                  ? `Old app: ${read} of ${modules.length} modules read`
+                  : "Old app read"}
         </span>
         <span className="min-w-0 flex-1 text-2xs text-muted-foreground">
-          {read === 0 && reading === 0
-            ? "Reads every module into its features, business rules, data fields and calls to other systems."
-            : oldAppLine(view)}
+          {checking
+            ? `${check?.step ?? "Checking what changed"}. After a restart every file is looked at once, so this takes a while on a large app; nothing is read again unless it changed.`
+            : read === 0 && reading === 0
+              ? "Reads every module into its features, business rules, data fields and calls to other systems."
+              : [
+                  oldAppLine(view),
+                  check?.status === "done" && check.changed === 0 && reading === 0
+                    ? "nothing changed since the last read"
+                    : check?.status === "done" && check.step
+                      ? check.step
+                      : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
         </span>
-        <MapButton projectId={projectId} busy={reading > 0} again={read > 0} />
+        <MapButton projectId={projectId} busy={reading > 0 || checking} again={read > 0} />
       </div>
       <ModuleProgress projectId={projectId} view={view} />
       <OldAppMap projectId={projectId} view={view} />

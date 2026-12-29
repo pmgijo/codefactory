@@ -114,7 +114,8 @@ function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }
  */
 export function VisionPage({ projectId, view }: { projectId: string; view: StudioView }) {
   const { draft, talk, check } = view.doc.vision;
-  const { data: vision } = useVision(projectId);
+  const visionQuery = useVision(projectId);
+  const vision = visionQuery.data;
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [talking, setTalking] = useState(false);
@@ -255,6 +256,26 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
           </button>
           {showDoc && <VisionRead contents={vision.contents} />}
         </>
+      ) : exists ? (
+        // Never a blank page: say it is loading, or why it couldn't, with a way to try again.
+        <div
+          className="flex items-center gap-2 px-5 py-6 text-xs"
+          data-testid="studio-vision-loading"
+        >
+          {visionQuery.isError ? (
+            <>
+              <span className="text-status-failed">
+                The vision file couldn't be loaded:{" "}
+                {visionQuery.error instanceof Error ? visionQuery.error.message : "try again"}.
+              </span>
+              <Button size="sm" variant="outline" onClick={() => void visionQuery.refetch()}>
+                Retry
+              </Button>
+            </>
+          ) : (
+            <Working since={view.doc.updatedAt}>Loading the vision file</Working>
+          )}
+        </div>
       ) : null}
     </div>
   );
