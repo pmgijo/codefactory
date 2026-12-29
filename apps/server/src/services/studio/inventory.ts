@@ -14,7 +14,7 @@ export interface UnitInventory {
   screens: StudioCodeItem[];
   endpoints: StudioCodeItem[];
   entities: StudioCodeItem[];
-  /** Links and redirects to a page of this unit that isn't there. */
+  /** Links people see, and redirects, to a page of this unit that isn't there. */
   deadLinks: StudioCodeItem[];
   /** Lines in the files read. */
   lines: number;
@@ -27,6 +27,10 @@ const TEST =
 
 /** Tests, stories, type stubs and reports: not the product's own code. */
 export const isTestFile = (path: string) => TEST.test(path);
+
+/** Code of the product: a README that shows a line of code doesn't use it. */
+const isCode = (path: string) =>
+  !isTestFile(path) && !/\.(json|ya?ml|mdx?|txt|xml|properties|config)$/i.test(path);
 
 const lineAt = (text: string, index: number) => text.slice(0, index).split("\n").length;
 
@@ -141,16 +145,58 @@ function readCodeRoutes(text: string, add: Add) {
   }
 }
 
+/** A place that leads a person to another page. */
+interface Link {
+  to: string;
+  index: number;
+  /** The page moves the person there itself, with nothing to click. */
+  moves: boolean;
+  /** The constant that lists the link, which shows it to no one until something uses it. */
+  listedIn: string | null;
+}
+
 /** Internal links and redirects a file makes, as written. */
-function linksOf(text: string): { to: string; index: number }[] {
-  const out: { to: string; index: number }[] = [];
+function linksOf(text: string): Link[] {
+  const out: Link[] = [];
   each(
     text,
-    /(?:\bhref=\{?|\bhref:\s*|\b(?:redirect|permanentRedirect|push|replace)\(\s*|\bto=\{?)['"`](\/[^'"`]*)['"`]/g,
-    (m) => out.push({ to: m[1] ?? "", index: m.index }),
+    /(\bhref=\{?|\bhref:\s*|\b(?:redirect|permanentRedirect|push|replace)\(\s*|\bto=\{?)['"`](\/[^'"`]*)['"`]/g,
+    (m) =>
+      out.push({
+        to: m[2] ?? "",
+        index: m.index,
+        moves: /\($/.test((m[1] ?? "").trim()),
+        listedIn: /:\s*$/.test(m[1] ?? "") ? constantAt(text, m.index) : null,
+      }),
   );
   return out;
 }
+
+/** The top-level constant a place in a file is in, or null when it is in none. */
+function constantAt(text: string, index: number): string | null {
+  const starts = [
+    ...text
+      .slice(0, index)
+      .matchAll(
+        /^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:(?:const|let|var)\s+([\w$]+)|function\b|class\b|[\w$({[])/gm,
+      ),
+  ];
+  return starts.at(-1)?.[1] ?? null;
+}
+
+/** Whether anything in these texts uses a constant beyond declaring it. */
+function isUsed(name: string, texts: Iterable<string>): boolean {
+  const word = new RegExp(`(?<![\\w$])${name.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+  let n = 0;
+  for (const t of texts) {
+    n += t.match(word)?.length ?? 0;
+    if (n > 1) return true;
+  }
+  return false;
+}
+
+/** Where a framework sends people when there's nothing to show: its own "not found" and errors. */
+const NOT_FOUND = /^\/(?:404|500|not-?found|_?error)\/?$/i;
 
 /** Whether a link's path is one of the unit's routes, with `[id]`, `:id` or `$id` for any part. */
 export function matchesRoute(to: string, routes: string[]): boolean {
@@ -176,7 +222,7 @@ export async function readInventoryOf(root: string, files: string[]): Promise<Un
     endpoints: new Map<string, StudioCodeItem>(),
     entities: new Map<string, StudioCodeItem>(),
   };
-  const links: { to: string; at: string }[] = [];
+  const links: (Link & { at: string })[] = [];
   const extra: string[] = [];
   let fileBased = 0;
   let lines = 0;
@@ -184,7 +230,7 @@ export async function readInventoryOf(root: string, files: string[]): Promise<Un
   for (const path of files) {
     // Thousands of files: let the server answer others in between.
     if (++n % 60 === 0) await breathe();
-    if (isTestFile(path) || /\.(json|ya?ml|md|txt|xml|properties|config)$/i.test(path)) continue;
+    if (!isCode(path)) continue;
     const text = readText(join(root, path), FILE_MAX);
     if (!text) continue;
     lines += text.split("\n").length;
@@ -201,7 +247,7 @@ export async function readInventoryOf(root: string, files: string[]): Promise<Un
     readEndpoints(path, text, add);
     readEntities(path, text, add);
     if (!screen) readCodeRoutes(text, add);
-    for (const l of linksOf(text)) links.push({ to: l.to, at: `${path}:${lineAt(text, l.index)}` });
+    for (const l of linksOf(text)) links.push({ ...l, at: `${path}:${lineAt(text, l.index)}` });
     // Redirects and rewrites a framework's configuration adds are routes too.
     if (/(^|\/)(next|nuxt)\.config\./.test(path))
       each(text, /\bsource:\s*['"`]([^'"`]+)['"`]/g, (m) => extra.push(m[1] ?? ""));
@@ -213,12 +259,25 @@ export async function readInventoryOf(root: string, files: string[]): Promise<Un
   ];
   // Only where pages are files is the list of pages complete enough to call a link dead.
   const deadLinks = new Map<string, StudioCodeItem>();
+  const usedNames = new Map<string, boolean>();
+  const used = (name: string) => {
+    const known = usedNames.get(name);
+    if (known !== undefined) return known;
+    const code = files.filter(isCode).map((f) => readText(join(root, f), FILE_MAX));
+    const now = isUsed(name, code);
+    usedNames.set(name, now);
+    return now;
+  };
   if (fileBased >= 3)
     for (const l of links) {
       const to = l.to.split(/[?#]/)[0] ?? "";
       if (!to || to.includes("${") || /^\/(api|_next)\b|^\/\/|\.\w{2,5}$/.test(to)) continue;
       if (matchesRoute(to, routes) || deadLinks.has(to)) continue;
-      deadLinks.set(to, { name: `A link to ${to} leads to a page that doesn't exist`, at: l.at });
+      if ((l.moves && NOT_FOUND.test(to)) || (l.listedIn && !used(l.listedIn))) continue;
+      const name = l.moves
+        ? `People are sent to ${to}, a page that doesn't exist`
+        : `A link to ${to} leads to a page that doesn't exist`;
+      deadLinks.set(to, { name, at: l.at });
     }
   const sorted = (m: Map<string, StudioCodeItem>, max: number) =>
     [...m.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, max);

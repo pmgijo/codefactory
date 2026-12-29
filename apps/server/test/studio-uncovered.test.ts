@@ -131,4 +131,19 @@ describe("gaps outside the proposed work", () => {
     // Work the list doesn't have covers nothing.
     expect(unaccounted("r", booking, said, []).changes).toHaveLength(1);
   });
+
+  it("makes work of a goal's gap even when the answer waves it off, unless the person did", () => {
+    const goal = { impact: "low" as const, line: "No similar books", goalId: "g13" };
+    const domains = doc.domains.map((d) => ({
+      ...d,
+      capabilities: d.capabilities.map((c) => (c.id === "b" ? { ...c, gap: goal } : c)),
+    }));
+    const mine = knownGaps(doc, domains).filter((g) => g.cap.id === "b");
+    expect(mine).toHaveLength(1);
+    const said = { work: [], rest: [{ gap: mine[0]?.id ?? "", by: null, why: "Nice to have" }] };
+    expect(unaccounted("r", mine, said).changes).toHaveLength(1);
+    const no = unaccounted("r", mine, said, [], new Set(), new Set(["b"]));
+    expect(no.changes).toHaveLength(0);
+    expect(no.leftOut).toHaveLength(1);
+  });
 });

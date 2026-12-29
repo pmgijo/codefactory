@@ -26,6 +26,12 @@ export interface KnownPart {
   done: boolean;
 }
 
+/**
+ * Part of every fingerprint: raised when the lists read straight from the files change, so parts
+ * read before are listed again. What agents said of unchanged code is saved, so that costs little.
+ */
+const LISTS = "lists-2:";
+
 /** Whether a part covers a file: by its folders, or as the whole app it names. */
 export const partCovers = (p: { module: string; folders: string[] }, file: string) =>
   p.folders.length > 0 ? inFolders(p.folders, file) : covers(p.module, file);
@@ -65,7 +71,7 @@ export function partsToRead(
   const left = new Set(wanted);
   const out: Part[] = [];
   const add = (module: string, folders: string[], mine: string[]) => {
-    const hash = hashOfFiles(root, mine);
+    const hash = `${LISTS}${hashOfFiles(root, mine)}`;
     const was = known.find((k) => k.module === module);
     const fresh = Boolean(was?.done && was.hash === hash);
     out.push({ module, folders, files: mine, hash, fresh });

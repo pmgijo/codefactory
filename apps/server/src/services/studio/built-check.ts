@@ -1,40 +1,43 @@
 import { createHash } from "node:crypto";
-import {
-  type ConfirmStudioBuiltRequest,
-  STUDIO_CODE_SOURCE,
-  type StudioCapability,
-  type StudioDoc,
-  type StudioView,
+import type {
+  ConfirmStudioBuiltRequest,
+  StudioBuiltCheck,
+  StudioCapability,
+  StudioDoc,
+  StudioUsage,
+  StudioView,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import { badRequest } from "../errors";
-import { askJson } from "./ask";
+import { askJson, eachLimited } from "./ask";
 import { gapWork } from "./facts";
-import { someText, upTo } from "./lenient";
+import { someText, text, upTo } from "./lenient";
 import type { StudioService } from "./studio-service";
+import { type Claim, verifyClaims } from "./verify";
 import { visionForScan } from "./vision";
 
 /**
  * "Built" is the one claim that hides work: a capability the code calls built gets no epics and
  * no review, so a wrong one is a missing feature no screen shows. So the code's word is checked
- * against what the vision asks of each capability (its target, in one line), by one batched call
- * started when the view is read, and the person can confirm what's built, say it isn't, or trust
- * the check. A capability that falls short of its target turns partly built, and the missing part
- * goes to Decisions as work, like any other gap.
+ * against what the vision asks of each capability: a batched call writes its target in one line,
+ * then the files that would do it are read against that target (`verify.ts`), as for any gap. A
+ * whole gap analysis checks first, so the panel works from the outcome; reading the view checks
+ * what changed since. The person can confirm what's built, say it isn't, or trust the check. A
+ * capability that falls short of its target turns partly built, and the missing part goes to
+ * Decisions as work, like any other gap; one the files don't settle stays built, and says so.
  */
 
+/** Capabilities given a target in one request, and requests at the same time. */
 const BATCH = 25;
+const LANES = 3;
 /** Prefix of the gap work a check or the person's "no" adds. */
 const WORK = "built-check:";
+/** Part of the fingerprint: a new way of checking judges again what an earlier one settled. */
+const METHOD = "files-1";
 
-const Answer = z.object({
+const Targets = z.object({
   items: upTo(
-    z.object({
-      id: someText(200),
-      target: someText(300),
-      verdict: z.enum(["meets", "short"]).catch("meets"),
-      why: z.string().max(1_000).catch(""),
-    }),
+    z.object({ id: someText(200), target: text(300).nullable().default(null).catch(null) }),
     BATCH,
   ).default([]),
 });
@@ -42,18 +45,24 @@ const Answer = z.object({
 /** Fingerprint of what a capability was judged on: its code evidence and the vision. */
 export function basisOf(cap: StudioCapability, vision: string): string {
   return createHash("sha1")
-    .update(`${[...cap.evidence].sort().join(",")}\n${vision}`)
+    .update(`${METHOD}\n${[...cap.evidence].sort().join(",")}\n${vision}`)
     .digest("hex")
     .slice(0, 16);
 }
 
-/** Built capabilities still to check: never checked, or their evidence or the vision changed. */
+/** Partly built only because an earlier check found it short. */
+const byCheck = (c: StudioCapability) =>
+  c.state === "partial" &&
+  c.builtCheck?.verdict === "short" &&
+  c.gap?.line === gapLine(c.builtCheck.why);
+
+/** Capabilities still to check: never checked, or their evidence or the vision changed. */
 function unchecked(doc: StudioDoc, vision: string): StudioCapability[] {
   return doc.domains
     .flatMap((d) => d.capabilities)
     .filter(
       (c) =>
-        c.state === "built" &&
+        (c.state === "built" || byCheck(c)) &&
         c.confirmed !== "yes" &&
         c.confirmed !== "no" &&
         c.builtCheck?.basis !== basisOf(c, vision),
@@ -91,91 +100,157 @@ function withCap(doc: StudioDoc, id: string, change: (c: StudioCapability) => St
 const changeOf = (domains: StudioDoc["domains"], id: string) =>
   domains.flatMap((d) => d.capabilities).find((c) => c.id === id)?.state;
 
+const gapLine = (why: string) => why.slice(0, 1_000) || "Not fully built yet";
+
 /** Short of its target: partly built, with the missing part as its gap. */
 const short = (c: StudioCapability, why: string): StudioCapability => ({
   ...c,
   state: "partial",
-  gap: { impact: "medium", line: why.slice(0, 1_000) || "Not fully built yet", goalId: null },
+  gap: { impact: "medium", line: gapLine(why), goalId: null },
 });
+
+const triedKey = (projectId: string, c: StudioCapability, vision: string) =>
+  `${projectId}:${c.id}@${basisOf(c, vision)}`;
+
+export interface BuiltCheckOptions {
+  /** Only these capabilities; every one when absent. */
+  only?: Set<string>;
+  onUsage?: (u: StudioUsage) => void;
+  /** Whether the run it is part of still goes on. */
+  running?: () => boolean;
+}
 
 export class StudioBuiltCheckWork {
   /** What was asked this session, so a failed call isn't retried on every read. */
   private readonly tried = new Set<string>();
+  /** The check going on in each project, so a gap analysis waits for it instead of repeating it. */
+  private readonly going = new Map<string, Promise<void>>();
 
   constructor(private readonly studio: StudioService) {}
 
   /** Start checking built capabilities against the vision, once, when some are unchecked. */
   maybeStart(projectId: string, doc: StudioDoc): void {
     const vision = visionForScan(this.studio.deps.project(projectId));
-    if (!vision) return;
-    const todo = unchecked(doc, vision.text).slice(0, BATCH);
-    if (todo.length === 0) return;
-    const key = `${projectId}:${todo.map((c) => `${c.id}@${basisOf(c, vision.text)}`).join(",")}`;
-    if (this.tried.has(key) || this.studio.anyRunning(projectId, "")) return;
-    this.tried.add(key);
-    const claims = new Map(
-      doc.evidence
-        .filter((e) => e.sourceId === STUDIO_CODE_SOURCE)
-        .map((e) => [e.id, `${e.claim}${e.location ? ` (${e.location})` : ""}`]),
+    if (!vision || this.studio.anyRunning(projectId, "")) return;
+    const todo = unchecked(doc, vision.text).filter(
+      (c) => !this.tried.has(triedKey(projectId, c, vision.text)),
     );
-    const prompt = [
-      "Below is a product's vision, then capabilities its code already does, each with what the code shows.",
-      "For each capability, write its target: what the vision asks of it, in one line under 200 characters.",
-      'Then judge the code against that target: "meets" when the code does what the target asks, "short" when part of the target is not in the code.',
-      "Judge against the target, not against unfinished code: code that works for today's process but not for what the vision asks is short.",
-      'When short, "why" names the missing part in one plain sentence, without file names.',
-      "When the vision says nothing about a capability, its target is what it does today, and it meets it.",
-      "",
-      'Answer as {"items": [{"id", "target", "verdict", "why"}]}, one per capability, with the id as given.',
-      "",
-      "# Vision",
-      vision.text,
-      "",
-      "# Capabilities",
-      ...todo.map((c) =>
-        [
-          `[${c.id}] ${c.name}${c.summary ? `: ${c.summary}` : ""}`,
-          ...c.evidence
-            .map((id) => claims.get(id))
-            .filter(Boolean)
-            .slice(0, 8)
-            .map((l) => `  - ${l}`),
-        ].join("\n"),
-      ),
-    ].join("\n");
-    this.studio.runInBackground(projectId, "built-check", async () => {
+    if (todo.length === 0) return;
+    this.studio.runInBackground(projectId, "built-check", () => {
+      const work = this.check(projectId, vision.text, todo, {});
+      this.going.set(projectId, work);
+      return work.finally(() => this.going.delete(projectId));
+    });
+  }
+
+  /** Check what is unchecked now and wait for it: the first step of a gap analysis. */
+  async settle(projectId: string, opts: BuiltCheckOptions): Promise<void> {
+    await this.going.get(projectId)?.catch(() => {});
+    const vision = visionForScan(this.studio.deps.project(projectId));
+    if (!vision) return;
+    const todo = unchecked(this.studio.doc(projectId), vision.text).filter(
+      (c) => !opts.only || opts.only.has(c.id),
+    );
+    if (todo.length > 0) await this.check(projectId, vision.text, todo, opts);
+  }
+
+  private async check(
+    projectId: string,
+    vision: string,
+    todo: StudioCapability[],
+    opts: BuiltCheckOptions,
+  ): Promise<void> {
+    for (const c of todo) this.tried.add(triedKey(projectId, c, vision));
+    const targets = await this.targets(projectId, vision, todo, opts);
+    const byId = new Map(todo.map((c) => [c.id, c]));
+    const claims: Claim[] = [];
+    for (const [id, target] of targets) {
+      const c = byId.get(id);
+      if (!c) continue;
+      const today = c.summary ? ` Said to be there today: ${c.summary}` : "";
+      if (target) claims.push({ id, name: c.name, detail: `${target}${today}` });
+      // The vision asks nothing of it, so what it does today is its target.
+      else this.record(projectId, vision, c, c.summary || c.name, "meets", "");
+    }
+    if (claims.length === 0) return;
+    await verifyClaims(this.studio, projectId, claims, {
+      onUsage: opts.onUsage ?? (() => {}),
+      running: opts.running,
+      onVerdict: (claim, v) => {
+        const c = byId.get(claim.id);
+        if (!v || !c || (opts.running && !opts.running())) return;
+        const verdict = v.state === "built" ? "meets" : v.state === "unsure" ? "unsure" : "short";
+        const why = verdict === "meets" ? "" : v.line.trim();
+        this.record(projectId, vision, c, targets.get(c.id) ?? "", verdict, why);
+      },
+    });
+  }
+
+  /** What the vision asks of each capability, null when it says nothing about it. */
+  private async targets(
+    projectId: string,
+    vision: string,
+    todo: StudioCapability[],
+    opts: BuiltCheckOptions,
+  ): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    const batches: StudioCapability[][] = [];
+    for (let n = 0; n < todo.length; n += BATCH) batches.push(todo.slice(n, n + BATCH));
+    await eachLimited(batches, LANES, async (batch) => {
+      if (opts.running && !opts.running()) return;
       const asked = await askJson(
         this.studio,
         projectId,
         "studio.built-check",
-        "You check a product's code against its vision. Answer with one JSON object and nothing else.",
-        prompt,
-        Answer,
+        "You say what a product's vision asks of each thing it does. Answer with one JSON object and nothing else.",
+        [
+          "Below is a product's vision, then capabilities its code is said to have.",
+          'For each capability, write its "target": what the vision asks of it, in one line under 200 characters.',
+          "Keep to what the vision says of that capability: leave out what it asks of another one in the list, and add nothing it doesn't say.",
+          "When the vision says nothing about a capability, its target is null.",
+          "",
+          'Answer as {"items": [{"id", "target"}]}, one per capability, with the id as given.',
+          "",
+          "# Vision",
+          vision,
+          "",
+          "# Capabilities",
+          ...batch.map((c) => `[${c.id}] ${c.name}${c.summary ? `: ${c.summary}` : ""}`),
+        ].join("\n"),
+        Targets,
+        { onUsage: opts.onUsage },
       );
       if (!asked.ok) return;
-      const at = this.studio.now().toISOString();
-      const answers = new Map(asked.data.items.map((i) => [i.id, i]));
-      this.studio.update(projectId, (d) => {
-        let out = d;
-        for (const c of todo) {
-          const a = answers.get(c.id);
-          if (!a) continue;
-          const check = {
-            verdict: a.verdict,
-            why: a.why.trim(),
-            basis: basisOf(c, vision.text),
-            at,
-          };
-          out = withCap(out, c.id, (x) => {
-            // The person's word, given while the call ran, stands.
-            if (x.state !== "built" || x.confirmed === "yes" || x.confirmed === "no") return x;
-            const checked = { ...x, target: a.target.trim().slice(0, 1_000), builtCheck: check };
-            return a.verdict === "short" ? short(checked, check.why) : checked;
-          });
-        }
-        return out;
-      });
+      const ids = new Set(batch.map((c) => c.id));
+      for (const i of asked.data.items) if (ids.has(i.id)) out.set(i.id, i.target?.trim() || null);
     });
+    return out;
+  }
+
+  /** Keep a verdict; the person's word, given while the check ran, stands. */
+  private record(
+    projectId: string,
+    vision: string,
+    judged: StudioCapability,
+    target: string,
+    verdict: StudioBuiltCheck["verdict"],
+    why: string,
+  ): void {
+    const builtCheck = {
+      verdict,
+      why,
+      basis: basisOf(judged, vision),
+      at: this.studio.now().toISOString(),
+    };
+    this.studio.update(projectId, (d) =>
+      withCap(d, judged.id, (c) => {
+        if ((c.state !== "built" && !byCheck(c)) || c.confirmed === "yes" || c.confirmed === "no")
+          return c;
+        const checked = { ...c, target: target.slice(0, 1_000), builtCheck };
+        if (verdict === "short") return short(checked, why);
+        return { ...checked, state: "built" as const, gap: null };
+      }),
+    );
   }
 
   /** The person's word on capabilities the code calls built. */

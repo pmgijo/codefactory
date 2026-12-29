@@ -26,9 +26,18 @@ function toConfirm(view: StudioView): StudioCapability[] {
     .sort((a, b) => rank(a) - rank(b));
 }
 
-// Those the check found short first, then those it checked, then the rest.
-const rank = (c: StudioCapability) =>
-  c.builtCheck?.verdict === "short" ? 0 : c.builtCheck ? 1 : 2;
+// Those the check found short first, then those it couldn't settle, those it checked, and the rest.
+const RANK = { short: 0, unsure: 1, meets: 2 } as const;
+const rank = (c: StudioCapability) => (c.builtCheck ? RANK[c.builtCheck.verdict] : 3);
+
+const checkLine = (check: StudioCapability["builtCheck"]) => {
+  if (!check) return "Not checked against the vision yet.";
+  if (check.verdict === "short")
+    return `Falls short: ${check.why || "part of it isn't in the code"}`;
+  if (check.verdict === "unsure")
+    return `Couldn't be settled from the code: ${check.why || "please check it yourself"}`;
+  return "The code does what the vision asks.";
+};
 
 export function BuiltCheck({ projectId, view }: { projectId: string; view: StudioView }) {
   const [open, setOpen] = useState(false);
@@ -38,7 +47,10 @@ export function BuiltCheck({ projectId, view }: { projectId: string; view: Studi
       c.studio.confirmBuilt(id, { capabilityIds: req.ids, answer: req.answer }),
   );
   const caps = view.doc.domains.flatMap((d) => d.capabilities);
-  const fromCode = caps.filter((c) => c.state === "built" || c.builtCheck);
+  // One that gap analysis later found unfinished is ordinary work, whatever this check had said.
+  const fromCode = caps.filter(
+    (c) => c.state === "built" || c.confirmed !== null || c.builtCheck?.verdict === "short",
+  );
   if (fromCode.length === 0) return null;
   const todo = toConfirm(view);
   const answered = fromCode.length - todo.length;
@@ -116,11 +128,7 @@ export function BuiltCheck({ projectId, view }: { projectId: string; view: Studi
                   )}
                 >
                   {isShort && <CircleAlert className="size-3 shrink-0" />}
-                  {isShort
-                    ? `Falls short: ${c.builtCheck?.why || "part of it isn't in the code"}`
-                    : c.builtCheck
-                      ? "The code does what the vision asks."
-                      : "Not checked against the vision yet."}
+                  {checkLine(c.builtCheck)}
                   {at && <span className="truncate font-mono text-3xs opacity-70"> · {at}</span>}
                 </p>
               </div>

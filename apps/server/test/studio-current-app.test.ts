@@ -99,6 +99,38 @@ describe("what this app's files hold", () => {
     expect(got.deadLinks.map((d) => d.name).join()).not.toMatch(/\/news/);
   });
 
+  it("counts only links a page shows, and no redirect to the not-found page", async () => {
+    const write = (file: string, text: string) => {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      writeFileSync(join(root, file), text);
+    };
+    write(
+      "lib/links.ts",
+      [
+        'export const unusedLinks = [\n  { href: "/library" },\n];',
+        'export const menu = [\n  { href: "/events" },\n];',
+      ].join("\n\n"),
+    );
+    write("README.md", "Import `unusedLinks` from lib/links.");
+    write("app/about/page.tsx", 'import { menu } from "@/lib/links";\nexport default () => menu;');
+    write(
+      "app/(site)/news/[id]/page.tsx",
+      'export default function P() {\n  if (!x) redirect("/404");\n  redirect("/dashboard");\n}',
+    );
+    const got = await readInventoryOf(root, [
+      "app/(site)/news/[id]/page.tsx",
+      "app/about/page.tsx",
+      "app/page.tsx",
+      "lib/links.ts",
+      "README.md",
+    ]);
+    expect(got.deadLinks.map((d) => d.name).sort()).toEqual([
+      "A link to /donate leads to a page that doesn't exist",
+      "A link to /events leads to a page that doesn't exist",
+      "People are sent to /dashboard, a page that doesn't exist",
+    ]);
+  });
+
   it("shows the lines a claim points at, and never a file outside", () => {
     expect(snippetOf(root, "app/page.tsx:2")).toContain('2|<a href="/donate">');
     expect(snippetOf(root, "../../etc/hosts:1")).toBe("");

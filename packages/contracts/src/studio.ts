@@ -331,11 +331,12 @@ export type StudioGap = z.infer<typeof StudioGap>;
 
 /**
  * The agent's check of a capability the code calls built, against what the vision asks of it:
- * `meets` keeps it built, `short` turns it partly built with `why` as its gap. `basis` is a
+ * `meets` keeps it built, `short` turns it partly built with `why` as its gap, and `unsure` keeps
+ * it built with `why` saying what the files don't settle. `basis` is a
  * fingerprint of the evidence and the vision it was judged on, so a change to either checks again.
  */
 export const StudioBuiltCheck = z.object({
-  verdict: z.enum(["meets", "short"]),
+  verdict: z.enum(["meets", "short", "unsure"]),
   why: Text(1_000).default(""),
   basis: z.string().max(64),
   at: Timestamp,

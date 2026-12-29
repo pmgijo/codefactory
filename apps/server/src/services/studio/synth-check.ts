@@ -6,10 +6,12 @@ import {
   type StudioDebateTurn,
   type StudioScan,
 } from "@codefactory/contracts";
+import { basisOf } from "./built-check";
 import type { DebateLog } from "./debate";
 import type { StudioService } from "./studio-service";
 import { findCap, replaceCap } from "./synth-settle";
 import { verifyClaims } from "./verify";
+import { visionForScan } from "./vision";
 
 /** Gaps broken down into stories in one run: the ones that matter most. */
 const BREAKDOWNS = 8;
@@ -56,6 +58,8 @@ export async function checkCode(
   const todo = start.checks.filter((id) => !start.checked.includes(id));
   let checked = start.checked.length;
   const total = start.checks.length;
+  const vision = visionForScan(studio.deps.project(projectId));
+  const goals = new Map((vision?.goals ?? []).map((g) => [g.id, g.title]));
   const claims = todo.flatMap((id) => {
     const found = findCap(start.proposed, id);
     if (!found) return [];
@@ -64,6 +68,7 @@ export async function checkCode(
         id,
         name: found.c.name,
         detail: `${found.c.summary}${found.c.gap ? ` Said to be missing: ${found.c.gap.line}` : ""}`,
+        goal: goals.get(found.c.gap?.goalId ?? ""),
       },
     ];
   });
@@ -106,12 +111,16 @@ export async function checkCode(
         // No answer, or no clear one: not confirmed is not the same as missing.
         if (!verdict || verdict.state === "unsure")
           return { ...s, checkpoint: { ...cp, unsure: [...cp.unsure, claim.id] } };
+        const evidence = [...new Set([...cap.evidence, ...cited])].slice(0, 200);
         return {
           ...s,
           checkpoint: {
             ...cp,
             proposed: replaceCap(cp.proposed, {
               ...cap,
+              ...(verdict.state === "built"
+                ? foundBuilt({ ...cap, evidence }, vision?.text, studio.now())
+                : {}),
               state: verdict.state,
               gap:
                 verdict.state === "built"
@@ -121,7 +130,7 @@ export async function checkCode(
                       goalId: cap.gap?.goalId ?? null,
                       line: verdict.line || cap.gap?.line || "Not fully built",
                     },
-              evidence: [...new Set([...cap.evidence, ...cited])].slice(0, 200),
+              evidence,
             }),
           },
         };
@@ -148,7 +157,8 @@ export async function checkCode(
       ...x,
       capabilities: x.capabilities.map((c) => {
         const f = facts.get(c.id);
-        return f ? { ...c, state: f.state, gap: f.gap } : c;
+        const check = f?.state === "built" ? foundBuilt(c, vision?.text, studio.now()) : {};
+        return f ? { ...c, state: f.state, gap: f.gap, ...check } : c;
       }),
     })),
   }));
@@ -170,6 +180,23 @@ export async function checkCode(
     return { ...s, checkpoint: planned };
   });
   return planned;
+}
+
+/**
+ * A capability its files show is built is settled: it needs no second check, and an earlier one
+ * that found it short no longer holds.
+ */
+function foundBuilt(
+  c: StudioCapability,
+  vision: string | undefined,
+  now: Date,
+): Partial<StudioCapability> {
+  if (!vision) return {};
+  const basis = basisOf(c, vision);
+  return {
+    target: c.target || c.summary || c.name,
+    builtCheck: { verdict: "meets", why: "", basis, at: now.toISOString() },
+  };
 }
 
 /**

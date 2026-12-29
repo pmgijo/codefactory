@@ -21,6 +21,8 @@ export interface Claim {
   id: string;
   name: string;
   detail: string;
+  /** The goal of the vision it is judged against, in the vision's words. */
+  goal?: string;
 }
 
 export interface Verdict {
@@ -222,6 +224,12 @@ export async function verifyClaims(
           "Does this product already do the following? Judge from its code below.",
           "",
           `${claim.name}: ${claim.detail}`,
+          ...(claim.goal
+            ? [
+                `The vision asks: ${claim.goal}`,
+                'Judge it against what the vision asks of it: when any of that isn\'t there it is "partial" or "missing", even when the rest works. Something the vision doesn\'t ask for isn\'t missing.',
+              ]
+            : []),
           "",
           "Follow it the whole way. Where one part calls another, compare each field sent with what the other side requires, keeps and answers: a request that would be refused, or a value dropped on the way, isn't working, however finished each side looks.",
           "",

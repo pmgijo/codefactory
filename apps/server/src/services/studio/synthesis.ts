@@ -43,7 +43,7 @@ import {
   withoutUnsure,
 } from "./synth-settle";
 import { coverGaps } from "./uncovered";
-import { gateValue } from "./value-gate";
+import { gateValue, goalGapsOf } from "./value-gate";
 import { visionForScan } from "./vision";
 
 /** How many of the latest runs keep their whole debate and checkpoint. */
@@ -180,7 +180,7 @@ export class StudioSynthesis extends StudioRunRecord {
       );
       this.patch(projectId, runId, { read });
       // What the code does goes on the map as it is; the panel looks only for what is missing.
-      const doc = this.studio.update(projectId, (d) => ({ ...d, domains: seedMap(d) }));
+      let doc = this.studio.update(projectId, (d) => ({ ...d, domains: seedMap(d) }));
       if (doc.evidence.length === 0 && doc.domains.length === 0) {
         this.fail(
           projectId,
@@ -189,6 +189,16 @@ export class StudioSynthesis extends StudioRunRecord {
         );
         return;
       }
+      // "Built" is settled against the vision first, so the panel sees what falls short as a gap.
+      this.step(projectId, runId, "Checking what is built against the vision");
+      const inScope = scopeDoc(doc, area, this.inventory(projectId)).domains;
+      await this.studio.built.settle(projectId, {
+        only: new Set(inScope.flatMap((d) => d.capabilities.map((c) => c.id))),
+        onUsage: log.usage,
+        running: () => this.stillRunning(projectId, runId),
+      });
+      if (!this.stillRunning(projectId, runId)) return;
+      doc = this.studio.doc(projectId);
       const seen = scopeDoc(doc, area, this.inventory(projectId));
       // Beside the panel, as it needs nothing from it; asked again on a resume, from saved answers.
       requests = this.requests(projectId, area, log);
@@ -400,6 +410,7 @@ export class StudioSynthesis extends StudioRunRecord {
         doc.scans.find((s) => s.id === runId)?.users ?? [],
         log.usage,
         (id) => codeClaims(doc, (id && evidenceOf.get(id)) || []),
+        goalGapsOf(proposed, new Set(final.unsure), vision?.goals ?? []),
       );
       if (!this.stillRunning(projectId, runId)) return;
       ctx.prebuilt = [...gated.changes, ...all.changes.filter(fromParity)];

@@ -62,7 +62,7 @@ const Answer = z.object({
 export type UncoveredAnswer = z.infer<typeof Answer>;
 
 /**
- * Every gap worth work: the map's of medium impact and up, then the old app's. A new app with no
+ * Every gap worth work: the map's of medium impact and up or that hold back a goal, then the old app's. A new app with no
  * code yet has nothing to check the old app's list against, so all of it is still to build.
  */
 export function knownGaps(
@@ -72,7 +72,7 @@ export function knownGaps(
 ): KnownGap[] {
   const map = proposed.flatMap((d) =>
     d.capabilities
-      .filter((c) => c.state !== "built" && c.gap && c.gap.impact !== "low")
+      .filter((c) => c.state !== "built" && c.gap && (c.gap.impact !== "low" || c.gap.goalId))
       .map((cap) => ({ area: d.name, cap, live: false })),
   );
   const live = (doc.start === "modernise" ? (doc.currentApp?.items ?? []) : [])
@@ -139,7 +139,8 @@ export function uncoveredWork(
       const g = byId.get(id);
       return g && !used.has(id) ? [g] : [];
     });
-    const lead = mine.find((g) => !g.live) ?? mine[0];
+    const lead =
+      mine.find((g) => !g.live && g.cap.gap?.goalId) ?? mine.find((g) => !g.live) ?? mine[0];
     if (!lead?.cap.gap) return [];
     for (const g of mine) used.add(g.id);
     // A gap's line can name problems other work closes; the answer says only what this one does.
@@ -172,7 +173,8 @@ export function uncoveredWork(
 /**
  * The gaps the answer never accounted for, so skipping one can't lose it: one of high impact
  * becomes work as it stands (`gap-titles.ts` words it), any other is listed on the run. So is one
- * the answer calls not worth work, with its reason.
+ * the answer calls not worth work, with its reason. One that holds back a goal of the vision always
+ * becomes work, unless the person turned work on it down.
  */
 export function unaccounted(
   runId: string,
@@ -181,6 +183,8 @@ export function unaccounted(
   works: { title: string; text: string }[] = [],
   /** Capabilities this run broke down into work, each from its own gap. */
   brokenDown: Set<string> = new Set(),
+  /** Capabilities with work the person turned down. */
+  turnedDown: Set<string> = new Set(),
 ): { changes: StudioChange[]; leftOut: { title: string; why: string }[] } {
   const inWork = new Set(answer.work.flatMap((w) => w.gaps));
   const rest = new Map(answer.rest.map((r) => [r.gap, r]));
@@ -195,8 +199,9 @@ export function unaccounted(
     if (by && (g.cap.state !== "missing" || speaksOf(by.text, g.cap.name))) continue;
     if ((!said || said.by) && brokenDown.has(g.cap.id)) continue;
     const title = `${g.cap.name}: ${g.cap.gap?.line ?? ""}`.slice(0, 400);
+    const forGoal = Boolean(g.cap.gap?.goalId) && !turnedDown.has(g.cap.id);
     const work =
-      (!said || said.by) && g.cap.gap?.impact === "high"
+      forGoal || ((!said || said.by) && g.cap.gap?.impact === "high")
         ? gapWork(runId, randomUUID(), g.area || "Other", g.cap)
         : null;
     if (work) changes.push(work);
@@ -285,7 +290,11 @@ export async function coverGaps(
   const brokenDown = new Set(
     changes.flatMap((c) => (c.op === "add-epic" && c.capabilityId ? [c.capabilityId] : [])),
   );
-  const missed = unaccounted(runId, gaps, asked.data, worksOf(doc, changes), brokenDown);
+  const turnedDown = new Set(
+    doc.changes.flatMap((c) => (c.status === "rejected" && c.capabilityId ? [c.capabilityId] : [])),
+  );
+  const works = worksOf(doc, changes);
+  const missed = unaccounted(runId, gaps, asked.data, works, brokenDown, turnedDown);
   return {
     changes: [...uncoveredWork(runId, gaps, asked.data), ...missed.changes],
     leftOut: missed.leftOut,
