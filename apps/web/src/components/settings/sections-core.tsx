@@ -10,6 +10,7 @@ import { AUTONOMY } from "@/components/thread/autonomy";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useRecheckSetup, useSetupStatus, useSnapshotData } from "@/lib/queries";
+import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { type ThemePreference, useThemeStore } from "@/stores/theme";
 import { AgentEnvironmentSettings } from "./agent-environment";
@@ -23,6 +24,7 @@ import { RunnerRestart } from "./runner-restart";
 import { SandboxNetworkSettings } from "./sandbox-network";
 import { SessionReviewSettings } from "./session-review-settings";
 import { Segmented, SettingRow, SettingsSection, useSettings } from "./settings-ui";
+import { StudioModelSettings } from "./studio-models";
 import { TokenSaverSettingsSection } from "./token-saver";
 import { UpdateModeSetting } from "./update-mode";
 import { WorktreeFilesSettings } from "./worktree-files";
@@ -260,6 +262,7 @@ export function ProviderSettings() {
   // Detection runs again on request, and when the person comes back from signing in elsewhere.
   const recheck = useRecheckSetup();
   useRecheckOnReturn(() => recheck.mutate(), recheck.isPending);
+  const studio = useStudioEnabled();
   return (
     <>
       <SettingsSection
@@ -360,6 +363,7 @@ export function ProviderSettings() {
         <ProviderFailoverSetting />
       </SettingsSection>
       <UtilitySettings />
+      {studio && <StudioModelSettings />}
       <GatewaySettings />
       <ModelVisibilitySettings />
       <CustomModelSettings />

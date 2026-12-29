@@ -48,6 +48,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       usage: {
         total: { calls: 42, inputTokens: 312_000, outputTokens: 41_000, costUsd: 0.62 },
         month: { calls: 42, inputTokens: 312_000, outputTokens: 41_000, costUsd: 0.62 },
+        models: [
+          { model: "haiku", calls: 38 },
+          { model: "sonnet", calls: 4 },
+        ],
       },
     };
   };

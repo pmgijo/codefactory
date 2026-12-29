@@ -101,6 +101,21 @@ describe("ProviderUtilityService", () => {
     expect(calls[0]).toEqual({ providerId: "copilot", model: "small" });
   });
 
+  it("asks a job's own models first, then the utility model", async () => {
+    const { port, calls } = fakeOneShot({ claude: new Error("limit"), copilot: "ok" });
+    const first = [{ provider: "claude", model: "sonnet" }];
+    expect(await service(port).complete("j", "s", "p", { first })).toBe("ok");
+    expect(calls).toEqual([
+      { providerId: "claude", model: "sonnet" },
+      { providerId: "claude", model: undefined },
+      { providerId: "copilot", model: undefined },
+    ]);
+    // One that isn't installed is passed over.
+    const only = fakeOneShot({ copilot: "ok" }, ["copilot"]);
+    expect(await service(only.port).complete("j", "s", "p", { first })).toBe("ok");
+    expect(only.calls).toEqual([{ providerId: "copilot", model: undefined }]);
+  });
+
   it("respects job toggles", async () => {
     const { port, calls } = fakeOneShot({ claude: "x" });
     const off = { utilityModel: { jobs: { sessionTitles: false, followups: false } } };

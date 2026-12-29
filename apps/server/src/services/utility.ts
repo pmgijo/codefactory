@@ -63,7 +63,15 @@ export interface CompleteUsage {
   costUsd: number | null;
 }
 
+/** A provider, and its model (null: the provider's small default). */
+export interface ModelChoice {
+  provider: string;
+  model: string | null;
+}
+
 export interface CompleteOptions {
+  /** Asked first, in order, those that can run; the utility model answers when none does. */
+  first?: ModelChoice[];
   timeoutMs?: number;
   /** Told the answering call's tokens and cost, when the provider reports them. */
   onUsage?: (usage: CompleteUsage) => void;
@@ -280,10 +288,14 @@ export class ProviderUtilityService implements UtilityService {
     const candidates = [chosen, ...PREFERENCE].filter(
       (id, i, all): id is string => !!id && available.includes(id) && all.indexOf(id) === i,
     );
-    const order = [
-      ...candidates.filter((id) => !isDown(id)),
-      ...candidates.filter((id) => isDown(id)),
-    ];
+    const order: ModelChoice[] = [
+      ...(opts.first ?? []).filter((c) => available.includes(c.provider) && !isDown(c.provider)),
+      ...[...candidates.filter((id) => !isDown(id)), ...candidates.filter((id) => isDown(id))].map(
+        (id) => ({ provider: id, model: id === chosen ? utilityModel.model : null }),
+      ),
+    ].filter(
+      (c, i, all) => all.findIndex((o) => o.provider === c.provider && o.model === c.model) === i,
+    );
     if (order.length === 0) {
       if (!this.reportedNoProvider) {
         this.warn(
@@ -295,14 +307,13 @@ export class ProviderUtilityService implements UtilityService {
       return null;
     }
     this.reportedNoProvider = false;
-    for (const providerId of order) {
+    for (const { provider: providerId, model } of order) {
       try {
-        const model = providerId === chosen ? (utilityModel.model ?? undefined) : undefined;
         const gateway = await this.deps.gateway?.(providerId).catch(() => undefined);
         const text = await this.deps.oneShot.oneShot(providerId, {
           prompt,
           system,
-          model,
+          model: model ?? undefined,
           timeoutMs: opts.timeoutMs ?? TIMEOUT_MS,
           ...(gateway ? { gateway } : {}),
           ...(opts.onUsage ? { onUsage: opts.onUsage } : {}),

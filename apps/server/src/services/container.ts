@@ -880,6 +880,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     store: new StudioStore(opts.db, opts.store, opts.paths.studioWork),
     project: (projectId) => projects.get(projectId),
     complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
+    models: () => opts.settings.get().studioModels,
     recordUsage: (projectId, job, u) => recordStudioUsage(opts.db, projectId, job, u, new Date()),
     usageTotals: (projectId) => studioUsageTotals(opts.db, projectId, new Date()),
     readers: {

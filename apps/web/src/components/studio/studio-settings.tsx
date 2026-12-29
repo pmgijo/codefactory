@@ -1,4 +1,5 @@
 import type { StudioView } from "@codefactory/contracts";
+import { StudioModelSettings } from "@/components/settings/studio-models";
 import { FactoryOff } from "./factory-off";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
@@ -15,14 +16,7 @@ export function StudioSettings({ projectId, view }: { projectId: string; view: S
       <StudioHeader projectId={projectId} view={view} page="settings" title="Studio settings" />
       <StudioGuide projectId={projectId} view={view} page="settings" />
       <div className="w-full max-w-3xl space-y-6 px-5 py-4" data-testid="studio-settings">
-        <section className="space-y-1.5">
-          <h2 className="text-xs font-medium">Agents</h2>
-          <p className="text-xs text-muted-foreground">
-            Drafting the vision, reading sources, finding and debating gaps, and brainstorms are run
-            by the utility model, the agent chosen in Settings, Agents. Nothing is written to your
-            repository.
-          </p>
-        </section>
+        <StudioModelSettings />
         <section className="space-y-1.5" data-testid="studio-usage">
           <h2 className="text-xs font-medium">Usage</h2>
           <dl className="grid grid-cols-2 gap-6 text-xs">
@@ -35,6 +29,12 @@ export function StudioSettings({ projectId, view }: { projectId: string; view: S
               <dd className="mt-0.5 font-medium tabular-nums">{usageText(view.usage.total)}</dd>
             </div>
           </dl>
+          {view.usage.models.length > 0 && (
+            <p className="text-xs">
+              Models used this month:{" "}
+              {view.usage.models.map((m) => `${m.model} (${m.calls})`).join(", ")}
+            </p>
+          )}
           <p className="text-2xs text-muted-foreground">
             Each run's cost is on the Gap analysis page. CodeFactory's Usage page counts Studio as
             its own line, Product Studio.

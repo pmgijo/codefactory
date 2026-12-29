@@ -109,6 +109,7 @@ export * from "./studio-areas";
 export * from "./studio-current-app";
 export * from "./studio-evidence";
 export * from "./studio-legacy";
+export * from "./studio-models";
 export * from "./studio-signals";
 export * from "./studio-vision";
 export * from "./teams";

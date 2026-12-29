@@ -14,6 +14,14 @@ import { DictationEngine } from "./voice-api";
 export const ProviderChoice = z.union([z.literal("auto"), ProviderId]);
 export type ProviderChoice = z.infer<typeof ProviderChoice>;
 
+const StudioModelSetting = z
+  .object({
+    provider: ProviderChoice.default("auto"),
+    /** Null: the provider's small default. */
+    model: z.string().nullable().default(null),
+  })
+  .prefault({});
+
 /** Image engine choice (§12.5): `auto` picks Codex when logged in, `none` hides the tool. */
 export const ImageEngineSetting = z.enum(["auto", "gemini", "openai", "none"]);
 export type ImageEngineSetting = z.infer<typeof ImageEngineSetting>;
@@ -184,6 +192,14 @@ export const Settings = z.object({
         })
         .prefault({}),
     })
+    .prefault({}),
+  /**
+   * Who runs Product Studio's agent calls, by kind (`studio-models.ts`). `auto` is a stronger
+   * model for judgement and the utility model for checking. A choice that can't answer falls back
+   * to the utility model.
+   */
+  studioModels: z
+    .object({ judgement: StudioModelSetting, checking: StudioModelSetting })
     .prefault({}),
   /** The model picker (§13). */
   models: z

@@ -3,6 +3,7 @@ import {
   type OverviewAnalysis,
   PRODUCT_STUDIO_ENV,
   type Project,
+  type Settings,
   STUDIO_CODE_SOURCE,
   STUDIO_NO_USAGE,
   StudioDoc,
@@ -15,7 +16,7 @@ import {
 import { conflict, notFound } from "../errors";
 import type { BriefFiles } from "../requirements/files";
 import type { SourceReaders } from "../requirements/sources";
-import type { CompleteUsage } from "../utility";
+import type { CompleteUsage, ModelChoice } from "../utility";
 import { StudioAreasWork } from "./areas";
 import { StudioBrainstorms } from "./brainstorm";
 import { StudioBuiltCheckWork } from "./built-check";
@@ -28,6 +29,7 @@ import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { settleInterrupted } from "./interrupted";
 import { StudioLegacy } from "./legacy";
 import { adoptMap, syncMap } from "./map-files";
+import { firstModels } from "./models";
 import { StudioParityWork } from "./parity";
 import { StudioReviewWork } from "./review";
 import { StudioReworkWork } from "./review-rework";
@@ -48,6 +50,8 @@ export type StudioComplete = (
   system: string,
   prompt: string,
   opts?: {
+    /** Asked before the utility model (`models.ts`). */
+    first?: ModelChoice[];
     timeoutMs?: number;
     /** Told why each agent gave no answer, so the failure can say so. */
     onFailure?: (reason: string) => void;
@@ -68,6 +72,8 @@ export interface StudioDeps {
   store: StudioStore;
   /** The utility model, for drafting the vision and for scans. */
   complete: StudioComplete;
+  /** The models chosen for Studio's steps; without them the utility model runs every step. */
+  models?: () => Settings["studioModels"];
   /** GitHub and the factory, for the hand-off; without it hand-off is unavailable. */
   factory?: StudioFactoryPort;
   project: (projectId: string) => Project;
@@ -82,7 +88,7 @@ export interface StudioDeps {
   /** Record a Studio agent call's tokens and cost in the usage ledger (source `studio`). */
   recordUsage?: (projectId: string, job: string, usage: CompleteUsage) => void;
   /** Studio's tokens and cost on a project, all time and this month, from the usage ledger. */
-  usageTotals?: (projectId: string) => { total: StudioUsage; month: StudioUsage };
+  usageTotals?: (projectId: string) => StudioView["usage"];
   now?: () => Date;
   log?: (line: string) => void;
   /** Whether Product Studio is switched on; read on every call. Default: the environment. */
@@ -168,7 +174,7 @@ export class StudioService {
   }
 
   /**
-   * A utility-model call for a project. Its tokens and cost go into the usage ledger as Studio's,
+   * An agent call for a project, on the model of its kind (`models.ts`). Its tokens and cost go into the usage ledger as Studio's,
    * so Usage shows them, and to `onUsage` for the run that made it.
    */
   complete(
@@ -180,6 +186,7 @@ export class StudioService {
   ): Promise<string | null> {
     let reported = false;
     const answer = this.deps.complete(job, system, prompt, {
+      first: firstModels(job, this.deps.models?.()),
       timeoutMs: opts.timeoutMs,
       onFailure: opts.onFailure,
       onUsage: (u) => {
@@ -326,6 +333,7 @@ export class StudioService {
       usage: this.deps.usageTotals?.(projectId) ?? {
         total: STUDIO_NO_USAGE,
         month: STUDIO_NO_USAGE,
+        models: [],
       },
     };
   }

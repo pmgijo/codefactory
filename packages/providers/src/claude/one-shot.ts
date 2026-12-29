@@ -1,4 +1,5 @@
 import { tmpdir } from "node:os";
+import { UTILITY_DEFAULT_MODEL } from "@codefactory/contracts";
 import type { ResolvedCommand } from "../util/exec";
 import { explicitModel } from "../util/model";
 import { str } from "../util/text";
@@ -13,7 +14,7 @@ import { claudeEnv, executableOptions } from "./options";
 import { loadClaudeSdk } from "./sdk";
 
 /** Default utility model: the CLI's small-model alias. */
-export const CLAUDE_UTILITY_MODEL = "haiku";
+export const CLAUDE_UTILITY_MODEL = UTILITY_DEFAULT_MODEL.claude;
 
 /**
  * Why a one-shot's `result` was a failure, or `undefined` when it was a success. A failed API

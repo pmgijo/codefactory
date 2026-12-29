@@ -91,8 +91,13 @@ export const StudioView = z.object({
     .default({ record: 0, work: 0, sources: 0 }),
   /** Tokens and cost of every Studio agent call on this project, all time and this month. */
   usage: z
-    .object({ total: StudioUsage, month: StudioUsage })
-    .default({ total: STUDIO_NO_USAGE, month: STUDIO_NO_USAGE }),
+    .object({
+      total: StudioUsage,
+      month: StudioUsage,
+      /** The models that answered this month, most calls first. */
+      models: z.array(z.object({ model: z.string(), calls: z.int().positive() })).default([]),
+    })
+    .default({ total: STUDIO_NO_USAGE, month: STUDIO_NO_USAGE, models: [] }),
 });
 export type StudioView = z.infer<typeof StudioView>;
 

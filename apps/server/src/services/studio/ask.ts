@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { StudioUsage } from "@codefactory/contracts";
 import type { z } from "zod";
 import { parseIssue } from "./lenient";
+import { firstModels } from "./models";
 import { parseJsonObject } from "./prompts";
 import type { StudioService } from "./studio-service";
 
@@ -49,9 +50,10 @@ export async function askJson<T>(
     onReuse?: () => void;
   } = {},
 ): Promise<Asked<T>> {
-  const key = opts.reuse
-    ? createHash("sha256").update(`${job}\n${system}\n${prompt}`).digest("hex")
-    : null;
+  // A step given another model is asked again; one left to the utility model keeps its answers.
+  const by = opts.reuse ? firstModels(job, studio.deps.models?.()) : [];
+  const asks = `${by.length > 0 ? `${JSON.stringify(by)}\n` : ""}${job}\n${system}\n${prompt}`;
+  const key = opts.reuse ? createHash("sha256").update(asks).digest("hex") : null;
   const saved = key ? schema.safeParse(studio.deps.store.answer(projectId, key)) : null;
   if (saved?.success) {
     opts.onReuse?.();
@@ -61,13 +63,13 @@ export async function askJson<T>(
     if (key && asked.ok) studio.deps.store.keepAnswer(projectId, key, job, asked.data);
     return asked;
   };
-  const first = await askOnce(studio, projectId, job, system, prompt, schema, opts);
-  if (first.ok) return keep(first);
-  opts.onRetry?.(first.error);
+  const asked = await askOnce(studio, projectId, job, system, prompt, schema, opts);
+  if (asked.ok) return keep(asked);
+  opts.onRetry?.(asked.error);
   // A reply that couldn't be read is asked again with what was wrong with it.
   const retry =
-    first.raw !== undefined
-      ? `${prompt}\n\n## Your last answer couldn't be read\nProblem: ${first.issue ?? "not valid JSON"}.\nAnswer again with only the JSON object in the shape asked for: no prose, no code fence.`
+    asked.raw !== undefined
+      ? `${prompt}\n\n## Your last answer couldn't be read\nProblem: ${asked.issue ?? "not valid JSON"}.\nAnswer again with only the JSON object in the shape asked for: no prose, no code fence.`
       : prompt;
   const second = await askOnce(studio, projectId, job, system, retry, schema, opts);
   return second.ok ? keep(second) : { ...second, error: `${second.error} (tried twice)` };
