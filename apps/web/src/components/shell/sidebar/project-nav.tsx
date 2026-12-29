@@ -26,7 +26,8 @@ import { useContextDrafts } from "@/lib/context";
 import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
 import { activeSessions, openSessions } from "@/lib/session-filter";
-import { useStudioEnabled } from "@/lib/studio";
+import { useStudio, useStudioEnabled } from "@/lib/studio";
+import { discoveryActivity, gapActivity, type StudioActivity } from "@/lib/studio-activity";
 import { cn } from "@/lib/utils";
 import { areaGroup, childGroup, rowActive, rowBase, treeBranch } from "./nav-row";
 import { ProjectSessions } from "./project-sessions";
@@ -92,12 +93,23 @@ export function SideLink({
 }
 
 /** An area of the project's tree, with a coloured mark: amber for engineering, violet for product. */
-function Area({ label, mark, children }: { label: string; mark: string; children: ReactNode }) {
+function Area({
+  label,
+  mark,
+  after,
+  children,
+}: {
+  label: string;
+  mark: string;
+  after?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section aria-label={label} className={treeBranch}>
       <div className="flex h-7 items-center gap-1.5 px-2 text-[13px] font-medium pointer-coarse:h-10">
         <span className={cn("size-1.5 rounded-[2px]", mark)} aria-hidden="true" />
         {label}
+        {after && <span className="ml-auto flex items-center pr-0.5">{after}</span>}
       </div>
       <div className={areaGroup}>{children}</div>
     </section>
@@ -110,6 +122,28 @@ const GroupLabel = ({ children }: { children: ReactNode }) => (
     {children}
   </div>
 );
+
+/** A quiet dot for work going on in the background (or stopped on an error), its words on hover. */
+function ActivityDot({ activity }: { activity: StudioActivity | null }) {
+  if (!activity) return null;
+  const failed = activity.state === "failed";
+  return (
+    <span
+      role="img"
+      aria-label={activity.text}
+      title={activity.text}
+      data-testid="sidebar-studio-activity"
+      className="relative flex size-2 shrink-0 items-center justify-center"
+    >
+      {!failed && (
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50 motion-reduce:animate-none" />
+      )}
+      <span
+        className={cn("relative size-1.5 rounded-full", failed ? "bg-status-failed" : "bg-primary")}
+      />
+    </span>
+  );
+}
 
 const Count = ({ children }: { children: ReactNode }) => (
   <span className="text-2xs text-muted-foreground tabular-nums">{children}</span>
@@ -139,6 +173,11 @@ export function ProjectNav({ project }: { project: Project }) {
   const factory = isFactoryMode(project.autonomyMode);
   const section = sectionAt(path, base, search, factory);
   const group = section && groupOf(section);
+  const view = useStudio(project.id, studio).data;
+  const activity: Record<string, StudioActivity | null> = {
+    vision: discoveryActivity(view),
+    synthesize: gapActivity(view),
+  };
   const studioActive = (pages: readonly string[]) =>
     path === `${base}/studio` && pages.includes(search.page ?? "");
   return (
@@ -160,7 +199,13 @@ export function ProjectNav({ project }: { project: Project }) {
               link={{ to: "/projects/$projectId/studio", params, search: { page: step.page } }}
               active={studioActive(step.pages)}
               icon={<step.icon />}
-              after={step.page === "review" && decisions > 0 && <Count>{decisions}</Count>}
+              after={
+                step.page === "review" ? (
+                  decisions > 0 && <Count>{decisions}</Count>
+                ) : (
+                  <ActivityDot activity={activity[step.page] ?? null} />
+                )
+              }
             >
               {step.label}
             </SideLink>
