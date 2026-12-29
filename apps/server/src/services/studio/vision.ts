@@ -9,7 +9,7 @@ import { badRequest, conflict } from "../errors";
 import { readVision } from "../factory/vision";
 import { VISION_SYSTEM, type VisionSource, visionMarkdown, visionPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
-import { talkBusy, talkText } from "./vision-talk";
+import { saidInTalk, talkBusy } from "./vision-talk";
 
 /** How long the agent may take to draft the vision. */
 const VISION_TIMEOUT_MS = 120_000;
@@ -68,7 +68,7 @@ export class StudioVision {
     if (talkBusy(talk)) {
       throw conflict("The agent is still answering", "studio_vision_talk_busy");
     }
-    return this.start(projectId, { from: "talk", text: talkText(talk) });
+    return this.start(projectId, { from: "talk", text: saidInTalk(talk) });
   }
 
   private start(projectId: string, source: VisionSource): StudioView {

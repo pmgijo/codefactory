@@ -111,6 +111,15 @@ export function mockVisionTalk(
                   why: "It doesn't say who can do what.",
                   better: [`${goal}: a customer can see it within [how long]`],
                 })),
+              // While a draft waits, its first goal stands for one the draft changed.
+              changed: d.vision.draft
+                ? checked.slice(0, 1).map((goal) => ({
+                    goal,
+                    said: d.vision.talk?.turns[0]?.said ?? "",
+                    why: "You didn't say who can do this; the goal decides it.",
+                    better: [`${goal} (who can do this is open)`],
+                  }))
+                : null,
               at: now(),
             },
           },

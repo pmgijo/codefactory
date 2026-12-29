@@ -93,6 +93,16 @@ export const StudioVagueGoal = z.object({
 });
 export type StudioVagueGoal = z.infer<typeof StudioVagueGoal>;
 
+/** A drafted goal that says something the person didn't, their own words, and a closer goal. */
+export const StudioChangedGoal = z.object({
+  goal: Text(1_000).min(1),
+  /** What they said, word for word; empty when they said nothing on it. */
+  said: Text(600).default(""),
+  why: Text(600),
+  better: z.array(Text(600).min(1)).max(3).default([]),
+});
+export type StudioChangedGoal = z.infer<typeof StudioChangedGoal>;
+
 /**
  * The last check of a vision's goals. Goals are held by their words, so a result stops applying
  * to a goal as soon as it is reworded. It only advises; saving never waits for it.
@@ -102,6 +112,11 @@ export const StudioGoalCheck = z.object({
   /** The goals that were judged. */
   checked: z.array(z.string()).default([]),
   vague: z.array(StudioVagueGoal).default([]),
+  /**
+   * For a draft, the goals that say something the person didn't; empty when all match. Null when
+   * they weren't compared: there was no draft, or it couldn't be done.
+   */
+  changed: z.array(StudioChangedGoal).nullable().default(null),
   error: z.string().nullable().default(null),
   at: Timestamp,
 });

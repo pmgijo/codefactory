@@ -4,6 +4,8 @@ import { badRequest, conflict } from "../errors";
 import { askJson } from "./ask";
 import { someText, text, upTo } from "./lenient";
 import type { StudioService } from "./studio-service";
+import { visionForScan } from "./vision";
+import { changedGoals, draftSource } from "./vision-words";
 
 const JOB = "vision-check";
 /** Goals judged in one check. */
@@ -39,7 +41,10 @@ function prompt(contents: string, goals: string[]): string {
   ].join("\n");
 }
 
-/** Tells the person which goals are too general for the gap analysis to compare the code with. */
+/**
+ * Tells the person which goals are too general for the gap analysis to compare the code with and,
+ * while a draft waits, which say something they didn't.
+ */
 export class StudioGoalCheckWork {
   constructor(private readonly studio: StudioService) {}
 
@@ -66,6 +71,7 @@ export class StudioGoalCheckWork {
       status: "checking",
       checked: [],
       vague: [],
+      changed: null,
       error: null,
       at: this.studio.now().toISOString(),
     });
@@ -78,11 +84,17 @@ export class StudioGoalCheckWork {
       status: "failed",
       checked: [],
       vague: [],
+      changed: null,
       error,
       at: at(),
     });
     let check: StudioGoalCheck;
     try {
+      const source = draftSource(this.studio.doc(projectId));
+      const before = visionForScan(this.studio.deps.project(projectId))?.text ?? "";
+      const comparing = source
+        ? changedGoals(this.studio, projectId, source, goals, before).catch(() => null)
+        : null;
       const asked = await askJson(
         this.studio,
         projectId,
@@ -91,6 +103,7 @@ export class StudioGoalCheckWork {
         prompt(contents, goals),
         Answer,
       );
+      const changed = await comparing;
       if (asked.ok) {
         const byId = new Map(asked.data.goals.map((g) => [g.id, g]));
         const judged = goals.flatMap((goal, i) => {
@@ -103,10 +116,11 @@ export class StudioGoalCheckWork {
           vague: judged
             .filter((g) => !g.clear)
             .map(({ goal, why, better }) => ({ goal, why, better })),
+          changed,
           error: null,
           at: at(),
         };
-      } else check = failed(asked.error);
+      } else check = { ...failed(asked.error), changed };
     } catch (error) {
       check = failed(String(error));
     }

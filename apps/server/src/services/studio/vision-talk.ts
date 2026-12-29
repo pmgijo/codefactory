@@ -62,6 +62,24 @@ export function talkText(talk: StudioVisionTalk): string {
     .join("\n");
 }
 
+/**
+ * The same for writing the vision and checking it: only what the person said, the questions they
+ * answered and the suggestions with their answers. The agent's own summing up is left out, or a
+ * reading of its own ("requests for books that are out") ends up in the vision as theirs.
+ */
+export function saidInTalk(talk: StudioVisionTalk): string {
+  return talk.turns
+    .flatMap((t, i) => {
+      const asked = talk.turns[i - 1]?.question;
+      return [
+        ...(asked ? [`Asked: ${asked}`] : []),
+        `Person: ${t.said}`,
+        ...t.ideas.map((x) => `  Suggested: ${x.text} (${ANSWERED[x.answer]})`),
+      ];
+    })
+    .join("\n");
+}
+
 const PROJECT: Record<string, string> = {
   modernise:
     "This project replaces an old app people use today. What the old app does is read separately, so ask what should change, be dropped or be added rather than having them list it all.",

@@ -66,9 +66,11 @@ export function visionPrompt(
     "- Protected areas: paths (globs in backticks) and topics that always need a person.",
     "",
     `Take goals, users and scope from the ${words}. Keep what the current file says where the ${words} doesn't change it, and keep its protected areas, principles and quality bar unless the ${words} says otherwise. Don't invent facts the ${words} doesn't support: where a goal was left general, keep it general rather than make up the detail.`,
+    `Keep the person's own names for things. Never swap a word for a more specific or a different one ("their card" stays "their card", not "bank card"), and where what they said could mean two things, use their words rather than pick one.`,
     ...(source.from === "talk"
       ? [
           "In the brainstorm, a suggestion counts only when the person said yes to it or asked for the same thing themselves. Put those they said no to under Out of scope, and those for later there too, ending in (later). Leave out the ones not answered.",
+          'The person\'s words are what follows "Person:". "Asked:" is a question put to them: read a short answer with it, but what the question assumes or offers as an example is not something they want unless the answer takes it up.',
         ]
       : []),
     `Keep the whole file under ${STUDIO_VISION_READ_MAX - 500} characters, by using fewer words rather than fewer goals.`,

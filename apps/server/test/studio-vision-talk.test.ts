@@ -138,6 +138,54 @@ describe("vision brainstorm", () => {
     expect(now().talk?.turns[1]?.clue).toBeNull();
   });
 
+  it("shows which goals of a draft say something the person didn't", async () => {
+    const vision = "# Vision\n\n## Goals\n- Students add a library card\n- Loans last 7 days\n";
+    const { studio, now, settled, prompts } = setup({
+      "studio.vision-talk": () => reply({ reply: "So they add a library card." }),
+      "studio.vision": () => vision,
+      "studio.vision-check": () => '{"goals": [{"id": "g1", "clear": true}]}',
+      "studio.vision-words": () =>
+        JSON.stringify({
+          goals: [
+            {
+              id: "g1",
+              said: "a photo of their card.",
+              why: "You said their card.",
+              better: ["Students add a photo of their card"],
+            },
+            { id: "g2", said: "Loans last a week", why: "You said a week.", better: [] },
+            { id: "g9", said: "", why: "No such goal.", better: [] },
+          ],
+        }),
+    });
+    studio.visionTalk.say("p1", "Students sign up with a photo of their card. Loans are 7 days");
+    await settled();
+    studio.vision.draftFromTalk("p1");
+    await vi.waitFor(() => expect(now().check?.status).toBe("done"));
+    expect(now().check?.changed).toEqual([
+      {
+        goal: "Students add a library card",
+        said: "a photo of their card.",
+        why: "You said their card.",
+        better: ["Students add a photo of their card"],
+      },
+      // What they never said isn't shown as their words.
+      { goal: "Loans last 7 days", said: "", why: "You said a week.", better: [] },
+    ]);
+    expect(prompts.find((p) => p.job === "studio.vision-words")?.prompt).toContain(
+      "Person: Students sign up with a photo of their card.",
+    );
+    // The agent's own reading of what they said reaches neither the draft nor the comparison.
+    for (const job of ["studio.vision", "studio.vision-words"])
+      expect(prompts.find((p) => p.job === job)?.prompt).not.toContain("So they add a library");
+    // Once the draft is saved or dropped there is nothing left to compare.
+    studio.vision.discard("p1");
+    studio.goalCheck.start("p1", vision);
+    await vi.waitFor(() => expect(now().check?.status).toBe("done"));
+    expect(now().check?.changed).toBeNull();
+    expect(prompts.filter((p) => p.job === "studio.vision-words")).toHaveLength(1);
+  });
+
   it("tries a failed turn again without losing or repeating what was said", async () => {
     let answer: string | null = null;
     const { studio, now, settled } = setup({ "studio.vision-talk": () => answer });
