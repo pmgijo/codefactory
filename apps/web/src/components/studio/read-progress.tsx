@@ -21,7 +21,6 @@ const stateOf = (scan: Scan | undefined, read: boolean): State =>
         ? "done"
         : "unread";
 
-const ORDER: State[] = ["failed", "reading", "waiting", "unread", "done"];
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -53,13 +52,12 @@ export function ModuleProgress({ projectId, view }: { projectId: string; view: S
     c.studio.scanLegacy(id, module),
   );
   const { modules, scans, inventory } = view.legacy;
-  const rows = modules
-    .map((name) => {
-      const last = scans.find((s) => s.module === name);
-      const found = inventory.find((i) => i.module === name);
-      return { name, last, found, state: stateOf(last, Boolean(found)) };
-    })
-    .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+  // In the order they are read, top to bottom: a row stays where it is as its state changes.
+  const rows = modules.map((name) => {
+    const last = scans.find((s) => s.module === name);
+    const found = inventory.find((i) => i.module === name);
+    return { name, last, found, state: stateOf(last, Boolean(found)) };
+  });
   const n = (s: State) => rows.filter((r) => r.state === s).length;
   const working = n("reading") + n("waiting") > 0;
   if (rows.length === 0) return null;

@@ -15,7 +15,7 @@ import { fileOf } from "./area-scope";
 import { eachLimited } from "./ask";
 import { readUnit } from "./code-read";
 import { evidenceOf, mergeAreas, rollUp } from "./code-rollup";
-import { filesUnder, inFolders, readable } from "./folders";
+import { byPath, filesUnder, inFolders, readable } from "./folders";
 import { CODE_EXT } from "./legacy-files";
 import { readText, walk } from "./material";
 import { type Part, partsToRead, productFiles } from "./reading-parts";
@@ -209,7 +209,7 @@ export class StudioCodebaseWork {
       area ? { name: area.name, folders: area.code } : null,
     );
     const modules = parts.map((p) => p.module);
-    const todo = parts.filter((p) => !p.fresh);
+    const todo = parts.filter((p) => !p.fresh).sort((a, b) => byPath(a.module, b.module));
     this.studio.update(projectId, (d) => ({
       ...d,
       appProfiles: [
@@ -221,12 +221,12 @@ export class StudioCodebaseWork {
             StudioAppProfile.parse({
               module: p.module,
               folders: p.folders,
-              status: "profiling",
+              status: "waiting",
               files: p.files.length,
               at: this.at(),
             }),
         ),
-      ],
+      ].sort((a, b) => byPath(a.module, b.module)),
     }));
     let done = 0;
     const changed: string[] = [];
@@ -396,7 +396,9 @@ export function settleCodebase(doc: StudioDoc, running: boolean, why: string): S
     ...doc,
     codebase: { ...doc.codebase, status: "failed", step: null, error: why },
     appProfiles: doc.appProfiles.map((p) =>
-      p.status === "profiling" ? { ...p, status: "failed" as const, error: why } : p,
+      p.status === "profiling" || p.status === "waiting"
+        ? { ...p, status: "failed" as const, error: why }
+        : p,
     ),
   };
 }

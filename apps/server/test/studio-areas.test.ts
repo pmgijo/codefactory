@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { areasFrom } from "../src/services/studio/area-find";
 import { areaCapabilities, scopeDoc } from "../src/services/studio/area-scope";
 import { compareContract, contractsOf, type SentCall } from "../src/services/studio/downstream";
-import { covers, filesUnder, piecesOf, splitFolders } from "../src/services/studio/folders";
+import { byPath, covers, filesUnder, piecesOf, splitFolders } from "../src/services/studio/folders";
 import { settleItem } from "../src/services/studio/parity";
 import { type KnownPart, partsToRead } from "../src/services/studio/reading-parts";
 import { removeTree } from "./support/remove-tree";
@@ -65,6 +65,11 @@ describe("reading only what is needed", () => {
     write("big/m5/a.ts", `// five\n${"const y = 2;\n".repeat(60)}`);
     const after = piecesOf(root, list, 4_000).map((p) => p.text);
     expect(after.filter((t) => !before.includes(t))).toHaveLength(1);
+  });
+
+  it("goes through folders as a file tree lists them", () => {
+    const paths = ["src/b", "a-b/x", "Web", "a/x", "a", "part10", "part2"];
+    expect(paths.sort(byPath)).toEqual(["a", "a/x", "a-b/x", "part2", "part10", "src/b", "Web"]);
   });
 
   it("reads all of a long file, in parts", () => {

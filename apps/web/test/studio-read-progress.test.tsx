@@ -12,7 +12,7 @@ const scan = (
   progress: { done: number; total: number } | null = null,
 ) => ({ module, folders: [], status, startedAt: at, error: null, hash: null, progress });
 
-it("tells a module that waits from one being read, one done and one that failed", async () => {
+it("keeps the modules in order, and tells one that waits from one being read, one done and one that failed", async () => {
   const view = {
     doc: { updatedAt: at },
     legacy: {
@@ -36,11 +36,11 @@ it("tells a module that waits from one being read, one done and one that failed"
   const bar = box.getByRole("progressbar", { name: "Old app's code read" });
   expect(bar.getAttribute("aria-valuenow")).toBe("38");
   expect(box.getAllByRole("listitem").map((r) => r.dataset.state)).toEqual([
-    "failed",
-    "reading",
     "waiting",
-    "unread",
+    "reading",
     "done",
+    "failed",
+    "unread",
   ]);
   expect(box.getByText("Reading: 1 of 2 parts")).toBeTruthy();
   expect(box.getByText("The agent stopped")).toBeTruthy();

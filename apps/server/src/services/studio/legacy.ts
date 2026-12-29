@@ -12,7 +12,7 @@ import { badRequest, conflict, notFound } from "../errors";
 import { areaCapabilities } from "./area-scope";
 import { askJson, eachLimited } from "./ask";
 import type { AreaRead } from "./codebase";
-import { hashOfFiles, piecesOf } from "./folders";
+import { byPath, hashOfFiles, piecesOf } from "./folders";
 import {
   legacyCodeFiles,
   legacyModules,
@@ -62,7 +62,7 @@ export class StudioLegacy {
     const inventory = readInventory(this.projectRoot(projectId));
     return {
       sourceId: source.id,
-      modules: [...new Set([...modules, ...inventory.map((m) => m.module)])],
+      modules: [...new Set([...modules, ...inventory.map((m) => m.module)])].sort(byPath),
       scans: doc.legacyScans,
       inventory,
     };
@@ -166,6 +166,7 @@ export class StudioLegacy {
   private parts(projectId: string, root: string, area: StudioArea | null): Part[] {
     const doc = this.studio.doc(projectId);
     const mapped = new Set(readInventory(this.projectRoot(projectId)).map((m) => m.module));
+    // Read in the order the modules are listed.
     return partsToRead(
       root,
       legacyCodeFiles(root),
@@ -177,7 +178,7 @@ export class StudioLegacy {
         done: s.status === "done" && mapped.has(s.module),
       })),
       area ? { name: area.name, folders: area.legacy } : null,
-    );
+    ).sort((a, b) => byPath(a.module, b.module));
   }
 
   /** Show the parts as being read. */

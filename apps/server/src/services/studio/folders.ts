@@ -169,3 +169,14 @@ export function piecesOf(root: string, files: string[], max = PIECE_CHARS): Piec
 /** A made-up file directly in a folder, to ask whether something covers that folder. */
 export const sampleOf = (folder: string) =>
   folder === "." ? "x" : folder.endsWith("*") ? `${folder.slice(0, -1)}x` : `${folder}/x`;
+
+/** Paths in the order a file tree lists them, top to bottom: folder by folder. */
+export function byPath(a: string, b: string): number {
+  const x = a.split("/");
+  const y = b.split("/");
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const order = (x[i] ?? "").localeCompare(y[i] ?? "", "en", { numeric: true });
+    if (order !== 0) return order;
+  }
+  return x.length - y.length;
+}

@@ -185,13 +185,21 @@ function Progress({ view }: { view: StudioView }) {
       </p>
       <Bar at={counted && share(counted)} label="Code read" />
       <Heartbeat updatedAt={view.doc.updatedAt} since={cb?.startedAt} what="running" />
-      <ul className="grid divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
+      {/* Columns, so the order read runs down the list and not across it. */}
+      <ul className="gap-x-6 border-y border-border sm:columns-2 lg:columns-3">
         {view.doc.appProfiles.map((p) => (
-          <li key={p.module} className="flex items-center gap-2 py-2 pr-4 text-xs">
+          <li
+            key={p.module}
+            data-state={p.status}
+            className="flex break-inside-avoid items-center gap-2 py-2 pr-4 text-xs"
+          >
             <UnitIcon status={p.status} />
             <span className="min-w-0 flex-1 truncate" title={p.module}>
               {p.module === "." ? "Whole repository" : p.module}
             </span>
+            {p.status === "waiting" && (
+              <span className="shrink-0 text-2xs text-muted-foreground">Waiting its turn</span>
+            )}
             {p.status === "done" && p.codeFiles > 0 && (
               <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                 {p.filesRead} of {p.codeFiles} files
@@ -206,6 +214,10 @@ function Progress({ view }: { view: StudioView }) {
 
 function UnitIcon({ status }: { status: StudioAppProfile["status"] }) {
   if (status === "profiling") return <Loader2 className="size-3.5 animate-spin text-primary" />;
+  if (status === "waiting")
+    return (
+      <span className="size-3.5 shrink-0 rounded-full border border-dashed border-muted-foreground/50" />
+    );
   if (status === "failed") return <CircleX className="size-3.5 text-status-failed" />;
   return <Check className="size-3.5 text-status-done" />;
 }

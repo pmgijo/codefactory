@@ -147,7 +147,8 @@ export type StudioCodeItem = z.infer<typeof StudioCodeItem>;
 
 export const StudioAppProfile = z.object({
   module: z.string().min(1),
-  status: z.enum(["profiling", "done", "failed"]),
+  /** `waiting`: its turn to be read (`profiling`) hasn't come yet. */
+  status: z.enum(["waiting", "profiling", "done", "failed"]),
   /** The folders it covers, when an area needed only some of the app; empty for all of it. */
   folders: z.array(Text(1_000)).max(1_000).default([]),
   hash: z.string().nullable().default(null),
