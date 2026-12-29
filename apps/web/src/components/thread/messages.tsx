@@ -62,7 +62,7 @@ function Attachments({ id, attachments }: { id: string; attachments: Attachment[
   );
   return (
     <ImageGallery images={images}>
-      <div className="flex max-w-[80%] flex-wrap justify-end gap-1.5">
+      <div className="flex max-w-[var(--chat-bubble,80%)] flex-wrap justify-end gap-1.5">
         {attachments.map((a, i) => {
           const image = positions[i] ?? -1;
           return (
@@ -102,7 +102,7 @@ export function UserMessage({ item }: { item: ItemOf<"user_message"> }) {
         <SenderMessage from={from} text={sender.text} />
       ) : (
         text && (
-          <div className="chat-bubble max-w-[80%] rounded-2xl rounded-br-md bg-message px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap text-foreground">
+          <div className="chat-bubble max-w-[var(--chat-bubble,80%)] rounded-2xl rounded-br-md bg-message px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap text-foreground">
             {text}
           </div>
         )

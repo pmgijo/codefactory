@@ -76,7 +76,7 @@ export function PendingMessage({
         </span>
       )}
       {pending.text && (
-        <div className="chat-bubble max-w-[80%] rounded-2xl rounded-br-md bg-message px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap text-foreground">
+        <div className="chat-bubble max-w-[var(--chat-bubble,80%)] rounded-2xl rounded-br-md bg-message px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap text-foreground">
           {pending.text}
         </div>
       )}
