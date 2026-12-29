@@ -20,7 +20,8 @@ import { type DebateLog, debate } from "./debate";
 import { parityWork } from "./parity-work";
 import { type BrokenRequest, brokenRequests } from "./requests";
 import { seedMap } from "./seed-map";
-import { breakDown } from "./synth-breakdown";
+import { withoutRepeatedStories } from "./story-repeats";
+import { breakDown, plannedApart } from "./synth-breakdown";
 import { checkCode, mostValuable } from "./synth-check";
 import { bringUpToDate } from "./synth-fresh";
 import {
@@ -295,6 +296,7 @@ export class StudioSynthesis extends StudioRunRecord {
         found.d.name,
         found.c,
         vision,
+        plannedApart(current, id),
       );
       if (!result) {
         failed++;
@@ -340,7 +342,7 @@ export class StudioSynthesis extends StudioRunRecord {
       replacesAll: !focus,
     };
     const doc = this.studio.doc(projectId);
-    const { proposed, unconfirmed } = withoutUnsure(doc, final);
+    const { proposed, unconfirmed, unsure } = withoutUnsure(doc, final);
     if (!fillsDirectly(doc, ctx)) {
       // Only what adds value to the product reaches Review.
       this.step(projectId, runId, "Checking that each change adds something to the product");
@@ -353,7 +355,9 @@ export class StudioSynthesis extends StudioRunRecord {
       const inArea = proposed
         .map((d) => ({
           ...d,
-          capabilities: d.capabilities.filter((c) => mine.has(c.id) || !onMap.has(c.id)),
+          capabilities: d.capabilities.filter(
+            (c) => (mine.has(c.id) || !onMap.has(c.id)) && !unsure.has(c.id),
+          ),
         }))
         .filter((d) => d.capabilities.length > 0);
       if (area) ctx.replaces = mine;
@@ -410,16 +414,20 @@ export class StudioSynthesis extends StudioRunRecord {
         doc.scans.find((s) => s.id === runId)?.users ?? [],
         log.usage,
         (id) => codeClaims(doc, (id && evidenceOf.get(id)) || []),
-        goalGapsOf(proposed, new Set(final.unsure), vision?.goals ?? []),
+        goalGapsOf(proposed, unsure, vision?.goals ?? []),
       );
       if (!this.stillRunning(projectId, runId)) return;
-      ctx.prebuilt = [...gated.changes, ...all.changes.filter(fromParity)];
+      // The breakdowns ran side by side, so a story can still be planned in two of them.
+      const once = await withoutRepeatedStories(this.studio, projectId, gated.changes, log.usage);
+      if (!this.stillRunning(projectId, runId)) return;
+      ctx.prebuilt = [...once.changes, ...all.changes.filter(fromParity)];
       ctx.leftOut = [
         ...unconfirmed,
         ...rest.leftOut,
         ...older.leftOut,
         ...fresh.leftOut,
         ...gated.leftOut,
+        ...once.leftOut,
       ];
       const asks = (c: { op: string }) => c.op === "dispute" || c.op === "conflict";
       ctx.funnel = {

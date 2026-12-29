@@ -242,6 +242,8 @@ export function breakdownBrief(
   cap: StudioCapability,
   vision: { text: string; goals: StudioGoal[] } | null,
   code: { at: string; text: string }[] = [],
+  /** Other gaps being planned on their own at the same time. */
+  apart: StudioCapability[] = [],
 ): string {
   const mine = doc.evidence.filter((e) => cap.evidence.includes(e.id) || e.capabilityId === cap.id);
   const existing = cap.epics.flatMap((e) => [
@@ -273,6 +275,14 @@ export function breakdownBrief(
     "## Already there",
     existing.length ? existing.join("\n") : "Nothing yet.",
     "",
+    ...(apart.length
+      ? [
+          "## Planned separately",
+          "Other people plan these gaps right now, each on its own. Work that closes one of them, and that the gap above doesn't name, belongs there: don't write a story for it here. When a story here needs it, say so in that story's \"summary\".",
+          ...apart.slice(0, 40).map((c) => `- ${c.name}: ${(c.gap?.line ?? "").slice(0, 300)}`),
+          "",
+        ]
+      : []),
     "## Vision",
     goals(vision),
     "",

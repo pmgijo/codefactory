@@ -9,7 +9,7 @@ import {
   type StudioScan,
 } from "@codefactory/contracts";
 import { dedupeChanges } from "./change-dedupe";
-import { countBacklog, diffMap, tagEvidence } from "./changes";
+import { countBacklog, diffMap, heldBack, tagEvidence } from "./changes";
 import { gapWork, isFact, withFacts } from "./facts";
 import type { StudioService } from "./studio-service";
 import type { MapAnswer } from "./synth-prompts";
@@ -130,30 +130,38 @@ const baseOf = (doc: StudioDoc, proposed: StudioDomain[]) =>
 
 /**
  * The settled map without the gaps the code check couldn't confirm: a new capability drops out,
- * one on the map stays as it was. They are listed on the run, to look at by hand.
+ * one on the map stays as it was. They are listed on the run, to look at by hand, and `unsure`
+ * names them, so a gap the map already held isn't proposed as work either. One the person or the
+ * check against the vision turned down as built is confirmed by that, and stays a gap.
  */
 export function withoutUnsure(
   doc: StudioDoc,
   cp: NonNullable<StudioScan["checkpoint"]>,
-): { proposed: StudioDomain[]; unconfirmed: StudioScan["leftOut"] } {
-  const unsure = new Set(cp.unsure);
+): { proposed: StudioDomain[]; unconfirmed: StudioScan["leftOut"]; unsure: Set<string> } {
   const onMap = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c] as const)));
+  const known = (id: string) => {
+    const was = onMap.get(id);
+    return was !== undefined && was.gap !== null && heldBack(was);
+  };
+  const unsure = new Set(cp.unsure.filter((id) => !known(id)));
+  const asked = new Set(cp.unsure);
   const unconfirmed: StudioScan["leftOut"] = [];
   const proposed = cp.proposed
     .map((d) => ({
       ...d,
       capabilities: d.capabilities.flatMap((c) => {
-        if (!unsure.has(c.id)) return [c];
-        unconfirmed.push({
-          title: `${c.name}: ${c.gap?.line ?? ""}`.slice(0, 400),
-          why: NOT_CONFIRMED,
-        });
+        if (!asked.has(c.id)) return [c];
+        if (unsure.has(c.id))
+          unconfirmed.push({
+            title: `${c.name}: ${c.gap?.line ?? ""}`.slice(0, 400),
+            why: NOT_CONFIRMED,
+          });
         const was = onMap.get(c.id);
         return was ? [was] : [];
       }),
     }))
     .filter((d) => d.capabilities.length > 0);
-  return { proposed, unconfirmed };
+  return { proposed, unconfirmed, unsure };
 }
 export const NOT_CONFIRMED = "Not confirmed in the code";
 
