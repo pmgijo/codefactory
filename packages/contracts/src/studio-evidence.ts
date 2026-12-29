@@ -193,6 +193,8 @@ export const StudioCodebase = z.object({
   reused: z.int().nonnegative().default(0),
   refreshed: z.int().nonnegative().default(0),
   step: z.string().nullable().default(null),
+  /** When the parts started being combined into one map, so that long step shows its time. */
+  combiningSince: Timestamp.nullable().default(null),
   error: z.string().nullable().default(null),
   usage: StudioUsage.default({ calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null }),
   startedAt: Timestamp,

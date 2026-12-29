@@ -184,7 +184,11 @@ function Progress({ view }: { view: StudioView }) {
         <Loader2 className="size-3.5 animate-spin text-primary" /> {cb?.step ?? "Working"}
       </p>
       <Bar at={counted && share(counted)} label="Code read" />
-      <Heartbeat updatedAt={view.doc.updatedAt} since={cb?.startedAt} what="running" />
+      <Heartbeat
+        updatedAt={view.doc.updatedAt}
+        since={cb?.combiningSince ?? cb?.startedAt}
+        what={cb?.combiningSince ? "combining for" : "running"}
+      />
       {/* Columns, so the order read runs down the list and not across it. */}
       <ul className="gap-x-6 border-y border-border sm:columns-2 lg:columns-3">
         {view.doc.appProfiles.map((p) => (

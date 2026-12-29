@@ -65,6 +65,7 @@ export function sampleCodebase(at: string): {
       reused: 0,
       refreshed: 2,
       step: null,
+      combiningSince: null,
       error: null,
       usage: { calls: 3, inputTokens: 41_000, outputTokens: 5_800, costUsd: 0.09 },
       startedAt: at,

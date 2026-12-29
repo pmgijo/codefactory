@@ -214,6 +214,7 @@ describe("studio current state", () => {
     expect(StudioDoc.parse(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
     expect(doc.appProfiles[0]?.endpoints).toEqual([]);
     expect(doc.codebase?.usage.calls).toBe(0);
+    expect(doc.codebase?.combiningSince).toBeNull();
   });
 
   it("keeps a change the person edited or asked to rework", () => {

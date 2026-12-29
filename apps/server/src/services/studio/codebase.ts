@@ -104,6 +104,7 @@ export class StudioCodebaseWork {
         reused: 0,
         refreshed: 0,
         step: "Finding the units of the repository",
+        combiningSince: null,
         error: null,
         usage: STUDIO_NO_USAGE,
         startedAt: at,
@@ -169,6 +170,7 @@ export class StudioCodebaseWork {
         reused: 0,
         refreshed: 0,
         step: null,
+        combiningSince: null,
         error: null,
         usage: STUDIO_NO_USAGE,
         startedAt: at,
@@ -299,9 +301,25 @@ export class StudioCodebaseWork {
     const profiles = area ? done.flatMap((p) => within(p, area)) : done;
     if (profiles.length === 0) return;
     const names = doc.domains.flatMap((d) => d.capabilities.map((c) => c.name));
-    const rolled = await rollUp(this.studio, projectId, profiles, names, area, (u) =>
-      this.addUsage(projectId, u),
+    const since = this.at();
+    const rolled = await rollUp(
+      this.studio,
+      projectId,
+      profiles,
+      names,
+      area,
+      (u) => this.addUsage(projectId, u),
+      (n, of) =>
+        this.patch(projectId, {
+          // "N of M" is what the bar counts: the batches finished, not the one under way.
+          step:
+            of > 1
+              ? `Combining the parts into one map: ${n - 1} of ${of} batches done, now batch ${n}`
+              : "Combining the parts into one map",
+          combiningSince: since,
+        }),
     );
+    this.patch(projectId, { combiningSince: null });
     if (!rolled) {
       if (area) throw new Error("What the area does couldn't be put together. Try again.");
       return;

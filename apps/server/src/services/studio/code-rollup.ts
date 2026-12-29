@@ -89,13 +89,17 @@ export async function rollUp(
   names: string[],
   area: StudioArea | null,
   onUsage: (u: StudioUsage) => void,
+  /** Told before each batch of parts, counted from 1, so the step can show how far it is. */
+  onBatch: (n: number, of: number) => void = () => {},
 ): Promise<AsIs | null> {
   const own = profiles.filter((p) => !p.support);
   const use = own.length > 0 ? own : profiles;
   const found: AsIs = [];
   const known = [...names];
   // Too much for one request: a group of parts at a time, each told the names used so far.
-  for (const group of groups(use)) {
+  const batches = groups(use);
+  for (const [i, group] of batches.entries()) {
+    onBatch(i + 1, batches.length);
     const asked = await askJson(
       studio,
       projectId,
