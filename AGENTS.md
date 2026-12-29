@@ -32,7 +32,7 @@ Node 24.5+ and pnpm 10 (`corepack enable`).
 | Command | What it does |
 |---|---|
 | `pnpm install` | Install the workspace |
-| `pnpm dev` | Server on 127.0.0.1:4318 (data in `.codefactory-dev/`, Fake provider on) + Vite on http://localhost:5173 |
+| `pnpm dev` | Server on 127.0.0.1:4318 (data in `.codefactory-dev/`, Fake provider on) + Vite on http://localhost:5173. When either port is taken (a copy running from another folder), the next free one, printed at start |
 | `pnpm build` | Build the web app, then bundle `apps/cli/dist` |
 | `pnpm typecheck` | `tsc --noEmit` in every package |
 | `pnpm lint` / `pnpm format` | Biome check / Biome fix + format |
