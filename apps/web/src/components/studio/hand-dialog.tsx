@@ -49,7 +49,11 @@ export function HandToFactory({
             action: {
               label: "View",
               onClick: () =>
-                void navigate({ to: "/projects/$projectId/factory", params: { projectId } }),
+                void navigate({
+                  to: "/projects/$projectId",
+                  params: { projectId },
+                  search: { tab: "factory" },
+                }),
             },
           },
         );

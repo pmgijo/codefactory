@@ -496,6 +496,20 @@ const routeTree = rootRoute.addChildren([
     automationsRoute,
     newAutomationRoute,
     automationRoute,
+    // The factory is a tab of the project; this older address, also remembered as a project's last
+    // page, leads there.
+    createRoute({
+      getParentRoute: () => shell,
+      path: "/projects/$projectId/factory",
+      beforeLoad: ({ params }) => {
+        throw redirect({
+          to: "/projects/$projectId",
+          params: { projectId: (params as { projectId: string }).projectId },
+          search: { tab: "factory" },
+          replace: true,
+        });
+      },
+    }),
     factoryItemRoute,
     factoryInterviewRoute,
     visionRoute,
