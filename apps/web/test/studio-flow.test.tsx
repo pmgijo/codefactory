@@ -207,12 +207,19 @@ describe("Product Studio", () => {
     view = show("current");
     const legacyTab = within(await screen.findByTestId("studio-legacy-tab"));
     fireEvent.click(legacyTab.getByRole("button", { name: /Read the old app/ }));
-    expect(await legacyTab.findByText(/^1 matched$/)).toBeTruthy();
-    // Comparing lists each capability with its parity and the differences inside.
-    fireEvent.click(legacyTab.getByRole("button", { name: /Compare with the new app/ }));
-    fireEvent.click(within(await legacyTab.findByTestId("studio-parity-row")).getByRole("button"));
-    expect(await legacyTab.findByText("Minimum notice for a site visit")).toBeTruthy();
-    expect(legacyTab.getByText("50%")).toBeTruthy();
+    // Read, the old app shows as a map of its modules and features.
+    expect(await legacyTab.findByText(/1 feature · 2 business rules/)).toBeTruthy();
+    expect(await legacyTab.findByRole("button", { name: "Site visit check" })).toBeTruthy();
+    // Parity: compare, then open a capability's trace from the old app to the new one.
+    fireEvent.click(screen.getByRole("tab", { name: "Parity" }));
+    const parity = within(await screen.findByTestId("studio-parity-tab"));
+    fireEvent.click(parity.getByRole("button", { name: /Compare with the new app/ }));
+    fireEvent.click(await parity.findByRole("button", { name: "Site visit" }));
+    const trace = within(await screen.findByTestId("studio-trace"));
+    expect(await trace.findByText("Minimum notice for a site visit")).toBeTruthy();
+    expect(trace.getByText(/links confirmed/)).toBeTruthy();
+    fireEvent.click(trace.getByRole("tab", { name: "Builder hand-off" }));
+    expect(trace.getByText(/Verify: \[BR-VALUATION-001\]/)).toBeTruthy();
     view.unmount();
     view = show("backlog");
     const site = await screen.findByRole("button", { name: /Site visit.*Old app/ });

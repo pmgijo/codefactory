@@ -1,0 +1,327 @@
+import type { StudioCapability, StudioCapabilityState } from "./studio";
+import {
+  STUDIO_CODE_SOURCE,
+  type StudioAppProfile,
+  type StudioCodebase,
+  type StudioEvidence,
+} from "./studio-evidence";
+import type {
+  StudioCodeRef,
+  StudioContract,
+  StudioLegacyModule,
+  StudioParity,
+  StudioParityItem,
+  StudioValueTrace,
+} from "./studio-legacy";
+
+/**
+ * A capability's trace from the old app to the new one (`docs/product-studio.md`): its features
+ * on both sides, the rules they enforce with each side's file:line, where people reach it, the
+ * data it keeps and what it sends to other systems. Built from what was already read, matched and
+ * compared, with no agent call of its own, so it is the same in Studio, in the repository file and
+ * in the builder's brief. Each link says whether it is confirmed or only the agents' guess.
+ */
+
+/** `confirmed`: both sides were read and compared surely, or a person settled it. */
+export type TraceMark = "confirmed" | "guess" | "unchecked";
+
+/** Where a capability stands against the old app, for the Parity map's colours. */
+export type TraceParity = "matches" | "different" | "missing" | "unmatched" | "not-compared";
+
+export interface TraceFeature {
+  id: string;
+  name: string;
+  module: string;
+  oldAt: string;
+  /** What does it in the new app, or empty when nothing does yet. */
+  newName: string;
+  newAt: string;
+  mark: TraceMark;
+  /** The person's call, when they made one. */
+  treatment: "carry" | "retire" | null;
+}
+
+export interface TraceRule {
+  id: string;
+  text: string;
+  status: StudioParityItem["result"] | "not-compared";
+  oldAt: string;
+  newAt: string;
+  oldSays: string;
+  newSays: string;
+  mark: TraceMark;
+  /** What happens to it next, in a few words. */
+  next: string;
+}
+
+export interface TraceField {
+  name: string;
+  type: string;
+  oldFrom: string;
+  newFrom: string;
+  values: StudioValueTrace[];
+  /** Old enum values, when the compare didn't trace them. */
+  oldValues: string[];
+  result: StudioParityItem["result"] | "not-compared";
+  mark: TraceMark;
+}
+
+export interface TraceContract {
+  id: string;
+  name: string;
+  system: string;
+  target: string;
+  oldAt: string;
+  newAt: string;
+  fields: TraceField[];
+  /** Fields that send the same as the old app did, of those compared. */
+  same: number;
+  compared: number;
+}
+
+export interface CapabilityTrace {
+  id: string;
+  name: string;
+  summary: string;
+  state: StudioCapabilityState;
+  area: string;
+  oldModules: string[];
+  newUnits: string[];
+  features: TraceFeature[];
+  rules: TraceRule[];
+  /** How a person goes through it in the old app. */
+  steps: string[];
+  screens: { kind: "screen" | "endpoint"; name: string; at: string }[];
+  data: { name: string; at: string }[];
+  contracts: TraceContract[];
+  parity: TraceParity;
+  /** When it was last compared; null when never. */
+  comparedAt: string | null;
+  /** Every link of the trace: confirmed, a guess to check, or the rest not compared yet. */
+  links: { confirmed: number; guess: number; total: number };
+}
+
+export const refText = (r: StudioCodeRef | null | undefined) =>
+  r ? `${r.path}${r.line ? `:${r.line}` : ""}` : "";
+
+const markOf = (i: StudioParityItem | undefined): TraceMark =>
+  !i ? "unchecked" : i.confidence === "high" ? "confirmed" : "guess";
+
+const NEXT: Record<TraceRule["status"], string> = {
+  matches: "Nothing to do: the new app does the same.",
+  different: "Becomes a bug for you to review in Synthesize.",
+  missing: "Becomes work to carry over, for you to review in Synthesize.",
+  "only-new": "Only the new app does this. Nothing to carry over.",
+  "not-compared": "Not compared yet: comparing the capability checks it.",
+};
+
+const pathOf = (location: string) => location.replace(/:\d+(?::\d+)?$/, "").replace(/^\.\//, "");
+
+/** The new app's files for a capability: where its code evidence sits, and the map's own refs. */
+function newFiles(cap: StudioCapability, area: string, evidence: StudioEvidence[], asIs: AsIs) {
+  const ids = new Set(cap.evidence);
+  const refs = evidence
+    .filter((e) => ids.has(e.id) && e.sourceId === STUDIO_CODE_SOURCE && e.location)
+    .map((e) => e.location);
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const built =
+    asIs.find((d) => same(d.name, area))?.capabilities.find((c) => same(c.name, cap.name)) ??
+    asIs.flatMap((d) => d.capabilities).find((c) => same(c.name, cap.name));
+  return { refs: [...new Set([...refs, ...(built?.at ?? [])])], units: built?.units ?? [] };
+}
+
+type AsIs = StudioCodebase["asIs"];
+
+/** The unit a path sits in: the one whose folder is the longest prefix of it. */
+function unitOf(path: string, profiles: StudioAppProfile[]): string | null {
+  let best: { module: string; len: number } | null = null;
+  for (const p of profiles)
+    for (const r of p.folders.length > 0 ? p.folders : [p.module]) {
+      const root = r.replace(/\/+$/, "");
+      const hit = root === "." || path === root || path.startsWith(`${root}/`);
+      if (hit && (!best || root.length > best.len)) best = { module: p.module, len: root.length };
+    }
+  return best?.module ?? null;
+}
+
+export interface TraceInput {
+  capability: StudioCapability;
+  area: string;
+  inventory: StudioLegacyModule[];
+  parity: StudioParity | undefined;
+  evidence: StudioEvidence[];
+  profiles: StudioAppProfile[];
+  asIs: AsIs;
+}
+
+/** Where a capability stands against the old app, from its features and its last compare. */
+export function traceParity(hasOld: boolean, parity: StudioParity | undefined): TraceParity {
+  if (!hasOld) return "unmatched";
+  const items = parity?.status === "done" ? parity.items : null;
+  if (!items) return "not-compared";
+  if (items.some((i) => i.result === "missing")) return "missing";
+  if (items.some((i) => i.result === "different")) return "different";
+  return "matches";
+}
+
+export function capabilityTrace(input: TraceInput): CapabilityTrace {
+  const { capability: cap, area, inventory, evidence, profiles, asIs } = input;
+  const items = input.parity?.status === "done" ? input.parity.items : [];
+  const files = newFiles(cap, area, evidence, asIs);
+  const filePaths = new Set(files.refs.map(pathOf));
+  const units = [
+    ...new Set([
+      ...files.units,
+      ...[...filePaths].map((p) => unitOf(p, profiles)).filter((u): u is string => Boolean(u)),
+    ]),
+  ];
+  const own = inventory.flatMap((m) =>
+    m.features
+      .filter(
+        (f) => f.capabilityId === cap.id || (!f.capabilityId && f.suggestedCapabilityId === cap.id),
+      )
+      .map((f) => ({ m, f })),
+  );
+  const firstNew = files.refs[0] ?? "";
+  const features: TraceFeature[] = own.map(({ m, f }) => {
+    const sure = f.capabilityId === cap.id;
+    const seen = items.find((i) => i.current && f.rules.some((r) => r.id === i.ruleId));
+    return {
+      id: f.id,
+      name: f.name,
+      module: m.module,
+      oldAt: refText(f.code[0]),
+      newName: f.treatment === "retire" ? "" : cap.name,
+      newAt: refText(seen?.current) || firstNew,
+      mark: sure ? (seen?.confidence === "high" ? "confirmed" : "guess") : "guess",
+      treatment: f.treatment,
+    };
+  });
+  const live = own.filter(({ f }) => f.treatment !== "retire");
+  const byRule = new Map(items.filter((i) => i.ruleId).map((i) => [i.ruleId, i]));
+  const rules: TraceRule[] = live.flatMap(({ f }) =>
+    f.rules
+      .filter((r) => r.status !== "retired")
+      .map((r) => {
+        const i = byRule.get(r.id);
+        const status = i?.result ?? "not-compared";
+        return {
+          id: r.id,
+          text: r.status === "changed" && r.newStatement ? r.newStatement : r.statement,
+          status,
+          oldAt: refText(i?.legacy ?? r.code),
+          newAt: refText(i?.current),
+          oldSays: i?.legacySays || r.statement,
+          newSays: i?.currentSays ?? "",
+          mark: markOf(i),
+          next: NEXT[status],
+        };
+      }),
+  );
+  // Points the compare found that aren't one of the rules: validations, fields, edge cases.
+  for (const i of items) {
+    if (i.ruleId && rules.some((r) => r.id === i.ruleId)) continue;
+    if (i.kind === "contract" || i.contractId) continue;
+    rules.push({
+      id: i.id,
+      text: i.subject,
+      status: i.result,
+      oldAt: refText(i.legacy),
+      newAt: refText(i.current),
+      oldSays: i.legacySays,
+      newSays: i.currentSays,
+      mark: markOf(i),
+      next: NEXT[i.result],
+    });
+  }
+  const contracts = contractsOf(live, inventory, items);
+  const inFiles = (at: string) => filePaths.has(pathOf(at));
+  const unitProfiles = profiles.filter((p) => units.includes(p.module));
+  const screens = unitProfiles
+    .flatMap((p) => [
+      ...p.screens.filter((s) => inFiles(s.at)).map((s) => ({ kind: "screen" as const, ...s })),
+      ...p.endpoints.filter((s) => inFiles(s.at)).map((s) => ({ kind: "endpoint" as const, ...s })),
+    ])
+    .slice(0, 30);
+  const data = unitProfiles.flatMap((p) => p.entities.filter((e) => inFiles(e.at))).slice(0, 30);
+  const marks = [
+    ...features.map((f) => f.mark),
+    ...rules.map((r) => r.mark),
+    ...contracts.flatMap((c) => c.fields.map((f) => f.mark)),
+  ];
+  return {
+    id: cap.id,
+    name: cap.name,
+    summary: cap.summary,
+    state: cap.state,
+    area,
+    oldModules: [...new Set(own.map(({ m }) => m.module))],
+    newUnits: units,
+    features,
+    rules,
+    steps: live.flatMap(({ f }) => f.steps).slice(0, 20),
+    screens,
+    data,
+    contracts,
+    parity: traceParity(live.length > 0, input.parity),
+    comparedAt: input.parity?.status === "done" ? input.parity.finishedAt : null,
+    links: {
+      confirmed: marks.filter((m) => m === "confirmed").length,
+      guess: marks.filter((m) => m === "guess").length,
+      total: marks.length,
+    },
+  };
+}
+
+function contractsOf(
+  live: { m: StudioLegacyModule; f: StudioLegacyModule["features"][number] }[],
+  inventory: StudioLegacyModule[],
+  items: StudioParityItem[],
+): TraceContract[] {
+  const seen = new Map<string, StudioContract>();
+  for (const { m, f } of live)
+    for (const id of f.contractIds) {
+      const c =
+        m.contracts.find((x) => x.id === id) ??
+        inventory.flatMap((x) => x.contracts).find((x) => x.id === id);
+      if (c) seen.set(c.id, c);
+    }
+  return [...seen.values()].map((c) => {
+    const points = items.filter((i) => i.contractId === c.id);
+    const fields: TraceField[] = c.fields.map((fd) => {
+      const i = points.find((p) => p.subject.toLowerCase().includes(fd.name.toLowerCase()));
+      return {
+        name: fd.name,
+        type: fd.type,
+        oldFrom: fd.mapsFrom,
+        newFrom: i?.currentSays ?? "",
+        values: i?.values ?? [],
+        oldValues: fd.values,
+        result: i?.result ?? "not-compared",
+        mark: markOf(i),
+      };
+    });
+    const compared = fields.filter((f) => f.result !== "not-compared");
+    return {
+      id: c.id,
+      name: c.name,
+      system: c.system,
+      target: c.target,
+      oldAt: refText(c.code),
+      newAt: refText(points.find((p) => p.current)?.current),
+      fields,
+      same: compared.filter((f) => f.result === "matches").length,
+      compared: compared.length,
+    };
+  });
+}
+
+/** The trace's file name in the repository: `.codefactory/studio/trace/<slug>.md`. */
+export const traceFileName = (name: string) =>
+  `${
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "capability"
+  }.md`;

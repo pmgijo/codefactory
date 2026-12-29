@@ -19,6 +19,7 @@ import { legacyRoot, readInventory } from "./legacy-files";
 import { someText, text, upTo } from "./lenient";
 import { readText } from "./material";
 import type { StudioService } from "./studio-service";
+import { keepTraces } from "./trace-files";
 
 /**
  * The parity check: for each capability the old app's features are mapped to, one agent reads
@@ -204,8 +205,9 @@ export class StudioParityWork {
     return todo;
   }
 
-  private checkAll(projectId: string, todo: Check[]): Promise<void> {
-    return eachLimited(todo, PARITY_LANES, (t) => this.check(projectId, t));
+  private async checkAll(projectId: string, todo: Check[]): Promise<void> {
+    await eachLimited(todo, PARITY_LANES, (t) => this.check(projectId, t));
+    keepTraces(this.studio, projectId);
   }
 
   private async check(projectId: string, t: Check) {

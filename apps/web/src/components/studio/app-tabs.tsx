@@ -1,9 +1,9 @@
 import type { StudioView } from "@codefactory/contracts";
-import { GitBranch, Globe } from "lucide-react";
+import { GitBranch, GitCompareArrows, Globe } from "lucide-react";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-export type AppTab = "older" | "code";
+export type AppTab = "older" | "code" | "parity";
 
 /** The new app is always the project itself: its repository, or its name when it's a local folder. */
 export function useRepoName(projectId: string): string {
@@ -19,6 +19,16 @@ function oldAppAt(view: StudioView): string {
   const code = view.doc.sources.some((s) => s.kind === "legacy");
   const parts = [site ? new URL(site).host : "", code ? (site ? "its code" : "Its code") : ""];
   return parts.filter(Boolean).join(" and ") || "Not added yet";
+}
+
+/** Where parity stands, in a few words, for its tab. */
+function parityAt(view: StudioView): string {
+  if (view.doc.legacyMatch?.status !== "done") return "Once both apps are read and matched";
+  const done = view.doc.parity.filter((p) => p.status === "done");
+  if (done.length === 0) return "Matched, not compared yet";
+  const items = done.flatMap((p) => p.items).filter((i) => i.result !== "only-new");
+  const same = items.filter((i) => i.result === "matches").length;
+  return items.length ? `${Math.round((same / items.length) * 100)}% of rules match` : "Compared";
 }
 
 /**
@@ -40,10 +50,17 @@ export function AppTabs({
   const tabs = [
     { key: "older", label: "Old app", what: "Used today", at: oldAppAt(view), icon: Globe },
     { key: "code", label: "New app", what: "Built so far", at: repo, icon: GitBranch },
+    {
+      key: "parity",
+      label: "Parity",
+      what: "Old against new",
+      at: parityAt(view),
+      icon: GitCompareArrows,
+    },
   ] as const;
   return (
     <div
-      className="mx-5 mt-3 mb-1.5 grid shrink-0 grid-cols-2 gap-2"
+      className="mx-5 mt-3 mb-1.5 grid shrink-0 grid-cols-3 gap-2"
       role="tablist"
       aria-label="Apps"
     >

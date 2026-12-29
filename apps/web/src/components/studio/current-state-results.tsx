@@ -3,10 +3,11 @@ import { CircleX, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { type BuiltCapability, mainParts, unitName } from "./current-state-bits";
+import { type BuiltCapability, unitName } from "./current-state-bits";
 import { BuiltCapabilityPanel, UnitPanel } from "./current-state-panels";
 import { time } from "./source-rows";
 import { usageText } from "./synth-bits";
+import { Treemap } from "./treemap";
 
 /** The map's counts, when it was made, and why it stopped if it did, in one line of meta. */
 export function CurrentStateFacts({ view }: { view: StudioView }) {
@@ -185,61 +186,55 @@ function Areas({
       </p>
     );
   }
+  const groups = asIs
+    .map((d) => ({
+      key: d.name,
+      label: d.name,
+      items: d.capabilities.map((c) => ({ ...c, domain: d.name })).filter(hit),
+    }))
+    .filter((g) => g.items.length > 0)
+    .map((g) => ({ ...g, meta: `${g.items.length}` }));
+  const count = groups.reduce((n, g) => n + g.items.length, 0);
+  const loose = groups.reduce((n, g) => n + g.items.filter((c) => c.unfinished.length).length, 0);
   return (
-    <div
-      className="px-5 pt-1 pb-4 [column-gap:1.25rem] [columns:240px]"
-      data-testid="current-state-areas"
-    >
-      {asIs.map((d) => {
-        const caps = d.capabilities.map((c) => ({ ...c, domain: d.name })).filter(hit);
-        if (caps.length === 0) return null;
-        return (
-          <section
-            key={d.name}
-            aria-label={d.name}
-            className="mb-6 flex break-inside-avoid flex-col gap-1.5"
-          >
-            <header className="flex items-baseline gap-2 border-b border-border pb-1.5">
-              <h3 className="min-w-0 flex-1 truncate text-xs font-medium">{d.name}</h3>
-              <span className="text-2xs text-muted-foreground tabular-nums">
-                {caps.length} {caps.length === 1 ? "capability" : "capabilities"}
-              </span>
-            </header>
-            {caps.map((c) => {
-              const on = selected?.name === c.name && selected.domain === c.domain;
-              return (
-                <button
-                  key={c.name}
-                  type="button"
-                  onClick={() => onOpen(c)}
-                  className={cn(
-                    "flex flex-col gap-0.5 rounded-md border px-2.5 py-1.5 text-left transition-colors hover:bg-accent/60",
-                    on ? "border-primary/60 bg-accent/60" : "border-border",
-                  )}
-                >
-                  <span className="line-clamp-2 text-xs font-medium">{c.name}</span>
-                  {c.summary && (
-                    <span className="line-clamp-2 text-2xs text-muted-foreground">{c.summary}</span>
-                  )}
-                  {c.unfinished.length > 0 && (
-                    <span
-                      className="line-clamp-2 text-2xs text-status-waiting"
-                      title={c.unfinished.join("\n")}
-                    >
-                      {c.unfinished.length} unfinished: {c.unfinished[0]}
-                    </span>
-                  )}
-                  {mainParts(c.units).length > 0 && (
-                    <span className="truncate text-2xs text-muted-foreground">
-                      {mainParts(c.units).join(" · ")}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </section>
-        );
-      })}
+    <div className="space-y-1.5 px-5 pt-1 pb-4" data-testid="current-state-areas">
+      <p className="flex flex-wrap items-center gap-x-3 text-2xs text-muted-foreground">
+        <span>
+          {count} {count === 1 ? "capability" : "capabilities"}. Box size is the capabilities in an
+          area; tile size is the places in the code that do it.
+        </span>
+        {loose > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-[2px] bg-status-waiting/40" /> {loose} with something
+            unfinished
+          </span>
+        )}
+      </p>
+      <Treemap<BuiltCapability>
+        label="New app capabilities by area"
+        groups={groups}
+        value={(c) => c.at.length}
+        tileKey={(c) => `${c.domain}:${c.name}`}
+        tileLabel={(c) => c.name}
+        tileClass={(c) =>
+          selected?.name === c.name && selected.domain === c.domain
+            ? "bg-primary/35 text-foreground ring-1 ring-primary"
+            : c.unfinished.length > 0
+              ? "bg-status-waiting/25 text-foreground/85"
+              : "bg-muted text-foreground/80"
+        }
+        info={(c) => (
+          <span>
+            <span className="font-medium text-foreground">{c.name}</span> · {c.domain}
+            {c.summary && <> · {c.summary}</>}
+            {c.unfinished.length > 0 && (
+              <span className="text-status-waiting"> · {c.unfinished.length} unfinished</span>
+            )}
+          </span>
+        )}
+        hint="Point at a tile to see the capability; click it for where it is in the code."
+        onTile={onOpen}
+      />
     </div>
   );
 }

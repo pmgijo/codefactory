@@ -8,6 +8,7 @@ import { matchFeatures } from "./legacy-match";
 import { upTo } from "./lenient";
 import { seedMap } from "./seed-map";
 import type { StudioService } from "./studio-service";
+import { keepTraces } from "./trace-files";
 
 /**
  * Matching the old app to the new one, as a step of its own. Matching while either app is still
@@ -197,6 +198,7 @@ export class StudioLegacyMatching {
         );
         const counts = await matchModules(this.studio, projectId, null, caps);
         set({ status: "done", step: null, ...counts, at: this.studio.now().toISOString() });
+        keepTraces(this.studio, projectId);
       } catch (error) {
         set({ status: "failed", step: null, error: String(error) });
       }
