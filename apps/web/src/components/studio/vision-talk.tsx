@@ -1,11 +1,12 @@
 import type {
+  StudioCodeClue,
   StudioView,
   StudioVisionIdea,
   StudioVisionIdeaAnswer,
   StudioVisionTopic,
   StudioVisionTurn,
 } from "@codefactory/contracts";
-import { ArrowUp, Check, Loader2, Sparkles } from "lucide-react";
+import { ArrowUp, Check, CodeXml, Loader2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,6 +28,18 @@ const ANSWERS: { key: StudioVisionIdeaAnswer; label: string }[] = [
   { key: "later", label: "Later" },
 ];
 
+/** Marks what comes from a spot in the product's own code; pointing at it says which. */
+function FromCode({ clue }: { clue: StudioCodeClue }) {
+  return (
+    <span
+      title={`${clue.at}: ${clue.says}`}
+      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-1.5 py-px align-middle text-2xs font-normal text-muted-foreground"
+    >
+      <CodeXml className="size-3" /> Seen in your code
+    </span>
+  );
+}
+
 /** Something the agent thinks is missing; it only counts once the person says yes. */
 function Idea({
   idea,
@@ -47,6 +60,7 @@ function Idea({
       >
         {idea.text}
       </span>
+      {idea.clue && <FromCode clue={idea.clue} />}
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add a frame to each row */}
       <span role="group" aria-label={`Answer: ${idea.text}`} className="flex gap-1">
         {ANSWERS.map((a) => {
@@ -124,7 +138,9 @@ function Turn({
         </div>
       )}
       {turn.question && (
-        <p className="text-sm leading-relaxed font-medium whitespace-pre-line">{turn.question}</p>
+        <p className="text-sm leading-relaxed font-medium whitespace-pre-line">
+          {turn.question} {turn.clue && <FromCode clue={turn.clue} />}
+        </p>
       )}
     </li>
   );

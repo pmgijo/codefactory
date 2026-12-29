@@ -55,7 +55,7 @@ function setup(answers: Record<string, () => Answer>, vision?: string) {
   const now = () => studio.doc("p1").vision;
   const settled = () =>
     vi.waitFor(() => expect(now().talk?.turns.some((t) => t.status === "thinking")).toBe(false));
-  return { studio, now, settled, prompts };
+  return { studio, now, settled, prompts, dir };
 }
 
 const reply = (over: object = {}) =>
@@ -102,6 +102,40 @@ describe("vision brainstorm", () => {
     // Discarding the draft keeps the conversation to go back to.
     studio.vision.discard("p1");
     expect(now().talk?.turns).toHaveLength(2);
+  });
+
+  it("asks about what looks unfinished in the code, each spot once", async () => {
+    let turn = 0;
+    const { studio, now, settled, prompts, dir } = setup({
+      "studio.vision-talk": () =>
+        ++turn === 1
+          ? reply({
+              question: "Your admin home only shows its title. What belongs there?",
+              about: "C1",
+              ideas: [{ text: "Readers see similar books", about: "C2" }, "Books have tags"],
+            })
+          : reply({ about: "C9" }),
+    });
+    mkdirSync(join(dir, "app", "admin"), { recursive: true });
+    mkdirSync(join(dir, "src"));
+    for (let i = 0; i < 30; i++)
+      writeFileSync(join(dir, "src", `f${i}.ts`), "export const a = 1;\n".repeat(60));
+    writeFileSync(
+      join(dir, "app", "admin", "page.tsx"),
+      "export default function Page() {\n  return <div>Admin Dashboard</div>;\n}\n",
+    );
+    writeFileSync(join(dir, "app", "book.tsx"), "<div>\n  {/* SIMILAR */}\n</div>\n");
+    studio.visionTalk.say("p1", "A library");
+    await settled();
+    expect(prompts[0]?.prompt).toContain('[C1] the page /admin shows only the words "Admin');
+    const first = now().talk?.turns[0];
+    expect(first?.clue?.at).toBe("app/admin/page.tsx:1");
+    expect(first?.ideas.map((i) => i.clue?.at ?? null)).toEqual(["app/book.tsx:2", null]);
+    studio.visionTalk.say("p1", "Totals of books and loans");
+    await settled();
+    // Both were raised, so neither is offered again, and a made-up id marks nothing.
+    expect(prompts[1]?.prompt).not.toContain("look unfinished");
+    expect(now().talk?.turns[1]?.clue).toBeNull();
   });
 
   it("tries a failed turn again without losing or repeating what was said", async () => {

@@ -47,9 +47,18 @@ export type StudioVisionTopic = z.infer<typeof StudioVisionTopic>;
 export const StudioVisionIdeaAnswer = z.enum(["open", "yes", "no", "later"]);
 export type StudioVisionIdeaAnswer = z.infer<typeof StudioVisionIdeaAnswer>;
 
+/** A spot in the product's code that looks unfinished: where it is, and what is seen there. */
+export const StudioCodeClue = z.object({
+  at: z.string().max(500),
+  says: z.string().max(300),
+});
+export type StudioCodeClue = z.infer<typeof StudioCodeClue>;
+
 export const StudioVisionIdea = z.object({
   id: Id,
   text: Text(600).min(1),
+  /** What in the code it comes from; null when it comes from the conversation. */
+  clue: StudioCodeClue.nullable().default(null),
   answer: StudioVisionIdeaAnswer.default("open"),
 });
 export type StudioVisionIdea = z.infer<typeof StudioVisionIdea>;
@@ -62,6 +71,8 @@ export const StudioVisionTurn = z.object({
   reply: z.string().max(4_000).default(""),
   /** Empty when the agent has nothing left to ask. */
   question: z.string().max(1_000).default(""),
+  /** What in the code the question is about, when it is. */
+  clue: StudioCodeClue.nullable().default(null),
   ideas: z.array(StudioVisionIdea).max(5).default([]),
   error: z.string().nullable().default(null),
   at: Timestamp,

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   STUDIO_VISION_TURNS_MAX,
+  type StudioCodeClue,
   type StudioDoc,
   type StudioView,
   type StudioVisionIdeaAnswer,
@@ -11,6 +12,7 @@ import {
 import { z } from "zod";
 import { badRequest, conflict, notFound } from "../errors";
 import { askJson } from "./ask";
+import { codeClues } from "./code-clues";
 import { someText, text, upTo } from "./lenient";
 import type { StudioService } from "./studio-service";
 import { visionForScan } from "./vision";
@@ -30,7 +32,15 @@ const SYSTEM = [
 const Reply = z.object({
   reply: text(4_000).default(""),
   question: text(1_000).default(""),
-  ideas: upTo(someText(600), 4).default([]),
+  /** The clue the question is about, by its id. */
+  about: text(20).nullish(),
+  ideas: upTo(
+    z.union([
+      someText(600).transform((t) => ({ text: t, about: null })),
+      z.object({ text: someText(600), about: text(20).nullish() }),
+    ]),
+    4,
+  ).default([]),
   covered: upTo(StudioVisionTopic, 6).default([]),
 });
 
@@ -59,7 +69,27 @@ const PROJECT: Record<string, string> = {
   new: "This is a new product; nothing exists yet.",
 };
 
-function prompt(doc: StudioDoc, talk: StudioVisionTalk, vision: string | null): string {
+/** The clues not raised yet, each with the id the agent names it by. */
+export function cluesLeft(
+  talk: StudioVisionTalk,
+  clues: StudioCodeClue[],
+): Map<string, StudioCodeClue> {
+  const key = (c: StudioCodeClue) => `${c.at} ${c.says}`;
+  const raised = new Set(
+    talk.turns
+      .flatMap((t) => [t.clue, ...t.ideas.map((i) => i.clue)])
+      .flatMap((c) => (c ? [key(c)] : [])),
+  );
+  return new Map(clues.filter((c) => !raised.has(key(c))).map((c, i) => [`C${i + 1}`, c]));
+}
+
+function prompt(
+  doc: StudioDoc,
+  talk: StudioVisionTalk,
+  vision: string | null,
+  clues: Map<string, StudioCodeClue>,
+): string {
+  const seen = clues.size > 0;
   return [
     "Continue this conversation about what a product should become. It ends in a vision file whose goals say who can do what, and by which rules, clearly enough that someone reading the code could tell whether each one is met.",
     "",
@@ -73,12 +103,25 @@ function prompt(doc: StudioDoc, talk: StudioVisionTalk, vision: string | null): 
     "",
     "Write:",
     '- "reply": one short plain sentence on what their last message adds, without going over earlier ones again. Only when it contradicts something they said, say what.',
-    '- "question": the one question that matters most next, about something they said or left out. Ask one thing, in everyday words, not about screens or technology. Never ask again what they skipped or passed over; move on to another topic. Leave it empty once everything is covered.',
+    '- "question": the one question that matters most next, about something they said or left out. Ask one thing, in everyday words, not about screens or technology. Never ask again what they skipped or passed over; move on to another topic. Leave it empty once everything is covered and nothing in the code is left to ask about.',
     '- "ideas": up to four things they may have forgotten, each a specific goal in one sentence ("Students can return a book they borrowed"). Never repeat something already said or suggested, or come back to a subject they said no or not now to. Fewer is better; leave it empty when nothing is worth raising.',
+    ...(seen
+      ? [
+          '- "about": on an idea, or beside the question, the id of the spot in the code it comes from, like "C2"; null when it comes from the conversation.',
+        ]
+      : []),
     '- "covered": every topic above that the whole conversation, with the suggestions they said yes to, has given something usable on, by the words before the colon. One they skipped counts too.',
     "",
-    'Answer as {"reply": "...", "question": "...", "ideas": ["..."], "covered": ["users"]}.',
+    `Answer as {"reply": "...", "question": "...", "about": null, "ideas": [{"text": "...", "about": ${seen ? '"C2"' : "null"}}], "covered": ["users"]}.`,
     "",
+    ...(seen
+      ? [
+          "## Spots in the product's code that look unfinished",
+          "Each may show something the product was meant to do and doesn't yet. The person may not know, so bring up those that matter to the people who use it, the ones nearest the conversation first, one or two in each reply, until none is left worth raising. When you can tell what was meant, suggest it as an idea; when you can't, ask, saying what is there today (\"Your admin home page only shows its title. What should librarians see there?\"). Use everyday words: never a file name, an address or a piece of code. Say nothing of those the conversation already settles.",
+          ...[...clues].map(([id, c]) => `[${id}] ${c.says} (${c.at})`),
+          "",
+        ]
+      : []),
     ...(doc.start ? [PROJECT[doc.start] ?? "", ""] : []),
     ...(vision ? ["## The vision file as it stands", vision, ""] : []),
     "## The conversation so far",
@@ -127,6 +170,7 @@ export class StudioVisionTalkWork {
       status: "thinking",
       reply: "",
       question: "",
+      clue: null,
       ideas: [],
       error: null,
       at: this.studio.now().toISOString(),
@@ -139,23 +183,37 @@ export class StudioVisionTalkWork {
     return this.studio.view(projectId);
   }
 
+  /** The code only helps the conversation along, so trouble reading it never stops it. */
+  private async clues(root: string, doc: StudioDoc): Promise<StudioCodeClue[]> {
+    try {
+      return await codeClues(root, doc);
+    } catch (error) {
+      this.studio.deps.log?.(`studio: reading clues from the code: ${String(error)}`);
+      return [];
+    }
+  }
+
   private async reply(projectId: string, turnId: string, talk: StudioVisionTalk): Promise<void> {
     let done: Partial<StudioVisionTurn>;
     let covered: StudioVisionTopic[] = [];
     try {
-      const vision = visionForScan(this.studio.deps.project(projectId))?.text ?? null;
+      const project = this.studio.deps.project(projectId);
+      const doc = this.studio.doc(projectId);
+      const vision = visionForScan(project)?.text ?? null;
+      const clues = cluesLeft(talk, await this.clues(project.path, doc));
+      const clue = (id: string | null | undefined) => clues.get(id ?? "") ?? null;
       const asked = await askJson(
         this.studio,
         projectId,
         "studio.vision-talk",
         SYSTEM,
-        prompt(this.studio.doc(projectId), talk, vision),
+        prompt(doc, talk, vision, clues),
         Reply,
       );
       if (asked.ok) {
         const seen = new Set(talk.turns.flatMap((t) => t.ideas.map((i) => same(i.text))));
         const fresh = asked.data.ideas.filter((i) => {
-          const key = same(i);
+          const key = same(i.text);
           if (seen.has(key)) return false;
           seen.add(key);
           return true;
@@ -165,7 +223,13 @@ export class StudioVisionTalkWork {
           status: "done",
           reply: asked.data.reply,
           question: asked.data.question,
-          ideas: fresh.map((i) => ({ id: randomUUID(), text: i, answer: "open" })),
+          clue: asked.data.question ? clue(asked.data.about) : null,
+          ideas: fresh.map((i) => ({
+            id: randomUUID(),
+            text: i.text,
+            clue: clue(i.about),
+            answer: "open",
+          })),
         };
       } else done = { status: "failed", error: asked.error };
     } catch (error) {

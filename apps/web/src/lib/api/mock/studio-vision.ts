@@ -41,7 +41,14 @@ export function mockVisionTalk(
             n === 0
               ? [
                   { id: "idea-1", text: "A customer can cancel a request they made" },
-                  { id: "idea-2", text: "A customer gets an email when a request is decided" },
+                  {
+                    id: "idea-2",
+                    text: "A customer gets an email when a request is decided",
+                    clue: {
+                      at: "app/requests/page.tsx:12",
+                      says: 'an empty place in the screen is labelled "Notifications"',
+                    },
+                  },
                 ]
               : [],
           at: now(),
