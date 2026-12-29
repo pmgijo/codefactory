@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  capabilityLegacy,
   capabilityTrace,
+  legacyLines,
   MarkStudioNewRequest,
   StudioCapability,
   StudioLegacyModule,
   StudioParity,
   traceFileName,
   traceMarkdown,
+  traceReferenceLines,
   UpdateLegacyFeatureRequest,
 } from "../src";
 
@@ -153,5 +156,77 @@ describe("a capability's trace", () => {
     expect(MarkStudioNewRequest.parse(JSON.parse(JSON.stringify(mark)))).toEqual(mark);
     const na = { treatment: "retire" as const, reason: "Branch-only process" };
     expect(UpdateLegacyFeatureRequest.parse(JSON.parse(JSON.stringify(na)))).toEqual(na);
+  });
+
+  it("feeds a story's brief: open rules with their compare, matches folded, low guesses left out", () => {
+    const inv = inventory.map((m) => ({
+      ...m,
+      features: m.features.map((f) => ({
+        ...f,
+        rules: [
+          ...f.rules,
+          {
+            id: "BR-LOANS-003",
+            statement: "Show the surplus",
+            code: null,
+            status: "keep" as const,
+            newStatement: null,
+            reason: null,
+          },
+          {
+            id: "BR-LOANS-004",
+            statement: "Round down",
+            code: null,
+            status: "keep" as const,
+            newStatement: null,
+            reason: null,
+          },
+        ],
+      })),
+    }));
+    const more = StudioParity.parse({
+      ...parity,
+      items: [
+        ...parity.items,
+        {
+          id: "p3",
+          subject: "Surplus",
+          result: "matches",
+          ruleId: "BR-LOANS-003",
+          confidence: "high",
+        },
+        {
+          id: "p4",
+          subject: "Rounding",
+          result: "different",
+          ruleId: "BR-LOANS-004",
+          confidence: "low",
+        },
+      ],
+    });
+    const trace = capabilityTrace({
+      capability,
+      area: "Assessment",
+      inventory: inv,
+      parity: more,
+      evidence: [],
+      profiles: [],
+      asIs: [],
+    });
+    const legacy = capabilityLegacy("cap.topup", inv);
+    const ref = { trace, targets: [] };
+    const lines = legacyLines(legacy, ref).join("\n");
+    expect(lines).toContain(
+      "Verify: [BR-LOANS-001] Block top-ups in arrears (legacy: loans/TopUp.java:20); compare: the new app does it differently (apps/topup/check.ts:4)",
+    );
+    expect(lines).toContain("Verify: [BR-LOANS-004] Round down");
+    expect(lines).not.toContain("Round down; compare");
+    expect(lines).not.toContain("BR-LOANS-003");
+    expect(lines).toContain("1 more rule already matches the old app: keep it true.");
+    expect(lines).toMatch(/fits this story and how this app is used/);
+    const reference = traceReferenceLines(legacy, ref).join("\n");
+    expect(reference).toContain("## Reference: what this touches");
+    expect(reference).toContain("not extra scope");
+    expect(reference).toContain(".codefactory/studio/trace/top-up-serviceability.md");
   });
 });

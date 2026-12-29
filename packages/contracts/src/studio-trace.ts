@@ -57,6 +57,8 @@ export interface TraceRule {
   oldSays: string;
   newSays: string;
   mark: TraceMark;
+  /** How sure the compare was; null when it wasn't compared. */
+  confidence: StudioParityItem["confidence"] | null;
   /** What happens to it next, in a few words. */
   next: string;
 }
@@ -246,6 +248,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
           oldSays: i?.legacySays || r.statement,
           newSays: i?.currentSays ?? "",
           mark: markOf(i),
+          confidence: i?.confidence ?? null,
           next: NEXT[status],
         };
       }),
@@ -263,6 +266,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       oldSays: i.legacySays,
       newSays: i.currentSays,
       mark: markOf(i),
+      confidence: i.confidence,
       next: NEXT[i.result],
     });
   }

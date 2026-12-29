@@ -1,11 +1,14 @@
 import {
+  type CapabilityTrace,
   capabilityLegacy,
   capabilityTrace,
+  type EpicLegacy,
   legacyLines,
   type StudioCapability,
   type StudioView,
   traceFileName,
   traceMarkdown,
+  traceReferenceLines,
 } from "@codefactory/contracts";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -155,16 +158,22 @@ export function CapabilityTracePage({
       )}
       {tab === "handoff" && (
         <Text
-          label="In the brief of each story that carries these features over"
+          label="In the brief of each story that carries these features over, cut to its own features and files"
           note="Rules are things to verify, not orders: the builder builds one only if it is missing and fits the story, and the pull request lists what it didn't build or couldn't verify, with why."
           text={
-            legacyLines(capabilityLegacy(capability.id, view.legacy.inventory)).join("\n").trim() ||
+            handoffText(capabilityLegacy(capability.id, view.legacy.inventory), trace) ||
             "No old-app feature is matched to this capability, so the brief adds nothing."
           }
         />
       )}
     </div>
   );
+}
+
+/** What a story's brief gets from this capability, as the builder reads it. */
+function handoffText(legacy: EpicLegacy, trace: CapabilityTrace): string {
+  const ref = { trace, targets: [] };
+  return [...legacyLines(legacy, ref), ...traceReferenceLines(legacy, ref)].join("\n").trim();
 }
 
 function Side({ label, value }: { label: string; value: string }) {

@@ -1,4 +1,5 @@
 import {
+  capabilityTrace,
   type FactoryItem,
   type HandStudioStoriesResponse,
   isFactoryMode,
@@ -6,6 +7,8 @@ import {
   type StudioDoc,
   type StudioHandoff,
   type StudioStoryProgress,
+  type TraceRef,
+  traceReferenceLines,
   type WorkType,
 } from "@codefactory/contracts";
 import { conflict, errorMessage } from "../errors";
@@ -68,6 +71,8 @@ export function issueBody(
   style: string[] = [],
   /** Which apps to change, the sources behind it, its size and what it builds on. */
   where: Where | null = null,
+  /** The story's capability traced from the old app, for each rule's compare and background. */
+  trace: TraceRef | null = null,
 ): string {
   const { domain, capability, epic, story } = row;
   const index = epic.stories.findIndex((s) => s.id === story.id);
@@ -89,7 +94,7 @@ export function issueBody(
           ...qualityBar.map((q) => `- [ ] ${q}`),
         ]
       : []),
-    ...(legacy ? legacyLines(legacy) : []),
+    ...(legacy ? legacyLines(legacy, trace ?? undefined) : []),
     ...(style.length > 0
       ? [
           "",
@@ -99,6 +104,7 @@ export function issueBody(
         ]
       : []),
     ...(where ? whereLines(where) : []),
+    ...(legacy && trace ? traceReferenceLines(legacy, trace) : []),
     "",
     "## Context",
     `- Capability: ${domain.name} › ${capability.name}`,
@@ -317,12 +323,26 @@ export class StudioHandoffWork {
       }
       try {
         const p = planned.get(row.story.id);
+        const where = p?.where ?? null;
+        const trace: TraceRef = {
+          trace: capabilityTrace({
+            capability: row.capability,
+            area: row.domain.name,
+            inventory,
+            parity: doc.parity.find((x) => x.capabilityId === row.capability.id),
+            evidence: doc.evidence,
+            profiles: doc.appProfiles,
+            asIs: doc.codebase?.asIs ?? [],
+          }),
+          targets: (where?.targets ?? []).flatMap((t) => t.files),
+        };
         const body = issueBody(
           row,
           qualityBar,
           epicLegacy(row.epic.id, inventory),
           styleLines(doc),
-          p?.where ?? null,
+          where,
+          trace,
         );
         const item = this.port.createItem(projectId, {
           workKey: `studio:${row.story.id}`,
