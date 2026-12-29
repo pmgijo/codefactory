@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -16,6 +15,7 @@ import type {
   FileRoot,
   FileWriteRequest,
 } from "@codefactory/contracts";
+import { replaceFileSync } from "../../replace-file";
 import { badRequest, conflict, forbidden, ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
 import { resolveInside } from "./path-guard";
@@ -104,7 +104,7 @@ export class ConfigFiles {
     mkdirSync(dirname(absolutePath), { recursive: true });
     const tmp = `${absolutePath}.codefactory-${process.pid}.tmp`;
     writeFileSync(tmp, req.content, "utf8");
-    renameSync(tmp, absolutePath);
+    replaceFileSync(tmp, absolutePath);
     return this.read({ root: req.root, projectId: req.projectId, path: relativePath });
   }
 

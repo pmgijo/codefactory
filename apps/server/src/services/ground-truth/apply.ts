@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   type ApplyGatesResponse,
@@ -8,6 +8,7 @@ import {
   ProjectConfigFile,
   type ProposedGate,
 } from "@codefactory/contracts";
+import { replaceFileSync } from "../../replace-file";
 import { badRequest } from "../errors";
 
 /** The project's config file, relative to its folder. */
@@ -103,7 +104,7 @@ export function applyChecks(
     mkdirSync(dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, "utf8");
-    renameSync(tmp, file);
+    replaceFileSync(tmp, file);
   }
   return { added, skipped, file: PROJECT_CONFIG_FILE };
 }

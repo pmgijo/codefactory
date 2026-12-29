@@ -48,7 +48,7 @@ function batchPrompt(readme: string, b: Piece): string {
     "",
     '- "purpose": two sentences on what this part does, for its users.',
     '- "features": each thing a person can do or see that really works in this code, named as they would say it, with "at" as path:line.',
-    '- "unfinished": what a person would run into that doesn\'t work: a button that does nothing, a page with placeholder or made-up data, a step left for later, a call to something that isn\'t there. "name" says in one sentence what doesn\'t work and for whom; "at" is path:line. Only what the code itself plainly shows, in what people use: not sample, seed or test data, not a comment or note saying something is not built, not something that may be in files that were not given, not missing polish, tests, or ideas for more.',
+    '- "unfinished": what a person would run into that doesn\'t work: a button that does nothing, a page with placeholder or made-up data, a step left for later, a call to something that isn\'t there. "name" says in one short sentence (under 200 characters) what doesn\'t work and for whom; "at" is path:line. Only what the code itself plainly shows, in what people use: not sample, seed or test data, not a comment or note saying something is not built, not something that may be in files that were not given, not missing polish, tests, or ideas for more.',
     '- "screens", "endpoints", "entities": the pages, the APIs and jobs, and the stored data these files define.',
     '- "integrations": outside systems they call. "dependsOn": other parts of the repository they use, by folder. "terms": the business words they use.',
     "Leave a list empty rather than guess.",
@@ -196,7 +196,12 @@ export async function readUnit(
             got.map((a) => a.features),
             300,
           ),
-      unfinished,
+      // Found by other checks too, whose lines can run long: kept within the record's limit.
+      unfinished: unfinished.map((u) => ({
+        ...u,
+        name: u.name.slice(0, 300),
+        at: u.at.slice(0, 300),
+      })),
       screens: list("screens", 300),
       endpoints: list("endpoints", 400),
       entities: list("entities", 300),

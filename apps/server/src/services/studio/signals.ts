@@ -16,6 +16,7 @@ import { prepareSourceText } from "../requirements/text";
 import { clausesOf, diffClauses } from "./clauses";
 import { sourceText } from "./material";
 import { parseJsonObject } from "./prompts";
+import { plainError } from "./repair";
 import type { StudioService } from "./studio-service";
 import { visionForScan } from "./vision";
 
@@ -291,7 +292,7 @@ export class StudioSignals {
         ),
       }));
     } catch (error) {
-      this.set(projectId, signalId, { status: "failed", error: String(error) });
+      this.set(projectId, signalId, { status: "failed", error: plainError(error) });
     }
   }
 }

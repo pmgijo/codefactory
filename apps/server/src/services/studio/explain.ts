@@ -10,6 +10,7 @@ import { z } from "zod";
 import { badRequest, conflict } from "../errors";
 import { askJson } from "./ask";
 import { someText } from "./lenient";
+import { plainError } from "./repair";
 import type { StudioService } from "./studio-service";
 import { evidenceLines } from "./synth-prompts";
 
@@ -93,7 +94,7 @@ export class StudioExplainWork {
         SYSTEM,
         prompt,
         Explained,
-      ).catch((error) => ({ ok: false as const, error: String(error) }));
+      ).catch((error) => ({ ok: false as const, error: plainError(error) }));
       this.edit(projectId, changeId, (asks) =>
         asks.map((a) =>
           a.id !== ask.id

@@ -3,12 +3,12 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { replaceFileSync } from "../../replace-file";
 
 const BRIEF_ID = /^[A-Za-z0-9-]{1,64}$/;
 const SOURCE_ID = /^s\d{1,3}$/;
@@ -33,7 +33,7 @@ export class BriefFiles {
     mkdirSync(join(this.root, briefId), { recursive: true, mode: 0o700 });
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, text, { encoding: "utf8", mode: 0o600 });
-    renameSync(tmp, file);
+    replaceFileSync(tmp, file);
   }
 
   /** A source's text, or null when its file is gone. */

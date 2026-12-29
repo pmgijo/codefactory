@@ -19,6 +19,7 @@ import { byPath, filesUnder, inFolders, readable } from "./folders";
 import { CODE_EXT } from "./legacy-files";
 import { readText, walk } from "./material";
 import { type Part, partsToRead, productFiles } from "./reading-parts";
+import { plainError } from "./repair";
 import type { StudioService } from "./studio-service";
 import { detectUnits } from "./units";
 
@@ -124,7 +125,7 @@ export class StudioCodebaseWork {
       } catch (error) {
         this.patch(projectId, {
           status: "failed",
-          error: String(error),
+          error: plainError(error),
           step: null,
           finishedAt: this.at(),
         });

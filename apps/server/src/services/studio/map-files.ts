@@ -1,16 +1,8 @@
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type StudioDoc, StudioDomain, type StudioEpic } from "@codefactory/contracts";
+import { writeFileAtomicSync } from "../../replace-file";
 import { slug } from "./ids";
 
 /**
@@ -71,9 +63,7 @@ export function writeMap(projectPath: string, domains: StudioDomain[]): void {
     for (let n = 2; names.has(name); n++) name = `${slug(d.name)}-${n}.json`;
     names.add(name);
     const file = join(dir, name);
-    const tmp = `${file}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify(forRepo(d, i), null, 2)}\n`);
-    renameSync(tmp, file);
+    writeFileAtomicSync(file, `${JSON.stringify(forRepo(d, i), null, 2)}\n`);
   });
   for (const f of readdirSync(dir))
     if (f.endsWith(".json") && !names.has(f)) rmSync(join(dir, f), { force: true });

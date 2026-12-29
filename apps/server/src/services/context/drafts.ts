@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import {
   CONTEXT_DRAFTS_DIR,
@@ -15,6 +15,7 @@ import {
   SURVEY_REVIEW_EVERY_DAYS,
   type SurveyDraftSubmission,
 } from "@codefactory/contracts";
+import { replaceFileSync } from "../../replace-file";
 import { badRequest, conflict, errorMessage, notFound, ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
 import type { ContextService } from "./context-service";
@@ -180,7 +181,7 @@ export class ContextDrafts {
     mkdirSync(dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, text, "utf8");
-    renameSync(tmp, file);
+    replaceFileSync(tmp, file);
     return this.get(projectId, slug).draft;
   }
 

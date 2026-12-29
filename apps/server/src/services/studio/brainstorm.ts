@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import { conflict, notFound } from "../errors";
 import { parseJsonObject } from "./prompts";
+import { plainError } from "./repair";
 import type { StudioService } from "./studio-service";
 import { visionForScan } from "./vision";
 
@@ -192,7 +193,7 @@ export class StudioBrainstorms {
                 : "The agent's answer couldn't be read. Ask again.",
           };
     } catch (error) {
-      next = { status: "failed", error: String(error) };
+      next = { status: "failed", error: plainError(error) };
     }
     this.change(projectId, targetId, (b) => ({
       ...b,

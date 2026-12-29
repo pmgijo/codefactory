@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -18,6 +17,7 @@ import type {
   AgentConfigWriteResponse,
 } from "@codefactory/contracts";
 import { structuredPatch } from "diff";
+import { replaceFileSync } from "../../replace-file";
 import { badRequest, conflict, forbidden, ServiceError } from "../errors";
 import { resolveInside } from "../files/path-guard";
 import { toRelative } from "./paths";
@@ -160,7 +160,7 @@ export function atomicWrite(path: string, content: string): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.codefactory-${process.pid}.tmp`;
   writeFileSync(tmp, content, "utf8");
-  renameSync(tmp, path);
+  replaceFileSync(tmp, path);
 }
 
 /** A unified diff (`diff` package) with addition and deletion counts. */

@@ -11,6 +11,7 @@ import { findAreas } from "./area-find";
 import { areaCapabilities } from "./area-scope";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { outlineOf } from "./outline";
+import { plainError } from "./repair";
 import { seedMap } from "./seed-map";
 import type { StudioService } from "./studio-service";
 
@@ -54,7 +55,7 @@ export class StudioAreasWork {
         this.studio.update(projectId, (d) => ({ ...d, areas: found.areas }));
         this.outline(projectId, { status: "done", step: null });
       } catch (error) {
-        this.outline(projectId, { status: "failed", step: null, error: String(error) });
+        this.outline(projectId, { status: "failed", step: null, error: plainError(error) });
       }
     });
     return this.studio.view(projectId);

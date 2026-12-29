@@ -14,6 +14,7 @@ import { badRequest, conflict, notFound } from "../errors";
 import { askJson } from "./ask";
 import { codeClues } from "./code-clues";
 import { someText, text, upTo } from "./lenient";
+import { plainError } from "./repair";
 import type { StudioService } from "./studio-service";
 import { visionForScan } from "./vision";
 
@@ -251,7 +252,7 @@ export class StudioVisionTalkWork {
         };
       } else done = { status: "failed", error: asked.error };
     } catch (error) {
-      done = { status: "failed", error: String(error) };
+      done = { status: "failed", error: plainError(error) };
     }
     // Nothing to fill in when the person started over meanwhile.
     this.change(projectId, (t) =>

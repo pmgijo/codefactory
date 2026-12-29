@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { rootCertificates } from "node:tls";
 import { SANDBOX_TRUST_BUNDLE, SANDBOX_TRUST_EXTRA, SandboxTrust } from "@codefactory/contracts";
+import { replaceFileSync } from "../../replace-file";
 
 /**
  * The certificates sandboxes trust, kept in `<home>/sandbox-trust/` (`docs/remote-runners.md`
@@ -33,7 +34,7 @@ export function readTrust(home: string): SandboxTrust | null {
 function writeAtomic(file: string, text: string): void {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, text, "utf8");
-  renameSync(tmp, file);
+  replaceFileSync(tmp, file);
 }
 
 /** Keep confirmed certificates; the record goes last, so a half-written folder reads as none. */

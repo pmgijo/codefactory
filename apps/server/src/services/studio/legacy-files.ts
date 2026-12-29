@@ -4,12 +4,12 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { StudioLegacyModule } from "@codefactory/contracts";
+import { replaceFileSync } from "../../replace-file";
 import { badRequest } from "../errors";
 import { isTestFile } from "./inventory";
 import { insideProject, SKIP_DIRS, walk } from "./material";
@@ -174,5 +174,5 @@ export function writeModule(projectRoot: string, mod: StudioLegacyModule): void 
   const file = join(dir, fileName(mod.module));
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(mod, null, 2)}\n`);
-  renameSync(tmp, file);
+  replaceFileSync(tmp, file);
 }

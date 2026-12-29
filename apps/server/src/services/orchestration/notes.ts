@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { replaceFileSync } from "../../replace-file";
 import { ServiceError } from "../errors";
 import type { ProjectService } from "../projects/project-service";
 
@@ -38,7 +39,7 @@ export class ProjectNotes {
     mkdirSync(dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, next, "utf8");
-    renameSync(tmp, file);
+    replaceFileSync(tmp, file);
     return next;
   }
 }

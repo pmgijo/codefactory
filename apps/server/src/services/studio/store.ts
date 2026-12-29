@@ -1,12 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type EventOf, StudioDoc } from "@codefactory/contracts";
 import { and, eq, lt } from "drizzle-orm";
@@ -14,6 +6,8 @@ import type { Db } from "../../db/client";
 import { studioAnswers, studioDocs } from "../../db/schema-studio";
 import type { Tx } from "../../events/projection-db";
 import type { EventStore } from "../../events/store";
+import { writeFileAtomicSync } from "../../replace-file";
+import { parseRepairing } from "./repair";
 
 /** Project a Product Studio record's event inside the append transaction. */
 export function applyStudioProjection(tx: Tx, e: EventOf<"studio.doc.updated">): void {
@@ -65,11 +59,12 @@ export class StudioStore {
     const row = this.db.select().from(studioDocs).where(eq(studioDocs.projectId, projectId)).get();
     if (!row) return undefined;
     // A record written before the split still holds its working data; the file wins once it exists.
-    return StudioDoc.parse({ ...row.doc, ...this.readWork(projectId) });
+    return parseRepairing(StudioDoc, { ...row.doc, ...this.readWork(projectId) }).value;
   }
 
   save(doc: StudioDoc): StudioDoc {
-    const parsed = StudioDoc.parse(doc);
+    // One over-long line an agent wrote is cut to its limit, not a reason to lose the record.
+    const parsed = parseRepairing(StudioDoc, doc).value;
     const work = Object.fromEntries(WORK.map((k) => [k, parsed[k]])) as Work;
     if (this.workDir) this.writeWork(parsed.projectId, work);
     const record = this.workDir
@@ -177,8 +172,6 @@ export class StudioStore {
     const file = this.file(projectId);
     if (!this.workDir || !file) return;
     mkdirSync(this.workDir, { recursive: true, mode: 0o700 });
-    const tmp = `${file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(work), { encoding: "utf8", mode: 0o600 });
-    renameSync(tmp, file);
+    writeFileAtomicSync(file, JSON.stringify(work), { encoding: "utf8", mode: 0o600 });
   }
 }
