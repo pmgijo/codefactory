@@ -85,7 +85,7 @@ export function VisionRead({ contents, outline = true }: { contents: string; out
         ))}
       </nav>
       <article className="min-w-0 flex-1 overflow-y-auto scroll-thin">
-        <div className={cn("space-y-8 py-5 [&_p]:max-w-4xl", outline ? "px-6" : "px-5")}>
+        <div className={cn("space-y-8 py-5", outline ? "px-6" : "px-5")}>
           {(doc.title || doc.intro) && (
             <header className="space-y-1.5">
               {doc.title && <h1 className="text-sm font-semibold">{doc.title}</h1>}

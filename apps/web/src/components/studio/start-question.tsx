@@ -167,7 +167,7 @@ export function StartQuestion({ projectId, view }: { projectId: string; view: St
     c.studio.setStart(id, start),
   );
   return (
-    <div className="mx-auto max-w-3xl space-y-4 px-5 py-10" data-testid="studio-start">
+    <div className="space-y-4 px-5 py-10" data-testid="studio-start">
       <h3 className="text-center text-lg font-semibold tracking-tight">
         What are you doing with this project?
       </h3>

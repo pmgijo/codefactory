@@ -169,7 +169,7 @@ export function VisionTalk({ projectId, view }: { projectId: string; view: Studi
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="studio-vision-talk">
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
-        <div className="mx-auto max-w-3xl px-5 py-6">
+        <div className="px-5 py-6">
           {turns.length === 0 ? (
             <div className="space-y-2 pt-6">
               <h3 className="text-lg font-semibold tracking-tight">What do you want to achieve?</h3>
@@ -196,7 +196,7 @@ export function VisionTalk({ projectId, view }: { projectId: string; view: Studi
         </div>
       </div>
       <div className="shrink-0 border-t border-border">
-        <div className="mx-auto max-w-3xl space-y-2.5 px-5 py-3">
+        <div className="space-y-2.5 px-5 py-3">
           {turns.length > 0 && (
             <ul
               aria-label="What we've covered"
