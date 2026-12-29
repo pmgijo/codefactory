@@ -19,6 +19,7 @@ import {
   StudioRisk,
   StudioUsage,
 } from "./studio-evidence";
+import { StudioFocus, StudioScope, StudioScopeTagging } from "./studio-focus";
 import {
   StudioLegacyMatch,
   StudioLegacyScan,
@@ -349,6 +350,8 @@ export const StudioCapability = z.object({
    * no parity gap and counts in no parity share.
    */
   newInApp: z.boolean().default(false),
+  /** The product and journey it serves (`studio-focus.ts`); null until tagged. */
+  scope: StudioScope.nullable().default(null),
   epics: z.array(StudioEpic).default([]),
   /** What the synthesis panel agreed on for it, and where they disagreed. */
   decision: StudioDecision.nullable().default(null),
@@ -521,6 +524,10 @@ export const StudioDoc = z.object({
   legacyScans: z.array(StudioLegacyScan).default([]),
   /** Matching the old app to the new one, once both are read; null until it first runs. */
   legacyMatch: StudioLegacyMatch.nullable().default(null),
+  /** The focus, such as "Home loan top-up": what is outside it goes faint and isn't planned. */
+  focus: StudioFocus.nullable().default(null),
+  /** Tagging both apps with product and journey, after matching; null until it first runs. */
+  scopeTagging: StudioScopeTagging.nullable().default(null),
   /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */

@@ -1,4 +1,4 @@
-import { notApplicableRules, type StudioView } from "@codefactory/contracts";
+import { inFocus, notApplicableRules, type StudioView } from "@codefactory/contracts";
 import { GitBranch, GitCompareArrows, Globe } from "lucide-react";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -24,7 +24,11 @@ function oldAppAt(view: StudioView): string {
 /** Where parity stands, in a few words, for its tab. */
 function parityAt(view: StudioView): string {
   if (view.doc.legacyMatch?.status !== "done") return "Once both apps are read and matched";
-  const done = view.doc.parity.filter((p) => p.status === "done");
+  // Only capabilities in the project's focus count.
+  const caps = new Map(view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
+  const done = view.doc.parity.filter(
+    (p) => p.status === "done" && inFocus(caps.get(p.capabilityId)?.scope, view.doc.focus),
+  );
   if (done.length === 0) return "Matched, not compared yet";
   // Points about features marked not applicable don't count.
   const skip = notApplicableRules(view.legacy.inventory);

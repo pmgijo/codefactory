@@ -108,6 +108,7 @@ export * from "./studio-api";
 export * from "./studio-areas";
 export * from "./studio-current-app";
 export * from "./studio-evidence";
+export * from "./studio-focus";
 export * from "./studio-handoff-text";
 export * from "./studio-legacy";
 export * from "./studio-models";

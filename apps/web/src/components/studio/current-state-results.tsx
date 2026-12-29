@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { type BuiltCapability, unitName } from "./current-state-bits";
 import { BuiltCapabilityPanel, UnitPanel } from "./current-state-panels";
+import { namedInFocus, OUT_OF_FOCUS } from "./focus-bar";
 import { time } from "./source-rows";
 import { usageText } from "./synth-bits";
 import { Treemap } from "./treemap";
@@ -219,9 +220,12 @@ function Areas({
         tileClass={(c) =>
           selected?.name === c.name && selected.domain === c.domain
             ? "bg-primary/35 text-foreground ring-1 ring-primary"
-            : c.unfinished.length > 0
-              ? "bg-status-waiting/25 text-foreground/85"
-              : "bg-muted text-foreground/80"
+            : cn(
+                c.unfinished.length > 0
+                  ? "bg-status-waiting/25 text-foreground/85"
+                  : "bg-muted text-foreground/80",
+                !namedInFocus(view, c.name) && OUT_OF_FOCUS,
+              )
         }
         info={(c) => (
           <span>

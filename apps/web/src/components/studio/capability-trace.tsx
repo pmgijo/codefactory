@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { NewInApp } from "./parity-decisions";
 import { Crumbs, PARITY_LOOK } from "./parity-tab";
+import { ScopeLine } from "./scope-editor";
 import { time } from "./source-rows";
 import { TraceSections } from "./trace-sections";
 
@@ -84,6 +85,13 @@ export function CapabilityTracePage({
             {capability.summary}
           </p>
         )}
+        <ScopeLine
+          projectId={projectId}
+          view={view}
+          target={{ capabilityId: capability.id }}
+          scope={capability.scope}
+          label={capability.name}
+        />
         {(trace.parity === "unmatched" || trace.parity === "new") && (
           <NewInApp
             projectId={projectId}

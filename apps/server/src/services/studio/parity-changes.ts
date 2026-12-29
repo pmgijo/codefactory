@@ -218,6 +218,7 @@ export function workChange(runId: string, base: Base, work: Work): StudioChange[
       builtCheck: null,
       confirmed: null,
       newInApp: false,
+      scope: null,
       gap: {
         impact: "medium",
         line: "The old app does this; the new app doesn't yet.",

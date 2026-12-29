@@ -7,6 +7,7 @@ import {
   type StudioUsage,
 } from "@codefactory/contracts";
 import type { DebateLog } from "./debate";
+import { focusInventory } from "./focus-filter";
 import { readInventory } from "./legacy-files";
 import type { StudioService } from "./studio-service";
 import type { RunHandle } from "./synth-check";
@@ -22,8 +23,12 @@ export abstract class StudioRunRecord {
     return doc.areas.find((a) => a.id === id) ?? null;
   }
 
+  /** The old app's features, only those in the project's focus (and the shared ones). */
   protected inventory(projectId: string) {
-    return readInventory(this.studio.deps.project(projectId).path);
+    return focusInventory(
+      this.studio.doc(projectId),
+      readInventory(this.studio.deps.project(projectId).path),
+    );
   }
 
   /** What the code check needs of a run: its steps, edits and checkpoint. */

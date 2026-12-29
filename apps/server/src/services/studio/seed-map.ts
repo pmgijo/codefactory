@@ -71,6 +71,7 @@ export function seedMap(doc: StudioDoc): StudioDomain[] {
         builtCheck: null,
         confirmed: null,
         newInApp: false,
+        scope: null,
       };
       out =
         at < 0

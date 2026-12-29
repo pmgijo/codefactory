@@ -1,4 +1,4 @@
-import type { StudioView } from "@codefactory/contracts";
+import { inFocus, type StudioView } from "@codefactory/contracts";
 import { GitCompareArrows, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,8 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   const loose = view.legacy.inventory.flatMap((m) =>
     m.features
       .filter((f) => f.treatment === null && !(f.capabilityId && onMap.has(f.capabilityId)))
+      // What is outside the project's focus waits until the focus takes it in.
+      .filter((f) => inFocus(f.scope, view.doc.focus))
       .map((f) => ({ m, f })),
   );
   const set = useStudioAction(

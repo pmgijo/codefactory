@@ -35,6 +35,7 @@ import { StudioParityWork } from "./parity";
 import { StudioReviewWork } from "./review";
 import { StudioReworkWork } from "./review-rework";
 import { StudioScans } from "./scans";
+import { StudioScopeTagger } from "./scope-tagging";
 import { StudioSignals } from "./signals";
 import { StudioSpecialists } from "./specialists";
 import type { StudioStore } from "./store";
@@ -138,6 +139,7 @@ export class StudioService {
   readonly legacy: StudioLegacy = new StudioLegacy(this);
   /** Matching the old app to the new one, once both are read. */
   readonly matching: StudioLegacyMatching = new StudioLegacyMatching(this);
+  readonly scope: StudioScopeTagger = new StudioScopeTagger(this);
   /** The current app's website and the modernisation checklist. */
   readonly currentApp: StudioCurrentAppWork = new StudioCurrentAppWork(this);
   readonly parity: StudioParityWork = new StudioParityWork(this);
@@ -321,6 +323,7 @@ export class StudioService {
     this.gapTitles.maybeStart(projectId, doc);
     this.built.maybeStart(projectId, doc);
     this.matching.maybeStart(projectId, doc);
+    this.scope.maybeStart(projectId, doc);
     const { path, exists, goals, qualityBar } = visionFile(this.deps.project(projectId));
     return {
       doc,

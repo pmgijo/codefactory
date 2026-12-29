@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Timestamp } from "./common";
+import { StudioScope } from "./studio-focus";
 
 /**
  * Product Studio's legacy mapping (`docs/product-studio.md`): an old app's code, scanned module
@@ -78,6 +79,8 @@ export const StudioLegacyFeature = z.object({
   capabilityName: Text(200).default(""),
   code: z.array(StudioCodeRef).max(20).default([]),
   treatment: z.enum(["carry", "retire"]).nullable().default(null),
+  /** The product and journey it serves (`studio-focus.ts`); null until tagged. */
+  scope: StudioScope.nullable().default(null),
   /** For a retired feature ("Not applicable"): why, in a line, when the person gave one. */
   retireReason: Text(300).nullable().default(null),
   /** For a feature carried over: the target epic that builds it. */

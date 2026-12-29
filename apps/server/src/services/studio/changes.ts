@@ -58,6 +58,7 @@ export function proposeMap(
         builtCheck: prev?.builtCheck ?? null,
         confirmed: prev?.confirmed ?? null,
         newInApp: prev?.newInApp ?? false,
+        scope: prev?.scope ?? null,
         epics: prev?.epics ?? [],
         decision: prev?.decision ?? null,
         evidence: [...new Set([...(prev?.evidence ?? []), ...c.evidence])].slice(0, 200),

@@ -12,6 +12,7 @@ import {
   type WorkType,
 } from "@codefactory/contracts";
 import { conflict, errorMessage } from "../errors";
+import { focusInventory } from "./focus-filter";
 import { planOrder, prerequisites, type Where, whereLines } from "./handoff-plan";
 import { readInventory } from "./legacy-files";
 import { type EpicLegacy, epicLegacy, legacyLines } from "./legacy-handoff";
@@ -288,7 +289,7 @@ export class StudioHandoffWork {
       throw conflict(status.reason ?? "Hand-off isn't available", "studio_handoff_unavailable");
     }
     const qualityBar = visionFile(project).qualityBar;
-    const inventory = readInventory(project.path);
+    const inventory = focusInventory(this.studio.doc(projectId), readInventory(project.path));
     const wanted = new Set(storyIds);
     const doc = this.studio.doc(projectId);
     const all = allStories(doc);

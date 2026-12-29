@@ -33,6 +33,8 @@ export function discoveryActivity(view: StudioView | undefined): StudioActivity 
       `Comparing the two apps: ${of(batch.length - checking.length, batch.length, "capabilities")}`,
     );
   }
+  if (doc.scopeTagging?.status === "tagging")
+    return working(doc.scopeTagging.step ?? "Tagging what each app does by product and journey");
   if (doc.currentApp?.status === "reading") return working("Reading the old app's website");
   if (doc.currentApp?.status === "comparing")
     return working("Checking the old app's website against the new app");

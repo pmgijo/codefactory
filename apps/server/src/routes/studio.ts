@@ -21,6 +21,8 @@ import {
   RunStudioScanRequest,
   SayInVisionTalkRequest,
   ScanLegacyModuleRequest,
+  SetStudioFocusRequest,
+  SetStudioScopeRequest,
   SetStudioStartRequest,
   SetStudioSystemRequest,
   StudioBrainstormRequest,
@@ -217,6 +219,12 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/capabilities/new", jsonBody(MarkStudioNewRequest), (c) =>
       c.json<StudioView>(s.studio.built.markNew(id(c), c.req.valid("json"))),
+    )
+    .put("/:id/studio/focus", jsonBody(SetStudioFocusRequest), (c) =>
+      c.json<StudioView>(s.studio.scope.setFocus(id(c), c.req.valid("json"))),
+    )
+    .put("/:id/studio/scope", jsonBody(SetStudioScopeRequest), (c) =>
+      c.json<StudioView>(s.studio.scope.setScope(id(c), c.req.valid("json"))),
     )
     .post("/:id/studio/legacy/map", (c) => c.json<StudioView>(s.studio.legacy.mapAll(id(c))))
     .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(s.studio.parity.run(id(c))))

@@ -7,6 +7,7 @@ import { useStudioCommand } from "@/lib/studio";
 import { type AppTab, AppTabs } from "./app-tabs";
 import { isLarge } from "./area-rows";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
+import { FocusBar } from "./focus-bar";
 import { LiveApp } from "./live-app";
 import { ParityTab } from "./parity-tab";
 import { ProjectType, StartQuestion } from "./start-question";
@@ -72,6 +73,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
       {!ask && modernise && (
         <AppTabs projectId={projectId} view={view} tab={tab} onPick={setPicked} />
       )}
+      {!ask && modernise && <FocusBar projectId={projectId} view={view} />}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {ask ? (
           <StartQuestion projectId={projectId} view={view} />

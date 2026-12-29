@@ -96,6 +96,35 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     },
     updateStory: async (projectId, storyId, req) =>
       change(projectId, (d) => eachStory(d, (s) => (s.id === storyId ? { ...s, ...req } : s))),
+    setFocus: async (projectId, req) =>
+      change(projectId, (d) => ({
+        ...d,
+        focus: req.focus ? { ...req.focus, proposed: false } : null,
+      })),
+    setScope: async (projectId, req) => {
+      const scope = {
+        product: req.shared ? "" : req.product,
+        journey: req.shared ? "" : req.journey,
+        shared: req.shared,
+        confidence: "high" as const,
+        confirmed: true,
+        flag: null,
+      };
+      if (req.featureId)
+        return changeLegacy(projectId, (m) => ({
+          ...m,
+          features: m.features.map((f) => (f.id === req.featureId ? { ...f, scope } : f)),
+        }));
+      return change(projectId, (d) => ({
+        ...d,
+        domains: d.domains.map((dom) => ({
+          ...dom,
+          capabilities: dom.capabilities.map((c) =>
+            c.id === req.capabilityId ? { ...c, scope } : c,
+          ),
+        })),
+      }));
+    },
     markNew: async (projectId, req) =>
       change(projectId, (d) => ({
         ...d,

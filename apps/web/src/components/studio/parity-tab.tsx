@@ -1,4 +1,5 @@
 import {
+  inFocus,
   notApplicableRules,
   type StudioCapability,
   type StudioView,
@@ -10,6 +11,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CapabilityTracePage } from "./capability-trace";
 import { DownstreamSystems } from "./downstream-systems";
+import { OUT_OF_FOCUS } from "./focus-bar";
 import { NewInApp } from "./parity-decisions";
 import { CompareButton, Unmatched } from "./parity-steps";
 import { Treemap } from "./treemap";
@@ -66,7 +68,14 @@ const ORDER: TraceParity[] = [
   "unmatched",
 ];
 
-type Row = { cap: StudioCapability; area: string; areaId: string; parity: TraceParity };
+type Row = {
+  cap: StudioCapability;
+  area: string;
+  areaId: string;
+  parity: TraceParity;
+  /** Inside the project's focus (or shared); outside it, it is faint and counts as no gap. */
+  inFocus: boolean;
+};
 
 /** Each capability on the map with where it stands against the old app. */
 export function parityRows(view: StudioView): Row[] {
@@ -83,6 +92,7 @@ export function parityRows(view: StudioView): Row[] {
       cap,
       area: d.name,
       areaId: d.id,
+      inFocus: inFocus(cap.scope, view.doc.focus),
       parity: traceParity({
         hasOld: live.has(cap.id),
         parity: view.doc.parity.find((p) => p.capabilityId === cap.id),
@@ -221,10 +231,11 @@ function ParityMap({
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
   const compared = view.doc.parity.some((p) => p.status === "done");
+  const focused = rows.filter((r) => r.inFocus);
   const counts = Object.fromEntries(
-    ORDER.map((k) => [k, rows.filter((r) => r.parity === k).length]),
+    ORDER.map((k) => [k, focused.filter((r) => r.parity === k).length]),
   ) as Record<TraceParity, number>;
-  const comparable = rows.length - counts.unmatched - counts.new;
+  const comparable = focused.length - counts.unmatched - counts.new;
   const notApplicable = view.legacy.inventory.reduce(
     (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
     0,
@@ -296,13 +307,14 @@ function ParityMap({
         tileClass={(r) =>
           cn(
             PARITY_LOOK[r.parity].tile,
+            !r.inFocus && OUT_OF_FOCUS,
             checking.some((p) => p.capabilityId === r.cap.id) && "animate-pulse",
           )
         }
         info={(r) => (
           <span>
             <span className="font-medium text-foreground">{r.cap.name}</span> · {r.area} ·{" "}
-            {PARITY_LOOK[r.parity].label} ·{" "}
+            {r.inFocus ? PARITY_LOOK[r.parity].label : "Outside the focus"} ·{" "}
             {r.cap.state === "partial" ? "partly built" : r.cap.state}
           </span>
         )}

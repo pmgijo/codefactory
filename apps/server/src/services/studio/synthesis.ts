@@ -17,6 +17,7 @@ import { codeStatus } from "./codebase";
 import { codeClaims, dropInBacklog } from "./coverage";
 import { deadEnds } from "./dead-ends";
 import { type DebateLog, debate } from "./debate";
+import { inFocusChanges } from "./focus-filter";
 import { parityWork } from "./parity-work";
 import { openStories, withoutPlanned } from "./planned-already";
 import { type BrokenRequest, brokenRequests } from "./requests";
@@ -398,7 +399,8 @@ export class StudioSynthesis extends StudioRunRecord {
         ...older.changes,
       ];
       // Work the backlog already holds never comes back; the gate then drops what the code does.
-      const all = dropInBacklog(doc, built);
+      // Nothing is planned for a capability outside the project's focus.
+      const all = dropInBacklog(doc, inFocusChanges(doc, built));
       // The parity check compared the code side by side already, so its results skip the gate.
       const fromParity = (c: StudioChange) =>
         c.op === "add-bug" ||

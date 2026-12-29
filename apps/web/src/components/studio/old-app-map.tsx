@@ -1,10 +1,12 @@
 import type { StudioLegacyFeature, StudioLegacyModule, StudioView } from "@codefactory/contracts";
-import { refText } from "@codefactory/contracts";
+import { inFocus, refText } from "@codefactory/contracts";
 import { ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeRef, Section } from "./current-state-bits";
+import { OUT_OF_FOCUS } from "./focus-bar";
 import { NotApplicable } from "./parity-decisions";
+import { ScopeLine, scopeWords } from "./scope-editor";
 import { StudioSidePanel } from "./side-panel";
 import { time } from "./source-rows";
 import { Treemap } from "./treemap";
@@ -88,12 +90,15 @@ export function OldAppMap({ projectId, view }: { projectId: string; view: Studio
           tileClass={(t) =>
             t.f.treatment === "retire"
               ? "bg-muted/40 text-muted-foreground line-through"
-              : "bg-muted text-foreground/80"
+              : inFocus(t.f.scope, view.doc.focus)
+                ? "bg-muted text-foreground/80"
+                : `bg-muted text-foreground/80 ${OUT_OF_FOCUS}`
           }
           info={(t) => (
             <span>
               <span className="font-medium text-foreground">{t.f.name}</span> · {t.m.module} ·{" "}
-              {plural(t.f.rules.length, "rule")}
+              {plural(t.f.rules.length, "rule")} · {scopeWords(t.f.scope)}
+              {!inFocus(t.f.scope, view.doc.focus) && " · outside the focus"}
               {t.f.code[0] && <> · {refText(t.f.code[0])}</>}
             </span>
           )}
@@ -105,6 +110,7 @@ export function OldAppMap({ projectId, view }: { projectId: string; view: Studio
       {open?.kind === "feature" && (
         <FeaturePanel
           projectId={projectId}
+          view={view}
           tile={{ f: fresh ?? open.tile.f, m: open.tile.m }}
           onClose={() => setOpen(null)}
         />
@@ -136,10 +142,12 @@ function Head({ title, kind, onClose }: { title: string; kind: string; onClose: 
 
 function FeaturePanel({
   projectId,
+  view,
   tile,
   onClose,
 }: {
   projectId: string;
+  view: StudioView;
   tile: Tile;
   onClose: () => void;
 }) {
@@ -157,6 +165,15 @@ function FeaturePanel({
             <CodeRef key={refText(c)} at={refText(c)} />
           ))}
           <div className="pt-1">
+            <ScopeLine
+              projectId={projectId}
+              view={view}
+              target={{ featureId: f.id }}
+              scope={f.scope}
+              label={f.name}
+            />
+          </div>
+          <div>
             <NotApplicable projectId={projectId} feature={f} />
           </div>
         </div>

@@ -199,6 +199,8 @@ export class StudioLegacyMatching {
         const counts = await matchModules(this.studio, projectId, null, caps);
         set({ status: "done", step: null, ...counts, at: this.studio.now().toISOString() });
         keepTraces(this.studio, projectId);
+        // Then what each app does is tagged with its product and journey, for the focus.
+        setImmediate(() => this.studio.scope.maybeStart(projectId, this.studio.doc(projectId)));
       } catch (error) {
         set({ status: "failed", step: null, error: String(error) });
       }
