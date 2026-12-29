@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   STUDIO_CODE_SOURCE,
   type StudioCapability,
@@ -80,7 +81,9 @@ export function gapWork(
 ): StudioChange | null {
   if (cap.state === "built" || !cap.gap) return null;
   const missing = missingOf(cap.gap.line).slice(0, 300);
-  const epicId = `gap-${cap.id}`.slice(0, 200);
+  // Its own id: accepting a second epic with the id of one on the map would add nothing.
+  const own = createHash("sha1").update(`${id}\n${cap.gap.line}`).digest("hex").slice(0, 8);
+  const epicId = `${`gap-${cap.id}`.slice(0, 180)}-${own}`;
   return {
     ...blankChange(runId, "add-epic", area, `Add epic ${missing} to ${cap.name}`),
     id,

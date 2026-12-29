@@ -18,6 +18,7 @@ import { codeClaims, dropInBacklog } from "./coverage";
 import { deadEnds } from "./dead-ends";
 import { type DebateLog, debate } from "./debate";
 import { parityWork } from "./parity-work";
+import { openStories, withoutPlanned } from "./planned-already";
 import { type BrokenRequest, brokenRequests } from "./requests";
 import { seedMap } from "./seed-map";
 import { withoutRepeatedStories } from "./story-repeats";
@@ -420,7 +421,11 @@ export class StudioSynthesis extends StudioRunRecord {
       // The breakdowns ran side by side, so a story can still be planned in two of them.
       const once = await withoutRepeatedStories(this.studio, projectId, gated.changes, log.usage);
       if (!this.stillRunning(projectId, runId)) return;
-      ctx.prebuilt = [...once.changes, ...all.changes.filter(fromParity)];
+      // And the backlog may plan it already, in other words than `dropInBacklog` could match.
+      const open = openStories(doc, this.studio.handoffWork.progress(projectId, doc));
+      const unplanned = await withoutPlanned(this.studio, projectId, open, once.changes, log.usage);
+      if (!this.stillRunning(projectId, runId)) return;
+      ctx.prebuilt = [...unplanned.changes, ...all.changes.filter(fromParity)];
       ctx.leftOut = [
         ...unconfirmed,
         ...rest.leftOut,
@@ -428,6 +433,7 @@ export class StudioSynthesis extends StudioRunRecord {
         ...fresh.leftOut,
         ...gated.leftOut,
         ...once.leftOut,
+        ...unplanned.leftOut,
       ];
       const asks = (c: { op: string }) => c.op === "dispute" || c.op === "conflict";
       ctx.funnel = {

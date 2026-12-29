@@ -33,7 +33,7 @@ const LANES = 3;
 /** Prefix of the gap work a check or the person's "no" adds. */
 const WORK = "built-check:";
 /** Part of the fingerprint: a new way of checking judges again what an earlier one settled. */
-const METHOD = "files-1";
+const METHOD = "files-2";
 
 const Targets = z.object({
   items: upTo(
@@ -168,9 +168,9 @@ export class StudioBuiltCheckWork {
       const c = byId.get(id);
       if (!c) continue;
       const today = c.summary ? ` Said to be there today: ${c.summary}` : "";
-      if (target) claims.push({ id, name: c.name, detail: `${target}${today}` });
-      // The vision asks nothing of it, so what it does today is its target.
-      else this.record(projectId, vision, c, c.summary || c.name, "meets", "");
+      // The vision asks nothing of it, so what it is said to do is its target; the files still say
+      // whether it does, as a page that fails when used is no more built for not being asked for.
+      claims.push({ id, name: c.name, detail: target ? `${target}${today}` : c.summary || c.name });
     }
     if (claims.length === 0) return;
     await verifyClaims(this.studio, projectId, claims, {
@@ -181,7 +181,8 @@ export class StudioBuiltCheckWork {
         if (!v || !c || (opts.running && !opts.running())) return;
         const verdict = v.state === "built" ? "meets" : v.state === "unsure" ? "unsure" : "short";
         const why = verdict === "meets" ? "" : v.line.trim();
-        this.record(projectId, vision, c, targets.get(c.id) ?? "", verdict, why);
+        const target = targets.get(c.id) || c.summary || c.name;
+        this.record(projectId, vision, c, target, verdict, why);
       },
     });
   }

@@ -108,14 +108,18 @@ describe("Product Studio's built check", () => {
           state: "partial",
           line: "Visits are booked by a phone note; there is no online booking",
         },
+        Fees: { state: "built" },
       },
     );
     studio.view("p1");
-    await vi.waitFor(() => expect(capOf(doc(), "c1")?.builtCheck).not.toBeNull());
-    // It judged from the file itself, and read nothing for what the vision doesn't mention.
+    await vi.waitFor(() => {
+      for (const id of ["c1", "c2"]) expect(capOf(doc(), id)?.builtCheck).not.toBeNull();
+    });
+    // It judged from the file itself.
     const read = asked.filter((x) => x.job === "studio.verify");
-    expect(read).toHaveLength(1);
-    expect(read[0]?.prompt).toContain("export const bookVisit");
+    expect(read.find((x) => x.prompt.includes("Site visit:"))?.prompt).toContain(
+      "export const bookVisit",
+    );
     expect(capOf(doc(), "c1")).toMatchObject({
       state: "partial",
       target: "Brokers book a site visit online and pick a slot",
@@ -137,6 +141,17 @@ describe("Product Studio's built check", () => {
     studio.built.confirm("p1", { capabilityIds: ["c2"], answer: "no" });
     expect(capOf(doc(), "c2")).toMatchObject({ state: "partial", confirmed: "no" });
     expect(doc().changes.find((c) => c.id === "built-check:c2")?.status).toBe("pending");
+  });
+
+  it("reads the files for what the vision doesn't mention, too", async () => {
+    const line = "Fees are worked out, but the button to unpublish them fails";
+    const { studio, doc } = setup({ c2: null }, { Fees: { state: "partial", line } });
+    await studio.built.settle("p1", { only: new Set(["c2"]) });
+    expect(capOf(doc(), "c2")).toMatchObject({
+      state: "partial",
+      gap: { line },
+      builtCheck: { verdict: "short" },
+    });
   });
 
   it("keeps what the files don't settle as built, and says so", async () => {

@@ -12,6 +12,7 @@ import { wordsOf } from "./code-index";
 import { gapWork } from "./facts";
 import { WORDED } from "./gap-titles";
 import { someText, text, upTo } from "./lenient";
+import { looseEnds } from "./loose-ends";
 import type { BrokenRequest } from "./requests";
 import type { StudioService } from "./studio-service";
 import { overlap } from "./value-gate";
@@ -185,19 +186,33 @@ export function unaccounted(
   brokenDown: Set<string> = new Set(),
   /** Capabilities with work the person turned down. */
   turnedDown: Set<string> = new Set(),
-): { changes: StudioChange[]; leftOut: { title: string; why: string }[] } {
+): {
+  changes: StudioChange[];
+  leftOut: { title: string; why: string }[];
+  /** The gaps that count as covered by other work. */
+  covered: KnownGap[];
+} {
+  const covered: KnownGap[] = [];
   const inWork = new Set(answer.work.flatMap((w) => w.gaps));
   const rest = new Map(answer.rest.map((r) => [r.gap, r]));
   const changes: StudioChange[] = [];
   const leftOut: { title: string; why: string }[] = [];
   for (const g of gaps) {
     const said = rest.get(g.id);
-    if (inWork.has(g.id)) continue;
+    if (inWork.has(g.id)) {
+      covered.push(g);
+      continue;
+    }
     // "Replace placeholder pages" doesn't build a booking form: what is missing whole counts as
     // covered only by work that speaks of it.
     const by = said?.by ? works.find((w) => overlap(w.title, said.by ?? "") >= SAME) : null;
-    if (by && (g.cap.state !== "missing" || speaksOf(by.text, g.cap.name))) continue;
-    if ((!said || said.by) && brokenDown.has(g.cap.id)) continue;
+    if (
+      (by && (g.cap.state !== "missing" || speaksOf(by.text, g.cap.name))) ||
+      ((!said || said.by) && brokenDown.has(g.cap.id))
+    ) {
+      covered.push(g);
+      continue;
+    }
     const title = `${g.cap.name}: ${g.cap.gap?.line ?? ""}`.slice(0, 400);
     const forGoal = Boolean(g.cap.gap?.goalId) && !turnedDown.has(g.cap.id);
     const work =
@@ -207,7 +222,7 @@ export function unaccounted(
     if (work) changes.push(work);
     else leftOut.push({ title, why: said?.why || "Not matched to any work" });
   }
-  return { changes, leftOut };
+  return { changes, leftOut, covered };
 }
 
 /** Whether a piece of work names most of what a gap is about. */
@@ -217,18 +232,27 @@ function speaksOf(work: string, gap: string): boolean {
   return words.filter((w) => said.includes(w)).length * 2 > words.length;
 }
 
-/** The work a gap may be covered by: its title, and all it says. */
-function worksOf(doc: StudioDoc, changes: StudioChange[]) {
-  type Work = { title: string; summary: string; stories: { title: string; summary: string }[] };
+/** The work a gap may be covered by: its title, and all it says, with its checks when asked. */
+function worksOf(doc: StudioDoc, changes: StudioChange[], checks = false) {
+  type Story = { title: string; summary: string; acceptanceCriteria: string[] };
+  type Work = { title: string; summary: string; stories: Story[] };
   const epics: Work[] = [
     ...[...changes, ...doc.changes.filter((c) => c.status === "rejected")].flatMap((c): Work[] =>
-      c.epic ? [c.epic] : c.story ? [{ ...c.story, stories: [] }] : [],
+      c.epic
+        ? [c.epic]
+        : c.story
+          ? [{ title: c.story.title, summary: "", stories: [c.story] }]
+          : [],
     ),
     ...doc.domains.flatMap((d) => d.capabilities.flatMap((c) => c.epics)),
   ];
   return epics.map((e) => ({
     title: e.title,
-    text: [e.title, e.summary, ...e.stories.flatMap((s) => [s.title, s.summary])].join(" "),
+    text: [
+      e.title,
+      e.summary,
+      ...e.stories.flatMap((s) => [s.title, s.summary, ...(checks ? s.acceptanceCriteria : [])]),
+    ].join(" "),
   }));
 }
 
@@ -295,8 +319,9 @@ export async function coverGaps(
   );
   const works = worksOf(doc, changes);
   const missed = unaccounted(runId, gaps, asked.data, works, brokenDown, turnedDown);
-  return {
-    changes: [...uncoveredWork(runId, gaps, asked.data), ...missed.changes],
-    leftOut: missed.leftOut,
-  };
+  const found = [...uncoveredWork(runId, gaps, asked.data), ...missed.changes];
+  // Work on a gap may fix one of the problems it names: the others are work too.
+  const all = worksOf(doc, [...changes, ...found], true);
+  const rest = await looseEnds(studio, projectId, runId, missed.covered, all, onUsage);
+  return { changes: [...found, ...rest], leftOut: missed.leftOut };
 }

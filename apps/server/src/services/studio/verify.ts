@@ -227,10 +227,11 @@ export async function verifyClaims(
           ...(claim.goal
             ? [
                 `The vision asks: ${claim.goal}`,
-                'Judge it against what the vision asks of it: when any of that isn\'t there it is "partial" or "missing", even when the rest works. Something the vision doesn\'t ask for isn\'t missing.',
+                "Judge it against what the vision asks of it: when any of that isn't there it is \"partial\" or \"missing\", even when the rest works. Something the vision doesn't ask for isn't missing; but a page, form or button that is there and fails when a person uses it isn't built, asked for or not.",
               ]
             : []),
           "",
+          "A description that names a problem reports it: that is built only once the problem is gone.",
           "Follow it the whole way. Where one part calls another, compare each field sent with what the other side requires, keeps and answers: a request that would be refused, or a value dropped on the way, isn't working, however finished each side looks.",
           "",
           '- "built": the code does it, from what the person sees to where it is stored or sent.',
