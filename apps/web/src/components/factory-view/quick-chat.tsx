@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Bot } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
+import { FULL_WIDTH_DOCK } from "@/components/orchestration/chat-width";
 import { StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
 import { NewConversation } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
@@ -76,7 +77,10 @@ export function QuickChat({
 }) {
   const session = useRoleSession("pm", projectId);
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="factory-view-chat">
+    <div
+      className={`flex min-h-0 flex-1 flex-col ${FULL_WIDTH_DOCK}`}
+      data-testid="factory-view-chat"
+    >
       <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
         <Bot className="size-4 text-primary" aria-hidden />
         <h2 className="text-[13px] font-medium">Assistant</h2>

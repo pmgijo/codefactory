@@ -65,7 +65,7 @@ export function ContinuedInBanner({ session }: { session: Session }) {
   if (session.status !== "stopped" || !next) return null;
   const name = (id: string) => providers.find((p) => p.id === id)?.displayName ?? id;
   return (
-    <div className="mx-auto mb-2 flex w-full max-w-3xl items-center gap-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-2xs text-muted-foreground">
+    <div className="mx-auto mb-2 flex w-full max-w-[var(--chat-width,48rem)] items-center gap-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-2xs text-muted-foreground">
       <ArrowRightLeft className="size-3.5 shrink-0" />
       <span className="min-w-0">
         This work continues in{" "}

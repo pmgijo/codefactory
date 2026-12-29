@@ -170,7 +170,7 @@ export function ComposerBox({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[46rem] px-3 pb-3 sm:px-6 sm:pb-5">
+    <div className="mx-auto w-full max-w-[var(--chat-width,46rem)] px-3 pb-3 sm:px-[var(--chat-gutter,1.5rem)] sm:pb-5">
       <div className="relative">
         {menu}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: drop zone for files; the textarea and attach button stay keyboard accessible. */}

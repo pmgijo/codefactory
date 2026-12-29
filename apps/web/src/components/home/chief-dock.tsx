@@ -4,6 +4,7 @@ import { ArrowUpRight, Bot } from "lucide-react";
 import { useMemo } from "react";
 import { SessionComposer } from "@/components/composer/composer";
 import { latestTurns } from "@/components/factory-view/latest-turns";
+import { FULL_WIDTH_DOCK } from "@/components/orchestration/chat-width";
 import { roleDraftKey, StartComposer, useRoleSession } from "@/components/orchestration/role-chat";
 import { NewConversation } from "@/components/orchestration/start-fresh";
 import { QueuedMessages } from "@/components/thread/queued-messages";
@@ -95,7 +96,7 @@ export function ChiefDock({
     <aside
       aria-label="Chief"
       style={style}
-      className={`flex flex-col bg-panel ${sized}`}
+      className={`flex flex-col bg-panel ${FULL_WIDTH_DOCK} ${sized}`}
       data-testid="home-chief-dock"
     >
       {/* The same top padding as Home's page, so the two titles sit on one line. */}

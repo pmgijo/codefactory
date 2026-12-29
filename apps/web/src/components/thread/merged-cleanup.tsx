@@ -48,7 +48,10 @@ export function MergedCleanup({ session }: { session: Session }) {
     setHidden(true);
   };
   return (
-    <div className="mx-auto w-full max-w-[46rem] px-3 pb-2 sm:px-6" data-testid="merged-cleanup">
+    <div
+      className="mx-auto w-full max-w-[var(--chat-width,46rem)] px-3 pb-2 sm:px-6"
+      data-testid="merged-cleanup"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-status-done/30 bg-status-done/[0.06] px-3.5 py-2.5">
         <GitMerge className="size-4 shrink-0 text-status-done" />
         <div className="min-w-0 flex-1">
