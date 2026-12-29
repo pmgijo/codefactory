@@ -236,7 +236,7 @@ export function ProjectTabs({
       )}
       {actions && (
         <div
-          className="flex min-h-9 shrink-0 items-center justify-end gap-1.5 border-b border-border px-4 py-1 sm:px-6"
+          className="flex min-h-9 shrink-0 flex-wrap items-center justify-end gap-1.5 border-b border-border px-4 py-1 sm:px-6"
           data-testid="project-actions"
         >
           {actions}

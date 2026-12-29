@@ -46,11 +46,11 @@ export function AutomationRow({
         <Icon className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Link
             to="/projects/$projectId/automations/$automationId"
             params={{ projectId, automationId: a.id }}
-            className="truncate text-[13px] font-medium hover:underline"
+            className="min-w-0 text-[13px] font-medium wrap-break-word hover:underline"
           >
             {a.name}
           </Link>
@@ -67,7 +67,9 @@ export function AutomationRow({
           )}
         </div>
         {!compact && a.description && (
-          <p className="truncate text-2xs text-muted-foreground">{a.description}</p>
+          <p className="line-clamp-2 text-2xs text-muted-foreground @2xl:line-clamp-1">
+            {a.description}
+          </p>
         )}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-3xs text-muted-foreground/90">
           <span>{describeTrigger(a.trigger)}</span>
@@ -105,9 +107,10 @@ export function AutomationRow({
         className="text-muted-foreground"
         disabled={actions.run.isPending || a.action.type === "triage"}
         title={a.action.type === "triage" ? "Triage runs when an issue opens" : "Run now"}
+        aria-label={`Run ${a.name}`}
         onClick={() => actions.run.mutate({ id: a.id, name: a.name })}
       >
-        <Play /> Run
+        <Play /> <span className="hidden @sm:inline">Run</span>
       </Button>
       <Switch
         checked={on}

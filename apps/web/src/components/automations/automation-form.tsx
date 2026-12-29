@@ -84,7 +84,7 @@ export function AutomationForm({
   const set = (patch: Partial<AutomationDraft>) => onChange({ ...draft, ...patch });
   const action = draft.action;
   return (
-    <div className="min-w-0 space-y-5" data-testid="automation-editor">
+    <div className="@container min-w-0 space-y-5" data-testid="automation-editor">
       <EditorSection title="Basics">
         <Field label="Name" htmlFor={`${id}-name`}>
           <Input
@@ -194,7 +194,7 @@ export function AutomationForm({
           </span>
         </summary>
         <div className="space-y-4 border-t border-border p-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 @lg:grid-cols-2">
             {action.type === "start_session" && (
               <Field label="Session title" htmlFor={`${id}-title`}>
                 <Input

@@ -138,7 +138,7 @@ export function TriggerEditor({
   };
   return (
     <div className="space-y-4">
-      <fieldset className="grid gap-2 sm:grid-cols-3" aria-label="When it runs">
+      <fieldset className="grid gap-2 @lg:grid-cols-3" aria-label="When it runs">
         {KINDS.filter((k) => allowCron || k.id !== "cron").map((k) => (
           <button
             key={k.id}
