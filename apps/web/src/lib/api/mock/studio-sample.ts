@@ -231,6 +231,7 @@ export function sampleDebate(at: string, evidence: StudioEvidence[]): StudioDeba
     evidence: [],
     usage: { calls: 1, inputTokens: 7_000, outputTokens: 800, costUsd: 0.012 },
     at,
+    endedAt: at,
     ...extra,
   });
   return [

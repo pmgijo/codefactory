@@ -240,6 +240,20 @@
   animation: codefactory-shine 2.2s linear infinite;
 }
 
+/** A light moving along a progress bar while its work runs (`work-progress.tsx`). */
+@keyframes codefactory-progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@utility animate-progress-sweep {
+  animation: codefactory-progress-sweep 1.6s ease-in-out infinite;
+}
+
 @keyframes codefactory-rise {
   from {
     opacity: 0;
@@ -367,6 +381,7 @@
   .animate-check-draw,
   .animate-check-shake,
   .text-shine,
+  .animate-progress-sweep,
   .animate-rise,
   .animate-border-shimmer::before {
     animation: none;

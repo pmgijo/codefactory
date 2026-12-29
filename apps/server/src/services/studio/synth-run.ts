@@ -49,8 +49,9 @@ export abstract class StudioRunRecord {
   /** Where a run's debate turns and usage go. */
   protected log(projectId: string, runId: string): DebateLog {
     return {
-      turn: (turn: StudioDebateTurn) =>
+      turn: (given: StudioDebateTurn) =>
         this.edit(projectId, runId, (s) => {
+          const turn = given.status === "running" ? given : { ...given, endedAt: this.at() };
           const at = s.debate.findIndex((t) => t.id === turn.id);
           const debate =
             at < 0
@@ -75,8 +76,14 @@ export abstract class StudioRunRecord {
     this.edit(projectId, runId, (s) => ({ ...s, ...fields }));
   }
 
+  /** The step's line; its start is kept while only the count in it moves on. */
   protected step(projectId: string, runId: string, step: string) {
-    this.patch(projectId, runId, { step, stepAt: this.at() });
+    const same = (was: string | null) => was?.replace(/\d+/g, "#") === step.replace(/\d+/g, "#");
+    this.edit(projectId, runId, (s) => ({
+      ...s,
+      step,
+      stepAt: same(s.step) && s.stepAt ? s.stepAt : this.at(),
+    }));
   }
 
   protected fail(projectId: string, runId: string, error: string) {

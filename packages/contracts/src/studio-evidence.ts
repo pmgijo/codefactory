@@ -94,7 +94,9 @@ export const StudioDebateTurn = z.object({
   usage: StudioUsage.nullable().default(null),
   /** When a reply couldn't be read: what came back, cut short. */
   raw: z.string().max(4_000).default(""),
+  /** When it started, and when it ended; null while it runs and on turns from before it was kept. */
   at: Timestamp,
+  endedAt: Timestamp.nullable().default(null),
 });
 export type StudioDebateTurn = z.infer<typeof StudioDebateTurn>;
 

@@ -3,6 +3,7 @@ import { Loader2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { Working } from "./work-progress";
 
 export const SPECIALIST_NAME: Record<StudioSpecialist, string> = {
   experience: "Customer experience",
@@ -41,6 +42,13 @@ export function SpecialistReview({ projectId, epic }: { projectId: string; epic:
         {reviewing ? <Loader2 className="animate-spin" /> : <Users />}
         {reviewing ? "Specialists reviewing…" : review ? "Review again" : "Ask the specialists"}
       </Button>
+      {reviewing && review && (
+        <Working since={review.startedAt} className="text-2xs">
+          {review.notes.length > 0
+            ? `${review.notes.length} of 4 have answered`
+            : "Reading the stories"}
+        </Working>
+      )}
       {review?.status === "failed" && <p className="text-2xs text-status-failed">{review.error}</p>}
       {notes.length > 0 && (
         <ul className="space-y-1.5 rounded-md border border-border p-2">

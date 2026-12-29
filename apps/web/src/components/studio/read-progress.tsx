@@ -1,31 +1,10 @@
-import type { StudioCurrentApp, StudioProgress, StudioView } from "@codefactory/contracts";
+import type { StudioCurrentApp, StudioView } from "@codefactory/contracts";
 import { Check, CircleCheck, CircleX, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-
-const share = (p: StudioProgress | null | undefined) =>
-  p && p.total > 0 ? Math.min(1, p.done / p.total) : 0;
-
-function Bar({ at, label, className }: { at: number; label: string; className?: string }) {
-  const pct = Math.round(at * 100);
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuenow={pct}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      className={cn("h-1.5 overflow-hidden rounded-full bg-muted", className)}
-    >
-      <div
-        className="h-full rounded-full bg-primary transition-[width] duration-500"
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
+import { Bar, Heartbeat, share } from "./work-progress";
 
 type State = "waiting" | "reading" | "done" | "failed" | "unread";
 type Scan = StudioView["legacy"]["scans"][number];
@@ -115,7 +94,12 @@ export function ModuleProgress({ projectId, view }: { projectId: string; view: S
             {open ? "Hide" : "Show"}
           </Button>
         </div>
-        {working && <Bar at={at} label="Old app's code read" />}
+        {working && (
+          <>
+            <Bar at={at} label="Old app's code read" />
+            <Heartbeat updatedAt={view.doc.updatedAt} />
+          </>
+        )}
       </header>
       {open && (
         <ul className="max-h-96 overflow-y-auto border-t border-border scroll-thin">
@@ -188,7 +172,7 @@ export function ModuleProgress({ projectId, view }: { projectId: string; view: S
 const STAGES = ["Open its pages", "List what people do", "Check against the new app"] as const;
 
 /** Reading the old app's website: its three stages, how far the current one is, and what it does. */
-export function SiteProgress({ app }: { app: StudioCurrentApp }) {
+export function SiteProgress({ app, updatedAt }: { app: StudioCurrentApp; updatedAt: string }) {
   const now = app.status === "comparing" ? 2 : app.pages.length > 0 ? 1 : 0;
   const { progress } = app;
   return (
@@ -226,6 +210,7 @@ export function SiteProgress({ app }: { app: StudioCurrentApp }) {
       <p className="text-2xs text-muted-foreground" role="status">
         {app.step ?? "Working"}
       </p>
+      <Heartbeat updatedAt={updatedAt} />
     </section>
   );
 }

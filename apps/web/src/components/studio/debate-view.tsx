@@ -3,6 +3,7 @@ import { ChevronRight, CircleAlert, CircleCheck, CircleX, Loader2 } from "lucide
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DEBATER_LABEL, EvidenceChips, usageText } from "./synth-bits";
+import { Elapsed } from "./work-progress";
 
 /**
  * How the panel reached its outcome, one row per topic (the map, then each capability) with what
@@ -26,21 +27,6 @@ function topics(turns: StudioDebateTurn[]): { about: string; turns: StudioDebate
     else out.push({ about: t.about, turns: [t] });
   }
   return out;
-}
-
-/** How long a running turn has been at it, ticking each second. */
-function Elapsed({ since }: { since: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(t);
-  }, []);
-  const secs = Math.max(0, Math.round((now - new Date(since).getTime()) / 1_000));
-  return (
-    <span className="tabular-nums">
-      {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
-    </span>
-  );
 }
 
 /** A failed turn: why, and what the agent sent back when it couldn't be read. */

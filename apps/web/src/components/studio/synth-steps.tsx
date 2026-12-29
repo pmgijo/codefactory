@@ -1,9 +1,11 @@
 import type { StudioScan, StudioView } from "@codefactory/contracts";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { liveFindings } from "./evidence-list";
+import { checkingCode, RunActivity } from "./run-activity";
 import { StepMark, type StepState } from "./step-mark";
 import { ReadingNow } from "./synth-flow";
+import { stepProgress } from "./work-progress";
 
 /** One row of a list: a mark, what it is, a hint under it, and its value on the right. */
 export function Row({
@@ -58,6 +60,11 @@ export function SynthSteps({
   const mapDone = mapTurns.some((t) => t.step === "agree" && t.status === "done");
   const reading = running && mapTurns.length === 0;
   const gating = running && run?.step?.startsWith("Checking that each change") === true;
+  // The gaps are named, then each is checked in the code: both are the second step.
+  const checking = checkingCode(run);
+  const named = mapDone && !checking;
+  const checked = checking ? stepProgress(run?.step) : null;
+  const activity = running && run && <RunActivity view={view} run={run} />;
   const p = run?.progress;
   const state = (reached: boolean, current: boolean): StepState =>
     !run ? "todo" : current ? (failed ? "failed" : "now") : reached ? "done" : "todo";
@@ -92,19 +99,29 @@ export function SynthSteps({
         ) : (
           first
         )}
-        {reading && run && <ReadingNow view={view} run={run} />}
+        {reading && <ReadingNow view={view} />}
+        {reading && activity}
       </li>
       <li>
         <Row
-          mark={<StepMark n={2} state={state(mapDone || done, running && !reading && !mapDone)} />}
+          mark={<StepMark n={2} state={state(named || done, running && !reading && !named)} />}
           label="Names the gaps"
           hint="Each rests on a goal, a finding or unfinished code, and is checked in the code."
-          value={f ? `${f.proposed} proposed` : dash}
+          value={
+            checking
+              ? checked && `${checked.done} of ${checked.total}`
+              : running
+                ? undefined
+                : f
+                  ? `${f.proposed} proposed`
+                  : dash
+          }
         />
+        {!reading && !named && activity}
       </li>
       <li>
         <Row
-          mark={<StepMark n={3} state={state(done || gating, running && mapDone && !gating)} />}
+          mark={<StepMark n={3} state={state(done || gating, running && named && !gating)} />}
           label="Plans and questions them"
           hint="Specialists challenge each plan; only real decisions reach you."
           value={
@@ -117,8 +134,8 @@ export function SynthSteps({
                 : undefined
           }
         />
+        {named && !gating && activity}
       </li>
-      {running && run && p && p.total > 0 && <NowDebating run={run} />}
       <li>
         <Row
           mark={<StepMark n={4} state={state(done, gating)} />}
@@ -126,6 +143,7 @@ export function SynthSteps({
           hint={`Low-value and duplicate work is left out, with the reason.${skipped > 0 ? ` Skipped ${skipped} already built or already in backlog.` : ""}`}
           value={f ? `${f.proposed - f.kept} left out` : dash}
         />
+        {gating && activity}
       </li>
       <li>
         <Row
@@ -142,51 +160,5 @@ export function SynthSteps({
         />
       </li>
     </ol>
-  );
-}
-
-/**
- * The capabilities being debated right now, each with the round it's in and how long it has
- * run, so a long run reads as slow and not stuck. The count above moves only as each one finishes.
- */
-function NowDebating({ run }: { run: StudioScan }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(t);
-  }, []);
-  const live = new Map<string, { about: string; round: number; since: number }>();
-  for (const t of run.debate) {
-    if (!t.capabilityId) continue;
-    const at = new Date(t.at).getTime();
-    const was = live.get(t.capabilityId);
-    live.set(t.capabilityId, {
-      about: t.about,
-      round: Math.max(was?.round ?? 1, t.round),
-      since: Math.min(was?.since ?? at, at),
-    });
-  }
-  const running = new Set(
-    run.debate.filter((t) => t.status === "running" && t.capabilityId).map((t) => t.capabilityId),
-  );
-  const rows = [...live.entries()].filter(([id]) => running.has(id)).map(([, v]) => v);
-  if (rows.length === 0) return null;
-  const clock = (since: number) => {
-    const secs = Math.max(0, Math.round((now - since) / 1_000));
-    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  };
-  return (
-    <li className="pb-1 pl-6.5 text-2xs text-muted-foreground" data-testid="studio-now-debating">
-      <p>Debating now, a few at a time; the count moves as each one finishes:</p>
-      <ul>
-        {rows.map((r) => (
-          <li key={r.about} className="flex gap-2 tabular-nums">
-            <span className="min-w-0 flex-1 truncate">{r.about}</span>
-            <span className="shrink-0">round {r.round} of 2</span>
-            <span className="w-10 shrink-0 text-right">{clock(r.since)}</span>
-          </li>
-        ))}
-      </ul>
-    </li>
   );
 }

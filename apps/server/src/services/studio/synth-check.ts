@@ -259,6 +259,7 @@ function checkTurn(
     usage: null,
     raw: "",
     at: studio.now().toISOString(),
+    endedAt: null,
   };
   log.turn(t);
   return t;

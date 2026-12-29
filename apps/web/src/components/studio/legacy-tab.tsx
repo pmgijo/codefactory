@@ -25,6 +25,9 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
   const matched = features.filter((f) => f.capabilityId);
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   const done = view.doc.parity.filter((p) => p.status === "done");
+  // Everything compared together was started at the same moment.
+  const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
+  const compared = { done: batch.length - checking.length, total: batch.length };
   // Nothing built yet: the old app is all there is to go by.
   const empty = !view.code.real && !view.doc.codebase;
   const pct = parityPercent(done.flatMap((p) => p.items));
@@ -68,7 +71,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
           }
           value={
             checking.length > 0
-              ? `${checking.length} in progress`
+              ? `${compared.done} of ${compared.total} compared`
               : pct !== null
                 ? `${pct}% matches`
                 : undefined

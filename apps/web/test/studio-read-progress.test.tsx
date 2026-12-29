@@ -14,6 +14,7 @@ const scan = (
 
 it("tells a module that waits from one being read, one done and one that failed", async () => {
   const view = {
+    doc: { updatedAt: at },
     legacy: {
       sourceId: "s1",
       modules: ["billing", "loans", "notes", "users", "docs"],
@@ -52,7 +53,7 @@ it("shows which stage reading a website is at", async () => {
     step: "Reading www.example.org: 20 pages opened, 90 found",
     progress: { done: 20, total: 80 },
   } as unknown as StudioCurrentApp;
-  renderWithClient(<SiteProgress app={app} />, createMockClient());
+  renderWithClient(<SiteProgress app={app} updatedAt={at} />, createMockClient());
   const box = within(await screen.findByTestId("studio-site-progress"));
   const now = box.getAllByRole("listitem").find((s) => s.getAttribute("aria-current") === "step");
   expect(now?.textContent).toBe("Open its pages20 of 80");

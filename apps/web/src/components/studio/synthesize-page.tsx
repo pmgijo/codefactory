@@ -81,11 +81,11 @@ export function SynthesizePage({
               onEvidence={() => setEvidence(true)}
             >
               {latest ? (
-                <RunLine projectId={projectId} run={latest} />
+                <RunLine projectId={projectId} run={latest} updatedAt={doc.updatedAt} />
               ) : (
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  Not run yet. The first time usually takes 5 to 10 minutes; you can leave this
-                  page.
+                  Not run yet. A small project takes 5 to 10 minutes, a larger one half an hour or
+                  more. You can leave this page.
                 </p>
               )}
               <SynthesizeButton

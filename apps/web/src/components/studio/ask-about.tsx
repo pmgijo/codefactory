@@ -1,9 +1,9 @@
 import type { StudioChange } from "@codefactory/contracts";
-import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
+import { Working } from "./work-progress";
 
 /**
  * Under a waiting change: ask what it means in your own words and read a plain answer. It decides
@@ -22,9 +22,7 @@ export function AskAbout({ projectId, change }: { projectId: string; change: Stu
         <div key={a.id} className="space-y-0.5" aria-live="polite">
           <p className="font-medium">{a.question}</p>
           {a.status === "running" ? (
-            <p className="flex items-center gap-1.5 text-muted-foreground">
-              <Loader2 className="size-3 animate-spin" /> Finding out…
-            </p>
+            <Working since={a.at}>Finding out</Working>
           ) : (
             <p className="leading-relaxed whitespace-pre-wrap text-muted-foreground">
               {a.answer ?? a.error}

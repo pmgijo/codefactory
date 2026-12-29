@@ -1,5 +1,5 @@
 import { replaceGoal, type StudioView } from "@codefactory/contracts";
-import { ArrowLeft, Loader2, MessagesSquare, Pencil, Sparkles } from "lucide-react";
+import { ArrowLeft, MessagesSquare, Pencil, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VisionEditor } from "@/components/factory/vision-editor";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import { VisionRead } from "./vision-read";
 import { VisionTalk } from "./vision-talk";
+import { Working } from "./work-progress";
 
 /** Write a paragraph and have the agent draft the whole vision file from it. */
 function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: () => void }) {
@@ -83,13 +84,16 @@ function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }
       data-testid={drafting ? "studio-vision-drafting" : "studio-vision-ready"}
     >
       {drafting ? (
-        <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+        <Working since={draft.updatedAt}>
+          The agent is drafting the vision file from your{" "}
+          {draft.from === "talk" ? "brainstorm" : "paragraph"}
+        </Working>
       ) : (
-        <Sparkles className="size-3.5 text-status-waiting" />
+        <>
+          <Sparkles className="size-3.5 text-status-waiting" />
+          The agent's draft is in the editor. Check the changes, then save it, or discard it.
+        </>
       )}
-      {drafting
-        ? `The agent is drafting the vision file from your ${draft.from === "talk" ? "brainstorm" : "paragraph"}.`
-        : "The agent's draft is in the editor. Check the changes, then save it, or discard it."}
       <Button size="sm" variant="ghost" className="ml-auto" onClick={() => discard.mutate()}>
         {drafting ? "Discard" : "Discard draft"}
       </Button>

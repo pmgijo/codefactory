@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { TagPill } from "./review-list";
 import type { Tag } from "./review-words";
+import { Elapsed } from "./work-progress";
 
 /**
  * The parity check's results, one row per capability: how much of what the old app does this
@@ -101,7 +102,8 @@ function ParityRow({
         <span className="ml-auto flex shrink-0 items-center gap-2">
           {checking ? (
             <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
-              <Loader2 className="size-3 animate-spin" /> Checking
+              <Loader2 className="size-3 animate-spin" /> Checking{" "}
+              <Elapsed since={parity.startedAt} />
             </span>
           ) : parity.status === "failed" ? (
             <span className="text-2xs text-status-failed">Couldn't check</span>

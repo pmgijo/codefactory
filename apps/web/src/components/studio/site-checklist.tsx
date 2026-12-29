@@ -181,7 +181,7 @@ export function SiteChecklist({ projectId, view }: { projectId: string; view: St
           </span>
         )}
       </div>
-      {busy && <SiteProgress app={app} />}
+      {busy && <SiteProgress app={app} updatedAt={view.doc.updatedAt} />}
       {app.error && <p className="text-xs text-status-failed">{app.error}</p>}
       {settled && !busy && (
         <p className="text-sm font-medium" data-testid="studio-switch-line">

@@ -4,9 +4,10 @@ import {
   type StudioGoalCheck,
   type StudioView,
 } from "@codefactory/contracts";
-import { Check, CircleHelp, Loader2, Quote } from "lucide-react";
+import { Check, CircleHelp, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
+import { Working } from "./work-progress";
 
 /** Goals of this Markdown that the last check didn't judge, as worded now. */
 export function uncheckedGoals(contents: string, check: StudioGoalCheck | null): string[] {
@@ -115,12 +116,11 @@ export function GoalCheck({
       )}
       <div className="flex flex-wrap items-center gap-2">
         {checking ? (
-          <>
-            <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+          <Working since={check?.status === "checking" ? check.at : null}>
             {draft
-              ? "Checking the goals against what you said, and that each is clear enough…"
-              : "Checking that each goal is clear enough to compare with the code…"}
-          </>
+              ? "Checking the goals against what you said, and that each is clear enough"
+              : "Checking that each goal is clear enough to compare with the code"}
+          </Working>
         ) : check?.status === "failed" ? (
           <span className="text-status-failed">Couldn't check the goals. {check.error}</span>
         ) : vague.length > 0 ? (

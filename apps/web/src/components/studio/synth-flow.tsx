@@ -1,6 +1,6 @@
 import type { StudioScan, StudioView } from "@codefactory/contracts";
 import { Check, CircleX, Loader2, Play, Square } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,26 +14,23 @@ import {
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { evidenceStatus } from "./evidence-list";
+import { RUN_STUCK } from "./run-activity";
+import { RunLog } from "./run-log";
 import { time } from "./source-rows";
 import { usageText } from "./synth-bits";
+import { Bar, Elapsed, Heartbeat, share, stepProgress } from "./work-progress";
 
 /** The latest synthesis: what it is reading, and its line in the card's footer. */
 
-/** While sources are read: each one's state, the claims so far and how long it has taken. */
-export function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | undefined }) {
+/** While sources are read: each one's state, and the claims so far. */
+export function ReadingNow({ view }: { view: StudioView }) {
   const { doc } = view;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(t);
-  }, []);
   const reads = [
     ...doc.sources
       .filter((s) => s.kind !== "legacy" && s.kind !== "site")
       .map((s) => ({ id: s.id, title: s.title, read: s.evidence })),
     { id: "code", title: "Code", read: doc.codeEvidence },
   ];
-  const secs = run ? Math.max(0, Math.round((now - new Date(run.startedAt).getTime()) / 1_000)) : 0;
   return (
     <div className="space-y-0.5 pb-1.5 pl-6.5" data-testid="studio-reading-now">
       {reads.map((r) => (
@@ -62,35 +59,29 @@ export function ReadingNow({ view, run }: { view: StudioView; run: StudioScan | 
         </p>
       ))}
       <p className="text-2xs text-muted-foreground tabular-nums">
-        {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")} so far. A source can take a few
-        minutes; each gives up after six.
+        A source can take a few minutes; one that doesn't answer is given up on.
       </p>
     </div>
   );
 }
 
-/** Seconds since `iso` as m:ss, ticking each second. */
-function useClock(iso: string | null): string {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!iso) return;
-    const t = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(t);
-  }, [iso]);
-  if (!iso) return "";
-  const secs = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1_000));
-  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-}
-
 /**
  * The latest run in one line, with a heartbeat while it runs (what it's doing, how long this step
- * has taken, tokens so far), Cancel while it runs, and Resume once it stopped: Resume carries on
+ * has taken, how far it is, when it last got further, tokens so far), Cancel while it runs, and Resume once it stopped: Resume carries on
  * from the last step it finished.
  */
-export function RunLine({ projectId, run }: { projectId: string; run: StudioScan }) {
+export function RunLine({
+  projectId,
+  run,
+  updatedAt,
+}: {
+  projectId: string;
+  run: StudioScan;
+  /** When the studio's record last changed: the run's sign of life. */
+  updatedAt: string;
+}) {
   const running = run.status === "running";
-  const stepClock = useClock(running ? (run.stepAt ?? run.startedAt) : null);
-  const runClock = useClock(running ? run.startedAt : null);
+  const counted = running ? (run.progress ?? stepProgress(run.step)) : null;
   const cancel = useStudioAction(projectId, (c, id, r: string) => c.studio.cancelScan(id, r));
   const resume = useStudioAction(projectId, (c, id, r: string) => c.studio.resumeScan(id, r));
   const done = run.checkpoint?.done.length ?? 0;
@@ -124,7 +115,12 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
         </span>
         <span className="text-2xs text-muted-foreground">
           {time(run.startedAt)}
-          {running && ` · running ${runClock}`}
+          {running && (
+            <>
+              {" · running "}
+              <Elapsed since={run.startedAt} />
+            </>
+          )}
         </span>
         <span
           className="text-2xs text-muted-foreground tabular-nums"
@@ -155,9 +151,20 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
       </div>
       {running && run.step && (
         <p className="text-muted-foreground" data-testid="studio-scan-step">
-          {run.step} · this step {stepClock}
+          {run.step}
         </p>
       )}
+      {running && (
+        <Bar
+          at={counted && counted.total > 0 ? share(counted) : null}
+          label={run.step ?? "This step"}
+          className="h-2 max-w-xl"
+        />
+      )}
+      {running && (
+        <Heartbeat updatedAt={updatedAt} since={run.stepAt ?? run.startedAt} stuck={RUN_STUCK} />
+      )}
+      {running && <RunLog run={run} />}
       {run.status === "failed" && run.summary && (
         <p className="text-muted-foreground">{run.summary}</p>
       )}
@@ -167,12 +174,6 @@ export function RunLine({ projectId, run }: { projectId: string; run: StudioScan
           {run.status === "failed" && run.checkpoint
             ? ` The map and ${done} breakdown${done === 1 ? "" : "s"} are kept; Resume carries on from there.`
             : ""}
-        </p>
-      )}
-      {running && (
-        <p className="max-w-2xl text-2xs break-words whitespace-normal text-muted-foreground">
-          Each agent call gets up to six minutes and one more try. A specialist that still doesn't
-          answer is marked and the debate goes on without them.
         </p>
       )}
     </div>

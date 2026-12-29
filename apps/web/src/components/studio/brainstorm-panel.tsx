@@ -1,9 +1,10 @@
 import type { StudioBrainstormRound, StudioView } from "@codefactory/contracts";
-import { ArrowLeft, Check, Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { Working } from "./work-progress";
 
 /** What a brainstorm is about: a capability or one of its epics. */
 export interface BrainstormTarget {
@@ -45,11 +46,7 @@ function Round({
   return (
     <li className="space-y-2 border-b border-border pb-3" data-testid="studio-brainstorm-round">
       <p className="text-xs font-medium">{round.question}</p>
-      {round.status === "thinking" && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> Thinking about it…
-        </p>
-      )}
+      {round.status === "thinking" && <Working since={round.askedAt}>Thinking about it</Working>}
       {round.status === "failed" && <p className="text-xs text-status-failed">{round.error}</p>}
       {round.answer && (
         <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">

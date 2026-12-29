@@ -6,12 +6,13 @@ import type {
   StudioVisionTopic,
   StudioVisionTurn,
 } from "@codefactory/contracts";
-import { ArrowUp, Check, CodeXml, Loader2, Sparkles } from "lucide-react";
+import { ArrowUp, Check, CodeXml, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { Working } from "./work-progress";
 
 const TOPICS: { key: StudioVisionTopic; label: string }[] = [
   { key: "users", label: "Who uses it" },
@@ -100,11 +101,7 @@ function Turn({
       <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm leading-relaxed whitespace-pre-line">
         {turn.said}
       </p>
-      {turn.status === "thinking" && (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> Thinking about it…
-        </p>
-      )}
+      {turn.status === "thinking" && <Working since={turn.at}>Thinking about it</Working>}
       {turn.status === "failed" && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-status-failed">{turn.error}</span>

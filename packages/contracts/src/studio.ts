@@ -165,7 +165,7 @@ export const StudioScan = z.object({
     .object({ proposed: z.int().nonnegative(), kept: z.int().nonnegative() })
     .nullable()
     .default(null),
-  /** When the current step started, for its running time. */
+  /** When the current step started, for its running time; a count moving on doesn't restart it. */
   stepAt: Timestamp.nullable().default(null),
   /**
    * What the run finished so far: the settled map, as each breakdown lands in it. A run that

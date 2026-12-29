@@ -141,6 +141,7 @@ export async function debate<T>(
       usage: null,
       raw: "",
       at: at(),
+      endedAt: null,
     };
     turns.push(t.id);
     log.turn(t);

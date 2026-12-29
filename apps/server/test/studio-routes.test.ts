@@ -359,6 +359,8 @@ describe("Product Studio routes", () => {
     expect(scan.usage.calls).toBeGreaterThan(8);
     expect(done.body.doc.appProfiles[0]).toMatchObject({ module: ".", status: "done" });
     expect(scan.debate.some((t: { step: string }) => t.step === "check")).toBe(true);
+    // Each piece of work says when it ended, for the live log.
+    expect(scan.debate.every((t: { endedAt: string | null }) => t.endedAt !== null)).toBe(true);
     expect(
       done.body.doc.evidence.some((e: { location: string }) => e.location === "src/valuation.ts:1"),
     ).toBe(true);

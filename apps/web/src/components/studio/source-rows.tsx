@@ -15,6 +15,7 @@ import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { evidenceStatus } from "./evidence-list";
 import { EditPurpose, useLabel } from "./source-purpose";
+import { Elapsed } from "./work-progress";
 
 const KIND_ICON: Record<StudioSourceKind, typeof File> = {
   file: File,
@@ -109,6 +110,7 @@ export function SourceRow({ projectId, source }: { projectId: string; source: St
         >
           {source.evidence?.status === "reading" && <Loader2 className="size-3 animate-spin" />}
           {source.kind === "legacy" ? "Mapped by module" : evidenceStatus(source.evidence)}
+          {source.evidence?.status === "reading" && <Elapsed since={source.evidence.at} />}
         </span>
         <Button
           size="icon-xs"

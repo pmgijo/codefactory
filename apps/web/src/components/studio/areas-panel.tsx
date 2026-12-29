@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { AreaEditDialog } from "./area-edit-dialog";
 import { type AreaRow, areaBusy, areaRows, isLarge } from "./area-rows";
 import { StepMark } from "./step-mark";
+import { Bar, Elapsed, Heartbeat, share, stepProgress } from "./work-progress";
 
 /**
  * One area at a time, on the Gap analysis page: the areas of the product (or its apps), each with
@@ -21,6 +22,7 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
   const find = useStudioCommand(projectId, (c, id) => c.studio.findAreas(id));
   if (!view.code.real) return null;
   const finding = outline?.status === "running";
+  const listed = finding ? stepProgress(outline?.step) : null;
   const rows = areaRows(view, kind);
   const all = areas.filter((a) => a.kind === "area");
   const done = areaRows(view, "area").filter((r) => r.state === "done").length;
@@ -67,6 +69,12 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
           {finding ? "Finding areas…" : areas.length ? "Find again" : "Find the areas"}
         </Button>
       </header>
+      {finding && outline && (
+        <div className="space-y-1.5 border-t border-border px-4 py-2">
+          <Bar at={listed && share(listed)} label="Areas being found" />
+          <Heartbeat updatedAt={view.doc.updatedAt} />
+        </div>
+      )}
       {rows.length > 0 && (
         <ul className="divide-y divide-border/60 border-t border-border">
           {rows.map((r) => (
@@ -194,6 +202,12 @@ function Row({
             title={row.line}
           >
             {row.line}
+            {state === "now" && work && (
+              <>
+                {" · "}
+                <Elapsed since={work.startedAt} />
+              </>
+            )}
           </p>
         )}
         {row.differences.length > 0 && (

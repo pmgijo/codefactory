@@ -12,6 +12,7 @@ import { ProjectType, StartQuestion } from "./start-question";
 import { StepMark } from "./step-mark";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
+import { Bar, Heartbeat, share, stepProgress } from "./work-progress";
 
 /**
  * Current state: what the existing code already does, mapped once. One agent per unit (an app,
@@ -176,11 +177,14 @@ function FirstTime({ projectId, view }: { projectId: string; view: StudioView })
 
 function Progress({ view }: { view: StudioView }) {
   const cb = view.doc.codebase;
+  const counted = stepProgress(cb?.step);
   return (
-    <div className="flex flex-col gap-2 px-5 py-4">
+    <div className="flex flex-col gap-2 px-5 py-4" data-testid="studio-code-progress">
       <p className="flex items-center gap-2 text-xs">
         <Loader2 className="size-3.5 animate-spin text-primary" /> {cb?.step ?? "Working"}
       </p>
+      <Bar at={counted && share(counted)} label="Code read" />
+      <Heartbeat updatedAt={view.doc.updatedAt} since={cb?.startedAt} what="running" />
       <ul className="grid divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
         {view.doc.appProfiles.map((p) => (
           <li key={p.module} className="flex items-center gap-2 py-2 pr-4 text-xs">

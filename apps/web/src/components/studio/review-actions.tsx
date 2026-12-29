@@ -1,11 +1,11 @@
 import type { StudioChange, StudioView } from "@codefactory/contracts";
-import { Loader2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { useAcceptedToast } from "./review-toast";
+import { Working } from "./work-progress";
 
 /**
  * Review's two answers besides accept and reject: edit what a change becomes and accept it as
@@ -294,9 +294,10 @@ export function ReworkNote({ projectId, change }: { projectId: string; change: S
   return (
     <div className="space-y-1 text-xs">
       {r?.status === "running" && (
-        <p className="flex items-center gap-2">
-          <Loader2 className="size-3.5 shrink-0 animate-spin text-status-running" />
-          <span className="min-w-0 flex-1">The panel is reworking this from your note.</span>
+        <div className="flex items-start gap-2">
+          <Working since={r.at} className="flex-1">
+            The panel is reworking this from your note
+          </Working>
           <Button
             size="xs"
             variant="ghost"
@@ -305,7 +306,7 @@ export function ReworkNote({ projectId, change }: { projectId: string; change: S
           >
             Cancel
           </Button>
-        </p>
+        </div>
       )}
       {r?.status === "done" && <p className="font-medium">Reworked from your note</p>}
       {r?.status === "failed" && (
