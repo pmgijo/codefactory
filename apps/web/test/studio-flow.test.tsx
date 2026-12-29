@@ -207,7 +207,7 @@ describe("Product Studio", () => {
     view = show("current");
     const legacyTab = within(await screen.findByTestId("studio-legacy-tab"));
     fireEvent.click(legacyTab.getByRole("button", { name: /Read the old app/ }));
-    expect(await legacyTab.findByText(/1 of 1 matched/)).toBeTruthy();
+    expect(await legacyTab.findByText(/^1 matched$/)).toBeTruthy();
     // Comparing lists each capability with its parity and the differences inside.
     fireEvent.click(legacyTab.getByRole("button", { name: /Compare with the new app/ }));
     fireEvent.click(within(await legacyTab.findByTestId("studio-parity-row")).getByRole("button"));

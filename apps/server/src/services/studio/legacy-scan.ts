@@ -168,6 +168,7 @@ export function mergeLegacy(
       code: f.code.filter((c): c is NonNullable<typeof c> => c !== null),
       treatment: was?.treatment ?? null,
       epicId: was?.epicId ?? null,
+      suggestedCapabilityId: was?.suggestedCapabilityId ?? null,
       rules,
       steps: f.steps,
       contractIds: f.calls.flatMap((n) => contractByName.get(norm(n)) ?? []),

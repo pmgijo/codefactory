@@ -80,6 +80,11 @@ export const StudioLegacyFeature = z.object({
   treatment: z.enum(["carry", "retire"]).nullable().default(null),
   /** For a feature carried over: the target epic that builds it. */
   epicId: z.string().nullable().default(null),
+  /**
+   * When matching couldn't settle where it belongs: the agents' best guess, picked in advance for
+   * the person to confirm; null when their best guess is that the new app doesn't do it yet.
+   */
+  suggestedCapabilityId: z.string().nullable().default(null),
   rules: z.array(StudioLegacyRule).max(200).default([]),
   /** How a person reaches it and goes through it, screen by screen. */
   steps: z.array(Text(300)).max(20).default([]),
@@ -121,6 +126,23 @@ export const StudioLegacyScan = z.object({
   progress: StudioProgress.nullable().default(null),
 });
 export type StudioLegacyScan = z.infer<typeof StudioLegacyScan>;
+
+/**
+ * Matching the old app's features to the new app's capabilities: a step of its own, run once both
+ * apps are read, and again when either is read again (`basis` is a fingerprint of both reads).
+ * The agents match everything, then look for each leftover in the new app's code; what is still
+ * unclear (`unclear`) waits for the person with a best guess picked.
+ */
+export const StudioLegacyMatch = z.object({
+  status: z.enum(["matching", "done", "failed"]),
+  basis: z.string().max(64),
+  step: z.string().nullable().default(null),
+  matched: z.int().nonnegative().default(0),
+  unclear: z.int().nonnegative().default(0),
+  error: z.string().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioLegacyMatch = z.infer<typeof StudioLegacyMatch>;
 
 /** The legacy side of the view: the modules there are, their scans and inventories. */
 export const StudioLegacyView = z.object({

@@ -28,6 +28,7 @@ import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { settleInterrupted } from "./interrupted";
 import { StudioLegacy } from "./legacy";
+import { StudioLegacyMatching } from "./legacy-matching";
 import { adoptMap, syncMap } from "./map-files";
 import { firstModels } from "./models";
 import { StudioParityWork } from "./parity";
@@ -135,6 +136,8 @@ export class StudioService {
   readonly brainstorms: StudioBrainstorms = new StudioBrainstorms(this);
   /** The old app's modules, features, business rules and contracts. */
   readonly legacy: StudioLegacy = new StudioLegacy(this);
+  /** Matching the old app to the new one, once both are read. */
+  readonly matching: StudioLegacyMatching = new StudioLegacyMatching(this);
   /** The current app's website and the modernisation checklist. */
   readonly currentApp: StudioCurrentAppWork = new StudioCurrentAppWork(this);
   readonly parity: StudioParityWork = new StudioParityWork(this);
@@ -317,6 +320,7 @@ export class StudioService {
     const doc = this.doc(projectId);
     this.gapTitles.maybeStart(projectId, doc);
     this.built.maybeStart(projectId, doc);
+    this.matching.maybeStart(projectId, doc);
     const { path, exists, goals, qualityBar } = visionFile(this.deps.project(projectId));
     return {
       doc,

@@ -73,6 +73,8 @@ On the map, a capability the old app covers gets a small **Old app** badge; its 
 
 When a story is handed over, its epic's carried-over rules become acceptance criteria that keep their ids (a changed rule shows what it was), its retired rules are listed with their reasons, and each contract adds a criterion that the new code sends the same payload as the current code does, with the contract's fields spelled out.
 
+
+**Matching the two apps** is a step of its own (`legacy-matching.ts`), the last one in What exists. Reading either app no longer matches anything, because a feature looks missing while the new app is only half read. Once both apps are read (the new app on This app, every old-app module on Old app), matching starts by itself, and again whenever either is read again: the agents match every old feature to a capability of the new app, then look for each leftover in the new app's code (`searchCode`) before calling it missing. Only what is still unclear is listed, under **Confirm where these belong**, each with the agents' best guess picked: **Confirm** takes it (or makes "Not in the new app yet" work to carry over), the menu changes it, **Retire** leaves it behind. Until then the step says it starts once both apps are read. Reading an area matches that area once both its sides are read.
 ## One area at a time
 
 A codebase of millions of lines is worked through in parts, on the Gap analysis page.

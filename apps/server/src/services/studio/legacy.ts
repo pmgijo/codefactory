@@ -21,7 +21,8 @@ import {
   readInventory,
   writeModule,
 } from "./legacy-files";
-import { joinAnswers, matchFeatures } from "./legacy-match";
+import { joinAnswers } from "./legacy-match";
+import { matchModules } from "./legacy-matching";
 import { LEGACY_SYSTEM, LegacyAnswer, legacyPrompt, mergeLegacy } from "./legacy-scan";
 import { type Part, partsToRead } from "./reading-parts";
 import type { StudioService } from "./studio-service";
@@ -82,6 +83,7 @@ export class StudioLegacy {
     this.mark(projectId, [part]);
     this.studio.runInBackground(projectId, job, async () => {
       await this.read(projectId, root, part, null);
+      setImmediate(() => this.studio.matching.maybeStart(projectId, this.studio.doc(projectId)));
     });
     return this.studio.view(projectId);
   }
@@ -97,11 +99,13 @@ export class StudioLegacy {
     const todo = this.parts(projectId, root, null).filter((p) => !p.fresh);
     this.mark(projectId, todo);
     if (todo.length > 0)
-      this.studio.runInBackground(projectId, "legacy:all", () =>
-        eachLimited(todo, LEGACY_LANES, async (p) => {
+      this.studio.runInBackground(projectId, "legacy:all", async () => {
+        await eachLimited(todo, LEGACY_LANES, async (p) => {
           await this.read(projectId, root, p, null);
-        }),
-      );
+        });
+        // Matching starts by itself once the new app is read too.
+        setImmediate(() => this.studio.matching.maybeStart(projectId, this.studio.doc(projectId)));
+      });
     return this.studio.view(projectId);
   }
 
@@ -151,9 +155,14 @@ export class StudioLegacy {
       done++;
       tell();
     });
-    // The map may have grown since the unchanged ones were matched to it.
-    const kept = parts.filter((p) => p.fresh).map((p) => p.module);
-    if (area) await this.match(projectId, kept, area);
+    // An area reads both apps before it compares them, so it matches here, once both are read.
+    if (area)
+      await matchModules(
+        this.studio,
+        projectId,
+        parts.map((p) => p.module),
+        this.capabilities(projectId, area),
+      );
     return changed;
   }
 
@@ -213,16 +222,6 @@ export class StudioLegacy {
     );
   }
 
-  /** Match the features of modules already read that match nothing yet. */
-  private async match(projectId: string, modules: string[], area: StudioArea) {
-    const root = this.projectRoot(projectId);
-    const caps = this.capabilities(projectId, area);
-    for (const m of readInventory(root).filter((x) => modules.includes(x.module))) {
-      const features = await matchFeatures(this.studio, projectId, m.features, caps);
-      if (features.some((f, i) => f !== m.features[i])) writeModule(root, { ...m, features });
-    }
-  }
-
   /** Show how much of a module is read; answers when it was told. */
   private tellProgress(projectId: string, module: string, done: number, total: number): number {
     this.studio.update(projectId, (d) => ({
@@ -275,7 +274,9 @@ export class StudioLegacy {
         const inventory = readInventory(root);
         const joined = joinAnswers(answers);
         const caps = this.capabilities(projectId, area);
-        const features = await matchFeatures(this.studio, projectId, joined.features, caps);
+        // Matching waits until both apps are read (`legacy-matching.ts`): a feature keeps the
+        // capability it was matched to before, and the rest are matched then.
+        const features = joined.features;
         writeModule(
           root,
           mergeLegacy(

@@ -406,6 +406,16 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       return change(projectId, (d) => ({
         ...d,
         legacyScans: [{ module, status: "done", startedAt: now(), error: null, hash: "h" }],
+        // The mock's new app is read already, so matching runs at once.
+        legacyMatch: {
+          status: "done",
+          basis: "h",
+          step: null,
+          matched: 1,
+          unclear: 0,
+          error: null,
+          at: now(),
+        },
       }));
     },
     runParity: async (projectId) =>

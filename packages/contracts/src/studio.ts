@@ -19,7 +19,12 @@ import {
   StudioRisk,
   StudioUsage,
 } from "./studio-evidence";
-import { StudioLegacyScan, StudioParity, StudioParityItem } from "./studio-legacy";
+import {
+  StudioLegacyMatch,
+  StudioLegacyScan,
+  StudioParity,
+  StudioParityItem,
+} from "./studio-legacy";
 import { StudioClause, StudioSignal } from "./studio-signals";
 import { StudioVision } from "./studio-vision";
 
@@ -509,6 +514,8 @@ export const StudioDoc = z.object({
   currentApp: StudioCurrentApp.nullable().default(null),
   /** Scans of the legacy source's modules, newest first per module (the inventory is in files). */
   legacyScans: z.array(StudioLegacyScan).default([]),
+  /** Matching the old app to the new one, once both are read; null until it first runs. */
+  legacyMatch: StudioLegacyMatch.nullable().default(null),
   /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */

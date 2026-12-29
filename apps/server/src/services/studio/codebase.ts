@@ -122,6 +122,8 @@ export class StudioCodebaseWork {
         }
         this.finish(projectId, "whole");
         this.studio.currentApp.afterMapping(projectId);
+        // With the old app read too, matching the two starts by itself.
+        setImmediate(() => this.studio.matching.maybeStart(projectId, this.studio.doc(projectId)));
       } catch (error) {
         this.patch(projectId, {
           status: "failed",

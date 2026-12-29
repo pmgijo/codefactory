@@ -1,6 +1,6 @@
 import type { StudioView } from "@codefactory/contracts";
 import { GitCompareArrows, Layers, Loader2, RefreshCw } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
 import { useRepoName } from "./app-tabs";
@@ -23,6 +23,8 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
   const mapped = inventory.length;
   const features = inventory.flatMap((m) => m.features).filter((f) => f.treatment !== "retire");
   const matched = features.filter((f) => f.capabilityId);
+  const match = view.doc.legacyMatch;
+  const matchDone = match?.status === "done";
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   const done = view.doc.parity.filter((p) => p.status === "done");
   // Everything compared together was started at the same moment.
@@ -51,14 +53,24 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         />
         <Step
           n={2}
-          state={matched.length > 0 ? "done" : "todo"}
-          title="Match its features to the new app"
+          state={match?.status === "matching" ? "now" : matchDone ? "done" : "todo"}
+          title="Match the two apps"
           hint={
             empty
               ? "The new app has no code yet, so there is nothing to match. Everything the old app does counts as still to build."
-              : "Done for you as each module is read: each feature is matched to what the new app does. Anything that matches nothing isn't in the new app yet, and you can place it yourself below."
+              : matchDone
+                ? "Done for you: each feature of the old app was matched to what the new app does, and each leftover was looked for in the new app's code. Only what is still unclear is listed below, with the agents' best guess picked."
+                : match?.status === "matching"
+                  ? (match.step ?? "Matching each feature of the old app")
+                  : match?.status === "failed"
+                    ? `Matching stopped: ${match.error ?? "try reading again"}.`
+                    : "Starts by itself once both apps are read, so nothing is called missing that just isn't read yet. The new app is read on the This app tab."
           }
-          value={features.length ? `${matched.length} of ${features.length} matched` : undefined}
+          value={
+            matchDone
+              ? `${match?.matched ?? matched.length} matched${match?.unclear ? `, ${match.unclear} to confirm` : ""}`
+              : undefined
+          }
         />
         <Step
           n={3}
@@ -81,7 +93,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
               <CompareButton
                 projectId={projectId}
                 busy={checking.length > 0}
-                ready={matched.length > 0 && mapping === 0}
+                ready={matchDone && matched.length > 0 && mapping === 0}
                 again={done.length > 0}
               />
             )
@@ -103,7 +115,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
           , three at a time.
         </p>
       )}
-      <Unmatched projectId={projectId} view={view} />
+      {matchDone && <Unmatched projectId={projectId} view={view} />}
       <DownstreamSystems projectId={projectId} view={view} />
       <ParityResults view={view} />
       {done.length > 0 && (
@@ -223,7 +235,7 @@ function CompareButton({
       variant={again ? "outline" : "default"}
       disabled={busy || !ready || run.isPending}
       onClick={run.mutate}
-      title={ready ? undefined : "Read the old app and match its features first"}
+      title={ready ? undefined : "Read both apps and let them be matched first"}
     >
       {busy ? <Loader2 className="animate-spin" /> : <GitCompareArrows />}
       {busy ? "Comparing…" : again ? "Compare again" : "Compare with the new app"}
@@ -231,7 +243,11 @@ function CompareButton({
   );
 }
 
-/** Legacy features that match nothing here: pick where each belongs, or leave it as missing. */
+/**
+ * What matching couldn't settle: each old feature with the agents' best guess already picked, so
+ * most rows are one click to confirm. Change the pick, or Retire what the new app won't carry.
+ * "Not in the new app yet" confirmed makes it work to carry over.
+ */
 function Unmatched({ projectId, view }: { projectId: string; view: StudioView }) {
   const caps = view.doc.domains.flatMap((d) =>
     d.capabilities.map((c) => ({ id: c.id, label: `${d.name} › ${c.name}` })),
@@ -239,68 +255,124 @@ function Unmatched({ projectId, view }: { projectId: string; view: StudioView })
   const onMap = new Set(caps.map((c) => c.id));
   const loose = view.legacy.inventory.flatMap((m) =>
     m.features
-      .filter((f) => f.treatment !== "retire" && !(f.capabilityId && onMap.has(f.capabilityId)))
+      .filter((f) => f.treatment === null && !(f.capabilityId && onMap.has(f.capabilityId)))
       .map((f) => ({ m, f })),
   );
   const set = useStudioAction(
     projectId,
-    (c, id, req: { featureId: string; capabilityId?: string | null; treatment?: "retire" }) =>
+    (
+      c,
+      id,
+      req: { featureId: string; capabilityId?: string | null; treatment?: "retire" | "carry" },
+    ) =>
       c.studio.updateLegacyFeature(id, req.featureId, {
         ...(req.capabilityId !== undefined ? { capabilityId: req.capabilityId } : {}),
         ...(req.treatment ? { treatment: req.treatment } : {}),
       }),
   );
   if (loose.length === 0) return null;
+  const label = new Map(caps.map((c) => [c.id, c.label]));
   return (
-    <section className="overflow-clip rounded-lg border border-border bg-card">
+    <section
+      className="overflow-clip rounded-lg border border-border bg-card"
+      data-testid="studio-legacy-unclear"
+    >
       <div className="flex min-h-9 items-center gap-2 border-b border-border bg-muted/70 px-4 py-1.5">
         <span className="size-2 shrink-0 rounded-full bg-primary" />
-        <span className="text-xs font-semibold">Where does each of these belong?</span>
+        <span className="text-xs font-semibold">Confirm where these belong</span>
         <span className="min-w-0 truncate text-2xs text-muted-foreground">
-          {loose.length} {loose.length === 1 ? "feature matches" : "features match"} nothing in the
-          new app. Pick a capability, or leave it as something the new app doesn't do yet.
+          {loose.length} {loose.length === 1 ? "feature" : "features"} the agents couldn't settle.
+          Their best guess is picked: confirm it, change it, or retire the feature.
         </span>
       </div>
       <ul className="divide-y divide-border/60">
         {loose.map(({ m, f }) => (
-          <li key={f.id} className="flex min-h-10 items-center gap-3 px-4 py-1.5 text-xs">
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{f.name}</p>
-              <p className="truncate text-2xs text-muted-foreground">
-                {m.module}
-                {f.capabilityName ? ` · looks like ${f.capabilityName}` : ""}
-              </p>
-            </div>
-            <select
-              aria-label={`Capability for ${f.name}`}
-              className="h-7 max-w-64 rounded-md border border-input bg-background px-2 text-xs"
-              value=""
-              disabled={set.isPending}
-              onChange={(e) =>
-                set.mutate({ featureId: f.id, capabilityId: e.target.value || null })
-              }
-            >
-              <option value="">Not in this app yet</option>
-              {caps.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <Button
-              size="xs"
-              variant="ghost"
-              className="text-muted-foreground"
-              disabled={set.isPending}
-              onClick={() => set.mutate({ featureId: f.id, treatment: "retire" })}
-              title="Leave it behind: the new app won't carry it over"
-            >
-              Retire
-            </Button>
-          </li>
+          <UnclearRow
+            key={f.id}
+            name={f.name}
+            module={m.module}
+            guess={
+              f.suggestedCapabilityId && onMap.has(f.suggestedCapabilityId)
+                ? f.suggestedCapabilityId
+                : ""
+            }
+            guessLabel={f.suggestedCapabilityId ? label.get(f.suggestedCapabilityId) : undefined}
+            caps={caps}
+            busy={set.isPending}
+            onConfirm={(capabilityId) =>
+              set.mutate(
+                capabilityId
+                  ? { featureId: f.id, capabilityId }
+                  : { featureId: f.id, treatment: "carry" },
+              )
+            }
+            onRetire={() => set.mutate({ featureId: f.id, treatment: "retire" })}
+          />
         ))}
       </ul>
     </section>
+  );
+}
+
+function UnclearRow({
+  name,
+  module,
+  guess,
+  guessLabel,
+  caps,
+  busy,
+  onConfirm,
+  onRetire,
+}: {
+  name: string;
+  module: string;
+  guess: string;
+  guessLabel?: string;
+  caps: { id: string; label: string }[];
+  busy: boolean;
+  onConfirm: (capabilityId: string | null) => void;
+  onRetire: () => void;
+}) {
+  const [pick, setPick] = useState(guess);
+  return (
+    <li
+      className="flex min-h-10 items-center gap-3 px-4 py-1.5 text-xs"
+      data-testid="studio-legacy-unclear-row"
+    >
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{name}</p>
+        <p className="truncate text-2xs text-muted-foreground">
+          {module} · best guess: {guessLabel ?? "not in the new app yet"}
+        </p>
+      </div>
+      <select
+        aria-label={`Capability for ${name}`}
+        className="h-7 max-w-64 rounded-md border border-input bg-background px-2 text-xs"
+        value={pick}
+        disabled={busy}
+        onChange={(e) => setPick(e.target.value)}
+      >
+        <option value="">Not in the new app yet</option>
+        {caps.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      <Button size="xs" variant="outline" disabled={busy} onClick={() => onConfirm(pick || null)}>
+        Confirm
+      </Button>
+      <Button
+        size="xs"
+        variant="ghost"
+        className="text-muted-foreground"
+        disabled={busy}
+        onClick={onRetire}
+        title="Leave it behind: the new app won't carry it over"
+      >
+        Retire
+      </Button>
+    </li>
   );
 }
 
