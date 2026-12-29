@@ -149,12 +149,14 @@ export function VisionEditor({
   const [review, setReview] = useState(false);
   // CodeMirror keeps LF line endings; compare and edit the file in that form.
   const saved = data?.contents.replace(/\r\n/g, "\n");
-  useEffect(() => setDraft(saved ?? null), [saved]);
   const proposedKey = proposed?.key;
   const proposedContents = proposed?.contents;
-  useEffect(() => {
-    if (proposedKey && proposedContents) setDraft(proposedContents);
-  }, [proposedKey, proposedContents]);
+  // A proposed draft wins over the file, also when the file loads after it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key puts its draft in again
+  useEffect(
+    () => setDraft(proposedContents ?? saved ?? null),
+    [saved, proposedKey, proposedContents],
+  );
   const parsed = useMemo(() => parseVision(draft ?? ""), [draft]);
   // The live preview's width, dragged on the splitter and kept per browser; null splits evenly.
   const split = useRef<HTMLDivElement>(null);
