@@ -95,8 +95,6 @@ The factory builds them once the project runs in a factory mode. While it is off
 
 To skip pressing Send, pick **Product Studio backlog** under **Take work from** in those settings. The factory then takes accepted stories by itself in the same order: only as many as can start soon, an epic's stories one at a time, each after the one before it merged or closed, and a story that builds on another only once that one has merged or closed. The rest stay in the backlog, where you can still change them.
 
-
-**The old app's rules for all factory work.** In a project whose old app has been mapped (that is the only switch), every factory item, from GitHub, Jira, Sonar, Snyk or Wiz too, gets the old app's rules for what it touches in its builder's and reviewer's brief (`item-legacy.ts`). The files the item names, and any capability it names, are looked up on the map; the old features behind those capabilities give their business rules with ids and legacy file:line, the retired rules not to build, and their downstream contracts. The agent is told to keep each rule true and to name any rule it has to change in the pull request. When the old app's folder is on this machine, it may open a rule's file:line there, but it never reads the old app on its own: the map is the reviewed version. Studio's own stories already carry these rules, so nothing is added to them.
 ## Reading this app's code
 
 What the existing code already does, read once and kept.

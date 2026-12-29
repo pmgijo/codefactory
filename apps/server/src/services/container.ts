@@ -104,7 +104,6 @@ import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
-import { itemLegacyBrief } from "./studio/item-legacy";
 import { StudioStore } from "./studio/store";
 import { productStudioOn, StudioService } from "./studio/studio-service";
 import { recordStudioUsage, studioUsageTotals } from "./studio/usage-ledger";
@@ -746,16 +745,7 @@ export function createServices(opts: ServicesOptions): AppServices {
         text: itemContextText(item),
         workType: item.type,
       });
-      // The old app's rules for what the item touches, in a project whose old app is mapped.
-      const legacy = (() => {
-        try {
-          return itemLegacyBrief(studio, item);
-        } catch (error) {
-          opts.log?.(`studio: old-app rules for ${item.id}: ${String(error)}`);
-          return "";
-        }
-      })();
-      return [contextBlock(plan, total), legacy].filter(Boolean).join("\n\n");
+      return contextBlock(plan, total);
     },
     contextSlugs: (projectId) => context.docs(projectId).map((d) => d.slug),
     options: opts.factory,
