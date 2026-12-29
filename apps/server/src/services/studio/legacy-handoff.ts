@@ -40,16 +40,23 @@ export function ruleCriterion(r: StudioLegacyRule): string {
     : `[${r.id}] ${r.statement}`;
 }
 
-/** The issue body's lines for what an epic carries over from the old app. */
+/**
+ * The issue body's lines for what an epic carries over from the old app. The rules come from a
+ * map an agent read, so they are to be verified, not built wholesale: the new app may already do
+ * one, or differ on purpose. Only a rule verified missing that fits the story and how the new app
+ * is used is built; one that doesn't fit, or can't be verified, is listed in the pull request with
+ * why. The reviewer checks the same.
+ */
 export function legacyLines(l: EpicLegacy): string[] {
   if (l.features.length === 0) return [];
   return [
     "",
-    `Carried over from the old app (${l.features.join(", ")}): each business rule keeps its id.`,
-    ...l.rules.map((r) => `- [ ] ${ruleCriterion(r)}${at(r.code)}`),
+    `## Old app's rules to verify (${l.features.join(", ")})`,
+    "These come from the map of the old app, not from a person. Verify each one against this app's code before building anything for it: it may already be done here, or be different on purpose. Build a rule only when you verified it is missing and it fits this story and how this app is used; a missing rule that doesn't fit goes in the pull request under \"Not built\", with its id and why. Don't build a rule you couldn't verify: list it under \"Not verified\", with its id and why. Reviewer: check each rule was verified this way, and that nothing unverified or out of context was built.",
+    ...l.rules.map((r) => `- [ ] Verify: ${ruleCriterion(r)}${at(r.code)}`),
     ...l.contracts.map(
       (c) =>
-        `- [ ] [${c.id}] Contract test: for the same input, the call to ${c.target || c.name} sends the same payload as the legacy code did (fields, enum values and mappings below)`,
+        `- [ ] Verify: [${c.id}] for the same input, the call to ${c.target || c.name} sends the same payload as the legacy code did (fields, enum values and mappings below); add a contract test only where it doesn't`,
     ),
     ...(l.retired.length > 0
       ? [

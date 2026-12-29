@@ -210,10 +210,12 @@ describe("Product Studio hand-off", () => {
     ]);
     const body = issueBody(row, [], legacy);
     expect(body).toContain(
-      "- [ ] [BR-VALUATION-001] Over $2.5m needs a visit (changed from: Over $2m needs a visit) (legacy: R.java:3)",
+      "- [ ] Verify: [BR-VALUATION-001] Over $2.5m needs a visit (changed from: Over $2m needs a visit) (legacy: R.java:3)",
     );
     expect(body).toContain("- [BR-VALUATION-002] Fax the valuer: No fax any more");
-    expect(body).toContain("[CT-VALUATION-01] Contract test");
+    expect(body).toContain("- [ ] Verify: [CT-VALUATION-01] for the same input");
+    expect(body).toContain("## Old app's rules to verify");
+    expect(body).toMatch(/fits this story and how this app is used/);
     expect(body).toContain("`type` (string), one of: DESKTOP, VISIT");
   });
 
