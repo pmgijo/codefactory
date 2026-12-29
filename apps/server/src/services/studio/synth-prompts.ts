@@ -127,12 +127,7 @@ export function evidenceLines(doc: StudioDoc, evidence: StudioEvidence[], max = 
 
 function goals(vision: { text: string; goals: StudioGoal[] } | null): string {
   return vision
-    ? [
-        vision.text.slice(0, 8_000),
-        "",
-        "Goal ids:",
-        ...vision.goals.map((g) => `- ${g.id}: ${g.title}`),
-      ].join("\n")
+    ? [vision.text, "", "Goal ids:", ...vision.goals.map((g) => `- ${g.id}: ${g.title}`)].join("\n")
     : "No vision file yet.";
 }
 

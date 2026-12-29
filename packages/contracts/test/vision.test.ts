@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ParsedVision, parseProtectedAreas, parseVision, replaceGoal } from "../src";
+import {
+  ParsedVision,
+  parseProtectedAreas,
+  parseVision,
+  replaceGoal,
+  visionForReading,
+} from "../src";
 
 describe("vision parsing (§10.1)", () => {
   it("reads sections and splits protected areas into globs and topics", () => {
@@ -57,5 +63,33 @@ describe("replacing a goal", () => {
     const next = replaceGoal(file, "Books can be borrowed", ["A student can borrow a book"]);
     expect(parseVision(next).principles).toEqual(["Books can be borrowed"]);
     expect(replaceGoal(file, "Something else", ["x"])).toBe(file);
+  });
+});
+
+describe("what Studio reads of a long vision", () => {
+  const background = "Background. ".repeat(1_000);
+  const md = [
+    "# Vision",
+    "",
+    "## The product",
+    background,
+    "## Goals",
+    "- A starting-case top-up runs from stage 1 to stage 8",
+    "## History",
+    background,
+    "## Protected areas",
+    "- payments",
+  ].join("\n");
+
+  it("reads the goals and protected areas whole, and names the background it cut", () => {
+    const { text, cut } = visionForReading(md);
+    expect(text).toContain("A starting-case top-up runs from stage 1 to stage 8");
+    expect(text).toContain("- payments");
+    expect(cut).toEqual(["The product", "History"]);
+    expect(text.length).toBeLessThan(md.length);
+  });
+
+  it("cuts nothing from a short vision", () => {
+    expect(visionForReading("# V\n\n## Goals\n- One").cut).toEqual([]);
   });
 });

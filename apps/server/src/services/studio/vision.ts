@@ -1,9 +1,9 @@
 import {
   type Project,
-  STUDIO_VISION_READ_MAX,
   type StudioGoal,
   type StudioView,
   type StudioVisionDraft,
+  visionForReading,
 } from "@codefactory/contracts";
 import { badRequest, conflict } from "../errors";
 import { readVision } from "../factory/vision";
@@ -35,10 +35,13 @@ export function visionFile(project: Project): {
   };
 }
 
-/** What a scan reads of the vision: its text and goals, or null while there's no file. */
+/**
+ * What a scan reads of the vision: its text and goals, or null while there's no file. The goals,
+ * out of scope, quality bar and protected areas are always read whole; only background is cut.
+ */
 export function visionForScan(project: Project): { text: string; goals: StudioGoal[] } | null {
   const v = visionFile(project);
-  return v.exists ? { text: v.contents.slice(0, STUDIO_VISION_READ_MAX), goals: v.goals } : null;
+  return v.exists ? { text: visionForReading(v.contents).text, goals: v.goals } : null;
 }
 
 /**

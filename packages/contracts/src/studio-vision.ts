@@ -9,7 +9,7 @@ import { Id, Timestamp } from "./common";
 
 const Text = (max: number) => z.string().trim().max(max);
 
-/** How much of the vision file Studio's checks read; the rest is cut off. */
+/** How long a drafted vision aims to be; the background beyond it is what `visionForReading` cuts. */
 export const STUDIO_VISION_READ_MAX = 8_000;
 
 /** Turns one vision brainstorm holds. None is dropped, so nothing the person said gets lost. */

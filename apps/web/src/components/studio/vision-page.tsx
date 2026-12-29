@@ -1,18 +1,23 @@
 import { replaceGoal, type StudioView } from "@codefactory/contracts";
-import { ArrowLeft, MessagesSquare, Pencil, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, MessagesSquare, Pencil, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VisionEditor } from "@/components/factory/vision-editor";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useVision } from "@/lib/factory";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { cn } from "@/lib/utils";
 import { GoalCheck, uncheckedGoals } from "./goal-check";
 import { StartQuestion } from "./start-question";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
-import { VisionRead } from "./vision-read";
+import { VisionRead, visionSections } from "./vision-read";
 import { VisionTalk } from "./vision-talk";
 import { Working } from "./work-progress";
+
+/** The Markdown with every suggested goal put in place of the one it replaces. */
+const replaceAll = (text: string, all: { goal: string; better: string[] }[]) =>
+  all.reduce((t, a) => replaceGoal(t, a.goal, a.better), text);
 
 /** Write a paragraph and have the agent draft the whole vision file from it. */
 function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: () => void }) {
@@ -113,6 +118,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [talking, setTalking] = useState(false);
+  const [showDoc, setShowDoc] = useState(false);
   // Clearer goals picked while reading open in the editor, unsaved, like a draft.
   const [reworded, setReworded] = useState<{ key: string; contents: string } | null>(null);
   // Once a draft starts, the form has done its job: discarding the draft goes back to the file.
@@ -187,6 +193,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
               view={view}
               contents={text}
               onReplace={(goal, better) => change(replaceGoal(text, goal, better))}
+              onReplaceAll={(all) => change(replaceAll(text, all))}
             />
           )}
           renderPreview={(text) => <VisionRead contents={text} outline={false} />}
@@ -210,6 +217,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
             projectId={projectId}
             view={view}
             contents={vision.contents}
+            fill={!showDoc}
             onReplace={(goal, better) => {
               setReworded({
                 key: `${goal}:${Date.now()}`,
@@ -217,8 +225,35 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
               });
               setEditing(true);
             }}
+            onReplaceAll={(all) => {
+              setReworded({ key: `all:${Date.now()}`, contents: replaceAll(vision.contents, all) });
+              setEditing(true);
+            }}
           />
-          <VisionRead contents={vision.contents} />
+          {/* The whole file, folded: the goals above are what the gap analysis works from. */}
+          <button
+            type="button"
+            onClick={() => setShowDoc(!showDoc)}
+            aria-expanded={showDoc}
+            className="flex shrink-0 items-center gap-2 border-b border-border px-5 py-2 text-left text-xs hover:bg-accent/40"
+            data-testid="studio-vision-doc-toggle"
+          >
+            <ChevronRight
+              className={cn(
+                "size-3.5 text-muted-foreground transition-transform",
+                showDoc && "rotate-90",
+              )}
+            />
+            <span className="font-medium">The vision document</span>
+            <span className="text-muted-foreground">
+              {visionSections(vision.contents).sections.length} sections ·{" "}
+              {vision.contents.length.toLocaleString()} characters
+            </span>
+            <span className="ml-auto text-2xs text-muted-foreground">
+              {showDoc ? "Fold" : "Read it"}
+            </span>
+          </button>
+          {showDoc && <VisionRead contents={vision.contents} />}
         </>
       ) : null}
     </div>
