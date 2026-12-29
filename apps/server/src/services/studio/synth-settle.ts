@@ -223,6 +223,19 @@ export function buildChanges(
   return changes.filter((c) => c.op !== "add-capability" || !withWork.has(c.capabilityId));
 }
 
+const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+
+/**
+ * Work named after a gap's own sentence can be longer than a title may be, and one such title
+ * would refuse the whole result at the very end of a run.
+ */
+const fitChange = (c: StudioChange): StudioChange => ({ ...c, title: cut(c.title, 400) });
+const fitLeftOut = (all: StudioScan["leftOut"]): StudioScan["leftOut"] =>
+  all
+    .filter((l) => l.title)
+    .slice(0, 500)
+    .map((l) => ({ title: cut(l.title, 400), why: cut(l.why, 400) }));
+
 /** End the run: fill an empty map directly, or turn the proposal into changes to review. */
 export function settleRun(
   studio: StudioService,
@@ -233,7 +246,7 @@ export function settleRun(
   ctx: SettleContext,
 ): void {
   const direct = fillsDirectly(doc, ctx);
-  const changes = ctx.prebuilt ?? buildChanges(doc, proposed, runId, ctx);
+  const changes = (ctx.prebuilt ?? buildChanges(doc, proposed, runId, ctx)).map(fitChange);
   const disputes = changes.filter((c) => c.op === "dispute");
   const failedLine =
     ctx.failed > 0
@@ -276,7 +289,7 @@ export function settleRun(
               checkpoint: null,
               summary,
               changes: changes.length,
-              leftOut: ctx.leftOut ?? [],
+              leftOut: fitLeftOut(ctx.leftOut ?? []),
               funnel: ctx.funnel ?? null,
               counts: countBacklog(domains),
               finishedAt: studio.now().toISOString(),

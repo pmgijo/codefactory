@@ -16,8 +16,11 @@ import type { StudioService } from "./studio-service";
 export const WORDED = "Worded from the gap";
 const BATCH = 60;
 
+/** Tries at the same work before it is left with its own sentence. */
+const TRIES = 3;
+
 const Answer = z.object({
-  items: upTo(z.object({ id: someText(300), title: someText(120) }), BATCH).default([]),
+  items: upTo(z.object({ id: z.coerce.string().trim(), title: someText(120) }), BATCH).default([]),
 });
 
 const untitled = (c: StudioChange) =>
@@ -27,8 +30,8 @@ const untitled = (c: StudioChange) =>
   c.epic.source.label !== WORDED;
 
 export class StudioGapTitles {
-  /** Projects already asked this session, so a failed call isn't retried on every read. */
-  private readonly tried = new Set<string>();
+  /** How often the same work was asked about this session, so a failure isn't retried forever. */
+  private readonly tried = new Map<string, number>();
 
   constructor(private readonly studio: StudioService) {}
 
@@ -37,19 +40,21 @@ export class StudioGapTitles {
     const todo = doc.changes.filter(untitled).slice(0, BATCH);
     if (todo.length === 0) return;
     const key = `${projectId}:${todo.map((c) => c.id).join(",")}`;
-    if (this.tried.has(key) || this.studio.isRunning(projectId, "gap-titles")) return;
-    this.tried.add(key);
+    const tries = this.tried.get(key) ?? 0;
+    if (tries >= TRIES || this.studio.isRunning(projectId, "gap-titles")) return;
+    this.tried.set(key, tries + 1);
     const caps = new Map(doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c.name])));
     const prompt = [
       "Each line below is a gap a code check found in a product: what a capability does today and what it is missing.",
       "Word each as the work that closes it: a short action title a product owner understands, under 70 characters, starting with a verb, with no file names and no jargon.",
       'For example, "The MCP server view shows only a read-only list with no add or edit path" becomes "Let users add and edit MCP servers".',
       "",
-      'Answer as {"items": [{"id", "title"}]}, one per line, with the id as given.',
+      'Answer as one JSON object, {"items": [{"id", "title"}]}, with an item for every gap and its number as the id.',
       "",
       ...todo.map(
-        (c) =>
-          `[${c.id}] ${caps.get(c.capabilityId ?? "") ?? c.capability?.name ?? ""}: ${c.epic?.summary ?? c.after ?? ""}`,
+        // Numbered: given their own long ids, the agent shortens them and no title finds its work.
+        (c, i) =>
+          `[${i + 1}] ${caps.get(c.capabilityId ?? "") ?? c.capability?.name ?? ""}: ${c.epic?.summary ?? c.after ?? ""}`,
       ),
     ].join("\n");
     this.studio.runInBackground(projectId, "gap-titles", async () => {
@@ -63,7 +68,10 @@ export class StudioGapTitles {
       );
       if (!asked.ok) return;
       const titles = new Map(
-        asked.data.items.map((i) => [i.id, i.title.replace(/[.\s]+$/, "").slice(0, 120)]),
+        asked.data.items.flatMap((i) => {
+          const work = todo[Number(i.id) - 1];
+          return work ? [[work.id, i.title.replace(/[.\s]+$/, "").slice(0, 120)] as const] : [];
+        }),
       );
       this.studio.update(projectId, (d) => ({
         ...d,
