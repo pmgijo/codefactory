@@ -3,7 +3,9 @@ import {
   AddStudioSignalRequest,
   AddStudioSourceRequest,
   AdoptStudioIdeasRequest,
+  AnswerVisionIdeaRequest,
   AskAboutStudioChangeRequest,
+  CheckVisionGoalsRequest,
   ClearStudioRequest,
   ConfirmStudioBuiltRequest,
   DecideStudioChangesRequest,
@@ -16,6 +18,7 @@ import {
   type HandStudioStoriesResponse,
   ReworkStudioChangeRequest,
   RunStudioScanRequest,
+  SayInVisionTalkRequest,
   ScanLegacyModuleRequest,
   SetStudioStartRequest,
   SetStudioSystemRequest,
@@ -38,7 +41,12 @@ import { jsonBody } from "./validate";
  *
  * Vision: `vision/draft` starts the agent's draft of the vision file from a paragraph (409
  * `studio_vision_drafting` while one runs); DELETE discards it. The file itself is saved with
- * `PUT /api/projects/:id/vision`, as from the Vision tab.
+ * `PUT /api/projects/:id/vision`, as from the Vision tab. `vision/talk` says something in the
+ * brainstorm before it (409 `studio_vision_talk_busy` while the agent answers, 400
+ * `studio_vision_talk_full`); `vision/talk/ideas/:ideaId` answers a suggestion (404
+ * `studio_vision_idea`); `vision/talk/draft` drafts the file from it (400
+ * `studio_vision_talk_empty`); DELETE starts over. `vision/check` says which goals are too
+ * general to check (409 `studio_vision_checking`, 400 `studio_vision_no_goals`).
  *
  * Sources: POST adds a file, folder (inside the project folder; 400 `studio_source_outside`,
  * `studio_source_missing`, `studio_source_kind`; 409 `studio_source_duplicate`) or note;
@@ -111,6 +119,21 @@ export function projectStudioRoutes(s: AppServices) {
       c.json<StudioView>(s.studio.vision.draft(id(c), c.req.valid("json").paragraph)),
     )
     .delete("/:id/studio/vision/draft", (c) => c.json<StudioView>(s.studio.vision.discard(id(c))))
+    .post("/:id/studio/vision/talk", jsonBody(SayInVisionTalkRequest), (c) =>
+      c.json<StudioView>(s.studio.visionTalk.say(id(c), c.req.valid("json").text)),
+    )
+    .delete("/:id/studio/vision/talk", (c) => c.json<StudioView>(s.studio.visionTalk.clear(id(c))))
+    .post("/:id/studio/vision/talk/draft", (c) =>
+      c.json<StudioView>(s.studio.vision.draftFromTalk(id(c))),
+    )
+    .put("/:id/studio/vision/talk/ideas/:ideaId", jsonBody(AnswerVisionIdeaRequest), (c) =>
+      c.json<StudioView>(
+        s.studio.visionTalk.answer(id(c), c.req.param("ideaId"), c.req.valid("json").answer),
+      ),
+    )
+    .post("/:id/studio/vision/check", jsonBody(CheckVisionGoalsRequest), (c) =>
+      c.json<StudioView>(s.studio.goalCheck.start(id(c), c.req.valid("json").contents)),
+    )
     .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), async (c) =>
       c.json<StudioView>(await s.studio.scans.addSource(id(c), c.req.valid("json"))),
     )

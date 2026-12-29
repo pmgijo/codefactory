@@ -39,6 +39,8 @@ import { StudioStories } from "./stories";
 import { studioSummary } from "./summary";
 import { StudioSynthesis } from "./synthesis";
 import { StudioVision, visionFile } from "./vision";
+import { StudioGoalCheckWork } from "./vision-check";
+import { StudioVisionTalkWork } from "./vision-talk";
 
 /** A one-shot utility-model call (`UtilityService.complete`); null when no model answered. */
 export type StudioComplete = (
@@ -101,8 +103,12 @@ export class StudioService {
   private readonly running = new Set<string>();
   /** One area or app at a time: what the areas are, and the work on each. */
   readonly areas: StudioAreasWork = new StudioAreasWork(this);
-  /** The vision file, drafted from a paragraph. */
+  /** The vision file, drafted from a paragraph or the brainstorm. */
   readonly vision: StudioVision = new StudioVision(this);
+  /** The brainstorm that comes before the vision. */
+  readonly visionTalk: StudioVisionTalkWork = new StudioVisionTalkWork(this);
+  /** Which of the vision's goals are too general to compare the code with. */
+  readonly goalCheck: StudioGoalCheckWork = new StudioGoalCheckWork(this);
   /** Sources: what Studio reads beside the code. */
   readonly scans: StudioScans = new StudioScans(this);
   /** The evidence layer: sources read into claims, each backing a capability. */

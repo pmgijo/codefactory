@@ -64,9 +64,12 @@ export function studioWorking(view: StudioView | undefined): boolean {
   );
 }
 
-/** Whether a question about a change waits for its answer. */
+/** Whether an answer the person waits for is on its way: about a change, or on the vision. */
 const answering = (view: StudioView | undefined) =>
-  view?.doc.changes.some((c) => c.asks.some((a) => a.status === "running")) ?? false;
+  view !== undefined &&
+  (view.doc.changes.some((c) => c.asks.some((a) => a.status === "running")) ||
+    view.doc.vision.check?.status === "checking" ||
+    (view.doc.vision.talk?.turns.some((t) => t.status === "thinking") ?? false));
 
 export function useStudio(projectId: string, enabled = true) {
   const client = useClient();

@@ -12,6 +12,7 @@ import {
   type StudioSourcePurpose,
   type StudioStart,
   StudioView,
+  type StudioVisionIdeaAnswer,
   type UpdateLegacyFeatureRequest,
   type UpdateLegacyRuleRequest,
   type UpdateStudioAreaRequest,
@@ -31,6 +32,18 @@ export interface StudioApi {
    */
   draftVision(projectId: string, paragraph: string): Promise<StudioView>;
   discardVision(projectId: string): Promise<StudioView>;
+  /** Say something in the brainstorm before the vision; 409 while the agent still answers. */
+  sayInVision(projectId: string, text: string): Promise<StudioView>;
+  answerVisionIdea(
+    projectId: string,
+    ideaId: string,
+    answer: StudioVisionIdeaAnswer,
+  ): Promise<StudioView>;
+  /** Draft the vision file from the brainstorm, like `draftVision`. */
+  draftVisionFromTalk(projectId: string): Promise<StudioView>;
+  clearVisionTalk(projectId: string): Promise<StudioView>;
+  /** Check which goals of this Markdown are too general; the result is in the view's record. */
+  checkVisionGoals(projectId: string, contents: string): Promise<StudioView>;
   /** 400 `studio_source_outside`, `studio_source_missing`, `studio_source_kind`; 409 duplicate. */
   addSource(
     projectId: string,
@@ -149,6 +162,17 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     view: (id) => get(base(id), asView),
     draftVision: (id, paragraph) => post(`${base(id)}/vision/draft`, { paragraph }, asView),
     discardVision: (id) => call("DELETE", `${base(id)}/vision/draft`, undefined, asView),
+    sayInVision: (id, text) => post(`${base(id)}/vision/talk`, { text }, asView),
+    answerVisionIdea: (id, ideaId, answer) =>
+      call(
+        "PUT",
+        `${base(id)}/vision/talk/ideas/${encodeURIComponent(ideaId)}`,
+        { answer },
+        asView,
+      ),
+    draftVisionFromTalk: (id) => post(`${base(id)}/vision/talk/draft`, {}, asView),
+    clearVisionTalk: (id) => call("DELETE", `${base(id)}/vision/talk`, undefined, asView),
+    checkVisionGoals: (id, contents) => post(`${base(id)}/vision/check`, { contents }, asView),
     addSource: (id, req) => post(`${base(id)}/sources`, req, asView),
     setSourcePurpose: (id, s, purpose) =>
       post(`${base(id)}/sources/${enc(s)}/purpose`, purpose, asView),

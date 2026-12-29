@@ -4,8 +4,8 @@ import type { StudioPageKey } from "./studio-nav";
 import { pendingChanges } from "./synth-bits";
 
 /**
- * Product Studio's four steps, and what to do next. Discovery has three pages (what exists
- * today, the vision, the sources); the others have one each.
+ * Product Studio's four steps, and what to do next. Discovery has three pages (the vision,
+ * what exists today, the sources); the others have one each.
  */
 export type PhaseKey = "understand" | "compare" | "decide" | "build";
 
@@ -13,8 +13,8 @@ export const PHASES: { key: PhaseKey; label: string; page: StudioPageKey; about:
   {
     key: "understand",
     label: "Discovery",
-    page: "current",
-    about: "What exists today, what the product is for, and what people ask for",
+    page: "vision",
+    about: "What the product is for, what exists today, and what people ask for",
   },
   {
     key: "compare",
@@ -80,13 +80,10 @@ export interface NextStep {
 /** The first thing still to do, in order; null while the studio works on it. */
 export function nextStep(view: StudioView): NextStep | null {
   if (view.doc.scans[0]?.status === "running") return null;
-  if (!existingDone(view)) {
-    // Reading what exists goes on by itself, so the vision can be written meanwhile.
-    if (view.vision.goals.length === 0 && studioWorking(view))
-      return { page: "vision", label: "Write the target vision" };
+  // What to achieve comes before what exists, so the current app doesn't limit it.
+  if (view.vision.goals.length === 0) return { page: "vision", label: "Set the target vision" };
+  if (!existingDone(view))
     return studioWorking(view) ? null : { page: "current", label: "Read what exists today" };
-  }
-  if (view.vision.goals.length === 0) return { page: "vision", label: "Write the target vision" };
   const waiting = waitingWords(view.doc);
   if (waiting) return { page: "review", label: `Decide on ${waiting}` };
   const all = stories(view);

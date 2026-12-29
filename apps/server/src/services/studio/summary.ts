@@ -18,7 +18,12 @@ export function studioSummary(input: {
 }): OverviewAnalysis | null {
   const { doc } = input;
   const used =
-    doc.codebase || doc.currentApp || doc.sources.length || doc.scans.length || doc.domains.length;
+    doc.codebase ||
+    doc.currentApp ||
+    doc.sources.length ||
+    doc.scans.length ||
+    doc.domains.length ||
+    doc.vision.talk;
   if (!used) return null;
   const caps = doc.domains.flatMap((d) => d.capabilities);
   const stories = caps.flatMap((c) => c.epics.flatMap((e) => e.stories));

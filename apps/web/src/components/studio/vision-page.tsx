@@ -1,14 +1,17 @@
-import type { StudioView } from "@codefactory/contracts";
-import { Loader2, Pencil, Sparkles } from "lucide-react";
+import { replaceGoal, type StudioView } from "@codefactory/contracts";
+import { ArrowLeft, Loader2, MessagesSquare, Pencil, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VisionEditor } from "@/components/factory/vision-editor";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useVision } from "@/lib/factory";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { GoalCheck, uncheckedGoals } from "./goal-check";
+import { StartQuestion } from "./start-question";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
 import { VisionRead } from "./vision-read";
+import { VisionTalk } from "./vision-talk";
 
 /** Write a paragraph and have the agent draft the whole vision file from it. */
 function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: () => void }) {
@@ -51,6 +54,7 @@ function ParagraphForm({ projectId, onCancel }: { projectId: string; onCancel?: 
 function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }) {
   const draft = view.doc.vision.draft;
   const retry = useStudioAction(projectId, (c, id, p: string) => c.studio.draftVision(id, p));
+  const again = useStudioCommand(projectId, (c, id) => c.studio.draftVisionFromTalk(id));
   const discard = useStudioCommand(projectId, (c, id) => c.studio.discardVision(id));
   if (!draft) return null;
   if (draft.status === "failed") {
@@ -60,8 +64,8 @@ function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }
         <div className="flex gap-2">
           <Button
             size="sm"
-            onClick={() => retry.mutate(draft.paragraph)}
-            disabled={retry.isPending}
+            onClick={() => (draft.from === "talk" ? again.mutate() : retry.mutate(draft.paragraph))}
+            disabled={retry.isPending || again.isPending}
           >
             Try again
           </Button>
@@ -84,7 +88,7 @@ function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }
         <Sparkles className="size-3.5 text-status-waiting" />
       )}
       {drafting
-        ? "The agent is drafting the vision file from your paragraph."
+        ? `The agent is drafting the vision file from your ${draft.from === "talk" ? "brainstorm" : "paragraph"}.`
         : "The agent's draft is in the editor. Check the changes, then save it, or discard it."}
       <Button size="sm" variant="ghost" className="ml-auto" onClick={() => discard.mutate()}>
         {drafting ? "Discard" : "Discard draft"}
@@ -94,37 +98,62 @@ function DraftPanel({ projectId, view }: { projectId: string; view: StudioView }
 }
 
 /**
- * Product Studio's vision: the project's vision file, the same one the factory works to. It opens
- * as a document to read (sections, numbered goals, an outline); Edit opens the markdown beside a
- * live preview, and saving writes the file. A draft from a paragraph opens in the editor, where
- * saving it is the approval.
+ * Product Studio's vision: the project's vision file, the same one the factory works to. Without
+ * one the page is a brainstorm (`VisionTalk`) that ends in a draft. The file opens as a document
+ * to read (sections, numbered goals, an outline); Edit opens the markdown beside a live preview,
+ * and saving writes the file. A draft opens in the editor, where saving it is the approval.
  */
 export function VisionPage({ projectId, view }: { projectId: string; view: StudioView }) {
-  const draft = view.doc.vision.draft;
+  const { draft, talk, check } = view.doc.vision;
   const { data: vision } = useVision(projectId);
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [talking, setTalking] = useState(false);
+  // Clearer goals picked while reading open in the editor, unsaved, like a draft.
+  const [reworded, setReworded] = useState<{ key: string; contents: string } | null>(null);
   // Once a draft starts, the form has done its job: discarding the draft goes back to the file.
   const drafted = Boolean(draft);
   useEffect(() => {
     if (drafted) setAsking(false);
   }, [drafted]);
   const discard = useStudioCommand(projectId, (c, id) => c.studio.discardVision(id));
+  const checkGoals = useStudioAction(projectId, (c, id, contents: string) =>
+    c.studio.checkVisionGoals(id, contents),
+  );
   const exists = view.vision.exists;
   const showForm = !draft && asking;
   // A ready draft is always shown in the editor, to check and save.
   const edit = editing || draft?.status === "ready";
+  const showTalk = !draft && !edit && !showForm && (talking || !exists);
+  // What the project is shapes the agent's questions, so it is asked first, once.
+  const older = view.doc.sources.some((s) => s.kind === "legacy" || s.kind === "site");
+  const start = showTalk && !talk && !view.doc.start && !view.doc.codebase && !older;
+  const done = () => {
+    if (draft) discard.mutate();
+    setEditing(false);
+    setReworded(null);
+  };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <StudioHeader projectId={projectId} view={view} page="vision" title="Target vision">
-        {!draft && !showForm && (
+        {showTalk && exists && (
+          <Button variant="outline" onClick={() => setTalking(false)}>
+            <ArrowLeft /> Back to the vision
+          </Button>
+        )}
+        {!draft && !showForm && !edit && !showTalk && (
+          <Button variant="outline" onClick={() => setTalking(true)}>
+            <MessagesSquare /> {talk ? "Continue the brainstorm" : "Brainstorm"}
+          </Button>
+        )}
+        {!draft && !showForm && !edit && (
           <Button variant="outline" onClick={() => setAsking(true)}>
             <Sparkles /> Draft from a paragraph
           </Button>
         )}
-        {exists && !edit && (
+        {!edit && !draft && !showForm && (
           <Button variant="outline" onClick={() => setEditing(true)}>
-            <Pencil /> Edit
+            <Pencil /> {exists ? "Edit" : "Write it yourself"}
           </Button>
         )}
       </StudioHeader>
@@ -143,40 +172,50 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
           projectId={projectId}
           compact
           proposed={
-            draft?.status === "ready" ? { key: draft.updatedAt, contents: draft.contents } : null
+            draft?.status === "ready"
+              ? { key: draft.updatedAt, contents: draft.contents }
+              : reworded
           }
-          onCancel={() => {
-            if (draft) discard.mutate();
-            setEditing(false);
-          }}
+          onCancel={done}
+          renderNotice={(text, change) => (
+            <GoalCheck
+              projectId={projectId}
+              view={view}
+              contents={text}
+              onReplace={(goal, better) => change(replaceGoal(text, goal, better))}
+            />
+          )}
           renderPreview={(text) => <VisionRead contents={text} outline={false} />}
-          onSaved={() => {
-            if (draft) discard.mutate();
+          onSaved={(contents) => {
+            done();
             setAsking(false);
-            setEditing(false);
+            setTalking(false);
+            if (check?.status !== "checking" && uncheckedGoals(contents, check).length > 0)
+              checkGoals.mutate(contents);
           }}
         />
-      ) : !exists ? (
-        !showForm &&
-        !draft && (
-          <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-6 py-16 text-center">
-            <h3 className="text-base font-semibold">No target vision yet</h3>
-            <p className="text-sm text-muted-foreground">
-              It says where the product should end up: its goals, users and quality bar. The gap
-              analysis measures what exists against it.
-            </p>
-            <div className="flex gap-2">
-              <Button onClick={() => setEditing(true)}>
-                <Pencil /> Write the target vision
-              </Button>
-              <Button variant="outline" onClick={() => setAsking(true)}>
-                <Sparkles /> Draft from a paragraph
-              </Button>
-            </div>
-          </div>
+      ) : showTalk ? (
+        start ? (
+          <StartQuestion projectId={projectId} view={view} />
+        ) : (
+          <VisionTalk projectId={projectId} view={view} />
         )
-      ) : vision ? (
-        <VisionRead contents={vision.contents} />
+      ) : exists && vision ? (
+        <>
+          <GoalCheck
+            projectId={projectId}
+            view={view}
+            contents={vision.contents}
+            onReplace={(goal, better) => {
+              setReworded({
+                key: `${goal}:${Date.now()}`,
+                contents: replaceGoal(vision.contents, goal, better),
+              });
+              setEditing(true);
+            }}
+          />
+          <VisionRead contents={vision.contents} />
+        </>
       ) : null}
     </div>
   );

@@ -9,6 +9,7 @@ import type { z } from "zod";
 import type { StudioApi } from "../studio-api";
 import { sampleAreas, sampleCodebase } from "./studio-codebase-sample";
 import { sampleBacklog, sampleDebate, sampleEvidence, sampleLegacy } from "./studio-sample";
+import { mockVisionTalk } from "./studio-vision";
 
 /**
  * Product Studio in the mock: one in-memory record per project, so the pages can be tried
@@ -682,12 +683,14 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       return change(projectId, (d) => ({
         ...d,
         vision: {
+          ...d.vision,
           draft: { paragraph, contents, status: "ready", error: null, updatedAt: now() },
         },
       }));
     },
     discardVision: async (projectId) =>
-      change(projectId, (d) => ({ ...d, vision: { draft: null } })),
+      change(projectId, (d) => ({ ...d, vision: { ...d.vision, draft: null } })),
+    ...mockVisionTalk(change),
   };
   return client;
 }

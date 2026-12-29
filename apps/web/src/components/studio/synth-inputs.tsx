@@ -2,7 +2,7 @@ import { STUDIO_CODE_SOURCE, type StudioView } from "@codefactory/contracts";
 
 /** One of synthesis's three inputs: what it holds now, whether it's ready, and what it gives. */
 export interface SynthInput {
-  page: "current" | "vision" | "sources";
+  page: "vision" | "current" | "sources";
   label: string;
   /** What it holds now, in a few words ("62 built", "4 goals"). */
   value: string;
@@ -11,7 +11,7 @@ export interface SynthInput {
   gives: string;
 }
 
-/** Current state, Vision and Sources, as synthesis reads them. */
+/** Vision, Current state and Sources, as synthesis reads them. */
 export function synthInputs(view: StudioView): SynthInput[] {
   const cb = view.doc.codebase;
   const built = (cb?.asIs ?? []).reduce((n, d) => n + d.capabilities.length, 0);
@@ -24,6 +24,13 @@ export function synthInputs(view: StudioView): SynthInput[] {
   const off = fromSources.length - claims;
   return [
     {
+      page: "vision",
+      label: "Target vision",
+      value: view.vision.goals.length > 0 ? `${view.vision.goals.length} goals` : "Not set",
+      ready: view.vision.goals.length > 0,
+      gives: "Goals that rank the gaps",
+    },
+    {
       page: "current",
       label: "What exists",
       value: !view.code.real
@@ -35,13 +42,6 @@ export function synthInputs(view: StudioView): SynthInput[] {
             : "Not read yet",
       ready: !view.code.real || cb?.status === "done",
       gives: "So nothing built is proposed",
-    },
-    {
-      page: "vision",
-      label: "Target vision",
-      value: view.vision.goals.length > 0 ? `${view.vision.goals.length} goals` : "Not set",
-      ready: view.vision.goals.length > 0,
-      gives: "Goals that rank the gaps",
     },
     {
       page: "sources",

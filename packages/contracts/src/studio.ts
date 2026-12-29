@@ -21,6 +21,7 @@ import {
 } from "./studio-evidence";
 import { StudioLegacyScan, StudioParity, StudioParityItem } from "./studio-legacy";
 import { StudioClause, StudioSignal } from "./studio-signals";
+import { StudioVision } from "./studio-vision";
 
 /**
  * Product Studio (`docs/product-studio.md`): the product loop in front of the factory. A project's
@@ -49,27 +50,6 @@ export const StudioGoal = z.object({
   title: Text(1_000).min(1),
 });
 export type StudioGoal = z.infer<typeof StudioGoal>;
-
-/**
- * The agent's draft of the vision file, from the person's paragraph and the file as it stands:
- * the whole Markdown, for them to review and save in the vision editor. `drafting` while the
- * agent writes; `failed` with `error` if it couldn't. Saving the file is the approval; the draft
- * is then discarded.
- */
-export const StudioVisionDraft = z.object({
-  paragraph: Text(8_000),
-  contents: z.string().max(200_000).default(""),
-  status: z.enum(["drafting", "ready", "failed"]),
-  error: z.string().nullable().default(null),
-  updatedAt: Timestamp,
-});
-export type StudioVisionDraft = z.infer<typeof StudioVisionDraft>;
-
-/** The vision itself is the project's vision file; the record keeps only a draft of it. */
-export const StudioVision = z.object({
-  draft: StudioVisionDraft.nullable().default(null),
-});
-export type StudioVision = z.infer<typeof StudioVision>;
 
 /**
  * Something a scan reads beside the code. `file` and `folder` are paths inside the project's
@@ -517,7 +497,7 @@ export const StudioDoc = z.object({
     .object({ hash: z.string().max(64), at: Timestamp })
     .nullable()
     .default(null),
-  vision: StudioVision.default({ draft: null }),
+  vision: StudioVision.default({ draft: null, talk: null, check: null }),
   sources: z.array(StudioSource).default([]),
   /** Newest first, at most `STUDIO_SCANS_KEPT`. */
   scans: z.array(StudioScan).default([]),

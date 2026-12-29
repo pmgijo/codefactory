@@ -130,16 +130,19 @@ export function VisionEditor({
   compact = false,
   onCancel,
   renderPreview,
+  renderNotice,
 }: {
   projectId: string;
   /** A Cancel button beside Save, which asks first when there are unsaved changes. */
   onCancel?: () => void;
   /** Product Studio: a live preview of the draft in place of the parsed sections. */
   renderPreview?: (draft: string) => ReactNode;
+  /** Product Studio: a panel over the editor that can change what is in it (unsaved). */
+  renderNotice?: (draft: string, change: (next: string) => void) => ReactNode;
   /** Product Studio: its page already says what the vision is for, and its text is a size down. */
   compact?: boolean;
   proposed?: { key: string; contents: string } | null;
-  onSaved?: () => void;
+  onSaved?: (contents: string) => void;
 }) {
   const client = useClient();
   const queryClient = useQueryClient();
@@ -187,7 +190,7 @@ export function VisionEditor({
             ? { action: { label: "Open", onClick: () => window.open(res.pr?.url, "_blank") } }
             : {}),
         });
-      onSaved?.();
+      onSaved?.(res.contents);
     },
     onError: (e) => toast.error("Couldn't save the vision", { description: e.message }),
   });
@@ -234,6 +237,7 @@ export function VisionEditor({
           {exists ? "Save" : "Create vision file"}
         </Button>
       </div>
+      {draft !== null && renderNotice?.(draft, setDraft)}
       <div ref={split} className="flex min-h-0 flex-1">
         <div
           className={cn("min-w-0 flex-1", !renderPreview && "border-r border-border")}

@@ -1,3 +1,5 @@
+import { STUDIO_VISION_READ_MAX } from "@codefactory/contracts";
+
 /**
  * Prompts for Product Studio's utility-model jobs, and the parsing of their answers. Each job
  * asks for one JSON object and nothing else; `parseJsonObject` finds it even inside a fence or
@@ -40,27 +42,40 @@ export function visionMarkdown(text: string | null): string | null {
   return start < 0 ? null : `${body.slice(start).trim()}\n`;
 }
 
-/** The prompt that turns the person's paragraph into the vision file. */
+/** What the vision is written from: the person's paragraph, or their brainstorm as text. */
+export interface VisionSource {
+  from: "paragraph" | "talk";
+  text: string;
+}
+
+/** The prompt that turns what the person said into the vision file. */
 export function visionPrompt(
-  paragraph: string,
+  source: VisionSource,
   current: { exists: boolean; contents: string },
 ): string {
+  const words = source.from === "talk" ? "brainstorm" : "paragraph";
   return [
-    "Rewrite this project's vision file from the person's paragraph below.",
+    `Rewrite this project's vision file from the person's ${words} below.`,
     "",
     "Keep the file's shape: a `# Vision` heading, one or two plain sentences on who the product is for and what it does for them, then these `##` sections with `-` bullets:",
-    "- Goals: three to six goals, each a short phrase with how anyone would know it was met (measurable where the paragraph allows).",
+    `- Goals: one bullet for each thing someone must be able to do and each rule or message that matters, as many as the ${words} supports. Each says who can do what, with the limits, times and conditions given, clearly enough to check the code against: "Overdue reminders: a student gets an email the day after a loan is due." Never fold several into one general goal ("everyone stays informed").`,
     "- Target users: who uses it and what they need.",
     "- Principles: how the work should be done.",
     "- Out of scope: what must never be proposed.",
-    "- Quality bar: what every change must meet.",
+    "- Quality bar: what every change must meet, including anything the person wants everywhere in the product, such as working on a phone.",
     "- Protected areas: paths (globs in backticks) and topics that always need a person.",
     "",
-    "Take goals, users and scope from the paragraph. Keep what the current file says where the paragraph doesn't change it, and keep its protected areas, principles and quality bar unless the paragraph says otherwise. Don't invent facts the paragraph doesn't support.",
+    `Take goals, users and scope from the ${words}. Keep what the current file says where the ${words} doesn't change it, and keep its protected areas, principles and quality bar unless the ${words} says otherwise. Don't invent facts the ${words} doesn't support: where a goal was left general, keep it general rather than make up the detail.`,
+    ...(source.from === "talk"
+      ? [
+          "In the brainstorm, a suggestion counts only when the person said yes to it or asked for the same thing themselves. Put those they said no to under Out of scope, and those for later there too, ending in (later). Leave out the ones not answered.",
+        ]
+      : []),
+    `Keep the whole file under ${STUDIO_VISION_READ_MAX - 500} characters, by using fewer words rather than fewer goals.`,
     "",
-    "Paragraph:",
+    source.from === "talk" ? "Brainstorm:" : "Paragraph:",
     '"""',
-    paragraph,
+    source.text,
     '"""',
     "",
     current.exists ? "The current file:" : "There's no vision file yet. This is the template:",

@@ -35,8 +35,8 @@ import { ProjectSessions } from "./project-sessions";
 const STUDIO_STEPS = [
   {
     label: "Discovery",
-    page: "current",
-    pages: ["current", "vision", "sources", "evidence"],
+    page: "vision",
+    pages: ["vision", "current", "sources", "evidence"],
     icon: Layers,
   },
   {

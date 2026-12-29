@@ -40,7 +40,7 @@ export function StatusCard({
     ? view
       ? nextStep(view)
       : null
-    : { page: "current", label: "Read what exists today" };
+    : { page: "vision", label: "Start with the vision" };
   return (
     <section
       aria-label="Where it stands"
@@ -57,7 +57,7 @@ export function StatusCard({
           <p className="text-2xs text-muted-foreground">
             {a && known
               ? `${a.built} built · ${a.partial} partly built · ${a.missing} missing`
-              : "Product Studio reads the code, then shows what is built and what is missing."}
+              : "Say what you want to achieve; Product Studio reads the code and shows what is built and what is missing."}
           </p>
         </div>
         {next && <NextButton projectId={project.id} next={next} />}

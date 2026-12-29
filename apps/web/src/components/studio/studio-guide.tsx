@@ -11,7 +11,7 @@ import { synthInputs } from "./synth-inputs";
 const ABOUT: Record<StudioPageKey, string> = {
   current: "What people already have today, and what this project's code does so far.",
   vision:
-    "Where the product should end up: its goals, users and quality bar. Gaps are measured against this.",
+    "Start here: where the product should end up. Gaps are measured against its goals, so be specific.",
   sources:
     "What documents and people say the product needs. Each is read into short findings. Optional.",
   evidence:

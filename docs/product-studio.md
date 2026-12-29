@@ -6,15 +6,15 @@ Switched on, the sidebar's **Product** section lists Studio's four steps for the
 
 | Step | Pages | What the person does |
 |---|---|---|
-| **Discovery** | What exists, Target vision, Sources | Say what the project is; let Studio read what exists; write the goals; optionally add documents |
+| **Discovery** | Target vision, What exists, Sources | Say what the project is; brainstorm what it should become; let Studio read what exists; optionally add documents |
 | **Gap analysis** | Gap analysis | Press **Find the gaps** |
 | **Decisions** | Decisions | Say yes or no to each gap, most valuable first |
 | **Backlog** | Backlog | Send accepted stories to the factory |
 
 The first question is **what you are doing with the project**: modernising an old app, improving the app in the repository, or building something new. It decides what "What exists" asks for, and can be changed later. It stays in the title row as **Project type**, a small menu that says what each choice means; while an old app is added the project is a modernisation, and the menu can remove that app (its website and its code separately).
 
-1. **What exists.** This app's code (below) and, when modernising, the old app first.
-2. **Target vision.** Where the product should end up. The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there is the approval. In a GitHub project saving also opens a pull request with the file: the dialog says so before you save, and the result names the pull request, or why there is none. Its goals are numbered `g1`, `g2`… for comparisons to cite.
+1. **Target vision.** Where the product should end up, settled before looking at what exists so the current app doesn't limit it. The project's vision file (`.codefactory/VISION.md`, §10.1), the same one the factory scores work against. Without a file the page is a **brainstorm** (`vision-talk.ts`): the person says what they want, and the utility model asks one question at a time and suggests what may be missing, until who uses it, what they can do, the rules, who is told what, the scope and the quality are covered. A suggestion counts only once the person says yes; no and later go under Out of scope. It can be left and carried on, and **Draft the vision** works at any point. **Draft from a paragraph** has the utility model rewrite the whole file from what you write, keeping what still holds; the draft opens in the vision editor, and saving it there is the approval. In a GitHub project saving also opens a pull request with the file: the dialog says so before you save, and the result names the pull request, or why there is none. Its goals are numbered `g1`, `g2`… for comparisons to cite. Each goal is checked for being specific enough to compare the code with (`vision-check.ts`), after a draft, after a save, or on request: a goal that is too general shows what it leaves open and clearer goals to use instead. The check only advises.
+2. **What exists.** This app's code (below) and, when modernising, the old app first.
 3. **Sources** (optional). What Studio reads beside the code, each with how much evidence it gave. One **Add source** button opens a small searchable menu, and the chosen kind opens its form in a side panel; with no sources yet, the kinds show as cards. The kinds: **Paste**, **File** (.docx, .vtt, .srt, .html, .txt), **Link** (a public page), **Teams** (a meeting or chat, through the Teams sign-in), **Confluence** (a page, through the Atlassian sign-in and its MCP server, as Jira uses), **SharePoint** (a file or folder, through the Microsoft sign-in; that sign-in also asks to read files), and a **project file, folder or note**. The first six are read the way Requirements reads its sources, with the same readers and the same form. A read source's text is tidied and masked like a brief's and kept in the data folder (`studio-sources`), never in the project. Adding a source only reads it into **findings** (below); the **Findings** tab lists every claim by source.
 4. **Gap analysis.** The one step that proposes changes to the map (below). One card shows what goes in, what happens and what comes out, with the latest run, its cost and the button at the bottom. Under it, each topic the panel debated is a row with what they agreed; it opens to the draft and each specialist's answer. Earlier runs are in the menu beside it.
 5. **Decisions.** Questions only the person can settle, then the five most valuable gaps, then the rest by area, folded (`review-tiers.ts`). On a phone a gap opens over the list.
@@ -125,9 +125,9 @@ A drafted change signal waits under Decisions the same way.
 
 1. Start Code Factory with Studio on (above), and add the repository as a project if it isn't one yet.
 2. Make sure an agent is installed and signed in (Settings, Agents): every Studio agent call uses the utility model.
-3. **Discovery**: say what the project is. When modernising, give the old app's web address or code. Press **Read the code**; the comparison with the old app starts by itself when both are read.
-4. **Target vision**: if the vision file is thin, use **Draft from a paragraph** while the reading goes on, check the draft and save it.
-5. **Gap analysis**: **Find the gaps**, or for a big repository **Find the areas** and analyse them one by one (step 3's reading isn't needed then).
+3. **Target vision**: say what the project is, then brainstorm what you want it to become, answer the suggestions and **Draft the vision**. Reword the goals it calls too general, then save.
+4. **What exists**: press **Read the code**. When modernising, give the old app's web address or code too; the comparison with it starts by itself when both are read.
+5. **Gap analysis**: **Find the gaps**, or for a big repository **Find the areas** and analyse them one by one (step 4's reading isn't needed then).
 6. **Decisions**: answer the top five, then the rest. **Backlog**: send what you accepted to the factory.
 
 ## Storage

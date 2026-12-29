@@ -39,6 +39,25 @@ describe("Product Studio contracts", () => {
           status: "ready",
           updatedAt: at,
         },
+        talk: {
+          turns: [
+            {
+              id: "t1",
+              said: "Brokers should get an answer the same day.",
+              status: "done",
+              question: "What if it is turned down?",
+              ideas: [{ id: "i1", text: "A broker can appeal", answer: "later" }],
+              at,
+            },
+          ],
+          covered: ["users"],
+        },
+        check: {
+          status: "done",
+          checked: ["Same-day decisions"],
+          vague: [{ goal: "Same-day decisions", why: "Whose?", better: ["A broker gets…"] }],
+          at,
+        },
       },
       domains: [
         {

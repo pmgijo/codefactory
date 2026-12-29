@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { Id, Timestamp } from "./common";
+
+/**
+ * How Product Studio helps the person write the project's vision file: a brainstorm that ends in
+ * a draft, and a check that each goal is specific enough to compare the code with. The vision
+ * itself stays the file (`.codefactory/VISION.md`, §10.1).
+ */
+
+const Text = (max: number) => z.string().trim().max(max);
+
+/** How much of the vision file Studio's checks read; the rest is cut off. */
+export const STUDIO_VISION_READ_MAX = 8_000;
+
+/** Turns one vision brainstorm holds. None is dropped, so nothing the person said gets lost. */
+export const STUDIO_VISION_TURNS_MAX = 60;
+
+/**
+ * The agent's draft of the vision file, from the person's paragraph or their brainstorm (`from`)
+ * and the file as it stands: the whole Markdown, for them to review and save in the vision
+ * editor. `drafting` while the agent writes; `failed` with `error` if it couldn't. Saving the
+ * file is the approval; the draft is then discarded.
+ */
+export const StudioVisionDraft = z.object({
+  from: z.enum(["paragraph", "talk"]).default("paragraph"),
+  /** Empty for a draft from the brainstorm. */
+  paragraph: Text(8_000),
+  contents: z.string().max(200_000).default(""),
+  status: z.enum(["drafting", "ready", "failed"]),
+  error: z.string().nullable().default(null),
+  updatedAt: Timestamp,
+});
+export type StudioVisionDraft = z.infer<typeof StudioVisionDraft>;
+
+/** What a vision brainstorm makes sure to cover. */
+export const StudioVisionTopic = z.enum([
+  "users",
+  "journeys",
+  "rules",
+  "messages",
+  "scope",
+  "quality",
+]);
+export type StudioVisionTopic = z.infer<typeof StudioVisionTopic>;
+
+/** The person's word on something the agent suggested; it stays a suggestion while `open`. */
+export const StudioVisionIdeaAnswer = z.enum(["open", "yes", "no", "later"]);
+export type StudioVisionIdeaAnswer = z.infer<typeof StudioVisionIdeaAnswer>;
+
+export const StudioVisionIdea = z.object({
+  id: Id,
+  text: Text(600).min(1),
+  answer: StudioVisionIdeaAnswer.default("open"),
+});
+export type StudioVisionIdea = z.infer<typeof StudioVisionIdea>;
+
+/** What the person said, and the agent's reply: one next question, and things to consider. */
+export const StudioVisionTurn = z.object({
+  id: Id,
+  said: Text(8_000).min(1),
+  status: z.enum(["thinking", "done", "failed"]),
+  reply: z.string().max(4_000).default(""),
+  /** Empty when the agent has nothing left to ask. */
+  question: z.string().max(1_000).default(""),
+  ideas: z.array(StudioVisionIdea).max(5).default([]),
+  error: z.string().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioVisionTurn = z.infer<typeof StudioVisionTurn>;
+
+export const StudioVisionTalk = z.object({
+  turns: z.array(StudioVisionTurn).max(STUDIO_VISION_TURNS_MAX).default([]),
+  covered: z.array(StudioVisionTopic).default([]),
+});
+export type StudioVisionTalk = z.infer<typeof StudioVisionTalk>;
+
+/** A goal too general to check, what it leaves open, and clearer goals to put in its place. */
+export const StudioVagueGoal = z.object({
+  goal: Text(1_000).min(1),
+  why: Text(600),
+  better: z.array(Text(600).min(1)).max(5).default([]),
+});
+export type StudioVagueGoal = z.infer<typeof StudioVagueGoal>;
+
+/**
+ * The last check of a vision's goals. Goals are held by their words, so a result stops applying
+ * to a goal as soon as it is reworded. It only advises; saving never waits for it.
+ */
+export const StudioGoalCheck = z.object({
+  status: z.enum(["checking", "done", "failed"]),
+  /** The goals that were judged. */
+  checked: z.array(z.string()).default([]),
+  vague: z.array(StudioVagueGoal).default([]),
+  error: z.string().nullable().default(null),
+  at: Timestamp,
+});
+export type StudioGoalCheck = z.infer<typeof StudioGoalCheck>;
+
+/** The vision itself is the project's vision file; the record keeps what helps write it. */
+export const StudioVision = z.object({
+  draft: StudioVisionDraft.nullable().default(null),
+  talk: StudioVisionTalk.nullable().default(null),
+  check: StudioGoalCheck.nullable().default(null),
+});
+export type StudioVision = z.infer<typeof StudioVision>;
+
+/** Say something in the vision brainstorm. */
+export const SayInVisionTalkRequest = z.object({ text: Text(8_000).min(1) });
+export type SayInVisionTalkRequest = z.infer<typeof SayInVisionTalkRequest>;
+
+/** Answer one of the agent's suggestions. */
+export const AnswerVisionIdeaRequest = z.object({ answer: StudioVisionIdeaAnswer });
+export type AnswerVisionIdeaRequest = z.infer<typeof AnswerVisionIdeaRequest>;
+
+/** Check the goals of this Markdown (what is in the editor, or the saved file). */
+export const CheckVisionGoalsRequest = z.object({ contents: z.string().max(200_000) });
+export type CheckVisionGoalsRequest = z.infer<typeof CheckVisionGoalsRequest>;

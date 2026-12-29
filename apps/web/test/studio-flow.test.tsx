@@ -6,6 +6,60 @@ import { renderWithClient } from "./utils";
 
 /** One pass through Product Studio on the mock: vision draft, scan, review, hand to the factory. */
 describe("Product Studio", () => {
+  it("brainstorms the vision, drafts it, and swaps a general goal for a clearer one", async () => {
+    const client = createMockClient();
+    const show = () =>
+      renderWithClient(<StudioPage projectId="p-storefront" page="vision" />, client, {
+        withRouter: true,
+      });
+    const view = show();
+    fireEvent.click(await screen.findByRole("button", { name: "Brainstorm" }));
+    // What the project is shapes the questions, so it is asked first.
+    fireEvent.click(await screen.findByRole("button", { name: /Improve this app/ }));
+    const say = (text: string) => {
+      fireEvent.change(screen.getByLabelText("Your message"), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    };
+    await screen.findByText("What do you want to achieve?");
+    say("Customers get an answer the same day.");
+    expect(await screen.findByText("What happens when a request is turned down?")).toBeTruthy();
+    expect(screen.getByText(/2 suggestions aren't answered yet/)).toBeTruthy();
+    const idea = within(
+      screen.getByRole("group", { name: "Answer: A customer can cancel a request they made" }),
+    );
+    fireEvent.click(idea.getByRole("button", { name: "Yes" }));
+    await waitFor(() =>
+      expect(idea.getByRole("button", { name: "Yes" }).getAttribute("aria-pressed")).toBe("true"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Draft the vision" }));
+    expect(await screen.findByTestId("vision-live-preview")).toBeTruthy();
+    // Coming back later opens the waiting draft, not the file that loads after it.
+    view.unmount();
+    show();
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("vision-live-preview")).getByText(
+          "A customer can cancel a request they made",
+        ),
+      ).toBeTruthy(),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Discard draft" }));
+    // The conversation is kept, and the file is back with its goal check.
+    fireEvent.click(await screen.findByRole("button", { name: "Continue the brainstorm" }));
+    expect(await screen.findByText("Customers get an answer the same day.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the vision" }));
+    const check = within(await screen.findByTestId("studio-goal-check"));
+    fireEvent.click(check.getByRole("button", { name: "Check the goals" }));
+    fireEvent.click(
+      (await check.findAllByRole("button", { name: /Use this instead/ }))[0] as Element,
+    );
+    expect(
+      (await within(await screen.findByTestId("vision-live-preview")).findAllByText(/how long/))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  });
+
   it("goes from a paragraph to stories handed to the factory", async () => {
     const client = createMockClient();
     const projectId = "p-storefront";

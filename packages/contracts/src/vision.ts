@@ -67,6 +67,30 @@ export function parseVision(markdown: string): ParsedVision {
   return out;
 }
 
+/**
+ * The Markdown with one goal's bullet replaced by `goals`, one bullet each. Unchanged when no
+ * bullet under a Goals heading reads exactly `goal`.
+ */
+export function replaceGoal(markdown: string, goal: string, goals: string[]): string {
+  const lines = markdown.split(/\r?\n/);
+  let inGoals = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    const heading = /^#{2,3}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (heading?.[1]) {
+      inGoals = SECTIONS.find(([re]) => re.test(heading[1] ?? ""))?.[1] === "goals";
+      continue;
+    }
+    if (!inGoals || cleanBullet(line) !== goal) continue;
+    // A bullet wrapped over several lines goes whole, but not the bullets nested under it.
+    let end = i + 1;
+    while (/^\s+\S/.test(lines[end] ?? "") && cleanBullet(lines[end] ?? "") === null) end++;
+    lines.splice(i, end - i, ...goals.map((g) => `- ${g}`));
+    return lines.join("\n");
+  }
+  return markdown;
+}
+
 /** Split protected-area bullets into path globs and topics. */
 export function parseProtectedAreas(lines: string[]): ProtectedAreas {
   const globs = new Set<string>();

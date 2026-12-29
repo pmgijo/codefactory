@@ -1,13 +1,18 @@
-import type { Project, StudioGoal, StudioView, StudioVisionDraft } from "@codefactory/contracts";
-import { conflict } from "../errors";
+import {
+  type Project,
+  STUDIO_VISION_READ_MAX,
+  type StudioGoal,
+  type StudioView,
+  type StudioVisionDraft,
+} from "@codefactory/contracts";
+import { badRequest, conflict } from "../errors";
 import { readVision } from "../factory/vision";
-import { VISION_SYSTEM, visionMarkdown, visionPrompt } from "./prompts";
+import { VISION_SYSTEM, type VisionSource, visionMarkdown, visionPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
+import { talkBusy, talkText } from "./vision-talk";
 
 /** How long the agent may take to draft the vision. */
 const VISION_TIMEOUT_MS = 120_000;
-/** How much of the vision file a scan reads. */
-const VISION_TEXT_MAX = 8_000;
 
 /** The project's vision file as Product Studio reads it: path, whether it exists, its goals. */
 export function visionFile(project: Project): {
@@ -33,42 +38,62 @@ export function visionFile(project: Project): {
 /** What a scan reads of the vision: its text and goals, or null while there's no file. */
 export function visionForScan(project: Project): { text: string; goals: StudioGoal[] } | null {
   const v = visionFile(project);
-  return v.exists ? { text: v.contents.slice(0, VISION_TEXT_MAX), goals: v.goals } : null;
+  return v.exists ? { text: v.contents.slice(0, STUDIO_VISION_READ_MAX), goals: v.goals } : null;
 }
 
 /**
  * The vision is the project's vision file (`.codefactory/VISION.md`, §10.1), the same one the
- * factory checks work against. Studio adds a way to write it: the person's paragraph and the
- * file as it stands go to the utility model, which drafts the whole file; the person reviews the
+ * factory checks work against. Studio adds a way to write it: the person's paragraph or brainstorm
+ * (`vision-talk.ts`) and the file as it stands go to the utility model, which drafts the whole file; the person reviews the
  * draft in the vision editor and saves it there, which is the approval. Then the draft goes.
  */
 export class StudioVision {
   constructor(private readonly studio: StudioService) {}
 
   private setDraft(projectId: string, draft: StudioVisionDraft | null): void {
-    this.studio.update(projectId, (doc) => ({ ...doc, vision: { draft } }));
+    this.studio.update(projectId, (doc) => ({ ...doc, vision: { ...doc.vision, draft } }));
   }
 
   /** Start drafting from a paragraph; the draft fills in when the agent answers. */
   draft(projectId: string, paragraph: string): StudioView {
+    return this.start(projectId, { from: "paragraph", text: paragraph });
+  }
+
+  /** Start drafting from the brainstorm so far. */
+  draftFromTalk(projectId: string): StudioView {
+    const talk = this.studio.doc(projectId).vision.talk;
+    if (!talk?.turns.length) {
+      throw badRequest("Say something in the brainstorm first", "studio_vision_talk_empty");
+    }
+    if (talkBusy(talk)) {
+      throw conflict("The agent is still answering", "studio_vision_talk_busy");
+    }
+    return this.start(projectId, { from: "talk", text: talkText(talk) });
+  }
+
+  private start(projectId: string, source: VisionSource): StudioView {
     if (this.studio.isRunning(projectId, "vision")) {
       throw conflict("The agent is already drafting the vision", "studio_vision_drafting");
     }
     this.studio.doc(projectId);
     this.setDraft(projectId, {
-      paragraph,
+      from: source.from,
+      paragraph: source.from === "paragraph" ? source.text : "",
       contents: "",
       status: "drafting",
       error: null,
       updatedAt: this.studio.now().toISOString(),
     });
-    this.studio.runInBackground(projectId, "vision", () => this.write(projectId, paragraph));
+    this.studio.runInBackground(projectId, "vision", () => this.write(projectId, source));
     return this.studio.view(projectId);
   }
 
-  private async write(projectId: string, paragraph: string): Promise<void> {
+  private async write(projectId: string, source: VisionSource): Promise<void> {
     const at = () => this.studio.now().toISOString();
+    const { from } = source;
+    const paragraph = from === "paragraph" ? source.text : "";
     const failed = (error: string): StudioVisionDraft => ({
+      from,
       paragraph,
       contents: "",
       status: "failed",
@@ -82,7 +107,7 @@ export class StudioVision {
         projectId,
         "studio.vision",
         VISION_SYSTEM,
-        visionPrompt(paragraph, current),
+        visionPrompt(source, current),
         { timeoutMs: VISION_TIMEOUT_MS },
       );
       const contents = visionMarkdown(text);
@@ -92,17 +117,15 @@ export class StudioVision {
               "No agent answered. Check that an agent is installed and signed in (Settings, Agents).",
             )
           : contents && /^##\s+goals/im.test(contents)
-            ? { paragraph, contents, status: "ready", error: null, updatedAt: at() }
+            ? { from, paragraph, contents, status: "ready", error: null, updatedAt: at() }
             : failed("The agent's answer wasn't a vision file. Try again.");
     } catch (error) {
       draft = failed(String(error));
     }
-    // Only if the person hasn't discarded or replaced this draft meanwhile.
-    this.studio.update(projectId, (doc) =>
-      doc.vision.draft?.status === "drafting" && doc.vision.draft.paragraph === paragraph
-        ? { ...doc, vision: { draft } }
-        : doc,
-    );
+    // Only if the person hasn't discarded this draft meanwhile; no other starts while this runs.
+    if (this.studio.doc(projectId).vision.draft?.status !== "drafting") return;
+    this.setDraft(projectId, draft);
+    if (draft.status === "ready") this.studio.goalCheck.maybeStart(projectId, draft.contents);
   }
 
   /** Drop the draft: after the file is saved, or when the person doesn't want it. */

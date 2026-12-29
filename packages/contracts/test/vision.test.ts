@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ParsedVision, parseProtectedAreas, parseVision } from "../src";
+import { ParsedVision, parseProtectedAreas, parseVision, replaceGoal } from "../src";
 
 describe("vision parsing (§10.1)", () => {
   it("reads sections and splits protected areas into globs and topics", () => {
@@ -32,5 +32,30 @@ describe("vision parsing (§10.1)", () => {
       globs: ["src/secrets/*", "**/migrations/**", "**/*migration*.*"],
       topics: ["data migrations"],
     });
+  });
+});
+
+describe("replacing a goal", () => {
+  const file = [
+    "# Vision",
+    "## Goals",
+    "- Everyone stays informed.",
+    "  That is, by email.",
+    "- Books can be borrowed",
+    "",
+    "## Principles",
+    "- Books can be borrowed",
+  ].join("\n");
+
+  it("puts clearer goals where the old one was, wrapped lines and all", () => {
+    const next = replaceGoal(file, "Everyone stays informed.", ["A email", "B email"]);
+    expect(parseVision(next).goals).toEqual(["A email", "B email", "Books can be borrowed"]);
+    expect(next).not.toContain("That is, by email");
+  });
+
+  it("only touches the Goals section, and nothing when the goal isn't there", () => {
+    const next = replaceGoal(file, "Books can be borrowed", ["A student can borrow a book"]);
+    expect(parseVision(next).principles).toEqual(["Books can be borrowed"]);
+    expect(replaceGoal(file, "Something else", ["x"])).toBe(file);
   });
 });

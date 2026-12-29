@@ -1,4 +1,4 @@
-import type { StudioDoc, StudioEpic } from "@codefactory/contracts";
+import type { StudioDoc, StudioEpic, StudioVisionTurn } from "@codefactory/contracts";
 import { settleAreas } from "./areas";
 import { settleDuplicates } from "./change-dedupe";
 import { settleCodebase } from "./codebase";
@@ -9,6 +9,7 @@ import { settleFacts, settleUnreviewed } from "./facts";
 import { settleReworks } from "./review-rework";
 import { settleSignals } from "./signals";
 import type { StudioService } from "./studio-service";
+import { talkJob } from "./vision-talk";
 
 /**
  * A draft or scan left running by a server that stopped reads as failed, so it can be started
@@ -25,6 +26,7 @@ export function settleInterrupted(studio: StudioService, doc: StudioDoc): Studio
       vision: { ...next.vision, draft: { ...draft, status: "failed", error: why } },
     };
   }
+  next = settleVision(next, (job) => studio.isRunning(doc.projectId, job), why);
   const stuck = (targetId: string) => !studio.isRunning(doc.projectId, `brainstorm:${targetId}`);
   if (
     doc.brainstorms.some((b) => b.rounds.some((r) => r.status === "thinking") && stuck(b.target.id))
@@ -128,6 +130,23 @@ export function settleInterrupted(studio: StudioService, doc: StudioDoc): Studio
       ),
     ),
   );
+}
+
+/** A brainstorm turn or goal check that nothing is working on any more reads as failed. */
+function settleVision(doc: StudioDoc, running: (job: string) => boolean, why: string): StudioDoc {
+  const { talk, check } = doc.vision;
+  let vision = doc.vision;
+  const stopped = (t: StudioVisionTurn) => t.status === "thinking" && !running(talkJob(t.id));
+  if (talk?.turns.some(stopped)) {
+    const turns = talk.turns.map((t) =>
+      stopped(t) ? { ...t, status: "failed" as const, error: why } : t,
+    );
+    vision = { ...vision, talk: { ...talk, turns } };
+  }
+  if (check?.status === "checking" && !running("vision-check")) {
+    vision = { ...vision, check: { ...check, status: "failed", error: why } };
+  }
+  return vision === doc.vision ? doc : { ...doc, vision };
 }
 
 /** Whether an area or a gap analysis is reading code and comparing it as part of its own job. */
