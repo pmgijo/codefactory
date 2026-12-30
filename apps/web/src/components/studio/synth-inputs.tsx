@@ -7,6 +7,8 @@ export interface SynthInput {
   label: string;
   /** What it holds now, in a few words ("62 built", "4 goals"). */
   value: string;
+  /** A quieter second line: what the value is out of. */
+  detail?: string;
   ready: boolean;
   /** What synthesis takes from it, in one line. */
   gives: string;
@@ -25,7 +27,10 @@ export function synthInputs(view: StudioView): SynthInput[] {
   const off = fromSources.length - claims;
   const inv = view.legacy.inventory;
   const features = inv.flatMap((m) => m.features.filter((f) => f.treatment !== "retire"));
-  const focused = features.filter((f) => inFocus(f.scope, view.doc.focus)).length;
+  const inside = features.filter((f) => inFocus(f.scope, view.doc.focus));
+  const focused = inside.length;
+  // The same unit as the new app's row: the capabilities its in-focus features match.
+  const capsMatched = new Set(inside.map((f) => f.capabilityId).filter(Boolean)).size;
   const modules = view.legacy.modules.length;
   const n = (k: number) => k.toLocaleString();
   const oldApp: SynthInput[] =
@@ -35,16 +40,16 @@ export function synthInputs(view: StudioView): SynthInput[] {
             key: "old",
             page: "current",
             label: "Old app",
-            value:
+            value: inv.length === 0 ? "Not read yet" : `${n(capsMatched)} capabilities matched`,
+            detail:
               inv.length === 0
-                ? "Not read yet"
+                ? undefined
                 : [
-                    `${n(features.length)} features`,
+                    view.doc.focus
+                      ? `${n(focused)} of ${n(features.length)} features in focus`
+                      : `${n(features.length)} features`,
                     `${inv.length} of ${Math.max(modules, inv.length)} modules read`,
-                    view.doc.focus ? `${n(focused)} in focus` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
+                  ].join(" · "),
             ready: inv.length > 0,
             gives:
               "Compared with the new app (Parity); in-focus old features the new app lacks become gaps",

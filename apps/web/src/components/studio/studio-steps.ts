@@ -87,7 +87,7 @@ export function nextStep(view: StudioView): NextStep | null {
     return studioWorking(view) ? null : { page: "current", label: "Read what exists today" };
   const waiting = waitingWords(view.doc);
   // Gaps from a run before the apps or the vision changed are brought up to date first.
-  if (waiting && gapStale(view)) return { page: "synthesize", label: "Run gap analysis" };
+  if (waiting && gapStale(view)) return { page: "synthesize", label: "Update the gap analysis" };
   if (waiting) return { page: "review", label: `Decide on ${waiting}` };
   const all = stories(view);
   const ready = all.filter((s) => s.status === "accepted").length;
@@ -97,7 +97,7 @@ export function nextStep(view: StudioView): NextStep | null {
       label: `Send ${ready} ${ready === 1 ? "story" : "stories"} to be built`,
     };
   if (!view.doc.scans.some((s) => s.status === "done"))
-    return { page: "synthesize", label: "Find the gaps" };
+    return { page: "synthesize", label: "Run the gap analysis" };
   return all.some((s) => s.status === "handed")
     ? { page: "factory", label: "Follow the work" }
     : null;

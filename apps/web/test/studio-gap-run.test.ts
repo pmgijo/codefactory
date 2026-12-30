@@ -1,6 +1,6 @@
 import type { StudioView } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { andList, gapStale, lastGapRun } from "../src/lib/gap-run";
+import { andList, gapStale, lastGapRun, roughly, runAllEstimate } from "../src/lib/gap-run";
 
 const view = (over: {
   scans?: unknown[];
@@ -47,5 +47,33 @@ describe("when gap analysis last ran", () => {
     expect(andList(stale?.changed ?? [])).toBe(
       "the new app was read again and the old app was read again",
     );
+  });
+});
+
+describe("how long Run all is likely to take", () => {
+  const est = (doc: unknown, features = 0) =>
+    runAllEstimate({
+      doc: { scans: [], areaWork: [], areas: [], domains: [], ...(doc as object) },
+      legacy: { inventory: [{ features: Array.from({ length: features }) }] },
+    } as unknown as StudioView);
+
+  it("goes by the areas checked so far, then the last full run, then the size", () => {
+    const area = {
+      status: "done",
+      startedAt: "2026-12-30T00:00:00Z",
+      finishedAt: "2026-12-30T00:20:00Z",
+    };
+    const areas = Array.from({ length: 12 }, (_, i) => ({ kind: "area", id: `a${i}` }));
+    expect(est({ areaWork: [area], areas })).toBe(
+      "about 4 hours, going by the areas checked so far",
+    );
+    const scan = {
+      status: "done",
+      startedAt: "2026-12-30T00:00:00Z",
+      finishedAt: "2026-12-30T00:30:00Z",
+    };
+    expect(est({ scans: [scan] })).toBe("under an hour, going by the last full run");
+    expect(est({}, 4_435)).toBe("more than a day");
+    expect(roughly(90 * 60_000)).toBe("an hour or two");
   });
 });

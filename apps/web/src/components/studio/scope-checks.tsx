@@ -7,11 +7,12 @@ import type {
 import { inFocus } from "@codefactory/contracts";
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioAction } from "@/lib/studio";
 import { ScopeEditor, scopeWords } from "./scope-editor";
-import { SearchResults, searchFeatures } from "./scope-search";
+import { SearchResults, searchFeatures, settledFeatures } from "./scope-search";
 
 /**
  * The tags worth a person's look: only those whose answer moves an old feature into the focus or
@@ -65,7 +66,11 @@ export function scopeChecks(view: StudioView): ScopeCheckGroup[] {
         title = `Tagged ${scopeWords(mine)}, but matched to new-app capabilities tagged ${scopeWords(cap.scope)}`;
       } else if (mine.confidence === "low" && !mine.shared && inFocus(mine, focus)) {
         key = `guess:${scopeWords(mine)}`;
-        title = `A guess puts these in the focus: tagged ${scopeWords(mine)}`;
+        // A product with no journey is in a focus of that product whatever its journey; say so.
+        const productOnly = mine.product && !mine.journey && focus.journeys.length > 0;
+        title = productOnly
+          ? `A guess puts these in the focus: tagged ${mine.product} only, with no journey yet`
+          : `A guess puts these in the focus: tagged ${scopeWords(mine)}`;
       } else continue;
       const g = groups.get(key) ?? { key, title, items: [] };
       g.items.push({ f, mine, theirs });
@@ -87,11 +92,50 @@ export function tagFor(check: ScopeCheck, choice: Choice, focus: StudioFocus): T
   return { product: check.mine.product || "Other", journey: "Other", shared: false };
 }
 
+/**
+ * Set tags, with Undo: each tap shows for a few seconds what changed and puts the tags back as
+ * they were when pressed.
+ */
 export function useSetTags(projectId: string) {
-  return useStudioAction(projectId, (c, id, items: (Tag & { featureId: string })[]) =>
+  const set = useStudioAction(projectId, (c, id, items: (Tag & { featureId: string })[]) =>
     c.studio.setScopes(id, { items }),
   );
+  const restore = useStudioAction(
+    projectId,
+    (c, id, items: { featureId: string; scope: StudioScope | null }[]) =>
+      c.studio.restoreScopes(id, { items }),
+  );
+  return {
+    isPending: set.isPending || restore.isPending,
+    /** Tag these features; `was` is each one's tag before, for Undo. */
+    mutate: (
+      items: (Tag & { featureId: string })[],
+      was: { featureId: string; scope: StudioScope | null }[],
+      what: string,
+    ) =>
+      set.mutate(items, {
+        onSuccess: () =>
+          toast(what, {
+            duration: 8_000,
+            action: { label: "Undo", onClick: () => restore.mutate(was) },
+          }),
+      }),
+  };
 }
+
+const CHOICE_DONE: Record<Choice, string> = {
+  in: "in focus",
+  out: "out of focus",
+  shared: "shared",
+};
+
+/** What a tap did, in a few words: "Card limit set to in focus", "12 features set to shared". */
+export const tapped = (items: ScopeCheck[], c: Choice) =>
+  `${items.length === 1 ? (items[0]?.f.name ?? "1 feature") : `${items.length.toLocaleString()} features`} set to ${CHOICE_DONE[c]}`;
+
+/** Each feature's tag as it is, to put back on Undo. */
+export const before = (items: ScopeCheck[]) =>
+  items.map((i) => ({ featureId: i.f.id, scope: i.f.scope }));
 
 /**
  * The tags to check, in place of the map: a header with a way back (Escape too), a search over
@@ -125,6 +169,8 @@ export function TagsToCheck({
     return () => window.removeEventListener("keydown", onKey);
   }, [onBack]);
   const matches = useMemo(() => searchFeatures(view, query), [view, query]);
+  const [settledOpen, setSettledOpen] = useState(false);
+  const settled = useMemo(() => settledFeatures(view), [view]);
   const focus = view.doc.focus;
   const count = groups.reduce((n, g) => n + g.items.length, 0);
   return (
@@ -151,6 +197,20 @@ export function TagsToCheck({
         }}
         className="h-8 max-w-xl text-xs"
       />
+      {settled.length > 0 && !query.trim() && (
+        <button
+          type="button"
+          aria-expanded={settledOpen}
+          onClick={() => setSettledOpen(!settledOpen)}
+          className="text-2xs text-muted-foreground hover:text-foreground"
+        >
+          {settledOpen ? "Hide" : "Show"} the {settled.length.toLocaleString()} you settled, to
+          change one back
+        </button>
+      )}
+      {settledOpen && !query.trim() && focus && settled.length > 0 && (
+        <SearchResults projectId={projectId} view={view} focus={focus} matches={settled} />
+      )}
       {query.trim() && focus && (
         <SearchResults
           key={query}
@@ -214,7 +274,11 @@ function CheckGroup({
   const [shown, setShown] = useState(PAGE);
   const set = useSetTags(projectId);
   const pick = (items: ScopeCheck[], c: Choice) =>
-    set.mutate(items.map((i) => ({ featureId: i.f.id, ...tagFor(i, c, focus) })));
+    set.mutate(
+      items.map((i) => ({ featureId: i.f.id, ...tagFor(i, c, focus) })),
+      before(items),
+      tapped(items, c),
+    );
   const Arrow = open ? ChevronDown : ChevronRight;
   return (
     <li className="text-xs">

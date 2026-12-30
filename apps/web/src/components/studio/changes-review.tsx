@@ -163,7 +163,7 @@ export function ChangesReview({
               ? "They come here for your yes or no when the analysis is done."
               : lastGapRun(view.doc)
                 ? "The gaps found by the gap analysis wait here for your yes or no."
-                : "Run gap analysis first: it compares the vision with the new app and the old app, and lists the gaps here."}{" "}
+                : "Gap analysis comes first: it compares the vision with the new app and the old app, and lists the gaps here."}{" "}
             Nothing becomes work until you accept it.
           </p>
           {!finding && !lastGapRun(view.doc) && (

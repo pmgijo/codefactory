@@ -80,6 +80,15 @@ export const SetStudioScopesRequest = z.object({
 });
 export type SetStudioScopesRequest = z.infer<typeof SetStudioScopesRequest>;
 
+/** Put old features' tags back as they were before a change: the undo of a tap. */
+export const RestoreStudioScopesRequest = z.object({
+  items: z
+    .array(z.object({ featureId: z.string().min(1).max(60), scope: StudioScope.nullable() }))
+    .min(1)
+    .max(5_000),
+});
+export type RestoreStudioScopesRequest = z.infer<typeof RestoreStudioScopesRequest>;
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**

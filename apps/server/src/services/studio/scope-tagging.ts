@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type {
+  RestoreStudioScopesRequest,
   SetStudioFocusRequest,
   SetStudioScopeRequest,
   SetStudioScopesRequest,
@@ -371,6 +372,13 @@ export class StudioScopeTagger {
   /** The person's word on what one old feature or capability serves. */
   setScope(projectId: string, req: SetStudioScopeRequest): StudioView {
     return this.setScopes(projectId, { items: [req] });
+  }
+
+  /** Put old features' tags back as they were: the undo of a tap. */
+  restoreScopes(projectId: string, req: RestoreStudioScopesRequest): StudioView {
+    const back = new Map(req.items.map((i) => [`f:${i.featureId}`, i.scope]));
+    this.save(projectId, (k) => (back.has(k) ? (back.get(k) ?? null) : undefined));
+    return this.studio.view(projectId);
   }
 
   /** The person's word on many tags at once, such as a whole group of tags to check. */

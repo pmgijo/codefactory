@@ -108,6 +108,15 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         ...d,
         focus: req.focus ? { ...req.focus, proposed: false } : null,
       })),
+    restoreScopes: async (projectId, req) => {
+      const back = new Map(req.items.map((i) => [i.featureId, i.scope]));
+      return changeLegacy(projectId, (m) => ({
+        ...m,
+        features: m.features.map((f) =>
+          back.has(f.id) ? { ...f, scope: back.get(f.id) ?? null } : f,
+        ),
+      }));
+    },
     setScopes: async (projectId, req) => {
       let last: StudioView | undefined;
       for (const item of req.items) last = await client.setScope(projectId, item);

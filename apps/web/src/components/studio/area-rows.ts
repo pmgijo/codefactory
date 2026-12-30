@@ -105,6 +105,31 @@ export const areaBusy = (view: StudioView): boolean =>
   view.doc.legacyScans.some((s) => s.status === "scanning") ||
   view.doc.parity.some((p) => p.status === "checking");
 
+/** Why an area can't be run just now, in a line people can see; null when it can. */
+export function areaBusyReason(view: StudioView): string | null {
+  const { doc } = view;
+  const reading = doc.legacyScans.filter((s) => s.status === "scanning");
+  if (doc.scans.some((s) => s.status === "running"))
+    return "Run all is going; areas can be run when it finishes.";
+  const area = doc.areaWork.find((w) => w.status === "reading" || w.status === "analysing");
+  if (area) {
+    const name = doc.areas.find((a) => a.id === area.areaId)?.name ?? "another area";
+    return `Studio is checking ${name}; the next area can be run when it finishes.`;
+  }
+  if (doc.codebase?.status === "indexing")
+    return "Studio is reading the new app; areas can be run when it finishes.";
+  if (reading.length > 0)
+    return `Studio is reading the old app (${reading
+      .map((s) => s.module)
+      .slice(0, 2)
+      .join(
+        ", ",
+      )}${reading.length > 2 ? ` and ${reading.length - 2} more` : ""}); areas can be run when it finishes.`;
+  if (doc.parity.some((p) => p.status === "checking"))
+    return "Studio is comparing the two apps; areas can be run when it finishes.";
+  return null;
+}
+
 /** From here on, reading everything first is slow enough that one area at a time is better. */
 export const isLarge = (view: StudioView) =>
   view.code.lines > 300_000 || view.code.sourceFiles > 3_000;

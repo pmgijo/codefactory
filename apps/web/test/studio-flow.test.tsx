@@ -141,7 +141,7 @@ describe("Product Studio", () => {
     view.unmount();
     // Synthesize: the panel's debate shows, then the first run fills the empty map.
     view = show("synthesize");
-    fireEvent.click(await screen.findByRole("button", { name: /Find the gaps/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Run all/ }));
     expect(await screen.findByTestId("studio-flow")).toBeTruthy();
     const debate = within(await screen.findByTestId("studio-debate"));
     // Each topic is a row that opens to how the panel got there.
@@ -151,7 +151,7 @@ describe("Product Studio", () => {
     expect(debate.getAllByTestId("studio-critique").length).toBe(4);
     expect(debate.getByTestId("studio-agreed").textContent).toMatch(/The panel agreed/);
     // A second synthesis only proposes a change, which waits for the person's accept.
-    fireEvent.click(screen.getByRole("button", { name: /Find the gaps/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Run all/ }));
     view.unmount();
     view = show("review");
     // The list on the left, the first change open beside it; A accepts it.

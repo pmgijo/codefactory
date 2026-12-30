@@ -129,6 +129,7 @@ export function SynthBoard({
                   label={i.label}
                   hint={i.gives}
                   value={i.value}
+                  detail={i.detail}
                   tone={
                     i.ready
                       ? undefined

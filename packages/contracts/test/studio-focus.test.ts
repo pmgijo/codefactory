@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   inFocus,
+  RestoreStudioScopesRequest,
   SetStudioFocusRequest,
   SetStudioScopeRequest,
   SetStudioScopesRequest,
@@ -75,5 +76,18 @@ describe("a journey without a product", () => {
     const req = { items: [{ featureId: "LF-1", product: "", journey: "", shared: true }] };
     expect(SetStudioScopesRequest.parse(JSON.parse(JSON.stringify(req)))).toEqual(req);
     expect(() => SetStudioScopesRequest.parse({ items: [] })).toThrow();
+  });
+});
+
+describe("putting tags back", () => {
+  it("round-trips the tags as they were, untagged ones included", () => {
+    const req = {
+      items: [
+        { featureId: "LF-1", scope: tag("Home loan", "") },
+        { featureId: "LF-2", scope: null },
+      ],
+    };
+    const parsed = RestoreStudioScopesRequest.parse(req);
+    expect(RestoreStudioScopesRequest.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
   });
 });

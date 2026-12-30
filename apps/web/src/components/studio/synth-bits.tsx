@@ -134,8 +134,6 @@ export function SynthesizeButton({
     );
   }
   const pending = pendingChanges(view.doc).length;
-  // When the apps or the vision changed since, running it again is what to do; say it plainly.
-  const again = pending > 0 && !gapStale(view) ? "Look again" : "Run gap analysis";
   const start = () =>
     run.mutate("", {
       onSuccess: () => {
@@ -156,11 +154,11 @@ export function SynthesizeButton({
         variant={pending > 0 && !gapStale(view) ? "outline" : "default"}
         className={className}
         disabled={running || run.isPending}
-        title="The specialist panel weighs all the findings and the code, debates, and proposes changes for you to review"
+        title="The whole product at once: the specialist panel weighs everything, debates, and proposes gaps for you to decide on"
         onClick={() => (pending > 0 ? setAsking(true) : start())}
       >
         {running ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {running ? "Finding gaps…" : pending > 0 ? again : "Find the gaps"}
+        {running ? "Finding gaps…" : "Run all"}
       </Button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
@@ -186,7 +184,7 @@ export function SynthesizeButton({
               Decide first
             </AlertDialogCancel>
             <AlertDialogAction onClick={start} disabled={run.isPending}>
-              {again}
+              Run all
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

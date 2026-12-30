@@ -93,7 +93,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
             label="Show"
             at={filter}
             onPick={(f) => setFilter(f === filter ? "all" : f)}
-            stats={(
+            stats={
               [
                 { key: "all", label: "All", n: all.length, tone: "quiet", icon: LayoutGrid },
                 { key: "done", label: "Built", n: built, tone: "done", icon: Check },
@@ -110,6 +110,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                   n: missing,
                   tone: "quiet",
                   icon: CircleDashed,
+                  empty: "No capability on the map is unstarted",
                 },
                 {
                   key: "impact",
@@ -117,6 +118,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                   n: all.filter((c) => info(c).mark !== "done" && c.gap?.impact === "high").length,
                   tone: "missing",
                   icon: Flame,
+                  empty: "No gap was rated high impact in the last gap analysis",
                 },
                 {
                   key: "decide",
@@ -124,9 +126,10 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                   n: all.filter((c) => info(c).sum.toDecide > 0).length,
                   tone: "ask",
                   icon: CircleDashed,
+                  empty: "Nothing on the map waits for your yes",
                 },
               ] as const
-            ).filter((t) => t.n > 0 || t.key === filter)}
+            }
           />
         </div>
         {picked.size > 0 && (

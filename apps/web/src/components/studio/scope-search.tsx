@@ -2,12 +2,14 @@ import type { StudioFocus, StudioScope, StudioView } from "@codefactory/contract
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
+  before,
   CheckRow,
   type Choice,
   Choices,
   PAGE,
   type ScopeCheck,
   tagFor,
+  tapped,
   useSetTags,
 } from "./scope-checks";
 
@@ -15,6 +17,23 @@ import {
  * Searching the old app's features by name and description, to tag every match at once: the
  * count first, then one confirm before anything is written.
  */
+
+/** Old features whose tag the person settled, newest list order kept: to find one and change it back. */
+export function settledFeatures(view: StudioView): ScopeCheck[] {
+  const caps = new Map(view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
+  return view.legacy.inventory.flatMap((m) =>
+    m.features
+      .filter((f) => f.treatment !== "retire" && f.scope?.confirmed)
+      .map((f) => {
+        const cap = f.capabilityId ? caps.get(f.capabilityId) : undefined;
+        return {
+          f,
+          mine: f.scope as StudioScope,
+          theirs: cap?.scope ? { name: cap.name, scope: cap.scope } : null,
+        };
+      }),
+  );
+}
 
 /** Old features whose name or summary holds every word typed, with their match's tag. */
 export function searchFeatures(view: StudioView, query: string): ScopeCheck[] {
@@ -68,7 +87,11 @@ export function SearchResults({
   const [asking, setAsking] = useState<Choice | null>(null);
   const [shown, setShown] = useState(PAGE);
   const pick = (items: ScopeCheck[], c: Choice) =>
-    set.mutate(items.map((i) => ({ featureId: i.f.id, ...tagFor(i, c, focus) })));
+    set.mutate(
+      items.map((i) => ({ featureId: i.f.id, ...tagFor(i, c, focus) })),
+      before(items),
+      tapped(items, c),
+    );
   if (matches.length === 0)
     return <p className="text-xs text-muted-foreground">No old feature matches that.</p>;
   const n = matches.length.toLocaleString();

@@ -6,18 +6,19 @@ import { Button } from "@/components/ui/button";
 import { useStudioAction, useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { AreaEditDialog } from "./area-edit-dialog";
-import { type AreaRow, areaBusy, areaRows, isLarge } from "./area-rows";
-import { StepMark } from "./step-mark";
+import { type AreaRow, areaBusy, areaBusyReason, areaRows, isLarge } from "./area-rows";
+import { time } from "./source-rows";
 import { Bar, Elapsed, Heartbeat, share, stepProgress } from "./work-progress";
 
 /**
- * One area at a time, on the Gap analysis page: the areas of the product (or its apps), each with
- * how much code it is, how its work stands, what differs by type, and the button that takes it
- * through. Only that area's code is read, on both sides.
+ * Check one area, on the Gap analysis page: the parts of the business, each with how much code it
+ * is on both sides, how its check stands, what differs by type, and Run this area. Only that
+ * area's code is read, on both sides: a quicker way than Run all on a large product.
  */
 export function AreasPanel({ projectId, view }: { projectId: string; view: StudioView }) {
   const { outline, areas } = view.doc;
-  const [kind, setKind] = useState<StudioArea["kind"]>("area");
+  // Parts of the business; a repository whose areas are only its apps shows those.
+  const kind: StudioArea["kind"] = areas.some((a) => a.kind === "area") ? "area" : "app";
   const [editing, setEditing] = useState<string | null>(null);
   const find = useStudioCommand(projectId, (c, id) => c.studio.findAreas(id));
   if (!view.code.real) return null;
@@ -26,9 +27,11 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
   const rows = areaRows(view, kind);
   const all = areas.filter((a) => a.kind === "area");
   const done = areaRows(view, "area").filter((r) => r.state === "done").length;
-  const whole = view.doc.scans.some((s) => s.status === "done" && !s.areaId && !s.focus);
-  // One filled button at most: the first area nothing has been done on.
-  const next = rows.find((r) => r.state === "todo")?.area.id;
+  const wholeRun = view.doc.scans.find((s) => s.status === "done" && !s.areaId && !s.focus);
+  const whole = Boolean(wholeRun);
+  // One filled button at most: the first area nothing has been done on, before any full run.
+  const next = whole ? undefined : rows.find((r) => r.state === "todo")?.area.id;
+  const busyWhy = areaBusyReason(view);
   const edited = areas.find((a) => a.id === editing);
   return (
     <section
@@ -37,7 +40,7 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
       data-testid="studio-areas"
     >
       <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
-        <h3 className="flex-1 text-sm font-semibold sm:flex-none">One area at a time</h3>
+        <h3 className="flex-1 text-sm font-semibold sm:flex-none">Check one area</h3>
         <p className="order-last min-w-0 basis-full text-2xs text-muted-foreground sm:order-none sm:flex-1 sm:basis-0">
           {finding
             ? (outline?.step ?? "Working out the areas")
@@ -45,13 +48,12 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
               ? (outline.error ?? "The areas couldn't be worked out")
               : areas.length > 0
                 ? whole
-                  ? "The whole product has been analysed. Look at one area again when it changes: just its changed code is read."
-                  : `${done} of ${all.length} analysed. Only that area's code is read, and only what changed since last time.`
+                  ? "Run all checked every area. Run one again when its code changes: just its changed code is read."
+                  : `A quicker way than Run all: reads one part of the business in both apps, compares them and finds its gaps. ${done} of ${all.length} checked.`
                 : isLarge(view)
-                  ? "This is a large codebase. Split it into the parts of the business it serves, then analyse them one by one."
-                  : "Look at one part of the business instead of the whole product."}
+                  ? "This is a large product. Split it into the parts of the business it serves, then check them one by one: quicker than Run all."
+                  : "Check one part of the business instead of the whole product."}
         </p>
-        {areas.length > 0 && <KindSwitch kind={kind} onChange={setKind} />}
         <Button
           size="sm"
           variant={areas.length === 0 && isLarge(view) ? "default" : "outline"}
@@ -69,6 +71,14 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
           {finding ? "Finding areas…" : areas.length ? "Find again" : "Find the areas"}
         </Button>
       </header>
+      {busyWhy && rows.length > 0 && (
+        <p
+          className="border-t border-border bg-muted/30 px-4 py-1.5 text-2xs text-muted-foreground"
+          data-testid="studio-areas-busy"
+        >
+          {busyWhy}
+        </p>
+      )}
       {finding && outline && (
         <div className="space-y-1.5 border-t border-border px-4 py-2">
           <Bar at={listed && share(listed)} label="Areas being found" />
@@ -84,6 +94,7 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
               row={r}
               busy={areaBusy(view) || finding}
               next={r.area.id === next}
+              wholeAt={wholeRun?.finishedAt ?? null}
               onEdit={() => setEditing(r.area.id)}
             />
           ))}
@@ -107,38 +118,21 @@ export function AreasPanel({ projectId, view }: { projectId: string; view: Studi
   );
 }
 
-function KindSwitch({
-  kind,
-  onChange,
-}: {
-  kind: StudioArea["kind"];
-  onChange: (kind: StudioArea["kind"]) => void;
-}) {
+/** How an area's check stands, in words, so the mark never reads as a box to tick. */
+function AreaState({ state, at }: { state: AreaRow["state"]; at: string | null }) {
+  const look =
+    state === "now"
+      ? ["Checking", "text-primary"]
+      : state === "failed"
+        ? ["Stopped", "text-status-failed"]
+        : state === "done" || at
+          ? ["Checked", "text-status-done"]
+          : ["Not checked", "text-muted-foreground"];
   return (
-    <div className="flex gap-0.5 rounded-lg border border-border bg-muted p-0.5" role="tablist">
-      {(
-        [
-          ["area", "Areas", "Parts of the business. An area can run across several apps."],
-          ["app", "Apps", "The apps of this repository, each with the areas it holds."],
-        ] as const
-      ).map(([key, label, title]) => (
-        <button
-          key={key}
-          type="button"
-          role="tab"
-          aria-selected={kind === key}
-          title={title}
-          onClick={() => onChange(key)}
-          className={cn(
-            "flex h-6 items-center rounded-[5px] px-2.5 text-xs text-muted-foreground hover:text-foreground",
-            kind === key &&
-              "bg-background font-medium text-foreground shadow-sm ring-1 ring-border",
-          )}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <span className="w-20 shrink-0 text-2xs leading-tight" data-testid="studio-area-state">
+      <span className={cn("block font-medium", look[1])}>{look[0]}</span>
+      {at && state !== "now" && <span className="block text-muted-foreground">{time(at)}</span>}
+    </span>
   );
 }
 
@@ -149,12 +143,15 @@ function Row({
   row,
   busy,
   next,
+  wholeAt,
   onEdit,
 }: {
   projectId: string;
   row: AreaRow;
   busy: boolean;
   next: boolean;
+  /** When Run all last finished, which checked every area. */
+  wholeAt: string | null;
   onEdit: () => void;
 }) {
   const { area, work, state } = row;
@@ -172,11 +169,7 @@ function Row({
       : "";
   return (
     <li className="flex items-center gap-3 px-4 py-2 text-xs" data-testid="studio-area-row">
-      {state === "todo" ? (
-        <span className="size-4 shrink-0 rounded-full border border-border" aria-hidden="true" />
-      ) : (
-        <StepMark n={0} state={state} />
-      )}
+      <AreaState state={state} at={work?.finishedAt ?? (state === "todo" ? wholeAt : null)} />
       <div className="min-w-0 flex-1">
         <p className="font-medium sm:truncate" title={area.summary || undefined}>
           {area.name}
@@ -217,7 +210,7 @@ function Row({
         )}
       </div>
       <Button
-        size="icon-xs"
+        size="xs"
         variant="ghost"
         className="shrink-0 text-muted-foreground"
         aria-label={`Change what ${area.name} covers`}
@@ -226,23 +219,18 @@ function Row({
         onClick={onEdit}
       >
         <Pencil />
+        Edit
       </Button>
       <Button
         size="xs"
         variant={next && !busy ? "default" : "outline"}
-        className="shrink-0 sm:w-24"
+        className="shrink-0 sm:w-28"
         disabled={busy || run.isPending}
-        title={busy ? "Studio is still working; one at a time" : undefined}
+        title={busy ? "Studio is busy; see the line above the list" : undefined}
         onClick={() => run.mutate(area.id)}
       >
         {state === "now" ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {state === "now"
-          ? "Working…"
-          : state === "failed"
-            ? "Try again"
-            : state === "done"
-              ? "Look again"
-              : "Analyse"}
+        {state === "now" ? "Checking…" : "Run this area"}
       </Button>
     </li>
   );

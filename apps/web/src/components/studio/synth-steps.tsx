@@ -13,12 +13,15 @@ export function Row({
   label,
   hint,
   value,
+  detail,
   tone,
 }: {
   mark: ReactNode;
   label: string;
   hint: string;
   value?: ReactNode;
+  /** A quieter second line under the value, such as what the number is out of. */
+  detail?: string;
   tone?: string;
 }) {
   return (
@@ -28,9 +31,21 @@ export function Row({
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3 text-xs">
-          <span>{label}</span>
-          {value && <span className={cn("shrink-0 font-medium tabular-nums", tone)}>{value}</span>}
+          <span className="shrink-0 whitespace-nowrap">{label}</span>
+          {value && (
+            <span className={cn("min-w-0 truncate text-right font-medium tabular-nums", tone)}>
+              {value}
+            </span>
+          )}
         </span>
+        {detail && (
+          <span
+            className="block truncate text-2xs text-muted-foreground tabular-nums"
+            title={detail}
+          >
+            {detail}
+          </span>
+        )}
         <span className="block text-2xs leading-relaxed text-muted-foreground">{hint}</span>
       </span>
     </span>

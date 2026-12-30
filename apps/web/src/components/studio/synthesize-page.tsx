@@ -1,7 +1,7 @@
 import type { StudioView } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { lastGapRun } from "@/lib/gap-run";
+import { lastGapRun, runAllEstimate } from "@/lib/gap-run";
 import { isLarge } from "./area-rows";
 import { AreasPanel } from "./areas-panel";
 import { BuiltCheck } from "./built-check";
@@ -9,6 +9,7 @@ import { ChangesReview } from "./changes-review";
 import { DebateView } from "./debate-view";
 import { EvidencePanel } from "./evidence-panel";
 import { GapBanner } from "./gap-banner";
+import { bigOldApp, GapNext } from "./gap-next";
 import { time } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
@@ -45,7 +46,7 @@ export function SynthesizePage({
   const lastRun = lastGapRun(doc);
   const run = doc.scans.find((s) => s.id === runId) ?? latest;
   // A codebase too large to read whole is worked through by area, so those lead.
-  const areasFirst = isLarge(view) || doc.codebase?.scope === "areas";
+  const areasFirst = isLarge(view) || bigOldApp(view) || doc.codebase?.scope === "areas";
   if (review) {
     return (
       <>
@@ -77,6 +78,7 @@ export function SynthesizePage({
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto scroll-thin">
           <div className="space-y-4 px-5 py-4">
+            <GapNext projectId={projectId} view={view} />
             {areasFirst && <AreasPanel projectId={projectId} view={view} />}
             <SynthBoard
               projectId={projectId}
@@ -90,10 +92,15 @@ export function SynthesizePage({
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
                   Last gap analysis finished {time(lastRun)}.
                 </p>
+              ) : doc.changes.length > 0 ? (
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  The gaps in Decisions are from an earlier gap analysis. Run all takes{" "}
+                  {runAllEstimate(view)}.
+                </p>
               ) : (
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  Not run yet. A small project takes 5 to 10 minutes, a larger one half an hour or
-                  more. You can leave this page.
+                  Not run yet. Run all takes {runAllEstimate(view)}. You can leave this page while
+                  it runs.
                 </p>
               )}
               <SynthesizeButton

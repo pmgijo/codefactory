@@ -1,6 +1,6 @@
 import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -48,8 +48,8 @@ export function GapBanner({
     >
       <span className="min-w-0 flex-1">
         {stale
-          ? `From the gap analysis on ${time(stale.at)}, before ${andList(stale.changed)}. Run gap analysis again to update.`
-          : "From an earlier gap analysis. Run gap analysis to bring it up to date."}
+          ? `From the gap analysis on ${time(stale.at)}, before ${andList(stale.changed)}. Update it on the Gap analysis page, with Run all or one area at a time.`
+          : "From an earlier gap analysis. Update it on the Gap analysis page, with Run all or one area at a time."}
       </span>
       {clear && <ClearGaps projectId={projectId} ids={waiting.map((c) => c.id)} />}
       <Button size="xs" variant="outline" asChild>
@@ -58,8 +58,8 @@ export function GapBanner({
           params={{ projectId }}
           search={{ page: "synthesize" }}
         >
-          <RefreshCw />
-          Run gap analysis
+          Go to gap analysis
+          <ArrowRight />
         </Link>
       </Button>
     </div>

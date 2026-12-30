@@ -9,6 +9,7 @@ import {
   type EditStudioChangeRequest,
   HandStudioStoriesResponse,
   type MarkStudioNewRequest,
+  type RestoreStudioScopesRequest,
   type SetStudioFocusRequest,
   type SetStudioScopeRequest,
   type SetStudioScopesRequest,
@@ -140,6 +141,8 @@ export interface StudioApi {
   setScope(projectId: string, req: SetStudioScopeRequest): Promise<StudioView>;
   /** The person's word on many tags at once. */
   setScopes(projectId: string, req: SetStudioScopesRequest): Promise<StudioView>;
+  /** Put old features' tags back as they were: the undo of a tap. */
+  restoreScopes(projectId: string, req: RestoreStudioScopesRequest): Promise<StudioView>;
   /** Map every legacy module that changed, a few at a time; 409 while a mapping runs. */
   mapLegacy(projectId: string): Promise<StudioView>;
   /** Compare each capability the legacy features map to with the new code; 409 while it runs. */
@@ -231,6 +234,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     setFocus: (id, req) => call("PUT", `${base(id)}/focus`, req, asView),
     setScope: (id, req) => call("PUT", `${base(id)}/scope`, req, asView),
     setScopes: (id, req) => call("PUT", `${base(id)}/scopes`, req, asView),
+    restoreScopes: (id, req) => call("PUT", `${base(id)}/scopes/restore`, req, asView),
     mapLegacy: (id) => post(`${base(id)}/legacy/map`, {}, asView),
     runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),

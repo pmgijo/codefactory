@@ -44,6 +44,8 @@ export interface Stat<K extends string> {
   icon: LucideIcon;
   /** What the state means, on hover. */
   hint?: string;
+  /** Why it is empty, on hover when it holds nothing. */
+  empty?: string;
 }
 
 /** How the whole splits up, as one bar. */
@@ -90,10 +92,12 @@ export function StatChips<K extends string>({
           key={s.key}
           type="button"
           aria-pressed={at === s.key}
-          title={s.hint}
+          // An empty filter stays, greyed, so it's clear there is nothing in it rather than gone.
+          disabled={s.n === 0 && at !== s.key && s.key !== ("all" as K)}
+          title={s.n === 0 && s.empty ? s.empty : s.hint}
           onClick={() => onPick(s.key)}
           className={cn(
-            "flex h-6 items-center gap-1.5 rounded-full border border-transparent px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50",
+            "flex h-6 items-center gap-1.5 rounded-full border border-transparent px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none enabled:hover:bg-accent enabled:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-45",
             at === s.key && cn("font-medium text-foreground", TONE[s.tone].ring),
           )}
         >
