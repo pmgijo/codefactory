@@ -6,3 +6,4 @@ section: changed
 - Product Studio: the second look in matching matches what a feature does, not a shared name; a capability that covers only part of it stays a suggestion.
 - Product Studio: the whole-app search behind a missing compare point checks conditions such as ownership, and a partial match counts as different. A plan run checks the back end, tests and whole scripts before calling something missing.
 - Product Studio: the Evals page uses the full width, with compact gap rows that fold out, a trend line per step, and a run history that opens any past run.
+- Product Studio: "Tag again with the new rules" is a clear button beside the focus on Current apps and Gap analysis, and on the Evals page; it shows Tagging… while it runs.

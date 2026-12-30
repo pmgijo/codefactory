@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStudioAction } from "@/lib/studio";
+import { RetagButton } from "./retag-button";
 import { scopeChecks } from "./scope-checks";
 import { allScopes } from "./scope-editor";
 
@@ -73,6 +74,7 @@ export function FocusBar({
             {view.doc.scopeTagging?.step ?? "Tagging what each app does"}
           </span>
         )}
+        {tagged && !tagging && <RetagButton projectId={projectId} view={view} />}
         {toCheck > 0 && (
           <Button size="xs" variant="outline" aria-expanded={checking} onClick={onCheck}>
             {toCheck} {toCheck === 1 ? "tag" : "tags"} to check

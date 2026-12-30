@@ -1,6 +1,6 @@
 import { EVAL_MIN_JUDGED, type EvalRun } from "@codefactory/contracts";
-import { Button } from "@/components/ui/button";
-import { useStudioCommand } from "@/lib/studio";
+import { RetagButton } from "@/components/studio/retag-button";
+import { useStudio } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { Panel, pct, Spark, shareOf } from "./evals-parts";
 
@@ -17,9 +17,7 @@ export function StepsTable({
   /** Finished runs up to the one shown, oldest first, for the trend. */
   history: EvalRun[];
 }) {
-  const retag = useStudioCommand(projectId, (c, id) => c.studio.retagScopes(id), {
-    success: "Tagging again in the background. Confirmed tags stay as they are.",
-  });
+  const studio = useStudio(projectId).data;
   return (
     <Panel title="Right per step" testId="evals-steps">
       <table className="w-full text-sm">
@@ -42,16 +40,9 @@ export function StepsTable({
                 <td className="py-2 pl-4 font-medium">
                   {c.label}
                   {c.check === "tags" && !c.skipped && (
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      className="ml-2 text-2xs text-muted-foreground"
-                      disabled={retag.isPending}
-                      title="Tags what you haven't confirmed again, with the rules learned from the evals. Confirmed tags stay; it runs in the background."
-                      onClick={retag.mutate}
-                    >
-                      Tag again
-                    </Button>
+                    <span className="ml-3 inline-block align-middle">
+                      <RetagButton projectId={projectId} view={studio} />
+                    </span>
                   )}
                 </td>
                 <td className="py-2 tabular-nums">
