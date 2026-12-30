@@ -101,7 +101,8 @@ export function legacyByCapability(
 
 interface Check {
   id: string;
-  prompt: string;
+  /** Built when its turn comes, so planning a large compare never holds up the server. */
+  prompt: () => string;
   contracts: StudioContract[];
   roots: { current: string; legacy: string };
   units: CodeUnit[];
@@ -147,7 +148,20 @@ export class StudioParityWork {
   run(projectId: string): StudioView {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
-    const todo = this.plan(projectId, null);
+    // What's left to compare after a run that stopped; everything again once all is compared.
+    const doc = this.studio.doc(projectId);
+    const withOld = legacyByCapability(readInventory(this.studio.deps.project(projectId).path));
+    const left = new Set(
+      doc.domains
+        .flatMap((d) => d.capabilities)
+        .filter(
+          (c) =>
+            withOld.get(c.id)?.length &&
+            doc.parity.find((p) => p.capabilityId === c.id)?.status !== "done",
+        )
+        .map((c) => c.id),
+    );
+    const todo = this.plan(projectId, left.size > 0 ? left : null);
     this.studio.runInBackground(projectId, "parity", () => this.checkAll(projectId, todo));
     return this.studio.view(projectId);
   }
@@ -176,7 +190,7 @@ export class StudioParityWork {
         return [
           {
             id: c.id,
-            prompt: this.brief(doc, project, root, d.name, c, features, contracts),
+            prompt: () => this.brief(doc, project, root, d.name, c, features, contracts),
             contracts,
             roots: { current: project, legacy: root },
             units: unitsOf(doc.appProfiles.filter((p) => p.status === "done")),
@@ -210,10 +224,35 @@ export class StudioParityWork {
     keepTraces(this.studio, projectId);
   }
 
+  /** One capability; whatever goes wrong with it is told on it, and the rest carry on. */
   private async check(projectId: string, t: Check) {
-    const asked = await askJson(this.studio, projectId, "studio.parity", SYSTEM, t.prompt, Answer, {
-      reuse: true,
-    });
+    try {
+      await this.checkOne(projectId, t);
+    } catch (error) {
+      const finishedAt = this.studio.now().toISOString();
+      this.studio.update(projectId, (d) => ({
+        ...d,
+        parity: d.parity.map((p) =>
+          p.capabilityId === t.id
+            ? { ...p, status: "failed", finishedAt, error: String(error).slice(0, 500) }
+            : p,
+        ),
+      }));
+    }
+  }
+
+  private async checkOne(projectId: string, t: Check) {
+    // The server answers between capabilities: building a prompt reads code on both sides.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const asked = await askJson(
+      this.studio,
+      projectId,
+      "studio.parity",
+      SYSTEM,
+      t.prompt(),
+      Answer,
+      { reuse: true },
+    );
     // Calls to systems that don't change are compared exactly, each on its own.
     const calls: StudioParityItem[][] = t.contracts.map(() => []);
     let error = asked.ok ? "" : asked.error;
@@ -238,6 +277,25 @@ export class StudioParityWork {
           : error
             ? { ...p, status: "failed", finishedAt, error }
             : { ...p, status: "done", finishedAt, error: null, items: [...calls.flat(), ...items] },
+      ),
+    }));
+  }
+
+  /**
+   * Compares left "checking" by a restart, with nothing running them, read as not finished, so
+   * they show as not compared and the next compare picks them up.
+   */
+  settleStopped(projectId: string, doc: StudioDoc): void {
+    if (!doc.parity.some((p) => p.status === "checking")) return;
+    if (this.studio.anyRunning(projectId, "parity") || this.studio.anyRunning(projectId, "area:"))
+      return;
+    const finishedAt = this.studio.now().toISOString();
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      parity: d.parity.map((p) =>
+        p.status === "checking"
+          ? { ...p, status: "failed", finishedAt, error: "Stopped before it finished" }
+          : p,
       ),
     }));
   }

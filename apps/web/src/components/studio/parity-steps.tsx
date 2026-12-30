@@ -41,11 +41,14 @@ export function CompareButton({
   busy,
   ready,
   again,
+  left = 0,
 }: {
   projectId: string;
   busy: boolean;
   ready: boolean;
   again: boolean;
+  /** Capabilities not compared yet after a compare that stopped. */
+  left?: number;
 }) {
   const run = useStudioCommand(projectId, (c, id) => c.studio.runParity(id));
   return (
@@ -57,7 +60,13 @@ export function CompareButton({
       title={ready ? undefined : "Read both apps and let them be matched first"}
     >
       {busy ? <Loader2 className="animate-spin" /> : <GitCompareArrows />}
-      {busy ? "Comparing…" : again ? "Compare again" : "Compare with the new app"}
+      {busy
+        ? "Comparing…"
+        : again && left > 0
+          ? `Continue comparing (${left.toLocaleString()} left)`
+          : again
+            ? "Compare again"
+            : "Compare with the new app"}
     </Button>
   );
 }

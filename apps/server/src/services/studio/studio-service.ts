@@ -327,6 +327,7 @@ export class StudioService {
     this.matching.maybeStart(projectId, doc);
     this.scope.maybeStart(projectId, doc);
     this.home.maybeStart(projectId, doc);
+    this.parity.settleStopped(projectId, doc);
     const { path, exists, goals, qualityBar, changedAt } = visionFile(this.deps.project(projectId));
     return {
       doc,

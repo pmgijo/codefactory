@@ -1,4 +1,9 @@
-import type { StudioCapability, StudioView, TraceParity } from "@codefactory/contracts";
+import {
+  inFocus,
+  type StudioCapability,
+  type StudioView,
+  type TraceParity,
+} from "@codefactory/contracts";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -134,6 +139,7 @@ function ParityMap({
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
   const compared = view.doc.parity.some((p) => p.status === "done");
+  const left = compareLeft(view);
   const focused = rows.filter((r) => r.inFocus);
   const counts = Object.fromEntries(
     ORDER.map((k) => [k, focused.filter((r) => r.parity === k).length]),
@@ -187,9 +193,11 @@ function ParityMap({
             </span>
           ) : (
             <span className="text-2xs text-muted-foreground">
-              {compared
-                ? "Comparing again skips what hasn't changed."
-                : `${comparable} ${comparable === 1 ? "capability has" : "capabilities have"} old features to compare.`}
+              {compared && left > 0
+                ? `${left.toLocaleString()} ${left === 1 ? "capability is" : "capabilities are"} not compared yet; continuing skips what's done.`
+                : compared
+                  ? "Comparing again skips what hasn't changed."
+                  : `${comparable} ${comparable === 1 ? "capability has" : "capabilities have"} old features to compare.`}
             </span>
           )}
           <CompareButton
@@ -197,6 +205,7 @@ function ParityMap({
             busy={checking.length > 0}
             ready={comparable > 0}
             again={compared}
+            left={left}
           />
         </div>
       </div>
@@ -400,4 +409,21 @@ function CompareProgress({ view }: { view: StudioView }) {
       </div>
     </div>
   );
+}
+
+/** How many capabilities in focus with old features aren't compared yet (all of them must be). */
+export function compareLeft(view: StudioView): number {
+  const withOld = new Set(
+    view.legacy.inventory.flatMap((m) =>
+      m.features
+        .filter((f) => f.capabilityId && f.treatment !== "retire")
+        .map((f) => f.capabilityId),
+    ),
+  );
+  const done = new Set(
+    view.doc.parity.filter((p) => p.status === "done").map((p) => p.capabilityId),
+  );
+  return view.doc.domains
+    .flatMap((d) => d.capabilities)
+    .filter((c) => withOld.has(c.id) && !done.has(c.id) && inFocus(c.scope, view.doc.focus)).length;
 }

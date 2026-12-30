@@ -4,7 +4,7 @@ import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { compareProgress, readiness } from "./parity-tab";
+import { compareLeft, compareProgress, readiness } from "./parity-tab";
 import { scopeChecks } from "./scope-checks";
 import { needsHome } from "./unmatched";
 
@@ -19,14 +19,16 @@ export function existsSteps(view: StudioView) {
   const tags = scopeChecks(view).reduce((n, g) => n + g.items.length, 0);
   const home = needsHome(view);
   const comparing = view.doc.parity.some((p) => p.status === "checking");
-  const compared = view.doc.parity.some((p) => p.status === "done") && !comparing;
+  // Done only once every capability that needs it is compared, not when the first one is.
+  const left = compareLeft(view);
+  const compared = left === 0 && !comparing;
   const steps: { key: Key; label: string; done: boolean }[] = [
     { key: "tags", label: "Check tags", done: tags === 0 || view.doc.tagGuessesKept !== null },
     { key: "home", label: "Place old features", done: home === 0 },
     { key: "compare", label: "Compare", done: compared },
     { key: "gap", label: "Gap analysis", done: false },
   ];
-  return { steps, tags, home, comparing, now: steps.find((s) => !s.done)?.key ?? "gap" };
+  return { steps, tags, home, comparing, left, now: steps.find((s) => !s.done)?.key ?? "gap" };
 }
 
 export function ExistsNext({
@@ -44,7 +46,8 @@ export function ExistsNext({
   const keep = useStudioCommand(projectId, (c, id) => c.studio.keepTagGuesses(id));
   const ready = readiness(view);
   if (!ready.all) return null;
-  const { steps, tags, home, comparing, now } = existsSteps(view);
+  const { steps, tags, home, comparing, left, now } = existsSteps(view);
+  const started = view.doc.parity.some((p) => p.status === "done");
   const matching = view.doc.legacyMatch?.status === "matching";
   const progress = compareProgress(view);
   const n = (k: number) => k.toLocaleString();
@@ -93,7 +96,11 @@ export function ExistsNext({
           }}
         >
           {comparing ? <Loader2 className="animate-spin" /> : null}
-          {comparing ? "Comparing…" : "Compare"}
+          {comparing
+            ? "Comparing…"
+            : started
+              ? `Continue comparing (${left.toLocaleString()} left)`
+              : "Compare"}
         </Button>
       ),
     },
