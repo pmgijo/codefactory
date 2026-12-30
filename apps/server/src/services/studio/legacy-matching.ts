@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { StudioCapability, StudioDoc, StudioLegacyModule } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson, eachLimited } from "./ask";
-import { searchCode, unitsOf, wordsOf } from "./code-index";
+import { searchCodeAsync, unitsOf, wordsOf } from "./code-index";
 import { readInventory, writeModule } from "./legacy-files";
 import { matchFeatures } from "./legacy-match";
 import { upTo } from "./lenient";
@@ -81,8 +81,13 @@ async function lookInCode(
   let batches = 0;
   onBatch?.(0, groups.length, left.length);
   await eachLimited(groups, 3, async (group) => {
-    // Searching the code is synchronous: let the server answer between batches.
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    // The search reads a few files at a time, so the server keeps answering while it runs; what
+    // it finds, and so the prompt, is the same as before.
+    const hits: Awaited<ReturnType<typeof searchCodeAsync>>[] = [];
+    for (const { f } of group)
+      hits.push(
+        (await searchCodeAsync(root, index, wordsOf(`${f.name} ${f.summary}`, 8))).slice(0, 4),
+      );
     const asked = await askJson(
       studio,
       projectId,
@@ -99,7 +104,7 @@ async function lookInCode(
         "",
         "## Features of the old app",
         ...group.flatMap(({ f }, n) => {
-          const found = searchCode(root, index, wordsOf(`${f.name} ${f.summary}`, 8)).slice(0, 4);
+          const found = hits[n] ?? [];
           return [
             `${n + 1}. ${f.name}: ${f.summary}`,
             ...(found.length > 0

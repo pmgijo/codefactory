@@ -4,6 +4,7 @@ import {
   BookOpen,
   CircleDot,
   Factory,
+  FlaskConical,
   GitCompareArrows,
   GitPullRequest,
   Hammer,
@@ -218,6 +219,13 @@ export function ProjectNav({ project }: { project: Project }) {
             icon={<Settings2 />}
           >
             Studio settings
+          </SideLink>
+          <SideLink
+            link={{ to: "/evals", search: { project: project.id } }}
+            active={path === "/evals" && (search as { project?: string }).project === project.id}
+            icon={<FlaskConical />}
+          >
+            Evals
           </SideLink>
         </Area>
       )}

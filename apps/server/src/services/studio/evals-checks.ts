@@ -3,7 +3,7 @@ import type { EvalSample, EvalVerdict, StudioCodeRef, StudioDoc } from "@codefac
 import { z } from "zod";
 import type { EvalCheck, EvalItem } from "../evals/evals-service";
 import { askJson } from "./ask";
-import { type CodeSnippet, searchCode, unitsOf, wordsOf } from "./code-index";
+import { type CodeSnippet, searchCodeAsync, unitsOf, wordsOf } from "./code-index";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { upTo } from "./lenient";
 import { readText } from "./material";
@@ -45,11 +45,11 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
     return { doc, project, root, units };
   };
   const judge =
-    (job: string, question: string, code: () => CodeSnippet[]) =>
+    (job: string, question: string, code: () => CodeSnippet[] | Promise<CodeSnippet[]>) =>
     async (): Promise<{ verdict: EvalVerdict; why: string } | null> => {
       // Searching reads files synchronously: let the server answer first.
       await new Promise<void>((resolve) => setImmediate(resolve));
-      const found = code();
+      const found = await code();
       const asked = await askJson(
         studio,
         projectId,
@@ -134,7 +134,12 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
           judge(
             "studio.eval.placing",
             `An old app's feature "${f.name}": ${f.summary}\nIt was placed on the new app's capability "${c?.name}": ${c?.summary}\nGoing by the new app's code, does the new app do this feature in that capability (or plainly mean to)?`,
-            () => searchCode(project, units, wordsOf(`${f.name} ${f.summary} ${c?.name ?? ""}`, 8)),
+            () =>
+              searchCodeAsync(
+                project,
+                units,
+                wordsOf(`${f.name} ${f.summary} ${c?.name ?? ""}`, 8),
+              ),
           ),
         );
       });
@@ -162,14 +167,17 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
           judge(
             "studio.eval.compare",
             `Comparing an old app with its new one, on "${i.subject}" (${c?.name ?? "a capability"}):\nThe old app: ${i.legacySays || "(not said)"}\nThe compare said the new app ${said}: ${i.currentSays || "(not said)"}\nGoing by both apps' code, is that result right?`,
-            () => [
+            async () => [
               ...(root && i.legacy ? around(root, [i.legacy]) : []),
               ...(i.current
                 ? around(project, [i.current])
-                : searchCode(project, units, wordsOf(`${i.subject} ${i.legacySays}`, 8)).slice(
-                    0,
-                    6,
-                  )),
+                : (
+                    await searchCodeAsync(
+                      project,
+                      units,
+                      wordsOf(`${i.subject} ${i.legacySays}`, 8),
+                    )
+                  ).slice(0, 6)),
             ],
           ),
         );
@@ -195,7 +203,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
           judge(
             "studio.eval.gaps",
             `Gap analysis says the new app's capability "${c.name}" (${c.summary}) still has this gap: ${c.gap?.line}\nGoing by the new app's code, is the gap real, that is, the new app really doesn't do this yet? "right" means the gap is real.`,
-            () => searchCode(project, units, wordsOf(`${c.name} ${c.gap?.line ?? ""}`, 8)),
+            () => searchCodeAsync(project, units, wordsOf(`${c.name} ${c.gap?.line ?? ""}`, 8)),
           ),
         ),
       );

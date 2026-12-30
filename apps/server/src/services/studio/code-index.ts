@@ -82,7 +82,33 @@ export function wordsOf(text: string, max: number): string[] {
  * lines in their files, each with a few lines around it, numbered.
  */
 export function searchCode(root: string, index: CodeUnit[], terms: string[]): CodeSnippet[] {
-  if (terms.length === 0) return [];
+  const s = searchPlan(root, index, terms);
+  if (!s) return [];
+  for (const file of s.files) s.scan(file);
+  return s.finish();
+}
+
+/**
+ * `searchCode`, answering the same, but reading the files a few at a time so the server keeps
+ * answering between them: for searches that run many times in a row, as a compare does.
+ */
+export async function searchCodeAsync(
+  root: string,
+  index: CodeUnit[],
+  terms: string[],
+): Promise<CodeSnippet[]> {
+  const s = searchPlan(root, index, terms);
+  if (!s) return [];
+  for (let i = 0; i < s.files.length; i++) {
+    if (i % 20 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+    s.scan(s.files[i] as string);
+  }
+  return s.finish();
+}
+
+/** The files a search reads, in order, how to score one, and how to pick the best lines. */
+function searchPlan(root: string, index: CodeUnit[], terms: string[]) {
+  if (terms.length === 0) return null;
   const base = realpathSync(root);
   const hits = (text: string) => {
     const t = text.toLowerCase();
@@ -103,6 +129,7 @@ export function searchCode(root: string, index: CodeUnit[], terms: string[]): Co
     ),
   );
   const read = new Set<string>();
+  const files: string[] = [];
   for (const module of dirs) {
     let seen = 0;
     walk(join(base, module), 8, (file, entry) => {
@@ -110,33 +137,39 @@ export function searchCode(root: string, index: CodeUnit[], terms: string[]): Co
       if (read.has(file)) return true;
       read.add(file);
       if (++seen > SEARCH_FILES) return false;
-      const lines = readText(file, 60_000).split("\n");
-      const pathScore = hits(rel(base, file)) * 2;
-      lines.forEach((line, i) => {
-        const score = hits(line);
-        if (score === 0 && !(pathScore > 0 && i === 0)) return;
-        const from = Math.max(0, i - 3);
-        const text = lines
-          .slice(from, i + 4)
-          .map((l, k) => `${from + k + 1}: ${codeLine(l)}`)
-          .join("\n");
-        found.push({ at: `${rel(base, file)}:${i + 1}`, score: score + pathScore, text });
-      });
+      files.push(file);
       return true;
     });
   }
-  const out: CodeSnippet[] = [];
-  let chars = 0;
-  const files = new Map<string, number>();
-  for (const f of found.sort((a, b) => b.score - a.score)) {
-    const file = f.at.slice(0, f.at.lastIndexOf(":"));
-    if ((files.get(file) ?? 0) >= 2) continue;
-    if (out.length >= SNIPPETS || chars + f.text.length > SNIPPETS_MAX_CHARS) break;
-    files.set(file, (files.get(file) ?? 0) + 1);
-    out.push({ at: f.at, text: f.text });
-    chars += f.text.length;
-  }
-  return out;
+  const scan = (file: string) => {
+    const lines = readText(file, 60_000).split("\n");
+    const pathScore = hits(rel(base, file)) * 2;
+    lines.forEach((line, i) => {
+      const score = hits(line);
+      if (score === 0 && !(pathScore > 0 && i === 0)) return;
+      const from = Math.max(0, i - 3);
+      const text = lines
+        .slice(from, i + 4)
+        .map((l, k) => `${from + k + 1}: ${codeLine(l)}`)
+        .join("\n");
+      found.push({ at: `${rel(base, file)}:${i + 1}`, score: score + pathScore, text });
+    });
+  };
+  const finish = (): CodeSnippet[] => {
+    const out: CodeSnippet[] = [];
+    let chars = 0;
+    const per = new Map<string, number>();
+    for (const f of found.sort((a, b) => b.score - a.score)) {
+      const file = f.at.slice(0, f.at.lastIndexOf(":"));
+      if ((per.get(file) ?? 0) >= 2) continue;
+      if (out.length >= SNIPPETS || chars + f.text.length > SNIPPETS_MAX_CHARS) break;
+      per.set(file, (per.get(file) ?? 0) + 1);
+      out.push({ at: f.at, text: f.text });
+      chars += f.text.length;
+    }
+    return out;
+  };
+  return { files, scan, finish };
 }
 
 const rel = (base: string, file: string) => relative(base, file).split(sep).join("/");

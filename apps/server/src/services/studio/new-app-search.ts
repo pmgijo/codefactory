@@ -1,7 +1,7 @@
 import type { StudioCodeRef } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
-import { type CodeUnit, searchCode, wordsOf } from "./code-index";
+import { type CodeUnit, searchCodeAsync, wordsOf } from "./code-index";
 import type { StudioService } from "./studio-service";
 
 const Found = z.object({
@@ -35,9 +35,8 @@ export async function searchNewApp(
   index: CodeUnit[],
   what: { subject: string; says: string },
 ): Promise<NewAppSearch | null> {
-  // The search reads files synchronously: let the server answer first.
-  await new Promise<void>((resolve) => setImmediate(resolve));
-  const found = searchCode(root, index, wordsOf(`${what.subject} ${what.says}`, 8));
+  // The search reads a few files at a time, so the server keeps answering while it runs.
+  const found = await searchCodeAsync(root, index, wordsOf(`${what.subject} ${what.says}`, 8));
   if (found.length === 0) return { found: false, same: false, at: null, says: "" };
   const asked = await askJson(
     studio,

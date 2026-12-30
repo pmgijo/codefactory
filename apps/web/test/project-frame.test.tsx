@@ -45,7 +45,7 @@ describe("project tab bar", () => {
     const areas = nav.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
     expect(areas).toEqual(["Product", "Engineering"]);
     // Every page of Work and Setup is one click away in the sidebar, under its area.
-    expect(links.slice(links.indexOf("Studio settings") + 1)).toEqual([
+    expect(links.slice(links.indexOf("Evals") + 1)).toEqual([
       "Sessions",
       "Factory",
       "Pull requests",
