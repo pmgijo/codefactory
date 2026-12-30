@@ -67,6 +67,8 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   }, [view.legacy.inventory, view.doc.focus, onMap]);
   const batch = useBatch(projectId);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Folded to one line, so the map below gets the room; ticking or placing opens it.
+  const [open, setOpen] = useState(false);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const place = useStudioAction(projectId, (c, id, ids: string[]) =>
     c.studio.runHomeCheck(id, ids),
@@ -124,15 +126,32 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
         className="overflow-clip rounded-lg border border-border bg-card"
         data-testid="studio-legacy-unclear"
       >
-        <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-muted/70 px-4 py-1.5">
-          <span className="size-2 shrink-0 rounded-full bg-primary" />
-          <span className="text-xs font-semibold">
+        <div
+          className={cn(
+            "flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 bg-muted/70 px-4 py-1.5",
+            open && "border-b border-border",
+          )}
+        >
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="flex shrink-0 items-center gap-1.5 text-xs font-semibold hover:text-primary"
+          >
+            {open ? (
+              <ChevronDown className="size-3.5 text-muted-foreground" />
+            ) : (
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+            )}
             {total.toLocaleString()} old {total === 1 ? "feature needs" : "features need"} a home
-          </span>
-          <span className="min-w-0 flex-1 text-2xs text-muted-foreground">
-            Matching couldn't place these for sure. Let the agents place them (they set aside what's
-            outside your focus and look for the rest in the new app), then confirm their best
-            guesses. Each batch can be undone.
+          </button>
+          <span
+            className={cn("min-w-0 flex-1 text-2xs text-muted-foreground", !open && "truncate")}
+            title="Matching couldn't place these for sure. Let the agents place them (they set aside what's outside your focus and look for the rest in the new app), then confirm their best guesses. Each batch can be undone."
+          >
+            {open
+              ? "Matching couldn't place these for sure. Let the agents place them (they set aside what's outside your focus and look for the rest in the new app), then confirm their best guesses. Each batch can be undone."
+              : "Matching couldn't place these for sure. Open the list to confirm or set them aside."}
           </span>
           <Button
             size="xs"
@@ -157,7 +176,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
               : `${home?.step ?? "Starting"}. Gap analysis waits for this.`}
           </p>
         )}
-        {chosen.length > 0 && (
+        {open && chosen.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent/40 px-4 py-1.5 text-xs">
             <span className="font-medium tabular-nums">{chosen.length} ticked</span>
             <Button
@@ -214,58 +233,60 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
             </button>
           </div>
         )}
-        <ul className="divide-y divide-border">
-          {groups.map((g) => (
-            <ModuleGroup
-              key={g.module}
-              module={g.module}
-              items={g.items}
-              guesses={g.items.filter((i) => guessOf(i.f)).length}
-              busy={batch.isPending}
-              picked={picked}
-              onPick={(ids, on) =>
-                setPicked((was) => {
-                  const next = new Set(was);
-                  for (const id of ids) on ? next.add(id) : next.delete(id);
-                  return next;
-                })
-              }
-              onConfirmAll={() => confirmGuesses(g.items)}
-              onNotApplicableAll={() => notApplicable(g.items)}
-              row={(i) => (
-                <UnclearRow
-                  key={i.f.id}
-                  name={i.f.name}
-                  module={i.m.module}
-                  guess={guessOf(i.f)}
-                  guessLabel={guessOf(i.f) ? label.get(guessOf(i.f)) : undefined}
-                  evidence={evidenceOf(i.f)}
-                  caps={caps}
-                  busy={batch.isPending}
-                  picked={picked.has(i.f.id)}
-                  onPick={(on) =>
-                    setPicked((was) => {
-                      const next = new Set(was);
-                      on ? next.add(i.f.id) : next.delete(i.f.id);
-                      return next;
-                    })
-                  }
-                  onConfirm={(capabilityId) =>
-                    batch.run(
-                      [i],
-                      () =>
-                        capabilityId
-                          ? { featureId: i.f.id, capabilityId }
-                          : { featureId: i.f.id, treatment: "carry", capabilityId: null },
-                      capabilityId ? "Placed" : "Parked as not in the new app yet",
-                    )
-                  }
-                  onRetire={() => notApplicable([i])}
-                />
-              )}
-            />
-          ))}
-        </ul>
+        {open && (
+          <ul className="divide-y divide-border">
+            {groups.map((g) => (
+              <ModuleGroup
+                key={g.module}
+                module={g.module}
+                items={g.items}
+                guesses={g.items.filter((i) => guessOf(i.f)).length}
+                busy={batch.isPending}
+                picked={picked}
+                onPick={(ids, on) =>
+                  setPicked((was) => {
+                    const next = new Set(was);
+                    for (const id of ids) on ? next.add(id) : next.delete(id);
+                    return next;
+                  })
+                }
+                onConfirmAll={() => confirmGuesses(g.items)}
+                onNotApplicableAll={() => notApplicable(g.items)}
+                row={(i) => (
+                  <UnclearRow
+                    key={i.f.id}
+                    name={i.f.name}
+                    module={i.m.module}
+                    guess={guessOf(i.f)}
+                    guessLabel={guessOf(i.f) ? label.get(guessOf(i.f)) : undefined}
+                    evidence={evidenceOf(i.f)}
+                    caps={caps}
+                    busy={batch.isPending}
+                    picked={picked.has(i.f.id)}
+                    onPick={(on) =>
+                      setPicked((was) => {
+                        const next = new Set(was);
+                        on ? next.add(i.f.id) : next.delete(i.f.id);
+                        return next;
+                      })
+                    }
+                    onConfirm={(capabilityId) =>
+                      batch.run(
+                        [i],
+                        () =>
+                          capabilityId
+                            ? { featureId: i.f.id, capabilityId }
+                            : { featureId: i.f.id, treatment: "carry", capabilityId: null },
+                        capabilityId ? "Placed" : "Parked as not in the new app yet",
+                      )
+                    }
+                    onRetire={() => notApplicable([i])}
+                  />
+                )}
+              />
+            ))}
+          </ul>
+        )}
       </section>
     </>
   );
