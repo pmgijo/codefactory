@@ -14,7 +14,7 @@ const MARK: Record<TraceMark, { label: string; cls: string }> = {
 
 const STATUS: Record<TraceRule["status"], { label: string; dot: string }> = {
   matches: { label: "Matches", dot: "bg-status-done" },
-  different: { label: "Different", dot: "bg-status-waiting" },
+  different: { label: "Different", dot: "bg-amber-500" },
   missing: { label: "Missing here", dot: "bg-status-failed" },
   "only-new": { label: "Only in new app", dot: "bg-muted-foreground/50" },
   "not-compared": { label: "Not compared", dot: "border border-dashed border-foreground/50" },

@@ -1,8 +1,7 @@
-import { inFocus, type StudioView } from "@codefactory/contracts";
 import { GitCompareArrows, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useStudioAction, useStudioCommand } from "@/lib/studio";
+import { useStudioCommand } from "@/lib/studio";
 import { StepMark } from "./step-mark";
 
 /** The steps and questions of the Parity tab: matching, comparing, and placing what's unclear. */
@@ -52,7 +51,7 @@ export function CompareButton({
   return (
     <Button
       size="sm"
-      variant={again ? "outline" : "default"}
+      variant="outline"
       disabled={busy || !ready || run.isPending}
       onClick={run.mutate}
       title={ready ? undefined : "Read both apps and let them be matched first"}
@@ -68,90 +67,7 @@ export function CompareButton({
  * most rows are one click to confirm. Change the pick, or Retire what the new app won't carry.
  * "Not in the new app yet" confirmed makes it work to carry over.
  */
-/** How many placing questions show at a time: each row is a decision, not a wall of them. */
-const PAGE = 20;
-
-export function Unmatched({ projectId, view }: { projectId: string; view: StudioView }) {
-  const caps = view.doc.domains.flatMap((d) =>
-    d.capabilities.map((c) => ({ id: c.id, label: `${d.name} › ${c.name}` })),
-  );
-  const onMap = new Set(caps.map((c) => c.id));
-  const loose = view.legacy.inventory.flatMap((m) =>
-    m.features
-      .filter((f) => f.treatment === null && !(f.capabilityId && onMap.has(f.capabilityId)))
-      // What is outside the project's focus waits until the focus takes it in.
-      .filter((f) => inFocus(f.scope, view.doc.focus))
-      .map((f) => ({ m, f })),
-  );
-  const set = useStudioAction(
-    projectId,
-    (
-      c,
-      id,
-      req: { featureId: string; capabilityId?: string | null; treatment?: "retire" | "carry" },
-    ) =>
-      c.studio.updateLegacyFeature(id, req.featureId, {
-        ...(req.capabilityId !== undefined ? { capabilityId: req.capabilityId } : {}),
-        ...(req.treatment ? { treatment: req.treatment } : {}),
-      }),
-  );
-  const [shown, setShown] = useState(PAGE);
-  if (loose.length === 0) return null;
-  const label = new Map(caps.map((c) => [c.id, c.label]));
-  return (
-    <section
-      className="overflow-clip rounded-lg border border-border bg-card"
-      data-testid="studio-legacy-unclear"
-    >
-      <div className="flex min-h-9 items-center gap-2 border-b border-border bg-muted/70 px-4 py-1.5">
-        <span className="size-2 shrink-0 rounded-full bg-primary" />
-        <span className="text-xs font-semibold">
-          {loose.length} old {loose.length === 1 ? "feature needs" : "features need"} a home
-        </span>
-        <span className="min-w-0 truncate text-2xs text-muted-foreground">
-          Matching couldn't place {loose.length === 1 ? "it" : "these"} for sure. The best guess is
-          picked: confirm it, pick another capability, or mark it not applicable.
-        </span>
-      </div>
-      <ul className="divide-y divide-border/60">
-        {loose.slice(0, shown).map(({ m, f }) => (
-          <UnclearRow
-            key={f.id}
-            name={f.name}
-            module={m.module}
-            guess={
-              f.suggestedCapabilityId && onMap.has(f.suggestedCapabilityId)
-                ? f.suggestedCapabilityId
-                : ""
-            }
-            guessLabel={f.suggestedCapabilityId ? label.get(f.suggestedCapabilityId) : undefined}
-            caps={caps}
-            busy={set.isPending}
-            onConfirm={(capabilityId) =>
-              set.mutate(
-                capabilityId
-                  ? { featureId: f.id, capabilityId }
-                  : { featureId: f.id, treatment: "carry" },
-              )
-            }
-            onRetire={() => set.mutate({ featureId: f.id, treatment: "retire" })}
-          />
-        ))}
-      </ul>
-      {loose.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown(shown + PAGE)}
-          className="w-full border-t border-border px-4 py-2 text-left text-2xs text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-        >
-          Show {Math.min(PAGE, loose.length - shown)} more of {loose.length - shown} left
-        </button>
-      )}
-    </section>
-  );
-}
-
-function UnclearRow({
+export function UnclearRow({
   name,
   module,
   guess,
@@ -160,6 +76,8 @@ function UnclearRow({
   busy,
   onConfirm,
   onRetire,
+  picked,
+  onPick,
 }: {
   name: string;
   module: string;
@@ -169,6 +87,9 @@ function UnclearRow({
   busy: boolean;
   onConfirm: (capabilityId: string | null) => void;
   onRetire: () => void;
+  /** Ticked for a bulk action. */
+  picked?: boolean;
+  onPick?: (on: boolean) => void;
 }) {
   const [pick, setPick] = useState(guess);
   // The full list of capabilities is drawn only once the menu is opened: a long list of questions
@@ -179,6 +100,15 @@ function UnclearRow({
       className="flex min-h-10 items-center gap-3 px-4 py-1.5 text-xs"
       data-testid="studio-legacy-unclear-row"
     >
+      {onPick && (
+        <input
+          type="checkbox"
+          aria-label={`Pick ${name}`}
+          checked={Boolean(picked)}
+          onChange={(e) => onPick(e.target.checked)}
+          className="shrink-0"
+        />
+      )}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{name}</p>
         <p className="truncate text-2xs text-muted-foreground">

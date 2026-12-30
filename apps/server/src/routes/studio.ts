@@ -32,6 +32,7 @@ import {
   StudioSourcePurpose,
   type StudioView,
   UpdateLegacyFeatureRequest,
+  UpdateLegacyFeaturesRequest,
   UpdateLegacyRuleRequest,
   UpdateStudioAreaRequest,
   UpdateStudioStoryRequest,
@@ -255,6 +256,9 @@ export function projectStudioRoutes(s: AppServices) {
     .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(wire(s.studio.parity.run(id(c)))))
     .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
       c.json<StudioView>(wire(s.studio.legacy.scan(id(c), c.req.valid("json").module))),
+    )
+    .put("/:id/studio/legacy/features", jsonBody(UpdateLegacyFeaturesRequest), (c) =>
+      c.json<StudioView>(wire(s.studio.legacy.updateFeatures(id(c), c.req.valid("json")))),
     )
     .put("/:id/studio/legacy/features/:featureId", jsonBody(UpdateLegacyFeatureRequest), (c) =>
       c.json<StudioView>(

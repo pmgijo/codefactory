@@ -15,3 +15,18 @@ describe("clearing gaps from an older gap analysis", () => {
     expect(turnedDown({ status: "pending", resolution: null })).toBe(false);
   });
 });
+
+describe("calls on many old features at once", () => {
+  it("round-trips a batch and refuses an empty one", async () => {
+    const { UpdateLegacyFeaturesRequest } = await import("../src");
+    const req = {
+      items: [
+        { featureId: "LF-1", capabilityId: "cap.a" },
+        { featureId: "LF-2", treatment: "retire" as const, reason: "Archive only" },
+      ],
+    };
+    const parsed = UpdateLegacyFeaturesRequest.parse(req);
+    expect(UpdateLegacyFeaturesRequest.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
+    expect(() => UpdateLegacyFeaturesRequest.parse({ items: [] })).toThrow();
+  });
+});

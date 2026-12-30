@@ -83,23 +83,23 @@ export function AppTabs({
             aria-label={t.label}
             onClick={() => onPick(t.key)}
             className={cn(
-              "flex min-w-0 items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors",
+              "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-left shadow-xs transition-colors",
               on
-                ? "border-primary/70 bg-primary/10"
-                : "border-border bg-card hover:border-foreground/25 hover:bg-accent/50",
+                ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                : "border-foreground/20 bg-card hover:border-foreground/45 hover:bg-accent",
             )}
           >
             <span
               className={cn(
                 "hidden size-7 shrink-0 items-center justify-center rounded-md sm:flex",
-                on ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground",
+                on ? "bg-primary/20 text-primary" : "bg-muted text-foreground/70",
               )}
             >
               <t.icon className="size-3.5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className={cn("text-[13px] font-semibold", !on && "text-muted-foreground")}>
+                <span className={cn("text-[13px] font-semibold", on && "text-primary")}>
                   {t.label}
                 </span>
                 <span className="text-2xs text-muted-foreground">{t.what}</span>

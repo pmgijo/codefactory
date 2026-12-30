@@ -42,17 +42,20 @@ function NextStep({ projectId, view, page }: At) {
 export function StudioHeader({
   title,
   children,
+  noNext,
   ...at
 }: At & {
   title: string;
   children?: ReactNode;
+  /** The page says what to do next itself. */
+  noNext?: boolean;
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-5 pt-3">
       <h2 className="text-base leading-7 font-semibold tracking-tight">{title}</h2>
       <div className="ml-auto flex flex-wrap items-center gap-2">
         {children}
-        <NextStep {...at} />
+        {!noNext && <NextStep {...at} />}
       </div>
     </div>
   );

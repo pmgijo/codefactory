@@ -151,7 +151,19 @@ export async function matchModules(
   progress?.(`Matching old features to new capabilities: 0 of ${n(total)}`);
   const first = await Promise.all(
     inventory.map(async (m) => {
-      const next = { ...m, features: await matchFeatures(studio, projectId, m.features, caps) };
+      // The same features as always go in, so earlier answers are reused; a feature the person
+      // already settled keeps its place, and a match for one they parked is only a suggestion.
+      const matchedNow = await matchFeatures(studio, projectId, m.features, caps);
+      const next = {
+        ...m,
+        features: matchedNow.map((f, i) => {
+          const was = m.features[i];
+          if (!was || was.treatment === null) return f;
+          return was.treatment === "carry" && !was.capabilityId
+            ? { ...was, suggestedCapabilityId: f.capabilityId ?? null }
+            : was;
+        }),
+      };
       // Written as each module is matched, so what is matched so far shows while the rest runs.
       if (JSON.stringify(next) !== JSON.stringify(m)) writeModule(root, next);
       done += m.features.length;

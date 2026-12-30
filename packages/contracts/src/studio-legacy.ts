@@ -201,6 +201,15 @@ export const UpdateLegacyFeatureRequest = z.object({
 });
 export type UpdateLegacyFeatureRequest = z.infer<typeof UpdateLegacyFeatureRequest>;
 
+/** The person's call on many old features at once, such as a whole module's best guesses. */
+export const UpdateLegacyFeaturesRequest = z.object({
+  items: z
+    .array(UpdateLegacyFeatureRequest.extend({ featureId: z.string().min(1).max(60) }))
+    .min(1)
+    .max(10_000),
+});
+export type UpdateLegacyFeaturesRequest = z.infer<typeof UpdateLegacyFeaturesRequest>;
+
 /** Change a business rule: keep it, change it (new statement), or retire it (reason). */
 export const UpdateLegacyRuleRequest = z
   .object({

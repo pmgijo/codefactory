@@ -4,7 +4,8 @@ import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { useRepoName } from "./app-tabs";
-import { OldAppMap, oldAppLine } from "./old-app-map";
+import { oldAppLine } from "./old-app-map";
+import { OldAppFiltered } from "./old-app-parked";
 import { ModuleProgress } from "./read-progress";
 import { AddSource } from "./sources-page";
 
@@ -57,7 +58,7 @@ export function LegacyTab({ projectId, view }: { projectId: string; view: Studio
         <MapButton projectId={projectId} busy={reading > 0 || checking} again={read > 0} />
       </div>
       <ModuleProgress projectId={projectId} view={view} />
-      <OldAppMap projectId={projectId} view={view} />
+      <OldAppFiltered projectId={projectId} view={view} />
     </div>
   );
 }

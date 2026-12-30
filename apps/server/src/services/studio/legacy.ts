@@ -8,6 +8,7 @@ import type {
   StudioSource,
   StudioView,
   UpdateLegacyFeatureRequest,
+  UpdateLegacyFeaturesRequest,
   UpdateLegacyRuleRequest,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound } from "../errors";
@@ -15,6 +16,7 @@ import { areaCapabilities } from "./area-scope";
 import { askJson, eachLimited } from "./ask";
 import type { AreaRead } from "./codebase";
 import { byPath, hashOfFiles, piecesOf, warmFingerprints } from "./folders";
+import { applyFeature, applyFeatures } from "./legacy-batch";
 import {
   legacyCodeFiles,
   legacyModules,
@@ -414,25 +416,16 @@ export class StudioLegacy {
       `legacy feature ${featureId}`,
       (m) => ({
         ...m,
-        features: m.features.map((f) =>
-          f.id !== featureId
-            ? f
-            : {
-                ...f,
-                ...(req.treatment !== undefined ? { treatment: req.treatment } : {}),
-                ...(req.capabilityId !== undefined ? { capabilityId: req.capabilityId } : {}),
-                // A retired feature is built by no epic.
-                ...(req.epicId !== undefined ? { epicId: req.epicId } : {}),
-                ...(req.treatment === "retire" ? { epicId: null } : {}),
-                // Why it's not applicable; gone once it is no longer retired.
-                ...(req.reason !== undefined ? { retireReason: req.reason || null } : {}),
-                ...(req.treatment !== undefined && req.treatment !== "retire"
-                  ? { retireReason: null }
-                  : {}),
-              },
-        ),
+        features: m.features.map((f) => (f.id !== featureId ? f : applyFeature(f, req))),
       }),
     );
+  }
+
+  /** The person's call on many old features at once, each module's file written once. */
+  updateFeatures(projectId: string, req: UpdateLegacyFeaturesRequest): StudioView {
+    this.studio.doc(projectId);
+    applyFeatures(this.projectRoot(projectId), req);
+    return this.studio.view(projectId);
   }
 
   updateRule(projectId: string, ruleId: string, req: UpdateLegacyRuleRequest): StudioView {

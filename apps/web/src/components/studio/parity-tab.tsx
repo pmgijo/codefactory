@@ -1,11 +1,4 @@
-import {
-  inFocus,
-  notApplicableRules,
-  type StudioCapability,
-  type StudioView,
-  type TraceParity,
-  traceParity,
-} from "@codefactory/contracts";
+import type { StudioCapability, StudioView, TraceParity } from "@codefactory/contracts";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -13,9 +6,11 @@ import { CapabilityTracePage } from "./capability-trace";
 import { DownstreamSystems } from "./downstream-systems";
 import { OUT_OF_FOCUS } from "./focus-bar";
 import { NewInApp } from "./parity-decisions";
-import { CompareButton, Unmatched } from "./parity-steps";
+import { parityAreas, parityRows, type Row } from "./parity-rows";
+import { CompareButton } from "./parity-steps";
 import { Waiting } from "./parity-waiting";
 import { Treemap } from "./treemap";
+import { Unmatched } from "./unmatched";
 
 /**
  * Parity: how the new app stands against the old one, at a glance. A box per area of the map,
@@ -35,8 +30,8 @@ export const PARITY_LOOK: Record<TraceParity, { label: string; tile: string; dot
   },
   different: {
     label: "Different",
-    tile: "bg-status-waiting/45 text-foreground",
-    dot: "bg-status-waiting",
+    tile: "bg-amber-500/50 text-foreground",
+    dot: "bg-amber-500",
   },
   missing: {
     label: "Missing here",
@@ -69,41 +64,6 @@ const ORDER: TraceParity[] = [
   "unmatched",
 ];
 
-type Row = {
-  cap: StudioCapability;
-  area: string;
-  areaId: string;
-  parity: TraceParity;
-  /** Inside the project's focus (or shared); outside it, it is faint and counts as no gap. */
-  inFocus: boolean;
-};
-
-/** Each capability on the map with where it stands against the old app. */
-export function parityRows(view: StudioView): Row[] {
-  const skip = notApplicableRules(view.legacy.inventory);
-  const live = new Set(
-    view.legacy.inventory.flatMap((m) =>
-      m.features
-        .filter((f) => f.capabilityId && f.treatment !== "retire")
-        .map((f) => f.capabilityId),
-    ),
-  );
-  return view.doc.domains.flatMap((d) =>
-    d.capabilities.map((cap) => ({
-      cap,
-      area: d.name,
-      areaId: d.id,
-      inFocus: inFocus(cap.scope, view.doc.focus),
-      parity: traceParity({
-        hasOld: live.has(cap.id),
-        parity: view.doc.parity.find((p) => p.capabilityId === cap.id),
-        newInApp: cap.newInApp,
-        skipRules: skip,
-      }),
-    })),
-  );
-}
-
 const builtShare = (caps: StudioCapability[]) =>
   caps.length === 0
     ? 0
@@ -116,7 +76,7 @@ export function ParityTab({ projectId, view }: { projectId: string; view: Studio
   if (!ready.all) return <Waiting projectId={projectId} view={view} ready={ready} />;
   const rows = parityRows(view);
   if (level.kind === "trace") {
-    const row = rows.find((r) => r.cap.id === level.id);
+    const row = rows.find((r) => r.key === level.id);
     if (row)
       return (
         <CapabilityTracePage
@@ -130,13 +90,13 @@ export function ParityTab({ projectId, view }: { projectId: string; view: Studio
       );
   }
   if (level.kind === "area") {
-    const d = view.doc.domains.find((x) => x.id === level.id);
+    const d = parityAreas(rows).find((x) => x.id === level.id);
     if (d)
       return (
         <AreaList
           projectId={projectId}
           name={d.name}
-          rows={rows.filter((r) => r.areaId === d.id)}
+          rows={d.rows}
           onBack={() => setLevel({ kind: "map" })}
           onOpen={(id) => setLevel({ kind: "trace", id })}
         />
@@ -179,18 +139,16 @@ function ParityMap({
     (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
     0,
   );
-  const groups = view.doc.domains
-    .map((d) => {
-      const items = rows.filter((r) => r.areaId === d.id);
-      return {
-        key: d.id,
-        label: d.name,
-        meta: `${items.length} · ${Math.round(builtShare(d.capabilities) * 100)}% built`,
-        bar: builtShare(d.capabilities),
-        items,
-      };
-    })
-    .filter((g) => g.items.length > 0);
+  const groups = parityAreas(rows).map((d) => {
+    const share = builtShare(d.rows.map((r) => r.cap));
+    return {
+      key: d.id,
+      label: d.name,
+      meta: `${d.rows.length} · ${Math.round(share * 100)}% built`,
+      bar: share,
+      items: d.rows,
+    };
+  });
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-tab">
       <Unmatched projectId={projectId} view={view} />
@@ -241,7 +199,7 @@ function ParityMap({
         testId="studio-parity-map"
         groups={groups}
         value={() => 1}
-        tileKey={(r) => r.cap.id}
+        tileKey={(r) => r.key}
         tileLabel={(r) => r.cap.name}
         tileClass={(r) =>
           cn(
@@ -258,7 +216,7 @@ function ParityMap({
           </span>
         )}
         hint="Point at a tile to see the capability; click it to open its trace from the old app to the new one. Click an area's name for its list."
-        onTile={(r) => onLevel({ kind: "trace", id: r.cap.id })}
+        onTile={(r) => onLevel({ kind: "trace", id: r.key })}
         onGroup={(id) => onLevel({ kind: "area", id })}
       />
       <DownstreamSystems projectId={projectId} view={view} />
@@ -332,10 +290,10 @@ function AreaList({
         </div>
         <ul className="divide-y divide-border/60">
           {rows.map((r) => (
-            <li key={r.cap.id} className={cn(cols, "px-4 py-1.5 text-xs hover:bg-muted/40")}>
+            <li key={r.key} className={cn(cols, "px-4 py-1.5 text-xs hover:bg-muted/40")}>
               <button
                 type="button"
-                onClick={() => onOpen(r.cap.id)}
+                onClick={() => onOpen(r.key)}
                 className="min-w-0 py-0.5 text-left"
                 title="Open its trace"
               >

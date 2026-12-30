@@ -38,7 +38,7 @@ function UnderstandTabs({
   const at = page === "evidence" ? "sources" : page;
   return (
     <ol
-      className="flex h-9 shrink-0 items-stretch gap-5 overflow-x-auto border-b border-border px-5 scroll-thin"
+      className="flex shrink-0 items-stretch gap-1.5 overflow-x-auto border-b border-border px-5 pt-1 pb-2.5 scroll-thin"
       aria-label="Discovery"
     >
       {/* Discovery's pages: the old app lives on What exists beside the new one. */}
@@ -55,15 +55,15 @@ function UnderstandTabs({
                 search={{ page: i.page }}
                 aria-current={here ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-2 border-b-2 text-xs whitespace-nowrap hover:text-foreground",
+                  "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] whitespace-nowrap shadow-xs transition-colors",
                   here
-                    ? "border-primary font-medium text-foreground"
-                    : "border-transparent text-muted-foreground",
+                    ? "border-primary bg-primary/10 font-semibold text-primary ring-1 ring-primary/40"
+                    : "border-foreground/20 bg-card font-medium text-foreground hover:border-foreground/45 hover:bg-accent",
                 )}
               >
                 <StepMark n={n + 1} state={done ? "done" : "todo"} />
                 {i.key === "new" ? "What exists" : i.label}
-                <span className="hidden text-2xs font-normal text-muted-foreground sm:inline">
+                <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
                   {i.value}
                 </span>
               </Link>

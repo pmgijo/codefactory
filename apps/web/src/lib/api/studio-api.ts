@@ -20,6 +20,7 @@ import {
   StudioView,
   type StudioVisionIdeaAnswer,
   type UpdateLegacyFeatureRequest,
+  type UpdateLegacyFeaturesRequest,
   type UpdateLegacyRuleRequest,
   type UpdateStudioAreaRequest,
   type UpdateStudioStoryRequest,
@@ -154,6 +155,8 @@ export interface StudioApi {
     featureId: string,
     req: UpdateLegacyFeatureRequest,
   ): Promise<StudioView>;
+  /** The person's call on many old features at once. */
+  updateLegacyFeatures(projectId: string, req: UpdateLegacyFeaturesRequest): Promise<StudioView>;
   updateLegacyRule(
     projectId: string,
     ruleId: string,
@@ -240,6 +243,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),
     updateLegacyFeature: (id, f, req) =>
       call("PUT", `${base(id)}/legacy/features/${enc(f)}`, req, asView),
+    updateLegacyFeatures: (id, req) => call("PUT", `${base(id)}/legacy/features`, req, asView),
     updateLegacyRule: (id, r, req) =>
       call("PUT", `${base(id)}/legacy/rules/${enc(r)}`, req, asView),
     reviewEpic: (id, epicId) => post(`${base(id)}/epics/${enc(epicId)}/review`, {}, asView),

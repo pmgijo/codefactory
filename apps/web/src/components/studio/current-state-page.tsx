@@ -8,9 +8,10 @@ import { AfterPaint } from "./after-paint";
 import { type AppTab, AppTabs } from "./app-tabs";
 import { isLarge } from "./area-rows";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
+import { ExistsNext } from "./exists-next";
 import { FocusBar } from "./focus-bar";
 import { LiveApp } from "./live-app";
-import { ParityTab } from "./parity-tab";
+import { ParityTab, readiness } from "./parity-tab";
 import { TagsToCheck } from "./scope-checks";
 import { ProjectType, StartQuestion } from "./start-question";
 import { StepMark } from "./step-mark";
@@ -65,9 +66,17 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
   // The tags to check take the place of the tab's map until the person goes back.
   const [tags, setTags] = useState(false);
   const ask = !doc.start && !cb && !older;
+  // Once both apps are read, the page's own steps say what to do next, in place of the header's.
+  const stepping = !ask && modernise && readiness(view).all;
   return (
     <>
-      <StudioHeader projectId={projectId} view={view} page="current" title="What exists today">
+      <StudioHeader
+        projectId={projectId}
+        view={view}
+        page="current"
+        title="What exists today"
+        noNext={stepping}
+      >
         {!ask && <ProjectType projectId={projectId} view={view} />}
         {cb && !ask && tab === "code" && <MapCodebaseButton projectId={projectId} view={view} />}
       </StudioHeader>
@@ -82,6 +91,17 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           onPick={(t) => {
             setTags(false);
             setPicked(t);
+          }}
+        />
+      )}
+      {stepping && (
+        <ExistsNext
+          projectId={projectId}
+          view={view}
+          onTags={() => setTags(true)}
+          onParity={() => {
+            setTags(false);
+            setPicked("parity");
           }}
         />
       )}

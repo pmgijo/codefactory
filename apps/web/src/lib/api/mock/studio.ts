@@ -553,6 +553,12 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         legacyScans: [{ module, status: "done", startedAt: now(), error: null, hash: null }],
       }));
     },
+    updateLegacyFeatures: async (projectId, req) => {
+      let last: StudioView | undefined;
+      for (const { featureId, ...rest } of req.items)
+        last = await client.updateLegacyFeature(projectId, featureId, rest);
+      return last ?? view(projectId);
+    },
     updateLegacyFeature: async (projectId, featureId, req) =>
       changeLegacy(projectId, (m) => ({
         ...m,
