@@ -30,6 +30,7 @@ export function EvalsBody({ projectId }: { projectId: string }) {
     queryKey: key(projectId),
     queryFn: () => client.studio.evals(projectId),
     refetchInterval: (q) => (q.state.data?.running ? 2_500 : false),
+    retry: 1,
   });
   const keep = (view: EvalsView) => queryClient.setQueryData(key(projectId), view);
   const fail = (error: unknown) =>
@@ -46,6 +47,25 @@ export function EvalsBody({ projectId }: { projectId: string }) {
     onError: fail,
   });
   const view = query.data;
+  if (!view && query.isError) {
+    const why = query.error instanceof Error ? query.error.message : String(query.error);
+    // An older server has no evals yet: it answers "not found" until it is restarted.
+    const old = /not found|404/i.test(why);
+    return (
+      <div className="space-y-3 px-6 py-6 text-sm" data-testid="evals-error">
+        <p className="text-status-failed">Evals couldn't be read: {why}</p>
+        {old && (
+          <p className="text-muted-foreground">
+            The server may still be running an older Code Factory. Stop pnpm dev with Ctrl+C, start
+            it again, then retry.
+          </p>
+        )}
+        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
   if (!view) return <p className="px-6 py-6 text-sm text-muted-foreground">Loading…</p>;
   const [latest, ...older] = view.runs;
   const now = latest?.status === "running" ? older.find((r) => r.status === "done") : latest;

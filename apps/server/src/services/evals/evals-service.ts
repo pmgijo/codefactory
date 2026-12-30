@@ -66,11 +66,17 @@ export class EvalsService {
   constructor(private readonly deps: EvalsDeps) {}
 
   view(projectId: string): EvalsView {
+    let checks: { id: string; label: string; about: string }[] = [];
+    try {
+      checks = this.deps
+        .checks(projectId)
+        .map((c) => ({ id: c.id, label: c.label, about: c.about }));
+    } catch (error) {
+      this.deps.log?.(`evals: listing the checks of ${projectId}: ${String(error)}`);
+    }
     return EvalsViewSchema.parse({
       projectId,
-      checks: this.deps
-        .checks(projectId)
-        .map((c) => ({ id: c.id, label: c.label, about: c.about })),
+      checks,
       runs: this.read(projectId),
       running: this.running.has(projectId),
     });
