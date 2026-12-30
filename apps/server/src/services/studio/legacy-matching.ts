@@ -65,6 +65,7 @@ async function lookInCode(
   doc: StudioDoc,
   modules: StudioLegacyModule[],
   caps: Cap[],
+  onBatch?: (done: number, of: number, left: number) => void,
 ): Promise<StudioLegacyModule[]> {
   const known = new Set(caps.map((c) => c.cap.id));
   const index = unitsOf(doc.appProfiles);
@@ -81,6 +82,8 @@ async function lookInCode(
   const out = modules.map((m) => ({ ...m, features: [...m.features] }));
   const groups: (typeof left)[] = [];
   for (let i = 0; i < left.length; i += LOOK_BATCH) groups.push(left.slice(i, i + LOOK_BATCH));
+  let batches = 0;
+  onBatch?.(0, groups.length, left.length);
   await eachLimited(groups, 3, async (group) => {
     const asked = await askJson(
       studio,
@@ -110,6 +113,7 @@ async function lookInCode(
       Look,
       { reuse: true },
     );
+    onBatch?.(++batches, groups.length, left.length);
     if (!asked.ok) return;
     for (const a of asked.data.items) {
       const hit = group[a.n - 1];
@@ -135,20 +139,44 @@ export async function matchModules(
   projectId: string,
   modules: string[] | null,
   caps: Cap[],
+  progress?: (step: string) => void,
 ): Promise<{ matched: number; unclear: number }> {
   const root = studio.deps.project(projectId).path;
   const inventory = readInventory(root).filter((m) => !modules || modules.includes(m.module));
-  const first = await Promise.all(
-    inventory.map(async (m) => ({
-      ...m,
-      features: await matchFeatures(studio, projectId, m.features, caps),
-    })),
-  );
-  const second = await lookInCode(studio, projectId, root, studio.doc(projectId), first, caps);
-  second.forEach((m, i) => {
-    if (JSON.stringify(m) !== JSON.stringify(inventory[i])) writeModule(root, m);
-  });
   const known = new Set(caps.map((c) => c.cap.id));
+  const total = inventory.reduce((n, m) => n + m.features.length, 0);
+  let done = 0;
+  let found = 0;
+  const n = (k: number) => k.toLocaleString("en-US");
+  progress?.(`Matching old features to new capabilities: 0 of ${n(total)}`);
+  const first = await Promise.all(
+    inventory.map(async (m) => {
+      const next = { ...m, features: await matchFeatures(studio, projectId, m.features, caps) };
+      // Written as each module is matched, so what is matched so far shows while the rest runs.
+      if (JSON.stringify(next) !== JSON.stringify(m)) writeModule(root, next);
+      done += m.features.length;
+      found += next.features.filter((f) => f.capabilityId && known.has(f.capabilityId)).length;
+      progress?.(
+        `Matching old features to new capabilities: ${n(done)} of ${n(total)}, ${n(found)} matched`,
+      );
+      return next;
+    }),
+  );
+  const second = await lookInCode(
+    studio,
+    projectId,
+    root,
+    studio.doc(projectId),
+    first,
+    caps,
+    (b, of, left) =>
+      progress?.(
+        `Looking in the new app's code for the ${n(left)} not matched yet: batch ${b} of ${of}`,
+      ),
+  );
+  second.forEach((m, i) => {
+    if (JSON.stringify(m) !== JSON.stringify(first[i])) writeModule(root, m);
+  });
   const open = second.flatMap((m) => m.features).filter((f) => f.treatment === null);
   const matched = open.filter((f) => f.capabilityId && known.has(f.capabilityId)).length;
   return { matched, unclear: open.length - matched };
@@ -196,7 +224,9 @@ export class StudioLegacyMatching {
         const caps = now.domains.flatMap((d) =>
           d.capabilities.map((cap) => ({ area: d.name, cap })),
         );
-        const counts = await matchModules(this.studio, projectId, null, caps);
+        const counts = await matchModules(this.studio, projectId, null, caps, (step) =>
+          set({ step, at: this.studio.now().toISOString() }),
+        );
         set({ status: "done", step: null, ...counts, at: this.studio.now().toISOString() });
         keepTraces(this.studio, projectId);
         // Then what each app does is tagged with its product and journey, for the focus.

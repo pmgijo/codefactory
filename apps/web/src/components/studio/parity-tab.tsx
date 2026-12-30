@@ -6,7 +6,7 @@ import {
   type TraceParity,
   traceParity,
 } from "@codefactory/contracts";
-import { Check, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CapabilityTracePage } from "./capability-trace";
@@ -14,6 +14,7 @@ import { DownstreamSystems } from "./downstream-systems";
 import { OUT_OF_FOCUS } from "./focus-bar";
 import { NewInApp } from "./parity-decisions";
 import { CompareButton, Unmatched } from "./parity-steps";
+import { Waiting } from "./parity-waiting";
 import { Treemap } from "./treemap";
 
 /**
@@ -112,7 +113,7 @@ const builtShare = (caps: StudioCapability[]) =>
 export function ParityTab({ projectId, view }: { projectId: string; view: StudioView }) {
   const [level, setLevel] = useState<Level>({ kind: "map" });
   const ready = readiness(view);
-  if (!ready.all) return <Waiting view={view} ready={ready} />;
+  if (!ready.all) return <Waiting projectId={projectId} view={view} ready={ready} />;
   const rows = parityRows(view);
   if (level.kind === "trace") {
     const row = rows.find((r) => r.cap.id === level.id);
@@ -144,7 +145,7 @@ export function ParityTab({ projectId, view }: { projectId: string; view: Studio
   return <ParityMap projectId={projectId} view={view} rows={rows} onLevel={setLevel} />;
 }
 
-function readiness(view: StudioView) {
+export function readiness(view: StudioView) {
   const cb = view.doc.codebase;
   const newRead = cb?.status === "done" || (!view.code.real && !cb);
   const reading = view.legacy.scans.some((s) => s.status === "scanning");
@@ -153,68 +154,6 @@ function readiness(view: StudioView) {
   // With no code in the new app, there is nothing to match to.
   const matched = match?.status === "done" || (!view.code.real && !cb);
   return { newRead, oldRead, matched, all: newRead && oldRead && matched };
-}
-
-function Waiting({ view, ready }: { view: StudioView; ready: ReturnType<typeof readiness> }) {
-  const match = view.doc.legacyMatch;
-  const lines = [
-    {
-      done: ready.newRead,
-      text: "New app read",
-      note: ready.newRead ? "" : "Read it on the New app tab.",
-    },
-    {
-      done: ready.oldRead,
-      text: "Old app read",
-      note: ready.oldRead ? "" : "Read it on the Old app tab.",
-    },
-    {
-      done: ready.matched,
-      now: match?.status === "matching",
-      text: "Old features matched to new capabilities",
-      note:
-        match?.status === "matching"
-          ? (match.step ?? "Matching now")
-          : match?.status === "failed"
-            ? `Matching stopped: ${match.error ?? "read either app again to retry"}.`
-            : "Starts by itself once both apps are read.",
-    },
-  ];
-  return (
-    <div
-      className="mx-auto flex max-w-md flex-col gap-3 px-6 py-14"
-      data-testid="studio-parity-waiting"
-    >
-      <h3 className="text-sm font-medium">Parity shows once both apps are read and matched</h3>
-      <p className="text-xs text-muted-foreground">
-        Then each capability is coloured by how the new app compares with the old one, with anything
-        matching couldn't place asked here first.
-      </p>
-      <ul className="space-y-2 pt-1">
-        {lines.map((l) => (
-          <li key={l.text} className="flex items-start gap-2 text-xs">
-            {l.done ? (
-              <Check className="mt-0.5 size-3.5 shrink-0 text-status-done" />
-            ) : l.now ? (
-              <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
-            ) : (
-              <span className="mt-0.5 size-3.5 shrink-0 rounded-full border border-muted-foreground/50" />
-            )}
-            <span>
-              <span
-                className={cn(!l.done && "text-foreground/90", l.done && "text-muted-foreground")}
-              >
-                {l.text}
-              </span>
-              {!l.done && l.note && (
-                <span className="block text-2xs text-muted-foreground">{l.note}</span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function ParityMap({
