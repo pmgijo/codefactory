@@ -94,7 +94,7 @@ export function SynthSteps({
     <Row
       mark={<StepMark n={1} state={reading ? "now" : run ? "done" : "todo"} />}
       label="Reads what you gave it"
-      hint="What exists, the vision and your findings."
+      hint="The current apps, the vision and your findings."
       value={findings > 0 ? `${findings} findings` : undefined}
     />
   );

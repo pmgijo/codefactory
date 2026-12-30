@@ -1,15 +1,18 @@
-import type {
-  StudioArea,
-  StudioAreaWork,
-  StudioDoc,
-  StudioOutline,
-  StudioView,
-  UpdateStudioAreaRequest,
+import { relative, sep } from "node:path";
+import {
+  parityGate,
+  type StudioArea,
+  type StudioAreaWork,
+  type StudioDoc,
+  type StudioOutline,
+  type StudioView,
+  type UpdateStudioAreaRequest,
 } from "@codefactory/contracts";
 import { badRequest, conflict, notFound } from "../errors";
 import { findAreas } from "./area-find";
 import { areaCapabilities } from "./area-scope";
 import { legacyRoot, readInventory } from "./legacy-files";
+import { takeMissing } from "./material";
 import { outlineOf } from "./outline";
 import { plainError } from "./repair";
 import { seedMap } from "./seed-map";
@@ -88,6 +91,9 @@ export class StudioAreasWork {
     const area = this.area(doc, areaId);
     if (area.code.length + area.legacy.length + area.live.length === 0)
       throw badRequest(`${area.name} has no folders yet`, "studio_area_empty");
+    // With an old app, an area waits for its features to be matched; its run compares the area.
+    if (parityGate(doc, readInventory(this.studio.deps.project(projectId).path), false))
+      throw conflict("Finish matching in Parity first", "studio_parity_first");
     for (const job of ["area:", "scan:", "codebase", "legacy:", "parity"])
       if (this.studio.anyRunning(projectId, job))
         throw conflict("Studio is still working on this project; wait for it", "studio_busy");
@@ -100,6 +106,7 @@ export class StudioAreasWork {
       capabilityIds: [],
       files: 0,
       kept: 0,
+      skipped: [],
       startedAt: this.at(),
       finishedAt: null,
     };
@@ -123,6 +130,23 @@ export class StudioAreasWork {
   }
 
   private async run(projectId: string, area: StudioArea) {
+    const since = Date.now();
+    try {
+      await this.runSteps(projectId, area);
+    } finally {
+      // Files gone from disk since they were listed were skipped; the area says which.
+      const doc = this.studio.doc(projectId);
+      const roots = [this.studio.deps.project(projectId).path];
+      const legacy = this.studio.legacy.source(doc);
+      if (legacy) roots.push(legacyRoot(roots[0] as string, legacy.path));
+      const skipped = roots.flatMap((r) =>
+        takeMissing(r, since).map((abs) => relative(r, abs).split(sep).join("/")),
+      );
+      if (skipped.length > 0) this.work(projectId, area.id, { skipped: skipped.slice(0, 500) });
+    }
+  }
+
+  private async runSteps(projectId: string, area: StudioArea) {
     const step = (line: string) => this.work(projectId, area.id, { step: line });
     const read = await this.studio.codebase.readArea(projectId, area, step);
     this.work(projectId, area.id, { files: read.files, kept: read.kept });

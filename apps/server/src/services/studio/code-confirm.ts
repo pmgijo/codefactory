@@ -27,7 +27,10 @@ export function snippetOf(root: string, at: string): string {
     if (!m?.[1] || m[1].startsWith("/") || m[1].split("/").includes("..")) continue;
     let lines: string[];
     try {
-      lines = readText(join(root, m[1]), 400_000).split("\n");
+      const text = readText(join(root, m[1]), 400_000);
+      // Gone, unreadable or binary: nothing to show.
+      if (!text) continue;
+      lines = text.split("\n");
     } catch {
       continue;
     }

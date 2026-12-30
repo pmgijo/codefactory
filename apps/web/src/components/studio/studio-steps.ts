@@ -84,7 +84,7 @@ export function nextStep(view: StudioView): NextStep | null {
   // What to achieve comes before what exists, so the current app doesn't limit it.
   if (view.vision.goals.length === 0) return { page: "vision", label: "Set the target vision" };
   if (!existingDone(view))
-    return studioWorking(view) ? null : { page: "current", label: "Read what exists today" };
+    return studioWorking(view) ? null : { page: "current", label: "Read the current apps" };
   const waiting = waitingWords(view.doc);
   // Gaps from a run before the apps or the vision changed are brought up to date first.
   if (waiting && gapStale(view)) return { page: "synthesize", label: "Update the gap analysis" };

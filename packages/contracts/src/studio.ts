@@ -531,6 +531,8 @@ export const StudioDoc = z.object({
   focus: StudioFocus.nullable().default(null),
   /** Tagging both apps with product and journey, after matching; null until it first runs. */
   scopeTagging: StudioScopeTagging.nullable().default(null),
+  /** When the person chose to keep the agents' product and journey tags as they are. */
+  tagGuessesKept: Timestamp.nullable().default(null),
   /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */

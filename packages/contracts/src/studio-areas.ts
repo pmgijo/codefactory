@@ -73,6 +73,8 @@ export const StudioAreaWork = z.object({
   /** Code files on both sides, and how many of them were unchanged since they were last read. */
   files: z.int().nonnegative().default(0),
   kept: z.int().nonnegative().default(0),
+  /** Files listed for the area that were no longer on disk (or couldn't be opened), skipped. */
+  skipped: z.array(z.string().max(1_000)).max(500).default([]),
   startedAt: Timestamp,
   finishedAt: Timestamp.nullable().default(null),
 });

@@ -74,7 +74,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
         projectId={projectId}
         view={view}
         page="current"
-        title="What exists today"
+        title="Current apps"
         noNext={stepping}
       >
         {!ask && <ProjectType projectId={projectId} view={view} />}

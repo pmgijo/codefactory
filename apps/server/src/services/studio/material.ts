@@ -96,8 +96,36 @@ export function checkSourcePath(root: string, kind: "file" | "folder", rel: stri
   return relative(realpathSync(root), abs) || ".";
 }
 
+/** Files a read found gone or unreadable, with when; the run that asked collects its own. */
+const missing = new Map<string, number>();
+
+/** The files under `root` found missing since `since` (ms), forgotten once taken. */
+export function takeMissing(root: string, since: number): string[] {
+  const out: string[] = [];
+  for (const [abs, at] of missing)
+    if (at >= since && abs.startsWith(root)) {
+      out.push(abs);
+      missing.delete(abs);
+    }
+  return out.sort();
+}
+
+/**
+ * A file's text, cut at `max`; empty for a binary file, and for one that is gone or can't be
+ * opened (moved or deleted since it was listed), which is noted for the run that asked.
+ */
 export function readText(abs: string, max: number): string {
-  const buf = readFileSync(abs);
+  let buf: Buffer;
+  try {
+    buf = readFileSync(abs);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (!code || !["ENOENT", "ENOTDIR", "EACCES", "EPERM", "EISDIR", "EBUSY"].includes(code))
+      throw error;
+    if (missing.size > 10_000) missing.clear();
+    missing.set(abs, Date.now());
+    return "";
+  }
   // A NUL byte in the start means binary: skip it.
   if (buf.subarray(0, 4_096).includes(0)) return "";
   const text = buf.toString("utf8");

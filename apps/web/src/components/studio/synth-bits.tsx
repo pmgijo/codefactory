@@ -24,6 +24,7 @@ import { money, tokens } from "@/components/usage/format";
 import { gapStale } from "@/lib/gap-run";
 import { currentStateDone, useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { parityFirst } from "./area-rows";
 
 /** Small pieces the evidence, synthesis, debate and review screens share. */
 
@@ -104,6 +105,7 @@ export function SynthesizeButton({
 }) {
   const navigate = useNavigate();
   const running = view.doc.scans.some((s) => s.status === "running");
+  const first = parityFirst(view, true);
   const run = useStudioAction(projectId, (c, id, f: string) => c.studio.runScan(id, f));
   const [asking, setAsking] = useState(false);
   // With existing code that isn't mapped yet, the button leads to Current state first.
@@ -153,8 +155,11 @@ export function SynthesizeButton({
         // With gaps waiting, deciding on them is the main thing to do, not looking again.
         variant={pending > 0 && !gapStale(view) ? "outline" : "default"}
         className={className}
-        disabled={running || run.isPending}
-        title="The whole product at once: the specialist panel weighs everything, debates, and proposes gaps for you to decide on"
+        disabled={running || run.isPending || first !== null}
+        title={
+          first ??
+          "The whole product at once: the specialist panel weighs everything, debates, and proposes gaps for you to decide on"
+        }
         onClick={() => (pending > 0 ? setAsking(true) : start())}
       >
         {running ? <Loader2 className="animate-spin" /> : <Sparkles />}

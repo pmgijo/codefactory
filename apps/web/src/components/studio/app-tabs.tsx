@@ -23,7 +23,9 @@ function oldAppAt(view: StudioView): string {
 
 /** Where parity stands, in a few words, for its tab. */
 function parityAt(view: StudioView): string {
-  if (view.doc.legacyMatch?.status !== "done") return "Once both apps are read and matched";
+  const match = view.doc.legacyMatch;
+  if (match?.status === "matching") return `Matching… ${match.step ?? ""}`.trim();
+  if (match?.status !== "done") return "Once both apps are read and matched";
   // Only capabilities in the project's focus count.
   const caps = new Map(view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
   const done = view.doc.parity.filter(

@@ -117,6 +117,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         ),
       }));
     },
+    keepTagGuesses: async (projectId) =>
+      change(projectId, (d) => ({ ...d, tagGuessesKept: now() })),
     setScopes: async (projectId, req) => {
       let last: StudioView | undefined;
       for (const item of req.items) last = await client.setScope(projectId, item);

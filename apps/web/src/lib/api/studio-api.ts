@@ -142,6 +142,8 @@ export interface StudioApi {
   setScope(projectId: string, req: SetStudioScopeRequest): Promise<StudioView>;
   /** The person's word on many tags at once. */
   setScopes(projectId: string, req: SetStudioScopesRequest): Promise<StudioView>;
+  /** Keep the agents' tags as they are, so checking them is no longer a step. */
+  keepTagGuesses(projectId: string): Promise<StudioView>;
   /** Put old features' tags back as they were: the undo of a tap. */
   restoreScopes(projectId: string, req: RestoreStudioScopesRequest): Promise<StudioView>;
   /** Map every legacy module that changed, a few at a time; 409 while a mapping runs. */
@@ -237,6 +239,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     setFocus: (id, req) => call("PUT", `${base(id)}/focus`, req, asView),
     setScope: (id, req) => call("PUT", `${base(id)}/scope`, req, asView),
     setScopes: (id, req) => call("PUT", `${base(id)}/scopes`, req, asView),
+    keepTagGuesses: (id) => post(`${base(id)}/scopes/keep`, {}, asView),
     restoreScopes: (id, req) => call("PUT", `${base(id)}/scopes/restore`, req, asView),
     mapLegacy: (id) => post(`${base(id)}/legacy/map`, {}, asView),
     runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),

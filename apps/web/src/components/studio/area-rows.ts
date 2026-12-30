@@ -1,8 +1,9 @@
-import type {
-  StudioArea,
-  StudioAreaWork,
-  StudioParityItem,
-  StudioView,
+import {
+  parityGate,
+  type StudioArea,
+  type StudioAreaWork,
+  type StudioParityItem,
+  type StudioView,
 } from "@codefactory/contracts";
 import type { StepState } from "./step-mark";
 import { waitingWords } from "./studio-steps";
@@ -98,7 +99,23 @@ export function areaRows(view: StudioView, kind: StudioArea["kind"]): AreaRow[] 
 }
 
 /** Whether Studio is busy in a way that stops an area from being analysed. */
+/** What Parity still has to finish before gap analysis runs, in a few plain words, or null. */
+export function parityFirst(view: StudioView, whole: boolean): string | null {
+  const gate = parityGate(view.doc, view.legacy.inventory, whole);
+  if (!gate) return null;
+  if (gate.kind === "matching") {
+    const m = view.doc.legacyMatch;
+    return `Finish Parity first: matching is still running${m?.step ? ` (${m.step})` : ""}.`;
+  }
+  if (gate.kind === "match-failed")
+    return "Finish Parity first: matching stopped. Read either app again to retry.";
+  if (gate.kind !== "compare")
+    return "Finish Parity first: the old app's features aren't matched to the new app yet.";
+  return `Finish Parity first: compare ${gate.count.toLocaleString()} ${gate.count === 1 ? "capability" : "capabilities"} with the old app.`;
+}
+
 export const areaBusy = (view: StudioView): boolean =>
+  parityFirst(view, false) !== null ||
   view.doc.areaWork.some((w) => w.status === "reading" || w.status === "analysing") ||
   view.doc.scans.some((s) => s.status === "running") ||
   view.doc.codebase?.status === "indexing" ||
@@ -108,6 +125,8 @@ export const areaBusy = (view: StudioView): boolean =>
 /** Why an area can't be run just now, in a line people can see; null when it can. */
 export function areaBusyReason(view: StudioView): string | null {
   const { doc } = view;
+  const first = parityFirst(view, false);
+  if (first) return first;
   const reading = doc.legacyScans.filter((s) => s.status === "scanning");
   if (doc.scans.some((s) => s.status === "running"))
     return "Run all is going; areas can be run when it finishes.";

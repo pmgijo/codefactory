@@ -177,6 +177,16 @@ function Row({
         <p className="truncate text-2xs text-muted-foreground">
           {[...size, read].filter(Boolean).join(" · ")}
         </p>
+        {(work?.skipped.length ?? 0) > 0 && (
+          <p
+            className="truncate text-2xs text-status-waiting"
+            title={work?.skipped.join("\n")}
+            data-testid="studio-area-skipped"
+          >
+            {plural(work?.skipped.length ?? 0, "file")} skipped: no longer on disk (point here to
+            see which)
+          </p>
+        )}
         {row.line && <p className="truncate text-2xs sm:hidden">{row.line}</p>}
       </div>
       <div className="hidden min-w-0 max-w-[45%] text-right text-2xs text-muted-foreground sm:block">

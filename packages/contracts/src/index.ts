@@ -112,6 +112,7 @@ export * from "./studio-focus";
 export * from "./studio-handoff-text";
 export * from "./studio-legacy";
 export * from "./studio-models";
+export * from "./studio-parity-gate";
 export * from "./studio-signals";
 export * from "./studio-trace";
 export * from "./studio-vision";

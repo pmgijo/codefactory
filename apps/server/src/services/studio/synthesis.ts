@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  parityGate,
   STUDIO_NO_USAGE,
   STUDIO_SCANS_KEPT,
   type StudioArea,
@@ -18,6 +19,7 @@ import { codeClaims, dropInBacklog } from "./coverage";
 import { deadEnds } from "./dead-ends";
 import { type DebateLog, debate } from "./debate";
 import { inFocusChanges } from "./focus-filter";
+import { readInventory } from "./legacy-files";
 import { parityWork } from "./parity-work";
 import { openStories, withoutPlanned } from "./planned-already";
 import { type BrokenRequest, brokenRequests } from "./requests";
@@ -90,6 +92,11 @@ export class StudioSynthesis extends StudioRunRecord {
       throw notFound("No stopped run to resume", "studio_scan_not_found");
     }
     const area = was ? was.areaId : areaId;
+    // With an old app, the whole product waits for Parity to be matched and compared.
+    if (!capabilityId && !resume && !area) {
+      const gate = parityGate(doc, readInventory(this.studio.deps.project(projectId).path), true);
+      if (gate) throw conflict("Finish Parity first", "studio_parity_first");
+    }
     if (!area && this.studio.anyRunning(projectId, "area:")) {
       throw conflict("Studio is reading an area's code; wait for it", "studio_scan_running");
     }

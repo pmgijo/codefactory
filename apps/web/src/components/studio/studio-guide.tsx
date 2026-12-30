@@ -9,11 +9,11 @@ import { synthInputs } from "./synth-inputs";
 
 /** What each page is, in one plain line for someone who has never seen it. */
 const ABOUT: Record<StudioPageKey, string> = {
-  current: "What people already have today, and what this project's code does so far.",
+  current: "What the old and new apps do today, read from their code.",
   vision:
     "Start here: where the product should end up. Gaps are measured against its goals, so be specific.",
   sources:
-    "What documents and people say the product needs. Each is read into short findings. Optional.",
+    "Optional. Extra documents the agents read too, like requirements, policies, process docs or SharePoint pages. Each is read into short findings.",
   evidence:
     "Every finding read from your sources and code. Dismiss one to leave it out of the next comparison.",
   synthesize:
@@ -23,6 +23,17 @@ const ABOUT: Record<StudioPageKey, string> = {
   review: "The gaps found, most valuable first. Only what you accept becomes work.",
   backlog: "What's built, what's missing, and the work you accepted, ready to send to be built.",
   settings: "How Product Studio runs, what it has used, and what it keeps on this machine.",
+};
+
+/** Discovery's pages in order: the inputs first, then the heavy read that leads to gap analysis. */
+const DISCOVERY = ["vision", "sources", "new"] as const;
+
+/** One plain line under each of Discovery's pages. */
+const PLAIN: Record<string, string> = {
+  vision: "What you want the new app to do.",
+  sources:
+    "Optional. Extra documents the agents read too, like requirements, policies, process docs or SharePoint pages.",
+  new: "What the old and new apps do today, read from their code.",
 };
 
 /** Discovery's three pages, each ticked once it holds something, with what it holds. */
@@ -42,8 +53,8 @@ function UnderstandTabs({
       aria-label="Discovery"
     >
       {/* Discovery's pages: the old app lives on What exists beside the new one. */}
-      {synthInputs(view)
-        .filter((i) => i.key !== "old")
+      {DISCOVERY.map((key) => synthInputs(view).find((i) => i.key === key))
+        .filter((i) => i !== undefined)
         .map((i, n) => {
           const here = i.page === at;
           const done = i.page === "current" ? existingDone(view) : i.ready;
@@ -55,16 +66,29 @@ function UnderstandTabs({
                 search={{ page: i.page }}
                 aria-current={here ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] whitespace-nowrap shadow-xs transition-colors",
+                  "flex max-w-[19rem] items-start gap-2 rounded-lg border px-3 py-1.5 text-left text-[13px] shadow-xs transition-colors",
                   here
                     ? "border-primary bg-primary/10 font-semibold text-primary ring-1 ring-primary/40"
                     : "border-foreground/20 bg-card font-medium text-foreground hover:border-foreground/45 hover:bg-accent",
                 )}
               >
-                <StepMark n={n + 1} state={done ? "done" : "todo"} />
-                {i.key === "new" ? "What exists" : i.label}
-                <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
-                  {i.value}
+                <span className="mt-0.5">
+                  <StepMark n={n + 1} state={done ? "done" : "todo"} />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-baseline gap-2 whitespace-nowrap">
+                    {i.key === "new" ? "Current apps" : i.label}
+                    <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
+                      {i.key === "sources" && i.ready
+                        ? i.value
+                        : i.key === "sources"
+                          ? ""
+                          : i.value}
+                    </span>
+                  </span>
+                  <span className="block text-2xs leading-snug font-normal text-muted-foreground">
+                    {PLAIN[i.key]}
+                  </span>
                 </span>
               </Link>
             </li>

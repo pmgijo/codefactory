@@ -382,6 +382,14 @@ export class StudioScopeTagger {
   }
 
   /** The person's word on many tags at once, such as a whole group of tags to check. */
+  /** Keep the agents' tags as they are: the tags to check stop being a step. No tag changes. */
+  keepGuesses(projectId: string): StudioView {
+    this.studio.doc(projectId);
+    const at = this.studio.now().toISOString();
+    this.studio.update(projectId, (d) => ({ ...d, tagGuessesKept: at }));
+    return this.studio.view(projectId);
+  }
+
   setScopes(projectId: string, req: SetStudioScopesRequest): StudioView {
     const doc = this.studio.doc(projectId);
     const caps = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));

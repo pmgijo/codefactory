@@ -21,7 +21,7 @@ export function existsSteps(view: StudioView) {
   const comparing = view.doc.parity.some((p) => p.status === "checking");
   const compared = view.doc.parity.some((p) => p.status === "done") && !comparing;
   const steps: { key: Key; label: string; done: boolean }[] = [
-    { key: "tags", label: "Check tags", done: tags === 0 },
+    { key: "tags", label: "Check tags", done: tags === 0 || view.doc.tagGuessesKept !== null },
     { key: "home", label: "Place old features", done: home === 0 },
     { key: "compare", label: "Compare", done: compared },
     { key: "gap", label: "Gap analysis", done: false },
@@ -41,18 +41,31 @@ export function ExistsNext({
   onParity: () => void;
 }) {
   const compare = useStudioCommand(projectId, (c, id) => c.studio.runParity(id));
+  const keep = useStudioCommand(projectId, (c, id) => c.studio.keepTagGuesses(id));
   const ready = readiness(view);
   if (!ready.all) return null;
   const { steps, tags, home, comparing, now } = existsSteps(view);
+  const matching = view.doc.legacyMatch?.status === "matching";
   const n = (k: number) => k.toLocaleString();
   const at = {
     tags: {
       title: `Check ${n(tags)} ${tags === 1 ? "tag" : "tags"} the agents weren't sure of`,
-      why: "Which product and journey a feature belongs to decides whether it's in your focus.",
+      why: "Which product and journey a feature belongs to decides whether it's in your focus. Settle the ones you're sure of; where you'd only be guessing, keep the agents' guesses.",
       button: (
-        <Button size="sm" onClick={onTags}>
-          Check tags <ArrowRight />
-        </Button>
+        <span className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={keep.isPending}
+            title="Leaves every tag as the agents set it; you can still check some later"
+            onClick={() => keep.mutate()}
+          >
+            Keep the agents' guesses
+          </Button>
+          <Button size="sm" onClick={onTags}>
+            Check tags <ArrowRight />
+          </Button>
+        </span>
       ),
     },
     home: {
@@ -85,7 +98,7 @@ export function ExistsNext({
     },
     gap: {
       title: "Run the gap analysis",
-      why: "What exists is ready: the gap analysis finds what's missing against your vision.",
+      why: "Current apps are ready: the gap analysis finds what's missing against your vision.",
       button: (
         <Button asChild size="sm">
           <Link
@@ -99,6 +112,17 @@ export function ExistsNext({
       ),
     },
   }[now];
+  const shown = matching
+    ? {
+        title: "Matching the old app to the new one",
+        why: `${view.doc.legacyMatch?.step ?? "Starting"}. The next steps wait until it finishes.`,
+        button: (
+          <Button size="sm" variant="outline" onClick={onParity}>
+            See progress
+          </Button>
+        ),
+      }
+    : at;
   return (
     <div
       className="mx-5 mt-2 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5"
@@ -106,8 +130,8 @@ export function ExistsNext({
     >
       <div className="min-w-0 flex-1">
         <p className="text-2xs font-medium tracking-wide text-primary uppercase">Next step</p>
-        <p className="text-sm font-medium">{at.title}</p>
-        <p className="text-xs text-muted-foreground">{at.why}</p>
+        <p className="text-sm font-medium">{shown.title}</p>
+        <p className="text-xs text-muted-foreground">{shown.why}</p>
       </div>
       <ol className="flex flex-wrap items-center gap-1.5 text-2xs" aria-label="Steps">
         {steps.map((s, i) => (
@@ -128,7 +152,7 @@ export function ExistsNext({
           </li>
         ))}
       </ol>
-      {at.button}
+      {shown.button}
     </div>
   );
 }

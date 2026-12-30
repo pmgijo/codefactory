@@ -246,6 +246,9 @@ export function projectStudioRoutes(s: AppServices) {
     .put("/:id/studio/scopes/restore", jsonBody(RestoreStudioScopesRequest), (c) =>
       c.json<StudioView>(wire(s.studio.scope.restoreScopes(id(c), c.req.valid("json")))),
     )
+    .post("/:id/studio/scopes/keep", (c) =>
+      c.json<StudioView>(wire(s.studio.scope.keepGuesses(id(c)))),
+    )
     .put("/:id/studio/scopes", jsonBody(SetStudioScopesRequest), (c) =>
       c.json<StudioView>(wire(s.studio.scope.setScopes(id(c), c.req.valid("json")))),
     )

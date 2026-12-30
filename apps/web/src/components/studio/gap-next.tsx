@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { gapStale, lastGapRun, runAllEstimate } from "@/lib/gap-run";
-import { isLarge } from "./area-rows";
+import { isLarge, parityFirst } from "./area-rows";
 import { time } from "./source-rows";
 import { waitingWords } from "./studio-steps";
 
@@ -27,14 +27,15 @@ export function gapNext(view: StudioView): Next | null {
   if (reading.length > 0)
     return {
       title: "Let the old app finish reading",
-      why: `${reading.length} ${reading.length === 1 ? "part is" : "parts are"} still being read on What exists. Gap analysis compares the new app against it, so it's best run after.`,
+      why: `${reading.length} ${reading.length === 1 ? "part is" : "parts are"} still being read on Current apps. Gap analysis compares the new app against it, so it's best run after.`,
       to: { page: "current", label: "See the read" },
     };
-  if (legacy && doc.legacyMatch?.status === "matching")
+  const first = parityFirst(view, true);
+  if (legacy && first)
     return {
-      title: "Let matching finish",
-      why: "The old app's features are being matched to the new app's capabilities on What exists, Parity.",
-      to: { page: "current", label: "See matching" },
+      title: first.replace(/:.*/, ""),
+      why: `${first.replace(/^[^:]*: /, "")} Gap analysis compares against Parity, so it waits until Parity is done.`,
+      to: { page: "current", label: "Go to Parity" },
     };
   const waiting = waitingWords(doc);
   const stale = gapStale(view);

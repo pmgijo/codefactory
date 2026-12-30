@@ -1,5 +1,5 @@
 import type { StudioCapability, StudioView, TraceParity } from "@codefactory/contracts";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CapabilityTracePage } from "./capability-trace";
@@ -9,6 +9,7 @@ import { NewInApp } from "./parity-decisions";
 import { parityAreas, parityRows, type Row } from "./parity-rows";
 import { CompareButton } from "./parity-steps";
 import { Waiting } from "./parity-waiting";
+import { time } from "./source-rows";
 import { Treemap } from "./treemap";
 import { Unmatched } from "./unmatched";
 
@@ -111,8 +112,11 @@ export function readiness(view: StudioView) {
   const reading = view.legacy.scans.some((s) => s.status === "scanning");
   const oldRead = view.legacy.inventory.length > 0 && !reading;
   const match = view.doc.legacyMatch;
+  // Matching again after a new read keeps the map of the last match, with its progress on top.
+  const before = view.legacy.inventory.some((m) => m.features.some((f) => f.capabilityId));
   // With no code in the new app, there is nothing to match to.
-  const matched = match?.status === "done" || (!view.code.real && !cb);
+  const matched =
+    match?.status === "done" || (Boolean(match) && before) || (!view.code.real && !cb);
   return { newRead, oldRead, matched, all: newRead && oldRead && matched };
 }
 
@@ -151,6 +155,7 @@ function ParityMap({
   });
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-tab">
+      <MatchingLine view={view} />
       <Unmatched projectId={projectId} view={view} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-1" aria-label="Legend">
@@ -326,6 +331,35 @@ function AreaList({
           ))}
         </ul>
       </div>
+    </div>
+  );
+}
+
+/** Matching running again (or stopped), over the map of the last match. */
+function MatchingLine({ view }: { view: StudioView }) {
+  const m = view.doc.legacyMatch;
+  if (m?.status !== "matching" && m?.status !== "failed") return null;
+  return (
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-3 py-2 text-xs",
+        m.status === "failed"
+          ? "border-status-failed/40 bg-status-failed/10"
+          : "border-primary/30 bg-primary/5",
+      )}
+      data-testid="studio-parity-matching"
+    >
+      {m.status === "matching" ? (
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+      ) : null}
+      <span className="font-medium">
+        {m.status === "matching" ? "Matching the old app to the new one again" : "Matching stopped"}
+      </span>
+      <span className="min-w-0 text-muted-foreground tabular-nums">
+        {m.status === "matching"
+          ? `${m.step ?? "Starting"} · last update ${time(m.at)}. The map shows the last match until it finishes.`
+          : `${m.error ?? "Read either app again to retry."}`}
+      </span>
     </div>
   );
 }
