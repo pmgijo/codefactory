@@ -2,6 +2,7 @@ import type { StudioChange, StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCheck, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
+import { lastGapRun } from "@/lib/gap-run";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { useViewport } from "@/lib/viewport";
@@ -151,14 +152,30 @@ export function ChangesReview({
       <div className="flex flex-1 items-center justify-center p-8" data-testid="studio-changes">
         <div className="max-w-sm space-y-1 text-center">
           <p className="text-sm font-medium">
-            {finding ? "The gaps are being worked out" : "Nothing to decide"}
+            {finding
+              ? "The gaps are being worked out"
+              : lastGapRun(view.doc)
+                ? "Nothing to decide"
+                : "Nothing to decide yet"}
           </p>
           <p className="text-xs text-muted-foreground">
             {finding
               ? "They come here for your yes or no when the analysis is done."
-              : "The gaps found by the gap analysis wait here for your yes or no."}{" "}
+              : lastGapRun(view.doc)
+                ? "The gaps found by the gap analysis wait here for your yes or no."
+                : "Run gap analysis first: it compares the vision with the new app and the old app, and lists the gaps here."}{" "}
             Nothing becomes work until you accept it.
           </p>
+          {!finding && !lastGapRun(view.doc) && (
+            <Link
+              to="/projects/$projectId/studio"
+              params={{ projectId: view.doc.projectId }}
+              search={{ page: "synthesize" }}
+              className="inline-block pt-2 text-xs text-primary hover:underline"
+            >
+              Go to Gap analysis
+            </Link>
+          )}
         </div>
       </div>
     );

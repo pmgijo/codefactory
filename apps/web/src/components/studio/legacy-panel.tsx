@@ -17,8 +17,22 @@ const at = (c: { path: string; line: number | null } | null) =>
   c ? `${c.path}${c.line ? `:${c.line}` : ""}` : "";
 
 /** Rules and contracts covered under a capability, in one line. */
-export function CoverageLine({ cov }: { cov: LegacyCoverage }) {
+export function CoverageLine({
+  cov,
+  compared = true,
+}: {
+  cov: LegacyCoverage;
+  /** Whether the two apps have been compared: until then no rule is a gap or covered yet. */
+  compared?: boolean;
+}) {
   const merged = cov.contracts.filter((c) => c.state === "merged").length;
+  if (!compared)
+    return (
+      <p className="text-2xs text-muted-foreground" data-testid="studio-legacy-coverage">
+        {cov.features.toLocaleString()} features, {cov.rules.toLocaleString()} rules · not compared
+        with the new app yet
+      </p>
+    );
   return (
     <p className="text-2xs text-muted-foreground" data-testid="studio-legacy-coverage">
       {cov.rules} rules: <span className="text-status-done">{cov.covered} covered</span>,{" "}

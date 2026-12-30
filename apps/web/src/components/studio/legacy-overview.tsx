@@ -39,7 +39,10 @@ export function LegacyOverview({ projectId, view }: { projectId: string; view: S
         <History className="size-3.5 text-muted-foreground" />
         <span className="font-medium">Old app</span>
         <span className="min-w-0 flex-1 truncate">
-          <CoverageLine cov={legacyCoverage(view, null)} />
+          <CoverageLine
+            cov={legacyCoverage(view, null)}
+            compared={view.doc.parity.some((p) => p.status === "done")}
+          />
         </span>
         {unplaced.length > 0 && (
           <span className="text-2xs text-amber-400">{unplaced.length} not on the map</span>

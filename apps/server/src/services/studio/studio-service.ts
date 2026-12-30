@@ -324,10 +324,10 @@ export class StudioService {
     this.built.maybeStart(projectId, doc);
     this.matching.maybeStart(projectId, doc);
     this.scope.maybeStart(projectId, doc);
-    const { path, exists, goals, qualityBar } = visionFile(this.deps.project(projectId));
+    const { path, exists, goals, qualityBar, changedAt } = visionFile(this.deps.project(projectId));
     return {
       doc,
-      vision: { path, exists, goals, qualityBar },
+      vision: { path, exists, goals, qualityBar, changedAt },
       legacy: this.legacy.view(projectId, doc),
       progress: this.progress(projectId, doc),
       handoff: this.handoff(projectId),

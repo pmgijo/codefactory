@@ -41,32 +41,35 @@ function UnderstandTabs({
       className="flex h-9 shrink-0 items-stretch gap-5 overflow-x-auto border-b border-border px-5 scroll-thin"
       aria-label="Discovery"
     >
-      {synthInputs(view).map((i, n) => {
-        const here = i.page === at;
-        const done = i.page === "current" ? existingDone(view) : i.ready;
-        return (
-          <li key={i.page} className="flex shrink-0">
-            <Link
-              to="/projects/$projectId/studio"
-              params={{ projectId }}
-              search={{ page: i.page }}
-              aria-current={here ? "step" : undefined}
-              className={cn(
-                "flex items-center gap-2 border-b-2 text-xs whitespace-nowrap hover:text-foreground",
-                here
-                  ? "border-primary font-medium text-foreground"
-                  : "border-transparent text-muted-foreground",
-              )}
-            >
-              <StepMark n={n + 1} state={done ? "done" : "todo"} />
-              {i.label}
-              <span className="hidden text-2xs font-normal text-muted-foreground sm:inline">
-                {i.value}
-              </span>
-            </Link>
-          </li>
-        );
-      })}
+      {/* Discovery's pages: the old app lives on What exists beside the new one. */}
+      {synthInputs(view)
+        .filter((i) => i.key !== "old")
+        .map((i, n) => {
+          const here = i.page === at;
+          const done = i.page === "current" ? existingDone(view) : i.ready;
+          return (
+            <li key={i.page} className="flex shrink-0">
+              <Link
+                to="/projects/$projectId/studio"
+                params={{ projectId }}
+                search={{ page: i.page }}
+                aria-current={here ? "step" : undefined}
+                className={cn(
+                  "flex items-center gap-2 border-b-2 text-xs whitespace-nowrap hover:text-foreground",
+                  here
+                    ? "border-primary font-medium text-foreground"
+                    : "border-transparent text-muted-foreground",
+                )}
+              >
+                <StepMark n={n + 1} state={done ? "done" : "todo"} />
+                {i.key === "new" ? "What exists" : i.label}
+                <span className="hidden text-2xs font-normal text-muted-foreground sm:inline">
+                  {i.value}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
     </ol>
   );
 }

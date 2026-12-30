@@ -59,6 +59,8 @@ export const StudioVisionFile = z.object({
   exists: z.boolean(),
   goals: z.array(StudioGoal),
   qualityBar: z.array(z.string()).default([]),
+  /** When the file last changed, to tell whether gap analysis ran on this version; null when missing. */
+  changedAt: z.string().nullable().default(null),
 });
 export type StudioVisionFile = z.infer<typeof StudioVisionFile>;
 

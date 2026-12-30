@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import {
   type Project,
   type StudioGoal,
@@ -6,7 +7,7 @@ import {
   visionForReading,
 } from "@codefactory/contracts";
 import { badRequest, conflict } from "../errors";
-import { readVision } from "../factory/vision";
+import { readVision, visionFile as visionFilePath } from "../factory/vision";
 import { VISION_SYSTEM, type VisionSource, visionMarkdown, visionPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
 import { saidInTalk, talkBusy } from "./vision-talk";
@@ -21,9 +22,17 @@ export function visionFile(project: Project): {
   contents: string;
   goals: StudioGoal[];
   qualityBar: string[];
+  changedAt: string | null;
 } {
   const v = readVision(project);
+  let changedAt: string | null = null;
+  try {
+    if (v.exists) changedAt = statSync(visionFilePath(project)).mtime.toISOString();
+  } catch {
+    // Gone between reading and looking: no time to tell.
+  }
   return {
+    changedAt,
     path: v.path,
     exists: v.exists,
     contents: v.contents,

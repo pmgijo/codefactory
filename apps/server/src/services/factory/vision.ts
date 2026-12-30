@@ -61,7 +61,8 @@ export function mentionsTopic(text: string, topic: string): boolean {
   return new RegExp(`\\b${escaped}\\b`, "i").test(text);
 }
 
-function visionFile(project: Project): string {
+/** Where the project's vision file is on disk. */
+export function visionFile(project: Project): string {
   const file = resolve(project.path, project.visionPath);
   const rel = relative(project.path, file);
   if (rel.startsWith("..") || isAbsolute(rel)) {

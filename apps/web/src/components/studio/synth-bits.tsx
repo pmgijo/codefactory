@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { money, tokens } from "@/components/usage/format";
+import { gapStale } from "@/lib/gap-run";
 import { currentStateDone, useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
@@ -133,6 +134,8 @@ export function SynthesizeButton({
     );
   }
   const pending = pendingChanges(view.doc).length;
+  // When the apps or the vision changed since, running it again is what to do; say it plainly.
+  const again = pending > 0 && !gapStale(view) ? "Look again" : "Run gap analysis";
   const start = () =>
     run.mutate("", {
       onSuccess: () => {
@@ -150,14 +153,14 @@ export function SynthesizeButton({
       <Button
         size="sm"
         // With gaps waiting, deciding on them is the main thing to do, not looking again.
-        variant={pending > 0 ? "outline" : "default"}
+        variant={pending > 0 && !gapStale(view) ? "outline" : "default"}
         className={className}
         disabled={running || run.isPending}
         title="The specialist panel weighs all the findings and the code, debates, and proposes changes for you to review"
         onClick={() => (pending > 0 ? setAsking(true) : start())}
       >
         {running ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {running ? "Finding gaps…" : pending > 0 ? "Look again" : "Find the gaps"}
+        {running ? "Finding gaps…" : pending > 0 ? again : "Find the gaps"}
       </Button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>
@@ -166,7 +169,7 @@ export function SynthesizeButton({
               {pending} {pending === 1 ? "decision is" : "decisions are"} still waiting for you
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Looking again replaces the waiting gaps with a fresh set. What you already accepted
+              Running it again replaces the waiting gaps with a fresh set. What you already accepted
               stays on the map and stays locked.
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -183,7 +186,7 @@ export function SynthesizeButton({
               Decide first
             </AlertDialogCancel>
             <AlertDialogAction onClick={start} disabled={run.isPending}>
-              Look again
+              {again}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,6 +1,6 @@
 import type { StudioChange, StudioScan, StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Compass, FolderSearch, Layers } from "lucide-react";
+import { ArrowRight, ChevronRight, Compass, FolderSearch, History, Layers } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { pendingChanges } from "./synth-bits";
@@ -13,7 +13,7 @@ import { Row, SynthSteps } from "./synth-steps";
  * share one row style. `children` is the card's footer: the latest run and the button.
  */
 
-const INPUT_ICON = { current: Layers, vision: Compass, sources: FolderSearch } as const;
+const INPUT_ICON = { new: Layers, old: History, vision: Compass, sources: FolderSearch } as const;
 
 function Column({
   title,
@@ -115,10 +115,10 @@ export function SynthBoard({
       <div className="grid lg:grid-cols-[1fr_1.4fr_1fr]">
         <Column title="What goes in" first>
           {synthInputs(view).map((i) => {
-            const Icon = INPUT_ICON[i.page];
+            const Icon = INPUT_ICON[i.key];
             return (
               <Link
-                key={i.page}
+                key={i.key}
                 to="/projects/$projectId/studio"
                 params={{ projectId }}
                 search={{ page: i.page }}

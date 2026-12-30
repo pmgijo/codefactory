@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { BacklogHeatmap } from "./backlog-heatmap";
 import { BacklogList } from "./backlog-list";
 import { FactoryOff } from "./factory-off";
+import { GapBanner } from "./gap-banner";
 import { HandToFactory } from "./hand-dialog";
 import { LegacyOverview } from "./legacy-overview";
 import { StudioGuide } from "./studio-guide";
@@ -143,6 +144,7 @@ export function BacklogPage({
           <QualityBar items={view.vision.qualityBar} projectId={projectId} />
         )}
       </StudioGuide>
+      <GapBanner projectId={projectId} view={view} />
       <LegacyOverview projectId={projectId} view={view} />
       {view.doc.domains.length === 0 ? (
         <EmptyState icon={<Radar />} title="Nothing to build yet" className="flex-1">

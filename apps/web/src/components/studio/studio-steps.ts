@@ -1,4 +1,5 @@
 import type { StudioView } from "@codefactory/contracts";
+import { gapStale } from "@/lib/gap-run";
 import { currentStateDone, studioWorking } from "@/lib/studio";
 import type { StudioPageKey } from "./studio-nav";
 import { pendingChanges } from "./synth-bits";
@@ -85,6 +86,8 @@ export function nextStep(view: StudioView): NextStep | null {
   if (!existingDone(view))
     return studioWorking(view) ? null : { page: "current", label: "Read what exists today" };
   const waiting = waitingWords(view.doc);
+  // Gaps from a run before the apps or the vision changed are brought up to date first.
+  if (waiting && gapStale(view)) return { page: "synthesize", label: "Run gap analysis" };
   if (waiting) return { page: "review", label: `Decide on ${waiting}` };
   const all = stories(view);
   const ready = all.filter((s) => s.status === "accepted").length;

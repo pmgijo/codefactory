@@ -1,12 +1,14 @@
 import type { StudioView } from "@codefactory/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { lastGapRun } from "@/lib/gap-run";
 import { isLarge } from "./area-rows";
 import { AreasPanel } from "./areas-panel";
 import { BuiltCheck } from "./built-check";
 import { ChangesReview } from "./changes-review";
 import { DebateView } from "./debate-view";
 import { EvidencePanel } from "./evidence-panel";
+import { GapBanner } from "./gap-banner";
 import { time } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
@@ -40,6 +42,7 @@ export function SynthesizePage({
   const [evidence, setEvidence] = useState(false);
   const navigate = useNavigate();
   const latest = doc.scans[0];
+  const lastRun = lastGapRun(doc);
   const run = doc.scans.find((s) => s.id === runId) ?? latest;
   // A codebase too large to read whole is worked through by area, so those lead.
   const areasFirst = isLarge(view) || doc.codebase?.scope === "areas";
@@ -48,6 +51,7 @@ export function SynthesizePage({
       <>
         <StudioHeader projectId={projectId} view={view} page="review" title="Decisions" />
         <StudioGuide projectId={projectId} view={view} page="review" />
+        <GapBanner projectId={projectId} view={view} />
         <BuiltCheck projectId={projectId} view={view} />
         <ChangesReview
           projectId={projectId}
@@ -82,6 +86,10 @@ export function SynthesizePage({
             >
               {latest ? (
                 <RunLine projectId={projectId} run={latest} updatedAt={doc.updatedAt} />
+              ) : lastRun ? (
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  Last gap analysis finished {time(lastRun)}.
+                </p>
               ) : (
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
                   Not run yet. A small project takes 5 to 10 minutes, a larger one half an hour or
