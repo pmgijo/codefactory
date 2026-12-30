@@ -14,9 +14,11 @@ import {
   DraftStudioVisionRequest,
   DropChecklistItemRequest,
   EditStudioChangeRequest,
+  type EvalsView,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
   KeepInFocusRequest,
+  MarkEvalRequest,
   MarkStudioNewRequest,
   RestoreStudioScopesRequest,
   ReworkStudioChangeRequest,
@@ -112,210 +114,224 @@ export function projectStudioRoutes(s: AppServices) {
     s.studio.assertOn();
     await next();
   };
-  return new Hono()
-    .use("/:id/studio", off)
-    .use("/:id/studio/*", off)
-    .get("/:id/studio", (c) => c.json<StudioView>(wire(s.studio.view(id(c)))))
-    .put("/:id/studio/start", jsonBody(SetStudioStartRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.setStart(id(c), c.req.valid("json").start))),
-    )
-    .post("/:id/studio/current-app/compare", (c) =>
-      c.json<StudioView>(wire(s.studio.currentApp.compare(id(c)))),
-    )
-    .put("/:id/studio/current-app/items/:itemId", jsonBody(DropChecklistItemRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.currentApp.drop(id(c), c.req.param("itemId"), c.req.valid("json").dropped)),
-      ),
-    )
-    .put("/:id/studio/vision", jsonBody(SaveStudioVisionRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.vision.save(id(c), c.req.valid("json").contents))),
-    )
-    .post("/:id/studio/vision/undo", (c) =>
-      c.json<StudioView>(wire(s.studio.vision.undoSave(id(c)))),
-    )
-    .post("/:id/studio/vision/draft", jsonBody(DraftStudioVisionRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.vision.draft(id(c), c.req.valid("json").paragraph))),
-    )
-    .delete("/:id/studio/vision/draft", (c) =>
-      c.json<StudioView>(wire(s.studio.vision.discard(id(c)))),
-    )
-    .post("/:id/studio/vision/talk", jsonBody(SayInVisionTalkRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.visionTalk.say(id(c), c.req.valid("json").text))),
-    )
-    .delete("/:id/studio/vision/talk", (c) =>
-      c.json<StudioView>(wire(s.studio.visionTalk.clear(id(c)))),
-    )
-    .post("/:id/studio/vision/talk/draft", (c) =>
-      c.json<StudioView>(wire(s.studio.vision.draftFromTalk(id(c)))),
-    )
-    .put("/:id/studio/vision/talk/ideas/:ideaId", jsonBody(AnswerVisionIdeaRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.visionTalk.answer(id(c), c.req.param("ideaId"), c.req.valid("json").answer)),
-      ),
-    )
-    .post("/:id/studio/vision/check", jsonBody(CheckVisionGoalsRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.goalCheck.start(id(c), c.req.valid("json").contents))),
-    )
-    .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), async (c) =>
-      c.json<StudioView>(wire(await s.studio.scans.addSource(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/sources/read", jsonBody(AddStudioReadSourceRequest), async (c) =>
-      c.json<StudioView>(wire(await s.studio.scans.addReadSource(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/sources/:sourceId/purpose", jsonBody(StudioSourcePurpose), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.scans.setPurpose(id(c), c.req.param("sourceId"), c.req.valid("json"))),
-      ),
-    )
-    .delete("/:id/studio/sources/:sourceId", (c) =>
-      c.json<StudioView>(wire(s.studio.scans.removeSource(id(c), c.req.param("sourceId")))),
-    )
-    .post("/:id/studio/signals", jsonBody(AddStudioSignalRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.signals.addSignal(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/signals/check", (c) =>
-      c.json<StudioView>(wire(s.studio.signals.check(id(c)))),
-    )
-    .post("/:id/studio/signals/:signalId/draft", (c) =>
-      c.json<StudioView>(wire(s.studio.signals.draft(id(c), c.req.param("signalId")))),
-    )
-    .delete("/:id/studio/signals/:signalId", (c) =>
-      c.json<StudioView>(wire(s.studio.signals.dismiss(id(c), c.req.param("signalId")))),
-    )
-    .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
-      c.json<StudioView>(
-        wire(
-          s.studio.synthesis.run(
-            id(c),
-            c.req.valid("json").focus,
-            c.req.valid("json").capabilityId,
-            c.req.valid("json").resume,
+  return (
+    new Hono()
+      .use("/:id/studio", off)
+      .use("/:id/studio/*", off)
+      .get("/:id/studio", (c) => c.json<StudioView>(wire(s.studio.view(id(c)))))
+      .put("/:id/studio/start", jsonBody(SetStudioStartRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.setStart(id(c), c.req.valid("json").start))),
+      )
+      .post("/:id/studio/current-app/compare", (c) =>
+        c.json<StudioView>(wire(s.studio.currentApp.compare(id(c)))),
+      )
+      .put("/:id/studio/current-app/items/:itemId", jsonBody(DropChecklistItemRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.currentApp.drop(id(c), c.req.param("itemId"), c.req.valid("json").dropped)),
+        ),
+      )
+      .put("/:id/studio/vision", jsonBody(SaveStudioVisionRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.vision.save(id(c), c.req.valid("json").contents))),
+      )
+      .post("/:id/studio/vision/undo", (c) =>
+        c.json<StudioView>(wire(s.studio.vision.undoSave(id(c)))),
+      )
+      .post("/:id/studio/vision/draft", jsonBody(DraftStudioVisionRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.vision.draft(id(c), c.req.valid("json").paragraph))),
+      )
+      .delete("/:id/studio/vision/draft", (c) =>
+        c.json<StudioView>(wire(s.studio.vision.discard(id(c)))),
+      )
+      .post("/:id/studio/vision/talk", jsonBody(SayInVisionTalkRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.visionTalk.say(id(c), c.req.valid("json").text))),
+      )
+      .delete("/:id/studio/vision/talk", (c) =>
+        c.json<StudioView>(wire(s.studio.visionTalk.clear(id(c)))),
+      )
+      .post("/:id/studio/vision/talk/draft", (c) =>
+        c.json<StudioView>(wire(s.studio.vision.draftFromTalk(id(c)))),
+      )
+      .put("/:id/studio/vision/talk/ideas/:ideaId", jsonBody(AnswerVisionIdeaRequest), (c) =>
+        c.json<StudioView>(
+          wire(
+            s.studio.visionTalk.answer(id(c), c.req.param("ideaId"), c.req.valid("json").answer),
           ),
         ),
-      ),
-    )
-    .post("/:id/studio/scans/:runId/cancel", (c) =>
-      c.json<StudioView>(wire(s.studio.synthesis.cancel(id(c), c.req.param("runId")))),
-    )
-    .post("/:id/studio/codebase", (c) => c.json<StudioView>(wire(s.studio.codebase.index(id(c)))))
-    .post("/:id/studio/clear", jsonBody(ClearStudioRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.clear(id(c), c.req.valid("json").what))),
-    )
-    .post("/:id/studio/findings/dismiss", jsonBody(DismissStudioFindingsRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.dismiss(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.review.decide(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/changes/:changeId/edit", jsonBody(EditStudioChangeRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.rework.edit(id(c), c.req.param("changeId"), c.req.valid("json"))),
-      ),
-    )
-    .post("/:id/studio/changes/:changeId/rework", jsonBody(ReworkStudioChangeRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.rework.rework(id(c), c.req.param("changeId"), c.req.valid("json").note)),
-      ),
-    )
-    .post("/:id/studio/changes/:changeId/ask", jsonBody(AskAboutStudioChangeRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.explain.ask(id(c), c.req.param("changeId"), c.req.valid("json").question)),
-      ),
-    )
-    .delete("/:id/studio/changes/:changeId/rework", (c) =>
-      c.json<StudioView>(wire(s.studio.rework.cancel(id(c), c.req.param("changeId")))),
-    )
-    .post("/:id/studio/sources/:sourceId/evidence", (c) =>
-      c.json<StudioView>(wire(s.studio.evidence.read(id(c), c.req.param("sourceId")))),
-    )
-    .post("/:id/studio/areas", (c) => c.json<StudioView>(wire(s.studio.areas.find(id(c)))))
-    .put("/:id/studio/areas/:areaId", jsonBody(UpdateStudioAreaRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.areas.change(id(c), c.req.param("areaId"), c.req.valid("json"))),
-      ),
-    )
-    .post("/:id/studio/areas/:areaId/analyse", (c) =>
-      c.json<StudioView>(wire(s.studio.areas.analyse(id(c), c.req.param("areaId")))),
-    )
-    .post("/:id/studio/legacy/home-check", jsonBody(RunStudioHomeCheckRequest), (c) => {
-      s.studio.home.run(id(c), c.req.valid("json").featureIds);
-      return c.json<StudioView>(wire(s.studio.view(id(c))));
-    })
-    .post("/:id/studio/legacy/keep-in-focus", jsonBody(KeepInFocusRequest), (c) => {
-      s.studio.home.keep(id(c), c.req.valid("json").featureIds);
-      return c.json<StudioView>(wire(s.studio.view(id(c))));
-    })
-    .put("/:id/studio/legacy/systems/many", jsonBody(SetStudioSystemsRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.legacy.setSystems(id(c), c.req.valid("json")))),
-    )
-    .put("/:id/studio/legacy/systems", jsonBody(SetStudioSystemRequest), (c) => {
-      const { system, changed } = c.req.valid("json");
-      return c.json<StudioView>(wire(s.studio.legacy.setSystem(id(c), system, changed)));
-    })
-    .post("/:id/studio/built/confirm", jsonBody(ConfirmStudioBuiltRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.built.confirm(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/capabilities/new", jsonBody(MarkStudioNewRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.built.markNew(id(c), c.req.valid("json")))),
-    )
-    .put("/:id/studio/focus", jsonBody(SetStudioFocusRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.scope.setFocus(id(c), c.req.valid("json")))),
-    )
-    .put("/:id/studio/scope", jsonBody(SetStudioScopeRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.scope.setScope(id(c), c.req.valid("json")))),
-    )
-    .put("/:id/studio/scopes/restore", jsonBody(RestoreStudioScopesRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.scope.restoreScopes(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/scopes/keep", (c) =>
-      c.json<StudioView>(wire(s.studio.scope.keepGuesses(id(c)))),
-    )
-    .put("/:id/studio/scopes", jsonBody(SetStudioScopesRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.scope.setScopes(id(c), c.req.valid("json")))),
-    )
-    .get("/:id/studio/legacy/inventory", (c) =>
-      c.json<StudioLegacyInventory>(s.studio.legacy.inventory(id(c))),
-    )
-    .post("/:id/studio/legacy/map", (c) => c.json<StudioView>(wire(s.studio.legacy.mapAll(id(c)))))
-    .post("/:id/studio/legacy/parity", (c) => c.json<StudioView>(wire(s.studio.parity.run(id(c)))))
-    .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.legacy.scan(id(c), c.req.valid("json").module))),
-    )
-    .put("/:id/studio/legacy/features", jsonBody(UpdateLegacyFeaturesRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.legacy.updateFeatures(id(c), c.req.valid("json")))),
-    )
-    .put("/:id/studio/legacy/features/:featureId", jsonBody(UpdateLegacyFeatureRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.legacy.updateFeature(id(c), c.req.param("featureId"), c.req.valid("json"))),
-      ),
-    )
-    .put("/:id/studio/legacy/rules/:ruleId", jsonBody(UpdateLegacyRuleRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.legacy.updateRule(id(c), c.req.param("ruleId"), c.req.valid("json"))),
-      ),
-    )
-    .post("/:id/studio/epics/:epicId/review", (c) =>
-      c.json<StudioView>(wire(s.studio.specialists.review(id(c), c.req.param("epicId")))),
-    )
-    .post("/:id/studio/brainstorm", jsonBody(StudioBrainstormRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.brainstorms.ask(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/brainstorm/adopt", jsonBody(AdoptStudioIdeasRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.brainstorms.adopt(id(c), c.req.valid("json")))),
-    )
-    .delete("/:id/studio/brainstorm/:targetId", (c) =>
-      c.json<StudioView>(wire(s.studio.brainstorms.clear(id(c), c.req.param("targetId")))),
-    )
-    .put("/:id/studio/stories/:storyId", jsonBody(UpdateStudioStoryRequest), (c) =>
-      c.json<StudioView>(
-        wire(s.studio.stories.update(id(c), c.req.param("storyId"), c.req.valid("json"))),
-      ),
-    )
-    .post("/:id/studio/stories/decide", jsonBody(DecideStudioStoriesRequest), (c) =>
-      c.json<StudioView>(wire(s.studio.stories.decide(id(c), c.req.valid("json")))),
-    )
-    .post("/:id/studio/stories/hand", jsonBody(HandStudioStoriesRequest), async (c) => {
-      const res = await s.studio.handoffWork.hand(id(c), c.req.valid("json").storyIds);
-      return c.json<HandStudioStoriesResponse>({ ...res, view: wire(res.view) });
-    });
+      )
+      .post("/:id/studio/vision/check", jsonBody(CheckVisionGoalsRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.goalCheck.start(id(c), c.req.valid("json").contents))),
+      )
+      .post("/:id/studio/sources", jsonBody(AddStudioSourceRequest), async (c) =>
+        c.json<StudioView>(wire(await s.studio.scans.addSource(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/sources/read", jsonBody(AddStudioReadSourceRequest), async (c) =>
+        c.json<StudioView>(wire(await s.studio.scans.addReadSource(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/sources/:sourceId/purpose", jsonBody(StudioSourcePurpose), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.scans.setPurpose(id(c), c.req.param("sourceId"), c.req.valid("json"))),
+        ),
+      )
+      .delete("/:id/studio/sources/:sourceId", (c) =>
+        c.json<StudioView>(wire(s.studio.scans.removeSource(id(c), c.req.param("sourceId")))),
+      )
+      .post("/:id/studio/signals", jsonBody(AddStudioSignalRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.signals.addSignal(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/signals/check", (c) =>
+        c.json<StudioView>(wire(s.studio.signals.check(id(c)))),
+      )
+      .post("/:id/studio/signals/:signalId/draft", (c) =>
+        c.json<StudioView>(wire(s.studio.signals.draft(id(c), c.req.param("signalId")))),
+      )
+      .delete("/:id/studio/signals/:signalId", (c) =>
+        c.json<StudioView>(wire(s.studio.signals.dismiss(id(c), c.req.param("signalId")))),
+      )
+      .post("/:id/studio/scans", jsonBody(RunStudioScanRequest), (c) =>
+        c.json<StudioView>(
+          wire(
+            s.studio.synthesis.run(
+              id(c),
+              c.req.valid("json").focus,
+              c.req.valid("json").capabilityId,
+              c.req.valid("json").resume,
+            ),
+          ),
+        ),
+      )
+      .post("/:id/studio/scans/:runId/cancel", (c) =>
+        c.json<StudioView>(wire(s.studio.synthesis.cancel(id(c), c.req.param("runId")))),
+      )
+      .post("/:id/studio/codebase", (c) => c.json<StudioView>(wire(s.studio.codebase.index(id(c)))))
+      .post("/:id/studio/clear", jsonBody(ClearStudioRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.clear(id(c), c.req.valid("json").what))),
+      )
+      .post("/:id/studio/findings/dismiss", jsonBody(DismissStudioFindingsRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.dismiss(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.review.decide(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/changes/:changeId/edit", jsonBody(EditStudioChangeRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.rework.edit(id(c), c.req.param("changeId"), c.req.valid("json"))),
+        ),
+      )
+      .post("/:id/studio/changes/:changeId/rework", jsonBody(ReworkStudioChangeRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.rework.rework(id(c), c.req.param("changeId"), c.req.valid("json").note)),
+        ),
+      )
+      .post("/:id/studio/changes/:changeId/ask", jsonBody(AskAboutStudioChangeRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.explain.ask(id(c), c.req.param("changeId"), c.req.valid("json").question)),
+        ),
+      )
+      .delete("/:id/studio/changes/:changeId/rework", (c) =>
+        c.json<StudioView>(wire(s.studio.rework.cancel(id(c), c.req.param("changeId")))),
+      )
+      .post("/:id/studio/sources/:sourceId/evidence", (c) =>
+        c.json<StudioView>(wire(s.studio.evidence.read(id(c), c.req.param("sourceId")))),
+      )
+      .post("/:id/studio/areas", (c) => c.json<StudioView>(wire(s.studio.areas.find(id(c)))))
+      .put("/:id/studio/areas/:areaId", jsonBody(UpdateStudioAreaRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.areas.change(id(c), c.req.param("areaId"), c.req.valid("json"))),
+        ),
+      )
+      .post("/:id/studio/areas/:areaId/analyse", (c) =>
+        c.json<StudioView>(wire(s.studio.areas.analyse(id(c), c.req.param("areaId")))),
+      )
+      .post("/:id/studio/legacy/home-check", jsonBody(RunStudioHomeCheckRequest), (c) => {
+        s.studio.home.run(id(c), c.req.valid("json").featureIds);
+        return c.json<StudioView>(wire(s.studio.view(id(c))));
+      })
+      .post("/:id/studio/legacy/keep-in-focus", jsonBody(KeepInFocusRequest), (c) => {
+        s.studio.home.keep(id(c), c.req.valid("json").featureIds);
+        return c.json<StudioView>(wire(s.studio.view(id(c))));
+      })
+      .put("/:id/studio/legacy/systems/many", jsonBody(SetStudioSystemsRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.legacy.setSystems(id(c), c.req.valid("json")))),
+      )
+      .put("/:id/studio/legacy/systems", jsonBody(SetStudioSystemRequest), (c) => {
+        const { system, changed } = c.req.valid("json");
+        return c.json<StudioView>(wire(s.studio.legacy.setSystem(id(c), system, changed)));
+      })
+      .post("/:id/studio/built/confirm", jsonBody(ConfirmStudioBuiltRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.built.confirm(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/capabilities/new", jsonBody(MarkStudioNewRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.built.markNew(id(c), c.req.valid("json")))),
+      )
+      .put("/:id/studio/focus", jsonBody(SetStudioFocusRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.scope.setFocus(id(c), c.req.valid("json")))),
+      )
+      .put("/:id/studio/scope", jsonBody(SetStudioScopeRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.scope.setScope(id(c), c.req.valid("json")))),
+      )
+      .put("/:id/studio/scopes/restore", jsonBody(RestoreStudioScopesRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.scope.restoreScopes(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/scopes/keep", (c) =>
+        c.json<StudioView>(wire(s.studio.scope.keepGuesses(id(c)))),
+      )
+      .put("/:id/studio/scopes", jsonBody(SetStudioScopesRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.scope.setScopes(id(c), c.req.valid("json")))),
+      )
+      .get("/:id/studio/legacy/inventory", (c) =>
+        c.json<StudioLegacyInventory>(s.studio.legacy.inventory(id(c))),
+      )
+      .post("/:id/studio/legacy/map", (c) =>
+        c.json<StudioView>(wire(s.studio.legacy.mapAll(id(c)))),
+      )
+      .post("/:id/studio/legacy/parity", (c) =>
+        c.json<StudioView>(wire(s.studio.parity.run(id(c)))),
+      )
+      // Evals: how often the agent steps' saved results are right, checked against the code.
+      .get("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.view(id(c))))
+      .post("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.run(id(c))))
+      .post("/:id/studio/evals/mark", jsonBody(MarkEvalRequest), (c) =>
+        c.json<EvalsView>(s.evals.mark(id(c), c.req.valid("json"))),
+      )
+      .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.legacy.scan(id(c), c.req.valid("json").module))),
+      )
+      .put("/:id/studio/legacy/features", jsonBody(UpdateLegacyFeaturesRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.legacy.updateFeatures(id(c), c.req.valid("json")))),
+      )
+      .put("/:id/studio/legacy/features/:featureId", jsonBody(UpdateLegacyFeatureRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.legacy.updateFeature(id(c), c.req.param("featureId"), c.req.valid("json"))),
+        ),
+      )
+      .put("/:id/studio/legacy/rules/:ruleId", jsonBody(UpdateLegacyRuleRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.legacy.updateRule(id(c), c.req.param("ruleId"), c.req.valid("json"))),
+        ),
+      )
+      .post("/:id/studio/epics/:epicId/review", (c) =>
+        c.json<StudioView>(wire(s.studio.specialists.review(id(c), c.req.param("epicId")))),
+      )
+      .post("/:id/studio/brainstorm", jsonBody(StudioBrainstormRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.brainstorms.ask(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/brainstorm/adopt", jsonBody(AdoptStudioIdeasRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.brainstorms.adopt(id(c), c.req.valid("json")))),
+      )
+      .delete("/:id/studio/brainstorm/:targetId", (c) =>
+        c.json<StudioView>(wire(s.studio.brainstorms.clear(id(c), c.req.param("targetId")))),
+      )
+      .put("/:id/studio/stories/:storyId", jsonBody(UpdateStudioStoryRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.stories.update(id(c), c.req.param("storyId"), c.req.valid("json"))),
+        ),
+      )
+      .post("/:id/studio/stories/decide", jsonBody(DecideStudioStoriesRequest), (c) =>
+        c.json<StudioView>(wire(s.studio.stories.decide(id(c), c.req.valid("json")))),
+      )
+      .post("/:id/studio/stories/hand", jsonBody(HandStudioStoriesRequest), async (c) => {
+        const res = await s.studio.handoffWork.hand(id(c), c.req.valid("json").storyIds);
+        return c.json<HandStudioStoriesResponse>({ ...res, view: wire(res.view) });
+      })
+  );
 }

@@ -90,7 +90,11 @@ export function PlainBody({ view, change }: { view: StudioView; change: StudioCh
         ) : (
           <>
             <Block label="Old app">{p.legacySays || "Does it, as the code shows."}</Block>
-            <Block label="New app">{p.currentSays || "Doesn't do it."}</Block>
+            <Block label="New app">
+              {p.currentSays || "Doesn't do it."}
+              {p.searched === "not-found" && " Not found anywhere in the new app."}
+              {p.searched === "found" && " Found outside this capability's files."}
+            </Block>
           </>
         )}
         {p.confidence !== "high" && (

@@ -326,6 +326,11 @@ export const StudioParityItem = z.object({
   contractId: Text(60).default(""),
   /** For a set of values: each traced from the old app to the new. */
   values: z.array(StudioValueTrace).max(200).default([]),
+  /**
+   * For a point first read as missing: the whole new app was searched for it. `found` turned it
+   * into a match or a difference; `not-found` keeps it missing. Null when not searched.
+   */
+  searched: z.enum(["found", "not-found"]).nullable().default(null),
 });
 export type StudioParityItem = z.infer<typeof StudioParityItem>;
 

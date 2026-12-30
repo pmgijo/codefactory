@@ -18,6 +18,7 @@ import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { someText, text, upTo } from "./lenient";
 import { readText } from "./material";
+import { searchNewApp } from "./new-app-search";
 import type { StudioService } from "./studio-service";
 import { keepTraces } from "./trace-files";
 
@@ -120,7 +121,7 @@ export function settleItem(
     .update(`${capabilityId}|${i.kind}|${i.subject.toLowerCase()}`)
     .digest("hex")
     .slice(0, 16);
-  const base = { ...i, id, system: "", contractId: "" };
+  const base = { ...i, id, system: "", contractId: "", searched: null };
   const old = i.values.filter((v) => v.legacy !== null);
   if (i.kind !== "enum" || old.length === 0) return { ...base, values: [] };
   const lost = old.filter((v) => v.current === null);
@@ -245,7 +246,7 @@ export class StudioParityWork {
   private async checkOne(projectId: string, t: Check) {
     // The server answers between capabilities: building a prompt reads code on both sides.
     await new Promise<void>((resolve) => setImmediate(resolve));
-    const total = 1 + t.contracts.length;
+    let total = 1 + t.contracts.length;
     let done = 0;
     const step = () =>
       this.studio.update(projectId, (d) => ({
@@ -283,6 +284,30 @@ export class StudioParityWork {
           .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
           .map((i) => settleItem(t.id, i))
       : [];
+    // A point read as missing gets one search of the whole new app before it counts as a gap:
+    // it may be done elsewhere than the files this capability was given.
+    const missing = items.filter((i) => i.result === "missing" && i.kind !== "enum");
+    total += missing.length;
+    step();
+    await eachLimited(missing, 3, async (i) => {
+      const s = await searchNewApp(this.studio, projectId, t.roots.current, t.units, {
+        subject: i.subject,
+        says: i.legacySays,
+      });
+      done += 1;
+      step();
+      if (!s) return;
+      const k = items.indexOf(i);
+      items[k] = s.found
+        ? {
+            ...i,
+            result: s.same ? "matches" : "different",
+            current: s.at ?? i.current,
+            currentSays: s.says || i.currentSays,
+            searched: "found",
+          }
+        : { ...i, searched: "not-found" };
+    });
     const finishedAt = this.studio.now().toISOString();
     this.studio.update(projectId, (d) => ({
       ...d,

@@ -70,6 +70,7 @@ const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), 
 const PmPage = lazyRouteComponent(() => import("@/routes/pm"), "PmPage");
 const ProjectPage = lazyRouteComponent(() => import("@/routes/project"), "ProjectPage");
 const ReportsPage = lazyRouteComponent(() => import("@/routes/reports"), "ReportsPage");
+const EvalsPage = lazyRouteComponent(() => import("@/routes/evals"), "EvalsPage");
 const SearchPage = lazyRouteComponent(() => import("@/routes/search"), "SearchPage");
 const SessionPage = lazyRouteComponent(() => import("@/routes/session"), "SessionPage");
 const SettingsPage = lazyRouteComponent(() => import("@/routes/settings"), "SettingsPage");
@@ -483,11 +484,23 @@ const reportsRoute = createRoute({
   }),
 });
 
+const evalsRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/evals",
+  validateSearch: (s: Record<string, unknown>): { project?: string } =>
+    typeof s.project === "string" ? { project: s.project } : {},
+  component: withPage(EvalsPage, function Evals() {
+    const { project } = evalsRoute.useSearch();
+    return <EvalsPage projectId={project} />;
+  }),
+});
+
 const routeTree = rootRoute.addChildren([
   shell.addChildren([
     createRoute({ getParentRoute: () => shell, path: "/", component: HomePage }),
     inboxRoute,
     reportsRoute,
+    evalsRoute,
     searchRoute,
     sessionRoute,
     projectRoute,

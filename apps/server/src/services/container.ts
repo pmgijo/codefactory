@@ -31,6 +31,7 @@ import { ContextImportStore } from "./context/import/store";
 import { ContextStatsStore } from "./context/stats";
 import { DiskService } from "./disk/disk-service";
 import { ServiceError } from "./errors";
+import { EvalsService } from "./evals/evals-service";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
@@ -104,6 +105,7 @@ import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
+import { studioEvalChecks, studioEvalFixes } from "./studio/evals-checks";
 import { StudioStore } from "./studio/store";
 import { productStudioOn, StudioService } from "./studio/studio-service";
 import { recordStudioUsage, studioUsageTotals } from "./studio/usage-ledger";
@@ -272,6 +274,8 @@ export interface AppServices {
   briefWork: BriefWork;
   /** Product Studio (off unless `CODEFACTORY_PRODUCT_STUDIO=1`): vision, sources, scans, backlog. */
   studio: StudioService;
+  /** Evals of the agent steps' saved results (Product Studio's checks for now). */
+  evals: EvalsService;
   groundTruth: GroundTruthService;
   groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
@@ -976,6 +980,12 @@ export function createServices(opts: ServicesOptions): AppServices {
     briefAnalyst,
     briefWork,
     studio,
+    evals: new EvalsService({
+      dir: opts.paths.evals,
+      checks: (projectId) => studioEvalChecks(studio, projectId),
+      summarise: (projectId, wrong) => studioEvalFixes(studio, projectId, wrong),
+      log: opts.log,
+    }),
     browser,
     updates: createUpdates(opts),
     images: new ImageService({

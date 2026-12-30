@@ -22,7 +22,6 @@ import { keepTraces } from "./trace-files";
 type Cap = { area: string; cap: StudioCapability };
 
 const LOOK_BATCH = 8;
-const LOOK_MAX = 64;
 
 const Look = z.object({
   items: upTo(
@@ -69,15 +68,12 @@ async function lookInCode(
 ): Promise<StudioLegacyModule[]> {
   const known = new Set(caps.map((c) => c.cap.id));
   const index = unitsOf(doc.appProfiles);
-  const left = modules
-    .flatMap((m, mi) =>
-      m.features.flatMap((f, fi) =>
-        f.treatment === null && !(f.capabilityId && known.has(f.capabilityId))
-          ? [{ mi, fi, f }]
-          : [],
-      ),
-    )
-    .slice(0, LOOK_MAX);
+  const left = modules.flatMap((m, mi) =>
+    m.features.flatMap((f, fi) =>
+      f.treatment === null && !(f.capabilityId && known.has(f.capabilityId)) ? [{ mi, fi, f }] : [],
+    ),
+  );
+  // Every leftover gets its look; the first ones go in as before, so their answers are reused.
   if (left.length === 0 || caps.length === 0) return modules;
   const out = modules.map((m) => ({ ...m, features: [...m.features] }));
   const groups: (typeof left)[] = [];
@@ -85,6 +81,8 @@ async function lookInCode(
   let batches = 0;
   onBatch?.(0, groups.length, left.length);
   await eachLimited(groups, 3, async (group) => {
+    // Searching the code is synchronous: let the server answer between batches.
+    await new Promise<void>((resolve) => setImmediate(resolve));
     const asked = await askJson(
       studio,
       projectId,

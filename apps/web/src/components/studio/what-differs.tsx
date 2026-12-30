@@ -37,7 +37,11 @@ export function WhatDiffers({ view, change }: { view: StudioView; change: Studio
               <dt className="text-muted-foreground">Old app</dt>
               <dd>{i.legacySays || "Does it, as the code shows."}</dd>
               <dt className="text-muted-foreground">New app</dt>
-              <dd>{i.currentSays ? short(i.currentSays) : "Doesn't do it."}</dd>
+              <dd>
+                {i.currentSays ? short(i.currentSays) : "Doesn't do it."}
+                {i.searched === "not-found" && " Not found anywhere in the new app."}
+                {i.searched === "found" && " Found outside this capability's files."}
+              </dd>
             </dl>
           )}
         </li>

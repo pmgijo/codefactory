@@ -7,7 +7,9 @@ import {
   type DecideStudioChangesRequest,
   type DecideStudioStoriesRequest,
   type EditStudioChangeRequest,
+  EvalsView,
   HandStudioStoriesResponse,
+  type MarkEvalRequest,
   type MarkStudioNewRequest,
   type RestoreStudioScopesRequest,
   type SetStudioFocusRequest,
@@ -184,10 +186,17 @@ export interface StudioApi {
   clearBrainstorm(projectId: string, targetId: string): Promise<StudioView>;
   /** One GitHub issue per accepted story, for the factory; 409 `studio_handoff_unavailable`. */
   handStories(projectId: string, storyIds: string[]): Promise<HandStudioStoriesResponse>;
+  /** The project's evals: runs of the checks of the agent steps' saved results. */
+  evals(projectId: string): Promise<EvalsView>;
+  /** Start an eval run; 409 `evals_running` while one runs. */
+  runEvals(projectId: string): Promise<EvalsView>;
+  /** The person's right/wrong on one result; it grows the golden set. */
+  markEval(projectId: string, req: MarkEvalRequest): Promise<EvalsView>;
 }
 
 const enc = encodeURIComponent;
 const asView = (v: unknown) => StudioView.parse(v);
+const asEvals = (v: unknown) => EvalsView.parse(v);
 
 export function httpStudioApi(http: Fetcher): StudioApi {
   const { get, post, call } = http;
@@ -273,5 +282,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
       call("DELETE", `${base(id)}/brainstorm/${enc(t)}`, undefined, asView),
     handStories: (id, storyIds) =>
       post(`${base(id)}/stories/hand`, { storyIds }, (v) => HandStudioStoriesResponse.parse(v)),
+    evals: (id) => get(`${base(id)}/evals`, asEvals),
+    runEvals: (id) => post(`${base(id)}/evals`, {}, asEvals),
+    markEval: (id, req) => post(`${base(id)}/evals/mark`, req, asEvals),
   };
 }

@@ -38,6 +38,8 @@ export function homePaths(home: string) {
     studioWork: join(home, "studio-work"),
     /** Legacy repositories Product Studio cloned to map, by project. */
     studioLegacy: join(home, "studio-legacy"),
+    /** Each project's eval runs (`services/evals`). */
+    evals: join(home, "evals"),
     /** The orchestrator's working directory (§8.1). */
     orchestrator: join(home, "orchestrator"),
     /** Copies of config files taken before the editors overwrite them (§12.4). */

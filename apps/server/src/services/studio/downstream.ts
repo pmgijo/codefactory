@@ -173,6 +173,7 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
     id: createHash("sha1").update(`${contract.id}|${kind}|${subject}`).digest("hex").slice(0, 16),
     subject: subject.slice(0, 300),
     kind,
+    searched: null,
     result: "matches",
     legacy: contract.code,
     current: now.code,

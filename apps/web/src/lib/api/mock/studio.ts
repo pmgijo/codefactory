@@ -1,4 +1,5 @@
 import {
+  EvalsView,
   STUDIO_CLEARED,
   StudioDoc,
   type StudioLegacyModule,
@@ -11,6 +12,21 @@ import type { StudioApi } from "../studio-api";
 import { sampleAreas, sampleCodebase } from "./studio-codebase-sample";
 import { sampleBacklog, sampleDebate, sampleEvidence, sampleLegacy } from "./studio-sample";
 import { mockVisionTalk } from "./studio-vision";
+
+const MOCK_EVAL_CHECKS = [
+  {
+    id: "tags",
+    label: "Tags",
+    about: "Whether old features are tagged with the right product and journey.",
+  },
+  {
+    id: "placing",
+    label: "Placing",
+    about: "Whether old features are placed on the right capability.",
+  },
+  { id: "compare", label: "Compare", about: "Whether a compare point is right about the new app." },
+  { id: "gaps", label: "Gaps", about: "Whether a gap from gap analysis is real." },
+];
 
 /**
  * Product Studio in the mock: one in-memory record per project, so the pages can be tried
@@ -544,6 +560,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     saveVision: async (projectId) => view(projectId),
     undoVisionSave: async (projectId) => view(projectId),
     runHomeCheck: async (projectId) => view(projectId),
+    // The mock has no agents to check results with: evals show as never run.
+    evals: async (projectId) => EvalsView.parse({ projectId, checks: MOCK_EVAL_CHECKS }),
+    runEvals: async (projectId) => EvalsView.parse({ projectId, checks: MOCK_EVAL_CHECKS }),
+    markEval: async (projectId) => EvalsView.parse({ projectId, checks: MOCK_EVAL_CHECKS }),
     keepInFocus: async (projectId) => view(projectId),
     setSystems: (projectId, req) =>
       change(projectId, (d) => {
