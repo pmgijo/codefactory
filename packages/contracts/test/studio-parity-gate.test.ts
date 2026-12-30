@@ -37,3 +37,17 @@ describe("parityGate", () => {
     expect(base.tagGuessesKept).toBeNull();
   });
 });
+
+describe("what becomes of systems the old app calls", async () => {
+  const { SetStudioSystemsRequest } = await import("../src");
+  it("round-trips many at once, and older docs read with none dropped", () => {
+    const req = { items: [{ system: "Auth", state: "dropped" as const }] };
+    expect(SetStudioSystemsRequest.parse(JSON.parse(JSON.stringify(req)))).toEqual(req);
+    expect(() =>
+      SetStudioSystemsRequest.parse({ items: [{ system: "A", state: "gone" }] }),
+    ).toThrow();
+    expect(
+      StudioDoc.parse({ projectId: "p", createdAt: at, updatedAt: at }).droppedSystems,
+    ).toEqual([]);
+  });
+});

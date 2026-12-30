@@ -172,7 +172,7 @@ export class StudioParityWork {
       d.capabilities.flatMap((c): Check[] => {
         const features = byCap.get(c.id);
         if (!features?.length || (only && !only.has(c.id))) return [];
-        const contracts = contractsOf(features, doc.changedSystems);
+        const contracts = contractsOf(features, [...doc.changedSystems, ...doc.droppedSystems]);
         return [
           {
             id: c.id,

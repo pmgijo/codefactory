@@ -540,6 +540,22 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           ...d.areaWork.filter((w) => w.areaId !== areaId),
         ],
       })),
+    setSystems: (projectId, req) =>
+      change(projectId, (d) => {
+        const asked = new Set(req.items.map((i) => i.system.toLowerCase()));
+        const keep = (list: string[]) => list.filter((s) => !asked.has(s.toLowerCase()));
+        return {
+          ...d,
+          changedSystems: [
+            ...keep(d.changedSystems),
+            ...req.items.filter((i) => i.state === "changed").map((i) => i.system),
+          ],
+          droppedSystems: [
+            ...keep(d.droppedSystems),
+            ...req.items.filter((i) => i.state === "dropped").map((i) => i.system),
+          ],
+        };
+      }),
     setSystem: (projectId, system, changed) =>
       change(projectId, (d) => ({
         ...d,

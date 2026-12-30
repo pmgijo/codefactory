@@ -233,6 +233,21 @@ export const SetStudioSystemRequest = z.object({
 export type SetStudioSystemRequest = z.infer<typeof SetStudioSystemRequest>;
 
 /**
+ * What becomes of systems the old app calls, many at once: "same" (the new app must make exactly
+ * today's calls), "changed" (it is rebuilt too, so differences aren't flagged) or "dropped" (the
+ * new app won't call it, so missing calls to it aren't flagged).
+ */
+export const StudioSystemState = z.enum(["same", "changed", "dropped"]);
+export type StudioSystemState = z.infer<typeof StudioSystemState>;
+export const SetStudioSystemsRequest = z.object({
+  items: z
+    .array(z.object({ system: z.string().trim().min(1).max(300), state: StudioSystemState }))
+    .min(1)
+    .max(5_000),
+});
+export type SetStudioSystemsRequest = z.infer<typeof SetStudioSystemsRequest>;
+
+/**
  * One value of a fixed set (a status, a type), traced from the old app to the new one. The new
  * app may use a value of its own; `ok` says it stands for the old one and, in a call to another
  * system, that the code turns it into exactly what that system expects before sending it.

@@ -1,4 +1,5 @@
 import type {
+  SetStudioSystemsRequest,
   StudioArea,
   StudioDoc,
   StudioLegacyCheck,
@@ -383,6 +384,26 @@ export class StudioLegacy {
     return [...changed];
   }
 
+  /** Say what becomes of many systems the old app calls: same, changed too, or no longer called. */
+  setSystems(projectId: string, req: SetStudioSystemsRequest): StudioView {
+    this.studio.update(projectId, (d) => {
+      const asked = new Map(req.items.map((i) => [i.system.toLowerCase(), i]));
+      const keep = (list: string[]) => list.filter((s) => !asked.has(s.toLowerCase()));
+      return {
+        ...d,
+        changedSystems: [
+          ...keep(d.changedSystems),
+          ...req.items.filter((i) => i.state === "changed").map((i) => i.system),
+        ],
+        droppedSystems: [
+          ...keep(d.droppedSystems),
+          ...req.items.filter((i) => i.state === "dropped").map((i) => i.system),
+        ],
+      };
+    });
+    return this.studio.view(projectId);
+  }
+
   /** Say whether another system the old app calls changes with the new app. */
   setSystem(projectId: string, system: string, changed: boolean): StudioView {
     this.studio.update(projectId, (d) => ({
@@ -390,6 +411,7 @@ export class StudioLegacy {
       changedSystems: changed
         ? [...new Set([...d.changedSystems, system])]
         : d.changedSystems.filter((s) => s !== system),
+      droppedSystems: d.droppedSystems.filter((s) => s.toLowerCase() !== system.toLowerCase()),
     }));
     return this.studio.view(projectId);
   }

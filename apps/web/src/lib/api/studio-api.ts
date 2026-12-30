@@ -13,6 +13,7 @@ import {
   type SetStudioFocusRequest,
   type SetStudioScopeRequest,
   type SetStudioScopesRequest,
+  type SetStudioSystemsRequest,
   type StudioBrainstormRequest,
   StudioLegacyInventory,
   type StudioSourcePurpose,
@@ -90,6 +91,8 @@ export interface StudioApi {
   analyseArea(projectId: string, areaId: string): Promise<StudioView>;
   /** Say whether a system the old app calls changes too. */
   setSystem(projectId: string, system: string, changed: boolean): Promise<StudioView>;
+  /** Say what becomes of many systems the old app calls at once. */
+  setSystems(projectId: string, req: SetStudioSystemsRequest): Promise<StudioView>;
   /** Map the current state of the code (only units that changed); 409 while it runs. */
   mapCodebase(projectId: string): Promise<StudioView>;
   /** Say what the project is: new, improving this app, or modernising a current one. */
@@ -210,6 +213,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     findAreas: (id) => post(`${base(id)}/areas`, {}, asView),
     updateArea: (id, a, req) => call("PUT", `${base(id)}/areas/${enc(a)}`, req, asView),
     analyseArea: (id, a) => post(`${base(id)}/areas/${enc(a)}/analyse`, {}, asView),
+    setSystems: (id, req) => call("PUT", `${base(id)}/legacy/systems/many`, req, asView),
     setSystem: (id, system, changed) =>
       call("PUT", `${base(id)}/legacy/systems`, { system, changed }, asView),
     mapCodebase: (id) => post(`${base(id)}/codebase`, {}, asView),

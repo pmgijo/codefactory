@@ -41,6 +41,15 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   );
   const onMap = useMemo(() => new Set(caps.map((c) => c.id)), [caps]);
   const label = useMemo(() => new Map(caps.map((c) => [c.id, c.label])), [caps]);
+  const byName = useMemo(
+    () =>
+      new Map(
+        view.doc.domains.flatMap((d) =>
+          d.capabilities.map((c) => [c.name.trim().toLowerCase(), c.id] as const),
+        ),
+      ),
+    [view.doc.domains],
+  );
   const groups = useMemo(() => {
     const out: { module: string; items: Item[] }[] = [];
     for (const m of view.legacy.inventory) {
@@ -57,14 +66,31 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   if (total === 0) return <RecentlyChanged projectId={projectId} batch={batch} />;
+  // The best guess, on the map as it is now: the suggestion saved by matching when it's still
+  // there, or else the capability the read named, by name (a gap analysis can rebuild the map).
   const guessOf = (f: StudioLegacyFeature) =>
-    f.suggestedCapabilityId && onMap.has(f.suggestedCapabilityId) ? f.suggestedCapabilityId : "";
-  const confirmGuesses = (items: Item[]) =>
+    f.suggestedCapabilityId && onMap.has(f.suggestedCapabilityId)
+      ? f.suggestedCapabilityId
+      : (byName.get(f.capabilityName.trim().toLowerCase()) ?? "");
+  // Each row's best guess as it shows: a capability, or "not in the new app yet" when matching
+  // found none, which parks it as work to carry over, exactly as the row's own Confirm does.
+  const confirmGuesses = (items: Item[]) => {
+    const placed = items.filter((i) => guessOf(i.f)).length;
+    const parked = items.length - placed;
     batch.run(
       items,
-      (i) => (guessOf(i.f) ? { featureId: i.f.id, capabilityId: guessOf(i.f) } : null),
-      "Placed on their best guesses",
+      (i) =>
+        guessOf(i.f)
+          ? { featureId: i.f.id, capabilityId: guessOf(i.f) }
+          : { featureId: i.f.id, treatment: "carry", capabilityId: null },
+      [
+        placed ? `Placed ${placed.toLocaleString()}` : "",
+        parked ? `${parked.toLocaleString()} parked as not in the new app yet` : "",
+      ]
+        .filter(Boolean)
+        .join(", ") || "Confirmed",
     );
+  };
   const notApplicable = (items: Item[]) =>
     batch.run(items, (i) => ({ featureId: i.f.id, treatment: "retire" }), "Marked not applicable");
   const notYet = (items: Item[]) =>
@@ -99,12 +125,14 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
             <Button
               size="xs"
               disabled={batch.isPending}
+              title="Each one goes where its row's best guess says; one with no capability guessed is parked as not in the new app yet"
               onClick={() => {
                 confirmGuesses(chosen);
                 done();
               }}
             >
-              Confirm best guesses
+              Confirm {chosen.length.toLocaleString()} best{" "}
+              {chosen.length === 1 ? "guess" : "guesses"}
             </Button>
             <Button
               size="xs"
@@ -161,9 +189,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
                   name={i.f.name}
                   module={i.m.module}
                   guess={guessOf(i.f)}
-                  guessLabel={
-                    i.f.suggestedCapabilityId ? label.get(i.f.suggestedCapabilityId) : undefined
-                  }
+                  guessLabel={guessOf(i.f) ? label.get(guessOf(i.f)) : undefined}
                   caps={caps}
                   busy={batch.isPending}
                   picked={picked.has(i.f.id)}
@@ -240,16 +266,20 @@ function ModuleGroup({
           <span className="truncate font-medium">{module}</span>
           <span className="shrink-0 text-muted-foreground tabular-nums">
             {items.length.toLocaleString()}
-            {guesses > 0 && guesses < items.length
-              ? `, ${guesses.toLocaleString()} with a best guess`
+            {guesses < items.length
+              ? ` · ${guesses.toLocaleString()} guessed to a capability, ${(items.length - guesses).toLocaleString()} not in the new app yet`
               : ""}
           </span>
         </button>
-        {guesses > 0 && (
-          <Button size="xs" variant="outline" disabled={busy} onClick={onConfirmAll}>
-            Confirm {guesses === items.length ? "all" : guesses.toLocaleString()} best guesses
-          </Button>
-        )}
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={busy}
+          title="Each goes where its row's best guess says; none guessed means parked as not in the new app yet"
+          onClick={onConfirmAll}
+        >
+          Confirm all best guesses
+        </Button>
         <Button size="xs" variant="ghost" disabled={busy} onClick={onNotApplicableAll}>
           Mark all not applicable
         </Button>

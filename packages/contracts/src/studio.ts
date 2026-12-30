@@ -537,6 +537,8 @@ export const StudioDoc = z.object({
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */
   changedSystems: z.array(z.string().min(1).max(300)).max(1_000).default([]),
+  /** Systems the old app calls that the new app won't call at all, so calls to them aren't missed. */
+  droppedSystems: z.array(z.string().min(1).max(300)).max(5_000).default([]),
   /** The areas and apps the product can be worked through by, one at a time. */
   areas: z.array(StudioArea).max(1_000).default([]),
   /** The outline of both sides the areas were found from; null until they are looked for. */

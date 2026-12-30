@@ -154,15 +154,23 @@ export const isLarge = (view: StudioView) =>
   view.code.lines > 300_000 || view.code.sourceFiles > 3_000;
 
 /** The systems the old app calls, each with how many calls and whether it changes too. */
-export function systemsCalled(
-  view: StudioView,
-): { name: string; calls: string[]; changed: boolean }[] {
+export function systemsCalled(view: StudioView): {
+  name: string;
+  calls: string[];
+  changed: boolean;
+  state: "same" | "changed" | "dropped";
+}[] {
   const changed = new Set(view.doc.changedSystems.map((s) => s.toLowerCase()));
-  const out = new Map<string, { name: string; calls: string[]; changed: boolean }>();
+  const dropped = new Set((view.doc.droppedSystems ?? []).map((s) => s.toLowerCase()));
+  const out = new Map<
+    string,
+    { name: string; calls: string[]; changed: boolean; state: "same" | "changed" | "dropped" }
+  >();
   for (const c of view.legacy.inventory.flatMap((m) => m.contracts)) {
     const name = c.system || c.name;
     const key = name.toLowerCase();
-    const at = out.get(key) ?? { name, calls: [], changed: changed.has(key) };
+    const state = dropped.has(key) ? "dropped" : changed.has(key) ? "changed" : "same";
+    const at = out.get(key) ?? { name, calls: [], changed: changed.has(key), state };
     at.calls.push(c.target || c.name);
     out.set(key, at);
   }

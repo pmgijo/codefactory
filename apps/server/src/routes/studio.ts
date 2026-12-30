@@ -27,6 +27,7 @@ import {
   SetStudioScopesRequest,
   SetStudioStartRequest,
   SetStudioSystemRequest,
+  SetStudioSystemsRequest,
   StudioBrainstormRequest,
   type StudioLegacyInventory,
   StudioSourcePurpose,
@@ -226,6 +227,9 @@ export function projectStudioRoutes(s: AppServices) {
     )
     .post("/:id/studio/areas/:areaId/analyse", (c) =>
       c.json<StudioView>(wire(s.studio.areas.analyse(id(c), c.req.param("areaId")))),
+    )
+    .put("/:id/studio/legacy/systems/many", jsonBody(SetStudioSystemsRequest), (c) =>
+      c.json<StudioView>(wire(s.studio.legacy.setSystems(id(c), c.req.valid("json")))),
     )
     .put("/:id/studio/legacy/systems", jsonBody(SetStudioSystemRequest), (c) => {
       const { system, changed } = c.req.valid("json");
