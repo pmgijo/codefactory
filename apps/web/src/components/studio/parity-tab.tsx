@@ -375,11 +375,22 @@ function MatchingLine({ view }: { view: StudioView }) {
 }
 
 /** How far the compare running now is: the capabilities of its batch done, of all. */
-export function compareProgress(view: StudioView): { done: number; total: number } | null {
+export function compareProgress(
+  view: StudioView,
+): { done: number; total: number; started: string | null; last: string | null } | null {
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   if (checking.length === 0) return null;
   const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
-  return { done: batch.length - checking.length, total: batch.length };
+  const finished = batch
+    .map((p) => p.finishedAt)
+    .filter((t): t is string => Boolean(t))
+    .sort();
+  return {
+    done: batch.length - checking.length,
+    total: batch.length,
+    started: checking[0]?.startedAt ?? null,
+    last: finished.at(-1) ?? null,
+  };
 }
 
 /** The compare running now, as a bar with its count, over the map. */
@@ -397,10 +408,19 @@ function CompareProgress({ view }: { view: StudioView }) {
         <span className="font-medium">Comparing the old app with the new one</span>
         <span className="text-muted-foreground tabular-nums">
           {p.done.toLocaleString()} of {p.total.toLocaleString()} capabilities compared (
-          {Math.round(share * 100)}%). Agents check each one's business rules in both apps; you can
-          leave this page.
+          {Math.round(share * 100)}%). Agents check each one's business rules in both apps, a few at
+          a time; each can take several minutes. You can leave this page.
         </span>
       </div>
+      {p.started && (
+        <p className="text-2xs text-muted-foreground">
+          Started {time(p.started)}
+          {p.last ? ` · last one finished ${time(p.last)}` : " · waiting for the first to finish"}
+          {view.doc.homeCheck?.status === "checking"
+            ? " · the agents are also placing old features, so this goes slower until that's done"
+            : ""}
+        </p>
+      )}
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
           className="h-full rounded-full bg-primary transition-all"

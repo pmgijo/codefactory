@@ -1,4 +1,6 @@
+import { Maximize2, Minimize2 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { squarify } from "./treemap-layout";
 
@@ -92,6 +94,23 @@ export function Treemap<T>({
 }) {
   const [ref, width] = useWidth<HTMLElement>();
   const [hover, setHover] = useState<T | null>(null);
+  // Full screen, for a big screen or a projector: Esc or Close goes back.
+  const [max, setMax] = useState(false);
+  const [screenH, setScreenH] = useState(() =>
+    typeof window === "undefined" ? 800 : window.innerHeight,
+  );
+  useEffect(() => {
+    if (!max) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setMax(false);
+    const size = () => setScreenH(window.innerHeight);
+    size();
+    window.addEventListener("keydown", key);
+    window.addEventListener("resize", size);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("resize", size);
+    };
+  }, [max]);
   // The callers' functions change every render; the latest are read through a ref so that the
   // layout and the tiles are worked out again only when the data or the width changes, never on
   // hover or a poll that brought nothing new.
@@ -103,7 +122,7 @@ export function Treemap<T>({
   const tiles = useMemo(() => {
     const f = fns.current;
     const count = groups.reduce((n, g) => n + g.items.length, 0);
-    const height = heightFor(count);
+    const height = max ? Math.max(320, screenH - 110) : heightFor(count);
     const weight = (g: TreeGroup<T>) => g.items.reduce((n, t) => n + Math.max(1, f.value(t)), 0);
     // Before it is measured (and in tests), lay it out at a usual width.
     const boxes = squarify(groups, weight, { x: 0, y: 0, w: width || 960, h: height });
@@ -208,9 +227,28 @@ export function Treemap<T>({
       );
     });
     return { height, drawn };
-  }, [groups, width, look]);
+  }, [groups, width, look, max, screenH]);
   return (
-    <div className="space-y-2" data-testid={testId}>
+    <div
+      className={cn(
+        "space-y-2",
+        max && "fixed inset-0 z-50 flex flex-col space-y-2 bg-background px-6 py-4",
+      )}
+      data-testid={testId}
+    >
+      <div className={cn("flex items-center gap-2", !max && "justify-end -mb-1")}>
+        {max && <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</h2>}
+        <Button
+          size="xs"
+          variant="ghost"
+          className="text-muted-foreground"
+          title={max ? "Back to the page (Esc)" : "Show the map on the whole screen"}
+          onClick={() => setMax(!max)}
+        >
+          {max ? <Minimize2 /> : <Maximize2 />}
+          {max ? "Close" : "Full screen"}
+        </Button>
+      </div>
       <section
         ref={ref}
         aria-label={label}
