@@ -11,6 +11,7 @@ import { CurrentStateFacts, CurrentStateResults } from "./current-state-results"
 import { FocusBar } from "./focus-bar";
 import { LiveApp } from "./live-app";
 import { ParityTab } from "./parity-tab";
+import { TagsToCheck } from "./scope-checks";
 import { ProjectType, StartQuestion } from "./start-question";
 import { StepMark } from "./step-mark";
 import { StudioGuide } from "./studio-guide";
@@ -61,6 +62,8 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
     doc.legacyMatch?.status === "done" ? "parity" : null,
   );
   const tab = !modernise ? "code" : (picked ?? "older");
+  // The tags to check take the place of the tab's map until the person goes back.
+  const [tags, setTags] = useState(false);
   const ask = !doc.start && !cb && !older;
   return (
     <>
@@ -72,12 +75,29 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
         {!ask && tab === "code" && <CurrentStateFacts view={view} />}
       </StudioGuide>
       {!ask && modernise && (
-        <AppTabs projectId={projectId} view={view} tab={tab} onPick={setPicked} />
+        <AppTabs
+          projectId={projectId}
+          view={view}
+          tab={tab}
+          onPick={(t) => {
+            setTags(false);
+            setPicked(t);
+          }}
+        />
       )}
-      {!ask && modernise && <FocusBar projectId={projectId} view={view} />}
+      {!ask && modernise && (
+        <FocusBar
+          projectId={projectId}
+          view={view}
+          checking={tags}
+          onCheck={() => setTags(!tags)}
+        />
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {ask ? (
           <StartQuestion projectId={projectId} view={view} />
+        ) : tags && modernise ? (
+          <TagsToCheck projectId={projectId} view={view} onBack={() => setTags(false)} />
         ) : tab === "parity" ? (
           <AfterPaint key="parity">
             <ParityTab projectId={projectId} view={view} />

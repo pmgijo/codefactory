@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type {
   SetStudioFocusRequest,
   SetStudioScopeRequest,
+  SetStudioScopesRequest,
   StudioDoc,
   StudioFocus,
   StudioLegacyModule,
@@ -369,26 +370,35 @@ export class StudioScopeTagger {
 
   /** The person's word on what one old feature or capability serves. */
   setScope(projectId: string, req: SetStudioScopeRequest): StudioView {
-    const key = req.featureId ? `f:${req.featureId}` : `c:${req.capabilityId}`;
+    return this.setScopes(projectId, { items: [req] });
+  }
+
+  /** The person's word on many tags at once, such as a whole group of tags to check. */
+  setScopes(projectId: string, req: SetStudioScopesRequest): StudioView {
     const doc = this.studio.doc(projectId);
-    const known =
-      (req.capabilityId &&
-        doc.domains.some((d) => d.capabilities.some((c) => c.id === req.capabilityId))) ||
-      (req.featureId &&
-        readInventory(this.root(projectId)).some((m) =>
-          m.features.some((f) => f.id === req.featureId),
-        ));
-    if (!known) throw badRequest("No such feature or capability", "studio_scope_target");
-    const scope = (was: StudioScope | null): StudioScope => ({
+    const caps = new Set(doc.domains.flatMap((d) => d.capabilities.map((c) => c.id)));
+    const features = new Set(
+      readInventory(this.root(projectId)).flatMap((m) => m.features.map((f) => f.id)),
+    );
+    const asked = new Map<string, SetStudioScopeRequest>();
+    for (const r of req.items) {
+      const known = r.featureId ? features.has(r.featureId) : caps.has(r.capabilityId ?? "");
+      if (!known) throw badRequest("No such feature or capability", "studio_scope_target");
+      asked.set(r.featureId ? `f:${r.featureId}` : `c:${r.capabilityId}`, r);
+    }
+    const scope = (r: SetStudioScopeRequest, was: StudioScope | null): StudioScope => ({
       ...(was?.area !== undefined ? { area: was.area } : {}),
-      product: req.shared ? "" : req.product,
-      journey: req.shared ? "" : req.journey,
-      shared: req.shared,
+      product: r.shared ? "" : r.product,
+      journey: r.shared ? "" : r.journey,
+      shared: r.shared,
       confidence: "high",
       confirmed: true,
       flag: null,
     });
-    this.save(projectId, (k, was) => (k === key ? scope(was) : undefined));
+    this.save(projectId, (k, was) => {
+      const r = asked.get(k);
+      return r ? scope(r, was) : undefined;
+    });
     return this.studio.view(projectId);
   }
 }

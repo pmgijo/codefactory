@@ -101,6 +101,11 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         ...d,
         focus: req.focus ? { ...req.focus, proposed: false } : null,
       })),
+    setScopes: async (projectId, req) => {
+      let last: StudioView | undefined;
+      for (const item of req.items) last = await client.setScope(projectId, item);
+      return last ?? view(projectId);
+    },
     setScope: async (projectId, req) => {
       const scope = {
         product: req.shared ? "" : req.product,

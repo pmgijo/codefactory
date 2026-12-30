@@ -3,6 +3,7 @@ import {
   inFocus,
   SetStudioFocusRequest,
   SetStudioScopeRequest,
+  SetStudioScopesRequest,
   StudioScope,
   scopeChoices,
 } from "../src";
@@ -60,5 +61,19 @@ describe("a scope's business area", () => {
     const placed = StudioScope.parse({ ...old, area: "Pricing" });
     expect(StudioScope.parse(JSON.parse(JSON.stringify(placed)))).toEqual(placed);
     expect(StudioScope.parse({ ...old, area: "" }).area).toBe("");
+  });
+});
+
+describe("a journey without a product", () => {
+  it("stays out when the focus names other journeys, and in otherwise", () => {
+    expect(inFocus(tag("", "Origination"), focus)).toBe(false);
+    expect(inFocus(tag("", "Top-up"), focus)).toBe(true);
+    expect(inFocus(tag("", "Origination"), { ...focus, journeys: [] })).toBe(true);
+  });
+
+  it("takes many tags at once", () => {
+    const req = { items: [{ featureId: "LF-1", product: "", journey: "", shared: true }] };
+    expect(SetStudioScopesRequest.parse(JSON.parse(JSON.stringify(req)))).toEqual(req);
+    expect(() => SetStudioScopesRequest.parse({ items: [] })).toThrow();
   });
 });

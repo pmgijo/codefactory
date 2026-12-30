@@ -74,15 +74,28 @@ export const SetStudioScopeRequest = z
   });
 export type SetStudioScopeRequest = z.infer<typeof SetStudioScopeRequest>;
 
+/** The person's word on many tags at once, such as a whole group of tags to check. */
+export const SetStudioScopesRequest = z.object({
+  items: z.array(SetStudioScopeRequest).min(1).max(5_000),
+});
+export type SetStudioScopesRequest = z.infer<typeof SetStudioScopesRequest>;
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /**
  * Whether something is in the focus. Shared things are in every focus; something not tagged yet,
- * or tagged with no product, stays in, so nothing disappears for want of a tag.
+ * or tagged with no product, stays in, so nothing disappears for want of a tag, unless its journey
+ * is known and the focus names other journeys (origination, under a top-up focus).
  */
 export function inFocus(scope: StudioScope | null | undefined, focus: StudioFocus | null): boolean {
   if (!focus || focus.products.length === 0) return true;
-  if (!scope || scope.shared || !scope.product) return true;
+  if (!scope || scope.shared) return true;
+  if (!scope.product)
+    return (
+      focus.journeys.length === 0 ||
+      !scope.journey ||
+      focus.journeys.some((j) => same(j, scope.journey))
+    );
   if (!focus.products.some((p) => same(p, scope.product))) return false;
   return (
     focus.journeys.length === 0 ||

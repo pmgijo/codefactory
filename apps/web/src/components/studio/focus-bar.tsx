@@ -1,12 +1,13 @@
 import type { StudioFocus, StudioView } from "@codefactory/contracts";
 import { inFocus, scopeChoices } from "@codefactory/contracts";
 import { ChevronDown, Crosshair, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useStudioAction } from "@/lib/studio";
-import { allScopes, ScopeEditor, scopeWords } from "./scope-editor";
+import { scopeChecks } from "./scope-checks";
+import { allScopes } from "./scope-editor";
 
 /**
  * The project's focus, above What exists' three tabs: the part of the business the new app
@@ -34,17 +35,28 @@ export function namedInFocus(view: StudioView, name: string): boolean {
 /** What fades a tile outside the focus. */
 export const OUT_OF_FOCUS = "opacity-30 saturate-50";
 
-export function FocusBar({ projectId, view }: { projectId: string; view: StudioView }) {
-  const [checking, setChecking] = useState(false);
+export function FocusBar({
+  projectId,
+  view,
+  checking,
+  onCheck,
+}: {
+  projectId: string;
+  view: StudioView;
+  /** The tags to check are open in place of the map. */
+  checking: boolean;
+  onCheck: () => void;
+}) {
   const tagging = view.doc.scopeTagging?.status === "tagging";
   const focus = view.doc.focus;
   const features = view.legacy.inventory.flatMap((m) =>
     m.features.filter((f) => f.treatment !== "retire"),
   );
   const tagged = allScopes(view).some(Boolean);
+  const checks = useMemo(() => scopeChecks(view), [view]);
   if (!tagging && !tagged && !focus) return null;
   const inside = features.filter((f) => inFocus(f.scope, focus)).length;
-  const flagged = features.filter((f) => f.scope?.flag && !f.scope.confirmed);
+  const toCheck = checks.reduce((n, g) => n + g.items.length, 0);
   return (
     <div className="mx-5 mb-1 space-y-1.5" data-testid="studio-focus">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
@@ -52,8 +64,7 @@ export function FocusBar({ projectId, view }: { projectId: string; view: StudioV
         {focus?.proposed && <span>Suggested from your vision</span>}
         {focus && features.length > 0 && (
           <span className="tabular-nums">
-            {inside} of {features.length} old features in focus, shared ones included. The rest are
-            faint and count as no gap.
+            {inside} of {features.length} old features in focus, shared ones included.
           </span>
         )}
         {tagging && (
@@ -62,43 +73,18 @@ export function FocusBar({ projectId, view }: { projectId: string; view: StudioV
             {view.doc.scopeTagging?.step ?? "Tagging what each app does"}
           </span>
         )}
-        {flagged.length > 0 && (
-          <Button
-            size="xs"
-            variant="outline"
-            aria-expanded={checking}
-            onClick={() => setChecking(!checking)}
-          >
-            {flagged.length} {flagged.length === 1 ? "tag" : "tags"} to check
+        {toCheck > 0 && (
+          <Button size="xs" variant="outline" aria-expanded={checking} onClick={onCheck}>
+            {toCheck} {toCheck === 1 ? "tag" : "tags"} to check
           </Button>
         )}
       </div>
-      {checking && flagged.length > 0 && (
-        <ul
-          className="divide-y divide-border/60 overflow-clip rounded-lg border border-border bg-card"
-          data-testid="studio-scope-flags"
-        >
-          {flagged.map((f) => (
-            <li
-              key={f.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-xs"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{f.name}</span>
-                <span className="block text-2xs text-muted-foreground">
-                  Tagged {scopeWords(f.scope)}. {f.scope?.flag}.
-                </span>
-              </span>
-              <ScopeEditor
-                projectId={projectId}
-                view={view}
-                target={{ featureId: f.id }}
-                scope={f.scope}
-                label={f.name}
-              />
-            </li>
-          ))}
-        </ul>
+      {focus && (
+        <p className="text-2xs text-muted-foreground">
+          Each feature is tagged with the product and journey it serves, or as shared; the tag
+          decides whether it is in the focus. What is outside fades on the maps and counts as no
+          gap.
+        </p>
       )}
     </div>
   );
