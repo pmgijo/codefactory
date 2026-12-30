@@ -34,6 +34,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         exists: v.exists,
         goals: v.parsed.goals.map((title, i) => ({ id: `g${i + 1}`, title })),
         qualityBar: v.exists ? v.parsed.qualityBar : [],
+        changedAt: null,
       },
       legacy: {
         sourceId: doc(projectId).sources.find((x) => x.kind === "legacy")?.id ?? null,

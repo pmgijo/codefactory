@@ -163,7 +163,7 @@ function Row({
   );
   const size = [
     row.olderFiles > 0 ? `${plural(row.olderFiles, "file")} in the old app` : "",
-    `${plural(row.files, "file")}${row.olderFiles > 0 ? " here" : ""}`,
+    row.olderFiles > 0 ? `${row.files.toLocaleString()} in the new app` : plural(row.files, "file"),
     area.live.length > 0 ? `${plural(area.live.length, "thing")} people do today` : "",
   ].filter(Boolean);
   const read =
