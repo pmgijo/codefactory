@@ -156,6 +156,7 @@ function ParityMap({
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-tab">
       <MatchingLine view={view} />
+      <CompareProgress view={view} />
       <Unmatched projectId={projectId} view={view} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-1" aria-label="Legend">
@@ -360,6 +361,43 @@ function MatchingLine({ view }: { view: StudioView }) {
           ? `${m.step ?? "Starting"} · last update ${time(m.at)}. The map shows the last match until it finishes.`
           : `${m.error ?? "Read either app again to retry."}`}
       </span>
+    </div>
+  );
+}
+
+/** How far the compare running now is: the capabilities of its batch done, of all. */
+export function compareProgress(view: StudioView): { done: number; total: number } | null {
+  const checking = view.doc.parity.filter((p) => p.status === "checking");
+  if (checking.length === 0) return null;
+  const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
+  return { done: batch.length - checking.length, total: batch.length };
+}
+
+/** The compare running now, as a bar with its count, over the map. */
+function CompareProgress({ view }: { view: StudioView }) {
+  const p = compareProgress(view);
+  if (!p) return null;
+  const share = p.total ? p.done / p.total : 0;
+  return (
+    <div
+      className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+      data-testid="studio-parity-comparing"
+    >
+      <div className="flex flex-wrap items-center gap-x-2">
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+        <span className="font-medium">Comparing the old app with the new one</span>
+        <span className="text-muted-foreground tabular-nums">
+          {p.done.toLocaleString()} of {p.total.toLocaleString()} capabilities compared (
+          {Math.round(share * 100)}%). Agents check each one's business rules in both apps; you can
+          leave this page.
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary transition-all"
+          style={{ width: `${share * 100}%` }}
+        />
+      </div>
     </div>
   );
 }

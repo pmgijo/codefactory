@@ -4,7 +4,7 @@ import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { readiness } from "./parity-tab";
+import { compareProgress, readiness } from "./parity-tab";
 import { scopeChecks } from "./scope-checks";
 import { needsHome } from "./unmatched";
 
@@ -46,6 +46,7 @@ export function ExistsNext({
   if (!ready.all) return null;
   const { steps, tags, home, comparing, now } = existsSteps(view);
   const matching = view.doc.legacyMatch?.status === "matching";
+  const progress = compareProgress(view);
   const n = (k: number) => k.toLocaleString();
   const at = {
     tags: {
@@ -79,7 +80,7 @@ export function ExistsNext({
     },
     compare: {
       title: comparing
-        ? "Comparing the old app with the new one"
+        ? `Comparing the old app with the new one: ${(progress?.done ?? 0).toLocaleString()} of ${(progress?.total ?? 0).toLocaleString()} capabilities`
         : "Compare the old app with the new one",
       why: "Checks each matched capability's business rules in both apps. You can leave this page.",
       button: (
