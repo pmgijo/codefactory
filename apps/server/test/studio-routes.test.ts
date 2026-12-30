@@ -669,7 +669,11 @@ describe("Product Studio routes", () => {
       (r) => r.body.doc.legacyScans[0]?.status !== "scanning",
     );
     expect(done.body.doc.legacyScans[0]).toMatchObject({ status: "done", progress: null });
-    const mod = done.body.legacy.inventory[0];
+    // Over HTTP the view leaves the inventory out and names its version; it comes on its own.
+    expect(done.body.legacy.inventory).toEqual([]);
+    const inv = await api("GET", `${base}/legacy/inventory`);
+    expect(inv.body.version).toBe(done.body.legacy.inventoryVersion);
+    const mod = inv.body.inventory[0];
     expect(mod.features[0]).toMatchObject({
       id: "LF-VALUATION-01",
       capabilityId: site.id,
@@ -690,7 +694,9 @@ describe("Product Studio routes", () => {
       status: "changed",
       newStatement: "Loans over $2,500,000 need a site visit",
     });
-    expect(changed.body.legacy.inventory[0].features[0]).toMatchObject({
+    expect(changed.body.legacy.inventoryVersion).not.toBe(inv.body.version);
+    const inventory = async () => (await api("GET", `${base}/legacy/inventory`)).body.inventory;
+    expect((await inventory())[0].features[0]).toMatchObject({
       treatment: "carry",
       epicId: epic.id,
       rules: [{ status: "changed", newStatement: "Loans over $2,500,000 need a site visit" }],
@@ -701,7 +707,8 @@ describe("Product Studio routes", () => {
       () => api("GET", base),
       (r) => r.body.doc.legacyScans[0]?.status !== "scanning",
     );
-    expect(again.body.legacy.inventory[0].features[0]).toMatchObject({
+    expect(again.body.doc.legacyScans[0]?.status).toBe("done");
+    expect((await inventory())[0].features[0]).toMatchObject({
       id: "LF-VALUATION-01",
       treatment: "carry",
       rules: [{ id: "BR-VALUATION-001", status: "changed" }],

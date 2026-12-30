@@ -42,6 +42,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         modules: doc(projectId).sources.some((x) => x.kind === "legacy") ? ["apps/valuation"] : [],
         scans: doc(projectId).legacyScans,
         inventory: legacy.get(projectId) ?? [],
+        inventoryVersion: "",
       },
       progress: {},
       handoff: { ready: true, reason: null, note: null, jira: null },
@@ -82,6 +83,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     return view(projectId);
   };
   const client: StudioApi = {
+    legacyInventory: async (projectId) => {
+      const v = await view(projectId);
+      return { version: v.legacy.inventoryVersion, inventory: v.legacy.inventory };
+    },
     // The mock hands stories over at once, as made-up factory items.
     handStories: async (projectId, storyIds) => {
       const handed: { storyId: string; itemId: string; jiraKey: null }[] = [];

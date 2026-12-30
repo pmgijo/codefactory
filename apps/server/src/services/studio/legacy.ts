@@ -2,6 +2,7 @@ import type {
   StudioArea,
   StudioDoc,
   StudioLegacyCheck,
+  StudioLegacyInventory,
   StudioLegacyModule,
   StudioLegacyView,
   StudioSource,
@@ -20,6 +21,7 @@ import {
   legacyRoot,
   moduleCodeName,
   readInventory,
+  readInventoryVersioned,
   writeModule,
 } from "./legacy-files";
 import { joinAnswers } from "./legacy-match";
@@ -57,7 +59,14 @@ export class StudioLegacy {
 
   view(projectId: string, doc: StudioDoc): StudioLegacyView {
     const source = this.source(doc);
-    if (!source) return { sourceId: null, modules: [], scans: doc.legacyScans, inventory: [] };
+    if (!source)
+      return {
+        sourceId: null,
+        modules: [],
+        scans: doc.legacyScans,
+        inventory: [],
+        inventoryVersion: "",
+      };
     let modules: string[] = [];
     try {
       modules = legacyModules(legacyRoot(this.projectRoot(projectId), source.path));
@@ -65,7 +74,8 @@ export class StudioLegacy {
       // The folder is gone: the inventory still shows.
     }
     // A module read from a dot folder (.github and the like) earlier holds no product code.
-    const inventory = readInventory(this.projectRoot(projectId)).filter((m) => !dotted(m.module));
+    const read0 = readInventoryVersioned(this.projectRoot(projectId));
+    const inventory = read0.modules.filter((m) => !dotted(m.module));
     // Once the old app has been read, its parts are the modules that hold code; before that, its
     // folders.
     const read = doc.legacyScans.map((s) => s.module);
@@ -78,7 +88,14 @@ export class StudioLegacy {
         .sort(byPath),
       scans: doc.legacyScans,
       inventory,
+      inventoryVersion: read0.version,
     };
+  }
+
+  /** The inventory alone, with its version: what the view leaves out over HTTP. */
+  inventory(projectId: string): StudioLegacyInventory {
+    const { version, modules } = readInventoryVersioned(this.projectRoot(projectId));
+    return { version, inventory: modules.filter((m) => !dotted(m.module)) };
   }
 
   /** Start scanning one module; 409 `studio_legacy_scanning` while it runs. */

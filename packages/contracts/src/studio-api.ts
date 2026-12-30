@@ -68,7 +68,13 @@ export const StudioView = z.object({
   doc: StudioDoc,
   vision: StudioVisionFile,
   /** The legacy mapping; empty while the project has no legacy source. */
-  legacy: StudioLegacyView.default({ sourceId: null, modules: [], scans: [], inventory: [] }),
+  legacy: StudioLegacyView.default({
+    sourceId: null,
+    modules: [],
+    scans: [],
+    inventory: [],
+    inventoryVersion: "",
+  }),
   /** By story id, for handed stories only. */
   progress: z.record(z.string(), StudioStoryProgress),
   handoff: StudioHandoff,

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -156,8 +157,16 @@ const inventoryCache = new Map<string, { signature: string; modules: StudioLegac
  * big. Callers treat the result as read-only.
  */
 export function readInventory(projectRoot: string): StudioLegacyModule[] {
+  return readInventoryVersioned(projectRoot).modules;
+}
+
+/** The inventory with the version of its files, which changes whenever one of them does. */
+export function readInventoryVersioned(projectRoot: string): {
+  version: string;
+  modules: StudioLegacyModule[];
+} {
   const dir = join(projectRoot, LEGACY_DIR);
-  if (!existsSync(dir)) return [];
+  if (!existsSync(dir)) return { version: "", modules: [] };
   const names = readdirSync(dir)
     .filter((n) => n.endsWith(".json"))
     .sort();
@@ -171,8 +180,9 @@ export function readInventory(projectRoot: string): StudioLegacyModule[] {
       }
     })
     .join("|");
+  const version = createHash("sha1").update(signature).digest("hex").slice(0, 16);
   const hit = inventoryCache.get(dir);
-  if (hit && hit.signature === signature) return hit.modules;
+  if (hit && hit.signature === signature) return { version, modules: hit.modules };
   const out: StudioLegacyModule[] = [];
   for (const name of names) {
     try {
@@ -185,7 +195,7 @@ export function readInventory(projectRoot: string): StudioLegacyModule[] {
     }
   }
   inventoryCache.set(dir, { signature, modules: out });
-  return out;
+  return { version, modules: out };
 }
 
 /** Write a module's inventory, atomically, as reviewable JSON. */

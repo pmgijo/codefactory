@@ -170,9 +170,22 @@ export const StudioLegacyView = z.object({
   /** Modules found in the legacy folder (its top folders, or apps/*, packages/* and the like). */
   modules: z.array(z.string()),
   scans: z.array(StudioLegacyScan),
+  /**
+   * The inventory. Over HTTP the view carries it empty, with `inventoryVersion` naming the files
+   * it would hold; the inventory itself comes from `legacy/inventory`, read once per version.
+   */
   inventory: z.array(StudioLegacyModule),
+  /** Names the inventory's files as they are now (names, sizes, times); empty without any. */
+  inventoryVersion: z.string().default(""),
 });
 export type StudioLegacyView = z.infer<typeof StudioLegacyView>;
+
+/** The old app's inventory and the version it is, from `legacy/inventory`. */
+export const StudioLegacyInventory = z.object({
+  version: z.string(),
+  inventory: z.array(StudioLegacyModule),
+});
+export type StudioLegacyInventory = z.infer<typeof StudioLegacyInventory>;
 
 /** Scan one legacy module. */
 export const ScanLegacyModuleRequest = z.object({ module: z.string().trim().min(1).max(1_000) });

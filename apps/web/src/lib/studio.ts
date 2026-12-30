@@ -1,5 +1,12 @@
 import type { EventEnvelope, StudioView } from "@codefactory/contracts";
-import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { useSnapshotData } from "@/lib/queries";
 import { type CodeFactoryClient, useClient } from "./api";
@@ -79,7 +86,7 @@ const answering = (view: StudioView | undefined) =>
 
 export function useStudio(projectId: string, enabled = true) {
   const client = useClient();
-  return useQuery({
+  const q = useQuery({
     queryKey: studioKeys.view(projectId),
     queryFn: () => client.studio.view(projectId),
     enabled,
@@ -87,6 +94,29 @@ export function useStudio(projectId: string, enabled = true) {
     refetchInterval: (q) =>
       studioWorking(q.state.data) || answering(q.state.data) ? STUDIO_WORKING_REFRESH_MS : false,
   });
+  // The old app's inventory comes on its own, once per version of its files: it is most of the
+  // view's size on a large old app and changes far less often than the rest.
+  const legacy = q.data?.legacy;
+  const version = legacy?.inventoryVersion ?? "";
+  const separate = Boolean(legacy && version && legacy.inventory.length === 0);
+  const inv = useQuery({
+    queryKey: ["studio-inventory", projectId, version],
+    queryFn: () => client.studio.legacyInventory(projectId),
+    enabled: enabled && separate,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 60_000,
+    // While a new version loads, the last one stays on screen.
+    placeholderData: keepPreviousData,
+  });
+  const inventory = inv.data?.inventory;
+  const data = useMemo(
+    () =>
+      q.data && separate && inventory
+        ? { ...q.data, legacy: { ...q.data.legacy, inventory } }
+        : q.data,
+    [q.data, separate, inventory],
+  );
+  return { ...q, data } as typeof q;
 }
 
 /**

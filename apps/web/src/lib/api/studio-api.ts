@@ -13,6 +13,7 @@ import {
   type SetStudioScopeRequest,
   type SetStudioScopesRequest,
   type StudioBrainstormRequest,
+  StudioLegacyInventory,
   type StudioSourcePurpose,
   type StudioStart,
   StudioView,
@@ -30,6 +31,8 @@ import type { Fetcher } from "./http";
  */
 export interface StudioApi {
   view(projectId: string): Promise<StudioView>;
+  /** The old app's inventory and its version; the view leaves it out over HTTP. */
+  legacyInventory(projectId: string): Promise<StudioLegacyInventory>;
   /**
    * Start the agent's draft of the vision file from a paragraph; 409 `studio_vision_drafting`
    * while one runs. The file is saved with `factory.saveVision`, then the draft discarded.
@@ -172,6 +175,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
   const base = (id: string) => `/projects/${enc(id)}/studio`;
   return {
     view: (id) => get(base(id), asView),
+    legacyInventory: (id) =>
+      get(`${base(id)}/legacy/inventory`, (v) => StudioLegacyInventory.parse(v)),
     draftVision: (id, paragraph) => post(`${base(id)}/vision/draft`, { paragraph }, asView),
     discardVision: (id) => call("DELETE", `${base(id)}/vision/draft`, undefined, asView),
     sayInVision: (id, text) => post(`${base(id)}/vision/talk`, { text }, asView),
