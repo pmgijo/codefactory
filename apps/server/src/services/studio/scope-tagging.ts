@@ -93,7 +93,12 @@ function newItems(doc: StudioDoc): Item[] {
 /** A fingerprint of what there is to tag, or null until matching has run. */
 export function scopeBasis(doc: StudioDoc, inventory: StudioLegacyModule[]): string | null {
   if (doc.legacyMatch?.status !== "done") return null;
-  const keys = [...oldItems(inventory), ...newItems(doc)].map((i) => i.key).sort();
+  const keys = [
+    ...inventory.flatMap((m) =>
+      m.features.filter((f) => f.treatment !== "retire").map((f) => `f:${f.id}`),
+    ),
+    ...doc.domains.flatMap((d) => d.capabilities.map((c) => `c:${c.id}`)),
+  ].sort();
   return createHash("sha1")
     .update(`${doc.legacyMatch.basis}\n${keys.join("\n")}`)
     .digest("hex")
@@ -125,7 +130,8 @@ export class StudioScopeTagger {
 
   /** Tag what isn't tagged yet once matching has run, and again when either app changes. */
   maybeStart(projectId: string, doc: StudioDoc): void {
-    if (this.studio.isRunning(projectId, "scope")) return;
+    // Cheap checks first: this runs on every view of Studio.
+    if (doc.legacyMatch?.status !== "done" || this.studio.isRunning(projectId, "scope")) return;
     let inventory: StudioLegacyModule[];
     try {
       inventory = readInventory(this.root(projectId));

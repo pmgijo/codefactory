@@ -1,7 +1,7 @@
 import type { StudioLegacyFeature, StudioLegacyModule, StudioView } from "@codefactory/contracts";
 import { inFocus, refText } from "@codefactory/contracts";
 import { ChevronRight, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeRef, Section } from "./current-state-bits";
 import { OUT_OF_FOCUS } from "./focus-bar";
@@ -47,14 +47,20 @@ export function oldAppLine(view: StudioView): string {
 
 export function OldAppMap({ projectId, view }: { projectId: string; view: StudioView }) {
   const [open, setOpen] = useState<Open>(null);
-  const inv = view.legacy.inventory.filter((m) => m.features.length > 0);
+  const all = view.legacy.inventory;
+  const inv = useMemo(() => all.filter((m) => m.features.length > 0), [all]);
+  // Kept while the inventory is the same, so the map is laid out again only when it changes.
+  const groups = useMemo(
+    () =>
+      inv.map((m) => ({
+        key: m.module,
+        label: m.module,
+        meta: plural(m.features.length, "feature"),
+        items: m.features.map((f) => ({ f, m })),
+      })),
+    [inv],
+  );
   if (inv.length === 0) return null;
-  const groups = inv.map((m) => ({
-    key: m.module,
-    label: m.module,
-    meta: plural(m.features.length, "feature"),
-    items: m.features.map((f) => ({ f, m })),
-  }));
   const mod = open?.kind === "module" ? inv.find((m) => m.module === open.module) : undefined;
   const notApplicable = inv.reduce(
     (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,

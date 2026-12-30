@@ -147,14 +147,34 @@ const fileName = (module: string) =>
       .toLowerCase() || "module"
   }.json`;
 
-/** Every module's inventory in the project; a file that can't be read is skipped. */
+/** The inventory as last read, kept while none of its files changed (names, sizes, times). */
+const inventoryCache = new Map<string, { signature: string; modules: StudioLegacyModule[] }>();
+
+/**
+ * Every module's inventory in the project; a file that can't be read is skipped. Parsed once and
+ * kept until a file changes, since every view of Studio reads it and a large old app's files are
+ * big. Callers treat the result as read-only.
+ */
 export function readInventory(projectRoot: string): StudioLegacyModule[] {
   const dir = join(projectRoot, LEGACY_DIR);
   if (!existsSync(dir)) return [];
-  const out: StudioLegacyModule[] = [];
-  for (const name of readdirSync(dir)
+  const names = readdirSync(dir)
     .filter((n) => n.endsWith(".json"))
-    .sort()) {
+    .sort();
+  const signature = names
+    .map((n) => {
+      try {
+        const s = statSync(join(dir, n));
+        return `${n}:${s.size}:${s.mtimeMs}`;
+      } catch {
+        return n;
+      }
+    })
+    .join("|");
+  const hit = inventoryCache.get(dir);
+  if (hit && hit.signature === signature) return hit.modules;
+  const out: StudioLegacyModule[] = [];
+  for (const name of names) {
     try {
       const parsed = StudioLegacyModule.safeParse(
         JSON.parse(readFileSync(join(dir, name), "utf8")),
@@ -164,6 +184,7 @@ export function readInventory(projectRoot: string): StudioLegacyModule[] {
       // A hand-edited file that no longer parses is left alone.
     }
   }
+  inventoryCache.set(dir, { signature, modules: out });
   return out;
 }
 

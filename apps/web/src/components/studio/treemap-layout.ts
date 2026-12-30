@@ -17,11 +17,8 @@ export interface Placed<T> extends Rect {
 }
 
 /** How far a row's boxes are from square: the longest side over the shortest, at worst. */
-function worst(row: number[], side: number): number {
-  const sum = row.reduce((a, b) => a + b, 0);
+function worst(sum: number, min: number, max: number, side: number): number {
   if (sum <= 0 || side <= 0) return Number.POSITIVE_INFINITY;
-  const max = Math.max(...row);
-  const min = Math.min(...row);
   const s2 = side * side;
   return Math.max((s2 * max) / (sum * sum), (sum * sum) / (s2 * min));
 }
@@ -42,15 +39,22 @@ export function squarify<T>(items: T[], value: (item: T) => number, rect: Rect):
   while (i < areas.length) {
     const side = Math.min(free.w, free.h);
     const row: typeof areas = [];
+    // The row's sum, smallest and largest, kept as it grows: one pass over the items in all.
+    let sum = 0;
+    let min = Number.POSITIVE_INFINITY;
+    let max = 0;
     while (i < areas.length) {
       const next = areas[i];
       if (!next) break;
-      const sizes = row.map((r) => r.a);
-      if (row.length > 0 && worst([...sizes, next.a], side) > worst(sizes, side)) break;
+      // Sorted largest first, so the newest item is the row's smallest and the first its largest.
+      if (row.length > 0 && worst(sum + next.a, next.a, max, side) > worst(sum, min, max, side))
+        break;
       row.push(next);
+      sum += next.a;
+      min = Math.min(min, next.a);
+      max = Math.max(max, next.a);
       i++;
     }
-    const sum = row.reduce((a, r) => a + r.a, 0);
     if (free.w >= free.h) {
       // A column on the left, as wide as the row needs.
       const w = Math.min(free.w, sum / free.h);

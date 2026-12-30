@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { foldTiles } from "../src/components/studio/treemap";
 import { squarify } from "../src/components/studio/treemap-layout";
 
 describe("squarified treemap", () => {
@@ -26,5 +27,25 @@ describe("squarified treemap", () => {
     const boxes = squarify([1, 1, 1, 1, 0], (v) => v, { x: 0, y: 0, w: 200, h: 200 });
     expect(boxes).toHaveLength(4);
     for (const b of boxes) expect(Math.max(b.w / b.h, b.h / b.w)).toBeLessThan(1.01);
+  });
+});
+
+describe("foldTiles", () => {
+  it("folds tiles too small to point at into one 'more' tile that keeps their weight", () => {
+    const items = Array.from({ length: 3000 }, (_, i) => i % 7);
+    const cells = foldTiles(items, (v) => v, 400 * 300);
+    expect(cells.length).toBeLessThan(200);
+    const more = cells.at(-1);
+    expect(more?.kind).toBe("more");
+    const total = items.reduce((n, v) => n + Math.max(1, v), 0);
+    expect(cells.reduce((n, c) => n + c.v, 0)).toBe(total);
+  });
+
+  it("leaves a group that fits as it is", () => {
+    expect(foldTiles([3, 1, 2], (v) => v, 400 * 300).map((c) => c.kind)).toEqual([
+      "item",
+      "item",
+      "item",
+    ]);
   });
 });

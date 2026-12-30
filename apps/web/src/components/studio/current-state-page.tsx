@@ -4,6 +4,7 @@ import { Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
+import { AfterPaint } from "./after-paint";
 import { type AppTab, AppTabs } from "./app-tabs";
 import { isLarge } from "./area-rows";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
@@ -78,9 +79,11 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
         {ask ? (
           <StartQuestion projectId={projectId} view={view} />
         ) : tab === "parity" ? (
-          <ParityTab projectId={projectId} view={view} />
+          <AfterPaint key="parity">
+            <ParityTab projectId={projectId} view={view} />
+          </AfterPaint>
         ) : tab === "older" ? (
-          <>
+          <AfterPaint key="older">
             {older && view.code.real && !cb && (
               <div className="flex items-center gap-3 px-5 pt-4 text-xs">
                 <p className="min-w-0 flex-1 text-muted-foreground">
@@ -90,7 +93,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
               </div>
             )}
             <LiveApp projectId={projectId} view={view} />
-          </>
+          </AfterPaint>
         ) : !view.code.real && !cb ? (
           <NotNeeded view={view} />
         ) : !cb ? (
@@ -98,7 +101,9 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
         ) : cb.status === "indexing" ? (
           <Progress view={view} />
         ) : (
-          <CurrentStateResults view={view} />
+          <AfterPaint key="code">
+            <CurrentStateResults view={view} />
+          </AfterPaint>
         )}
       </div>
     </>

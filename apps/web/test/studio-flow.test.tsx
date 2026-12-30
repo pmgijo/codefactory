@@ -132,7 +132,7 @@ describe("Product Studio", () => {
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /Modernising an old app/ }));
     expect(await screen.findByTestId("studio-legacy-add")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "New app" }));
-    fireEvent.click(screen.getByRole("tab", { name: /By part of the repo/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: /By part of the repo/ }));
     expect(await screen.findByText(/Orders property valuations/)).toBeTruthy();
     fireEvent.click(screen.getByText(/Orders property valuations/));
     const part = within(await screen.findByTestId("studio-unit-panel"));

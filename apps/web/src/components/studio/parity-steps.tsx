@@ -68,6 +68,9 @@ export function CompareButton({
  * most rows are one click to confirm. Change the pick, or Retire what the new app won't carry.
  * "Not in the new app yet" confirmed makes it work to carry over.
  */
+/** How many placing questions show at a time: each row is a decision, not a wall of them. */
+const PAGE = 20;
+
 export function Unmatched({ projectId, view }: { projectId: string; view: StudioView }) {
   const caps = view.doc.domains.flatMap((d) =>
     d.capabilities.map((c) => ({ id: c.id, label: `${d.name} › ${c.name}` })),
@@ -92,6 +95,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
         ...(req.treatment ? { treatment: req.treatment } : {}),
       }),
   );
+  const [shown, setShown] = useState(PAGE);
   if (loose.length === 0) return null;
   const label = new Map(caps.map((c) => [c.id, c.label]));
   return (
@@ -110,7 +114,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
         </span>
       </div>
       <ul className="divide-y divide-border/60">
-        {loose.map(({ m, f }) => (
+        {loose.slice(0, shown).map(({ m, f }) => (
           <UnclearRow
             key={f.id}
             name={f.name}
@@ -134,6 +138,15 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
           />
         ))}
       </ul>
+      {loose.length > shown && (
+        <button
+          type="button"
+          onClick={() => setShown(shown + PAGE)}
+          className="w-full border-t border-border px-4 py-2 text-left text-2xs text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+        >
+          Show {Math.min(PAGE, loose.length - shown)} more of {loose.length - shown} left
+        </button>
+      )}
     </section>
   );
 }
@@ -158,6 +171,9 @@ function UnclearRow({
   onRetire: () => void;
 }) {
   const [pick, setPick] = useState(guess);
+  // The full list of capabilities is drawn only once the menu is opened: a long list of questions
+  // with a full menu each is tens of thousands of elements, enough to freeze the page.
+  const [open, setOpen] = useState(false);
   return (
     <li
       className="flex min-h-10 items-center gap-3 px-4 py-1.5 text-xs"
@@ -175,9 +191,11 @@ function UnclearRow({
         value={pick}
         disabled={busy}
         onChange={(e) => setPick(e.target.value)}
+        onFocus={() => setOpen(true)}
+        onPointerDown={() => setOpen(true)}
       >
         <option value="">Not in the new app yet</option>
-        {caps.map((c) => (
+        {(open ? caps : caps.filter((c) => c.id === pick)).map((c) => (
           <option key={c.id} value={c.id}>
             {c.label}
           </option>
