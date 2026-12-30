@@ -98,8 +98,9 @@ function Bulk({
   const open = changes.filter((c) => c.status === "pending" && !sided(c));
   const decide = useDecideMany(projectId);
   if (open.length === 0) return null;
+  // Always shown, so a whole group can be turned down without hunting for it.
   return (
-    <DecideActions reveal>
+    <DecideActions>
       <DecideButton
         kind="reject"
         wide

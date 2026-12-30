@@ -1,4 +1,5 @@
 import {
+  STUDIO_CLEARED,
   StudioDoc,
   type StudioLegacyModule,
   type StudioStory,
@@ -330,6 +331,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
       change(projectId, (d) => {
         let domains = d.domains;
         const changes = d.changes.map((c) => {
+          if (req.decision === "reopen")
+            return req.ids.includes(c.id) && c.resolution === STUDIO_CLEARED
+              ? { ...c, status: "pending" as const, resolution: null }
+              : c;
           if (!req.ids.includes(c.id) || c.status !== "pending") return c;
           if (req.decision === "accept" && c.op === "add-capability" && c.capability) {
             // Accepting is the yes to the stories it adds.
@@ -349,6 +354,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           return {
             ...c,
             status: req.decision === "accept" ? ("accepted" as const) : ("rejected" as const),
+            ...(req.decision === "clear" ? { resolution: STUDIO_CLEARED } : {}),
           };
         });
         return { ...d, domains, changes };

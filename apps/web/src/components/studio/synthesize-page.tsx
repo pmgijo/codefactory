@@ -51,7 +51,7 @@ export function SynthesizePage({
       <>
         <StudioHeader projectId={projectId} view={view} page="review" title="Decisions" />
         <StudioGuide projectId={projectId} view={view} page="review" />
-        <GapBanner projectId={projectId} view={view} />
+        <GapBanner projectId={projectId} view={view} clear />
         <BuiltCheck projectId={projectId} view={view} />
         <ChangesReview
           projectId={projectId}

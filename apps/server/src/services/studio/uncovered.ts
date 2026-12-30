@@ -5,6 +5,7 @@ import {
   type StudioDoc,
   type StudioDomain,
   type StudioUsage,
+  turnedDown as saidNo,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
@@ -123,7 +124,7 @@ function workLines(doc: StudioDoc, changes: StudioChange[]): string[] {
     ...doc.domains.flatMap((d) =>
       d.capabilities.flatMap((c) => c.epics.map((e) => line(e, `Planned, ${c.name}`))),
     ),
-    ...doc.changes.filter((c) => c.status === "rejected").flatMap((c) => of(c, "Turned down")),
+    ...doc.changes.filter(saidNo).flatMap((c) => of(c, "Turned down")),
   ];
 }
 
@@ -237,7 +238,7 @@ function worksOf(doc: StudioDoc, changes: StudioChange[], checks = false) {
   type Story = { title: string; summary: string; acceptanceCriteria: string[] };
   type Work = { title: string; summary: string; stories: Story[] };
   const epics: Work[] = [
-    ...[...changes, ...doc.changes.filter((c) => c.status === "rejected")].flatMap((c): Work[] =>
+    ...[...changes, ...doc.changes.filter(saidNo)].flatMap((c): Work[] =>
       c.epic
         ? [c.epic]
         : c.story
@@ -315,7 +316,7 @@ export async function coverGaps(
     changes.flatMap((c) => (c.op === "add-epic" && c.capabilityId ? [c.capabilityId] : [])),
   );
   const turnedDown = new Set(
-    doc.changes.flatMap((c) => (c.status === "rejected" && c.capabilityId ? [c.capabilityId] : [])),
+    doc.changes.flatMap((c) => (saidNo(c) && c.capabilityId ? [c.capabilityId] : [])),
   );
   const works = worksOf(doc, changes);
   const missed = unaccounted(runId, gaps, asked.data, works, brokenDown, turnedDown);

@@ -1,5 +1,6 @@
 import {
   type DecideStudioChangesRequest,
+  STUDIO_CLEARED,
   STUDIO_CODE_SOURCE,
   type StudioChange,
   type StudioView,
@@ -17,8 +18,11 @@ export class StudioReviewWork {
   constructor(private readonly studio: StudioService) {}
 
   decide(projectId: string, req: DecideStudioChangesRequest): StudioView {
+    if (req.decision === "reopen") return this.reopen(projectId, req.ids);
     const doc = this.studio.doc(projectId);
     const wanted = new Set(req.ids);
+    // Cleared is set aside, not turned down: the next gap analysis may propose it again.
+    const no = req.decision === "clear" ? STUDIO_CLEARED : null;
     const pending = doc.changes.filter((c) => wanted.has(c.id) && c.status === "pending");
     if (pending.length === 0)
       throw badRequest("No pending change matches", "studio_change_not_found");
@@ -27,8 +31,12 @@ export class StudioReviewWork {
       const decided = new Map<string, StudioChange>();
       for (const change of d.changes) {
         if (!wanted.has(change.id) || change.status !== "pending") continue;
-        if (req.decision === "reject") {
-          decided.set(change.id, { ...change, status: "rejected" });
+        if (req.decision === "reject" || req.decision === "clear") {
+          decided.set(change.id, {
+            ...change,
+            status: "rejected",
+            ...(no ? { resolution: no } : {}),
+          });
           // Leaving a capability off the map leaves off the work on it that waits with it.
           if (change.op === "add-capability") {
             const onMap = domains.some((x) =>
@@ -45,7 +53,7 @@ export class StudioReviewWork {
                 decided.set(w.id, {
                   ...w,
                   status: "rejected",
-                  resolution: "You left its capability off the map.",
+                  resolution: no ?? "You left its capability off the map.",
                 });
           }
           continue;
@@ -91,6 +99,22 @@ export class StudioReviewWork {
         changes: d.changes.map((c) => decided.get(c.id) ?? c),
       };
     });
+    return this.studio.view(projectId);
+  }
+
+  /** Bring cleared gaps back to wait for a yes or no: the undo of "Clear these". */
+  private reopen(projectId: string, ids: string[]): StudioView {
+    const wanted = new Set(ids);
+    const cleared = (c: StudioChange) =>
+      wanted.has(c.id) && c.status === "rejected" && c.resolution === STUDIO_CLEARED;
+    if (!this.studio.doc(projectId).changes.some(cleared))
+      throw badRequest("No cleared change matches", "studio_change_not_found");
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      changes: d.changes.map((c) =>
+        cleared(c) ? { ...c, status: "pending", resolution: null } : c,
+      ),
+    }));
     return this.studio.view(projectId);
   }
 }

@@ -150,9 +150,23 @@ export type DismissStudioFindingsRequest = z.infer<typeof DismissStudioFindingsR
  * side the person goes with; for a dispute, the option's `says`, as one specialist can offer more
  * than one (accepting without a pick only notes it).
  */
+/**
+ * What a gap set aside by "Clear these" reads as: it came from an older gap analysis, and isn't a
+ * no, so the next gap analysis may propose it again.
+ */
+export const STUDIO_CLEARED = "Cleared: from an older gap analysis";
+
+/** A change the person turned down, as later gap analyses take it: not one they only cleared. */
+export const turnedDown = (c: { status: string; resolution: string | null }) =>
+  c.status === "rejected" && c.resolution !== STUDIO_CLEARED;
+
+/**
+ * The person's yes or no on waiting changes. `clear` sets them aside as from an older gap
+ * analysis (not a no), and `reopen` brings cleared ones back to wait again (its undo).
+ */
 export const DecideStudioChangesRequest = z.object({
   ids: z.array(z.string().min(1)).min(1).max(1_000),
-  decision: z.enum(["accept", "reject"]),
+  decision: z.enum(["accept", "reject", "clear", "reopen"]),
   pick: z.string().nullable().default(null),
 });
 export type DecideStudioChangesRequest = z.infer<typeof DecideStudioChangesRequest>;
