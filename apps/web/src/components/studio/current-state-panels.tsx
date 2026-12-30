@@ -1,5 +1,6 @@
 import type { StudioAppProfile, StudioCodeItem } from "@codefactory/contracts";
 import { X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   type BuiltCapability,
@@ -51,6 +52,61 @@ function Items({ items }: { items: StudioCodeItem[] }) {
   );
 }
 
+/** How many unfinished items show before "N more". */
+const UNFINISHED_SHOWN = 6;
+
+/**
+ * What of a capability is started but doesn't work yet: the read's own lines for it, then what its
+ * parts' reads found unfinished in the same files, with file and line.
+ */
+export function unfinishedOf(
+  capability: BuiltCapability,
+  profiles: StudioAppProfile[],
+): { text: string; at?: string }[] {
+  const files = new Set(capability.at.map((a) => a.split(":")[0]));
+  const seen = new Set<string>();
+  const out: { text: string; at?: string }[] = [];
+  const add = (text: string, at?: string) => {
+    const key = text.trim().toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push({ text: text.trim(), at });
+  };
+  for (const u of capability.unfinished) add(u);
+  for (const p of profiles) {
+    if (!capability.units.includes(p.module)) continue;
+    for (const i of p.unfinished) if (files.has(i.at.split(":")[0])) add(i.name, i.at);
+  }
+  return out;
+}
+
+function Unfinished({ items }: { items: { text: string; at?: string }[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, UNFINISHED_SHOWN);
+  return (
+    <div className="space-y-1.5" data-testid="studio-built-unfinished">
+      <h4 className="text-xs font-medium text-status-waiting">What's unfinished</h4>
+      <ul className="flex flex-col gap-1.5 border-l-2 border-status-waiting/50 pl-2.5">
+        {shown.map((i) => (
+          <li key={`${i.text}${i.at ?? ""}`} className="flex min-w-0 flex-col">
+            <span className="text-xs">{i.text}</span>
+            {i.at && <CodeRef at={i.at} />}
+          </li>
+        ))}
+      </ul>
+      {items.length > UNFINISHED_SHOWN && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          className="text-2xs text-muted-foreground hover:text-foreground"
+        >
+          {all ? "Show fewer" : `${items.length - UNFINISHED_SHOWN} more`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** A capability that is already built: which parts do it and where in the code. */
 export function BuiltCapabilityPanel({
   capability,
@@ -72,14 +128,18 @@ export function BuiltCapabilityPanel({
     .flatMap((p) => p.features.map((f) => ({ ...f, unit: p.module })))
     .filter((f) => files.has(f.at.split(":")[0]))
     .slice(0, 12);
+  const unfinished = unfinishedOf(capability, profiles);
   return (
     <StudioSidePanel label={capability.name} testId="studio-built-panel">
       <PanelHead title={capability.name} onClose={onClose} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 scroll-thin">
         <div className="space-y-1">
-          <p className="text-2xs text-muted-foreground">Built · {capability.domain}</p>
+          <p className="text-2xs text-muted-foreground">
+            {unfinished.length > 0 ? "Partly built" : "Built"} · {capability.domain}
+          </p>
           {capability.summary && <p className="text-xs">{capability.summary}</p>}
         </div>
+        {unfinished.length > 0 && <Unfinished items={unfinished} />}
         {parts.length > 0 && (
           <div className="space-y-1.5">
             <h4 className="text-xs font-medium">Built in</h4>
