@@ -1,9 +1,22 @@
 import { join } from "node:path";
-import type { EvalSample, EvalVerdict, StudioCodeRef, StudioDoc } from "@codefactory/contracts";
+import type {
+  EvalSample,
+  StudioCapability,
+  StudioCodeRef,
+  StudioDoc,
+  StudioLegacyFeature,
+} from "@codefactory/contracts";
 import { z } from "zod";
 import type { EvalCheck, EvalItem } from "../evals/evals-service";
 import { askJson } from "./ask";
-import { type CodeSnippet, searchCodeAsync, unitsOf, wordsOf } from "./code-index";
+import {
+  type CodeSnippet,
+  type CodeUnit,
+  searchCodeAsync,
+  searchTerms,
+  unitsOf,
+  wordsOf,
+} from "./code-index";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { upTo } from "./lenient";
 import { readText } from "./material";
@@ -30,6 +43,11 @@ const RESULT_WORDS: Record<string, string> = {
   "only-new": "does something only the new app does",
 };
 
+/** Snippets shown to the judge at most, from every search together. */
+const MAX_SNIPPETS = 16;
+
+type Judgement = Awaited<ReturnType<EvalItem["judge"]>>;
+
 export function studioEvalChecks(studio: StudioService, projectId: string): EvalCheck[] {
   const ctx = () => {
     const doc = studio.doc(projectId);
@@ -44,12 +62,30 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
     const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
     return { doc, project, root, units };
   };
+  /**
+   * Ask the judge with the evidence the searches found. Each search runs in turn, and the next one
+   * (other words) only while too little was found. An unsure answer says whether nothing was
+   * found (a search to improve) or the code can't settle it (one for a person).
+   */
   const judge =
-    (job: string, question: string, code: () => CodeSnippet[] | Promise<CodeSnippet[]>) =>
-    async (): Promise<{ verdict: EvalVerdict; why: string } | null> => {
-      // Searching reads files synchronously: let the server answer first.
+    (
+      job: string,
+      question: string,
+      searches: (() => CodeSnippet[] | Promise<CodeSnippet[]>)[],
+      context: string[] = [],
+    ) =>
+    async (): Promise<Judgement> => {
       await new Promise<void>((resolve) => setImmediate(resolve));
-      const found = await code();
+      const found: CodeSnippet[] = [];
+      const seen = new Set<string>();
+      for (const search of searches) {
+        if (found.length >= 6) break;
+        for (const s of await search()) {
+          if (seen.has(s.at) || found.length >= MAX_SNIPPETS) continue;
+          seen.add(s.at);
+          found.push(s);
+        }
+      }
       const asked = await askJson(
         studio,
         projectId,
@@ -57,8 +93,9 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
         SYSTEM,
         [
           question,
+          ...(context.length > 0 ? ["", ...context] : []),
           "",
-          'Answer "right" when the code below plainly supports the result, "wrong" when it plainly doesn\'t, and "unsure" when what is shown can\'t settle it.',
+          'Answer "right" when the code below supports the result, "wrong" when it shows otherwise, and "unsure" only when what is shown can\'t settle it either way. Weigh what the code and the context make likely; you needn\'t see every line to judge.',
           '"why" is one plain sentence a product person understands: what the code shows. No code, file names, paths or identifiers in it.',
           "",
           'Answer as {"verdict", "why"}.',
@@ -66,20 +103,29 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
           "## Code",
           ...(found.length > 0
             ? found.map((s) => `${s.at}\n${s.text}`)
-            : ["(a search found nothing)"]),
+            : ["(the searches found nothing)"]),
         ].join("\n"),
         Judged,
         { reuse: true },
       );
-      return asked.ok ? { verdict: asked.data.verdict, why: plain(asked.data.why) } : null;
+      if (!asked.ok) return null;
+      const verdict = asked.data.verdict;
+      return {
+        verdict,
+        why: plain(asked.data.why),
+        unsure: verdict !== "unsure" ? null : found.length === 0 ? "no-code" : "not-settled",
+      };
     };
   const capName = (doc: StudioDoc) =>
     new Map(
       doc.domains.flatMap((d) =>
-        d.capabilities.map(
-          (c) => [c.id, { area: d.name, name: c.name, summary: c.summary }] as const,
-        ),
+        d.capabilities.map((c) => [c.id, { area: d.name, cap: c }] as const),
       ),
+    );
+  const capTerms = (doc: StudioDoc, cap: StudioCapability) =>
+    searchTerms(
+      cap,
+      doc.evidence.filter((e) => e.capabilityId === cap.id || cap.evidence.includes(e.id)),
     );
 
   const tags: EvalCheck = {
@@ -89,23 +135,62 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
     sample: (_id, again, fresh) => {
       const { doc, project, root } = ctx();
       if (!root) return "Add the old app first.";
-      const features = readInventory(project).flatMap((m) =>
-        m.features.filter((f) => f.scope && !f.scope.confirmed),
+      const inventory = readInventory(project);
+      const features = inventory.flatMap((m) =>
+        m.features.filter((f) => f.scope && !f.scope.confirmed).map((f) => ({ m, f })),
       );
       if (features.length === 0) return "No agent tags saved yet.";
-      return pick(features, (f) => `tags:${f.id}`, again, fresh).map((f) => {
-        const s = f.scope;
-        const tag = s?.shared
+      // The old app's modules as search units, so callers are looked for where they are likely.
+      const oldUnits: CodeUnit[] = inventory.map((m) => ({
+        module: m.module,
+        about: m.features.map((f) => f.name).join(" "),
+      }));
+      const tagOf = (s: StudioLegacyFeature["scope"]) =>
+        s?.shared
           ? "shared by every product"
           : `${s?.product || "no product"} › ${s?.journey || "no journey"}`;
+      const known = [
+        ...new Set(
+          inventory.flatMap((m) =>
+            m.features.flatMap((f) =>
+              f.scope?.product
+                ? [`${f.scope.product}${f.scope.journey ? ` › ${f.scope.journey}` : ""}`]
+                : [],
+            ),
+          ),
+        ),
+      ].slice(0, 30);
+      return pick(features, ({ f }) => `tags:${f.id}`, again, fresh).map(({ m, f }) => {
+        const tag = tagOf(f.scope);
+        const siblings = m.features
+          .filter((x) => x.id !== f.id)
+          .slice(0, 12)
+          .map((x) => `- ${x.name}: ${tagOf(x.scope)}`);
+        // Who uses it: the screens and routes that name its files.
+        const names = f.code
+          .map((r) => (r.path.split("/").pop() ?? "").replace(/\.[^.]+$/, "").toLowerCase())
+          .filter((n) => n.length > 3);
         return item(
           `tags:${f.id}`,
           f.name,
           `Tagged ${tag}`,
           judge(
-            "studio.eval.tags",
-            `An old app's feature "${f.name}": ${f.summary}\nAn agent tagged it as serving: ${tag}.${doc.focus ? ` (The project's focus is ${doc.focus.label}.)` : ""}\nGoing by its code, is that tag right?`,
-            () => around(root, f.code),
+            "studio.eval.tags.v2",
+            `An old app's feature "${f.name}" (in ${m.module}): ${f.summary}\nAn agent tagged it as serving: ${tag}.\nGoing by its code, who uses it and the context below, is that tag right? A product is what is sold (such as a home loan or a credit card); a journey is the path through it (such as origination or top-up); shared means every product uses it.`,
+            [
+              () => around(root, f.code),
+              () => (names.length ? searchCodeAsync(root, oldUnits, names) : []),
+              () => searchCodeAsync(root, oldUnits, wordsOf(`${f.name} ${f.summary}`, 10)),
+            ],
+            [
+              doc.focus
+                ? `The project's focus: ${doc.focus.label} (products: ${doc.focus.products.join(", ") || "any"}; journeys: ${doc.focus.journeys.join(", ") || "any"}).`
+                : "The project has no focus set.",
+              ...(known.length ? [`Tags in use in this old app: ${known.join("; ")}.`] : []),
+              ...(siblings.length
+                ? [`Other features of the same module and their tags:`, ...siblings]
+                : []),
+            ],
           ),
         );
       });
@@ -117,7 +202,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
     label: "Placing",
     about: "Whether old features are placed on the new app's capability that really does them.",
     sample: (_id, again, fresh) => {
-      const { doc, project, units } = ctx();
+      const { doc, project, root, units } = ctx();
       const caps = capName(doc);
       const features = readInventory(project).flatMap((m) =>
         m.features.filter(
@@ -130,16 +215,21 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
         return item(
           `placing:${f.id}`,
           f.name,
-          `Placed on ${c?.area} › ${c?.name}`,
+          `Placed on ${c?.area} › ${c?.cap.name}`,
           judge(
-            "studio.eval.placing",
-            `An old app's feature "${f.name}": ${f.summary}\nIt was placed on the new app's capability "${c?.name}": ${c?.summary}\nGoing by the new app's code, does the new app do this feature in that capability (or plainly mean to)?`,
-            () =>
-              searchCodeAsync(
-                project,
-                units,
-                wordsOf(`${f.name} ${f.summary} ${c?.name ?? ""}`, 8),
-              ),
+            "studio.eval.placing.v2",
+            `An old app's feature "${f.name}": ${f.summary}\nIt was placed on the new app's capability "${c?.cap.name}": ${c?.cap.summary}\nGoing by both apps' code, is that the right home for it in the new app: does that capability do this job, or plainly mean to? "wrong" when the new app does it elsewhere or the capability is about something else.`,
+            [
+              () => (root ? around(root, f.code.slice(0, 3)) : []),
+              async () =>
+                c ? (await searchCodeAsync(project, units, capTerms(doc, c.cap))).slice(0, 6) : [],
+              async () =>
+                (
+                  await searchCodeAsync(project, units, wordsOf(`${f.name} ${f.summary}`, 10))
+                ).slice(0, 6),
+              async () => searchCodeAsync(project, units, wordsOf(f.name, 4)),
+            ],
+            [`The new app's capability lives in its area "${c?.area}".`],
           ),
         );
       });
@@ -162,22 +252,22 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
         const said = RESULT_WORDS[i.result] ?? i.result;
         return item(
           `compare:${i.id}`,
-          `${c?.name ?? "A capability"}: ${i.subject}`,
+          `${c?.cap.name ?? "A capability"}: ${i.subject}`,
           `The new app ${said}`,
           judge(
-            "studio.eval.compare",
-            `Comparing an old app with its new one, on "${i.subject}" (${c?.name ?? "a capability"}):\nThe old app: ${i.legacySays || "(not said)"}\nThe compare said the new app ${said}: ${i.currentSays || "(not said)"}\nGoing by both apps' code, is that result right?`,
-            async () => [
-              ...(root && i.legacy ? around(root, [i.legacy]) : []),
-              ...(i.current
-                ? around(project, [i.current])
-                : (
-                    await searchCodeAsync(
-                      project,
-                      units,
-                      wordsOf(`${i.subject} ${i.legacySays}`, 8),
-                    )
-                  ).slice(0, 6)),
+            "studio.eval.compare.v2",
+            `Comparing an old app with its new one, on "${i.subject}" (${c?.cap.name ?? "a capability"}):\nThe old app: ${i.legacySays || "(not said)"}\nThe compare said the new app ${said}: ${i.currentSays || "(not said)"}\nGoing by both apps' code, is that result right? For "doesn't do it", "wrong" means the new app's code below does do it.`,
+            [
+              () => [
+                ...(root && i.legacy ? around(root, [i.legacy]) : []),
+                ...(i.current ? around(project, [i.current]) : []),
+              ],
+              async () =>
+                (
+                  await searchCodeAsync(project, units, wordsOf(`${i.subject} ${i.legacySays}`, 10))
+                ).slice(0, 6),
+              async () =>
+                c ? (await searchCodeAsync(project, units, capTerms(doc, c.cap))).slice(0, 6) : [],
             ],
           ),
         );
@@ -188,22 +278,33 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
   const gaps: EvalCheck = {
     id: "gaps",
     label: "Gaps",
-    about: "Whether a gap from gap analysis is real: the new app doesn't do it yet.",
+    about: "Whether a gap from the plan is real: the new app doesn't do it yet.",
     sample: (_id, again, fresh) => {
       const { doc, project, units } = ctx();
       const open = doc.domains.flatMap((d) =>
         d.capabilities.filter((c) => c.gap).map((c) => ({ d, c })),
       );
-      if (open.length === 0) return "No gaps from gap analysis yet.";
+      if (open.length === 0) return "No gaps from the plan yet.";
       return pick(open, ({ c }) => `gaps:${c.id}`, again, fresh).map(({ d, c }) =>
         item(
           `gaps:${c.id}`,
           `${d.name} › ${c.name}`,
           c.gap?.line ?? "",
           judge(
-            "studio.eval.gaps",
-            `Gap analysis says the new app's capability "${c.name}" (${c.summary}) still has this gap: ${c.gap?.line}\nGoing by the new app's code, is the gap real, that is, the new app really doesn't do this yet? "right" means the gap is real.`,
-            () => searchCodeAsync(project, units, wordsOf(`${c.name} ${c.gap?.line ?? ""}`, 8)),
+            "studio.eval.gaps.v2",
+            `The plan says the new app's capability "${c.name}" (${c.summary}) still has this gap: ${c.gap?.line}\nGoing by the new app's code, front end and back end, is the gap real, that is, the new app really doesn't do this yet? "right" means the gap is real; "wrong" means the code below already does it.`,
+            [
+              async () =>
+                (
+                  await searchCodeAsync(
+                    project,
+                    units,
+                    wordsOf(`${c.name} ${c.gap?.line ?? ""}`, 10),
+                  )
+                ).slice(0, 6),
+              async () => (await searchCodeAsync(project, units, capTerms(doc, c))).slice(0, 6),
+              async () => searchCodeAsync(project, units, wordsOf(c.gap?.line ?? c.name, 5)),
+            ],
           ),
         ),
       );
@@ -261,8 +362,8 @@ function around(root: string, refs: StudioCodeRef[]): CodeSnippet[] {
     if (!text) return [];
     const lines = text.split("\n");
     const at = (r.line ?? 1) - 1;
-    const from = Math.max(0, at - (r.line ? 12 : 0));
-    const to = Math.min(lines.length, at + (r.line ? 18 : 40));
+    const from = Math.max(0, at - (r.line ? 20 : 0));
+    const to = Math.min(lines.length, at + (r.line ? 30 : 60));
     return [
       {
         at: `${r.path}:${from + 1}`,

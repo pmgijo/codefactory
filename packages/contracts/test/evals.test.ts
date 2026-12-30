@@ -36,7 +36,9 @@ describe("evals", () => {
       run([sample("a", "wrong", "right"), sample("b", "wrong"), sample("c", "unsure")]).samples,
     );
     expect(n).toEqual({ right: 1, wrong: 1, unsure: 1 });
-    expect(accuracyOf(n)).toBe(0.5);
+    // Too few judged to mean anything yet.
+    expect(accuracyOf(n)).toBeNull();
+    expect(accuracyOf({ right: 4, wrong: 1 })).toBe(0.8);
     expect(accuracyOf({ right: 0, wrong: 0 })).toBeNull();
   });
 

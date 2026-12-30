@@ -1,6 +1,7 @@
 import {
   accuracyOf,
   compareEvalRuns,
+  EVAL_MIN_JUDGED,
   type EvalGapState,
   type EvalRun,
   type EvalSample,
@@ -8,7 +9,8 @@ import {
   gapCode,
 } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Loader2, Play, X } from "lucide-react";
+import { Check, ChevronRight, Loader2, Play, X } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
@@ -107,6 +109,11 @@ export function EvalsBody({ projectId }: { projectId: string }) {
             busy={mark.isPending}
             onMark={(s, m) => mark.mutate({ runId: now.id, sampleId: s.id, mark: m })}
           />
+          <Unsure
+            run={now}
+            busy={mark.isPending}
+            onMark={(s, m) => mark.mutate({ runId: now.id, sampleId: s.id, mark: m })}
+          />
           {now.fixes.length > 0 && (
             <section className="space-y-2">
               <h2 className="text-sm font-semibold">What to fix</h2>
@@ -174,7 +181,16 @@ function Accuracy({ now, before }: { now: EvalRun; before: EvalRun | null }) {
                     <span className="text-sm text-muted-foreground">{c.skipped}</span>
                   ) : (
                     <>
-                      <span className="font-semibold">{pct(a)}</span>
+                      {a === null ? (
+                        <span
+                          className="text-sm text-muted-foreground"
+                          title={`A share right shows once ${EVAL_MIN_JUDGED} are judged right or wrong; unsure ones don't count`}
+                        >
+                          Not enough judged ({c.right + c.wrong})
+                        </span>
+                      ) : (
+                        <span className="font-semibold">{pct(a)}</span>
+                      )}
                       {up !== null && Math.abs(up) >= 0.005 && (
                         <span
                           className={cn(
@@ -270,6 +286,101 @@ function Gaps({
               )}
             </li>
           ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const UNSURE_WHY: Record<NonNullable<EvalSample["unsure"]>, string> = {
+  "no-code": "No code found",
+  "not-settled": "The code can't settle it",
+  "no-answer": "No answer from the agent",
+};
+
+/**
+ * The results the check couldn't settle, with why. The person's Right or Wrong settles each one,
+ * counts it in the share right, and keeps it in the golden set for every run after.
+ */
+function Unsure({
+  run,
+  busy,
+  onMark,
+}: {
+  run: EvalRun;
+  busy: boolean;
+  onMark: (s: EvalSample, mark: "right" | "wrong" | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(10);
+  const unsure = run.samples.filter((s) => s.verdict === "unsure" && !s.mark);
+  const marked = run.samples.filter((s) => s.mark).length;
+  if (unsure.length === 0 && marked === 0) return null;
+  const label = (check: string) => run.checks.find((c) => c.check === check)?.label ?? check;
+  const noCode = unsure.filter((s) => s.unsure === "no-code").length;
+  return (
+    <section className="space-y-2" data-testid="evals-unsure">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 text-sm font-semibold hover:text-primary"
+      >
+        <ChevronRight className={cn("size-4 transition-transform", open && "rotate-90")} />
+        Unsure: {unsure.length}
+        {noCode > 0 && (
+          <span className="font-normal text-muted-foreground">({noCode} with no code found)</span>
+        )}
+      </button>
+      <p className="text-xs text-muted-foreground">
+        Your Right or Wrong settles one the check couldn't: it counts in the share right and joins
+        the golden set, checked again on every run.
+        {marked > 0 ? ` You've marked ${marked}.` : ""}
+      </p>
+      {open && (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {unsure.slice(0, shown).map((s) => (
+            <li key={s.id} className="flex items-start gap-3 px-3 py-2">
+              <span className="mt-0.5 shrink-0 rounded bg-muted px-1.5 py-0.5 text-2xs font-medium text-muted-foreground">
+                {UNSURE_WHY[s.unsure ?? "not-settled"]}
+              </span>
+              <div className="min-w-0 flex-1 text-sm leading-snug">
+                <span className="font-medium">{label(s.check)}</span> · {s.subject}.{" "}
+                <span className="text-muted-foreground">
+                  It said: {s.claim}. {s.why}
+                </span>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => onMark(s, "wrong")}
+                >
+                  <X /> Wrong
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => onMark(s, "right")}
+                >
+                  <Check /> Right
+                </Button>
+              </div>
+            </li>
+          ))}
+          {unsure.length > shown && (
+            <li className="px-3 py-2">
+              <button
+                type="button"
+                onClick={() => setShown(shown + 20)}
+                className="text-xs text-primary hover:underline"
+              >
+                Show more ({unsure.length - shown} left)
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </section>

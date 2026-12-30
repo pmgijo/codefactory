@@ -26,6 +26,12 @@ export const EvalSample = z.object({
   verdict: EvalVerdict,
   /** Why, in a plain sentence. */
   why: Text(600).default(""),
+  /**
+   * Why an unsure one is unsure: `no-code` (the searches found nothing, so the search is what to
+   * improve), `not-settled` (the code found can't settle it: one for a person to mark), or
+   * `no-answer` (the agent didn't answer). Null when it was judged.
+   */
+  unsure: z.enum(["no-code", "not-settled", "no-answer"]).nullable().default(null),
   /** The person's mark: it wins over the verdict, and the sample joins the golden set. */
   mark: z.enum(["right", "wrong"]).nullable().default(null),
 });
@@ -90,9 +96,15 @@ export function verdictOf(s: EvalSample): EvalVerdict {
   return s.mark ?? s.verdict;
 }
 
-/** Right out of right and wrong, 0-1; null when nothing was settled. */
+/** Results a step needs judged right or wrong before its share right means anything. */
+export const EVAL_MIN_JUDGED = 5;
+
+/**
+ * Right out of right and wrong, 0-1; null until at least `EVAL_MIN_JUDGED` were judged. Unsure
+ * ones never count.
+ */
 export function accuracyOf(c: Pick<EvalCheckResult, "right" | "wrong">): number | null {
-  return c.right + c.wrong > 0 ? c.right / (c.right + c.wrong) : null;
+  return c.right + c.wrong >= EVAL_MIN_JUDGED ? c.right / (c.right + c.wrong) : null;
 }
 
 /** A check's counts from its samples, the person's marks winning. */

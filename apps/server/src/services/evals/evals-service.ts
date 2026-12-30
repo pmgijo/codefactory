@@ -31,7 +31,11 @@ export interface EvalItem {
   id: string;
   subject: string;
   claim: string;
-  judge: () => Promise<{ verdict: EvalVerdict; why: string } | null>;
+  judge: () => Promise<{
+    verdict: EvalVerdict;
+    why: string;
+    unsure?: EvalSample["unsure"];
+  } | null>;
 }
 
 export interface EvalCheck {
@@ -174,6 +178,11 @@ export class EvalsService {
           claim: item.claim.slice(0, 600),
           verdict: got?.verdict ?? "unsure",
           why: (got?.why ?? "The agent couldn't answer this one.").slice(0, 600),
+          unsure: got
+            ? got.verdict === "unsure"
+              ? (got.unsure ?? "not-settled")
+              : null
+            : "no-answer",
           mark: marks.get(item.id) ?? null,
         };
         done += 1;
