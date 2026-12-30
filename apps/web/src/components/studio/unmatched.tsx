@@ -173,7 +173,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
           >
             {home?.status === "failed"
               ? `The agents stopped: ${home.error ?? "try again"}`
-              : `${home?.step ?? "Starting"}. Gap analysis waits for this.`}
+              : `${home?.step ?? "Starting"}. Plan waits for this.`}
           </p>
         )}
         {open && chosen.length > 0 && (

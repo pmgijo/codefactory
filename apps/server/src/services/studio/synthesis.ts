@@ -95,7 +95,7 @@ export class StudioSynthesis extends StudioRunRecord {
     // With an old app, the whole product waits for Parity to be matched and compared.
     if (!capabilityId && !resume && !area) {
       const gate = parityGate(doc, readInventory(this.studio.deps.project(projectId).path), true);
-      if (gate) throw conflict("Finish Parity first", "studio_parity_first");
+      if (gate) throw conflict("Finish Gap analysis first", "studio_parity_first");
     }
     if (!area && this.studio.anyRunning(projectId, "area:")) {
       throw conflict("Studio is reading an area's code; wait for it", "studio_scan_running");

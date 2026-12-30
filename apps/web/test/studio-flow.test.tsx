@@ -64,7 +64,7 @@ describe("Product Studio", () => {
     const client = createMockClient();
     const projectId = "p-storefront";
     const show = (
-      page?: "current" | "vision" | "sources" | "synthesize" | "review" | "backlog",
+      page?: "current" | "vision" | "sources" | "parity" | "synthesize" | "review" | "backlog",
       mode?: "heatmap" | "list",
     ) =>
       renderWithClient(<StudioPage projectId={projectId} page={page} mode={mode} />, client, {
@@ -210,8 +210,9 @@ describe("Product Studio", () => {
     // Read, the old app shows as a map of its modules and features.
     expect(await legacyTab.findByText(/1 feature · 2 business rules/)).toBeTruthy();
     expect(await legacyTab.findByRole("button", { name: "Site visit check" })).toBeTruthy();
-    // Parity: compare, then open a capability's trace from the old app to the new one.
-    fireEvent.click(screen.getByRole("tab", { name: "Parity" }));
+    // Gap analysis, its own step: compare, then open a capability's trace from old to new.
+    view.unmount();
+    view = show("parity");
     const parity = within(await screen.findByTestId("studio-parity-tab"));
     fireEvent.click(parity.getByRole("button", { name: /Compare with the new app/ }));
     fireEvent.click(await parity.findByRole("button", { name: "Site visit" }));

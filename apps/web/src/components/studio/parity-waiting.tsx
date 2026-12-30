@@ -81,7 +81,9 @@ export function Waiting({
       data-testid="studio-parity-waiting"
     >
       <div className="space-y-3">
-        <h3 className="text-sm font-medium">Parity shows once both apps are read and matched</h3>
+        <h3 className="text-sm font-medium">
+          Gap analysis shows once both apps are read and matched
+        </h3>
         <ul className="space-y-2.5">
           {lines.map((l) => (
             <li key={l.text} className="flex items-start gap-2 text-xs">

@@ -26,7 +26,7 @@ export function existsSteps(view: StudioView) {
     { key: "tags", label: "Check tags", done: tags === 0 || view.doc.tagGuessesKept !== null },
     { key: "home", label: "Place old features", done: home === 0 },
     { key: "compare", label: "Compare", done: compared },
-    { key: "gap", label: "Gap analysis", done: false },
+    { key: "gap", label: "Plan", done: false },
   ];
   return { steps, tags, home, comparing, left, now: steps.find((s) => !s.done)?.key ?? "gap" };
 }
@@ -105,8 +105,8 @@ export function ExistsNext({
       ),
     },
     gap: {
-      title: "Run the gap analysis",
-      why: "Current apps are ready: the gap analysis finds what's missing against your vision.",
+      title: "Make the plan",
+      why: "Gap analysis is done: the plan works out what's worth building to reach your vision.",
       button: (
         <Button asChild size="sm">
           <Link
@@ -114,7 +114,7 @@ export function ExistsNext({
             params={{ projectId }}
             search={{ page: "synthesize" }}
           >
-            Go to gap analysis <ArrowRight />
+            Go to Plan <ArrowRight />
           </Link>
         </Button>
       ),

@@ -36,8 +36,8 @@ export function StudioSettings({ projectId, view }: { projectId: string; view: S
             </p>
           )}
           <p className="text-2xs text-muted-foreground">
-            Each run's cost is on the Gap analysis page. CodeFactory's Usage page counts Studio as
-            its own line, Product Studio.
+            Each run's cost is on the Plan page. CodeFactory's Usage page counts Studio as its own
+            line, Product Studio.
           </p>
         </section>
         <StudioStorage projectId={projectId} view={view} />

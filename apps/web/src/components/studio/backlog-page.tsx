@@ -1,9 +1,10 @@
-import type { StudioView } from "@codefactory/contracts";
+import { type StudioView, undrafted } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Download, Radar } from "lucide-react";
+import { ChevronRight, Download, Radar, X } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { Button } from "@/components/ui/button";
+import { useStudioCommand } from "@/lib/studio";
 import { storyRows } from "@/lib/studio-backlog";
 import { download, ruleInventoryCsv } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
@@ -86,12 +87,20 @@ export function BacklogPage({
   projectId,
   view,
   mode,
+  capabilityId,
 }: {
   projectId: string;
   view: StudioView;
   mode: BacklogMode;
+  /** Show only this capability's work, in the list, with a chip to see everything again. */
+  capabilityId?: string;
 }) {
   const rows = storyRows(view.doc, view.progress);
+  const only = capabilityId
+    ? view.doc.domains.flatMap((d) =>
+        d.capabilities.filter((c) => c.id === capabilityId).map((c) => ({ d, c })),
+      )[0]
+    : undefined;
   const params = { projectId };
   return (
     <>
@@ -136,6 +145,7 @@ export function BacklogPage({
       </StudioHeader>
       <StudioGuide projectId={projectId} view={view} page="backlog">
         <BacklogMakeup projectId={projectId} view={view} />
+        <DraftGapStories projectId={projectId} view={view} />
         {view.handoff.note &&
           rows.some((r) => r.stage === "accepted" || r.stage === "in_factory") && (
             <FactoryOff projectId={projectId} note={view.handoff.note} />
@@ -153,6 +163,32 @@ export function BacklogPage({
             <SynthesizeButton projectId={projectId} view={view} />
           </div>
         </EmptyState>
+      ) : only ? (
+        <>
+          <div className="flex shrink-0 items-center gap-2 px-5 pt-2 text-xs">
+            <span className="text-muted-foreground">Showing the work of</span>
+            <Link
+              to="/projects/$projectId/studio"
+              params={params}
+              search={{ page: "backlog", mode: "list" }}
+              className="flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 py-0.5 pr-1.5 pl-2.5 font-medium text-primary hover:bg-primary/15"
+              title="See all the work again"
+              data-testid="studio-backlog-only"
+            >
+              {only.d.name} › {only.c.name}
+              <X className="size-3.5" />
+            </Link>
+          </div>
+          <BacklogList
+            key={only.c.id}
+            projectId={projectId}
+            view={view}
+            capabilityId={only.c.id}
+            actions={(selected, clear) => (
+              <HandToFactory projectId={projectId} view={view} rows={selected} onDone={clear} />
+            )}
+          />
+        </>
       ) : mode === "list" ? (
         <BacklogList
           projectId={projectId}
@@ -165,6 +201,29 @@ export function BacklogPage({
         <BacklogHeatmap projectId={projectId} view={view} />
       )}
     </>
+  );
+}
+
+/**
+ * Gaps accepted before Plan drafted a story for each: one button drafts them, never on its own,
+ * so what was decided earlier stays as it is. Each lands as proposed, to say yes or no to.
+ */
+function DraftGapStories({ projectId, view }: { projectId: string; view: StudioView }) {
+  const draft = useStudioCommand(projectId, (c, id) => c.studio.draftGapStories(id), {
+    success: "Drafted. Each story waits in the list under To decide.",
+  });
+  const n = undrafted(view.doc.domains, view.doc.changes).length;
+  if (n === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="studio-draft-gaps">
+      <span className="text-muted-foreground">
+        {n} accepted {n === 1 ? "gap has" : "gaps have"} no story to build {n === 1 ? "it" : "them"}{" "}
+        yet.
+      </span>
+      <Button size="xs" variant="outline" disabled={draft.isPending} onClick={draft.mutate}>
+        Draft stories for these
+      </Button>
+    </div>
   );
 }
 

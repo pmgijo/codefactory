@@ -343,6 +343,7 @@ const STUDIO_PAGES = [
   "vision",
   "sources",
   "evidence",
+  "parity",
   "synthesize",
   "scans",
   "review",
@@ -360,6 +361,7 @@ const studioRoute = createRoute({
     page?: (typeof STUDIO_PAGES)[number];
     mode?: "nodes" | "heatmap" | "map" | "list";
     change?: string;
+    cap?: string;
   } => {
     const page = STUDIO_PAGES.find((p) => p === s.page);
     const mode =
@@ -368,13 +370,27 @@ const studioRoute = createRoute({
         : undefined;
     // `change` opens Decisions at that gap or question.
     const change = typeof s.change === "string" ? s.change : undefined;
-    return { ...(page ? { page } : {}), ...(mode ? { mode } : {}), ...(change ? { change } : {}) };
+    // `cap` opens the backlog at one capability's work, from a box on Plan's map.
+    const cap = typeof s.cap === "string" ? s.cap : undefined;
+    return {
+      ...(page ? { page } : {}),
+      ...(mode ? { mode } : {}),
+      ...(change ? { change } : {}),
+      ...(cap ? { cap } : {}),
+    };
   },
   component: withPage(StudioPage, function Studio() {
     const { projectId } = studioRoute.useParams();
-    const { page, mode, change } = studioRoute.useSearch();
+    const { page, mode, change, cap } = studioRoute.useSearch();
     return (
-      <StudioPage key={projectId} projectId={projectId} page={page} mode={mode} change={change} />
+      <StudioPage
+        key={projectId}
+        projectId={projectId}
+        page={page}
+        mode={mode}
+        change={change}
+        cap={cap}
+      />
     );
   }),
 });

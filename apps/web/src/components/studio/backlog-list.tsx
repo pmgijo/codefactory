@@ -39,13 +39,22 @@ export function BacklogList({
   projectId,
   view,
   actions,
+  capabilityId,
 }: {
   projectId: string;
   view: StudioView;
   actions?: (selected: StoryRow[], clear: () => void) => ReactNode;
+  /** Only this capability's work, as opened from a box on Plan's map. */
+  capabilityId?: string;
 }) {
-  const rows = useMemo(() => storyRows(view.doc, view.progress), [view]);
-  const [filter, setFilter] = useState<ListFilter>("decide");
+  const rows = useMemo(
+    () =>
+      storyRows(view.doc, view.progress).filter(
+        (r) => !capabilityId || r.capability.id === capabilityId,
+      ),
+    [view, capabilityId],
+  );
+  const [filter, setFilter] = useState<ListFilter>(capabilityId ? "all" : "decide");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);

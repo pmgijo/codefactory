@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/common/bits";
 import { ProjectFrame } from "@/components/project/project-frame";
 import { BacklogPage } from "@/components/studio/backlog-page";
 import { CurrentStatePage } from "@/components/studio/current-state-page";
+import { GapAnalysisPage } from "@/components/studio/gap-analysis-page";
 import { useBreakdownToast } from "@/components/studio/review-toast";
 import { SourcesPage } from "@/components/studio/sources-page";
 import { type BacklogMode, StudioNav, type StudioPageKey } from "@/components/studio/studio-nav";
@@ -30,15 +31,18 @@ function Body({
   view,
   mode,
   change,
+  cap,
 }: {
   projectId: string;
   page: StudioPageKey;
   view: StudioView;
   mode: BacklogMode;
   change?: string;
+  cap?: string;
 }) {
   if (page === "settings") return <StudioSettings projectId={projectId} view={view} />;
   if (page === "current") return <CurrentStatePage projectId={projectId} view={view} />;
+  if (page === "parity") return <GapAnalysisPage projectId={projectId} view={view} />;
   if (page === "vision") return <VisionPage projectId={projectId} view={view} />;
   if (page === "sources" || page === "evidence") {
     return <SourcesPage projectId={projectId} view={view} tab={page} />;
@@ -54,7 +58,7 @@ function Body({
       />
     );
   }
-  return <BacklogPage projectId={projectId} view={view} mode={mode} />;
+  return <BacklogPage projectId={projectId} view={view} mode={mode} capabilityId={cap} />;
 }
 
 /**
@@ -65,12 +69,15 @@ export function StudioPage({
   page,
   mode = "heatmap",
   change,
+  cap,
 }: {
   projectId: string;
   page?: StudioPageKey;
   mode?: BacklogMode;
   /** The gap or question Decisions opens at. */
   change?: string;
+  /** The capability whose work the backlog shows. */
+  cap?: string;
 }) {
   // On wider screens the app's sidebar lists the studio's pages; phones get its strip of steps.
   const { drawerNav } = useViewport();
@@ -105,7 +112,9 @@ export function StudioPage({
       </EmptyState>
     );
   } else {
-    body = <Body projectId={projectId} page={open} view={view} mode={mode} change={change} />;
+    body = (
+      <Body projectId={projectId} page={open} view={view} mode={mode} change={change} cap={cap} />
+    );
   }
   return (
     <ProjectFrame projectId={projectId} section="studio">

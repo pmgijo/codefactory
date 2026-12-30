@@ -62,8 +62,8 @@ export function AppTabs({
     { key: "code", label: "New app", what: "Built so far", at: repo, icon: GitBranch },
     {
       key: "parity",
-      label: "Parity",
-      what: "Old against new",
+      label: "Gap analysis",
+      what: "Old against new: its own step",
       at: parityAt(view),
       icon: GitCompareArrows,
     },

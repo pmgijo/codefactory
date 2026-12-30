@@ -12,6 +12,9 @@ export type StudioPageKey =
   | "vision"
   | "sources"
   | "evidence"
+  /** Gap analysis: the old app compared with the new, its own step (it was a tab of Current apps). */
+  | "parity"
+  /** Plan (once named Gap analysis): what's worth building, from the gaps, vision and sources. */
   | "synthesize"
   /** The gaps a comparison proposed, waiting for an accept or reject. */
   | "review"

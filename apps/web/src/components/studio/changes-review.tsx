@@ -162,8 +162,8 @@ export function ChangesReview({
             {finding
               ? "They come here for your yes or no when the analysis is done."
               : lastGapRun(view.doc)
-                ? "The gaps found by the gap analysis wait here for your yes or no."
-                : "Gap analysis comes first: it compares the vision with the new app and the old app, and lists the gaps here."}{" "}
+                ? "The gaps the plan found wait here for your yes or no."
+                : "Plan comes first: it weighs the vision, the new app and the old app, and lists the gaps here."}{" "}
             Nothing becomes work until you accept it.
           </p>
           {!finding && !lastGapRun(view.doc) && (
@@ -173,7 +173,7 @@ export function ChangesReview({
               search={{ page: "synthesize" }}
               className="inline-block pt-2 text-xs text-primary hover:underline"
             >
-              Go to Gap analysis
+              Go to Plan
             </Link>
           )}
         </div>

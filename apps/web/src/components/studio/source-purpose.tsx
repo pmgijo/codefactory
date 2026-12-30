@@ -10,7 +10,7 @@ export const USES: { key: StudioSourceUse; label: string; line: string; example:
   {
     key: "needs",
     label: "What people need",
-    line: "Requests, problems and goals. The gap analysis looks for what is missing.",
+    line: "Requests, problems and goals. The plan looks for what is missing.",
     example: "For example: only the part about renewals matters",
   },
   {

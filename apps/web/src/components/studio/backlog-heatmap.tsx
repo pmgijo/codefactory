@@ -118,7 +118,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                   n: all.filter((c) => info(c).mark !== "done" && c.gap?.impact === "high").length,
                   tone: "missing",
                   icon: Flame,
-                  empty: "No gap was rated high impact in the last gap analysis",
+                  empty: "No gap was rated high impact in the last plan",
                 },
                 {
                   key: "decide",

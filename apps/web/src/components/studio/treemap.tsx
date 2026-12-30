@@ -115,7 +115,26 @@ export function Treemap<T>({
   // layout and the tiles are worked out again only when the data or the width changes, never on
   // hover or a poll that brought nothing new.
   const fns = useRef({ value, tileKey, tileLabel, tileSub, tileClass, onTile, onGroup });
-  fns.current = { value, tileKey, tileLabel, tileSub, tileClass, onTile, onGroup };
+  // Opening a tile or a group leaves full screen, so what opens isn't hidden behind it.
+  fns.current = {
+    value,
+    tileKey,
+    tileLabel,
+    tileSub,
+    tileClass,
+    onTile:
+      onTile &&
+      ((item: T) => {
+        setMax(false);
+        onTile(item);
+      }),
+    onGroup:
+      onGroup &&
+      ((key: string) => {
+        setMax(false);
+        onGroup(key);
+      }),
+  };
   const look = groups.map((g) => g.items.map((t) => tileClass?.(t) ?? "").join("|")).join("/");
   // `look` stands for the tiles' colours, which come from the caller's function.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the colours change the tiles

@@ -1,13 +1,18 @@
 import {
   type DecideStudioChangesRequest,
+  needsDraft,
   STUDIO_CLEARED,
   STUDIO_CODE_SOURCE,
   type StudioChange,
+  type StudioGoal,
   type StudioView,
+  undrafted,
 } from "@codefactory/contracts";
 import { badRequest } from "../errors";
 import { applyChange, tagEvidence } from "./changes";
+import { draftStory } from "./gap-stories";
 import type { StudioService } from "./studio-service";
+import { visionFile } from "./vision";
 
 /**
  * The person's review of a synthesis's changes: accept applies each to the map in order, reject
@@ -26,6 +31,7 @@ export class StudioReviewWork {
     const pending = doc.changes.filter((c) => wanted.has(c.id) && c.status === "pending");
     if (pending.length === 0)
       throw badRequest("No pending change matches", "studio_change_not_found");
+    const goals = this.goals(projectId);
     this.studio.update(projectId, (d) => {
       let domains = d.domains;
       const decided = new Map<string, StudioChange>();
@@ -82,8 +88,10 @@ export class StudioReviewWork {
         }
         const next = applyChange(domains, change);
         if (next) {
-          domains = next;
-          decided.set(change.id, { ...change, status: "accepted" });
+          const yes: StudioChange = { ...change, status: "accepted" };
+          // A gap accepted with no story to build it gets one drafted, to review in the backlog.
+          domains = needsDraft(next, yes) ? draftStory(next, yes, goals) : next;
+          decided.set(change.id, yes);
         } else {
           decided.set(change.id, {
             ...change,
@@ -100,6 +108,34 @@ export class StudioReviewWork {
       };
     });
     return this.studio.view(projectId);
+  }
+
+  /**
+   * Draft a story for each gap accepted earlier that has none: the person's ask, never on its
+   * own, so what they decided before stays as it is.
+   */
+  draftAccepted(projectId: string): StudioView {
+    const doc = this.studio.doc(projectId);
+    if (undrafted(doc.domains, doc.changes).length === 0)
+      throw badRequest("Every accepted gap has a story", "studio_nothing_to_draft");
+    const goals = this.goals(projectId);
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      domains: undrafted(d.domains, d.changes).reduce(
+        (domains, change) =>
+          needsDraft(domains, change) ? draftStory(domains, change, goals) : domains,
+        d.domains,
+      ),
+    }));
+    return this.studio.view(projectId);
+  }
+
+  private goals(projectId: string): StudioGoal[] {
+    try {
+      return visionFile(this.studio.deps.project(projectId)).goals;
+    } catch {
+      return [];
+    }
   }
 
   /** Bring cleared gaps back to wait for a yes or no: the undo of "Clear these". */

@@ -210,7 +210,7 @@ function ParityMap({
         </div>
       </div>
       <Treemap<Row>
-        label="Parity by area and capability"
+        label="Gap analysis by area and capability"
         testId="studio-parity-map"
         groups={groups}
         value={() => 1}
@@ -279,7 +279,7 @@ function AreaList({
   const cols = "grid grid-cols-[minmax(0,1fr)_5rem_8.5rem_minmax(0,13rem)] items-center gap-x-4";
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-area">
-      <Crumbs items={[{ label: "Parity", onClick: onBack }, { label: name }]} />
+      <Crumbs items={[{ label: "Gap analysis", onClick: onBack }, { label: name }]} />
       <div>
         <h3 className="text-sm font-semibold">{name}</h3>
         <p className="text-2xs text-muted-foreground">
@@ -300,7 +300,7 @@ function AreaList({
         >
           <span>Capability</span>
           <span>Built</span>
-          <span>Parity with old app</span>
+          <span>Against the old app</span>
           <span className="sr-only">Decision</span>
         </div>
         <ul className="divide-y divide-border/60">

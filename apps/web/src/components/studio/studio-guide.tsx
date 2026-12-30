@@ -16,16 +16,17 @@ const ABOUT: Record<StudioPageKey, string> = {
     "Optional. Extra documents the agents read too, like requirements, policies, process docs or SharePoint pages. Each is read into short findings.",
   evidence:
     "Every finding read from your sources and code. Dismiss one to leave it out of the next comparison.",
+  parity: "Does the new app do what the old one did? Old code compared with new code.",
   synthesize:
-    "Finds what's missing against your target vision and sources, and proves each gap in the code.",
+    "What's worth building to reach the target? Gap analysis results plus your vision and sources, with noise and anything already in the backlog taken out.",
   scans:
-    "Compares what exists with your target vision and sources, and proposes only the gaps worth closing.",
+    "What's worth building to reach the target? Gap analysis results plus your vision and sources, with noise and anything already in the backlog taken out.",
   review: "The gaps found, most valuable first. Only what you accept becomes work.",
   backlog: "What's built, what's missing, and the work you accepted, ready to send to be built.",
   settings: "How Product Studio runs, what it has used, and what it keeps on this machine.",
 };
 
-/** Discovery's pages in order: the inputs first, then the heavy read that leads to gap analysis. */
+/** Discovery's pages in order: the inputs first, then the heavy read that leads to Gap analysis. */
 const DISCOVERY = ["vision", "sources", "new"] as const;
 
 /** One plain line under each of Discovery's pages. */

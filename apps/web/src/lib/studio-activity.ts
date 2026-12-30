@@ -71,7 +71,7 @@ export function gapActivity(view: StudioView | undefined): StudioActivity | null
     };
   }
   const area = doc.areaWork.find((w) => w.status === "reading" || w.status === "analysing");
-  if (area) return { state: "working", text: `Gap analysis of an area: ${area.step ?? "working"}` };
+  if (area) return { state: "working", text: `Planning an area: ${area.step ?? "working"}` };
   const last = [...doc.scans].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
   if (last?.status === "failed")
     return { state: "failed", text: `Synthesize stopped: ${last.error ?? "try again"}` };

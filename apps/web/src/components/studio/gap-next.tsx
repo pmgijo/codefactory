@@ -12,7 +12,11 @@ import { waitingWords } from "./studio-steps";
  * on why. The columns under it explain the flow; this says where to start.
  */
 
-type Next = { title: string; why: string; to?: { page: "current" | "review"; label: string } };
+type Next = {
+  title: string;
+  why: string;
+  to?: { page: "current" | "parity" | "review"; label: string };
+};
 
 /** A large old app, by what was read: Run all would take long, so areas lead. */
 export function bigOldApp(view: StudioView): boolean {
@@ -27,15 +31,15 @@ export function gapNext(view: StudioView): Next | null {
   if (reading.length > 0)
     return {
       title: "Let the old app finish reading",
-      why: `${reading.length} ${reading.length === 1 ? "part is" : "parts are"} still being read on Current apps. Gap analysis compares the new app against it, so it's best run after.`,
+      why: `${reading.length} ${reading.length === 1 ? "part is" : "parts are"} still being read on Current apps. The plan builds on both reads, so it's best made after.`,
       to: { page: "current", label: "See the read" },
     };
   const first = parityFirst(view, true);
   if (legacy && first)
     return {
       title: first.replace(/:.*/, ""),
-      why: `${first.replace(/^[^:]*: /, "")} Gap analysis compares against Parity, so it waits until Parity is done.`,
-      to: { page: "current", label: "Go to Parity" },
+      why: `${first.replace(/^[^:]*: /, "")} The plan builds on Gap analysis, so it waits until Gap analysis is done.`,
+      to: { page: "parity", label: "Go to Gap analysis" },
     };
   const waiting = waitingWords(doc);
   const stale = gapStale(view);
@@ -44,16 +48,16 @@ export function gapNext(view: StudioView): Next | null {
     return {
       title: `Decide on ${waiting}`,
       why: last
-        ? `They came from the gap analysis on ${time(last)}. Nothing becomes work until you accept it.`
-        : "They came from an earlier gap analysis. Nothing becomes work until you accept it.",
+        ? `They came from the plan made on ${time(last)}. Nothing becomes work until you accept it.`
+        : "They came from an earlier plan. Nothing becomes work until you accept it.",
       to: { page: "review", label: "Open Decisions" },
     };
   const large = isLarge(view) || bigOldApp(view);
   const checked = doc.areaWork.some((w) => w.status === "done");
   if (stale)
     return {
-      title: large ? "Check the areas that changed" : "Update the gap analysis",
-      why: `The apps or the vision changed since the gap analysis on ${time(stale.at)}. ${large ? "Run one area at a time below, or Run all" : "Run all, or one area at a time below"}.`,
+      title: large ? "Check the areas that changed" : "Update the plan",
+      why: `The apps or the vision changed since the plan made on ${time(stale.at)}. ${large ? "Run one area at a time below, or Run all" : "Run all, or one area at a time below"}.`,
     };
   if (large && !checked && !last)
     return {

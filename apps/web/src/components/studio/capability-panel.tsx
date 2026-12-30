@@ -1,6 +1,6 @@
 import type { StudioCapability, StudioGap, StudioView } from "@codefactory/contracts";
 import { ChevronRight, Sparkles, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type CapabilityLook, capabilitySummary, storyStage } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
@@ -113,11 +113,14 @@ export function CapabilityPanel({
   view,
   capability,
   onClose,
+  actions,
 }: {
   projectId: string;
   view: StudioView;
   capability: StudioCapability;
   onClose: () => void;
+  /** More to do with it, under its name (such as seeing its work on the board). */
+  actions?: ReactNode;
 }) {
   const progress = view.progress;
   const [openStory, setOpenStory] = useState<string | null>(null);
@@ -145,6 +148,11 @@ export function CapabilityPanel({
           <X />
         </Button>
       </div>
+      {actions && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+          {actions}
+        </div>
+      )}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 scroll-thin">
         {brainstorm ? (
           <BrainstormPanel

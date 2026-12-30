@@ -93,7 +93,7 @@ export class StudioAreasWork {
       throw badRequest(`${area.name} has no folders yet`, "studio_area_empty");
     // With an old app, an area waits for its features to be matched; its run compares the area.
     if (parityGate(doc, readInventory(this.studio.deps.project(projectId).path), false))
-      throw conflict("Finish matching in Parity first", "studio_parity_first");
+      throw conflict("Finish matching in Gap analysis first", "studio_parity_first");
     for (const job of ["area:", "scan:", "codebase", "legacy:", "parity"])
       if (this.studio.anyRunning(projectId, job))
         throw conflict("Studio is still working on this project; wait for it", "studio_busy");

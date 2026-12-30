@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LayoutList,
   ListChecks,
+  Map as MapIcon,
   MessagesSquare,
   Settings,
   Settings2,
@@ -32,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { areaGroup, childGroup, rowActive, rowBase, treeBranch } from "./nav-row";
 import { ProjectSessions } from "./project-sessions";
 
-/** Product Studio's four steps, in order; Discovery holds three pages. */
+/** Product Studio's steps, in order; Discovery holds three pages. */
 const STUDIO_STEPS = [
   {
     label: "Discovery",
@@ -40,11 +41,12 @@ const STUDIO_STEPS = [
     pages: ["vision", "current", "sources", "evidence"],
     icon: Layers,
   },
+  { label: "Gap analysis", page: "parity", pages: ["parity"], icon: GitCompareArrows },
   {
-    label: "Gap analysis",
+    label: "Plan",
     page: "synthesize",
     pages: ["synthesize", "scans"],
-    icon: GitCompareArrows,
+    icon: MapIcon,
   },
   { label: "Decisions", page: "review", pages: ["review"], icon: ListChecks },
   { label: "Backlog", page: "backlog", pages: ["backlog"], icon: LayoutList },

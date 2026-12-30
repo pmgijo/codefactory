@@ -48,8 +48,8 @@ export function GapBanner({
     >
       <span className="min-w-0 flex-1">
         {stale
-          ? `From the gap analysis on ${time(stale.at)}, before ${andList(stale.changed)}. Update it on the Gap analysis page, with Run all or one area at a time.`
-          : "From an earlier gap analysis. Update it on the Gap analysis page, with Run all or one area at a time."}
+          ? `From the plan made on ${time(stale.at)}, before ${andList(stale.changed)}. Update it on the Plan page, with Run all or one area at a time.`
+          : "From an earlier plan. Update it on the Plan page, with Run all or one area at a time."}
       </span>
       {clear && <ClearGaps projectId={projectId} ids={waiting.map((c) => c.id)} />}
       <Button size="xs" variant="outline" asChild>
@@ -58,7 +58,7 @@ export function GapBanner({
           params={{ projectId }}
           search={{ page: "synthesize" }}
         >
-          Go to gap analysis
+          Go to Plan
           <ArrowRight />
         </Link>
       </Button>
@@ -117,9 +117,9 @@ function ClearGaps({ projectId, ids }: { projectId: string; ids: string[] }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Set aside {gaps}?</AlertDialogTitle>
             <AlertDialogDescription>
-              They came from an older gap analysis and may not be gaps any more. They're marked
-              cleared, not turned down, so the next gap analysis can propose them again. What you
-              already accepted, and its stories, stay as they are.
+              They came from an older plan and may not be gaps any more. They're marked cleared, not
+              turned down, so the next plan can propose them again. What you already accepted, and
+              its stories, stay as they are.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

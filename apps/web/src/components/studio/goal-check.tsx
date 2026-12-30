@@ -197,7 +197,7 @@ export function GoalCheck({
                 : `${n(vague.length)} of ${goals.length} need checks a test can prove`}
             </span>
             <span className="text-muted-foreground">
-              The gap analysis compares the code with these goals.
+              The plan compares the code with these goals.
             </span>
           </>
         ) : left > 0 ? (

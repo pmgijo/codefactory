@@ -88,7 +88,7 @@ export function ProjectType({ projectId, view }: { projectId: string; view: Stud
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-80">
           <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            Decides what Discovery asks for and what the gap analysis looks for first.
+            Decides what Discovery asks for and what the plan looks for first.
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={now}

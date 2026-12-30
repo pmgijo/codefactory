@@ -1,15 +1,19 @@
-import type { StudioView } from "@codefactory/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import type { StudioCapability, StudioView } from "@codefactory/contracts";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { SquareKanban } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { lastGapRun, runAllEstimate } from "@/lib/gap-run";
 import { isLarge } from "./area-rows";
 import { AreasPanel } from "./areas-panel";
 import { BuiltCheck } from "./built-check";
+import { CapabilityPanel } from "./capability-panel";
 import { ChangesReview } from "./changes-review";
 import { DebateView } from "./debate-view";
 import { EvidencePanel } from "./evidence-panel";
 import { GapBanner } from "./gap-banner";
 import { bigOldApp, GapNext } from "./gap-next";
+import { PlanMap, type PlanMapMode } from "./plan-map";
 import { time } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
 import { StudioHeader } from "./studio-header";
@@ -41,6 +45,8 @@ export function SynthesizePage({
   const [runId, setRunId] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string[]>([]);
   const [evidence, setEvidence] = useState(false);
+  const [mapMode, setMapMode] = useState<PlanMapMode>("gaps");
+  const [opened, setOpened] = useState<StudioCapability | null>(null);
   const navigate = useNavigate();
   const latest = doc.scans[0];
   const lastRun = lastGapRun(doc);
@@ -73,7 +79,7 @@ export function SynthesizePage({
   }
   return (
     <>
-      <StudioHeader projectId={projectId} view={view} page="synthesize" title="Gap analysis" />
+      <StudioHeader projectId={projectId} view={view} page="synthesize" title="Plan" />
       <StudioGuide projectId={projectId} view={view} page="synthesize" />
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto scroll-thin">
@@ -90,11 +96,11 @@ export function SynthesizePage({
                 <RunLine projectId={projectId} run={latest} updatedAt={doc.updatedAt} />
               ) : lastRun ? (
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  Last gap analysis finished {time(lastRun)}.
+                  Last plan finished {time(lastRun)}.
                 </p>
               ) : doc.changes.length > 0 ? (
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  The gaps in Decisions are from an earlier gap analysis. Run all takes{" "}
+                  The gaps in Decisions are from an earlier plan. Run all takes{" "}
                   {runAllEstimate(view)}.
                 </p>
               ) : (
@@ -110,6 +116,15 @@ export function SynthesizePage({
               />
             </SynthBoard>
             {!areasFirst && <AreasPanel projectId={projectId} view={view} />}
+            <PlanMap
+              view={view}
+              mode={mapMode}
+              onMode={setMapMode}
+              onOpen={(c) => {
+                setEvidence(false);
+                setOpened(c);
+              }}
+            />
           </div>
           <div className="flex h-10 items-center gap-3 px-5">
             <h3
@@ -140,6 +155,25 @@ export function SynthesizePage({
           <DebateView doc={doc} run={run} highlight={highlight} />
         </div>
         {evidence && <EvidencePanel view={view} onClose={() => setEvidence(false)} />}
+        {opened && !evidence && (
+          <CapabilityPanel
+            projectId={projectId}
+            view={view}
+            capability={opened}
+            onClose={() => setOpened(null)}
+            actions={
+              <Button size="sm" variant="outline" asChild>
+                <Link
+                  to="/projects/$projectId/studio"
+                  params={{ projectId }}
+                  search={{ page: "backlog", mode: "list", cap: opened.id }}
+                >
+                  <SquareKanban /> See its work on the board
+                </Link>
+              </Button>
+            }
+          />
+        )}
       </div>
     </>
   );

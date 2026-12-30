@@ -1,5 +1,5 @@
 import type { StudioAppProfile, StudioView } from "@codefactory/contracts";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, CircleX, Layers, Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { CurrentStateFacts, CurrentStateResults } from "./current-state-results"
 import { ExistsNext } from "./exists-next";
 import { FocusBar } from "./focus-bar";
 import { LiveApp } from "./live-app";
-import { ParityTab, readiness } from "./parity-tab";
+import { readiness } from "./parity-tab";
 import { TagsToCheck } from "./scope-checks";
 import { ProjectType, StartQuestion } from "./start-question";
 import { StepMark } from "./step-mark";
@@ -57,11 +57,15 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
   const cb = doc.codebase;
   const older = doc.sources.some((s) => s.kind === "legacy" || s.kind === "site");
   const modernise = doc.start === "modernise" || older;
-  // Once both apps are matched, how they compare is the question to open on; the page never
-  // switches tab by itself while it is open.
-  const [picked, setPicked] = useState<AppTab | null>(() =>
-    doc.legacyMatch?.status === "done" ? "parity" : null,
-  );
+  const [picked, setPicked] = useState<AppTab | null>(null);
+  const navigate = useNavigate();
+  // Comparing the two apps is its own step now, Gap analysis.
+  const toGapAnalysis = () =>
+    navigate({
+      to: "/projects/$projectId/studio",
+      params: { projectId },
+      search: { page: "parity" },
+    });
   const tab = !modernise ? "code" : (picked ?? "older");
   // The tags to check take the place of the tab's map until the person goes back.
   const [tags, setTags] = useState(false);
@@ -90,7 +94,8 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           tab={tab}
           onPick={(t) => {
             setTags(false);
-            setPicked(t);
+            if (t === "parity") toGapAnalysis();
+            else setPicked(t);
           }}
         />
       )}
@@ -99,10 +104,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           projectId={projectId}
           view={view}
           onTags={() => setTags(true)}
-          onParity={() => {
-            setTags(false);
-            setPicked("parity");
-          }}
+          onParity={toGapAnalysis}
         />
       )}
       {!ask && modernise && (
@@ -118,10 +120,6 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           <StartQuestion projectId={projectId} view={view} />
         ) : tags && modernise ? (
           <TagsToCheck projectId={projectId} view={view} onBack={() => setTags(false)} />
-        ) : tab === "parity" ? (
-          <AfterPaint key="parity">
-            <ParityTab projectId={projectId} view={view} />
-          </AfterPaint>
         ) : tab === "older" ? (
           <AfterPaint key="older">
             {older && view.code.real && !cb && (
@@ -159,8 +157,8 @@ function NotNeeded({ view }: { view: StudioView }) {
       <h3 className="text-sm font-medium">Not needed: no existing code</h3>
       <p className="text-xs text-muted-foreground">
         This repository has {view.code.sourceFiles} source{" "}
-        {view.code.sourceFiles === 1 ? "file" : "files"}, so nothing is built yet. The gap analysis
-        treats every capability as new. Once real code is here, this step offers to map it.
+        {view.code.sourceFiles === 1 ? "file" : "files"}, so nothing is built yet. The plan treats
+        every capability as new. Once real code is here, this step offers to map it.
       </p>
     </div>
   );

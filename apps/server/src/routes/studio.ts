@@ -212,6 +212,10 @@ export function projectStudioRoutes(s: AppServices) {
       .post("/:id/studio/changes/decide", jsonBody(DecideStudioChangesRequest), (c) =>
         c.json<StudioView>(wire(s.studio.review.decide(id(c), c.req.valid("json")))),
       )
+      // A story for each gap accepted earlier with none (409-free: 400 when every one has one).
+      .post("/:id/studio/changes/draft-stories", (c) =>
+        c.json<StudioView>(wire(s.studio.review.draftAccepted(id(c)))),
+      )
       .post("/:id/studio/changes/:changeId/edit", jsonBody(EditStudioChangeRequest), (c) =>
         c.json<StudioView>(
           wire(s.studio.rework.edit(id(c), c.req.param("changeId"), c.req.valid("json"))),

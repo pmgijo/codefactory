@@ -69,7 +69,7 @@ export function CapabilityTracePage({
     <div className="space-y-4 px-5 py-4" data-testid="studio-trace">
       <Crumbs
         items={[
-          { label: "Parity", onClick: onBack },
+          { label: "Gap analysis", onClick: onBack },
           { label: area, onClick: onArea },
           { label: capability.name },
         ]}

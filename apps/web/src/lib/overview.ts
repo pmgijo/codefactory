@@ -30,7 +30,7 @@ export function useOverview() {
 
 export const STEP_LABEL: Record<OverviewStepKey, string> = {
   discovery: "Discovery",
-  gaps: "Gap analysis",
+  gaps: "Plan",
   decisions: "Decisions",
   backlog: "Backlog",
 };
