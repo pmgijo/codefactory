@@ -26,6 +26,7 @@ import { StudioEvidenceWork } from "./evidence";
 import { StudioExplainWork } from "./explain";
 import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
+import { StudioHomeChecker } from "./home-check";
 import { settleInterrupted } from "./interrupted";
 import { StudioLegacy } from "./legacy";
 import { StudioLegacyMatching } from "./legacy-matching";
@@ -140,6 +141,7 @@ export class StudioService {
   /** Matching the old app to the new one, once both are read. */
   readonly matching: StudioLegacyMatching = new StudioLegacyMatching(this);
   readonly scope: StudioScopeTagger = new StudioScopeTagger(this);
+  readonly home: StudioHomeChecker = new StudioHomeChecker(this);
   /** The current app's website and the modernisation checklist. */
   readonly currentApp: StudioCurrentAppWork = new StudioCurrentAppWork(this);
   readonly parity: StudioParityWork = new StudioParityWork(this);
@@ -324,6 +326,7 @@ export class StudioService {
     this.built.maybeStart(projectId, doc);
     this.matching.maybeStart(projectId, doc);
     this.scope.maybeStart(projectId, doc);
+    this.home.maybeStart(projectId, doc);
     const { path, exists, goals, qualityBar, changedAt } = visionFile(this.deps.project(projectId));
     return {
       doc,

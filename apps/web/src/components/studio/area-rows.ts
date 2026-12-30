@@ -109,6 +109,10 @@ export function parityFirst(view: StudioView, whole: boolean): string | null {
   }
   if (gate.kind === "match-failed")
     return "Finish Parity first: matching stopped. Read either app again to retry.";
+  if (gate.kind === "home-check") {
+    const h = view.doc.homeCheck;
+    return `Finish Parity first: the agents are placing old features (${(h?.done ?? 0).toLocaleString()} of ${(h?.total ?? 0).toLocaleString()} checked).`;
+  }
   if (gate.kind !== "compare")
     return "Finish Parity first: the old app's features aren't matched to the new app yet.";
   return `Finish Parity first: compare ${gate.count.toLocaleString()} ${gate.count === 1 ? "capability" : "capabilities"} with the old app.`;

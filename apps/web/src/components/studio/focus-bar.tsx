@@ -1,5 +1,5 @@
 import type { StudioFocus, StudioView } from "@codefactory/contracts";
-import { inFocus, scopeChoices } from "@codefactory/contracts";
+import { featureInFocus, inFocus, scopeChoices } from "@codefactory/contracts";
 import { ChevronDown, Crosshair, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,7 @@ export function FocusBar({
   const tagged = allScopes(view).some(Boolean);
   const checks = useMemo(() => scopeChecks(view), [view]);
   if (!tagging && !tagged && !focus) return null;
-  const inside = features.filter((f) => inFocus(f.scope, focus)).length;
+  const inside = features.filter((f) => featureInFocus(f, focus)).length;
   const toCheck = checks.reduce((n, g) => n + g.items.length, 0);
   return (
     <div className="mx-5 mb-1 space-y-1.5" data-testid="studio-focus">

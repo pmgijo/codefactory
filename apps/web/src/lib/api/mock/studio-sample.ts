@@ -130,6 +130,7 @@ export function sampleLegacy(module: string, at: string): StudioLegacyModule[] {
           scope: null,
           epicId: null,
           suggestedCapabilityId: null,
+          homeCheck: null,
           rules: [
             {
               id: "BR-VALUATION-001",

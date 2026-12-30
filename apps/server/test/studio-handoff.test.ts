@@ -182,6 +182,7 @@ describe("Product Studio hand-off", () => {
             capabilityId: "c1",
             capabilityName: "",
             suggestedCapabilityId: null,
+            homeCheck: null,
             code: [],
             treatment: "carry",
             retireReason: null,

@@ -16,9 +16,11 @@ import {
   EditStudioChangeRequest,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
+  KeepInFocusRequest,
   MarkStudioNewRequest,
   RestoreStudioScopesRequest,
   ReworkStudioChangeRequest,
+  RunStudioHomeCheckRequest,
   RunStudioScanRequest,
   SayInVisionTalkRequest,
   ScanLegacyModuleRequest,
@@ -228,6 +230,14 @@ export function projectStudioRoutes(s: AppServices) {
     .post("/:id/studio/areas/:areaId/analyse", (c) =>
       c.json<StudioView>(wire(s.studio.areas.analyse(id(c), c.req.param("areaId")))),
     )
+    .post("/:id/studio/legacy/home-check", jsonBody(RunStudioHomeCheckRequest), (c) => {
+      s.studio.home.run(id(c), c.req.valid("json").featureIds);
+      return c.json<StudioView>(wire(s.studio.view(id(c))));
+    })
+    .post("/:id/studio/legacy/keep-in-focus", jsonBody(KeepInFocusRequest), (c) => {
+      s.studio.home.keep(id(c), c.req.valid("json").featureIds);
+      return c.json<StudioView>(wire(s.studio.view(id(c))));
+    })
     .put("/:id/studio/legacy/systems/many", jsonBody(SetStudioSystemsRequest), (c) =>
       c.json<StudioView>(wire(s.studio.legacy.setSystems(id(c), c.req.valid("json")))),
     )

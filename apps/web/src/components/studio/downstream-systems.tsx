@@ -62,6 +62,10 @@ export function DownstreamSystems({ projectId, view }: { projectId: string; view
       c.studio.setSystems(id, { items }),
   );
   const systems = useMemo(() => systemsCalled(view), [view]);
+  const stillCalled = useMemo(
+    () => new Map((view.doc.droppedCalled ?? []).map((d) => [d.system.toLowerCase(), d.at])),
+    [view.doc.droppedCalled],
+  );
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const words = query.trim().toLowerCase();
@@ -176,6 +180,7 @@ export function DownstreamSystems({ projectId, view }: { projectId: string; view
               picked={picked}
               onPick={pick}
               onSet={apply}
+              stillCalled={stillCalled}
             />
           ))}
         </ul>
@@ -192,6 +197,7 @@ function Kind({
   picked,
   onPick,
   onSet,
+  stillCalled,
 }: {
   kind: string;
   list: System[];
@@ -200,6 +206,7 @@ function Kind({
   picked: Set<string>;
   onPick: (names: string[], on: boolean) => void;
   onSet: (list: System[], state: StudioSystemState) => void;
+  stillCalled: Map<string, string[]>;
 }) {
   const [open, setOpen] = useState(false);
   const Arrow = open || openAtFirst ? ChevronDown : ChevronRight;
@@ -253,6 +260,15 @@ function Kind({
                 >
                   {s.calls.join(" · ")}
                 </p>
+                {s.state === "dropped" && stillCalled.get(s.name.toLowerCase()) && (
+                  <p
+                    className="truncate text-2xs text-status-failed"
+                    title={stillCalled.get(s.name.toLowerCase())?.join("\n")}
+                  >
+                    The new app still seems to call it:{" "}
+                    {stillCalled.get(s.name.toLowerCase())?.join(", ")}
+                  </p>
+                )}
               </div>
               <StateSelect
                 value={s.state}

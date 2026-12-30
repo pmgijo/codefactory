@@ -171,6 +171,7 @@ export function mergeLegacy(
       scope: was?.scope ?? null,
       epicId: was?.epicId ?? null,
       suggestedCapabilityId: was?.suggestedCapabilityId ?? null,
+      homeCheck: was?.homeCheck ?? null,
       rules,
       steps: f.steps,
       contractIds: f.calls.flatMap((n) => contractByName.get(norm(n)) ?? []),

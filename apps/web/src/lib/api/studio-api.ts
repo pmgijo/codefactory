@@ -91,6 +91,10 @@ export interface StudioApi {
   analyseArea(projectId: string, areaId: string): Promise<StudioView>;
   /** Say whether a system the old app calls changes too. */
   setSystem(projectId: string, system: string, changed: boolean): Promise<StudioView>;
+  /** Have the agents place old features now: some, or every one without a home. */
+  runHomeCheck(projectId: string, featureIds: string[]): Promise<StudioView>;
+  /** Bring old features the agents set aside as outside the focus back in. */
+  keepInFocus(projectId: string, featureIds: string[]): Promise<StudioView>;
   /** Say what becomes of many systems the old app calls at once. */
   setSystems(projectId: string, req: SetStudioSystemsRequest): Promise<StudioView>;
   /** Map the current state of the code (only units that changed); 409 while it runs. */
@@ -213,6 +217,9 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     findAreas: (id) => post(`${base(id)}/areas`, {}, asView),
     updateArea: (id, a, req) => call("PUT", `${base(id)}/areas/${enc(a)}`, req, asView),
     analyseArea: (id, a) => post(`${base(id)}/areas/${enc(a)}/analyse`, {}, asView),
+    runHomeCheck: (id, featureIds) => post(`${base(id)}/legacy/home-check`, { featureIds }, asView),
+    keepInFocus: (id, featureIds) =>
+      post(`${base(id)}/legacy/keep-in-focus`, { featureIds }, asView),
     setSystems: (id, req) => call("PUT", `${base(id)}/legacy/systems/many`, req, asView),
     setSystem: (id, system, changed) =>
       call("PUT", `${base(id)}/legacy/systems`, { system, changed }, asView),

@@ -20,6 +20,7 @@ import {
   StudioUsage,
 } from "./studio-evidence";
 import { StudioFocus, StudioScope, StudioScopeTagging } from "./studio-focus";
+import { StudioHomeCheck } from "./studio-home-check";
 import {
   StudioLegacyCheck,
   StudioLegacyMatch,
@@ -533,12 +534,21 @@ export const StudioDoc = z.object({
   scopeTagging: StudioScopeTagging.nullable().default(null),
   /** When the person chose to keep the agents' product and journey tags as they are. */
   tagGuessesKept: Timestamp.nullable().default(null),
+  /** The agents' home check of old features without a home; null until it first runs. */
+  homeCheck: StudioHomeCheck.nullable().default(null),
   /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */
   changedSystems: z.array(z.string().min(1).max(300)).max(1_000).default([]),
   /** Systems the old app calls that the new app won't call at all, so calls to them aren't missed. */
   droppedSystems: z.array(z.string().min(1).max(300)).max(5_000).default([]),
+  /** Systems marked no longer called that the new app's code still seems to call, with where. */
+  droppedCalled: z
+    .array(
+      z.object({ system: z.string().min(1).max(300), at: z.array(z.string().max(400)).max(5) }),
+    )
+    .max(5_000)
+    .default([]),
   /** The areas and apps the product can be worked through by, one at a time. */
   areas: z.array(StudioArea).max(1_000).default([]),
   /** The outline of both sides the areas were found from; null until they are looked for. */

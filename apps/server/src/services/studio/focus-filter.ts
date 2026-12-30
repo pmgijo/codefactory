@@ -1,4 +1,5 @@
 import {
+  featureInFocus,
   inFocus,
   type StudioChange,
   type StudioDoc,
@@ -19,7 +20,7 @@ export function focusInventory(
   if (!doc.focus) return inventory;
   return inventory.map((m) => ({
     ...m,
-    features: m.features.filter((f) => inFocus(f.scope, doc.focus)),
+    features: m.features.filter((f) => featureInFocus(f, doc.focus)),
   }));
 }
 

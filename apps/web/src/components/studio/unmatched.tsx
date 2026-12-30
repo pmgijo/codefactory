@@ -1,10 +1,13 @@
 import type { StudioLegacyFeature, StudioView } from "@codefactory/contracts";
-import { inFocus } from "@codefactory/contracts";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { featureInFocus } from "@codefactory/contracts";
+import { Bot, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useStudioAction } from "@/lib/studio";
+import { cn } from "@/lib/utils";
 import { type Item, useBatch } from "./feature-batch";
 import { RecentlyChanged } from "./old-app-parked";
+import { evidenceOf, OutsideFocus } from "./outside-focus";
 import { UnclearRow } from "./parity-steps";
 
 /**
@@ -25,7 +28,7 @@ export function needsHome(view: StudioView): number {
         (f) =>
           f.treatment === null &&
           !(f.capabilityId && onMap.has(f.capabilityId)) &&
-          inFocus(f.scope, view.doc.focus),
+          featureInFocus(f, view.doc.focus),
       ).length,
     0,
   );
@@ -56,7 +59,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
       const items = m.features
         .filter((f) => f.treatment === null && !(f.capabilityId && onMap.has(f.capabilityId)))
         // What is outside the project's focus waits until the focus takes it in.
-        .filter((f) => inFocus(f.scope, view.doc.focus))
+        .filter((f) => featureInFocus(f, view.doc.focus))
         .map((f) => ({ m, f }));
       if (items.length > 0) out.push({ module: m.module, items });
     }
@@ -65,7 +68,18 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   const batch = useBatch(projectId);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const total = groups.reduce((n, g) => n + g.items.length, 0);
-  if (total === 0) return <RecentlyChanged projectId={projectId} batch={batch} />;
+  const place = useStudioAction(projectId, (c, id, ids: string[]) =>
+    c.studio.runHomeCheck(id, ids),
+  );
+  const home = view.doc.homeCheck;
+  const placing = home?.status === "checking";
+  if (total === 0)
+    return (
+      <>
+        <RecentlyChanged projectId={projectId} batch={batch} />
+        <OutsideFocus projectId={projectId} view={view} />
+      </>
+    );
   // The best guess, on the map as it is now: the suggestion saved by matching when it's still
   // there, or else the capability the read named, by name (a gap analysis can rebuild the map).
   const guessOf = (f: StudioLegacyFeature) =>
@@ -105,6 +119,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   return (
     <>
       <RecentlyChanged projectId={projectId} batch={batch} />
+      <OutsideFocus projectId={projectId} view={view} />
       <section
         className="overflow-clip rounded-lg border border-border bg-card"
         data-testid="studio-legacy-unclear"
@@ -115,13 +130,47 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
             {total.toLocaleString()} old {total === 1 ? "feature needs" : "features need"} a home
           </span>
           <span className="min-w-0 flex-1 text-2xs text-muted-foreground">
-            Matching couldn't place these for sure. Settle a whole module at once, tick a few, or go
-            row by row. Each batch can be undone.
+            Matching couldn't place these for sure. Let the agents place them (they set aside what's
+            outside your focus and look for the rest in the new app), then confirm their best
+            guesses. Each batch can be undone.
           </span>
+          <Button
+            size="xs"
+            disabled={placing || place.isPending}
+            title="Agents check each against your focus, then look for it in the new app's saved read; their findings become best guesses for you to confirm"
+            onClick={() => place.mutate([])}
+          >
+            {placing ? <Loader2 className="animate-spin" /> : <Bot />}
+            {placing ? "Agents placing…" : "Let agents place all"}
+          </Button>
         </div>
+        {(placing || home?.status === "failed") && (
+          <p
+            className={cn(
+              "border-b border-border px-4 py-1.5 text-2xs",
+              home?.status === "failed" ? "text-status-failed" : "text-muted-foreground",
+            )}
+            data-testid="studio-home-check"
+          >
+            {home?.status === "failed"
+              ? `The agents stopped: ${home.error ?? "try again"}`
+              : `${home?.step ?? "Starting"}. Gap analysis waits for this.`}
+          </p>
+        )}
         {chosen.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent/40 px-4 py-1.5 text-xs">
             <span className="font-medium tabular-nums">{chosen.length} ticked</span>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={placing || place.isPending}
+              onClick={() => {
+                place.mutate(chosen.map((i) => i.f.id));
+                done();
+              }}
+            >
+              <Bot /> Let agents place these
+            </Button>
             <Button
               size="xs"
               disabled={batch.isPending}
@@ -190,6 +239,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
                   module={i.m.module}
                   guess={guessOf(i.f)}
                   guessLabel={guessOf(i.f) ? label.get(guessOf(i.f)) : undefined}
+                  evidence={evidenceOf(i.f)}
                   caps={caps}
                   busy={batch.isPending}
                   picked={picked.has(i.f.id)}

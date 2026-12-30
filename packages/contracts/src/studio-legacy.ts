@@ -90,6 +90,24 @@ export const StudioLegacyFeature = z.object({
    * the person to confirm; null when their best guess is that the new app doesn't do it yet.
    */
   suggestedCapabilityId: z.string().nullable().default(null),
+  /** What the agents' home check found for it, when it ran (`studio-home-check.ts`). */
+  homeCheck: z
+    .object({
+      /** Whether it serves the focus the check ran under; "out" sets it aside while that holds. */
+      fit: z.enum(["in", "out"]),
+      /** The focus it was judged under (`focusKey`); a different focus asks again. */
+      focusKey: z.string().max(400),
+      /** Where the new app does it, as found in the new app's saved read; null when it doesn't. */
+      capabilityId: z.string().nullable().default(null),
+      /** The new app's files that show it. */
+      files: z.array(Text(400)).max(6).default([]),
+      reason: Text(300).default(""),
+      /** The person brought it back into the focus. */
+      keep: z.boolean().default(false),
+      at: z.string().max(40),
+    })
+    .nullable()
+    .default(null),
   rules: z.array(StudioLegacyRule).max(200).default([]),
   /** How a person reaches it and goes through it, screen by screen. */
   steps: z.array(Text(300)).max(20).default([]),

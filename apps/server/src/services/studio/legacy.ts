@@ -16,6 +16,7 @@ import { badRequest, conflict, notFound } from "../errors";
 import { areaCapabilities } from "./area-scope";
 import { askJson, eachLimited } from "./ask";
 import type { AreaRead } from "./codebase";
+import { droppedCalled } from "./dropped-calls";
 import { byPath, hashOfFiles, piecesOf, warmFingerprints } from "./folders";
 import { applyFeature, applyFeatures } from "./legacy-batch";
 import {
@@ -401,6 +402,15 @@ export class StudioLegacy {
         ],
       };
     });
+    // Whether the new app still calls a system marked no longer called, looked for in its code.
+    if (!this.studio.isRunning(projectId, "dropped-calls"))
+      this.studio.runInBackground(projectId, "dropped-calls", async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        const root = this.projectRoot(projectId);
+        const doc = this.studio.doc(projectId);
+        const found = droppedCalled(root, doc, readInventory(root));
+        this.studio.update(projectId, (d) => ({ ...d, droppedCalled: found }));
+      });
     return this.studio.view(projectId);
   }
 

@@ -1,4 +1,4 @@
-import { inFocus, STUDIO_CODE_SOURCE, type StudioView } from "@codefactory/contracts";
+import { featureInFocus, STUDIO_CODE_SOURCE, type StudioView } from "@codefactory/contracts";
 
 /** One of synthesis's three inputs: what it holds now, whether it's ready, and what it gives. */
 export interface SynthInput {
@@ -27,7 +27,7 @@ export function synthInputs(view: StudioView): SynthInput[] {
   const off = fromSources.length - claims;
   const inv = view.legacy.inventory;
   const features = inv.flatMap((m) => m.features.filter((f) => f.treatment !== "retire"));
-  const inside = features.filter((f) => inFocus(f.scope, view.doc.focus));
+  const inside = features.filter((f) => featureInFocus(f, view.doc.focus));
   const focused = inside.length;
   // The same unit as the new app's row: the capabilities its in-focus features match.
   const capsMatched = new Set(inside.map((f) => f.capabilityId).filter(Boolean)).size;

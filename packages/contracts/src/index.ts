@@ -110,6 +110,7 @@ export * from "./studio-current-app";
 export * from "./studio-evidence";
 export * from "./studio-focus";
 export * from "./studio-handoff-text";
+export * from "./studio-home-check";
 export * from "./studio-legacy";
 export * from "./studio-models";
 export * from "./studio-parity-gate";

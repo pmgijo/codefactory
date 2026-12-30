@@ -1,5 +1,5 @@
 import type { StudioLegacyFeature, StudioLegacyModule, StudioView } from "@codefactory/contracts";
-import { inFocus, refText } from "@codefactory/contracts";
+import { featureInFocus, refText } from "@codefactory/contracts";
 import { ChevronRight, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -201,7 +201,7 @@ export function OldAppMap({ projectId, view }: { projectId: string; view: Studio
             tileClass={(a) => {
               const live = a.tiles.filter((t) => t.f.treatment !== "retire");
               if (live.length === 0) return "bg-muted/40 text-muted-foreground line-through";
-              const focused = live.some((t) => inFocus(t.f.scope, focus));
+              const focused = live.some((t) => featureInFocus(t.f, focus));
               return cn(a.tone, "text-xs font-medium", !focused && OUT_OF_FOCUS);
             }}
             info={(a) => (
@@ -229,7 +229,7 @@ export function OldAppMap({ projectId, view }: { projectId: string; view: Studio
             tileClass={(t) =>
               t.f.treatment === "retire"
                 ? "bg-muted/40 text-muted-foreground line-through"
-                : inFocus(t.f.scope, focus)
+                : featureInFocus(t.f, focus)
                   ? "bg-muted text-foreground/80"
                   : `bg-muted text-foreground/80 ${OUT_OF_FOCUS}`
             }
@@ -237,7 +237,7 @@ export function OldAppMap({ projectId, view }: { projectId: string; view: Studio
               <span>
                 <span className="font-medium text-foreground">{t.f.name}</span> · {t.m.module} ·{" "}
                 {plural(t.f.rules.length, "rule")} · {scopeWords(t.f.scope)}
-                {!inFocus(t.f.scope, focus) && " · outside the focus"}
+                {!featureInFocus(t.f, focus) && " · outside the focus"}
                 {t.f.code[0] && <> · {refText(t.f.code[0])}</>}
               </span>
             )}

@@ -540,6 +540,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           ...d.areaWork.filter((w) => w.areaId !== areaId),
         ],
       })),
+    runHomeCheck: async (projectId) => view(projectId),
+    keepInFocus: async (projectId) => view(projectId),
     setSystems: (projectId, req) =>
       change(projectId, (d) => {
         const asked = new Set(req.items.map((i) => i.system.toLowerCase()));

@@ -9,7 +9,7 @@ import type { StudioLegacyModule } from "./studio-legacy";
  * area as it goes, so it waits only for matching. Null when nothing has to wait.
  */
 export type StudioParityGate =
-  | { kind: "matching" | "match-failed" | "not-matched" }
+  | { kind: "matching" | "match-failed" | "not-matched" | "home-check" }
   | { kind: "compare"; count: number };
 
 export function parityGate(
@@ -22,6 +22,8 @@ export function parityGate(
   if (match?.status === "matching") return { kind: "matching" };
   if (match?.status === "failed") return { kind: "match-failed" };
   if (match?.status !== "done") return { kind: "not-matched" };
+  // The agents' home check of what matching left over is part of finishing Parity.
+  if (doc.homeCheck?.status === "checking") return { kind: "home-check" };
   if (!whole) return null;
   const withOld = new Set(
     inventory.flatMap((m) =>

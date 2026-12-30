@@ -78,6 +78,7 @@ export function UnclearRow({
   onRetire,
   picked,
   onPick,
+  evidence,
 }: {
   name: string;
   module: string;
@@ -87,6 +88,8 @@ export function UnclearRow({
   busy: boolean;
   onConfirm: (capabilityId: string | null) => void;
   onRetire: () => void;
+  /** What the agents' home check found: the new app's files, or what it looked at. */
+  evidence?: string;
   /** Ticked for a bulk action. */
   picked?: boolean;
   onPick?: (on: boolean) => void;
@@ -111,8 +114,9 @@ export function UnclearRow({
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{name}</p>
-        <p className="truncate text-2xs text-muted-foreground">
+        <p className="truncate text-2xs text-muted-foreground" title={evidence}>
           {module} · best guess: {guessLabel ?? "not in the new app yet"}
+          {evidence ? ` · ${evidence}` : ""}
         </p>
       </div>
       <select
