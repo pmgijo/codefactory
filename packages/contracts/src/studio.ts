@@ -542,6 +542,8 @@ export const StudioDoc = z.object({
   changedSystems: z.array(z.string().min(1).max(300)).max(1_000).default([]),
   /** Systems the old app calls that the new app won't call at all, so calls to them aren't missed. */
   droppedSystems: z.array(z.string().min(1).max(300)).max(5_000).default([]),
+  /** Systems the person said must keep getting exactly today's calls (the default, said out loud). */
+  sameSystems: z.array(z.string().min(1).max(300)).max(5_000).default([]),
   /** Systems marked no longer called that the new app's code still seems to call, with where. */
   droppedCalled: z
     .array(

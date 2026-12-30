@@ -400,6 +400,10 @@ export class StudioLegacy {
           ...keep(d.droppedSystems),
           ...req.items.filter((i) => i.state === "dropped").map((i) => i.system),
         ],
+        sameSystems: [
+          ...keep(d.sameSystems),
+          ...req.items.filter((i) => i.state === "same").map((i) => i.system),
+        ],
       };
     });
     // Whether the new app still calls a system marked no longer called, looked for in its code.

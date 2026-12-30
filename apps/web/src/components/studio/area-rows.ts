@@ -163,18 +163,28 @@ export function systemsCalled(view: StudioView): {
   calls: string[];
   changed: boolean;
   state: "same" | "changed" | "dropped";
+  /** The person chose for it, rather than it standing at the default. */
+  decided: boolean;
 }[] {
   const changed = new Set(view.doc.changedSystems.map((s) => s.toLowerCase()));
   const dropped = new Set((view.doc.droppedSystems ?? []).map((s) => s.toLowerCase()));
+  const same = new Set((view.doc.sameSystems ?? []).map((s) => s.toLowerCase()));
   const out = new Map<
     string,
-    { name: string; calls: string[]; changed: boolean; state: "same" | "changed" | "dropped" }
+    {
+      name: string;
+      calls: string[];
+      changed: boolean;
+      state: "same" | "changed" | "dropped";
+      decided: boolean;
+    }
   >();
   for (const c of view.legacy.inventory.flatMap((m) => m.contracts)) {
     const name = c.system || c.name;
     const key = name.toLowerCase();
     const state = dropped.has(key) ? "dropped" : changed.has(key) ? "changed" : "same";
-    const at = out.get(key) ?? { name, calls: [], changed: changed.has(key), state };
+    const decided = state !== "same" || same.has(key);
+    const at = out.get(key) ?? { name, calls: [], changed: changed.has(key), state, decided };
     at.calls.push(c.target || c.name);
     out.set(key, at);
   }

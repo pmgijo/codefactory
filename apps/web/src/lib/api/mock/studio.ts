@@ -559,6 +559,10 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
             ...keep(d.droppedSystems),
             ...req.items.filter((i) => i.state === "dropped").map((i) => i.system),
           ],
+          sameSystems: [
+            ...keep(d.sameSystems),
+            ...req.items.filter((i) => i.state === "same").map((i) => i.system),
+          ],
         };
       }),
     setSystem: (projectId, system, changed) =>

@@ -259,7 +259,13 @@ export const StudioSystemState = z.enum(["same", "changed", "dropped"]);
 export type StudioSystemState = z.infer<typeof StudioSystemState>;
 export const SetStudioSystemsRequest = z.object({
   items: z
-    .array(z.object({ system: z.string().trim().min(1).max(300), state: StudioSystemState }))
+    .array(
+      z.object({
+        system: z.string().trim().min(1).max(300),
+        /** "unset" takes a choice back (Undo), leaving the system undecided. */
+        state: z.union([StudioSystemState, z.literal("unset")]),
+      }),
+    )
     .min(1)
     .max(5_000),
 });

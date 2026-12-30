@@ -67,8 +67,14 @@ describe("the areas list", () => {
       },
     } as unknown as StudioView;
     expect(systemsCalled(view)).toEqual([
-      { name: "Send email", calls: ["Send email"], changed: false, state: "same" },
-      { name: "Valuer", calls: ["POST /a", "GET /b"], changed: true, state: "changed" },
+      { name: "Send email", calls: ["Send email"], changed: false, state: "same", decided: false },
+      {
+        name: "Valuer",
+        calls: ["POST /a", "GET /b"],
+        changed: true,
+        state: "changed",
+        decided: true,
+      },
     ]);
   });
 });

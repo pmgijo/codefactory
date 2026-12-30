@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { useStudioAction } from "@/lib/studio";
+import { cn } from "@/lib/utils";
 import { systemsCalled } from "./area-rows";
 import { kindOf, SYSTEM_KINDS } from "./system-groups";
 
@@ -58,7 +59,7 @@ function StateSelect({
 export function DownstreamSystems({ projectId, view }: { projectId: string; view: StudioView }) {
   const set = useStudioAction(
     projectId,
-    (c, id, items: { system: string; state: StudioSystemState }[]) =>
+    (c, id, items: { system: string; state: StudioSystemState | "unset" }[]) =>
       c.studio.setSystems(id, { items }),
   );
   const systems = useMemo(() => systemsCalled(view), [view]);
@@ -78,13 +79,27 @@ export function DownstreamSystems({ projectId, view }: { projectId: string; view
       const k = kindOf(s.name, s.calls);
       by.set(k, [...(by.get(k) ?? []), s]);
     }
-    return SYSTEM_KINDS.flatMap((k) => (by.get(k) ? [{ kind: k, list: by.get(k) ?? [] }] : []));
+    // Within a kind, what still needs a choice comes first; what's decided sinks, faded.
+    const order = (list: System[]) =>
+      [...list].sort(
+        (a, b) => Number(a.decided) - Number(b.decided) || a.name.localeCompare(b.name),
+      );
+    const kinds = SYSTEM_KINDS.flatMap((k) =>
+      by.get(k) ? [{ kind: k, list: order(by.get(k) ?? []) }] : [],
+    );
+    // A kind with every system decided moves below the rest.
+    return kinds.sort(
+      (a, b) => Number(a.list.every((s) => s.decided)) - Number(b.list.every((s) => s.decided)),
+    );
   }, [shown]);
   if (systems.length === 0) return null;
   const apply = (list: System[], state: StudioSystemState) => {
-    const todo = list.filter((s) => s.state !== state);
+    const todo = list.filter((s) => s.state !== state || !s.decided);
     if (todo.length === 0) return;
-    const was = todo.map((s) => ({ system: s.name, state: s.state }));
+    const was = todo.map((s) => ({
+      system: s.name,
+      state: s.decided ? s.state : ("unset" as const),
+    }));
     set.mutate(
       todo.map((s) => ({ system: s.name, state })),
       {
@@ -211,10 +226,13 @@ function Kind({
   const [open, setOpen] = useState(false);
   const Arrow = open || openAtFirst ? ChevronDown : ChevronRight;
   const names = list.map((s) => s.name);
-  const counts = STATES.map((s) => [s, list.filter((x) => x.state === s.key).length] as const)
-    .filter(([, n]) => n > 0)
-    .map(([s, n]) => `${n} ${s.label.toLowerCase()}`)
-    .join(" · ");
+  const undecided = list.filter((x) => !x.decided).length;
+  const counts = [
+    undecided > 0 ? `${undecided} to decide` : "all decided",
+    ...STATES.map((s) => [s, list.filter((x) => x.decided && x.state === s.key).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([s, n]) => `${n} ${s.label.toLowerCase()}`),
+  ].join(" · ");
   return (
     <li>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-muted/25 px-4 py-1.5 text-xs">
@@ -245,7 +263,13 @@ function Kind({
       {(open || openAtFirst) && (
         <ul className="divide-y divide-border/60">
           {list.map((s) => (
-            <li key={s.name} className="flex min-h-10 items-center gap-3 px-4 py-1.5 text-xs">
+            <li
+              key={s.name}
+              className={cn(
+                "flex min-h-10 items-center gap-3 px-4 py-1.5 text-xs",
+                s.decided && "bg-muted/30 opacity-60 hover:opacity-100",
+              )}
+            >
               <input
                 type="checkbox"
                 aria-label={`Pick ${s.name}`}
