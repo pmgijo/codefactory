@@ -540,6 +540,9 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           ...d.areaWork.filter((w) => w.areaId !== areaId),
         ],
       })),
+    // The mock's vision file belongs to the mock factory, which saves it on its own.
+    saveVision: async (projectId) => view(projectId),
+    undoVisionSave: async (projectId) => view(projectId),
     runHomeCheck: async (projectId) => view(projectId),
     keepInFocus: async (projectId) => view(projectId),
     setSystems: (projectId, req) =>

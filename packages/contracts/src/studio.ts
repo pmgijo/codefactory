@@ -512,7 +512,7 @@ export const StudioDoc = z.object({
     .object({ hash: z.string().max(64), at: Timestamp })
     .nullable()
     .default(null),
-  vision: StudioVision.default({ draft: null, talk: null, check: null }),
+  vision: StudioVision.default({ draft: null, talk: null, check: null, previous: null }),
   sources: z.array(StudioSource).default([]),
   /** Newest first, at most `STUDIO_SCANS_KEPT`. */
   scans: z.array(StudioScan).default([]),

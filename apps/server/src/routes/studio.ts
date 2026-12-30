@@ -22,6 +22,7 @@ import {
   ReworkStudioChangeRequest,
   RunStudioHomeCheckRequest,
   RunStudioScanRequest,
+  SaveStudioVisionRequest,
   SayInVisionTalkRequest,
   ScanLegacyModuleRequest,
   SetStudioFocusRequest,
@@ -125,6 +126,12 @@ export function projectStudioRoutes(s: AppServices) {
       c.json<StudioView>(
         wire(s.studio.currentApp.drop(id(c), c.req.param("itemId"), c.req.valid("json").dropped)),
       ),
+    )
+    .put("/:id/studio/vision", jsonBody(SaveStudioVisionRequest), (c) =>
+      c.json<StudioView>(wire(s.studio.vision.save(id(c), c.req.valid("json").contents))),
+    )
+    .post("/:id/studio/vision/undo", (c) =>
+      c.json<StudioView>(wire(s.studio.vision.undoSave(id(c)))),
     )
     .post("/:id/studio/vision/draft", jsonBody(DraftStudioVisionRequest), (c) =>
       c.json<StudioView>(wire(s.studio.vision.draft(id(c), c.req.valid("json").paragraph))),

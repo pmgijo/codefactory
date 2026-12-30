@@ -5,9 +5,10 @@ import {
   type StudioView,
   type StudioVisionDraft,
   visionForReading,
+  visionSectionCount,
 } from "@codefactory/contracts";
 import { badRequest, conflict } from "../errors";
-import { readVision, visionFile as visionFilePath } from "../factory/vision";
+import { readVision, visionFile as visionFilePath, writeVision } from "../factory/vision";
 import { VISION_SYSTEM, type VisionSource, visionMarkdown, visionPrompt } from "./prompts";
 import type { StudioService } from "./studio-service";
 import { saidInTalk, talkBusy } from "./vision-talk";
@@ -64,6 +65,41 @@ export class StudioVision {
 
   private setDraft(projectId: string, draft: StudioVisionDraft | null): void {
     this.studio.update(projectId, (doc) => ({ ...doc, vision: { ...doc.vision, draft } }));
+  }
+
+  /**
+   * Save the vision from Studio: the file on this computer only (never a pull request), keeping
+   * what it was for one step of Undo. A save that would leave a vision with sections with none is
+   * refused, and the file stays as it was.
+   */
+  save(projectId: string, contents: string): StudioView {
+    const project = this.studio.deps.project(projectId);
+    const was = readVision(project);
+    if (!contents.trim())
+      throw badRequest("The vision can't be saved empty", "studio_vision_empty");
+    if (was.exists && visionSectionCount(was.contents) > 0 && visionSectionCount(contents) === 0)
+      throw badRequest(
+        `This would leave the vision with no sections (it has ${visionSectionCount(was.contents)}). Sections start with "## ". Nothing was saved.`,
+        "studio_vision_no_sections",
+      );
+    writeVision(project, contents);
+    if (was.exists && was.contents !== contents) {
+      const at = this.studio.now().toISOString();
+      this.studio.update(projectId, (doc) => ({
+        ...doc,
+        vision: { ...doc.vision, previous: { contents: was.contents, at } },
+      }));
+    }
+    return this.studio.view(projectId);
+  }
+
+  /** Put back the vision as it was before the last save from Studio. */
+  undoSave(projectId: string): StudioView {
+    const prev = this.studio.doc(projectId).vision.previous;
+    if (!prev) throw conflict("There's no earlier save to go back to", "studio_vision_no_undo");
+    writeVision(this.studio.deps.project(projectId), prev.contents);
+    this.studio.update(projectId, (doc) => ({ ...doc, vision: { ...doc.vision, previous: null } }));
+    return this.studio.view(projectId);
   }
 
   /** Start drafting from a paragraph; the draft fills in when the agent answers. */

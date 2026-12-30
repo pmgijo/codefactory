@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { factoryKeys, useVision } from "@/lib/factory";
 import { useProject } from "@/lib/queries";
+import { studioKeys } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 /** Where the vision editor keeps its preview's width, per browser. */
@@ -128,6 +129,7 @@ export function VisionEditor({
   proposed,
   onSaved,
   compact = false,
+  local = false,
   onCancel,
   renderPreview,
   renderNotice,
@@ -143,6 +145,8 @@ export function VisionEditor({
   compact?: boolean;
   proposed?: { key: string; contents: string } | null;
   onSaved?: (contents: string) => void;
+  /** Product Studio: save on this computer only, never as a pull request. */
+  local?: boolean;
 }) {
   const client = useClient();
   const queryClient = useQueryClient();
@@ -174,7 +178,12 @@ export function VisionEditor({
     localStorage.setItem(PREVIEW_WIDTH_KEY, String(width));
   };
   const save = useMutation({
-    mutationFn: () => client.factory.saveVision(projectId, draft ?? ""),
+    mutationFn: async () => {
+      if (!local) return client.factory.saveVision(projectId, draft ?? "");
+      const view = await client.studio.saveVision(projectId, draft ?? "");
+      queryClient.setQueryData(studioKeys.view(projectId), view);
+      return { ...(await client.factory.vision(projectId)), pr: null, shareError: null };
+    },
     onSuccess: (res) => {
       setReview(false);
       queryClient.setQueryData(factoryKeys.vision(projectId), res);

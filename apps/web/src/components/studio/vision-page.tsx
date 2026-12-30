@@ -1,5 +1,5 @@
 import { replaceGoal, type StudioView } from "@codefactory/contracts";
-import { ArrowLeft, ChevronRight, MessagesSquare, Pencil, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronRight, MessagesSquare, Pencil, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VisionEditor } from "@/components/factory/vision-editor";
 import { Button } from "@/components/ui/button";
@@ -139,6 +139,9 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
   // What the project is shapes the agent's questions, so it is asked first, once.
   const older = view.doc.sources.some((s) => s.kind === "legacy" || s.kind === "site");
   const start = showTalk && !talk && !view.doc.start && !view.doc.codebase && !older;
+  const undo = useStudioCommand(projectId, (c, id) => c.studio.undoVisionSave(id), {
+    success: "The vision is back as it was before your last save",
+  });
   const done = () => {
     if (draft) discard.mutate();
     setEditing(false);
@@ -162,6 +165,16 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
             <Sparkles /> Draft from a paragraph
           </Button>
         )}
+        {!edit && !draft && !showForm && view.doc.vision.previous && (
+          <Button
+            variant="ghost"
+            disabled={undo.isPending}
+            title="Put the vision back as it was before your last save here"
+            onClick={() => undo.mutate()}
+          >
+            <Undo2 /> Undo last save
+          </Button>
+        )}
         {!edit && !draft && !showForm && (
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil /> {exists ? "Edit" : "Write it yourself"}
@@ -182,6 +195,7 @@ export function VisionPage({ projectId, view }: { projectId: string; view: Studi
         <VisionEditor
           projectId={projectId}
           compact
+          local
           proposed={
             draft?.status === "ready"
               ? { key: draft.updatedAt, contents: draft.contents }

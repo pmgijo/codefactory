@@ -6,7 +6,6 @@ import {
 } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson, eachLimited } from "./ask";
-import { searchCode, unitsOf, wordsOf } from "./code-index";
 import { readInventory, writeModule } from "./legacy-files";
 import { upTo } from "./lenient";
 import type { StudioService } from "./studio-service";
@@ -23,6 +22,7 @@ import type { StudioService } from "./studio-service";
 
 const BATCH = 12;
 const LANES = 3;
+const FLUSH = 200;
 
 const Answer = z.object({
   items: upTo(
@@ -116,18 +116,21 @@ export class StudioHomeChecker {
         : // Tagged outside the focus already needs no check; one checked under this focus is done.
           featureInFocus(f, doc.focus) && f.homeCheck?.focusKey !== fk,
     );
-    this.set(projectId, {
-      status: "checking",
-      basis,
-      step: "Starting",
-      done: 0,
-      total: todo.length,
-      outside: 0,
-      placed: 0,
-      missing: 0,
-      error: null,
-    });
+    // Marked running before anything is saved, so a view built meanwhile never starts it twice.
     this.studio.runInBackground(projectId, "home-check", async () => {
+      this.set(projectId, {
+        status: "checking",
+        basis,
+        step: "Starting",
+        done: 0,
+        total: todo.length,
+        outside: 0,
+        placed: 0,
+        missing: 0,
+        error: null,
+      });
+      // The page answers first; the work goes on after.
+      await new Promise<void>((resolve) => setImmediate(resolve));
       try {
         await this.check(projectId, root, todo);
         const now = this.studio.doc(projectId).homeCheck;
@@ -157,7 +160,6 @@ export class StudioHomeChecker {
       })),
     );
     const known = new Set(caps.map((c) => c.id));
-    const index = unitsOf(doc.appProfiles);
     const focus = doc.focus;
     const focusLine = focus
       ? `${focus.label || focus.products.join(", ")}${focus.journeys.length ? ` (journeys: ${focus.journeys.join(", ")})` : ""}`
@@ -166,14 +168,23 @@ export class StudioHomeChecker {
     for (let i = 0; i < todo.length; i += BATCH) groups.push(todo.slice(i, i + BATCH));
     let done = 0;
     const tally = { outside: 0, placed: 0, missing: 0 };
+    // Findings are written a few hundred at a time: each write makes the page fetch the old app's
+    // features again, which is large.
+    const pending = new Map<string, NonNullable<StudioLegacyFeature["homeCheck"]>>();
+    const flush = () => {
+      this.save(root, pending);
+      pending.clear();
+    };
     await eachLimited(groups, LANES, async (group) => {
+      // The server stays free to answer between batches, even when every answer is already saved.
+      await new Promise<void>((resolve) => setImmediate(resolve));
       const prompt = [
         `The new app is being built for this focus: ${focusLine}. It doesn't need what only serves other products or journeys.`,
         "",
         "For each feature of the old app below:",
         `1. "fit": "in" when it serves the focus (shared things such as signing in, customer details or documents serve every product), "out" when it only serves other products or journeys.`,
         `2. When it fits: "id", the capability of the new app below that does the same job, judged by what it does, not by its words. Old apps name things with short forms: work out what one stands for from the feature's own text (a net income calculator, for one, is part of serviceability). null when the new app doesn't do it yet.`,
-        `3. "files": up to 3 of the new app's files that show it, from the capability's files or the code found for the feature; empty when none.`,
+        `3. "files": up to 3 of the new app's files that show it, from the capability's files; empty when none.`,
         `4. "reason": one short line on why.`,
         "",
         'Answer as {"items": [{"n", "fit", "id", "files", "reason"}]}, one per feature.',
@@ -183,13 +194,10 @@ export class StudioHomeChecker {
         "",
         "## Features of the old app",
         ...group.flatMap(({ module, f }, n) => {
-          const found = searchCode(root, index, wordsOf(`${f.name} ${f.summary}`, 8)).slice(0, 3);
           return [
             `${n + 1}. ${f.name} (${module}): ${f.summary}`,
             ...f.rules.slice(0, 3).map((r) => `   Rule: ${r.statement}`),
-            ...(found.length > 0
-              ? found.map((s) => `   Found in the new app: ${s.at}`)
-              : ["   (a search of the new app's code found nothing)"]),
+            ...f.code.slice(0, 2).map((c) => `   Old code: ${c.path}`),
           ];
         }),
       ].join("\n");
@@ -225,7 +233,8 @@ export class StudioHomeChecker {
           else if (id) tally.placed++;
           else tally.missing++;
         }
-        this.save(root, found);
+        for (const [id, h] of found) pending.set(id, h);
+        if (pending.size >= FLUSH) flush();
       }
       this.set(projectId, {
         done,
@@ -233,6 +242,7 @@ export class StudioHomeChecker {
         step: `Placing old features: ${done.toLocaleString()} of ${todo.length.toLocaleString()} checked, ${tally.placed.toLocaleString()} found in the new app, ${tally.outside.toLocaleString()} outside the focus`,
       });
     });
+    flush();
   }
 
   /** Write the check's findings: a home becomes the best guess; nothing is confirmed. */

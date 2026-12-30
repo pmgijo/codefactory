@@ -95,6 +95,10 @@ export interface StudioApi {
   runHomeCheck(projectId: string, featureIds: string[]): Promise<StudioView>;
   /** Bring old features the agents set aside as outside the focus back in. */
   keepInFocus(projectId: string, featureIds: string[]): Promise<StudioView>;
+  /** Save the vision from Studio, on this computer only; refused if it would leave no sections. */
+  saveVision(projectId: string, contents: string): Promise<StudioView>;
+  /** Put back the vision as it was before the last save from Studio. */
+  undoVisionSave(projectId: string): Promise<StudioView>;
   /** Say what becomes of many systems the old app calls at once. */
   setSystems(projectId: string, req: SetStudioSystemsRequest): Promise<StudioView>;
   /** Map the current state of the code (only units that changed); 409 while it runs. */
@@ -217,6 +221,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     findAreas: (id) => post(`${base(id)}/areas`, {}, asView),
     updateArea: (id, a, req) => call("PUT", `${base(id)}/areas/${enc(a)}`, req, asView),
     analyseArea: (id, a) => post(`${base(id)}/areas/${enc(a)}/analyse`, {}, asView),
+    saveVision: (id, contents) => call("PUT", `${base(id)}/vision`, { contents }, asView),
+    undoVisionSave: (id) => post(`${base(id)}/vision/undo`, {}, asView),
     runHomeCheck: (id, featureIds) => post(`${base(id)}/legacy/home-check`, { featureIds }, asView),
     keepInFocus: (id, featureIds) =>
       post(`${base(id)}/legacy/keep-in-focus`, { featureIds }, asView),

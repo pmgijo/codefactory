@@ -127,8 +127,22 @@ export const StudioVision = z.object({
   draft: StudioVisionDraft.nullable().default(null),
   talk: StudioVisionTalk.nullable().default(null),
   check: StudioGoalCheck.nullable().default(null),
+  /** The vision as it was before the last save from Studio, for one step of Undo. */
+  previous: z
+    .object({ contents: z.string().max(200_000), at: z.string().max(40) })
+    .nullable()
+    .default(null),
 });
 export type StudioVision = z.infer<typeof StudioVision>;
+
+/** Save the vision from Studio: on this computer only, never shared. */
+export const SaveStudioVisionRequest = z.object({ contents: z.string().min(1).max(200_000) });
+export type SaveStudioVisionRequest = z.infer<typeof SaveStudioVisionRequest>;
+
+/** The `##` sections of a vision file, the way Studio shows them. */
+export function visionSectionCount(markdown: string): number {
+  return markdown.split(/\r?\n/).filter((l) => /^##\s+\S/.test(l)).length;
+}
 
 /** Say something in the vision brainstorm. */
 export const SayInVisionTalkRequest = z.object({ text: Text(8_000).min(1) });
