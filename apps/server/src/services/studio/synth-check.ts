@@ -76,6 +76,10 @@ export async function checkCode(
   if (claims.length > 0) say();
   const turns = new Map<string, StudioDebateTurn>();
   await verifyClaims(studio, projectId, claims, {
+    // From the evals: what a gap check got wrong before.
+    rules: [
+      'Before calling something missing, or a script fake, look at the back end, the tests and the whole script, not only the buttons on a screen or a summary it prints. When only one layer is shown (the screens or the back end), say the other is unverified and answer "unsure" rather than "missing".',
+    ],
     onUsage: log.usage,
     running: run.stillRunning,
     onStart: (c) => {

@@ -20,11 +20,30 @@ export function focusKey(focus: StudioFocus | null): string {
   return `${norm(focus.products)}/${norm(focus.journeys)}`.slice(0, 400);
 }
 
-/** Whether an old feature counts for the focus: its tags say so, and the check didn't set it aside. */
+const TEST_NAME = /\b(tests?|mocks?|fixtures?|stubs?|fakes?|test data|sample data)\b/i;
+const TEST_PATH =
+  /(^|\/)(__tests__|__mocks__|tests?|specs?|fixtures?|mocks?|testdata)(\/|$)|\.(test|spec|stories)\.[a-z]+$/i;
+
+/**
+ * Whether an old "feature" is test code or mock data, such as test fixtures: named so, or found
+ * only in test folders and files. It is no feature of the product, so it counts for no focus.
+ */
+export function isTestCode(f: Partial<Pick<StudioLegacyFeature, "name" | "code">>): boolean {
+  if (f.name && TEST_NAME.test(f.name)) return true;
+  const paths = (f.code ?? []).map((r) => r.path);
+  return paths.length > 0 && paths.every((p) => TEST_PATH.test(p));
+}
+
+/**
+ * Whether an old feature counts for the focus: its tags say so, the check didn't set it aside,
+ * and it isn't test code.
+ */
 export function featureInFocus(
-  f: Pick<StudioLegacyFeature, "scope" | "homeCheck">,
+  f: Pick<StudioLegacyFeature, "scope" | "homeCheck"> &
+    Partial<Pick<StudioLegacyFeature, "name" | "code">>,
   focus: StudioFocus | null,
 ): boolean {
+  if (isTestCode(f)) return false;
   if (!inFocus(f.scope, focus)) return false;
   const h = f.homeCheck;
   return !(h && h.fit === "out" && !h.keep && h.focusKey === focusKey(focus) && h.focusKey !== "");

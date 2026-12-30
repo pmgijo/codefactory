@@ -186,6 +186,8 @@ export interface StudioApi {
   clearBrainstorm(projectId: string, targetId: string): Promise<StudioView>;
   /** One GitHub issue per accepted story, for the factory; 409 `studio_handoff_unavailable`. */
   handStories(projectId: string, storyIds: string[]): Promise<HandStudioStoriesResponse>;
+  /** Tag again, with the latest rules, what the person hasn't confirmed; 409 while tagging runs. */
+  retagScopes(projectId: string): Promise<StudioView>;
   /** Draft a proposed story for each gap accepted earlier that has none. */
   draftGapStories(projectId: string): Promise<StudioView>;
   /** The project's evals: runs of the checks of the agent steps' saved results. */
@@ -285,6 +287,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     handStories: (id, storyIds) =>
       post(`${base(id)}/stories/hand`, { storyIds }, (v) => HandStudioStoriesResponse.parse(v)),
     draftGapStories: (id) => post(`${base(id)}/changes/draft-stories`, {}, asView),
+    retagScopes: (id) => post(`${base(id)}/scopes/retag`, {}, asView),
     evals: (id) => get(`${base(id)}/evals`, asEvals),
     runEvals: (id) => post(`${base(id)}/evals`, {}, asEvals),
     markEval: (id, req) => post(`${base(id)}/evals/mark`, req, asEvals),

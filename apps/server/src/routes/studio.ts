@@ -279,6 +279,10 @@ export function projectStudioRoutes(s: AppServices) {
       .post("/:id/studio/scopes/keep", (c) =>
         c.json<StudioView>(wire(s.studio.scope.keepGuesses(id(c)))),
       )
+      // Tag again, with the latest rules, everything the person hasn't confirmed.
+      .post("/:id/studio/scopes/retag", (c) =>
+        c.json<StudioView>(wire(s.studio.scope.retag(id(c)))),
+      )
       .put("/:id/studio/scopes", jsonBody(SetStudioScopesRequest), (c) =>
         c.json<StudioView>(wire(s.studio.scope.setScopes(id(c), c.req.valid("json")))),
       )

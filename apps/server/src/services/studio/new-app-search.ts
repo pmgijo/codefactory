@@ -47,6 +47,7 @@ export async function searchNewApp(
       `The old app does this: ${what.subject}${what.says ? `: ${what.says}` : ""}`,
       "A search of the whole new app found the code below. Does any of it do the same job?",
       'Set "found" to true only when the code plainly does it, and "same" to true when it does it with the same outcome for the person. "at" is "path:line" of where it does it (one of the places below), or null. "says" is one plain sentence on what the new app does.',
+      'Check the conditions too, such as who owns a record before a replace-style step changes it: doing the job without the old app\'s conditions is not the same. When it does only part of the job, "found" is true and "same" false, and "says" names the part that is missing.',
       "",
       'Answer as {"found", "same", "at", "says"}.',
       "",

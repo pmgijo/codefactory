@@ -13,7 +13,7 @@ import type {
 } from "@codefactory/contracts";
 import { scopeChoices } from "@codefactory/contracts";
 import { z } from "zod";
-import { badRequest } from "../errors";
+import { badRequest, conflict } from "../errors";
 import { askJson, eachLimited } from "./ask";
 import { readInventory, writeModule } from "./legacy-files";
 import { text, upTo } from "./lenient";
@@ -32,6 +32,16 @@ import { visionForScan } from "./vision";
 const BATCH = 60;
 const SYSTEM =
   "You sort the features of a business application by the product and customer journey they serve. Answer with one JSON object and nothing else.";
+
+/**
+ * Rules from the evals, for what is tagged from now on (what the agents tagged before keeps its
+ * saved answer until the person asks to tag again).
+ */
+const TAG_RULES = [
+  'A generic piece used by several products, such as shared form parts, a common account model or a status filter across products, is "shared", not left without a product.',
+  "Tag a feature shared only when the text shows several products use it; a feature for one product, such as one product's pricing editor, gets that product.",
+  "When the text never refers to a product or a journey, leave both empty and shared false: don't default to shared or to an origination journey.",
+];
 
 const Tags = z.object({
   items: upTo(
@@ -189,21 +199,57 @@ export class StudioScopeTagger {
     );
   }
 
-  private async tagAll(projectId: string) {
+  /**
+   * Tag again everything the person hasn't confirmed, with the latest rules (their ask, from
+   * Evals): confirmed tags stay, the rest may change. 409 while tagging runs.
+   */
+  retag(projectId: string): StudioView {
+    if (this.studio.isRunning(projectId, "scope"))
+      throw conflict("Tagging is already running", "studio_scope_running");
+    this.set(projectId, {
+      status: "tagging",
+      step: "Tagging again with the latest rules",
+      error: null,
+    });
+    this.studio.runInBackground(projectId, "scope", async () => {
+      try {
+        await this.tagAll(projectId, true);
+        this.crossCheck(projectId);
+        this.set(projectId, { status: "done", step: null, at: this.studio.now().toISOString() });
+      } catch (error) {
+        this.set(projectId, { status: "failed", step: null, error: String(error) });
+      }
+    });
+    return this.studio.view(projectId);
+  }
+
+  /**
+   * Tag what isn't confirmed. What the agents tagged before is asked as before, so the saved
+   * answers are reused and those tags stay; what was never tagged, or everything when the person
+   * asks (`latest`), is asked with the latest rules.
+   */
+  private async tagAll(projectId: string, latest = false) {
     const root = this.root(projectId);
     const doc = this.studio.doc(projectId);
     const inventory = readInventory(root);
     const todo = [...oldItems(inventory), ...newItems(doc)].filter((i) => !i.scope?.confirmed);
     if (todo.length === 0) return;
-    const batches: Item[][] = [];
-    for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+    const before = latest ? [] : todo.filter((i) => i.scope);
+    const fresh = latest ? todo : todo.filter((i) => !i.scope);
+    const batches: { items: Item[]; v2: boolean }[] = [];
+    const slices = (items: Item[], v2: boolean) => {
+      for (let i = 0; i < items.length; i += BATCH)
+        batches.push({ items: items.slice(i, i + BATCH), v2 });
+    };
+    slices(before, false);
+    slices(fresh, true);
     const tags = new Map<string, StudioScope>();
     const known = () => {
       const c = scopeChoices([...tags.values()]);
       return { products: c.products.map((p) => p.name), journeys: c.journeys.map((j) => j.name) };
     };
     let done = 0;
-    const ask = async (batch: Item[]) => {
+    const ask = async ({ items: batch, v2 }: { items: Item[]; v2: boolean }) => {
       const names = known();
       const asked = await askJson(
         this.studio,
@@ -214,6 +260,7 @@ export class StudioScopeTagger {
           "For each feature below, say which product it serves (such as a home loan, a credit card or a personal loan) and which customer journey (such as origination, top-up, variation or servicing).",
           'Set "shared" to true for what every product uses alike, such as identity checks, the credit bureau, document storage or sign-in; then product and journey may be empty.',
           "Use short names in Title Case. Leave a name empty when the text doesn't tell. Set confidence to low when you are guessing.",
+          ...(v2 ? TAG_RULES : []),
           names.products.length > 0
             ? `Reuse these names where they fit: products ${names.products.join(", ")}; journeys ${names.journeys.join(", ") || "none yet"}.`
             : "",

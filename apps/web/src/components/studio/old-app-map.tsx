@@ -1,5 +1,5 @@
 import type { StudioLegacyFeature, StudioLegacyModule, StudioView } from "@codefactory/contracts";
-import { featureInFocus, refText } from "@codefactory/contracts";
+import { featureInFocus, isTestCode, refText } from "@codefactory/contracts";
 import { ChevronRight, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -237,7 +237,9 @@ export function OldAppMap({ projectId, view }: { projectId: string; view: Studio
               <span>
                 <span className="font-medium text-foreground">{t.f.name}</span> · {t.m.module} ·{" "}
                 {plural(t.f.rules.length, "rule")} · {scopeWords(t.f.scope)}
-                {!featureInFocus(t.f, focus) && " · outside the focus"}
+                {isTestCode(t.f)
+                  ? " · test code, not a feature"
+                  : !featureInFocus(t.f, focus) && " · outside the focus"}
                 {t.f.code[0] && <> · {refText(t.f.code[0])}</>}
               </span>
             )}

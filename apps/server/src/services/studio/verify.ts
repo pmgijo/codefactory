@@ -167,6 +167,8 @@ export async function verifyClaims(
     onVerdict: (claim: Claim, verdict: Verdict | null, error: string | null) => void;
     onStart?: (claim: Claim) => void;
     running?: () => boolean;
+    /** More rules for the judge, for one caller (other callers' prompts stay as they were). */
+    rules?: string[];
   },
 ): Promise<void> {
   const root = studio.deps.project(projectId).path;
@@ -233,6 +235,7 @@ export async function verifyClaims(
           "",
           "A description that names a problem reports it: that is built only once the problem is gone.",
           "Follow it the whole way. Where one part calls another, compare each field sent with what the other side requires, keeps and answers: a request that would be refused, or a value dropped on the way, isn't working, however finished each side looks.",
+          ...(opts.rules ?? []),
           "",
           '- "built": the code does it, from what the person sees to where it is stored or sent.',
           '- "partial": some of it works, but there is something people came to do that they can\'t; "line" says exactly what. A difference in content, wording, layout, or one shown detail is not that: answer "built" and mention it in "line".',

@@ -1,10 +1,11 @@
 import { join } from "node:path";
-import type {
-  EvalSample,
-  StudioCapability,
-  StudioCodeRef,
-  StudioDoc,
-  StudioLegacyFeature,
+import {
+  type EvalSample,
+  isTestCode,
+  type StudioCapability,
+  type StudioCodeRef,
+  type StudioDoc,
+  type StudioLegacyFeature,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import type { EvalCheck, EvalItem } from "../evals/evals-service";
@@ -137,7 +138,9 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
       if (!root) return "Add the old app first.";
       const inventory = readInventory(project);
       const features = inventory.flatMap((m) =>
-        m.features.filter((f) => f.scope && !f.scope.confirmed).map((f) => ({ m, f })),
+        m.features
+          .filter((f) => f.scope && !f.scope.confirmed && !isTestCode(f))
+          .map((f) => ({ m, f })),
       );
       if (features.length === 0) return "No agent tags saved yet.";
       // The old app's modules as search units, so callers are looked for where they are likely.

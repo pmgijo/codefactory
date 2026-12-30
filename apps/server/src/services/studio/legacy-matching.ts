@@ -96,6 +96,7 @@ async function lookInCode(
       [
         "Each feature below of the old app matched no capability of the new app at first. Under each is the new app's code that a search found for it.",
         'For each, name the capability of the new app that does the same job ("id"), or null when the code shows the new app doesn\'t do it yet. Set "sure" to true only when the code plainly shows it.',
+        'Match on what the feature does (reads, checks, overwrites, reports, and which data), never on a shared name alone. Set "sure" only when the capability does the feature\'s whole job; one that covers only part of it is a suggestion ("sure" false). Place it at the stage of the journey where it really runs, not a similar-sounding one, such as back-office handling placed on a pre-assessment check.',
         "",
         'Answer as {"items": [{"n", "id", "sure"}]}, one per feature.',
         "",

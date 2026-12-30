@@ -561,6 +561,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     undoVisionSave: async (projectId) => view(projectId),
     runHomeCheck: async (projectId) => view(projectId),
     draftGapStories: async (projectId) => view(projectId),
+    retagScopes: async (projectId) => view(projectId),
     // The mock has no agents to check results with: evals show as never run.
     evals: async (projectId) => EvalsView.parse({ projectId, checks: MOCK_EVAL_CHECKS }),
     runEvals: async (projectId) => EvalsView.parse({ projectId, checks: MOCK_EVAL_CHECKS }),
