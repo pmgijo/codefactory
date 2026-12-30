@@ -13,7 +13,7 @@ import {
 import { z } from "zod";
 import { conflict } from "../errors";
 import { askJson, eachLimited } from "./ask";
-import { type CodeUnit, searchCode, searchTerms, unitsOf } from "./code-index";
+import { type CodeUnit, searchCodeAsync, searchTerms, unitsOf } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { someText, text, upTo } from "./lenient";
@@ -103,7 +103,7 @@ export function legacyByCapability(
 interface Check {
   id: string;
   /** Built when its turn comes, so planning a large compare never holds up the server. */
-  prompt: () => string;
+  prompt: () => Promise<string>;
   contracts: StudioContract[];
   roots: { current: string; legacy: string };
   units: CodeUnit[];
@@ -261,7 +261,7 @@ export class StudioParityWork {
       projectId,
       "studio.parity",
       SYSTEM,
-      t.prompt(),
+      await t.prompt(),
       Answer,
       { reuse: true },
     );
@@ -348,7 +348,7 @@ export class StudioParityWork {
   }
 
   /** The prompt for one capability. */
-  private brief(
+  private async brief(
     doc: StudioDoc,
     project: string,
     root: string,
@@ -356,7 +356,7 @@ export class StudioParityWork {
     cap: StudioCapability,
     features: { mod: StudioLegacyModule; feature: StudioLegacyModule["features"][number] }[],
     contracts: StudioContract[],
-  ): string {
+  ): Promise<string> {
     const legacy = legacyCode(
       root,
       features.flatMap((f) => f.feature.code.map((r) => r.path)),
@@ -369,7 +369,8 @@ export class StudioParityWork {
       ...features.flatMap((f) => f.feature.name.toLowerCase().split(/\W+/)),
     ].filter((t, i, all) => t.length > 3 && all.indexOf(t) === i);
     const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
-    const hits = searchCode(project, units, terms.slice(0, 24));
+    // Read a few files at a time, so the server keeps answering; the same lines are found.
+    const hits = await searchCodeAsync(project, units, terms.slice(0, 24));
     const current = hits.map((h) => `### ${h.at}\n${h.text}`).join("\n\n");
     const claims = evidence.filter((e) => e.sourceId === STUDIO_CODE_SOURCE).map((e) => e.claim);
     const rules = features.flatMap(({ mod, feature }) => [

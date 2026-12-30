@@ -9,7 +9,7 @@ import type {
 import { z } from "zod";
 import { askJson } from "./ask";
 import { snippetOf } from "./code-confirm";
-import { type CodeUnit, searchCode, wordsOf } from "./code-index";
+import { type CodeUnit, searchCodeAsync, wordsOf } from "./code-index";
 import { someText, text, upTo } from "./lenient";
 import type { StudioService } from "./studio-service";
 import { fileText } from "./verify";
@@ -325,7 +325,9 @@ export async function checkContract(
     contract.target,
     ...contract.fields.flatMap((f) => [f.name, ...f.values]),
   ].join(" ");
-  for (const h of searchCode(roots.current, units, wordsOf(about, 16)).slice(0, FILES)) add(h.at);
+  // The searches read a few files at a time, so the server keeps answering; same results.
+  for (const h of (await searchCodeAsync(roots.current, units, wordsOf(about, 16))).slice(0, FILES))
+    add(h.at);
   const at = contract.code ? `${contract.code.path}:${contract.code.line ?? 1}` : "";
   const legacy = at ? snippetOf(roots.legacy, at) : "";
   const ask = () =>
@@ -339,7 +341,11 @@ export async function checkContract(
     const had = files.size;
     for (const need of asked.data.need) {
       add(need);
-      for (const h of searchCode(roots.current, units, [need.toLowerCase()]).slice(0, 2)) add(h.at);
+      for (const h of (await searchCodeAsync(roots.current, units, [need.toLowerCase()])).slice(
+        0,
+        2,
+      ))
+        add(h.at);
     }
     if (files.size > had) asked = await ask();
   }
