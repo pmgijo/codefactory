@@ -229,4 +229,17 @@ describe("a capability's trace", () => {
     expect(reference).toContain("not extra scope");
     expect(reference).toContain(".codefactory/studio/trace/top-up-serviceability.md");
   });
+
+  it("keeps a capability's steps while it is compared, and reads older saves without them", () => {
+    expect(parity.steps).toBeNull();
+    const moving = StudioParity.parse({
+      ...parity,
+      status: "checking",
+      steps: { done: 2, total: 5 },
+    });
+    expect(StudioParity.parse(JSON.parse(JSON.stringify(moving))).steps).toEqual({
+      done: 2,
+      total: 5,
+    });
+  });
 });

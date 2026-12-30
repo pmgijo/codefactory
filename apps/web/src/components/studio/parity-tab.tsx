@@ -375,9 +375,13 @@ function MatchingLine({ view }: { view: StudioView }) {
 }
 
 /** How far the compare running now is: the capabilities of its batch done, of all. */
-export function compareProgress(
-  view: StudioView,
-): { done: number; total: number; started: string | null; last: string | null } | null {
+export function compareProgress(view: StudioView): {
+  done: number;
+  total: number;
+  started: string | null;
+  last: string | null;
+  now: { id: string; name: string; steps: { done: number; total: number } }[];
+} | null {
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   if (checking.length === 0) return null;
   const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
@@ -385,7 +389,17 @@ export function compareProgress(
     .map((p) => p.finishedAt)
     .filter((t): t is string => Boolean(t))
     .sort();
+  const names = new Map(
+    view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c.name] as const)),
+  );
+  // The capabilities the agents are on right now, with how far each has got.
+  const now = checking.flatMap((c) =>
+    c.steps
+      ? [{ id: c.capabilityId, name: names.get(c.capabilityId) ?? c.capabilityId, steps: c.steps }]
+      : [],
+  );
   return {
+    now,
     done: batch.length - checking.length,
     total: batch.length,
     started: checking[0]?.startedAt ?? null,
@@ -420,6 +434,22 @@ function CompareProgress({ view }: { view: StudioView }) {
             ? " · the agents are also placing old features, so this goes slower until that's done"
             : ""}
         </p>
+      )}
+      {p.now.length > 0 && (
+        <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="studio-parity-now">
+          {p.now.map((n) => (
+            <li key={n.id} className="flex gap-1.5 tabular-nums">
+              <span className="min-w-0 truncate text-foreground">{n.name}</span>
+              <span className="shrink-0">
+                {n.steps.done === 0
+                  ? "reading the business rules"
+                  : n.steps.total > 1
+                    ? `${n.steps.done} of ${n.steps.total} checks`
+                    : "finishing"}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div

@@ -342,5 +342,13 @@ export const StudioParity = z.object({
   hash: z.string().nullable().default(null),
   items: z.array(StudioParityItem).max(3_000).default([]),
   error: z.string().nullable().default(null),
+  /**
+   * While it is being checked: the agent asks done and in all (the business rules, then one per
+   * call to a system that doesn't change), so a long capability shows it is moving.
+   */
+  steps: z
+    .object({ done: z.number().int().min(0), total: z.number().int().min(0) })
+    .nullable()
+    .default(null),
 });
 export type StudioParity = z.infer<typeof StudioParity>;

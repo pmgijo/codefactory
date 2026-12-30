@@ -211,6 +211,7 @@ export class StudioParityWork {
             hash: null,
             items: d.parity.find((p) => p.capabilityId === t.id)?.items ?? [],
             error: null,
+            steps: null,
           }),
         ),
         ...d.parity.filter((p) => !todo.some((t) => t.id === p.capabilityId)),
@@ -244,6 +245,16 @@ export class StudioParityWork {
   private async checkOne(projectId: string, t: Check) {
     // The server answers between capabilities: building a prompt reads code on both sides.
     await new Promise<void>((resolve) => setImmediate(resolve));
+    const total = 1 + t.contracts.length;
+    let done = 0;
+    const step = () =>
+      this.studio.update(projectId, (d) => ({
+        ...d,
+        parity: d.parity.map((p) =>
+          p.capabilityId === t.id && p.status === "checking" ? { ...p, steps: { done, total } } : p,
+        ),
+      }));
+    step();
     const asked = await askJson(
       this.studio,
       projectId,
@@ -253,6 +264,8 @@ export class StudioParityWork {
       Answer,
       { reuse: true },
     );
+    done += 1;
+    step();
     // Calls to systems that don't change are compared exactly, each on its own.
     const calls: StudioParityItem[][] = t.contracts.map(() => []);
     let error = asked.ok ? "" : asked.error;
@@ -260,6 +273,8 @@ export class StudioParityWork {
       const got = await checkContract(this.studio, projectId, t.roots, c, t.units);
       if (got.ok) calls[i] = got.items;
       else error = got.error;
+      done += 1;
+      step();
     });
     // A point about the file that makes a call repeats what the exact check says about it.
     const callers = new Set(t.contracts.flatMap((c) => (c.code ? [c.code.path] : [])));
@@ -275,8 +290,15 @@ export class StudioParityWork {
         p.capabilityId !== t.id
           ? p
           : error
-            ? { ...p, status: "failed", finishedAt, error }
-            : { ...p, status: "done", finishedAt, error: null, items: [...calls.flat(), ...items] },
+            ? { ...p, status: "failed", finishedAt, error, steps: null }
+            : {
+                ...p,
+                status: "done",
+                finishedAt,
+                error: null,
+                steps: null,
+                items: [...calls.flat(), ...items],
+              },
       ),
     }));
   }
