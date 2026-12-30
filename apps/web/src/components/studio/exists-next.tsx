@@ -101,7 +101,7 @@ export function ExistsNext({
   }[now];
   return (
     <div
-      className="mx-5 mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5"
+      className="mx-5 mt-2 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5"
       data-testid="studio-exists-next"
     >
       <div className="min-w-0 flex-1">

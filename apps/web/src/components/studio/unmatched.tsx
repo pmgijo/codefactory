@@ -1,10 +1,10 @@
-import type { StudioLegacyFeature, StudioLegacyModule, StudioView } from "@codefactory/contracts";
+import type { StudioLegacyFeature, StudioView } from "@codefactory/contracts";
 import { inFocus } from "@codefactory/contracts";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useStudioAction } from "@/lib/studio";
+import { type Item, useBatch } from "./feature-batch";
+import { RecentlyChanged } from "./old-app-parked";
 import { UnclearRow } from "./parity-steps";
 
 /**
@@ -12,14 +12,6 @@ import { UnclearRow } from "./parity-steps";
  * (confirm its best guesses, or mark it not applicable), or row by row, or by ticking rows; one
  * Undo takes back a whole batch. Only what is in the project's focus is asked about.
  */
-
-type Item = { m: StudioLegacyModule; f: StudioLegacyFeature };
-type Call = {
-  featureId: string;
-  capabilityId?: string | null;
-  treatment?: "carry" | "retire" | null;
-  reason?: string | null;
-};
 
 const PAGE = 20;
 
@@ -37,35 +29,6 @@ export function needsHome(view: StudioView): number {
       ).length,
     0,
   );
-}
-
-/** The batch's calls, and each feature as it was, for Undo. */
-function useBatch(projectId: string) {
-  const set = useStudioAction(projectId, (c, id, items: Call[]) =>
-    c.studio.updateLegacyFeatures(id, { items }),
-  );
-  return {
-    isPending: set.isPending,
-    run: (items: Item[], call: (i: Item) => Call | null, what: string) => {
-      const calls = items.map(call).filter((c): c is Call => c !== null);
-      if (calls.length === 0) return;
-      const was: Call[] = items
-        .filter((i) => calls.some((c) => c.featureId === i.f.id))
-        .map((i) => ({
-          featureId: i.f.id,
-          capabilityId: i.f.capabilityId,
-          treatment: i.f.treatment,
-          reason: i.f.retireReason,
-        }));
-      set.mutate(calls, {
-        onSuccess: () =>
-          toast(`${what}: ${calls.length.toLocaleString()} old features`, {
-            duration: 10_000,
-            action: { label: "Undo", onClick: () => set.mutate(was) },
-          }),
-      });
-    },
-  };
 }
 
 export function Unmatched({ projectId, view }: { projectId: string; view: StudioView }) {
@@ -93,7 +56,7 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   const batch = useBatch(projectId);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const total = groups.reduce((n, g) => n + g.items.length, 0);
-  if (total === 0) return null;
+  if (total === 0) return <RecentlyChanged projectId={projectId} batch={batch} />;
   const guessOf = (f: StudioLegacyFeature) =>
     f.suggestedCapabilityId && onMap.has(f.suggestedCapabilityId) ? f.suggestedCapabilityId : "";
   const confirmGuesses = (items: Item[]) =>
@@ -114,118 +77,121 @@ export function Unmatched({ projectId, view }: { projectId: string; view: Studio
   const chosen = all.filter((i) => picked.has(i.f.id));
   const done = () => setPicked(new Set());
   return (
-    <section
-      className="overflow-clip rounded-lg border border-border bg-card"
-      data-testid="studio-legacy-unclear"
-    >
-      <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-muted/70 px-4 py-1.5">
-        <span className="size-2 shrink-0 rounded-full bg-primary" />
-        <span className="text-xs font-semibold">
-          {total.toLocaleString()} old {total === 1 ? "feature needs" : "features need"} a home
-        </span>
-        <span className="min-w-0 flex-1 text-2xs text-muted-foreground">
-          Matching couldn't place these for sure. Settle a whole module at once, tick a few, or go
-          row by row. Each batch can be undone.
-        </span>
-      </div>
-      {chosen.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent/40 px-4 py-1.5 text-xs">
-          <span className="font-medium tabular-nums">{chosen.length} ticked</span>
-          <Button
-            size="xs"
-            disabled={batch.isPending}
-            onClick={() => {
-              confirmGuesses(chosen);
-              done();
-            }}
-          >
-            Confirm best guesses
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={batch.isPending}
-            onClick={() => {
-              notYet(chosen);
-              done();
-            }}
-          >
-            Not in the new app yet
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={batch.isPending}
-            onClick={() => {
-              notApplicable(chosen);
-              done();
-            }}
-          >
-            Not applicable
-          </Button>
-          <button
-            type="button"
-            onClick={done}
-            className="text-2xs text-muted-foreground hover:text-foreground"
-          >
-            Clear
-          </button>
+    <>
+      <RecentlyChanged projectId={projectId} batch={batch} />
+      <section
+        className="overflow-clip rounded-lg border border-border bg-card"
+        data-testid="studio-legacy-unclear"
+      >
+        <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-muted/70 px-4 py-1.5">
+          <span className="size-2 shrink-0 rounded-full bg-primary" />
+          <span className="text-xs font-semibold">
+            {total.toLocaleString()} old {total === 1 ? "feature needs" : "features need"} a home
+          </span>
+          <span className="min-w-0 flex-1 text-2xs text-muted-foreground">
+            Matching couldn't place these for sure. Settle a whole module at once, tick a few, or go
+            row by row. Each batch can be undone.
+          </span>
         </div>
-      )}
-      <ul className="divide-y divide-border">
-        {groups.map((g) => (
-          <ModuleGroup
-            key={g.module}
-            module={g.module}
-            items={g.items}
-            guesses={g.items.filter((i) => guessOf(i.f)).length}
-            busy={batch.isPending}
-            picked={picked}
-            onPick={(ids, on) =>
-              setPicked((was) => {
-                const next = new Set(was);
-                for (const id of ids) on ? next.add(id) : next.delete(id);
-                return next;
-              })
-            }
-            onConfirmAll={() => confirmGuesses(g.items)}
-            onNotApplicableAll={() => notApplicable(g.items)}
-            row={(i) => (
-              <UnclearRow
-                key={i.f.id}
-                name={i.f.name}
-                module={i.m.module}
-                guess={guessOf(i.f)}
-                guessLabel={
-                  i.f.suggestedCapabilityId ? label.get(i.f.suggestedCapabilityId) : undefined
-                }
-                caps={caps}
-                busy={batch.isPending}
-                picked={picked.has(i.f.id)}
-                onPick={(on) =>
-                  setPicked((was) => {
-                    const next = new Set(was);
-                    on ? next.add(i.f.id) : next.delete(i.f.id);
-                    return next;
-                  })
-                }
-                onConfirm={(capabilityId) =>
-                  batch.run(
-                    [i],
-                    () =>
-                      capabilityId
-                        ? { featureId: i.f.id, capabilityId }
-                        : { featureId: i.f.id, treatment: "carry", capabilityId: null },
-                    capabilityId ? "Placed" : "Parked as not in the new app yet",
-                  )
-                }
-                onRetire={() => notApplicable([i])}
-              />
-            )}
-          />
-        ))}
-      </ul>
-    </section>
+        {chosen.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border bg-accent/40 px-4 py-1.5 text-xs">
+            <span className="font-medium tabular-nums">{chosen.length} ticked</span>
+            <Button
+              size="xs"
+              disabled={batch.isPending}
+              onClick={() => {
+                confirmGuesses(chosen);
+                done();
+              }}
+            >
+              Confirm best guesses
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={batch.isPending}
+              onClick={() => {
+                notYet(chosen);
+                done();
+              }}
+            >
+              Not in the new app yet
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={batch.isPending}
+              onClick={() => {
+                notApplicable(chosen);
+                done();
+              }}
+            >
+              Not applicable
+            </Button>
+            <button
+              type="button"
+              onClick={done}
+              className="text-2xs text-muted-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          </div>
+        )}
+        <ul className="divide-y divide-border">
+          {groups.map((g) => (
+            <ModuleGroup
+              key={g.module}
+              module={g.module}
+              items={g.items}
+              guesses={g.items.filter((i) => guessOf(i.f)).length}
+              busy={batch.isPending}
+              picked={picked}
+              onPick={(ids, on) =>
+                setPicked((was) => {
+                  const next = new Set(was);
+                  for (const id of ids) on ? next.add(id) : next.delete(id);
+                  return next;
+                })
+              }
+              onConfirmAll={() => confirmGuesses(g.items)}
+              onNotApplicableAll={() => notApplicable(g.items)}
+              row={(i) => (
+                <UnclearRow
+                  key={i.f.id}
+                  name={i.f.name}
+                  module={i.m.module}
+                  guess={guessOf(i.f)}
+                  guessLabel={
+                    i.f.suggestedCapabilityId ? label.get(i.f.suggestedCapabilityId) : undefined
+                  }
+                  caps={caps}
+                  busy={batch.isPending}
+                  picked={picked.has(i.f.id)}
+                  onPick={(on) =>
+                    setPicked((was) => {
+                      const next = new Set(was);
+                      on ? next.add(i.f.id) : next.delete(i.f.id);
+                      return next;
+                    })
+                  }
+                  onConfirm={(capabilityId) =>
+                    batch.run(
+                      [i],
+                      () =>
+                        capabilityId
+                          ? { featureId: i.f.id, capabilityId }
+                          : { featureId: i.f.id, treatment: "carry", capabilityId: null },
+                      capabilityId ? "Placed" : "Parked as not in the new app yet",
+                    )
+                  }
+                  onRetire={() => notApplicable([i])}
+                />
+              )}
+            />
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
 
