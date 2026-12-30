@@ -7,14 +7,15 @@ import {
   type EvalsView,
   gapCode,
 } from "@codefactory/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
+import { evalsKey, useEvals } from "@/lib/evals";
 import { cn } from "@/lib/utils";
 
-const key = (projectId: string) => ["evals", projectId] as const;
+const key = evalsKey;
 
 const STATE: Record<EvalGapState, { label: string; className: string }> = {
   new: { label: "New", className: "bg-status-failed/15 text-status-failed" },
@@ -26,12 +27,7 @@ const STATE: Record<EvalGapState, { label: string; className: string }> = {
 export function EvalsBody({ projectId }: { projectId: string }) {
   const client = useClient();
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: key(projectId),
-    queryFn: () => client.studio.evals(projectId),
-    refetchInterval: (q) => (q.state.data?.running ? 2_500 : false),
-    retry: 1,
-  });
+  const query = useEvals(projectId);
   const keep = (view: EvalsView) => queryClient.setQueryData(key(projectId), view);
   const fail = (error: unknown) =>
     toast.error(error instanceof Error ? error.message : String(error));

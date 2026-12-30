@@ -7,3 +7,4 @@ section: added
 - Product Studio: Evals is also in each project's Product list in the sidebar, under Studio settings.
 - Product Studio: the code searches behind Compare, matching's second look and Evals read a few files at a time, so the server keeps answering while they run.
 - Product Studio: Compare reads code a few files at a time too (its per-capability search and the checks of calls to other systems), so other pages answer quickly while it runs.
+- Product Studio: the Evals row in the sidebar shows a working dot while an eval runs.

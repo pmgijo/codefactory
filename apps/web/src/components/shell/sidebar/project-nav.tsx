@@ -25,6 +25,7 @@ import { Fragment, type ReactNode } from "react";
 import { groupTabs } from "@/components/project/project-tabs";
 import { groupOf, sectionAt } from "@/components/project/sections";
 import { useContextDrafts } from "@/lib/context";
+import { useEvals } from "@/lib/evals";
 import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
 import { activeSessions, openSessions } from "@/lib/session-filter";
@@ -177,6 +178,7 @@ export function ProjectNav({ project }: { project: Project }) {
   const section = sectionAt(path, base, search, factory);
   const group = section && groupOf(section);
   const view = useStudio(project.id, studio).data;
+  const evalsRunning = useEvals(project.id, studio).data?.running ?? false;
   const activity: Record<string, StudioActivity | null> = {
     vision: discoveryActivity(view),
     synthesize: gapActivity(view),
@@ -224,6 +226,11 @@ export function ProjectNav({ project }: { project: Project }) {
             link={{ to: "/evals", search: { project: project.id } }}
             active={path === "/evals" && (search as { project?: string }).project === project.id}
             icon={<FlaskConical />}
+            after={
+              <ActivityDot
+                activity={evalsRunning ? { state: "working", text: "Evals are running" } : null}
+              />
+            }
           >
             Evals
           </SideLink>
