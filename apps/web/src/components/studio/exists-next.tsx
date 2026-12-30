@@ -1,6 +1,6 @@
 import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Loader2 } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,6 @@ export function ExistsNext({
   onTags: () => void;
   onParity: () => void;
 }) {
-  const compare = useStudioCommand(projectId, (c, id) => c.studio.runParity(id));
   const keep = useStudioCommand(projectId, (c, id) => c.studio.keepTagGuesses(id));
   const ready = readiness(view);
   if (!ready.all) return null;
@@ -74,7 +73,7 @@ export function ExistsNext({
     },
     home: {
       title: `Place ${n(home)} old ${home === 1 ? "feature" : "features"} matching couldn't`,
-      why: "Settle a whole module at once in Parity: confirm its best guesses, or mark it not applicable.",
+      why: "Settle a whole module at once in Gap analysis: confirm its best guesses, or mark it not applicable.",
       button: (
         <Button size="sm" onClick={onParity}>
           Place them <ArrowRight />
@@ -85,22 +84,15 @@ export function ExistsNext({
       title: comparing
         ? `Comparing the old app with the new one: ${(progress?.done ?? 0).toLocaleString()} of ${(progress?.total ?? 0).toLocaleString()} capabilities`
         : "Compare the old app with the new one",
-      why: "Checks each matched capability's business rules in both apps. You can leave this page.",
+      why: comparing
+        ? "Checks each matched capability's business rules in both apps. You can leave this page."
+        : started
+          ? `${left.toLocaleString()} ${left === 1 ? "capability is" : "capabilities are"} left to compare. Continue on the Gap analysis page.`
+          : "Checks each matched capability's business rules in both apps. Start it on the Gap analysis page.",
+      // Compare starts on the Gap analysis page only, where its progress and map are.
       button: (
-        <Button
-          size="sm"
-          disabled={comparing || compare.isPending}
-          onClick={() => {
-            onParity();
-            compare.mutate();
-          }}
-        >
-          {comparing ? <Loader2 className="animate-spin" /> : null}
-          {comparing
-            ? "Comparing…"
-            : started
-              ? `Continue comparing (${left.toLocaleString()} left)`
-              : "Compare"}
+        <Button size="sm" variant={comparing ? "outline" : "default"} onClick={onParity}>
+          {comparing ? "See progress" : "Go to Gap analysis"} <ArrowRight />
         </Button>
       ),
     },
