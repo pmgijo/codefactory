@@ -15,6 +15,7 @@ import { badRequest } from "../errors";
 import { askJson, eachLimited } from "./ask";
 import { readInventory, writeModule } from "./legacy-files";
 import { text, upTo } from "./lenient";
+import { needsArea, placeAreas } from "./scope-areas";
 import type { StudioService } from "./studio-service";
 import { visionForScan } from "./vision";
 
@@ -106,6 +107,9 @@ export function scopeBasis(doc: StudioDoc, inventory: StudioLegacyModule[]): str
 }
 
 export class StudioScopeTagger {
+  /** Area passes tried in this run of the server, so one that fails isn't started on every view. */
+  private readonly areasTried = new Set<string>();
+
   constructor(private readonly studio: StudioService) {}
 
   private root(projectId: string) {
@@ -140,7 +144,11 @@ export class StudioScopeTagger {
     }
     const basis = scopeBasis(doc, inventory);
     if (!basis) return;
-    if (doc.scopeTagging?.basis === basis && doc.scopeTagging.status !== "tagging") return;
+    if (doc.scopeTagging?.basis === basis && doc.scopeTagging.status !== "tagging") {
+      // Tagged already: old features without a business area get one, in a light pass.
+      if (doc.scopeTagging.status === "done") this.maybeAreas(projectId, basis, inventory);
+      return;
+    }
     this.set(projectId, {
       status: "tagging",
       basis,
@@ -152,11 +160,31 @@ export class StudioScopeTagger {
         await this.tagAll(projectId);
         await this.proposeFocus(projectId);
         this.crossCheck(projectId);
+        this.areasTried.add(`${projectId}:${basis}`);
+        await this.areas(projectId);
         this.set(projectId, { status: "done", step: null, at: this.studio.now().toISOString() });
       } catch (error) {
         this.set(projectId, { status: "failed", step: null, error: String(error) });
       }
     });
+  }
+
+  private maybeAreas(projectId: string, basis: string, inventory: StudioLegacyModule[]) {
+    const key = `${projectId}:${basis}`;
+    if (this.areasTried.has(key) || needsArea(inventory).length === 0) return;
+    this.areasTried.add(key);
+    this.studio.runInBackground(projectId, "scope", () => this.areas(projectId).catch(() => {}));
+  }
+
+  /** Place old features in business areas; only the step line shows it, the tags stay done. */
+  private areas(projectId: string) {
+    return placeAreas(
+      this.studio,
+      projectId,
+      this.root(projectId),
+      (scopeOf) => this.save(projectId, scopeOf),
+      (step) => this.set(projectId, { step }),
+    );
   }
 
   private async tagAll(projectId: string) {
@@ -217,7 +245,11 @@ export class StudioScopeTagger {
     const [first, ...rest] = batches;
     if (first) await ask(first);
     await eachLimited(rest, 3, ask);
-    this.save(projectId, (key) => tags.get(key));
+    // A business area placed earlier stays: tagging is about product and journey.
+    this.save(projectId, (key, was) => {
+      const t = tags.get(key);
+      return t && was?.area !== undefined ? { ...t, area: was.area } : t;
+    });
   }
 
   /** Write tags (or changes to them) to the old app's files and the map. */
@@ -347,15 +379,16 @@ export class StudioScopeTagger {
           m.features.some((f) => f.id === req.featureId),
         ));
     if (!known) throw badRequest("No such feature or capability", "studio_scope_target");
-    const scope: StudioScope = {
+    const scope = (was: StudioScope | null): StudioScope => ({
+      ...(was?.area !== undefined ? { area: was.area } : {}),
       product: req.shared ? "" : req.product,
       journey: req.shared ? "" : req.journey,
       shared: req.shared,
       confidence: "high",
       confirmed: true,
       flag: null,
-    };
-    this.save(projectId, (k) => (k === key ? scope : undefined));
+    });
+    this.save(projectId, (k, was) => (k === key ? scope(was) : undefined));
     return this.studio.view(projectId);
   }
 }

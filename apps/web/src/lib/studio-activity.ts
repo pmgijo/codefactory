@@ -37,6 +37,9 @@ export function discoveryActivity(view: StudioView | undefined): StudioActivity 
   }
   if (doc.scopeTagging?.status === "tagging")
     return working(doc.scopeTagging.step ?? "Tagging what each app does by product and journey");
+  // Placing old features in business areas runs after tagging, shown by its step alone.
+  if (doc.scopeTagging?.status === "done" && doc.scopeTagging.step)
+    return working(doc.scopeTagging.step);
   if (doc.currentApp?.status === "reading") return working("Reading the old app's website");
   if (doc.currentApp?.status === "comparing")
     return working("Checking the old app's website against the new app");

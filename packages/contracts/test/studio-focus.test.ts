@@ -52,3 +52,13 @@ describe("the project's focus", () => {
     expect(() => SetStudioScopeRequest.parse({ product: "", journey: "", shared: true })).toThrow();
   });
 });
+
+describe("a scope's business area", () => {
+  it("is missing on tags saved before areas, and round-trips once placed", () => {
+    const old = StudioScope.parse({ product: "Home loan", journey: "Top-up", shared: false });
+    expect(old.area).toBeUndefined();
+    const placed = StudioScope.parse({ ...old, area: "Pricing" });
+    expect(StudioScope.parse(JSON.parse(JSON.stringify(placed)))).toEqual(placed);
+    expect(StudioScope.parse({ ...old, area: "" }).area).toBe("");
+  });
+});

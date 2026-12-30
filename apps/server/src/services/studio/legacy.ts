@@ -41,6 +41,9 @@ const PIECE_LANES = 2;
  * The person decides each feature's treatment (carry over, linked to a target epic, or retire)
  * and each rule's fate (keep, change, retire).
  */
+/** A module in a dot folder, such as .github: never product code. */
+const dotted = (module: string) => module.split("/").some((part) => part.startsWith("."));
+
 export class StudioLegacy {
   constructor(private readonly studio: StudioService) {}
 
@@ -61,10 +64,18 @@ export class StudioLegacy {
     } catch {
       // The folder is gone: the inventory still shows.
     }
-    const inventory = readInventory(this.projectRoot(projectId));
+    // A module read from a dot folder (.github and the like) earlier holds no product code.
+    const inventory = readInventory(this.projectRoot(projectId)).filter((m) => !dotted(m.module));
+    // Once the old app has been read, its parts are the modules that hold code; before that, its
+    // folders.
+    const read = doc.legacyScans.map((s) => s.module);
     return {
       sourceId: source.id,
-      modules: [...new Set([...modules, ...inventory.map((m) => m.module)])].sort(byPath),
+      modules: [
+        ...new Set([...(read.length > 0 ? read : modules), ...inventory.map((m) => m.module)]),
+      ]
+        .filter((m) => !dotted(m))
+        .sort(byPath),
       scans: doc.legacyScans,
       inventory,
     };
@@ -209,18 +220,24 @@ export class StudioLegacy {
     const doc = this.studio.doc(projectId);
     const mapped = new Set(readInventory(this.projectRoot(projectId)).map((m) => m.module));
     // Read in the order the modules are listed.
-    return partsToRead(
-      root,
-      legacyCodeFiles(root),
-      legacyModules(root),
-      doc.legacyScans.map((s) => ({
-        module: s.module,
-        folders: s.folders,
-        hash: s.hash,
-        done: s.status === "done" && mapped.has(s.module),
-      })),
-      area ? { name: area.name, folders: area.legacy } : null,
-    ).sort((a, b) => byPath(a.module, b.module));
+    return (
+      partsToRead(
+        root,
+        legacyCodeFiles(root),
+        legacyModules(root),
+        doc.legacyScans.map((s) => ({
+          module: s.module,
+          folders: s.folders,
+          hash: s.hash,
+          done: s.status === "done" && mapped.has(s.module),
+        })),
+        area ? { name: area.name, folders: area.legacy } : null,
+      )
+        // Files in a dot folder (.github and the like) form a part of their own: it holds no
+        // product code, so it isn't read. Every other part's files stay as they were.
+        .filter((p) => !dotted(p.module))
+        .sort((a, b) => byPath(a.module, b.module))
+    );
   }
 
   /** Show the parts as being read. */

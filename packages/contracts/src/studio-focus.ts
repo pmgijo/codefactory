@@ -27,6 +27,11 @@ export const StudioScope = z.object({
    * weren't sure. Null once settled.
    */
   flag: Text(300).nullable().default(null),
+  /**
+   * The part of the business an old feature belongs to, such as "Pricing" or "Settlement", for
+   * the old app's map. Missing until it is placed; empty when the agents couldn't tell.
+   */
+  area: Text(80).optional(),
 });
 export type StudioScope = z.infer<typeof StudioScope>;
 

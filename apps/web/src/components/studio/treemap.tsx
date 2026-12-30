@@ -65,6 +65,7 @@ export function Treemap<T>({
   value,
   tileKey,
   tileLabel,
+  tileSub,
   tileClass,
   info,
   hint,
@@ -77,6 +78,8 @@ export function Treemap<T>({
   value: (item: T) => number;
   tileKey: (item: T) => string;
   tileLabel: (item: T) => string;
+  /** A second, smaller line on a tile big enough for it, such as its counts. */
+  tileSub?: (item: T) => string;
   tileClass?: (item: T) => string;
   /** The line under the map for the tile pointed at. */
   info: (item: T) => ReactNode;
@@ -92,8 +95,8 @@ export function Treemap<T>({
   // The callers' functions change every render; the latest are read through a ref so that the
   // layout and the tiles are worked out again only when the data or the width changes, never on
   // hover or a poll that brought nothing new.
-  const fns = useRef({ value, tileKey, tileLabel, tileClass, onTile, onGroup });
-  fns.current = { value, tileKey, tileLabel, tileClass, onTile, onGroup };
+  const fns = useRef({ value, tileKey, tileLabel, tileSub, tileClass, onTile, onGroup });
+  fns.current = { value, tileKey, tileLabel, tileSub, tileClass, onTile, onGroup };
   const look = groups.map((g) => g.items.map((t) => tileClass?.(t) ?? "").join("|")).join("/");
   // `look` stands for the tiles' colours, which come from the caller's function.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the colours change the tiles
@@ -193,6 +196,11 @@ export function Treemap<T>({
                 data-testid="treemap-tile"
               >
                 {big && <span className="line-clamp-3 break-words">{name}</span>}
+                {big && c.h > 44 && f.tileSub && (
+                  <span className="mt-0.5 block truncate text-[10px] opacity-75 tabular-nums">
+                    {f.tileSub(t)}
+                  </span>
+                )}
               </button>
             );
           })}
