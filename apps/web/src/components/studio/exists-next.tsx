@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { compareLeft, compareProgress, readiness } from "./parity-tab";
+import { RetagButton } from "./retag-button";
 import { scopeChecks } from "./scope-checks";
 import { needsHome } from "./unmatched";
 
@@ -53,9 +54,10 @@ export function ExistsNext({
   const at = {
     tags: {
       title: `Check ${n(tags)} ${tags === 1 ? "tag" : "tags"} the agents weren't sure of`,
-      why: "Which product and journey a feature belongs to decides whether it's in your focus. Settle the ones you're sure of; where you'd only be guessing, keep the agents' guesses.",
+      why: "Which product and journey a feature belongs to decides whether it's in your focus. Tag again first to apply the rules learned from the evals; then settle the ones you're sure of, and where you'd only be guessing, keep the agents' guesses.",
       button: (
         <span className="flex flex-wrap gap-2">
+          <RetagButton projectId={projectId} view={view} size="sm" />
           <Button
             size="sm"
             variant="outline"
