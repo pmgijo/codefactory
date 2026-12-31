@@ -54,7 +54,7 @@ type Point = { p: StudioParity; i: StudioParityItem; replaced: boolean };
 export function auditCheck(studio: StudioService, projectId: string): EvalCheck {
   return {
     id: AUDIT_CHECK,
-    label: "Gap analysis · Compare audit",
+    label: "Gap analysis · Compare audit (second agent)",
     about:
       "Whether the compare's verdicts hold against both apps' code, for a mix of capabilities: right, partly right or wrong, with why and where.",
     sample: (_id, again) => {
@@ -215,7 +215,7 @@ function pickPoints(doc: StudioDoc, again: Set<string>): Point[] {
 }
 
 /** The lines around a place the compare cited, numbered, marked with its app. */
-function around(
+export function around(
   root: string,
   ref: { path: string; line: number | null },
   side: "new" | "old",
@@ -239,7 +239,7 @@ function around(
 }
 
 /** Search hits in code only: config files and tests prove no behaviour. */
-const proofOnly = (found: CodeSnippet[]) =>
+export const proofOnly = (found: CodeSnippet[]) =>
   found.filter((s) => isProofPath(s.at.slice(0, s.at.lastIndexOf(":"))));
 
 function shuffle<T>(list: T[]): T[] {

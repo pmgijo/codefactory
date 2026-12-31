@@ -35,7 +35,10 @@ export function AuditPanel({ run }: { run: EvalRun }) {
   );
   const rows = [...groups.entries()];
   return (
-    <Panel title="Compare audit" testId="evals-audit">
+    <Panel
+      title="Compare audit: a second agent re-checks the compare (not your verdicts)"
+      testId="evals-audit"
+    >
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-left text-2xs text-muted-foreground">

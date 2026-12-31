@@ -27,6 +27,7 @@ export * from "./entities/inbox";
 export * from "./entities/project";
 export * from "./entities/session";
 export * from "./evals";
+export * from "./evals-gold";
 export * from "./events";
 export * from "./execution";
 export * from "./factory";

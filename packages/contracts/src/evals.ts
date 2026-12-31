@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
+import { GoldCandidate, GoldScore, GoldSet } from "./evals-gold";
 
 /**
  * Evals: how often Code Factory's agent steps get it right. A run samples saved results of each
@@ -92,6 +93,8 @@ export const EvalRun = z.object({
   samples: z.array(EvalSample).max(1_000).default([]),
   /** What to fix, one plain line each, for a person to act on. */
   fixes: z.array(Text(400)).max(12).default([]),
+  /** The compare scored against the person's ground truth; null with none reviewed yet. */
+  gold: GoldScore.nullable().default(null),
 });
 export type EvalRun = z.infer<typeof EvalRun>;
 
@@ -108,6 +111,9 @@ export const EvalsView = z.object({
   checks: z.array(EvalCheckInfo).default([]),
   runs: z.array(EvalRun).max(20).default([]),
   running: z.boolean().default(false),
+  /** The person's ground truth, and the capabilities to pick one from. */
+  gold: GoldSet.nullable().default(null),
+  goldCandidates: z.array(GoldCandidate).max(2_000).default([]),
 });
 export type EvalsView = z.infer<typeof EvalsView>;
 

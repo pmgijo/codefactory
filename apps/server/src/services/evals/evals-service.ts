@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   countSamples,
+  type DraftGoldRequest,
   type EvalCheckResult,
   type EvalRun,
   type EvalSample,
@@ -12,11 +13,14 @@ import {
   EvalsView as EvalsViewSchema,
   type EvalVerdict,
   type MarkEvalRequest,
+  type ReviewGoldRequest,
   SOURCE_VERSION,
+  scoreGold,
   verdictOf,
 } from "@codefactory/contracts";
 import { writeFileAtomicSync } from "../../replace-file";
 import { conflict, notFound } from "../errors";
+import { type GoldPort, GoldStore } from "./gold-store";
 
 /**
  * Evals: how often an agent step's saved results are right, checked again against the real code.
@@ -64,7 +68,12 @@ export interface EvalsDeps {
   summarise?: (projectId: string, wrong: EvalSample[]) => Promise<string[]>;
   now?: () => Date;
   log?: (line: string) => void;
+  /** The ground truth's drafting and the compare's answers to it. */
+  gold?: GoldPort;
 }
+
+/** The check name that scores the ground truth alone, with no agent call. */
+export const GOLD_CHECK = "gold";
 
 const FRESH = 12;
 const KEPT_RUNS = 20;
@@ -73,8 +82,17 @@ const LANES = 3;
 export class EvalsService {
   private readonly running = new Set<string>();
   private commit: Promise<string | null> | null = null;
+  private readonly gold: GoldStore;
 
-  constructor(private readonly deps: EvalsDeps) {}
+  constructor(private readonly deps: EvalsDeps) {
+    this.gold = new GoldStore(
+      deps.dir,
+      deps.gold,
+      () => this.commitOf(),
+      () => this.now(),
+      deps.log,
+    );
+  }
 
   view(projectId: string): EvalsView {
     let checks: { id: string; label: string; about: string }[] = [];
@@ -90,7 +108,21 @@ export class EvalsService {
       checks,
       runs: this.read(projectId),
       running: this.running.has(projectId),
+      gold: this.gold.read(projectId),
+      goldCandidates: this.deps.gold ? this.gold.candidates(projectId) : [],
     });
+  }
+
+  /** Draft the ground truth for some capabilities, in the background. */
+  draftGold(projectId: string, req: DraftGoldRequest): EvalsView {
+    this.gold.draft(projectId, req);
+    return this.view(projectId);
+  }
+
+  /** The person's review of one drafted item. */
+  reviewGold(projectId: string, req: ReviewGoldRequest): EvalsView {
+    this.gold.review(projectId, req);
+    return this.view(projectId);
   }
 
   /** Start a run in the background, of every check or only `only`; 409 while one runs. */
@@ -109,6 +141,7 @@ export class EvalsService {
       checks: [],
       samples: [],
       fixes: [],
+      gold: null,
     };
     this.write(projectId, [run, ...runs]);
     this.running.add(projectId);
@@ -148,7 +181,7 @@ export class EvalsService {
   ): Promise<void> {
     const commit = await this.commitOf();
     // Last run's wrong ones are checked again, so a fix shows as fixed; so is every marked one.
-    const last = before.find((r) => r.status === "done");
+    const last = before.find((r) => r.status === "done" && r.checks.length > 0);
     const marks = new Map<string, EvalSample["mark"]>();
     for (const r of [...before].reverse())
       for (const s of r.samples) if (s.mark) marks.set(s.id, s.mark);
@@ -158,7 +191,14 @@ export class EvalsService {
     ]);
     const checks: EvalCheckResult[] = [];
     const samples: EvalSample[] = [];
-    for (const check of this.deps.checks(projectId).filter((c) => !only || c.id === only)) {
+    // Scoring against the ground truth is plain matching: no agent is asked.
+    const set = this.gold.read(projectId);
+    const gold = set?.items.some((i) => i.review)
+      ? scoreGold(set.items, this.gold.answers(projectId, set.items))
+      : null;
+    this.save(projectId, run.id, (r) => ({ ...r, gold }));
+    const toRun = only === GOLD_CHECK ? [] : this.deps.checks(projectId);
+    for (const check of toRun.filter((c) => !only || c.id === only)) {
       const items = check.sample(projectId, again, FRESH);
       if (typeof items === "string") {
         checks.push({
@@ -226,6 +266,7 @@ export class EvalsService {
       checks,
       samples,
       fixes: fixes.slice(0, 12),
+      gold,
       status: "done",
       step: "",
       finishedAt: this.now().toISOString(),

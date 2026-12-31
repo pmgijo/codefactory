@@ -11,6 +11,7 @@ import {
   DecideStudioChangesRequest,
   DecideStudioStoriesRequest,
   DismissStudioFindingsRequest,
+  DraftGoldRequest,
   DraftStudioVisionRequest,
   DropChecklistItemRequest,
   EditStudioChangeRequest,
@@ -22,6 +23,7 @@ import {
   MarkStudioNewRequest,
   RecompareStudioParityRequest,
   RestoreStudioScopesRequest,
+  ReviewGoldRequest,
   ReworkStudioChangeRequest,
   RunEvalsRequest,
   RunStudioHomeCheckRequest,
@@ -316,6 +318,12 @@ export function projectStudioRoutes(s: AppServices) {
       )
       .post("/:id/studio/evals/mark", jsonBody(MarkEvalRequest), (c) =>
         c.json<EvalsView>(s.evals.mark(id(c), c.req.valid("json"))),
+      )
+      .post("/:id/studio/evals/gold", jsonBody(DraftGoldRequest), (c) =>
+        c.json<EvalsView>(s.evals.draftGold(id(c), c.req.valid("json"))),
+      )
+      .post("/:id/studio/evals/gold/review", jsonBody(ReviewGoldRequest), (c) =>
+        c.json<EvalsView>(s.evals.reviewGold(id(c), c.req.valid("json"))),
       )
       .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
         c.json<StudioView>(wire(s.studio.legacy.scan(id(c), c.req.valid("json").module))),

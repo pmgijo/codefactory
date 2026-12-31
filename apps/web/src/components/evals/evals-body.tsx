@@ -8,6 +8,7 @@ import { useClient } from "@/lib/api";
 import { evalsKey, useEvals } from "@/lib/evals";
 import { AuditPanel } from "./evals-audit";
 import { GapsPanel, UnsurePanel } from "./evals-gaps";
+import { GoldPanel } from "./evals-gold";
 import { HistoryPanel } from "./evals-history";
 import { Panel, version, when } from "./evals-parts";
 import { StepsTable } from "./evals-steps";
@@ -61,7 +62,9 @@ export function EvalsBody({ projectId }: { projectId: string }) {
   }
   if (!view) return <p className="px-6 py-6 text-sm text-muted-foreground">Loading…</p>;
   const latest = view.runs[0];
-  const done = view.runs.filter((r) => r.status === "done");
+  // A run that only scored the ground truth has no audit to show.
+  const done = view.runs.filter((r) => r.status === "done" && r.checks.length > 0);
+  const scored = view.runs.find((r) => r.status === "done" && r.gold);
   const now = done.find((r) => r.id === picked) ?? done[0];
   const before = now ? (done[done.indexOf(now) + 1] ?? null) : null;
   const history = now ? done.slice(done.indexOf(now)).reverse() : [];
@@ -73,9 +76,9 @@ export function EvalsBody({ projectId }: { projectId: string }) {
     <div className="space-y-4 px-6 py-5" data-testid="evals-body">
       <div className="flex flex-wrap items-center gap-3">
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          Each run checks a sample of the agents' saved results again against the real code and
-          lists the wrong ones. Last run's wrong ones are checked again, so you see which are fixed.
-          Nothing in the project changes.
+          Two kinds of check. Ground truth scores the compare against your own verdicts on a small
+          set of rules. The audit has a second agent re-check a sample of every step's results
+          against the code, with no verdicts of yours behind it. Nothing in the project changes.
         </p>
         {view.checks.some((c) => c.id === "audit") && (
           <Button
@@ -91,7 +94,7 @@ export function EvalsBody({ projectId }: { projectId: string }) {
         )}
         <Button size="sm" disabled={busy} onClick={() => run.mutate(null)}>
           {busy ? <Loader2 className="animate-spin" /> : <Play />}
-          {busy ? "Running…" : view.runs.length ? "Run evals again" : "Run evals"}
+          {busy ? "Running…" : view.runs.length ? "Run the audit again" : "Run the audit"}
         </Button>
       </div>
       {latest?.status === "running" && (
@@ -103,9 +106,18 @@ export function EvalsBody({ projectId }: { projectId: string }) {
       {latest?.status === "failed" && (
         <p className="text-xs text-status-failed">The last run stopped: {latest.error}</p>
       )}
+      {view.goldCandidates.length > 0 || view.gold ? (
+        <GoldPanel
+          projectId={projectId}
+          view={view}
+          latest={scored}
+          scoring={busy}
+          onScore={() => run.mutate("gold")}
+        />
+      ) : null}
       {!now ? (
         <p className="text-sm text-muted-foreground">
-          No runs yet. Checks: {view.checks.map((c) => c.label).join(", ")}.
+          No audit runs yet. It checks: {view.checks.map((c) => c.label).join(", ")}.
         </p>
       ) : (
         <>

@@ -6,12 +6,14 @@ import {
   type ConfirmStudioBuiltRequest,
   type DecideStudioChangesRequest,
   type DecideStudioStoriesRequest,
+  type DraftGoldRequest,
   type EditStudioChangeRequest,
   EvalsView,
   HandStudioStoriesResponse,
   type MarkEvalRequest,
   type MarkStudioNewRequest,
   type RestoreStudioScopesRequest,
+  type ReviewGoldRequest,
   type SetStudioFocusRequest,
   type SetStudioScopeRequest,
   type SetStudioScopesRequest,
@@ -201,8 +203,12 @@ export interface StudioApi {
   /** Start an eval run; 409 `evals_running` while one runs. */
   /** Start an eval run: every check, or only `check`. */
   runEvals(projectId: string, check?: string | null): Promise<EvalsView>;
-  /** The person's right/wrong on one result; it grows the golden set. */
+  /** The person's right/wrong on one result of an audit. */
   markEval(projectId: string, req: MarkEvalRequest): Promise<EvalsView>;
+  /** Draft a ground truth for some capabilities; 409 while one is drafted. */
+  draftGold(projectId: string, req: DraftGoldRequest): Promise<EvalsView>;
+  /** The person's review of one drafted ground truth item. */
+  reviewGold(projectId: string, req: ReviewGoldRequest): Promise<EvalsView>;
 }
 
 const enc = encodeURIComponent;
@@ -302,5 +308,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     evals: (id) => get(`${base(id)}/evals`, asEvals),
     runEvals: (id, check = null) => post(`${base(id)}/evals`, { check }, asEvals),
     markEval: (id, req) => post(`${base(id)}/evals/mark`, req, asEvals),
+    draftGold: (id, req) => post(`${base(id)}/evals/gold`, req, asEvals),
+    reviewGold: (id, req) => post(`${base(id)}/evals/gold/review`, req, asEvals),
   };
 }
