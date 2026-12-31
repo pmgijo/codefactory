@@ -49,6 +49,8 @@ export async function askJson<T>(
     reuse?: boolean;
     /** With reuse: ask again even when an answer is saved, and save the new one in its place. */
     fresh?: boolean;
+    /** With reuse: answer only from what is saved, asking no agent; not ok when nothing is. */
+    savedOnly?: boolean;
     onReuse?: () => void;
   } = {},
 ): Promise<Asked<T>> {
@@ -62,6 +64,7 @@ export async function askJson<T>(
     opts.onReuse?.();
     return { ok: true, data: saved.data };
   }
+  if (opts.savedOnly) return { ok: false, error: "Not saved" };
   const keep = (asked: Asked<T>): Asked<T> => {
     if (key && asked.ok) studio.deps.store.keepAnswer(projectId, key, job, asked.data);
     return asked;

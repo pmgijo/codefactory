@@ -306,8 +306,10 @@ export class StudioParityWork {
     run: string,
     fresh: boolean,
   ) {
-    let total = ask.size;
+    // Each part counts twice, its compare and its confirm, so the total never moves.
+    const total = ask.size + chunks.filter((c) => ask.has(chunkKey(c.n))).length;
     let done = 0;
+    const ticks = new Map<number, number>();
     const step = () => this.write(projectId, run, t.id, (p) => ({ ...p, steps: { done, total } }));
     step();
     // Calls to systems that don't change are compared exactly, each on its own.
@@ -335,23 +337,14 @@ export class StudioParityWork {
     await eachPaced(parts, this.pace, stopped, async (chunk) => {
       let got: CheckOutcome;
       try {
-        got = await compareChunk(
-          this.studio,
-          projectId,
-          t,
-          chunk,
-          chunks,
-          stopped,
-          fresh,
-          (more: number) => {
-            total += more;
-            step();
-          },
-          () => {
-            done += 1;
-            step();
-          },
-        );
+        got = await compareChunk(this.studio, projectId, t, chunk, chunks, stopped, fresh, () => {
+          // A part asked again after a throttle doesn't count its steps twice.
+          const n = ticks.get(chunk.n) ?? 0;
+          if (n >= 2) return;
+          ticks.set(chunk.n, n + 1);
+          done += 1;
+          step();
+        });
       } catch (error) {
         got = { ok: false, error: String(error) };
       }

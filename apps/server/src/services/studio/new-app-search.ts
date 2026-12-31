@@ -28,6 +28,31 @@ export type NewAppSearch = {
 const SYSTEM =
   "You check whether a new app already does something its old app does, from code a search found. Answer with one JSON object and nothing else.";
 
+export interface SearchOptions {
+  /** Ask again even where an answer is saved (the person's Recompare). */
+  fresh?: boolean;
+  /** Answer only from a saved answer, asking no agent; null when none is saved. */
+  savedOnly?: boolean;
+  /** What the search found, when it was already run. */
+  found?: CodeSnippet[];
+}
+
+/** The code a search of every app and module finds for one point, code files only. */
+export async function pointCode(
+  root: string,
+  index: CodeUnit[],
+  what: { subject: string; says: string },
+): Promise<CodeSnippet[]> {
+  return proofOnly(await searchCodeWide(root, index, wordsOf(`${what.subject} ${what.says}`, 10)));
+}
+
+/** Where a found place points, when it is one of the files the search found. */
+export function foundAt(found: CodeSnippet[], at: string | null): StudioCodeRef | null {
+  const files = new Set(found.map((s) => s.at.slice(0, s.at.lastIndexOf(":"))));
+  const m = at?.trim().match(/^(.+?)(?::(\d+))?$/);
+  return m?.[1] && files.has(m[1]) ? { path: m[1], line: m[2] ? Number(m[2]) : null } : null;
+}
+
 /**
  * Look for something the old app does anywhere in the new app: a plain text search over the whole
  * app first, and an agent reads only what it found. Nothing found is an answer on its own (no
@@ -39,14 +64,12 @@ export async function searchNewApp(
   root: string,
   index: CodeUnit[],
   what: { subject: string; says: string },
-  /** Ask again even where an answer is saved (the person's Recompare). */
-  fresh = false,
+  opts: SearchOptions = {},
 ): Promise<NewAppSearch | null> {
+  const { fresh = false, savedOnly = false } = opts;
   // Every app and module, the best-named first, with enough lines around each hit to read the
   // rule's body; a few files at a time, so the server keeps answering while it runs.
-  const found = proofOnly(
-    await searchCodeWide(root, index, wordsOf(`${what.subject} ${what.says}`, 10)),
-  );
+  const found = opts.found ?? (await pointCode(root, index, what));
   if (found.length === 0) return { found: false, same: false, at: null, says: "" };
   const asked = await askJson(
     studio,
@@ -66,14 +89,12 @@ export async function searchNewApp(
       ...found.map((s) => `${s.at}\n${s.text}`),
     ].join("\n"),
     Found,
-    { reuse: true, fresh },
+    { reuse: true, fresh, savedOnly },
   );
   if (!asked.ok) return null;
   const a = asked.data;
   // Only a place the search really found counts, so a made-up path never stands as evidence.
-  const files = new Set(found.map((s) => s.at.slice(0, s.at.lastIndexOf(":"))));
-  const m = a.at?.trim().match(/^(.+?)(?::(\d+))?$/);
-  const at = m?.[1] && files.has(m[1]) ? { path: m[1], line: m[2] ? Number(m[2]) : null } : null;
+  const at = foundAt(found, a.at);
   return { found: a.found, same: a.found && a.same, at, says: a.says.trim().slice(0, 1_000) };
 }
 
@@ -86,11 +107,10 @@ export async function searchOldApp(
   projectId: string,
   root: string,
   what: { subject: string; says: string },
-  fresh = false,
+  opts: SearchOptions = {},
 ): Promise<NewAppSearch | null> {
-  const found = proofOnly(
-    await searchCodeWide(root, [], wordsOf(`${what.subject} ${what.says}`, 10)),
-  );
+  const { fresh = false, savedOnly = false } = opts;
+  const found = opts.found ?? (await pointCode(root, [], what));
   if (found.length === 0) return { found: false, same: false, at: null, says: "" };
   const asked = await askJson(
     studio,
@@ -108,13 +128,11 @@ export async function searchOldApp(
       ...found.map((s) => `${s.at}\n${s.text}`),
     ].join("\n"),
     Found,
-    { reuse: true, fresh },
+    { reuse: true, fresh, savedOnly },
   );
   if (!asked.ok) return null;
   const a = asked.data;
-  const files = new Set(found.map((s) => s.at.slice(0, s.at.lastIndexOf(":"))));
-  const m = a.at?.trim().match(/^(.+?)(?::(\d+))?$/);
-  const at = m?.[1] && files.has(m[1]) ? { path: m[1], line: m[2] ? Number(m[2]) : null } : null;
+  const at = foundAt(found, a.at);
   return { found: a.found, same: a.found && a.same, at, says: a.says.trim().slice(0, 1_000) };
 }
 

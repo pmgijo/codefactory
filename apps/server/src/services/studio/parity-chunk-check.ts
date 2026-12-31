@@ -1,10 +1,11 @@
-import { askJson, eachLimited } from "./ask";
-import { searchNewApp, searchOldApp } from "./new-app-search";
+import { askJson } from "./ask";
 import type { Check } from "./parity";
 import { Answer, settleItem } from "./parity-answer";
 import type { Chunk } from "./parity-chunks";
 import { withEvidence } from "./parity-evidence";
+import { isThrottle } from "./parity-pace";
 import type { CheckOutcome } from "./parity-result";
+import { confirmPoints } from "./point-confirm";
 import type { StudioService } from "./studio-service";
 
 export const PARITY_SYSTEM = [
@@ -21,7 +22,6 @@ export async function compareChunk(
   chunks: Chunk[],
   cancelled: () => boolean,
   fresh: boolean,
-  more: (n: number) => void,
   tick: () => void,
 ): Promise<CheckOutcome> {
   const asked = await askJson(
@@ -46,59 +46,44 @@ export async function compareChunk(
       ruleId: i.ruleId && (mine.has(i.ruleId) || chunks.length === 1) ? i.ruleId : null,
       chunk: chunk.n,
     }));
-  // A point read as missing gets one search of the whole new app before it counts as a gap:
-  // it may be done elsewhere than the files this part was given. One read as only in the new
-  // app gets one of the whole old app, which may do it in code the compare wasn't given.
-  const missing = items.filter((i) => i.result === "missing" && i.kind !== "enum");
-  const onlyNew = items.filter((i) => i.result === "only-new");
-  more(missing.length + onlyNew.length);
-  await eachLimited(missing, 3, async (i) => {
-    if (cancelled()) return;
-    const s = await searchNewApp(
-      studio,
-      projectId,
-      t.roots.current,
-      t.units,
-      { subject: i.subject, says: i.legacySays },
-      fresh,
-    );
-    tick();
-    if (!s) return;
+  // A point read as missing gets a search of the whole new app before it counts as a gap: it may
+  // be done elsewhere than the files this part was given. One read as only in the new app gets one
+  // of the whole old app. All of a part's points are confirmed in one call at most.
+  const checked = items.filter(
+    (i) => (i.result === "missing" && i.kind !== "enum") || i.result === "only-new",
+  );
+  const { answers, error } = await confirmPoints(
+    studio,
+    projectId,
+    t.roots,
+    t.units,
+    checked.map((i) =>
+      i.result === "missing"
+        ? { look: "new" as const, subject: i.subject, says: i.legacySays }
+        : { look: "old" as const, subject: i.subject, says: i.currentSays },
+    ),
+    fresh,
+  );
+  // Throttled: the part is asked again, its compare and confirmed points from what is saved.
+  if (error && isThrottle(error)) return { ok: false, error };
+  tick();
+  for (const [n, i] of checked.entries()) {
+    const s = answers[n];
+    if (!s || cancelled()) continue;
     const k = items.indexOf(i);
+    const newSide = i.result === "missing";
     items[k] = s.found
       ? {
           ...i,
           result: s.same ? "matches" : "different",
-          current: s.at ?? i.current,
-          currentSays: s.says || i.currentSays,
+          ...(newSide
+            ? { current: s.at ?? i.current, currentSays: s.says || i.currentSays }
+            : { legacy: s.at ?? i.legacy, legacySays: s.says || i.legacySays }),
           searched: "found",
           wide: true,
         }
       : { ...i, searched: "not-found", wide: true };
-  });
-  await eachLimited(onlyNew, 3, async (i) => {
-    if (cancelled()) return;
-    const s = await searchOldApp(
-      studio,
-      projectId,
-      t.roots.legacy,
-      { subject: i.subject, says: i.currentSays },
-      fresh,
-    );
-    tick();
-    if (!s) return;
-    const k = items.indexOf(i);
-    items[k] = s.found
-      ? {
-          ...i,
-          result: s.same ? "matches" : "different",
-          legacy: s.at ?? i.legacy,
-          legacySays: s.says || i.legacySays,
-          searched: "found",
-          wide: true,
-        }
-      : { ...i, searched: "not-found", wide: true };
-  });
+  }
   // A rule with a point of its own is judged by that point, not by "same".
   const pointed = new Set(items.flatMap((i) => (i.ruleId ? [i.ruleId] : [])));
   return {
