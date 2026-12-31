@@ -199,7 +199,8 @@ export interface StudioApi {
   /** The project's evals: runs of the checks of the agent steps' saved results. */
   evals(projectId: string): Promise<EvalsView>;
   /** Start an eval run; 409 `evals_running` while one runs. */
-  runEvals(projectId: string): Promise<EvalsView>;
+  /** Start an eval run: every check, or only `check`. */
+  runEvals(projectId: string, check?: string | null): Promise<EvalsView>;
   /** The person's right/wrong on one result; it grows the golden set. */
   markEval(projectId: string, req: MarkEvalRequest): Promise<EvalsView>;
 }
@@ -299,7 +300,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     draftGapStories: (id) => post(`${base(id)}/changes/draft-stories`, {}, asView),
     retagScopes: (id) => post(`${base(id)}/scopes/retag`, {}, asView),
     evals: (id) => get(`${base(id)}/evals`, asEvals),
-    runEvals: (id) => post(`${base(id)}/evals`, {}, asEvals),
+    runEvals: (id, check = null) => post(`${base(id)}/evals`, { check }, asEvals),
     markEval: (id, req) => post(`${base(id)}/evals/mark`, req, asEvals),
   };
 }

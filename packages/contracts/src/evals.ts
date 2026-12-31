@@ -32,6 +32,8 @@ export const EvalSample = z.object({
    * `no-answer` (the agent didn't answer). Null when it was judged.
    */
   unsure: z.enum(["no-code", "not-settled", "no-answer"]).nullable().default(null),
+  /** Where in the code the reviewer found it, as "path:line", when it found it. */
+  at: Text(500).nullable().default(null),
   /** The person's mark: it wins over the verdict, and the sample joins the golden set. */
   mark: z.enum(["right", "wrong"]).nullable().default(null),
 });
@@ -83,6 +85,10 @@ export const EvalsView = z.object({
   running: z.boolean().default(false),
 });
 export type EvalsView = z.infer<typeof EvalsView>;
+
+/** Start an eval run: every check, or only the one named. */
+export const RunEvalsRequest = z.object({ check: Text(60).min(1).nullable().default(null) });
+export type RunEvalsRequest = z.infer<typeof RunEvalsRequest>;
 
 export const MarkEvalRequest = z.object({
   runId: Id,

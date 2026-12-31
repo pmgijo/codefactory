@@ -35,6 +35,8 @@ export interface EvalItem {
     verdict: EvalVerdict;
     why: string;
     unsure?: EvalSample["unsure"];
+    /** Where in the code the reviewer found it, as "path:line". */
+    at?: string | null;
   } | null>;
 }
 
@@ -86,8 +88,8 @@ export class EvalsService {
     });
   }
 
-  /** Start a run in the background; 409 while one runs. */
-  run(projectId: string): EvalsView {
+  /** Start a run in the background, of every check or only `only`; 409 while one runs. */
+  run(projectId: string, only: string | null = null): EvalsView {
     if (this.running.has(projectId)) throw conflict("An eval is already running", "evals_running");
     const runs = this.read(projectId);
     const run: EvalRun = {
@@ -105,7 +107,7 @@ export class EvalsService {
     };
     this.write(projectId, [run, ...runs]);
     this.running.add(projectId);
-    void this.go(projectId, run, runs)
+    void this.go(projectId, run, runs, only)
       .catch((error) => {
         this.save(projectId, run.id, (r) => ({
           ...r,
@@ -133,7 +135,12 @@ export class EvalsService {
     return this.view(projectId);
   }
 
-  private async go(projectId: string, run: EvalRun, before: EvalRun[]): Promise<void> {
+  private async go(
+    projectId: string,
+    run: EvalRun,
+    before: EvalRun[],
+    only: string | null,
+  ): Promise<void> {
     const commit = await this.commitOf();
     // Last run's wrong ones are checked again, so a fix shows as fixed; so is every marked one.
     const last = before.find((r) => r.status === "done");
@@ -146,7 +153,7 @@ export class EvalsService {
     ]);
     const checks: EvalCheckResult[] = [];
     const samples: EvalSample[] = [];
-    for (const check of this.deps.checks(projectId)) {
+    for (const check of this.deps.checks(projectId).filter((c) => !only || c.id === only)) {
       const items = check.sample(projectId, again, FRESH);
       if (typeof items === "string") {
         checks.push({
@@ -183,6 +190,7 @@ export class EvalsService {
               ? (got.unsure ?? "not-settled")
               : null
             : "no-answer",
+          at: got?.at?.slice(0, 500) || null,
           mark: marks.get(item.id) ?? null,
         };
         done += 1;

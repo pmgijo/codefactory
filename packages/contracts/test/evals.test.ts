@@ -6,6 +6,7 @@ import {
   EvalRun,
   EvalsView,
   gapCode,
+  RunEvalsRequest,
 } from "../src/evals";
 
 const sample = (
@@ -27,7 +28,9 @@ describe("evals", () => {
   it("round-trips a view, filling what older saves left out", () => {
     const view = EvalsView.parse({ projectId: "p", runs: [run([sample("a", "wrong")])] });
     expect(EvalsView.parse(JSON.parse(JSON.stringify(view)))).toEqual(view);
-    expect(view.runs[0]?.samples[0]).toMatchObject({ claim: "", why: "", mark: null });
+    expect(view.runs[0]?.samples[0]).toMatchObject({ claim: "", why: "", mark: null, at: null });
+    expect(RunEvalsRequest.parse({}).check).toBeNull();
+    expect(RunEvalsRequest.parse({ check: "missing" }).check).toBe("missing");
     expect(view.runs[0]?.commit).toBeNull();
   });
 

@@ -102,6 +102,12 @@ function Row({
           <p>
             <span className="font-medium text-foreground">Check:</span> {s.why}
           </p>
+          {s.at && (
+            <p>
+              <span className="font-medium text-foreground">Found at:</span>{" "}
+              <span className="font-mono">{s.at}</span>
+            </p>
+          )}
         </div>
       )}
     </li>

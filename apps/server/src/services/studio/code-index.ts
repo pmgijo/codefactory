@@ -106,20 +106,43 @@ export async function searchCodeAsync(
   return s.finish();
 }
 
+/**
+ * The same search over every module, the best-matching ones first, up to `maxFiles` files in all:
+ * for a check that must not miss code in a module whose name says nothing about it.
+ */
+export async function searchCodeWide(
+  root: string,
+  index: CodeUnit[],
+  terms: string[],
+  maxFiles = 3_000,
+): Promise<CodeSnippet[]> {
+  const s = searchPlan(root, index, terms, { everywhere: true, maxFiles });
+  if (!s) return [];
+  for (let i = 0; i < s.files.length; i++) {
+    if (i % 20 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+    s.scan(s.files[i] as string);
+  }
+  return s.finish();
+}
+
 /** The files a search reads, in order, how to score one, and how to pick the best lines. */
-function searchPlan(root: string, index: CodeUnit[], terms: string[]) {
+function searchPlan(
+  root: string,
+  index: CodeUnit[],
+  terms: string[],
+  wide: { everywhere: boolean; maxFiles: number } | null = null,
+) {
   if (terms.length === 0) return null;
   const base = realpathSync(root);
   const hits = (text: string) => {
     const t = text.toLowerCase();
     return terms.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0);
   };
-  const modules = index
+  const ranked = index
     .map((m) => ({ m, score: hits(m.module) * 3 + hits(m.about) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, SEARCH_MODULES)
-    .map((x) => x.m);
+    .filter((x) => wide?.everywhere || x.score > 0)
+    .sort((a, b) => b.score - a.score);
+  const modules = (wide ? ranked : ranked.slice(0, SEARCH_MODULES)).map((x) => x.m);
   const found: { at: string; score: number; text: string }[] = [];
   // A small codebase is one unit: search it whole.
   const where = modules.length > 0 ? modules : index.length === 1 ? index : [];
@@ -136,7 +159,7 @@ function searchPlan(root: string, index: CodeUnit[], terms: string[]) {
       if (!entry.isFile() || !SEARCHABLE.has(extname(file).toLowerCase())) return true;
       if (read.has(file)) return true;
       read.add(file);
-      if (++seen > SEARCH_FILES) return false;
+      if (++seen > SEARCH_FILES || (wide && files.length >= wide.maxFiles)) return false;
       files.push(file);
       return true;
     });

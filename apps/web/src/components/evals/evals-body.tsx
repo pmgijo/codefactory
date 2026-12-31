@@ -1,6 +1,6 @@
 import { compareEvalRuns, type EvalsView } from "@codefactory/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Play } from "lucide-react";
+import { Loader2, Play, SearchCheck } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ export function EvalsBody({ projectId }: { projectId: string }) {
   const fail = (error: unknown) =>
     toast.error(error instanceof Error ? error.message : String(error));
   const run = useMutation({
-    mutationFn: () => client.studio.runEvals(projectId),
+    mutationFn: (check: string | null) => client.studio.runEvals(projectId, check),
     onSuccess: (view) => {
       keep(view);
       setPicked(null);
@@ -76,7 +76,19 @@ export function EvalsBody({ projectId }: { projectId: string }) {
           lists the wrong ones. Last run's wrong ones are checked again, so you see which are fixed.
           Nothing in the project changes.
         </p>
-        <Button size="sm" disabled={busy} onClick={() => run.mutate()}>
+        {view.checks.some((c) => c.id === "missing") && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            title="Checks only the compare's Missing points and replaced calls, from many capabilities, with a search of the whole new app"
+            onClick={() => run.mutate("missing")}
+            data-testid="evals-run-missing"
+          >
+            <SearchCheck /> Check the compare's Missing points
+          </Button>
+        )}
+        <Button size="sm" disabled={busy} onClick={() => run.mutate(null)}>
           {busy ? <Loader2 className="animate-spin" /> : <Play />}
           {busy ? "Running…" : view.runs.length ? "Run evals again" : "Run evals"}
         </Button>

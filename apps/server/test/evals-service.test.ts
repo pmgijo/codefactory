@@ -74,4 +74,26 @@ describe("evals", () => {
       "placing:a:fixed",
     ]);
   });
+
+  it("runs only the check asked for, and keeps where the reviewer found it", async () => {
+    const one = (id: string): EvalCheck => ({
+      id,
+      label: id,
+      about: "",
+      sample: () => [
+        {
+          id: `${id}:x`,
+          subject: "X",
+          claim: "Missing",
+          judge: async () => ({ verdict: "wrong", why: "It's there", at: "src/x.ts:4" }),
+        },
+      ],
+    });
+    const evals = new EvalsService({ dir, checks: () => [one("tags"), one("missing")] });
+    evals.run("p2", "missing");
+    await vi.waitFor(() => expect(evals.view("p2").running).toBe(false));
+    const run = evals.view("p2").runs[0];
+    expect(run?.checks.map((c) => c.check)).toEqual(["missing"]);
+    expect(run?.samples[0]?.at).toBe("src/x.ts:4");
+  });
 });

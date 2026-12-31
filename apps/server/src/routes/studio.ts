@@ -23,6 +23,7 @@ import {
   RecompareStudioParityRequest,
   RestoreStudioScopesRequest,
   ReworkStudioChangeRequest,
+  RunEvalsRequest,
   RunStudioHomeCheckRequest,
   RunStudioScanRequest,
   SaveStudioVisionRequest,
@@ -310,7 +311,9 @@ export function projectStudioRoutes(s: AppServices) {
       )
       // Evals: how often the agent steps' saved results are right, checked against the code.
       .get("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.view(id(c))))
-      .post("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.run(id(c))))
+      .post("/:id/studio/evals", jsonBody(RunEvalsRequest), (c) =>
+        c.json<EvalsView>(s.evals.run(id(c), c.req.valid("json").check)),
+      )
       .post("/:id/studio/evals/mark", jsonBody(MarkEvalRequest), (c) =>
         c.json<EvalsView>(s.evals.mark(id(c), c.req.valid("json"))),
       )
