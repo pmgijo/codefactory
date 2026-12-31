@@ -3,6 +3,7 @@ import { Ban, ChevronDown, ChevronRight, CircleDashed, LayoutGrid } from "lucide
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { distinctRecent, type Item, useBatch, useRecent } from "./feature-batch";
 import { OldAppMap } from "./old-app-map";
 import { time } from "./source-rows";
@@ -339,35 +340,58 @@ export function RecentlyChanged({
   batch: ReturnType<typeof useBatch>;
 }) {
   const recent = distinctRecent(useRecent(projectId));
+  // Folded to one line until opened; the newest batch shows on it.
+  const [open, setOpen] = useState(false);
   if (recent.length === 0) return null;
+  const Arrow = open ? ChevronDown : ChevronRight;
+  const shown = recent.slice(0, 5);
   return (
     <section className="rounded-lg border border-border bg-card" aria-label="Recently changed">
-      <p className="border-b border-border px-4 py-1.5 text-xs font-semibold">Recently changed</p>
-      <ul className="divide-y divide-border/60">
-        {recent.slice(0, 5).map((r) => (
-          <li key={`${r.at}-${r.what}`} className="flex items-center gap-3 px-4 py-1.5 text-xs">
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium">
-                {r.what}: {r.was.length.toLocaleString()}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "flex w-full min-w-0 items-center gap-1.5 px-4 py-1.5 text-left text-xs",
+          open && "border-b border-border",
+        )}
+      >
+        <Arrow className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="font-semibold">Recently changed</span>
+        <span className="shrink-0 text-muted-foreground tabular-nums">{shown.length}</span>
+        {!open && shown[0] && (
+          <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
+            · latest: {shown[0].what} ({shown[0].was.length.toLocaleString()}), {time(shown[0].at)}
+          </span>
+        )}
+      </button>
+      {open && (
+        <ul className="divide-y divide-border/60">
+          {shown.map((r) => (
+            <li key={`${r.at}-${r.what}`} className="flex items-center gap-3 px-4 py-1.5 text-xs">
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium">
+                  {r.what}: {r.was.length.toLocaleString()}
+                </span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {r.names.join(", ")}
+                  {r.was.length > r.names.length ? ", …" : ""}
+                </span>
               </span>
-              <span className="text-muted-foreground">
-                {" "}
-                · {r.names.join(", ")}
-                {r.was.length > r.names.length ? ", …" : ""}
-              </span>
-            </span>
-            <span className="shrink-0 text-2xs text-muted-foreground">{time(r.at)}</span>
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={batch.isPending}
-              onClick={() => batch.undo(r)}
-            >
-              Undo
-            </Button>
-          </li>
-        ))}
-      </ul>
+              <span className="shrink-0 text-2xs text-muted-foreground">{time(r.at)}</span>
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={batch.isPending}
+                onClick={() => batch.undo(r)}
+              >
+                Undo
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
