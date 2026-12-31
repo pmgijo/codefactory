@@ -13,9 +13,9 @@ const ABOUT: Record<StudioPageKey, string> = {
   vision:
     "Start here: where the product should end up. Gaps are measured against its goals, so be specific.",
   sources:
-    "Optional. Extra documents the agents read too, like requirements, policies, process docs or SharePoint pages. Each is read into short findings.",
+    "Optional. Extra documents the agents read too, like requirements, policies, process docs or SharePoint pages. Each is read into short findings; click a source to see them and dismiss any that are wrong.",
   evidence:
-    "Every finding read from your sources and code. Dismiss one to leave it out of the next comparison.",
+    "Optional. Extra documents the agents read too, like requirements, policies, process docs or SharePoint pages. Each is read into short findings; click a source to see them and dismiss any that are wrong.",
   parity: "Does the new app do what the old one did? Old code compared with new code.",
   synthesize:
     "What's worth building to reach the target? Gap analysis results plus your vision and sources, with noise and anything already in the backlog taken out.",

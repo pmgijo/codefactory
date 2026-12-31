@@ -75,15 +75,33 @@ export const time = (iso: string) =>
   });
 
 /** Add a file or folder from the project, or paste a note (a policy clause, an SOP). */
-export function SourceRow({ projectId, source }: { projectId: string; source: StudioSource }) {
+export function SourceRow({
+  projectId,
+  source,
+  open,
+  onOpen,
+}: {
+  projectId: string;
+  source: StudioSource;
+  /** Its findings are open in the side panel. */
+  open?: boolean;
+  onOpen?: () => void;
+}) {
   const remove = useStudioAction(projectId, (c, id, s: string) => c.studio.removeSource(id, s));
   const [editing, setEditing] = useState(false);
   const Icon = KIND_ICON[source.kind];
   return (
-    <li className="group border-b border-border px-5 text-xs">
+    <li className={cn("group border-b border-border px-5 text-xs", open && "bg-accent/40")}>
       <div className="flex h-10 items-center gap-2.5">
         <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 truncate font-medium">{source.title}</span>
+        <button
+          type="button"
+          className="min-w-0 truncate font-medium hover:underline"
+          title="See what was read from it"
+          onClick={onOpen}
+        >
+          {source.title}
+        </button>
         <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
           {sourceDetail(source)}
         </span>
@@ -100,18 +118,20 @@ export function SourceRow({ projectId, source }: { projectId: string; source: St
         <span className="hidden w-28 shrink-0 truncate lg:block text-2xs text-muted-foreground">
           {kindLabel(source)}
         </span>
-        <span
+        <button
+          type="button"
           className={cn(
-            "flex w-40 shrink-0 items-center justify-end gap-1 text-right text-2xs",
+            "flex w-40 shrink-0 items-center justify-end gap-1 text-right text-2xs hover:underline",
             source.evidence?.status === "failed" ? "text-status-failed" : "text-muted-foreground",
           )}
-          title={source.evidence?.error ?? undefined}
+          title={source.evidence?.error ?? "See what was read from it"}
+          onClick={onOpen}
           data-testid="studio-source-evidence"
         >
           {source.evidence?.status === "reading" && <Loader2 className="size-3 animate-spin" />}
           {source.kind === "legacy" ? "Mapped by module" : evidenceStatus(source.evidence)}
           {source.evidence?.status === "reading" && <Elapsed since={source.evidence.at} />}
-        </span>
+        </button>
         <Button
           size="icon-xs"
           variant="ghost"

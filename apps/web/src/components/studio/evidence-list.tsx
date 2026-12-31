@@ -1,19 +1,21 @@
-import {
-  STUDIO_CODE_SOURCE,
-  type StudioEvidence,
-  type StudioEvidenceRead,
-  type StudioView,
+import type {
+  StudioEvidence,
+  StudioEvidenceRead,
+  StudioSource,
+  StudioView,
 } from "@codefactory/contracts";
-import { EyeOff, Loader2, RotateCcw, RotateCw } from "lucide-react";
+import { EyeOff, Loader2, RotateCcw, RotateCw, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 /**
- * The findings, source by source: each one a plain sentence with its kind, where in the source it
- * came from, and the capability it is about ("not on the map yet" until a synthesis places it).
- * A finding can be dismissed: synthesis leaves it out, and it waits under Dismissed to restore.
+ * One source's findings, in the side panel that opens from its row: each a plain sentence with
+ * its kind, where in the source it came from, and the capability it is about. A finding can be
+ * dismissed: Plan leaves it out, and it waits under Dismissed to restore. The findings the code
+ * read writes are not listed anywhere: the New app tab shows the same features, and Plan still
+ * uses them as before.
  */
 
 const KIND: Record<StudioEvidence["kind"], string> = {
@@ -39,191 +41,119 @@ export function liveFindings(view: StudioView): StudioEvidence[] {
   return view.doc.evidence.filter((e) => !dismissed.has(e.id));
 }
 
-type Filter = "all" | "unmapped" | "dismissed";
 const SWITCH =
-  "flex h-[26px] items-center rounded-[5px] px-2.5 text-xs text-muted-foreground hover:text-foreground";
+  "flex h-[24px] items-center rounded-[5px] px-2 text-xs text-muted-foreground hover:text-foreground";
 
-export function EvidenceList({ projectId, view }: { projectId: string; view: StudioView }) {
+export function SourceFindings({
+  projectId,
+  view,
+  source,
+  onClose,
+}: {
+  projectId: string;
+  view: StudioView;
+  source: StudioSource;
+  onClose: () => void;
+}) {
   const { doc } = view;
-  const [filter, setFilter] = useState<Filter>("all");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [showDismissed, setShowDismissed] = useState(false);
   const again = useStudioAction(projectId, (c, id, s: string) => c.studio.readEvidence(id, s));
   const dismiss = useStudioAction(projectId, (c, id, req: { ids: string[]; dismissed: boolean }) =>
     c.studio.dismissFindings(id, req.ids, req.dismissed),
   );
-  const dismissedSet = new Set(doc.dismissed);
+  const off = new Set(doc.dismissed);
   const caps = new Map(
     doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, `${d.name} › ${c.name}`])),
   );
-  const groups = [
-    ...doc.sources
-      .filter((s) => s.kind !== "legacy")
-      .map((s) => ({ id: s.id, title: s.title, read: s.evidence })),
-    { id: STUDIO_CODE_SOURCE, title: "Code", read: doc.codeEvidence },
-  ];
-  const live = doc.evidence.filter((e) => !dismissedSet.has(e.id));
-  const unmapped = live.filter((e) => !e.capabilityId).length;
-  const dismissedCount = doc.evidence.length - live.length;
-  const shown = (e: StudioEvidence) =>
-    filter === "dismissed"
-      ? dismissedSet.has(e.id)
-      : !dismissedSet.has(e.id) && (filter === "all" || !e.capabilityId);
-  const set = (ids: string[], dismissed: boolean) => {
-    dismiss.mutate({ ids, dismissed });
-    setPicked(new Set());
-  };
-  const toggle = (id: string) =>
-    setPicked((p) => {
-      const next = new Set(p);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const all = doc.evidence.filter((e) => e.sourceId === source.id);
+  const dismissedCount = all.filter((e) => off.has(e.id)).length;
+  const items = all.filter((e) => off.has(e.id) === showDismissed);
+  const read = source.evidence;
   return (
-    <div data-testid="studio-evidence">
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-2">
-        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {live.length} {live.length === 1 ? "finding" : "findings"} that Synthesize uses
-          {dismissedCount > 0 ? ` · ${dismissedCount} dismissed, not used` : ""}
-        </p>
-        {picked.size > 0 && (
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="studio-source-findings">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
+        <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{source.title}</h3>
+        <Button size="icon-sm" variant="ghost" aria-label="Close" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        <span
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-1 text-2xs",
+            read?.status === "failed" ? "text-status-failed" : "text-muted-foreground",
+          )}
+        >
+          {read?.status === "reading" && <Loader2 className="size-3 animate-spin" />}
+          {evidenceStatus(read)}
+          {read?.error ? `: ${read.error}` : ""}
+          {read?.status === "done" && " that Plan uses"}
+        </span>
+        {read?.status !== "reading" && (
           <Button
-            size="sm"
+            size="xs"
             variant="outline"
-            disabled={dismiss.isPending}
-            onClick={() => set([...picked], filter !== "dismissed")}
+            disabled={again.isPending}
+            title="Reads this source again; findings you dismissed stay dismissed"
+            onClick={() => again.mutate(source.id)}
           >
-            {filter === "dismissed" ? <RotateCcw /> : <EyeOff />}
-            {filter === "dismissed" ? "Restore" : "Dismiss"} {picked.size}
+            <RotateCw /> Read again
           </Button>
         )}
-        <div
-          className="flex rounded-md border border-border p-0.5"
-          role="tablist"
-          aria-label="Show"
-        >
-          {(
-            [
-              ["all", "All"],
-              ["unmapped", `Not on the map yet (${unmapped})`],
-              ["dismissed", `Dismissed (${dismissedCount})`],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={filter === key}
-              onClick={() => {
-                setFilter(key);
-                setPicked(new Set());
-              }}
-              className={cn(SWITCH, filter === key && "bg-accent font-medium text-foreground")}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {groups.map((g) => {
-        const items = doc.evidence.filter((e) => e.sourceId === g.id && shown(e));
-        if (filter !== "all" && items.length === 0) return null;
-        return (
-          <section key={g.id} className="border-b border-border pb-1">
-            <header className="flex h-10 items-center gap-2 px-5">
-              <span className="text-xs font-medium">{g.title}</span>
-              <span
+        {dismissedCount > 0 && (
+          <div className="flex rounded-md border border-border p-0.5" role="tablist">
+            {([false, true] as const).map((d) => (
+              <button
+                key={String(d)}
+                type="button"
+                role="tab"
+                aria-selected={showDismissed === d}
+                onClick={() => setShowDismissed(d)}
                 className={cn(
-                  "flex items-center gap-1 text-2xs",
-                  g.read?.status === "failed" ? "text-status-failed" : "text-muted-foreground",
+                  SWITCH,
+                  showDismissed === d && "bg-accent font-medium text-foreground",
                 )}
-                title={g.read?.error ?? undefined}
               >
-                {g.read?.status === "reading" && <Loader2 className="size-3 animate-spin" />}
-                {evidenceStatus(g.read)}
-                {g.read?.error ? `: ${g.read.error}` : ""}
+                {d ? `Dismissed (${dismissedCount})` : "In use"}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <ul className="min-h-0 flex-1 overflow-y-auto scroll-thin">
+        {items.length === 0 && (
+          <li className="px-4 py-3 text-2xs text-muted-foreground">
+            {read?.status === "reading" ? "Findings show here as it is read." : "No findings."}
+          </li>
+        )}
+        {items.map((e) => (
+          <li key={e.id} className="group border-b border-border px-4 py-2 text-xs">
+            <div className="flex items-start gap-2">
+              <span className={cn("min-w-0 flex-1", showDismissed && "text-muted-foreground")}>
+                {e.claim}
               </span>
-              {g.id !== STUDIO_CODE_SOURCE && g.read?.status !== "reading" && (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  className="ml-auto"
-                  disabled={again.isPending}
-                  onClick={() => again.mutate(g.id)}
-                >
-                  <RotateCw /> Read again
-                </Button>
-              )}
-            </header>
-            {items.length === 0 ? (
-              <p className="px-5 py-2 text-2xs text-muted-foreground">
-                {g.id === STUDIO_CODE_SOURCE
-                  ? "Findings from the code come from Current state."
-                  : "No findings yet."}
-              </p>
-            ) : (
-              <ul>
-                {items.map((e) => {
-                  const off = dismissedSet.has(e.id);
-                  return (
-                    <li
-                      key={e.id}
-                      className="group mx-5 flex items-start gap-3 border-t border-border py-2 text-xs"
-                    >
-                      <input
-                        type="checkbox"
-                        aria-label={`Select: ${e.claim}`}
-                        checked={picked.has(e.id)}
-                        onChange={() => toggle(e.id)}
-                        className="mt-0.5 size-3.5 shrink-0"
-                      />
-                      <span className="w-20 shrink-0 text-2xs leading-4 text-muted-foreground">
-                        {KIND[e.kind]}
-                      </span>
-                      <span
-                        className={cn(
-                          "min-w-0 flex-1",
-                          off && "text-muted-foreground line-through",
-                        )}
-                      >
-                        {e.claim}
-                        {e.location && (
-                          <span className="block text-2xs text-muted-foreground no-underline">
-                            {e.location}
-                          </span>
-                        )}
-                      </span>
-                      <span
-                        className={cn(
-                          "w-56 shrink-0 truncate text-right text-2xs leading-4 text-muted-foreground",
-                          !e.capabilityId && "opacity-70",
-                        )}
-                      >
-                        {e.capabilityId
-                          ? (caps.get(e.capabilityId) ?? "Removed capability")
-                          : "Not on the map yet"}
-                      </span>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        disabled={dismiss.isPending}
-                        onClick={() => set([e.id], !off)}
-                        title={
-                          off ? "Use this finding again" : "Leave this finding out of Synthesize"
-                        }
-                      >
-                        {off ? <RotateCcw /> : <EyeOff />}
-                        {off ? "Restore" : "Dismiss"}
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        );
-      })}
+              <Button
+                size="xs"
+                variant="ghost"
+                className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
+                disabled={dismiss.isPending}
+                onClick={() => dismiss.mutate({ ids: [e.id], dismissed: !showDismissed })}
+                title={showDismissed ? "Use this finding again" : "Leave this finding out of Plan"}
+              >
+                {showDismissed ? <RotateCcw /> : <EyeOff />}
+                {showDismissed ? "Restore" : "Dismiss"}
+              </Button>
+            </div>
+            <p className="mt-0.5 text-2xs text-muted-foreground">
+              {KIND[e.kind]}
+              {e.location ? ` · ${e.location}` : ""} ·{" "}
+              {e.capabilityId
+                ? (caps.get(e.capabilityId) ?? "Removed capability")
+                : "Not on the map yet"}
+            </p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

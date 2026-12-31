@@ -5,7 +5,6 @@ import type {
   StudioSourcePurpose,
   StudioView,
 } from "@codefactory/contracts";
-import { Link, useNavigate } from "@tanstack/react-router";
 import { FolderOpen, X } from "lucide-react";
 import { useState } from "react";
 import { AddSourceDialog } from "@/components/requirements/add-source-dialog";
@@ -15,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudioAction } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { EvidenceList, liveFindings } from "./evidence-list";
+import { SourceFindings } from "./evidence-list";
 import { StudioSidePanel } from "./side-panel";
 import { AddSourceMenu, SourceCards, type SourceOptionKey, sourceOption } from "./source-options";
 import { PurposeFields } from "./source-purpose";
@@ -203,24 +202,13 @@ export function AddSource({
   );
 }
 
-const TAB =
-  "flex h-7 items-center rounded-[5px] px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground";
-
 /**
- * Product Studio's Sources: the list of what Studio reads beside the code, one Add source menu
- * (each way opens its form in a side panel, never a dialog), and the Evidence each source was read
- * into. Synthesize, the next step, turns the evidence into the map. With no sources yet, the ways to add one show
- * as cards.
+ * Product Studio's Sources: the list of what Studio reads beside the code, and one Add source menu
+ * (each way opens its form in a side panel, never a dialog). A source's findings open in the side
+ * panel from its row. Plan turns the findings into the map. With no sources yet, the ways to add
+ * one show as cards.
  */
-export function SourcesPage({
-  projectId,
-  view,
-  tab,
-}: {
-  projectId: string;
-  view: StudioView;
-  tab: "sources" | "evidence";
-}) {
+export function SourcesPage({ projectId, view }: { projectId: string; view: StudioView }) {
   // The old app lives in What exists, beside this app's own code.
   const sources = view.doc.sources.filter((s) => s.kind !== "legacy" && s.kind !== "site");
   const [picked, setPicked] = useState<SourceOptionKey | null>(null);
@@ -230,61 +218,53 @@ export function SourcesPage({
     (c, id, req: AddBriefSourceRequest & StudioSourcePurpose) => c.studio.addReadSource(id, req),
     { success: "Source added. It's being read into evidence." },
   );
-  const navigate = useNavigate();
-  const params = { projectId };
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = openId ? sources.find((s) => s.id === openId) : undefined;
   const pick = (key: SourceOptionKey) => {
     setPicked(key);
+    setOpenId(null);
     setPurpose(NO_PURPOSE);
-    if (tab !== "sources") {
-      void navigate({ to: "/projects/$projectId/studio", params, search: { page: "sources" } });
-    }
   };
   const option = picked ? sourceOption(picked) : null;
   return (
     <>
-      <StudioHeader
-        projectId={projectId}
-        view={view}
-        page={tab}
-        title={tab === "evidence" ? "Findings" : "Sources"}
-      >
+      <StudioHeader projectId={projectId} view={view} page="sources" title="Sources">
         <AddSourceMenu onPick={pick} />
       </StudioHeader>
-      <StudioGuide projectId={projectId} view={view} page={tab} />
-      <div className="flex items-center gap-1 border-b border-border px-3 py-1">
-        <Link
-          to="/projects/$projectId/studio"
-          params={params}
-          search={{ page: "sources" }}
-          className={cn(TAB, tab === "sources" && "bg-accent font-medium text-foreground")}
-        >
-          Sources <span className="ml-1.5 text-2xs text-muted-foreground">{sources.length}</span>
-        </Link>
-        <Link
-          to="/projects/$projectId/studio"
-          params={params}
-          search={{ page: "evidence" }}
-          className={cn(TAB, tab === "evidence" && "bg-accent font-medium text-foreground")}
-        >
-          Findings{" "}
-          <span className="ml-1.5 text-2xs text-muted-foreground">{liveFindings(view).length}</span>
-        </Link>
-      </div>
+      <StudioGuide projectId={projectId} view={view} page="sources" />
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-y-auto scroll-thin">
-          {tab === "sources" &&
-            (sources.length === 0 ? (
-              <SourceCards onPick={pick} />
-            ) : (
-              <ul data-testid="studio-sources">
-                {sources.map((s) => (
-                  <SourceRow key={s.id} projectId={projectId} source={s} />
-                ))}
-              </ul>
-            ))}
-          {tab === "evidence" && <EvidenceList projectId={projectId} view={view} />}
+          {sources.length === 0 ? (
+            <SourceCards onPick={pick} />
+          ) : (
+            <ul data-testid="studio-sources">
+              {sources.map((s) => (
+                <SourceRow
+                  key={s.id}
+                  projectId={projectId}
+                  source={s}
+                  open={s.id === openId}
+                  onOpen={() => {
+                    setPicked(null);
+                    setOpenId(s.id === openId ? null : s.id);
+                  }}
+                />
+              ))}
+            </ul>
+          )}
         </div>
-        {tab === "sources" && picked && option && (
+        {opened && !picked && (
+          <StudioSidePanel label={opened.title} testId="studio-source-panel">
+            <SourceFindings
+              key={opened.id}
+              projectId={projectId}
+              view={view}
+              source={opened}
+              onClose={() => setOpenId(null)}
+            />
+          </StudioSidePanel>
+        )}
+        {picked && option && (
           <StudioSidePanel label={option.label} testId="studio-source-panel">
             <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4">
               <option.icon className="size-3.5 text-muted-foreground" />

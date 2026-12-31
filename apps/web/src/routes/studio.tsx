@@ -45,7 +45,8 @@ function Body({
   if (page === "parity") return <GapAnalysisPage projectId={projectId} view={view} />;
   if (page === "vision") return <VisionPage projectId={projectId} view={view} />;
   if (page === "sources" || page === "evidence") {
-    return <SourcesPage projectId={projectId} view={view} tab={page} />;
+    // The old Findings tab is gone: each source's findings open from its row.
+    return <SourcesPage projectId={projectId} view={view} />;
   }
   if (page === "synthesize" || page === "scans" || page === "review") {
     // One component for both, so a change's "See the whole debate" opens the right run.
