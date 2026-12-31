@@ -4,9 +4,8 @@ import {
   type StudioContract,
   type StudioDoc,
 } from "@codefactory/contracts";
-import { searchCodeWide, searchTerms, unitsOf, wordsOf } from "./code-index";
 import type { Chunk } from "./parity-chunks";
-import { isProofPath } from "./parity-evidence";
+import { newSide } from "./parity-new-side";
 
 /** The prompt each part of a capability's compare is asked with. */
 
@@ -26,17 +25,8 @@ export async function chunkBrief(
   const evidence = doc.evidence.filter(
     (e) => e.capabilityId === cap.id || cap.evidence.includes(e.id),
   );
-  const terms = [
-    ...chunk.features.flatMap((f) => f.name.toLowerCase().split(/\W+/)),
-    ...wordsOf(chunk.rules.map((r) => r.newStatement ?? r.statement).join(" "), 16),
-    ...searchTerms(cap, evidence),
-  ].filter((t, i, every) => t.length > 3 && every.indexOf(t) === i);
-  const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
-  // Every app of the new code, a few files at a time so the server keeps answering.
-  const hits = (await searchCodeWide(project, units, terms.slice(0, 24))).filter((h) =>
-    isProofPath(h.at.slice(0, h.at.lastIndexOf(":"))),
-  );
-  const current = hits.map((h) => `### ${h.at}\n${h.text}`).join("\n\n");
+  // As much of the new app as of the old: its own files, then each rule's best match.
+  const current = await newSide(doc, project, cap, chunk);
   const claims = evidence.filter((e) => e.sourceId === STUDIO_CODE_SOURCE).map((e) => e.claim);
   const others = [
     ...new Set(all.filter((c) => c.n !== chunk.n).flatMap((c) => c.parts.map((p) => p.path))),
@@ -87,7 +77,7 @@ export async function chunkBrief(
     "## What the new app's code is known to do",
     ...(claims.length ? claims.map((c) => `- ${c}`) : ["(nothing recorded yet)"]),
     "",
-    "## The new app's code that a search of every app found for this part",
+    "## The new app's code for this part",
     current || "(no matching code found in the new app)",
   ].join("\n");
 }

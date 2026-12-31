@@ -127,6 +127,79 @@ export async function searchCodeWide(
   return s.finish();
 }
 
+/**
+ * Many searches in one pass over every module: each query (a rule's own words, say) keeps its
+ * best `per` hits from different files, and the hits are then taken a query at a time, so each
+ * query gets its best one in before any gets a second, up to `maxChars` in all. Reads each file
+ * once however many queries there are.
+ */
+export async function searchCodeEach(
+  root: string,
+  index: CodeUnit[],
+  queries: string[][],
+  opts: { per: number; maxChars: number; maxFiles?: number },
+): Promise<CodeSnippet[]> {
+  const asked = queries
+    .map((q) => [...new Set(q)].filter((t) => t.length > 2))
+    .filter((q) => q.length);
+  const all = [...new Set(asked.flat())];
+  const units = index.length > 0 ? index : [{ module: ".", about: "" }];
+  const plan = searchPlan(root, units, all, {
+    everywhere: true,
+    maxFiles: opts.maxFiles ?? 4_000,
+    around: 12,
+  });
+  if (!plan) return [];
+  const base = realpathSync(root);
+  const best: { at: string; file: string; score: number; text: string }[][] = asked.map(() => []);
+  const keep = (k: number, hit: { at: string; file: string; score: number; text: string }) => {
+    const list = best[k] as (typeof hit)[];
+    const same = list.findIndex((h) => h.file === hit.file);
+    if (same >= 0) {
+      if ((list[same]?.score ?? 0) >= hit.score) return;
+      list.splice(same, 1);
+    }
+    list.push(hit);
+    list.sort((a, b) => b.score - a.score);
+    if (list.length > opts.per) list.length = opts.per;
+  };
+  for (let n = 0; n < plan.files.length; n++) {
+    if (n % 20 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+    const file = plan.files[n] as string;
+    const path = rel(base, file);
+    const lines = readText(file, 60_000).split("\n");
+    const lower = lines.map((l) => l.toLowerCase());
+    asked.forEach((q, k) => {
+      const need = Math.min(2, q.length);
+      const pathScore = q.reduce((m, w) => m + (path.toLowerCase().includes(w) ? 1 : 0), 0);
+      let top = { i: -1, score: 0 };
+      lower.forEach((l, i) => {
+        const score = q.reduce((m, w) => m + (l.includes(w) ? 1 : 0), 0);
+        if (score >= need && score > top.score) top = { i, score };
+      });
+      if (top.i < 0) return;
+      const from = Math.max(0, top.i - 12);
+      const text = lines
+        .slice(from, top.i + 13)
+        .map((l, j) => `${from + j + 1}: ${codeLine(l)}`)
+        .join("\n");
+      keep(k, { at: `${path}:${top.i + 1}`, file: path, score: top.score * 2 + pathScore, text });
+    });
+  }
+  const out: CodeSnippet[] = [];
+  const seen = new Set<string>();
+  let chars = 0;
+  for (let round = 0; round < opts.per; round++)
+    for (const list of best) {
+      const h = list[round];
+      if (!h || seen.has(h.at) || chars + h.text.length > opts.maxChars) continue;
+      seen.add(h.at);
+      out.push({ at: h.at, text: h.text });
+      chars += h.text.length;
+    }
+  return out;
+}
+
 /** The files a search reads, in order, how to score one, and how to pick the best lines. */
 function searchPlan(
   root: string,
