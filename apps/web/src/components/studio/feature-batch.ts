@@ -47,6 +47,24 @@ function write(projectId: string, list: Recent[]) {
   for (const l of listeners) l();
 }
 
+/** What makes two batches the same: the same call on the same features. */
+const signature = (r: Recent) =>
+  `${r.what}|${r.was
+    .map((c) => c.featureId)
+    .sort()
+    .join(",")}`;
+
+/** The batches with any repeat left out (a double click, or the same call from two tabs). */
+export function distinctRecent(list: Recent[]): Recent[] {
+  const seen = new Set<string>();
+  return list.filter((r) => {
+    const k = signature(r);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 /** The last batches of calls on old features, newest first. */
 export function useRecent(projectId: string): Recent[] {
   return useSyncExternalStore(
@@ -67,7 +85,7 @@ export function useBatch(projectId: string) {
       onSuccess: () =>
         write(
           projectId,
-          read(projectId).filter((x) => x !== r),
+          read(projectId).filter((x) => signature(x) !== signature(r)),
         ),
     });
   return {

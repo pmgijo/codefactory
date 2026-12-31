@@ -3,7 +3,7 @@ import { Ban, ChevronDown, ChevronRight, CircleDashed, LayoutGrid } from "lucide
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { type Item, useBatch, useRecent } from "./feature-batch";
+import { distinctRecent, type Item, useBatch, useRecent } from "./feature-batch";
 import { OldAppMap } from "./old-app-map";
 import { time } from "./source-rows";
 import { StatChips } from "./stat-chips";
@@ -338,14 +338,14 @@ export function RecentlyChanged({
   projectId: string;
   batch: ReturnType<typeof useBatch>;
 }) {
-  const recent = useRecent(projectId);
+  const recent = distinctRecent(useRecent(projectId));
   if (recent.length === 0) return null;
   return (
     <section className="rounded-lg border border-border bg-card" aria-label="Recently changed">
       <p className="border-b border-border px-4 py-1.5 text-xs font-semibold">Recently changed</p>
       <ul className="divide-y divide-border/60">
         {recent.slice(0, 5).map((r) => (
-          <li key={r.at} className="flex items-center gap-3 px-4 py-1.5 text-xs">
+          <li key={`${r.at}-${r.what}`} className="flex items-center gap-3 px-4 py-1.5 text-xs">
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium">
                 {r.what}: {r.was.length.toLocaleString()}
