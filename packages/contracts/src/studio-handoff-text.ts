@@ -134,6 +134,8 @@ const STATUS: Record<string, string> = {
   different: "Different",
   missing: "Missing in the new app",
   "only-new": "Only in the new app",
+  "no-gap": "No gap found",
+  unaccounted: "Not accounted for",
   "not-compared": "Not compared",
 };
 
@@ -233,7 +235,9 @@ const pathOf = (at: string) => at.replace(/:\d+(?::\d+)?$/, "").replace(/^\.\//,
 /** A compare's word on a rule, unless it was a low-confidence guess. */
 function compared(t: CapabilityTrace, id: string): TraceRule | null {
   const r = t.rules.find((x) => x.id === id);
-  return r && r.status !== "not-compared" && r.confidence !== "low" ? r : null;
+  return r && r.status !== "not-compared" && r.status !== "unaccounted" && r.confidence !== "low"
+    ? r
+    : null;
 }
 
 const SAYS: Record<string, string> = {
@@ -248,7 +252,10 @@ const more = (n: number, what: string, t: CapabilityTrace) =>
 /** The Verify section, with each rule's compare result, matches folded into one line. */
 export function traceVerifyLines(l: EpicLegacy, ref: TraceRef): string[] {
   const t = ref.trace;
-  const matched = l.rules.filter((r) => compared(t, r.id)?.status === "matches");
+  const matched = l.rules.filter((r) => {
+    const s = compared(t, r.id)?.status;
+    return s === "matches" || s === "no-gap";
+  });
   const rank: Record<string, number> = { different: 0, missing: 1 };
   const order = (r: StudioLegacyRule) => rank[compared(t, r.id)?.status ?? ""] ?? 2;
   const open = l.rules.filter((r) => !matched.includes(r)).sort((a, b) => order(a) - order(b));

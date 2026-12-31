@@ -178,6 +178,7 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
     kind,
     searched: null,
     wide: false,
+    chunk: null,
     unsure: null,
     result: "matches",
     legacy: contract.code,

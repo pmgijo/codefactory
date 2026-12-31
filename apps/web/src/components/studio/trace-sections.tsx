@@ -17,6 +17,8 @@ const STATUS: Record<TraceRule["status"], { label: string; dot: string }> = {
   different: { label: "Different", dot: "bg-amber-500" },
   missing: { label: "Missing here", dot: "bg-status-failed" },
   "only-new": { label: "Only in new app", dot: "bg-muted-foreground/50" },
+  "no-gap": { label: "No gap found", dot: "border border-status-done bg-status-done/30" },
+  unaccounted: { label: "Not accounted for", dot: "bg-sky-500" },
   "not-compared": { label: "Not compared", dot: "border border-dashed border-foreground/50" },
 };
 
@@ -25,6 +27,8 @@ const FILTERS: (TraceRule["status"] | "all")[] = [
   "different",
   "missing",
   "matches",
+  "no-gap",
+  "unaccounted",
   "not-compared",
   "only-new",
 ];
@@ -361,7 +365,8 @@ function Rules({ rules }: { rules: TraceRule[] }) {
                       </span>
                       {r.text}
                     </span>
-                    <Mark mark={r.mark} />
+                    {/* A rule compared with no point of its own has no link to mark. */}
+                    {r.status !== "no-gap" && r.status !== "unaccounted" && <Mark mark={r.mark} />}
                   </button>
                   {open === r.id && (
                     <div className="grid gap-3 bg-muted/30 px-4 pb-3 pt-1 md:grid-cols-2">

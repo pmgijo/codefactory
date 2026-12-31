@@ -52,7 +52,12 @@ export interface TraceFeature {
 export interface TraceRule {
   id: string;
   text: string;
-  status: StudioParityItem["result"] | "not-compared";
+  /**
+   * Its compare point's verdict; `no-gap` when its part was compared and the compare said the new
+   * app does the same; `unaccounted` when its part was compared but the compare said nothing of
+   * it; `not-compared` when its part hasn't been compared.
+   */
+  status: StudioParityItem["result"] | "no-gap" | "unaccounted" | "not-compared";
   oldAt: string;
   newAt: string;
   oldSays: string;
@@ -130,6 +135,9 @@ const NEXT: Record<TraceRule["status"], string> = {
   different: "Becomes a bug for you to review in Synthesize.",
   missing: "Becomes work to carry over, for you to review in Synthesize.",
   "only-new": "Only the new app does this. Nothing to carry over.",
+  "no-gap": "Nothing to do: the compare found no gap for it.",
+  unaccounted:
+    "Its part was compared but the compare said nothing of it: check it, or compare the capability again.",
   "not-compared": "Not compared yet: comparing the capability checks it.",
 };
 
@@ -225,6 +233,12 @@ export function traceParity(a: {
   if (sure.some((i) => i.result === "missing")) return "missing";
   if (sure.some((i) => i.result === "different")) return "different";
   if (items.some((i) => i.unsure)) return "unsure";
+  // A rule its part was compared for, but that the compare said nothing of, isn't a match yet.
+  const named = new Set([
+    ...a.parity.same,
+    ...a.parity.items.flatMap((i) => (i.ruleId ? [i.ruleId] : [])),
+  ]);
+  if (a.parity.covered.some((r) => !named.has(r) && !a.skipRules?.has(r))) return "unsure";
   return "matches";
 }
 
@@ -276,12 +290,17 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
   });
   const live = own.filter(({ f }) => f.treatment !== "retire");
   const byRule = new Map(items.filter((i) => i.ruleId).map((i) => [i.ruleId, i]));
+  const done = input.parity?.status === "done" ? input.parity : null;
+  const same = new Set(done?.same ?? []);
+  const covered = new Set(done?.covered ?? []);
   const rules: TraceRule[] = live.flatMap(({ f }) =>
     f.rules
       .filter((r) => r.status !== "retired")
       .map((r) => {
         const i = byRule.get(r.id);
-        const status = i?.result ?? "not-compared";
+        const status: TraceRule["status"] =
+          i?.result ??
+          (same.has(r.id) ? "no-gap" : covered.has(r.id) ? "unaccounted" : "not-compared");
         return {
           id: r.id,
           text: r.status === "changed" && r.newStatement ? r.newStatement : r.statement,

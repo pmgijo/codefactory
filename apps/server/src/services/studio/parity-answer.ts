@@ -45,6 +45,8 @@ export const Answer = z.object({
     }),
     150,
   ).default([]),
+  /** The listed rules the new app does with the same outcome (a compare in parts). */
+  same: upTo(z.string().trim().max(60), 400).catch([]).default([]),
 });
 
 /** The legacy features mapped to each capability, without what the person retired. */
@@ -75,7 +77,16 @@ export function settleItem(
     .update(`${capabilityId}|${i.kind}|${i.subject.toLowerCase()}`)
     .digest("hex")
     .slice(0, 16);
-  const base = { ...i, id, system: "", contractId: "", searched: null, wide: false, unsure: null };
+  const base = {
+    ...i,
+    id,
+    system: "",
+    contractId: "",
+    searched: null,
+    wide: false,
+    unsure: null,
+    chunk: null,
+  };
   const old = i.values.filter((v) => v.legacy !== null);
   if (i.kind !== "enum" || old.length === 0) return { ...base, values: [] };
   const lost = old.filter((v) => v.current === null);

@@ -73,6 +73,32 @@ const parity = StudioParity.parse({
 });
 
 describe("a capability's trace", () => {
+  it("tells a rule its compared part found no gap for from one it said nothing of", () => {
+    const inParts = (same: string[]) =>
+      capabilityTrace({
+        capability,
+        area: "Assessment",
+        inventory,
+        parity: { ...parity, items: [], covered: ["BR-LOANS-001", "BR-LOANS-002"], same },
+        evidence: [],
+        profiles: [],
+        asIs: [],
+      });
+    const saved = { ...parity, covered: ["BR-LOANS-002"], same: ["BR-LOANS-002"] };
+    expect(StudioParity.parse(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+    expect(StudioParity.parse({ ...parity, covered: undefined })).toMatchObject({
+      covered: [],
+      same: [],
+    });
+    const quiet = inParts(["BR-LOANS-001"]);
+    expect(quiet.rules.map((r) => r.status)).toEqual(["no-gap", "unaccounted"]);
+    // A rule nobody accounted for keeps the capability from reading as a match.
+    expect(quiet.parity).toBe("unsure");
+    const all = inParts(["BR-LOANS-001", "BR-LOANS-002"]);
+    expect(all.rules.map((r) => r.status)).toEqual(["no-gap", "no-gap"]);
+    expect(all.parity).toBe("matches");
+  });
+
   it("links each rule to both sides and marks what was never compared", () => {
     const t = capabilityTrace({
       capability,

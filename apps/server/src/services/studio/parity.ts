@@ -1,3 +1,4 @@
+import { resolve, sep } from "node:path";
 import type { StudioContract, StudioDoc, StudioParity, StudioView } from "@codefactory/contracts";
 import { conflict } from "../errors";
 
@@ -7,9 +8,11 @@ import { askJson, eachLimited } from "./ask";
 import { type CodeUnit, unitsOf } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
+import { readText } from "./material";
 import { searchNewApp, searchOldApp } from "./new-app-search";
 import { Answer, legacyByCapability, settleItem } from "./parity-answer";
-import { parityBrief } from "./parity-brief";
+import { chunkBrief } from "./parity-brief";
+import { type Chunk, chunksOf } from "./parity-chunks";
 import { withEvidence } from "./parity-evidence";
 import { checkSavedEvidence, findReasons } from "./parity-reasons";
 import {
@@ -17,8 +20,9 @@ import {
   type CheckOutcome,
   type CompareMode,
   checksToRun,
+  chunkKey,
   contractKey,
-  MAIN,
+  inParts,
   restoreStopped,
   settleTry,
 } from "./parity-result";
@@ -45,8 +49,10 @@ const SYSTEM = [
 
 interface Check {
   id: string;
+  /** The parts of its old code and rules, cut when its turn comes. */
+  chunks: () => Chunk[];
   /** Built when its turn comes, so planning a large compare never holds up the server. */
-  prompt: () => Promise<string>;
+  prompt: (chunk: Chunk, all: Chunk[]) => Promise<string>;
   contracts: StudioContract[];
   roots: { current: string; legacy: string };
   units: CodeUnit[];
@@ -169,7 +175,8 @@ export class StudioParityWork {
         return [
           {
             id: c.id,
-            prompt: () => parityBrief(doc, project, root, d.name, c, features, contracts),
+            chunks: () => chunksOf(features, (path) => readLegacy(root, path)),
+            prompt: (chunk, all) => chunkBrief(doc, project, d.name, c, chunk, all, contracts),
             contracts,
             roots: { current: project, legacy: root },
             units: unitsOf(doc.appProfiles.filter((p) => p.status === "done")),
@@ -192,6 +199,8 @@ export class StudioParityWork {
             items: was?.items ?? [],
             error: was?.error ?? null,
             failed: was?.failed ?? [],
+            covered: was?.covered ?? [],
+            same: was?.same ?? [],
             before: was?.status === "checking" ? was.before : (was?.status ?? null),
             steps: null,
           };
@@ -251,15 +260,25 @@ export class StudioParityWork {
     run: string,
   ): Promise<string | null> {
     if (this.cancelled.has(run)) return null;
+    // Cutting reads the old files: the server answers first.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const chunks = t.chunks();
     const keys: CheckKey[] = [
       ...t.contracts.map((c) => ({ key: contractKey(c.id), name: c.name })),
-      { key: MAIN, name: "The business rules" },
+      ...chunks.map((c) => ({
+        key: chunkKey(c.n),
+        name:
+          chunks.length > 1
+            ? `The business rules, part ${c.n + 1} of ${chunks.length}`
+            : "The business rules",
+        rules: c.rules.map((r) => r.id),
+      })),
     ];
     const prev = this.studio.doc(projectId).parity.find((p) => p.capabilityId === t.id);
-    const ask = checksToRun(prev?.failed ?? [], keys, mode);
+    const ask = checksToRun(inParts(prev?.failed ?? [], keys), keys, mode);
     const outcomes = new Map<string, CheckOutcome>();
     try {
-      await this.checkOne(projectId, t, ask, outcomes, run, mode === "fresh");
+      await this.checkOne(projectId, t, chunks, ask, outcomes, run, mode === "fresh");
     } catch (error) {
       for (const k of ask)
         if (!outcomes.has(k)) outcomes.set(k, { ok: false, error: String(error) });
@@ -284,13 +303,12 @@ export class StudioParityWork {
   private async checkOne(
     projectId: string,
     t: Check,
+    chunks: Chunk[],
     ask: Set<string>,
     outcomes: Map<string, CheckOutcome>,
     run: string,
     fresh: boolean,
   ) {
-    // The server answers between capabilities: building a prompt reads code on both sides.
-    await new Promise<void>((resolve) => setImmediate(resolve));
     let total = ask.size;
     let done = 0;
     const step = () => this.write(projectId, run, t.id, (p) => ({ ...p, steps: { done, total } }));
@@ -312,34 +330,75 @@ export class StudioParityWork {
       done += 1;
       step();
     });
-    if (!ask.has(MAIN) || this.cancelled.has(run)) return;
+    // Each part of the old code with its rules is compared on its own, two at a time.
+    const parts = chunks.filter((c) => ask.has(chunkKey(c.n)));
+    await eachLimited(parts, 2, async (chunk) => {
+      if (this.cancelled.has(run)) return;
+      try {
+        outcomes.set(
+          chunkKey(chunk.n),
+          await this.checkChunk(
+            projectId,
+            t,
+            chunk,
+            chunks,
+            run,
+            fresh,
+            (more) => {
+              total += more;
+              step();
+            },
+            () => {
+              done += 1;
+              step();
+            },
+          ),
+        );
+      } catch (error) {
+        outcomes.set(chunkKey(chunk.n), { ok: false, error: String(error) });
+      }
+    });
+  }
+
+  /** One part of a capability's business rules: its points, and the rules said to be the same. */
+  private async checkChunk(
+    projectId: string,
+    t: Check,
+    chunk: Chunk,
+    chunks: Chunk[],
+    run: string,
+    fresh: boolean,
+    more: (n: number) => void,
+    tick: () => void,
+  ): Promise<CheckOutcome> {
     const asked = await askJson(
       this.studio,
       projectId,
       "studio.parity",
       SYSTEM,
-      await t.prompt(),
+      await t.prompt(chunk, chunks),
       Answer,
       { reuse: true, fresh },
     );
-    done += 1;
-    step();
-    if (!asked.ok) {
-      outcomes.set(MAIN, { ok: false, error: asked.error });
-      return;
-    }
+    tick();
+    if (!asked.ok) return { ok: false, error: asked.error };
+    const mine = new Set(chunk.rules.map((r) => r.id));
     // A point about the file that makes a call repeats what the exact check says about it.
     const callers = new Set(t.contracts.flatMap((c) => (c.code ? [c.code.path] : [])));
     const items = asked.data.items
       .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
-      .map((i) => settleItem(t.id, i));
+      .map((i) => ({
+        ...settleItem(t.id, i),
+        // A rule of another part isn't this part's to judge.
+        ruleId: i.ruleId && (mine.has(i.ruleId) || chunks.length === 1) ? i.ruleId : null,
+        chunk: chunk.n,
+      }));
     // A point read as missing gets one search of the whole new app before it counts as a gap:
-    // it may be done elsewhere than the files this capability was given. One read as only in
-    // the new app gets one of the whole old app, which may do it in code the compare wasn't given.
+    // it may be done elsewhere than the files this part was given. One read as only in the new
+    // app gets one of the whole old app, which may do it in code the compare wasn't given.
     const missing = items.filter((i) => i.result === "missing" && i.kind !== "enum");
     const onlyNew = items.filter((i) => i.result === "only-new");
-    total += missing.length + onlyNew.length;
-    step();
+    more(missing.length + onlyNew.length);
     await eachLimited(missing, 3, async (i) => {
       if (this.cancelled.has(run)) return;
       const s = await searchNewApp(
@@ -350,8 +409,7 @@ export class StudioParityWork {
         { subject: i.subject, says: i.legacySays },
         fresh,
       );
-      done += 1;
-      step();
+      tick();
       if (!s) return;
       const k = items.indexOf(i);
       items[k] = s.found
@@ -374,8 +432,7 @@ export class StudioParityWork {
         { subject: i.subject, says: i.currentSays },
         fresh,
       );
-      done += 1;
-      step();
+      tick();
       if (!s) return;
       const k = items.indexOf(i);
       items[k] = s.found
@@ -389,8 +446,14 @@ export class StudioParityWork {
           }
         : { ...i, searched: "not-found", wide: true };
     });
-    // A verdict needs a real file on each side it speaks of; otherwise it is Unsure.
-    outcomes.set(MAIN, { ok: true, items: withEvidence(items, t.roots) });
+    // A rule with a point of its own is judged by that point, not by "same".
+    const pointed = new Set(items.flatMap((i) => (i.ruleId ? [i.ruleId] : [])));
+    return {
+      ok: true,
+      // A verdict needs a real file on each side it speaks of; otherwise it is Unsure.
+      items: withEvidence(items, t.roots),
+      same: asked.data.same.filter((r) => mine.has(r) && !pointed.has(r)),
+    };
   }
 
   /**
@@ -415,4 +478,11 @@ export class StudioParityWork {
       });
     }
   }
+}
+
+/** An old file's whole text, or "" when it isn't in the old app's folder or can't be read. */
+function readLegacy(root: string, path: string): string {
+  const abs = resolve(root, path);
+  if (abs !== root && !abs.startsWith(root + sep)) return "";
+  return readText(abs, 2_000_000) ?? "";
 }

@@ -10,6 +10,9 @@ import type { StudioParity, StudioParityItem } from "@codefactory/contracts";
  */
 
 export const MAIN = "main";
+/** One part of the business rules, when a capability is compared in parts (`parity-chunks.ts`). */
+export const chunkKey = (n: number) => `main:${n}`;
+const chunkOf = (key: string) => (key.startsWith("main:") ? Number(key.slice(5)) : null);
 /** A failure from before checks were told apart: it stands for every check of the capability. */
 export const ALL = "all";
 export const STOPPED = "Stopped before it finished";
@@ -22,9 +25,28 @@ export type CompareMode = "skip-failed" | "only-failed" | "fresh";
 export interface CheckKey {
   key: string;
   name: string;
+  /** For a part of the business rules: the rules it holds. */
+  rules?: string[];
 }
 
-export type CheckOutcome = { ok: true; items: StudioParityItem[] } | { ok: false; error: string };
+export type CheckOutcome =
+  | { ok: true; items: StudioParityItem[]; same?: string[] }
+  | { ok: false; error: string };
+
+/**
+ * Failures saved before the business rules were compared in parts: a failed "main" stands for
+ * every part.
+ */
+export function inParts(failed: StudioParity["failed"], keys: CheckKey[]): StudioParity["failed"] {
+  const main = failed.find((f) => f.check === MAIN);
+  if (!main) return failed;
+  return [
+    ...failed.filter((f) => f.check !== MAIN),
+    ...keys
+      .filter((k) => chunkOf(k.key) !== null)
+      .map((k) => ({ ...main, check: k.key, name: k.name })),
+  ];
+}
 
 /** The checks to ask in this try. */
 export function checksToRun(
@@ -47,19 +69,41 @@ export function settleTry(
   outcomes: Map<string, CheckOutcome>,
   finishedAt: string,
 ): StudioParity {
-  const before = (key: string) =>
-    prev.items.filter((i) => (key === MAIN ? !i.contractId : contractKey(i.contractId) === key));
-  const was = new Map(prev.failed.map((f) => [f.check, f]));
+  const before = (key: string) => {
+    const n = chunkOf(key);
+    return prev.items.filter((i) =>
+      n !== null
+        ? !i.contractId && (i.chunk ?? 0) === n
+        : key === MAIN
+          ? !i.contractId
+          : contractKey(i.contractId) === key,
+    );
+  };
+  const was = new Map(inParts(prev.failed, keys).map((f) => [f.check, f]));
   const all = was.get(ALL);
   const items: StudioParityItem[] = [];
   const failed: StudioParity["failed"] = [];
-  for (const { key, name } of keys) {
+  // The rules of the parts compared, and of them the ones said to be the same.
+  const covered: string[] = [];
+  const same: string[] = [];
+  const prevCovered = new Set(prev.covered);
+  const prevSame = new Set(prev.same);
+  for (const { key, name, rules } of keys) {
     const o = outcomes.get(key);
     if (o?.ok) {
       items.push(...o.items);
+      if (rules) {
+        covered.push(...rules);
+        const mine = new Set(rules);
+        same.push(...(o.same ?? []).filter((r) => mine.has(r)));
+      }
       continue;
     }
     items.push(...before(key));
+    if (rules) {
+      covered.push(...rules.filter((r) => prevCovered.has(r)));
+      same.push(...rules.filter((r) => prevSame.has(r)));
+    }
     if (o) failed.push({ check: key, name, error: o.error.slice(0, 500) });
     else {
       const f = was.get(key) ?? (all ? { check: key, name, error: all.error } : undefined);
@@ -73,7 +117,10 @@ export function settleTry(
     finishedAt,
     steps: null,
     before: null,
-    items,
+    // Parts can name the same point; it is shown once.
+    items: items.filter((i, k) => items.findIndex((j) => j.id === i.id) === k),
+    covered: [...new Set(covered)],
+    same: [...new Set(same)],
     failed,
     error: failed[0]?.error ?? null,
   };

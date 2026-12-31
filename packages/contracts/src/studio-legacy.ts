@@ -342,6 +342,8 @@ export const StudioParityItem = z.object({
    * An unsure point is neither a gap nor a match until it is settled.
    */
   unsure: Text(300).nullable().default(null),
+  /** Which part of the capability's old code it came from, when compared in parts. */
+  chunk: z.int().min(0).nullable().default(null),
 });
 export type StudioParityItem = z.infer<typeof StudioParityItem>;
 
@@ -375,6 +377,13 @@ export const StudioParity = z.object({
     )
     .max(200)
     .default([]),
+  /**
+   * The old rules in the parts that were compared, and of them the ones the compare said the new
+   * app does the same. A rule compared with no point and not said to be the same was not
+   * accounted for: shown as such, so a quiet miss is seen.
+   */
+  covered: z.array(z.string().max(60)).max(10_000).default([]),
+  same: z.array(z.string().max(60)).max(10_000).default([]),
   /** While it is being checked: its status before this run, put back if the run stops. */
   before: z.enum(["done", "failed"]).nullable().default(null),
   /**
