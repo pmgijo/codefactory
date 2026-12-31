@@ -117,7 +117,7 @@ export function stepChecks(
           claim: `The map says it is ${STATE[c.state]}`,
           judge: judge(
             "studio.eval.map",
-            `The map of a new app says its capability "${c.name}" (${c.summary || "no summary"}) is ${STATE[c.state]}. Going by the code below, front end and back end, is that right?`,
+            `The map of a new app says its capability "${c.name}" (${c.summary || "no summary"}) is ${STATE[c.state]}. Going by the code below, front end and back end, is that right? Built means every part it does has working code behind it, across the services and the front end; partly built when only some parts do; not built when the only code is reads, styling or stubs.`,
             capTerms(doc, c),
             root,
             units,

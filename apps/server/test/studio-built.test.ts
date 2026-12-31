@@ -154,6 +154,21 @@ describe("Product Studio's built check", () => {
     });
   });
 
+  it("calls a capability with only stubs not built, by the stricter rule", async () => {
+    const line = "Only a placeholder page; nothing saves or sends a fee";
+    const { studio, doc, asked } = setup({ c2: null }, { Fees: { state: "missing", line } });
+    await studio.built.settle("p1", { only: new Set(["c2"]) });
+    expect(capOf(doc(), "c2")).toMatchObject({
+      state: "missing",
+      builtCheck: { verdict: "short" },
+    });
+    expect(asked.find((x) => x.job === "studio.verify")?.prompt).toContain(
+      "Built means every part it is asked to do has working code behind it",
+    );
+    // A read calling it partly built again doesn't undo the check.
+    expect(capOf({ ...doc(), domains: seedMap(doc()) }, "c2")?.state).toBe("missing");
+  });
+
   it("keeps what the files don't settle as built, and says so", async () => {
     const unsure = { state: "unsure", line: "The booking page isn't in the files" };
     const { studio, doc } = setup({ c1: "Book online", c2: null }, { "Site visit": unsure });

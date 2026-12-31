@@ -79,7 +79,9 @@ export async function checkCode(
     // From the evals: what a gap check got wrong before.
     rules: [
       'Before calling something missing, or a script fake, look at the back end, the tests and the whole script, not only the buttons on a screen or a summary it prints. When only one layer is shown (the screens or the back end), say the other is unverified and answer "unsure" rather than "missing".',
+      'Look in the services, queries, routes and tests shown for a working path behind what the screen shows: a test that exercises it, or a service or query that does it, means it works. A stub, a console log or a commented-out route on its own is not enough to call it "missing" or always failing: look for the real path first, and with none shown, answer "unsure".',
     ],
+    wide: true,
     onUsage: log.usage,
     running: run.stillRunning,
     onStart: (c) => {

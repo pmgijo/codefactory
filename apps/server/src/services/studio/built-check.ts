@@ -24,8 +24,11 @@ import { visionForScan } from "./vision";
  * then the files that would do it are read against that target (`verify.ts`), as for any gap. A
  * whole gap analysis checks first, so the panel works from the outcome; reading the view checks
  * what changed since. The person can confirm what's built, say it isn't, or trust the check. A
- * capability that falls short of its target turns partly built, and the missing part goes to
- * Decisions as work, like any other gap; one the files don't settle stays built, and says so.
+ * capability that falls short of its target turns partly built (not built when its only code is
+ * reads, styling or stubs), and the missing part goes to Decisions as work, like any other gap;
+ * one the files don't settle stays as the read said, and says so. Partly built ones are checked
+ * too, so one whose every part works turns built. This runs after the code reads and never
+ * changes them: their prompts and saved answers stay as they were.
  */
 
 /** Capabilities given a target in one request, and requests at the same time. */
@@ -34,7 +37,7 @@ const LANES = 3;
 /** Prefix of the gap work a check or the person's "no" adds. */
 const WORK = "built-check:";
 /** Part of the fingerprint: a new way of checking judges again what an earlier one settled. */
-const METHOD = "files-2";
+const METHOD = "files-3";
 
 const Targets = z.object({
   items: upTo(
@@ -51,11 +54,18 @@ export function basisOf(cap: StudioCapability, vision: string): string {
     .slice(0, 16);
 }
 
-/** Partly built only because an earlier check found it short. */
+/** Partly built or not built only because an earlier check found it short. */
 const byCheck = (c: StudioCapability) =>
-  c.state === "partial" &&
+  (c.state === "partial" || c.state === "missing") &&
   c.builtCheck?.verdict === "short" &&
   c.gap?.line === gapLine(c.builtCheck.why);
+
+/**
+ * Whether the code's word on a capability is checked: built or partly built as the read says, or
+ * held back by an earlier check. What nothing does yet has nothing to check.
+ */
+const checkable = (c: StudioCapability) =>
+  c.state === "built" || c.state === "partial" || byCheck(c);
 
 /** Capabilities still to check: never checked, or their evidence or the vision changed. */
 function unchecked(doc: StudioDoc, vision: string): StudioCapability[] {
@@ -63,7 +73,7 @@ function unchecked(doc: StudioDoc, vision: string): StudioCapability[] {
     .flatMap((d) => d.capabilities)
     .filter(
       (c) =>
-        (c.state === "built" || byCheck(c)) &&
+        checkable(c) &&
         c.confirmed !== "yes" &&
         c.confirmed !== "no" &&
         c.builtCheck?.basis !== basisOf(c, vision),
@@ -85,7 +95,7 @@ function withCap(doc: StudioDoc, id: string, change: (c: StudioCapability) => St
           (w.op === "add-epic" || w.op === "add-story"),
       );
       const work =
-        next.state === "partial" && !waiting && gapWork(WORK, `${WORK}${id}`, d.name, next);
+        next.state !== "built" && !waiting && gapWork(WORK, `${WORK}${id}`, d.name, next);
       if (work) added = [work];
       return next;
     }),
@@ -168,13 +178,18 @@ export class StudioBuiltCheckWork {
     for (const [id, target] of targets) {
       const c = byId.get(id);
       if (!c) continue;
-      const today = c.summary ? ` Said to be there today: ${c.summary}` : "";
+      const today = `${c.summary ? ` Said to be there today: ${c.summary}` : ""}${c.state === "partial" && c.gap?.line && !byCheck(c) ? ` The code read found unfinished: ${c.gap.line}` : ""}`;
       // The vision asks nothing of it, so what it is said to do is its target; the files still say
       // whether it does, as a page that fails when used is no more built for not being asked for.
       claims.push({ id, name: c.name, detail: target ? `${target}${today}` : c.summary || c.name });
     }
     if (claims.length === 0) return;
     await verifyClaims(this.studio, projectId, claims, {
+      // From the evals: the map called capabilities built that had only part of their code.
+      rules: [
+        'Built means every part it is asked to do has working code behind it, across every service and the front end, from what the person sees to where it is stored or sent. "partial" when only some parts do; "missing" when the only code is reads, styling, placeholders or stubs.',
+      ],
+      wide: true,
       onUsage: opts.onUsage ?? (() => {}),
       running: opts.running,
       onVerdict: (claim, v) => {
@@ -183,7 +198,7 @@ export class StudioBuiltCheckWork {
         const verdict = v.state === "built" ? "meets" : v.state === "unsure" ? "unsure" : "short";
         const why = verdict === "meets" ? "" : v.line.trim();
         const target = targets.get(c.id) || c.summary || c.name;
-        this.record(projectId, vision, c, target, verdict, why);
+        this.record(projectId, vision, c, target, verdict, why, v.state === "missing");
       },
     });
   }
@@ -237,6 +252,7 @@ export class StudioBuiltCheckWork {
     target: string,
     verdict: StudioBuiltCheck["verdict"],
     why: string,
+    none = false,
   ): void {
     const builtCheck = {
       verdict,
@@ -246,10 +262,14 @@ export class StudioBuiltCheckWork {
     };
     this.studio.update(projectId, (d) =>
       withCap(d, judged.id, (c) => {
-        if ((c.state !== "built" && !byCheck(c)) || c.confirmed === "yes" || c.confirmed === "no")
-          return c;
+        if (!checkable(c) || c.confirmed === "yes" || c.confirmed === "no") return c;
         const checked = { ...c, target: target.slice(0, 1_000), builtCheck };
-        if (verdict === "short") return short(checked, why);
+        if (verdict === "short") {
+          const shortOf = short(checked, why);
+          return none ? { ...shortOf, state: "missing" as const } : shortOf;
+        }
+        // Unsure keeps what the read said, unless only an earlier check had held it back.
+        if (verdict === "unsure" && c.state !== "built" && !byCheck(c)) return checked;
         return { ...checked, state: "built" as const, gap: null };
       }),
     );

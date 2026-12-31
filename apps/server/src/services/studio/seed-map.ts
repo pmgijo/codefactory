@@ -4,7 +4,7 @@ import {
   type StudioDoc,
   type StudioDomain,
 } from "@codefactory/contracts";
-import { heldBack } from "./changes";
+import { keepsState } from "./changes";
 import { mapIds, stableId } from "./ids";
 import { overlap } from "./value-gate";
 
@@ -45,7 +45,7 @@ export function seedMap(doc: StudioDoc): StudioDomain[] {
       };
       if (was) {
         // The code calling it built again doesn't undo the vision check or the person's "no".
-        const held = fact.state === "built" && heldBack(was);
+        const held = keepsState(was, fact.state);
         const merged: StudioCapability = {
           ...was,
           ...(held ? {} : fact),

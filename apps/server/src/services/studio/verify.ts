@@ -1,9 +1,14 @@
 import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
-import { StudioAppProfile, type StudioDoc, type StudioUsage } from "@codefactory/contracts";
+import {
+  isTestPath,
+  StudioAppProfile,
+  type StudioDoc,
+  type StudioUsage,
+} from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson, eachLimited } from "./ask";
-import { searchCode, unitsOf, wordsOf } from "./code-index";
+import { searchCode, searchCodeWide, unitsOf, wordsOf } from "./code-index";
 import { sampleOf } from "./folders";
 import { someText, text, upTo } from "./lenient";
 import { codeLine, readText } from "./material";
@@ -38,6 +43,8 @@ const FILE_CHARS = 16_000;
 const TOTAL_CHARS = 64_000;
 const LIST_CHARS = 110_000;
 const NAMES_CHARS = 24_000;
+/** More room for what a search of every app finds, for a check that asks for it. */
+const WIDE_CHARS = 32_000;
 
 const SYSTEM = [
   "You are the codebase analyst on a product team. You check claims about a product against its code.",
@@ -169,6 +176,11 @@ export async function verifyClaims(
     running?: () => boolean;
     /** More rules for the judge, for one caller (other callers' prompts stay as they were). */
     rules?: string[];
+    /**
+     * Also read what a search of every app finds, tests and back-end services first, so a path,
+     * query or test behind a screen is seen before anything is called missing.
+     */
+    wide?: boolean;
   },
 ): Promise<void> {
   const root = studio.deps.project(projectId).path;
@@ -215,6 +227,23 @@ export async function verifyClaims(
       if (!f || files.has(f.path) || chars + f.text.length > TOTAL_CHARS) continue;
       files.set(f.path, f.text);
       chars += f.text.length;
+    }
+    if (opts.wide) {
+      const terms = wordsOf(`${claim.name} ${claim.detail}`, 12);
+      const found = (await searchCodeWide(root, units, terms)).map((h) => h.at);
+      const path = (at: string) => at.replace(/:\d+$/, "");
+      const fresh = found.filter((at) => !files.has(path(at)));
+      // Two tests and two other files (services, queries, routes) not already read.
+      const extra = [
+        ...fresh.filter((at) => isTestPath(path(at))).slice(0, 2),
+        ...fresh.filter((at) => !isTestPath(path(at))).slice(0, 2),
+      ];
+      for (const ref of extra) {
+        const f = fileText(root, ref);
+        if (!f || files.has(f.path) || chars + f.text.length > TOTAL_CHARS + WIDE_CHARS) continue;
+        files.set(f.path, f.text);
+        chars += f.text.length;
+      }
     }
     const judge = () =>
       askJson(

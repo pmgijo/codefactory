@@ -25,6 +25,14 @@ export const decided = (s: StudioStory) => s.status !== "proposed" || s.fromBrai
 export const heldBack = (c: StudioCapability) =>
   c.confirmed === "no" || (c.builtCheck?.verdict === "short" && c.confirmed !== "yes");
 
+const BUILT_RANK = { missing: 0, partial: 1, built: 2 } as const;
+/**
+ * Whether a capability the vision check or the person held back keeps its state against a read
+ * that says it is further built.
+ */
+export const keepsState = (prev: StudioCapability, next: StudioCapability["state"]) =>
+  heldBack(prev) && BUILT_RANK[next] > BUILT_RANK[prev.state];
+
 /** The map the panel settled, with ids kept for what was already there. */
 export function proposeMap(
   current: StudioDomain[],
@@ -51,7 +59,7 @@ export function proposeMap(
         name: prev?.name ?? c.name,
         summary: prev?.summary || c.summary,
         // A "built" the vision check or the person turned down stays as it was.
-        ...(c.state === "built" && prev && heldBack(prev)
+        ...(prev && keepsState(prev, c.state)
           ? { state: prev.state, gap: prev.gap }
           : { state: c.state, gap: c.state === "built" ? null : c.gap }),
         target: prev?.target ?? "",
