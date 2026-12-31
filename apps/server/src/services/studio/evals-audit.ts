@@ -53,7 +53,7 @@ type Point = { p: StudioParity; i: StudioParityItem; replaced: boolean };
 export function auditCheck(studio: StudioService, projectId: string): EvalCheck {
   return {
     id: AUDIT_CHECK,
-    label: "Compare audit",
+    label: "Gap analysis · Compare audit",
     about:
       "Whether the compare's verdicts hold against both apps' code, for a mix of capabilities: right, partly right or wrong, with why and where.",
     sample: (_id, again) => {

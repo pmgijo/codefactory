@@ -19,6 +19,7 @@ import {
   wordsOf,
 } from "./code-index";
 import { auditAdvice, auditCheck } from "./evals-audit";
+import { stepChecks } from "./evals-steps";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { upTo } from "./lenient";
 import { readText } from "./material";
@@ -132,7 +133,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
 
   const tags: EvalCheck = {
     id: "tags",
-    label: "Tags",
+    label: "Discovery · Tags",
     about: "Whether old features are tagged with the right product and journey.",
     sample: (_id, again, fresh) => {
       const { doc, project, root } = ctx();
@@ -203,7 +204,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
 
   const placing: EvalCheck = {
     id: "placing",
-    label: "Placing",
+    label: "Gap analysis · Placing",
     about: "Whether old features are placed on the new app's capability that really does them.",
     sample: (_id, again, fresh) => {
       const { doc, project, root, units } = ctx();
@@ -242,7 +243,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
 
   const compare: EvalCheck = {
     id: "compare",
-    label: "Compare",
+    label: "Gap analysis · Compare",
     about: "Whether a compare point (same, different, missing) is right about the new app.",
     sample: (_id, again, fresh) => {
       const { doc, project, root, units } = ctx();
@@ -281,7 +282,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
 
   const gaps: EvalCheck = {
     id: "gaps",
-    label: "Gaps",
+    label: "Plan · Gaps",
     about: "Whether a gap from the plan is real: the new app doesn't do it yet.",
     sample: (_id, again, fresh) => {
       const { doc, project, units } = ctx();
@@ -315,7 +316,9 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
     },
   };
 
-  return [tags, placing, compare, gaps, auditCheck(studio, projectId)];
+  const steps = stepChecks(studio, projectId, 12);
+  // In the order of Studio's steps.
+  return [tags, steps.map, placing, compare, auditCheck(studio, projectId), gaps, steps.decisions];
 }
 
 const Fixes = z.object({ fixes: upTo(z.string(), 8) });
@@ -332,8 +335,8 @@ export async function studioEvalFixes(
     "studio.eval.fixes",
     "You review where an app-analysis tool's agent steps went wrong. Answer with one JSON object and nothing else.",
     [
-      "Code Factory's Product Studio reads an old app and a new app with agents: it tags old features by product and journey, places them on the new app's capabilities, compares the two apps, and lists gaps. A reviewer checked a sample again and found the results below wrong.",
-      "Find the patterns: what each step tends to get wrong, and what to change in that step so it gets it right. One plain line each, at most 8, the most common first, each naming the step (Tags, Placing, Compare or Gaps; a Compare audit result is about Compare). No code, file names or identifiers.",
+      "Code Factory's Product Studio reads an old app and a new app with agents: it maps the new app, tags old features by product and journey, places them on the new app's capabilities, compares the two apps, lists gaps, and the person accepts work in Decisions. A reviewer checked a sample again and found the results below wrong.",
+      "Find the patterns: what each step tends to get wrong, and what to change in that step so it gets it right. One plain line each, at most 8, the most common first, each naming the step (Discovery tags or map, Gap analysis placing or compare, Plan gaps, or Decisions; a Compare audit result is about Compare). No code, file names or identifiers.",
       "",
       'Answer as {"fixes": ["..."]}.',
       "",
