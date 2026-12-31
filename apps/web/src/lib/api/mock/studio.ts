@@ -501,6 +501,20 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         },
       }));
     },
+    retryParity: async (projectId) =>
+      change(projectId, (d) => ({
+        ...d,
+        parity: d.parity.map((p) =>
+          p.failed.length ? { ...p, status: "done", failed: [], error: null } : p,
+        ),
+      })),
+    stopParity: async (projectId) =>
+      change(projectId, (d) => ({
+        ...d,
+        parity: d.parity.map((p) =>
+          p.status === "checking" ? { ...p, status: p.before ?? "failed", before: null } : p,
+        ),
+      })),
     runParity: async (projectId) =>
       change(projectId, (d) => ({
         ...d,
@@ -514,6 +528,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
             finishedAt: now(),
             hash: "h",
             error: null,
+            failed: [],
+            before: null,
             items: [
               {
                 id: `${f.id}-1`,

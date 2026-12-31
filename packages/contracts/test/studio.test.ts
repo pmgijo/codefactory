@@ -261,6 +261,12 @@ describe("parity with the legacy app", () => {
       ],
     });
     expect(parity.items[0]?.kind).toBe("rule");
+    expect(parity.failed).toEqual([]);
+    const partly = StudioParity.parse({
+      ...parity,
+      failed: [{ check: "contract:c9", name: "Valuation order", error: "Timed out" }],
+    });
+    expect(StudioParity.parse(JSON.parse(JSON.stringify(partly)))).toEqual(partly);
     expect(parity.items[0]?.confidence).toBe("medium");
     expect(StudioParity.parse(JSON.parse(JSON.stringify(parity)))).toEqual(parity);
     expect(StudioStory.parse({ id: "s", title: "T" }).kind).toBe("story");

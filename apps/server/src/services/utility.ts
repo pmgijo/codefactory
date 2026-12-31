@@ -136,15 +136,27 @@ export interface OneShotPort {
   available(): string[];
 }
 
+let inFlight = 0;
+
+/** One-shot calls waiting on the runner now: a runner restart would cut them off. */
+export function oneShotsInFlight(): number {
+  return inFlight;
+}
+
 export function runnerOneShot(runner: RunnerPort): OneShotPort {
   return {
     oneShot: async (providerId, { onUsage, ...req }) => {
-      const out = await runner.request(
-        { name: "provider.oneShot", providerId, ...req },
-        (req.timeoutMs ?? 60_000) + 5_000,
-      );
-      if (out.usage) onUsage?.({ provider: providerId, model: out.model, ...out.usage });
-      return out.text;
+      inFlight += 1;
+      try {
+        const out = await runner.request(
+          { name: "provider.oneShot", providerId, ...req },
+          (req.timeoutMs ?? 60_000) + 5_000,
+        );
+        if (out.usage) onUsage?.({ provider: providerId, model: out.model, ...out.usage });
+        return out.text;
+      } finally {
+        inFlight -= 1;
+      }
     },
     available: () => runner.providers().map((p) => p.id),
   };

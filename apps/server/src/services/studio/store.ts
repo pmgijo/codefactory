@@ -1,8 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { type EventOf, StudioDoc } from "@codefactory/contracts";
-import { and, eq, lt } from "drizzle-orm";
+import { type EventOf, StudioDoc, StudioParity } from "@codefactory/contracts";
+import { and, desc, eq, lt, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { Db } from "../../db/client";
+import { events } from "../../db/schema-core";
 import { studioAnswers, studioDocs } from "../../db/schema-studio";
 import type { Tx } from "../../events/projection-db";
 import type { EventStore } from "../../events/store";
@@ -87,6 +89,44 @@ export class StudioStore {
       ]);
     }
     return parsed;
+  }
+
+  /**
+   * The compares in earlier records of the project, newest first, `limit` records before `before`
+   * (an event sequence number; null for the newest). Read from the event log, which keeps every
+   * record written.
+   */
+  pastParity(
+    projectId: string,
+    before: number | null,
+    limit: number,
+  ): { seq: number; parity: StudioParity[] }[] {
+    const rows = this.db
+      .select({
+        seq: events.seq,
+        parity: sql<string | null>`json_extract(${events.payload}, '$.doc.parity')`,
+      })
+      .from(events)
+      .where(
+        and(
+          eq(events.type, "studio.doc.updated"),
+          sql`json_extract(${events.payload}, '$.doc.projectId') = ${projectId}`,
+          before === null ? undefined : lt(events.seq, before),
+        ),
+      )
+      .orderBy(desc(events.seq))
+      .limit(limit)
+      .all();
+    return rows.map((r) => {
+      let parity: StudioParity[] = [];
+      try {
+        const got = z.array(StudioParity).safeParse(JSON.parse(r.parity ?? "[]"));
+        if (got.success) parity = got.data;
+      } catch {
+        parity = [];
+      }
+      return { seq: r.seq, parity };
+    });
   }
 
   /** Bytes the project's working data file takes. */

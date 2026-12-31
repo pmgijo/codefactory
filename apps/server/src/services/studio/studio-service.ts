@@ -231,6 +231,11 @@ export class StudioService {
     return true;
   }
 
+  /** True while any Studio job runs, for any project: its agents are working. */
+  busy(): boolean {
+    return this.running.size > 0;
+  }
+
   isRunning(projectId: string, job: string): boolean {
     return this.running.has(`${projectId}:${job}`);
   }

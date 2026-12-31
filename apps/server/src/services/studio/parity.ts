@@ -1,24 +1,32 @@
 import { createHash } from "node:crypto";
-import { resolve, sep } from "node:path";
-import {
-  STUDIO_CODE_SOURCE,
-  type StudioCapability,
-  type StudioContract,
-  type StudioDoc,
-  type StudioLegacyModule,
-  type StudioParity,
-  type StudioParityItem,
-  type StudioView,
+import type {
+  StudioContract,
+  StudioDoc,
+  StudioLegacyModule,
+  StudioParity,
+  StudioParityItem,
+  StudioView,
 } from "@codefactory/contracts";
 import { z } from "zod";
 import { conflict } from "../errors";
 import { askJson, eachLimited } from "./ask";
-import { type CodeUnit, searchCodeAsync, searchTerms, unitsOf } from "./code-index";
+import { type CodeUnit, unitsOf } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { someText, text, upTo } from "./lenient";
-import { readText } from "./material";
 import { searchNewApp } from "./new-app-search";
+import { parityBrief } from "./parity-brief";
+import { findReasons } from "./parity-reasons";
+import {
+  type CheckKey,
+  type CheckOutcome,
+  type CompareMode,
+  checksToRun,
+  contractKey,
+  MAIN,
+  restoreStopped,
+  settleTry,
+} from "./parity-result";
 import type { StudioService } from "./studio-service";
 import { keepTraces } from "./trace-files";
 
@@ -34,8 +42,6 @@ import { keepTraces } from "./trace-files";
 
 /** Capabilities checked at the same time. */
 const PARITY_LANES = 3;
-const LEGACY_FILE_MAX = 20_000;
-const LEGACY_TOTAL_MAX = 60_000;
 
 const SYSTEM = [
   "You are a senior engineer checking that a new application does exactly what the legacy application it replaces did, for one capability.",
@@ -143,40 +149,94 @@ export function settleItem(
 }
 
 export class StudioParityWork {
+  /** Runs stopped by the person: their late answers are dropped, never written. */
+  private readonly cancelled = new Set<string>();
+  /** The batch the background compare is on, per project, so Stop knows what to put back. */
+  private readonly background = new Map<string, string>();
+  /** Projects whose missing failure reasons were looked up in the history already. */
+  private readonly reasonsLooked = new Set<string>();
+
   constructor(private readonly studio: StudioService) {}
 
-  /** Check every capability with legacy features mapped to it; 409 while a check runs. */
+  /**
+   * Compare in the background; 409 while a compare runs. With a capability whose compare failed,
+   * only the checks that failed are asked again, first, and then the rest that isn't compared
+   * yet. Otherwise what isn't compared yet is compared (everything again once all is). The run
+   * stops at the first capability that fails, and says why.
+   */
   run(projectId: string): StudioView {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
-    // What's left to compare after a run that stopped; everything again once all is compared.
     const doc = this.studio.doc(projectId);
     const withOld = legacyByCapability(readInventory(this.studio.deps.project(projectId).path));
-    const left = new Set(
-      doc.domains
-        .flatMap((d) => d.capabilities)
-        .filter(
-          (c) =>
-            withOld.get(c.id)?.length &&
-            doc.parity.find((p) => p.capabilityId === c.id)?.status !== "done",
-        )
-        .map((c) => c.id),
-    );
-    const todo = this.plan(projectId, left.size > 0 ? left : null);
-    this.studio.runInBackground(projectId, "parity", () => this.checkAll(projectId, todo));
+    const caps = doc.domains
+      .flatMap((d) => d.capabilities)
+      .filter((c) => withOld.get(c.id)?.length);
+    const entry = (id: string) => doc.parity.find((p) => p.capabilityId === id);
+    const failing = new Set(caps.filter((c) => entry(c.id)?.failed.length).map((c) => c.id));
+    const left = caps.filter((c) => {
+      const p = entry(c.id);
+      return !p || (p.status !== "done" && p.failed.length === 0);
+    });
+    const only =
+      failing.size + left.length > 0 ? new Set([...failing, ...left.map((c) => c.id)]) : null;
+    const { todo, at } = this.plan(projectId, only);
+    // The failed ones first: the rest waits for them to pass.
+    const ordered = [
+      ...todo.filter((t) => failing.has(t.id)).map((t) => ({ t, mode: "only-failed" as const })),
+      ...todo.filter((t) => !failing.has(t.id)).map((t) => ({ t, mode: "skip-failed" as const })),
+    ];
+    const run = `${projectId}:${at}`;
+    this.background.set(projectId, at);
+    this.studio.runInBackground(projectId, "parity", async () => {
+      await this.checkAll(projectId, ordered, run);
+    });
     return this.studio.view(projectId);
   }
 
-  /** Compare some capabilities (or all) and wait for it. */
-  async compare(projectId: string, only: Set<string> | null): Promise<void> {
-    await this.checkAll(projectId, this.plan(projectId, only));
+  /**
+   * Stop the background compare: what finished stays, and each capability still being checked
+   * goes back to how it was. Its finished asks are saved, so continuing later costs nothing for
+   * them.
+   */
+  stop(projectId: string): StudioView {
+    const at = this.background.get(projectId);
+    if (!at || !this.studio.isRunning(projectId, "parity")) return this.studio.view(projectId);
+    this.cancelled.add(`${projectId}:${at}`);
+    this.studio.cancelJob(projectId, "parity");
+    this.putBack(projectId, at);
+    return this.studio.view(projectId);
   }
 
   /**
-   * What to compare, shown as being checked. Everything is compared again each time: where the
-   * code on both sides is the same as before, the saved answer is used and no agent is asked.
+   * Compare some capabilities (or all) and wait for it; checks that failed are left be. A
+   * capability that fails stops the compare, and the caller is told which and why.
    */
-  private plan(projectId: string, only: Set<string> | null): Check[] {
+  async compare(projectId: string, only: Set<string> | null): Promise<void> {
+    const { todo, at } = this.plan(projectId, only);
+    const failed = await this.checkAll(
+      projectId,
+      todo.map((t) => ({ t, mode: "skip-failed" as const })),
+      `${projectId}:${at}`,
+    );
+    if (failed) throw new Error(failed);
+  }
+
+  /** Capabilities of the batch `at` still marked as being checked go back to how they were. */
+  private putBack(projectId: string, at: string) {
+    const now = this.studio.now().toISOString();
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      parity: d.parity.map((p) => (p.startedAt === at ? restoreStopped(p, now) : p)),
+    }));
+  }
+
+  /**
+   * What to compare, shown as being checked. Where the code on both sides is the same as before,
+   * the saved answer is used and no agent is asked. The points, the failures and the status
+   * before the run are kept on each entry until its result replaces them.
+   */
+  private plan(projectId: string, only: Set<string> | null): { todo: Check[]; at: string } {
     const doc = this.studio.doc(projectId);
     const source = doc.sources.find((s) => s.kind === "legacy");
     if (!source) throw conflict("Add the old app first", "studio_no_legacy");
@@ -191,7 +251,7 @@ export class StudioParityWork {
         return [
           {
             id: c.id,
-            prompt: () => this.brief(doc, project, root, d.name, c, features, contracts),
+            prompt: () => parityBrief(doc, project, root, d.name, c, features, contracts),
             contracts,
             roots: { current: project, legacy: root },
             units: unitsOf(doc.appProfiles.filter((p) => p.status === "done")),
@@ -203,59 +263,129 @@ export class StudioParityWork {
     this.studio.update(projectId, (d) => ({
       ...d,
       parity: [
-        ...todo.map(
-          (t): StudioParity => ({
+        ...todo.map((t): StudioParity => {
+          const was = d.parity.find((p) => p.capabilityId === t.id);
+          return {
             capabilityId: t.id,
             status: "checking",
             startedAt: at,
-            finishedAt: null,
-            hash: null,
-            items: d.parity.find((p) => p.capabilityId === t.id)?.items ?? [],
-            error: null,
+            finishedAt: was?.finishedAt ?? null,
+            hash: was?.hash ?? null,
+            items: was?.items ?? [],
+            error: was?.error ?? null,
+            failed: was?.failed ?? [],
+            before: was?.status === "checking" ? was.before : (was?.status ?? null),
             steps: null,
-          }),
-        ),
+          };
+        }),
         ...d.parity.filter((p) => !todo.some((t) => t.id === p.capabilityId)),
       ],
     }));
-    return todo;
+    return { todo, at };
   }
 
-  private async checkAll(projectId: string, todo: Check[]): Promise<void> {
-    await eachLimited(todo, PARITY_LANES, (t) => this.check(projectId, t));
-    keepTraces(this.studio, projectId);
-  }
-
-  /** One capability; whatever goes wrong with it is told on it, and the rest carry on. */
-  private async check(projectId: string, t: Check) {
-    try {
-      await this.checkOne(projectId, t);
-    } catch (error) {
-      const finishedAt = this.studio.now().toISOString();
-      this.studio.update(projectId, (d) => ({
-        ...d,
-        parity: d.parity.map((p) =>
-          p.capabilityId === t.id
-            ? { ...p, status: "failed", finishedAt, error: String(error).slice(0, 500) }
-            : p,
-        ),
-      }));
+  /**
+   * Compare the capabilities in order, a few at a time. The first that fails stops the run: no
+   * more are started, the ones already being checked finish and are saved, and the ones never
+   * started go back to how they were. Answers why it stopped, or null when all passed.
+   */
+  private async checkAll(
+    projectId: string,
+    todo: { t: Check; mode: CompareMode }[],
+    run: string,
+  ): Promise<string | null> {
+    let stopped: string | null = null;
+    await eachLimited(todo, PARITY_LANES, async ({ t, mode }) => {
+      if (stopped || this.cancelled.has(run)) return;
+      const why = await this.check(projectId, t, mode, run);
+      if (why && !stopped) stopped = why;
+    });
+    const cancelled = this.cancelled.delete(run);
+    if (!cancelled) {
+      if (stopped) this.putBack(projectId, run.slice(projectId.length + 1));
+      keepTraces(this.studio, projectId);
     }
+    return stopped;
   }
 
-  private async checkOne(projectId: string, t: Check) {
+  /** Change the entry of `id` in this run, unless the run was stopped. */
+  private write(
+    projectId: string,
+    run: string,
+    id: string,
+    change: (p: StudioParity) => StudioParity,
+  ) {
+    if (this.cancelled.has(run)) return;
+    const at = run.slice(projectId.length + 1);
+    this.studio.update(projectId, (d) => ({
+      ...d,
+      parity: d.parity.map((p) =>
+        p.capabilityId === id && p.startedAt === at && p.status === "checking" ? change(p) : p,
+      ),
+    }));
+  }
+
+  /** One capability; whatever goes wrong with it is told on it. Answers why it failed, or null. */
+  private async check(
+    projectId: string,
+    t: Check,
+    mode: CompareMode,
+    run: string,
+  ): Promise<string | null> {
+    if (this.cancelled.has(run)) return null;
+    const keys: CheckKey[] = [
+      ...t.contracts.map((c) => ({ key: contractKey(c.id), name: c.name })),
+      { key: MAIN, name: "The business rules" },
+    ];
+    const prev = this.studio.doc(projectId).parity.find((p) => p.capabilityId === t.id);
+    const ask = checksToRun(prev?.failed ?? [], keys, mode);
+    const outcomes = new Map<string, CheckOutcome>();
+    try {
+      await this.checkOne(projectId, t, ask, outcomes, run);
+    } catch (error) {
+      for (const k of ask)
+        if (!outcomes.has(k)) outcomes.set(k, { ok: false, error: String(error) });
+    }
+    const finishedAt = this.studio.now().toISOString();
+    let failed: StudioParity["failed"] = [];
+    this.write(projectId, run, t.id, (p) => {
+      const next = settleTry(p, keys, outcomes, finishedAt);
+      failed = next.failed;
+      return next;
+    });
+    const first = failed[0];
+    if (!first) return null;
+    const name =
+      this.studio
+        .doc(projectId)
+        .domains.flatMap((d) => d.capabilities)
+        .find((c) => c.id === t.id)?.name ?? t.id;
+    return `The compare stopped: "${name}" couldn't finish (${first.name}: ${first.error}). Retry it on the Gap analysis page.`;
+  }
+
+  private async checkOne(
+    projectId: string,
+    t: Check,
+    ask: Set<string>,
+    outcomes: Map<string, CheckOutcome>,
+    run: string,
+  ) {
     // The server answers between capabilities: building a prompt reads code on both sides.
     await new Promise<void>((resolve) => setImmediate(resolve));
-    let total = 1 + t.contracts.length;
+    let total = ask.size;
     let done = 0;
-    const step = () =>
-      this.studio.update(projectId, (d) => ({
-        ...d,
-        parity: d.parity.map((p) =>
-          p.capabilityId === t.id && p.status === "checking" ? { ...p, steps: { done, total } } : p,
-        ),
-      }));
+    const step = () => this.write(projectId, run, t.id, (p) => ({ ...p, steps: { done, total } }));
     step();
+    // Calls to systems that don't change are compared exactly, each on its own.
+    const calls = t.contracts.filter((c) => ask.has(contractKey(c.id)));
+    await eachLimited(calls, 3, async (c) => {
+      if (this.cancelled.has(run)) return;
+      const got = await checkContract(this.studio, projectId, t.roots, c, t.units);
+      outcomes.set(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
+      done += 1;
+      step();
+    });
+    if (!ask.has(MAIN) || this.cancelled.has(run)) return;
     const asked = await askJson(
       this.studio,
       projectId,
@@ -267,29 +397,22 @@ export class StudioParityWork {
     );
     done += 1;
     step();
-    // Calls to systems that don't change are compared exactly, each on its own.
-    const calls: StudioParityItem[][] = t.contracts.map(() => []);
-    let error = asked.ok ? "" : asked.error;
-    await eachLimited(t.contracts, 3, async (c, i) => {
-      const got = await checkContract(this.studio, projectId, t.roots, c, t.units);
-      if (got.ok) calls[i] = got.items;
-      else error = got.error;
-      done += 1;
-      step();
-    });
+    if (!asked.ok) {
+      outcomes.set(MAIN, { ok: false, error: asked.error });
+      return;
+    }
     // A point about the file that makes a call repeats what the exact check says about it.
     const callers = new Set(t.contracts.flatMap((c) => (c.code ? [c.code.path] : [])));
-    const items = asked.ok
-      ? asked.data.items
-          .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
-          .map((i) => settleItem(t.id, i))
-      : [];
+    const items = asked.data.items
+      .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
+      .map((i) => settleItem(t.id, i));
     // A point read as missing gets one search of the whole new app before it counts as a gap:
     // it may be done elsewhere than the files this capability was given.
     const missing = items.filter((i) => i.result === "missing" && i.kind !== "enum");
     total += missing.length;
     step();
     await eachLimited(missing, 3, async (i) => {
+      if (this.cancelled.has(run)) return;
       const s = await searchNewApp(this.studio, projectId, t.roots.current, t.units, {
         subject: i.subject,
         says: i.legacySays,
@@ -308,131 +431,28 @@ export class StudioParityWork {
           }
         : { ...i, searched: "not-found" };
     });
-    const finishedAt = this.studio.now().toISOString();
-    this.studio.update(projectId, (d) => ({
-      ...d,
-      parity: d.parity.map((p) =>
-        p.capabilityId !== t.id
-          ? p
-          : error
-            ? { ...p, status: "failed", finishedAt, error, steps: null }
-            : {
-                ...p,
-                status: "done",
-                finishedAt,
-                error: null,
-                steps: null,
-                items: [...calls.flat(), ...items],
-              },
-      ),
-    }));
+    outcomes.set(MAIN, { ok: true, items });
   }
 
   /**
-   * Compares left "checking" by a restart, with nothing running them, read as not finished, so
-   * they show as not compared and the next compare picks them up.
+   * Compares left "checking" by a restart, with nothing running them, go back to how they were
+   * before the run; then any failure kept without its reason gets it from the history.
    */
   settleStopped(projectId: string, doc: StudioDoc): void {
-    if (!doc.parity.some((p) => p.status === "checking")) return;
-    if (this.studio.anyRunning(projectId, "parity") || this.studio.anyRunning(projectId, "area:"))
-      return;
-    const finishedAt = this.studio.now().toISOString();
-    this.studio.update(projectId, (d) => ({
-      ...d,
-      parity: d.parity.map((p) =>
-        p.status === "checking"
-          ? { ...p, status: "failed", finishedAt, error: "Stopped before it finished" }
-          : p,
-      ),
-    }));
+    if (doc.parity.some((p) => p.status === "checking")) {
+      if (this.studio.anyRunning(projectId, "parity") || this.studio.anyRunning(projectId, "area:"))
+        return;
+      const at = this.studio.now().toISOString();
+      this.studio.update(projectId, (d) => ({
+        ...d,
+        parity: d.parity.map((p) => restoreStopped(p, at)),
+      }));
+    }
+    if (!this.reasonsLooked.has(projectId)) {
+      this.reasonsLooked.add(projectId);
+      this.studio.runInBackground(projectId, "parity-reasons", () =>
+        findReasons(this.studio, projectId),
+      );
+    }
   }
-
-  /** The prompt for one capability. */
-  private async brief(
-    doc: StudioDoc,
-    project: string,
-    root: string,
-    domain: string,
-    cap: StudioCapability,
-    features: { mod: StudioLegacyModule; feature: StudioLegacyModule["features"][number] }[],
-    contracts: StudioContract[],
-  ): Promise<string> {
-    const legacy = legacyCode(
-      root,
-      features.flatMap((f) => f.feature.code.map((r) => r.path)),
-    );
-    const evidence = doc.evidence.filter(
-      (e) => e.capabilityId === cap.id || cap.evidence.includes(e.id),
-    );
-    const terms = [
-      ...searchTerms(cap, evidence),
-      ...features.flatMap((f) => f.feature.name.toLowerCase().split(/\W+/)),
-    ].filter((t, i, all) => t.length > 3 && all.indexOf(t) === i);
-    const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
-    // Read a few files at a time, so the server keeps answering; the same lines are found.
-    const hits = await searchCodeAsync(project, units, terms.slice(0, 24));
-    const current = hits.map((h) => `### ${h.at}\n${h.text}`).join("\n\n");
-    const claims = evidence.filter((e) => e.sourceId === STUDIO_CODE_SOURCE).map((e) => e.claim);
-    const rules = features.flatMap(({ mod, feature }) => [
-      `### ${feature.name} (${mod.module})`,
-      feature.summary,
-      feature.steps.length ? `How people go through it: ${feature.steps.join(" > ")}` : "",
-      ...feature.rules
-        .filter((r) => r.status !== "retired")
-        .map(
-          (r) =>
-            `- ${r.id}: ${r.status === "changed" && r.newStatement ? `${r.newStatement} (changed on purpose from: ${r.statement})` : r.statement}`,
-        ),
-    ]);
-    return [
-      `Compare an old app with its new version for one thing people do: "${domain} › ${cap.name}". People switch over once the new app does everything that matters here, so find what it does differently or not at all.`,
-      "",
-      "Look at the business rules, validations, calculations, edge cases, error handling, what a person sees and fills in, and how they get there and move through it. How each app stores its data is its own business: don't compare tables or columns.",
-      contracts.length
-        ? `What is sent to other systems is checked apart, field by field, so leave it out: ${contracts.map((c) => c.name).join("; ")}.`
-        : "",
-      "One cause is one point: when a changed limit or a missing piece shows in several places, give it once, where it starts, and say there what follows from it. Leave out differences nobody using the product would notice.",
-      "",
-      'For each point: "subject" (a short plain name), "kind" (rule, validation, calculation, mapping, field, edge-case, error-handling, enum or navigation), "legacy" and "current" as {"path", "line"} from the code below, "legacySays", "currentSays", "ruleId" (the listed rule it checks, or null) and:',
-      '- "result": "matches" (the same outcome for the person), "different" (both do it, with another outcome: say exactly how), "missing" (only the old app does it), "only-new" (worth knowing).',
-      '- kind "enum": a fixed set of values, such as statuses or types. The new app may use names of its own, so give "values": for each old value "legacy", the "current" one that means the same (null when none does), and "at" {"path", "line"} where the new code defines or converts it.',
-      '- kind "navigation": whether a person can still reach and finish it. Another route to the same outcome matches; a step or a way in they need that is gone is "missing".',
-      '- "confidence": "high" when both sides are in the code shown, "medium" when one is inferred, "low" when the new app may do it in code not shown.',
-      'A rule marked "changed on purpose" is compared with its new statement.',
-      "",
-      'Answer as {"items": [{"subject", "kind", "result", "legacy", "current", "legacySays", "currentSays", "confidence", "ruleId", "values": []}]}, what matters most first.',
-      "",
-      "## The legacy features and their rules",
-      ...rules,
-      "",
-      "## The legacy code",
-      legacy || "(none of the legacy files could be read)",
-      "",
-      "## What the new app's code is known to do",
-      ...(claims.length ? claims.map((c) => `- ${c}`) : ["(nothing recorded yet)"]),
-      "",
-      "## The new app's code that matches this capability",
-      current || "(no matching code found in the new app)",
-    ].join("\n");
-  }
-}
-
-/** The legacy files the features name, numbered, capped. */
-function legacyCode(root: string, paths: string[]): string {
-  const parts: string[] = [];
-  let total = 0;
-  for (const path of [...new Set(paths)]) {
-    const abs = resolve(root, path);
-    if (abs !== root && !abs.startsWith(root + sep)) continue;
-    const body = readText(abs, LEGACY_FILE_MAX);
-    if (!body || total >= LEGACY_TOTAL_MAX) continue;
-    parts.push(
-      `=== ${path}\n${body
-        .split("\n")
-        .map((l, i) => `${i + 1}: ${l}`)
-        .join("\n")}`,
-    );
-    total += body.length;
-  }
-  return parts.join("\n\n");
 }

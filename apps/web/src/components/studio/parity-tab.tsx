@@ -8,6 +8,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CapabilityTracePage } from "./capability-trace";
+import { CompareProblems, CompareProgress, compareProgress } from "./compare-status";
 import { DownstreamSystems } from "./downstream-systems";
 import { OUT_OF_FOCUS } from "./focus-bar";
 import { NewInApp } from "./parity-decisions";
@@ -137,9 +138,9 @@ function ParityMap({
   onLevel: (l: Level) => void;
 }) {
   const checking = view.doc.parity.filter((p) => p.status === "checking");
-  const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
+  const progress = compareProgress(view);
   const compared = view.doc.parity.some((p) => p.status === "done");
-  const left = compareLeft(view);
+  const left = compareNotYet(view);
   const focused = rows.filter((r) => r.inFocus);
   const counts = Object.fromEntries(
     ORDER.map((k) => [k, focused.filter((r) => r.parity === k).length]),
@@ -162,7 +163,8 @@ function ParityMap({
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-tab">
       <MatchingLine view={view} />
-      <CompareProgress view={view} />
+      <CompareProgress projectId={projectId} view={view} />
+      <CompareProblems projectId={projectId} view={view} />
       <Unmatched projectId={projectId} view={view} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-1" aria-label="Legend">
@@ -189,7 +191,7 @@ function ParityMap({
         <div className="ml-auto flex items-center gap-2">
           {checking.length > 0 ? (
             <span className="text-2xs text-muted-foreground tabular-nums">
-              {batch.length - checking.length} of {batch.length} compared
+              {progress?.done ?? 0} of {progress?.total ?? 0} done
             </span>
           ) : (
             <span className="text-2xs text-muted-foreground">
@@ -200,13 +202,16 @@ function ParityMap({
                   : `${comparable} ${comparable === 1 ? "capability has" : "capabilities have"} old features to compare.`}
             </span>
           )}
-          <CompareButton
-            projectId={projectId}
-            busy={checking.length > 0}
-            ready={comparable > 0}
-            again={compared}
-            left={left}
-          />
+          {/* With a failed compare, its Retry carries on with the rest. */}
+          {!view.doc.parity.some((p) => p.failed.length > 0) && (
+            <CompareButton
+              projectId={projectId}
+              busy={checking.length > 0}
+              ready={comparable > 0}
+              again={compared}
+              left={left}
+            />
+          )}
         </div>
       </div>
       <Treemap<Row>
@@ -374,103 +379,20 @@ function MatchingLine({ view }: { view: StudioView }) {
   );
 }
 
-/** How far the compare running now is: the capabilities of its batch done, of all. */
-export function compareProgress(view: StudioView): {
-  done: number;
-  total: number;
-  /** Compared in earlier runs: kept, and not part of this run's count. */
-  before: number;
-  started: string | null;
-  last: string | null;
-  now: { id: string; name: string; steps: { done: number; total: number } }[];
-} | null {
-  const checking = view.doc.parity.filter((p) => p.status === "checking");
-  if (checking.length === 0) return null;
-  const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
-  const before = view.doc.parity.filter(
-    (p) => p.status === "done" && p.startedAt !== checking[0]?.startedAt,
-  ).length;
-  const finished = batch
-    .map((p) => p.finishedAt)
-    .filter((t): t is string => Boolean(t))
-    .sort();
-  const names = new Map(
-    view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c.name] as const)),
-  );
-  // The capabilities the agents are on right now, with how far each has got.
-  const now = checking.flatMap((c) =>
-    c.steps
-      ? [{ id: c.capabilityId, name: names.get(c.capabilityId) ?? c.capabilityId, steps: c.steps }]
-      : [],
-  );
-  return {
-    now,
-    done: batch.length - checking.length,
-    total: batch.length,
-    before,
-    started: checking[0]?.startedAt ?? null,
-    last: finished.at(-1) ?? null,
-  };
-}
-
-/** The compare running now, as a bar with its count, over the map. */
-function CompareProgress({ view }: { view: StudioView }) {
-  const p = compareProgress(view);
-  if (!p) return null;
-  const share = p.total ? p.done / p.total : 0;
-  return (
-    <div
-      className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
-      data-testid="studio-parity-comparing"
-    >
-      <div className="flex flex-wrap items-center gap-x-2">
-        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-        <span className="font-medium">Comparing the old app with the new one</span>
-        <span className="text-muted-foreground tabular-nums">
-          {p.done.toLocaleString()} of {p.total.toLocaleString()} compared in this run (
-          {Math.round(share * 100)}%)
-          {p.before > 0 ? `, plus ${p.before.toLocaleString()} compared before and kept` : ""}.
-          Agents check each one's business rules in both apps, a few at a time; each can take
-          several minutes. You can leave this page.
-        </span>
-      </div>
-      {p.started && (
-        <p className="text-2xs text-muted-foreground">
-          Started {time(p.started)}
-          {p.last ? ` · last one finished ${time(p.last)}` : " · waiting for the first to finish"}
-          {view.doc.homeCheck?.status === "checking"
-            ? " · the agents are also placing old features, so this goes slower until that's done"
-            : ""}
-        </p>
-      )}
-      {p.now.length > 0 && (
-        <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="studio-parity-now">
-          {p.now.map((n) => (
-            <li key={n.id} className="flex gap-1.5 tabular-nums">
-              <span className="min-w-0 truncate text-foreground">{n.name}</span>
-              <span className="shrink-0">
-                {n.steps.done === 0
-                  ? "reading the business rules"
-                  : n.steps.total > 1
-                    ? `${n.steps.done} of ${n.steps.total} checks`
-                    : "finishing"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${share * 100}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
 /** How many capabilities in focus with old features aren't compared yet (all of them must be). */
 export function compareLeft(view: StudioView): number {
+  return notCompared(view, () => true);
+}
+
+/** Those of them with no failed check: what Continue comparing picks up. Retry takes the rest. */
+export function compareNotYet(view: StudioView): number {
+  const failing = new Set(
+    view.doc.parity.filter((p) => p.failed.length > 0).map((p) => p.capabilityId),
+  );
+  return notCompared(view, (id) => !failing.has(id));
+}
+
+function notCompared(view: StudioView, keep: (id: string) => boolean): number {
   const withOld = new Set(
     view.legacy.inventory.flatMap((m) =>
       m.features
@@ -483,5 +405,7 @@ export function compareLeft(view: StudioView): number {
   );
   return view.doc.domains
     .flatMap((d) => d.capabilities)
-    .filter((c) => withOld.has(c.id) && !done.has(c.id) && inFocus(c.scope, view.doc.focus)).length;
+    .filter(
+      (c) => withOld.has(c.id) && !done.has(c.id) && keep(c.id) && inFocus(c.scope, view.doc.focus),
+    ).length;
 }

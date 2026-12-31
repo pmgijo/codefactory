@@ -348,6 +348,25 @@ export const StudioParity = z.object({
   items: z.array(StudioParityItem).max(3_000).default([]),
   error: z.string().nullable().default(null),
   /**
+   * The checks that couldn't finish, each with why: "main" (the business rules) or
+   * "contract:<id>" (one call to a system that doesn't change). Kept through later runs and
+   * restarts until that check succeeds. Any here keeps the status "failed", with the points of
+   * the checks that finished kept for when the rest pass. A failing check is asked again only on
+   * the person's Retry, never by itself.
+   */
+  failed: z
+    .array(
+      z.object({
+        check: z.string().min(1).max(200),
+        name: z.string().max(300),
+        error: z.string().max(500),
+      }),
+    )
+    .max(200)
+    .default([]),
+  /** While it is being checked: its status before this run, put back if the run stops. */
+  before: z.enum(["done", "failed"]).nullable().default(null),
+  /**
    * While it is being checked: the agent asks done and in all (the business rules, then one per
    * call to a system that doesn't change), so a long capability shows it is moving.
    */

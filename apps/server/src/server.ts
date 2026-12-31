@@ -48,7 +48,7 @@ import { SearchBackfill } from "./services/search/backfill";
 import { createSecretStore, MemorySecretStore, type SecretStore } from "./services/secrets";
 import { sessionWorkdir } from "./services/sessions/workdir";
 import type { Locate } from "./services/setup/tool-lookup";
-import type { UtilityService } from "./services/utility";
+import { oneShotsInFlight, type UtilityService } from "./services/utility";
 import { SettingsStore } from "./settings-store";
 
 export interface StartServerOptions {
@@ -473,7 +473,11 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     idleRestart = new RunnerIdleRestart({
       enabled: () => settings.get().providerProcesses.restartWhenIdle,
       runner,
-      busy: () => services.sessionRepo.list({ status: [...ACTIVE_SESSION_STATUSES] }).length > 0,
+      // Studio's agents (one-shot calls) count too: an idle restart would cut a compare off.
+      busy: () =>
+        services.sessionRepo.list({ status: [...ACTIVE_SESSION_STATUSES] }).length > 0 ||
+        oneShotsInFlight() > 0 ||
+        services.studio.busy(),
       log,
     });
     idleRestart.start();

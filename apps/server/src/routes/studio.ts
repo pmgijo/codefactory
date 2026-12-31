@@ -295,6 +295,13 @@ export function projectStudioRoutes(s: AppServices) {
       .post("/:id/studio/legacy/parity", (c) =>
         c.json<StudioView>(wire(s.studio.parity.run(id(c)))),
       )
+      // Retry is the same run: the failed checks first, then the rest not compared yet.
+      .post("/:id/studio/legacy/parity/retry", (c) =>
+        c.json<StudioView>(wire(s.studio.parity.run(id(c)))),
+      )
+      .post("/:id/studio/legacy/parity/stop", (c) =>
+        c.json<StudioView>(wire(s.studio.parity.stop(id(c)))),
+      )
       // Evals: how often the agent steps' saved results are right, checked against the code.
       .get("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.view(id(c))))
       .post("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.run(id(c))))

@@ -1,0 +1,203 @@
+import type { StudioParity, StudioView } from "@codefactory/contracts";
+import { Loader2, RotateCw, Square } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useStudioCommand } from "@/lib/studio";
+import { time } from "./source-rows";
+
+/**
+ * Where the compare stands, honestly: a capability counts as compared only when every check on it
+ * finished. The first one that fails stops the run, and it shows here with why; its finished
+ * checks are kept. Retry asks only the failed checks, then carries on with the rest.
+ */
+
+/** Every check finished. */
+const compared = (p: StudioParity) => p.status === "done";
+/** A check failed, and why is known. */
+const failing = (p: StudioParity) => p.failed.length > 0 && p.status !== "checking";
+
+/** How far the compare running now is: its batch's capabilities by how each ended. */
+export function compareProgress(view: StudioView): {
+  done: number;
+  total: number;
+  compared: number;
+  failed: number;
+  /** Compared in earlier runs: kept, and not part of this run's count. */
+  before: number;
+  started: string | null;
+  last: string | null;
+  now: { id: string; name: string; steps: { done: number; total: number } }[];
+} | null {
+  const checking = view.doc.parity.filter((p) => p.status === "checking");
+  if (checking.length === 0) return null;
+  const at = checking[0]?.startedAt;
+  const batch = view.doc.parity.filter((p) => p.startedAt === at);
+  const ended = batch.filter((p) => p.status !== "checking");
+  const before = view.doc.parity.filter((p) => p.startedAt !== at && compared(p)).length;
+  const finished = ended
+    .map((p) => p.finishedAt)
+    .filter((t): t is string => Boolean(t))
+    .sort();
+  const names = new Map(
+    view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c.name] as const)),
+  );
+  // The capabilities the agents are on right now, with how far each has got.
+  const now = checking.flatMap((c) =>
+    c.steps
+      ? [{ id: c.capabilityId, name: names.get(c.capabilityId) ?? c.capabilityId, steps: c.steps }]
+      : [],
+  );
+  return {
+    now,
+    done: ended.length,
+    total: batch.length,
+    compared: ended.filter(compared).length,
+    failed: ended.filter(failing).length,
+    before,
+    started: at ?? null,
+    last: finished.at(-1) ?? null,
+  };
+}
+
+const n = (k: number) => k.toLocaleString();
+
+/** The running compare: how far, what each finished one came to, and a way to stop it. */
+export function CompareProgress({ projectId, view }: { projectId: string; view: StudioView }) {
+  const stop = useStudioCommand(projectId, (c, id) => c.studio.stopParity(id), {
+    success: "Stopped. What finished is kept; the rest is as it was before.",
+  });
+  const p = compareProgress(view);
+  if (!p) return null;
+  const share = p.total ? p.done / p.total : 0;
+  return (
+    <div
+      className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+      data-testid="studio-parity-comparing"
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+        <span className="font-medium">Comparing the old app with the new one</span>
+        <span className="min-w-0 flex-1 text-muted-foreground tabular-nums">
+          {p.failed > 0
+            ? `One couldn't finish, so the run is stopping: the ${n(p.total - p.done)} already being checked finish and are kept, and nothing new starts.`
+            : `${n(p.compared)} of ${n(p.total)} compared in this run (${Math.round(share * 100)}%)${p.before > 0 ? `, plus ${n(p.before)} compared before and kept` : ""}. It stops at the first one that fails and says why. You can leave this page.`}
+        </span>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={stop.isPending}
+          title="Ends this run. Every finished check is kept; capabilities still being checked go back to how they were."
+          onClick={stop.mutate}
+          data-testid="studio-parity-stop"
+        >
+          <Square /> Stop
+        </Button>
+      </div>
+      {p.started && (
+        <p className="text-2xs text-muted-foreground">
+          Started {time(p.started)}
+          {p.last ? ` · last one finished ${time(p.last)}` : " · waiting for the first to finish"}
+          {view.doc.homeCheck?.status === "checking"
+            ? " · the agents are also placing old features, so this goes slower until that's done"
+            : ""}
+        </p>
+      )}
+      {p.now.length > 0 && (
+        <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="studio-parity-now">
+          {p.now.map((c) => (
+            <li key={c.id} className="flex gap-1.5 tabular-nums">
+              <span className="min-w-0 truncate text-foreground">{c.name}</span>
+              <span className="shrink-0">
+                {c.steps.done === 0
+                  ? "starting its checks"
+                  : c.steps.total > 1
+                    ? `${c.steps.done} of ${c.steps.total} checks`
+                    : "finishing"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary transition-all"
+          style={{ width: `${share * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Why the compare stopped: each capability with a failed check, the checks and why, plainly.
+ * One button asks only those checks again and then carries on with the rest.
+ */
+export function CompareProblems({ projectId, view }: { projectId: string; view: StudioView }) {
+  const [more, setMore] = useState(false);
+  const retry = useStudioCommand(projectId, (c, id) => c.studio.retryParity(id), {
+    success: "Asking the failed checks again, then carrying on with the rest.",
+  });
+  const busy = view.doc.parity.some((p) => p.status === "checking");
+  const list = view.doc.parity
+    .filter(failing)
+    .sort((a, b) => (b.finishedAt ?? "").localeCompare(a.finishedAt ?? ""));
+  if (list.length === 0) return null;
+  const names = new Map(
+    view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c.name] as const)),
+  );
+  const shown = more ? list : list.slice(0, 3);
+  return (
+    <section
+      className="rounded-md border border-status-failed/40 bg-status-failed/5 px-3 py-2 text-xs"
+      aria-label="Why the compare stopped"
+      data-testid="studio-parity-problems"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-1 font-medium">
+          {busy
+            ? "A compare couldn't finish"
+            : `The compare stopped: ${n(list.length)} ${list.length === 1 ? "capability" : "capabilities"} couldn't finish`}
+        </span>
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={busy || retry.isPending}
+          title="Asks only the checks that failed, then compares the rest not compared yet. Checks that finished aren't asked again."
+          onClick={retry.mutate}
+          data-testid="studio-parity-retry"
+        >
+          <RotateCw /> Retry the failed ones
+        </Button>
+      </div>
+      <ul className="mt-1 space-y-1">
+        {shown.map((p) => (
+          <li key={p.capabilityId}>
+            <span className="text-foreground">
+              {names.get(p.capabilityId) ?? "A capability no longer on the map"}
+            </span>
+            <span className="text-2xs text-muted-foreground">
+              {p.finishedAt ? ` · ${time(p.finishedAt)}` : ""}
+            </span>
+            {p.failed.map((f) => (
+              <p key={f.check} className="text-2xs text-muted-foreground">
+                {f.name}: {f.error}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {list.length > shown.length && (
+        <button
+          type="button"
+          onClick={() => setMore(true)}
+          className="mt-1 text-2xs text-muted-foreground hover:text-foreground"
+        >
+          Show {n(list.length - shown.length)} more
+        </button>
+      )}
+      <p className="mt-1 text-2xs text-muted-foreground">
+        Their finished checks are kept, and nothing is asked again until you retry.
+      </p>
+    </section>
+  );
+}

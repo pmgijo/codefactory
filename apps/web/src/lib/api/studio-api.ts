@@ -163,6 +163,10 @@ export interface StudioApi {
   mapLegacy(projectId: string): Promise<StudioView>;
   /** Compare each capability the legacy features map to with the new code; 409 while it runs. */
   runParity(projectId: string): Promise<StudioView>;
+  /** Ask again only the compare checks that couldn't finish; 409 while a compare runs. */
+  retryParity(projectId: string): Promise<StudioView>;
+  /** Stop the compare running: what finished stays, the rest goes back as it was. */
+  stopParity(projectId: string): Promise<StudioView>;
   /** Scan one legacy module; 409 `studio_legacy_scanning` while it runs. */
   scanLegacy(projectId: string, module: string): Promise<StudioView>;
   updateLegacyFeature(
@@ -273,6 +277,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     restoreScopes: (id, req) => call("PUT", `${base(id)}/scopes/restore`, req, asView),
     mapLegacy: (id) => post(`${base(id)}/legacy/map`, {}, asView),
     runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),
+    retryParity: (id) => post(`${base(id)}/legacy/parity/retry`, {}, asView),
+    stopParity: (id) => post(`${base(id)}/legacy/parity/stop`, {}, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),
     updateLegacyFeature: (id, f, req) =>
       call("PUT", `${base(id)}/legacy/features/${enc(f)}`, req, asView),
