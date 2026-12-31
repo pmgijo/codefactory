@@ -12,6 +12,12 @@ import { isTestPath, type StudioParityItem } from "@codefactory/contracts";
 
 const CONFIG = /\.(properties|ya?ml|ini|env|conf|cfg|toml|json)$/i;
 
+/** A config file: settings, not the code that does the work. */
+export const isConfigPath = (path: string) => CONFIG.test(path);
+
+/** A path that can stand as proof of behaviour: code, not config and not a test. */
+export const isProofPath = (path: string) => !isConfigPath(path) && !isTestPath(path);
+
 export const UNSURE = {
   config: "The old app's side rests on a config file, not code that does the work.",
   noNew: "No file in the new app shows it.",
@@ -26,7 +32,7 @@ export const UNSURE = {
 function realFile(root: string, path: string | undefined): boolean {
   if (!path || isAbsolute(path)) return false;
   const rel = normalize(path).replace(/^\.\//, "");
-  if (rel.startsWith("..") || isTestPath(rel)) return false;
+  if (rel.startsWith("..") || !isProofPath(rel)) return false;
   try {
     const abs = join(root, rel);
     return existsSync(abs) && statSync(abs).isFile();

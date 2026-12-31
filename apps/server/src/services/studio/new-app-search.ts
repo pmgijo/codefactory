@@ -1,8 +1,13 @@
 import type { StudioCodeRef } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
-import { type CodeUnit, searchCodeWide, wordsOf } from "./code-index";
+import { type CodeSnippet, type CodeUnit, searchCodeWide, wordsOf } from "./code-index";
+import { isProofPath } from "./parity-evidence";
 import type { StudioService } from "./studio-service";
+
+/** Search hits in code only: config files and tests prove no behaviour. */
+const proofOnly = (found: CodeSnippet[]) =>
+  found.filter((s) => isProofPath(s.at.slice(0, s.at.lastIndexOf(":"))));
 
 const Found = z.object({
   found: z.boolean().catch(false),
@@ -39,7 +44,9 @@ export async function searchNewApp(
 ): Promise<NewAppSearch | null> {
   // Every app and module, the best-named first, with enough lines around each hit to read the
   // rule's body; a few files at a time, so the server keeps answering while it runs.
-  const found = await searchCodeWide(root, index, wordsOf(`${what.subject} ${what.says}`, 10));
+  const found = proofOnly(
+    await searchCodeWide(root, index, wordsOf(`${what.subject} ${what.says}`, 10)),
+  );
   if (found.length === 0) return { found: false, same: false, at: null, says: "" };
   const asked = await askJson(
     studio,
@@ -81,7 +88,9 @@ export async function searchOldApp(
   what: { subject: string; says: string },
   fresh = false,
 ): Promise<NewAppSearch | null> {
-  const found = await searchCodeWide(root, [], wordsOf(`${what.subject} ${what.says}`, 10));
+  const found = proofOnly(
+    await searchCodeWide(root, [], wordsOf(`${what.subject} ${what.says}`, 10)),
+  );
   if (found.length === 0) return { found: false, same: false, at: null, says: "" };
   const asked = await askJson(
     studio,

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { StudioParityItem } from "@codefactory/contracts";
 import { afterAll, describe, expect, it } from "vitest";
-import { UNSURE, unsureOf } from "../src/services/studio/parity-evidence";
+import { isProofPath, UNSURE, unsureOf } from "../src/services/studio/parity-evidence";
 import { removeTree } from "./support/remove-tree";
 
 /** A compare verdict needs a real file on each side; otherwise it is Unsure. */
@@ -49,6 +49,9 @@ describe("evidence behind a compare verdict", () => {
     expect(
       unsureOf(point({ result: "different", legacy: { path: "env.properties", line: 3 } }), roots),
     ).toBe(UNSURE.config);
+    expect(isProofPath("in-config/env/environment.properties")).toBe(false);
+    expect(isProofPath("src/main/java/RoutingRules.java")).toBe(true);
+    expect(isProofPath("src/test/java/RoutingRulesTest.java")).toBe(false);
   });
 
   it("calls a point missing only once the whole new app was searched", () => {

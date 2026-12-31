@@ -8,6 +8,7 @@ import {
 } from "@codefactory/contracts";
 import { searchCodeAsync, searchTerms, unitsOf } from "./code-index";
 import { readText } from "./material";
+import { isProofPath } from "./parity-evidence";
 
 /** The prompt one capability's compare is asked with, and the legacy code put in it. */
 
@@ -66,6 +67,8 @@ export async function parityBrief(
     '- kind "navigation": whether a person can still reach and finish it. Another route to the same outcome matches; a step or a way in they need that is gone is "missing".',
     '- "confidence": "high" when both sides are in the code shown, "medium" when one is inferred, "low" when the new app may do it in code not shown.',
     'A rule marked "changed on purpose" is compared with its new statement.',
+    'Every point needs "legacy" and "current" pointing to a file that does it, as far as each side applies: code, never a folder, a test or a config file such as a .properties or .yml file. Compare the old code that does the work, not the settings it reads. Where no such file shows it, set "confidence" to "low".',
+    "Count from the code shown, and state no number (how many rules, fields or steps) you didn't count there.",
     "",
     'Answer as {"items": [{"subject", "kind", "result", "legacy", "current", "legacySays", "currentSays", "confidence", "ruleId", "values": []}]}, what matters most first.',
     "",
@@ -88,6 +91,8 @@ function legacyCode(root: string, paths: string[]): string {
   const parts: string[] = [];
   let total = 0;
   for (const path of [...new Set(paths)]) {
+    // Settings and tests aren't the code that does the work.
+    if (!isProofPath(path)) continue;
     const abs = resolve(root, path);
     if (abs !== root && !abs.startsWith(root + sep)) continue;
     const body = readText(abs, LEGACY_FILE_MAX);

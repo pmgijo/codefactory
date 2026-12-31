@@ -14,6 +14,7 @@ import { askJson } from "./ask";
 import { type CodeSnippet, searchCodeWide, unitsOf, wordsOf } from "./code-index";
 import { legacyRoot } from "./legacy-files";
 import { readText } from "./material";
+import { isProofPath } from "./parity-evidence";
 import type { StudioService } from "./studio-service";
 
 /**
@@ -86,13 +87,17 @@ export function auditCheck(studio: StudioService, projectId: string): EvalCheck 
             await new Promise<void>((resolve) => setImmediate(resolve));
             const terms = wordsOf(`${i.subject} ${i.legacySays} ${i.currentSays}`, 12);
             const found: CodeSnippet[] = [
-              ...(i.current ? around(project, i.current, "new") : []),
-              ...(old && i.legacy ? around(old, i.legacy, "old") : []),
-              ...(await searchCodeWide(project, units, terms))
+              ...(i.current && isProofPath(i.current.path)
+                ? around(project, i.current, "new")
+                : []),
+              ...(old && i.legacy && isProofPath(i.legacy.path)
+                ? around(old, i.legacy, "old")
+                : []),
+              ...proofOnly(await searchCodeWide(project, units, terms))
                 .slice(0, SNIPPETS)
                 .map((s) => ({ ...s, at: `new:${s.at}` })),
               ...(old
-                ? (await searchCodeWide(old, [], terms))
+                ? proofOnly(await searchCodeWide(old, [], terms))
                     .slice(0, SNIPPETS)
                     .map((s) => ({ ...s, at: `old:${s.at}` }))
                 : []),
@@ -117,7 +122,7 @@ export function auditCheck(studio: StudioService, projectId: string): EvalCheck 
                 "Going by both apps' code below (from searches of every app and module, rule bodies included), was the verdict right?",
                 '"verdict": "right", "partly" (some of it holds), "wrong", or "unsure" only when the code can\'t settle it.',
                 `"cause", when partly or wrong: "narrow-search" (the code that does it is elsewhere than the tool looked, such as another app), "replaced-call" (an old call or integration the new app does through another service or endpoint), "wrong-old-reference" (the tool cited the wrong old code, such as a config file instead of the code that does the work), "weak-evidence" (it rested on a folder, a test or no file), "guessed-count" (it stated a number the code doesn't bear out), "vague" (the point is too vague to check), or "other".`,
-                '"newAt" and "oldAt": "path:line" where each app does it, from the places below (without the new: or old: in front), or null. "why": one plain sentence a product person understands, no code or file names. Count from the code; say no number you didn\'t count.',
+                '"newAt" and "oldAt": "path:line" of the code where each app does it, from the places below (without the new: or old: in front), or null. Only code counts as proof: never a config file (such as .properties or .yml), a folder or a test. With no such proof, answer "unsure". "why": one plain sentence a product person understands, no code or file names. Count from the code; say no number you didn\'t count.',
                 "",
                 'Answer as {"verdict", "cause", "newAt", "oldAt", "why"}.',
                 "",
@@ -129,21 +134,31 @@ export function auditCheck(studio: StudioService, projectId: string): EvalCheck 
             );
             if (!asked.ok) return null;
             const a = asked.data;
+            // Only code the searches found counts as proof: never config, a folder or a test.
             const known = (side: "new" | "old", at: string | null) => {
               const path = at?.trim().replace(/:\d+$/, "");
-              return path && found.some((s) => s.at.startsWith(`${side}:${path}:`))
+              return path &&
+                isProofPath(path) &&
+                found.some((s) => s.at.startsWith(`${side}:${path}:`))
                 ? (at?.trim() ?? null)
                 : null;
             };
-            const wrong = a.verdict === "wrong" || a.verdict === "partly";
+            const newAt = known("new", a.newAt);
+            const oldAt = known("old", a.oldAt);
+            // A verdict with no code file behind it is unsure, whatever the agent said.
+            const proved = Boolean(newAt || oldAt);
+            const verdict = proved ? a.verdict : "unsure";
+            const wrong = verdict === "wrong" || verdict === "partly";
             return {
-              verdict: a.verdict === "right" ? "right" : wrong ? "wrong" : "unsure",
-              partly: a.verdict === "partly",
+              verdict: verdict === "right" ? "right" : wrong ? "wrong" : "unsure",
+              partly: verdict === "partly",
               cause: wrong ? (a.cause ?? "other") : null,
-              why: plain(a.why),
-              unsure: a.verdict === "unsure" ? "not-settled" : null,
-              at: known("new", a.newAt),
-              oldAt: known("old", a.oldAt),
+              why: proved
+                ? plain(a.why)
+                : `No code file proves it either way. ${plain(a.why)}`.slice(0, 400),
+              unsure: verdict === "unsure" ? "not-settled" : null,
+              at: newAt,
+              oldAt,
             };
           },
         };
@@ -222,6 +237,10 @@ function around(
     },
   ];
 }
+
+/** Search hits in code only: config files and tests prove no behaviour. */
+const proofOnly = (found: CodeSnippet[]) =>
+  found.filter((s) => isProofPath(s.at.slice(0, s.at.lastIndexOf(":"))));
 
 function shuffle<T>(list: T[]): T[] {
   const out = [...list];
