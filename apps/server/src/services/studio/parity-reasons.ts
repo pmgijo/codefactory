@@ -1,4 +1,6 @@
 import type { StudioParity } from "@codefactory/contracts";
+import { legacyRoot } from "./legacy-files";
+import { withEvidence } from "./parity-evidence";
 import { ALL, STOPPED } from "./parity-result";
 import type { StudioService } from "./studio-service";
 
@@ -49,6 +51,41 @@ export async function findReasons(studio: StudioService, projectId: string): Pro
         error,
         failed: [{ check: ALL, name: "The compare", error: error.slice(0, 500) }],
       };
+    }),
+  }));
+}
+
+/**
+ * Saved compares checked for real evidence, once a server start: a point no real file shows, or
+ * one not yet searched for across the whole app, reads as Unsure. Works from files on disk; no
+ * agent is asked.
+ */
+export async function checkSavedEvidence(studio: StudioService, projectId: string): Promise<void> {
+  const doc = studio.doc(projectId);
+  const source = doc.sources.find((s) => s.kind === "legacy");
+  if (!source) return;
+  const current = studio.deps.project(projectId).path;
+  let legacy: string;
+  try {
+    legacy = legacyRoot(current, source.path);
+  } catch {
+    return;
+  }
+  const roots = { current, legacy };
+  const next = new Map<string, StudioParity["items"]>();
+  for (const p of doc.parity) {
+    if (p.status !== "done") continue;
+    // The server answers between capabilities: each checks files on disk.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const items = withEvidence(p.items, roots);
+    if (items.some((i, k) => i !== p.items[k])) next.set(p.capabilityId, items);
+  }
+  if (next.size === 0) return;
+  studio.update(projectId, (d) => ({
+    ...d,
+    parity: d.parity.map((p) => {
+      const items = next.get(p.capabilityId);
+      return items && p.status === "done" ? { ...p, items } : p;
     }),
   }));
 }

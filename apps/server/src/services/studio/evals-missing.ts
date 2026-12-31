@@ -1,5 +1,6 @@
 import {
   replacedCall,
+  replacedContracts,
   type StudioDoc,
   type StudioParity,
   type StudioParityItem,
@@ -121,13 +122,16 @@ export function missingCheck(studio: StudioService, projectId: string): EvalChec
 function pointsOf(doc: StudioDoc): Point[] {
   return doc.parity
     .filter((p) => p.status === "done")
-    .flatMap((p) =>
-      p.items.flatMap((i): Point[] => {
-        const replaced = replacedCall(i, doc.sameSystems);
-        if (replaced) return [{ p, i, replaced }];
-        return i.result === "missing" && !i.contractId ? [{ p, i, replaced }] : [];
-      }),
-    );
+    .flatMap((p) => {
+      const calls = replacedContracts(p.items, doc.sameSystems);
+      return p.items.flatMap((i): Point[] => {
+        // One sample for each replaced call: its point about the call itself.
+        if (replacedCall(i, calls)) return i.kind === "contract" ? [{ p, i, replaced: true }] : [];
+        return i.result === "missing" && !i.contractId && !i.unsure
+          ? [{ p, i, replaced: false }]
+          : [];
+      });
+    });
 }
 
 /** Those asked for again first, then one at random from each capability in turn, `fresh` in all. */

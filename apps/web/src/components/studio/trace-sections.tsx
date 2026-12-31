@@ -371,6 +371,11 @@ function Rules({ rules }: { rules: TraceRule[] }) {
                         says={r.newSays || "Not seen in the new app's code."}
                         at={r.newAt}
                       />
+                      {r.unsure && (
+                        <p className="text-2xs text-sky-600 dark:text-sky-400 md:col-span-2">
+                          Unsure: {r.unsure} It counts as neither a gap nor a match.
+                        </p>
+                      )}
                       <p className="text-2xs text-muted-foreground md:col-span-2">
                         What happens next: {r.next}
                       </p>

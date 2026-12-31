@@ -30,6 +30,7 @@ export type TraceParity =
   | "matches"
   | "different"
   | "missing"
+  | "unsure"
   | "not-compared"
   | "unmatched"
   | "new";
@@ -61,6 +62,8 @@ export interface TraceRule {
   confidence: StudioParityItem["confidence"] | null;
   /** What happens to it next, in a few words. */
   next: string;
+  /** Why the verdict can't be relied on yet, when it can't (`StudioParityItem.unsure`). */
+  unsure: string | null;
 }
 
 export interface TraceField {
@@ -172,18 +175,32 @@ export interface TraceInput {
 }
 
 /**
- * An old call to another system that the new app doesn't make: it does the job another way (its
- * own endpoint, say), so the call is replaced by another design and is no gap. Whether the job is
- * done is the business rules' question. A call to a system the person said stays the same must
- * still be made, so there a missing call stays a gap.
+ * Old calls to other systems that the new app makes another way or not at all: it does the job
+ * its own way (its own endpoint, another service), so the call is replaced by another design and
+ * is no gap, its fields included. Whether the job is done is the business rules' question. A call
+ * to a system the person said stays the same must still be made as before, so there it stays a
+ * gap. Answers the replaced calls' contract ids.
  */
-export function replacedCall(i: StudioParityItem, sameSystems: readonly string[] = []): boolean {
-  return (
-    i.kind === "contract" &&
-    i.contractId !== "" &&
-    i.result === "missing" &&
-    !sameSystems.includes(i.system)
+export function replacedContracts(
+  items: StudioParityItem[],
+  sameSystems: readonly string[] = [],
+): Set<string> {
+  return new Set(
+    items
+      .filter(
+        (i) =>
+          i.kind === "contract" &&
+          i.contractId !== "" &&
+          (i.result === "missing" || i.result === "different") &&
+          !sameSystems.includes(i.system),
+      )
+      .map((i) => i.contractId),
   );
+}
+
+/** A point about an old call that is replaced by another design (see `replacedContracts`). */
+export function replacedCall(i: StudioParityItem, replaced: ReadonlySet<string>): boolean {
+  return i.contractId !== "" && replaced.has(i.contractId);
 }
 
 /**
@@ -199,11 +216,15 @@ export function traceParity(a: {
 }): TraceParity {
   if (!a.hasOld) return a.newInApp ? "new" : "unmatched";
   if (a.parity?.status !== "done") return "not-compared";
+  const replaced = replacedContracts(a.parity.items, a.sameSystems);
   const items = a.parity.items.filter(
-    (i) => !(i.ruleId && a.skipRules?.has(i.ruleId)) && !replacedCall(i, a.sameSystems),
+    (i) => !(i.ruleId && a.skipRules?.has(i.ruleId)) && !replacedCall(i, replaced),
   );
-  if (items.some((i) => i.result === "missing")) return "missing";
-  if (items.some((i) => i.result === "different")) return "different";
+  // A point no real file shows is neither a gap nor a match until it is settled.
+  const sure = items.filter((i) => !i.unsure);
+  if (sure.some((i) => i.result === "missing")) return "missing";
+  if (sure.some((i) => i.result === "different")) return "different";
+  if (items.some((i) => i.unsure)) return "unsure";
   return "matches";
 }
 
@@ -272,6 +293,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
           mark: markOf(i),
           confidence: i?.confidence ?? null,
           next: NEXT[status],
+          unsure: i?.unsure ?? null,
         };
       }),
   );
@@ -290,6 +312,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       mark: markOf(i),
       confidence: i.confidence,
       next: NEXT[i.result],
+      unsure: i.unsure,
     });
   }
   const contracts = contractsOf(live, inventory, items, input.sameSystems);
@@ -379,7 +402,7 @@ function contractsOf(
       fields,
       same: compared.filter((f) => f.result === "matches").length,
       compared: compared.length,
-      replaced: points.some((p) => replacedCall(p, sameSystems)),
+      replaced: replacedContracts(items, sameSystems).has(c.id),
     };
   });
 }

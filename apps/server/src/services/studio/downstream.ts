@@ -177,6 +177,8 @@ export function compareContract(contract: StudioContract, now: SentCall): Studio
     subject: subject.slice(0, 300),
     kind,
     searched: null,
+    wide: false,
+    unsure: null,
     result: "matches",
     legacy: contract.code,
     current: now.code,

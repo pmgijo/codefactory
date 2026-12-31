@@ -331,6 +331,17 @@ export const StudioParityItem = z.object({
    * into a match or a difference; `not-found` keeps it missing. Null when not searched.
    */
   searched: z.enum(["found", "not-found"]).nullable().default(null),
+  /**
+   * The search covered the whole app: every app and module of the new one for a missing point,
+   * the whole old app for one only in the new. False for older searches of a few modules.
+   */
+  wide: z.boolean().default(false),
+  /**
+   * Why the verdict can't be relied on, when it can't: no real file shows it (only a folder, a
+   * test or nothing), the old side rests on a config file, or the whole app wasn't searched yet.
+   * An unsure point is neither a gap nor a match until it is settled.
+   */
+  unsure: Text(300).nullable().default(null),
 });
 export type StudioParityItem = z.infer<typeof StudioParityItem>;
 

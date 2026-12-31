@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   notApplicableRules,
   replacedCall,
+  replacedContracts,
   type StudioChange,
   type StudioDoc,
   type StudioLegacyModule,
@@ -71,7 +72,9 @@ function decidedOn(doc: StudioDoc): Set<string> {
   );
 }
 
-const differs = (i: StudioParityItem) => i.result === "different" || i.result === "missing";
+/** An open point: different or missing, and resting on real evidence (an unsure one is no work yet). */
+const differs = (i: StudioParityItem) =>
+  (i.result === "different" || i.result === "missing") && !i.unsure;
 
 /** Every open point but those about calls to other systems, which `callFixes` covers. */
 export function parityPoints(doc: StudioDoc, inventory: StudioLegacyModule[], newArea: string) {
@@ -112,9 +115,10 @@ export function callFixes(doc: StudioDoc, base: Base): StudioChange[] {
     d.capabilities.flatMap((cap) => {
       const check = doc.parity.find((p) => p.capabilityId === cap.id && p.status === "done");
       const calls = new Map<string, StudioParityItem[]>();
-      // An old call the new app does another way is no bug.
+      // An old call the new app does another way is no bug, and nor are its fields.
+      const replaced = replacedContracts(check?.items ?? [], doc.sameSystems);
       for (const i of check?.items ?? [])
-        if (i.contractId && differs(i) && !replacedCall(i, doc.sameSystems))
+        if (i.contractId && differs(i) && !replacedCall(i, replaced))
           calls.set(i.contractId, [...(calls.get(i.contractId) ?? []), i]);
       return [...calls.values()]
         .map((items) => callFix(base, d.name, cap.id, items))

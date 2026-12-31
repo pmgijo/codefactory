@@ -1,22 +1,17 @@
-import { createHash } from "node:crypto";
-import type {
-  StudioContract,
-  StudioDoc,
-  StudioLegacyModule,
-  StudioParity,
-  StudioParityItem,
-  StudioView,
-} from "@codefactory/contracts";
-import { z } from "zod";
+import type { StudioContract, StudioDoc, StudioParity, StudioView } from "@codefactory/contracts";
 import { conflict } from "../errors";
+
+export { legacyByCapability, settleItem } from "./parity-answer";
+
 import { askJson, eachLimited } from "./ask";
 import { type CodeUnit, unitsOf } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
-import { someText, text, upTo } from "./lenient";
-import { searchNewApp } from "./new-app-search";
+import { searchNewApp, searchOldApp } from "./new-app-search";
+import { Answer, legacyByCapability, settleItem } from "./parity-answer";
 import { parityBrief } from "./parity-brief";
-import { findReasons } from "./parity-reasons";
+import { withEvidence } from "./parity-evidence";
+import { checkSavedEvidence, findReasons } from "./parity-reasons";
 import {
   type CheckKey,
   type CheckOutcome,
@@ -48,64 +43,6 @@ const SYSTEM = [
   "Answer with one JSON object and nothing else.",
 ].join(" ");
 
-const Ref = z
-  .object({ path: someText(1_000), line: z.int().positive().nullable().catch(null) })
-  .nullable()
-  .catch(null);
-
-const Answer = z.object({
-  items: upTo(
-    z.object({
-      subject: someText(300),
-      kind: z
-        .enum([
-          "rule",
-          "validation",
-          "calculation",
-          "mapping",
-          "field",
-          "edge-case",
-          "error-handling",
-          "enum",
-          "navigation",
-        ])
-        .catch("rule"),
-      result: z.enum(["matches", "different", "missing", "only-new"]),
-      values: upTo(
-        z.object({
-          legacy: text(200).nullable().catch(null).default(null),
-          current: text(200).nullable().catch(null).default(null),
-          at: Ref.default(null),
-        }),
-        80,
-      ).default([]),
-      legacy: Ref.default(null),
-      current: Ref.default(null),
-      legacySays: text(1_000).default(""),
-      currentSays: text(1_000).default(""),
-      confidence: z.enum(["high", "medium", "low"]).catch("medium"),
-      ruleId: z.string().trim().max(60).nullable().catch(null).default(null),
-    }),
-    150,
-  ).default([]),
-});
-
-/** The legacy features mapped to each capability, without what the person retired. */
-export function legacyByCapability(
-  inventory: StudioLegacyModule[],
-): Map<string, { mod: StudioLegacyModule; feature: StudioLegacyModule["features"][number] }[]> {
-  const out = new Map<
-    string,
-    { mod: StudioLegacyModule; feature: StudioLegacyModule["features"][number] }[]
-  >();
-  for (const mod of inventory)
-    for (const feature of mod.features) {
-      if (!feature.capabilityId || feature.treatment === "retire") continue;
-      out.set(feature.capabilityId, [...(out.get(feature.capabilityId) ?? []), { mod, feature }]);
-    }
-  return out;
-}
-
 interface Check {
   id: string;
   /** Built when its turn comes, so planning a large compare never holds up the server. */
@@ -113,39 +50,6 @@ interface Check {
   contracts: StudioContract[];
   roots: { current: string; legacy: string };
   units: CodeUnit[];
-}
-
-/**
- * One point with an id that stays the same across checks, so a decision on it holds. For a set of
- * values the verdict follows from the values: each old one needs a new one, whatever its name.
- */
-export function settleItem(
-  capabilityId: string,
-  i: z.infer<typeof Answer>["items"][number],
-): StudioParityItem {
-  const id = createHash("sha1")
-    .update(`${capabilityId}|${i.kind}|${i.subject.toLowerCase()}`)
-    .digest("hex")
-    .slice(0, 16);
-  const base = { ...i, id, system: "", contractId: "", searched: null };
-  const old = i.values.filter((v) => v.legacy !== null);
-  if (i.kind !== "enum" || old.length === 0) return { ...base, values: [] };
-  const lost = old.filter((v) => v.current === null);
-  return {
-    ...base,
-    values: i.values.map((v) => ({
-      ...v,
-      sent: null,
-      ok: v.legacy === null || v.current !== null,
-    })),
-    result: lost.length === 0 ? "matches" : lost.length === old.length ? "missing" : "different",
-    currentSays: lost.length
-      ? `Nothing in the new app stands for ${lost.map((v) => `"${v.legacy}"`).join(", ")}.`.slice(
-          0,
-          1_000,
-        )
-      : i.currentSays,
-  };
 }
 
 export class StudioParityWork {
@@ -430,9 +334,11 @@ export class StudioParityWork {
       .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
       .map((i) => settleItem(t.id, i));
     // A point read as missing gets one search of the whole new app before it counts as a gap:
-    // it may be done elsewhere than the files this capability was given.
+    // it may be done elsewhere than the files this capability was given. One read as only in
+    // the new app gets one of the whole old app, which may do it in code the compare wasn't given.
     const missing = items.filter((i) => i.result === "missing" && i.kind !== "enum");
-    total += missing.length;
+    const onlyNew = items.filter((i) => i.result === "only-new");
+    total += missing.length + onlyNew.length;
     step();
     await eachLimited(missing, 3, async (i) => {
       if (this.cancelled.has(run)) return;
@@ -455,10 +361,36 @@ export class StudioParityWork {
             current: s.at ?? i.current,
             currentSays: s.says || i.currentSays,
             searched: "found",
+            wide: true,
           }
-        : { ...i, searched: "not-found" };
+        : { ...i, searched: "not-found", wide: true };
     });
-    outcomes.set(MAIN, { ok: true, items });
+    await eachLimited(onlyNew, 3, async (i) => {
+      if (this.cancelled.has(run)) return;
+      const s = await searchOldApp(
+        this.studio,
+        projectId,
+        t.roots.legacy,
+        { subject: i.subject, says: i.currentSays },
+        fresh,
+      );
+      done += 1;
+      step();
+      if (!s) return;
+      const k = items.indexOf(i);
+      items[k] = s.found
+        ? {
+            ...i,
+            result: s.same ? "matches" : "different",
+            legacy: s.at ?? i.legacy,
+            legacySays: s.says || i.legacySays,
+            searched: "found",
+            wide: true,
+          }
+        : { ...i, searched: "not-found", wide: true };
+    });
+    // A verdict needs a real file on each side it speaks of; otherwise it is Unsure.
+    outcomes.set(MAIN, { ok: true, items: withEvidence(items, t.roots) });
   }
 
   /**
@@ -477,9 +409,10 @@ export class StudioParityWork {
     }
     if (!this.reasonsLooked.has(projectId)) {
       this.reasonsLooked.add(projectId);
-      this.studio.runInBackground(projectId, "parity-reasons", () =>
-        findReasons(this.studio, projectId),
-      );
+      this.studio.runInBackground(projectId, "parity-reasons", async () => {
+        await findReasons(this.studio, projectId);
+        await checkSavedEvidence(this.studio, projectId);
+      });
     }
   }
 }

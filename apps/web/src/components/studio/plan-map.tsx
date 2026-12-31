@@ -109,12 +109,14 @@ export function PlanMap({
                   <span className="text-foreground tabular-nums">{counts[k]}</span>
                 </li>
               ))
-            : (["matches", "different", "missing", "not-compared", "new"] as const).map((k) => (
-                <li key={k} className="flex items-center gap-1.5 text-2xs text-muted-foreground">
-                  <span className={cn("size-2.5 rounded-[3px]", PARITY_LOOK[k].dot)} />
-                  {PARITY_LOOK[k].label}
-                </li>
-              ))}
+            : (["matches", "different", "missing", "unsure", "not-compared", "new"] as const).map(
+                (k) => (
+                  <li key={k} className="flex items-center gap-1.5 text-2xs text-muted-foreground">
+                    <span className={cn("size-2.5 rounded-[3px]", PARITY_LOOK[k].dot)} />
+                    {PARITY_LOOK[k].label}
+                  </li>
+                ),
+              )}
         </ul>
       </div>
       <p className="text-2xs text-muted-foreground">

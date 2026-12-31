@@ -24,6 +24,10 @@ const TEST_NAME = /\b(tests?|mocks?|fixtures?|stubs?|fakes?|test data|sample dat
 const TEST_PATH =
   /(^|\/)(__tests__|__mocks__|tests?|specs?|fixtures?|mocks?|testdata)(\/|$)|\.(test|spec|stories)\.[a-z]+$/i;
 
+/** A path in tests, mocks or fixtures (or a test file of its own), which shows no behaviour. */
+export const isTestPath = (path: string) =>
+  TEST_PATH.test(path) || /(Test|Tests|IT)\.java$/.test(path);
+
 /**
  * Whether an old "feature" is test code or mock data, such as test fixtures: named so, or found
  * only in test folders and files. It is no feature of the product, so it counts for no focus.

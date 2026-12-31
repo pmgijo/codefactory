@@ -114,9 +114,11 @@ export async function searchCodeWide(
   root: string,
   index: CodeUnit[],
   terms: string[],
-  maxFiles = 3_000,
+  maxFiles = 4_000,
 ): Promise<CodeSnippet[]> {
-  const s = searchPlan(root, index, terms, { everywhere: true, maxFiles });
+  // With no units (an old app read as one folder), the whole folder is one.
+  const units = index.length > 0 ? index : [{ module: ".", about: "" }];
+  const s = searchPlan(root, units, terms, { everywhere: true, maxFiles, around: 12 });
   if (!s) return [];
   for (let i = 0; i < s.files.length; i++) {
     if (i % 20 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
@@ -130,7 +132,8 @@ function searchPlan(
   root: string,
   index: CodeUnit[],
   terms: string[],
-  wide: { everywhere: boolean; maxFiles: number } | null = null,
+  /** Every module, up to `maxFiles` files, with `around` lines each side of a hit (rule bodies). */
+  wide: { everywhere: boolean; maxFiles: number; around: number } | null = null,
 ) {
   if (terms.length === 0) return null;
   const base = realpathSync(root);
@@ -170,9 +173,10 @@ function searchPlan(
     lines.forEach((line, i) => {
       const score = hits(line);
       if (score === 0 && !(pathScore > 0 && i === 0)) return;
-      const from = Math.max(0, i - 3);
+      const near = wide?.around ?? 3;
+      const from = Math.max(0, i - near);
       const text = lines
-        .slice(from, i + 4)
+        .slice(from, i + near + 1)
         .map((l, k) => `${from + k + 1}: ${codeLine(l)}`)
         .join("\n");
       found.push({ at: `${rel(base, file)}:${i + 1}`, score: score + pathScore, text });

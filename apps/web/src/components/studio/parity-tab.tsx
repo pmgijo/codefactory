@@ -1,6 +1,6 @@
 import {
   inFocus,
-  replacedCall,
+  replacedContracts,
   type StudioCapability,
   type StudioView,
   type TraceParity,
@@ -51,6 +51,11 @@ export const PARITY_LOOK: Record<TraceParity, { label: string; tile: string; dot
     tile: "bg-status-failed/45 text-foreground",
     dot: "bg-status-failed",
   },
+  unsure: {
+    label: "Unsure",
+    tile: "bg-sky-500/30 text-foreground",
+    dot: "bg-sky-500",
+  },
   "not-compared": {
     label: "Not compared yet",
     tile: "bg-muted text-foreground/80 outline outline-1 -outline-offset-2 outline-dashed outline-foreground/30",
@@ -72,6 +77,7 @@ const ORDER: TraceParity[] = [
   "matches",
   "different",
   "missing",
+  "unsure",
   "not-compared",
   "new",
   "unmatched",
@@ -154,7 +160,7 @@ function ParityMap({
   const comparable = focused.length - counts.unmatched - counts.new;
   const replaced = view.doc.parity
     .filter((p) => p.status === "done")
-    .reduce((k, p) => k + p.items.filter((i) => replacedCall(i, view.doc.sameSystems)).length, 0);
+    .reduce((k, p) => k + replacedContracts(p.items, view.doc.sameSystems).size, 0);
   const notApplicable = view.legacy.inventory.reduce(
     (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
     0,
