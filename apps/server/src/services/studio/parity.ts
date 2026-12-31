@@ -13,6 +13,7 @@ import { legacyByCapability } from "./parity-answer";
 import { chunkBrief } from "./parity-brief";
 import { compareChunk } from "./parity-chunk-check";
 import { type Chunk, chunksOf } from "./parity-chunks";
+import { eachPaced, isThrottle, Pace } from "./parity-pace";
 import { checkSavedEvidence, findReasons } from "./parity-reasons";
 import {
   type CheckKey,
@@ -59,6 +60,8 @@ export class StudioParityWork {
   private readonly background = new Map<string, string>();
   /** Projects whose missing failure reasons were looked up in the history already. */
   private readonly reasonsLooked = new Set<string>();
+  /** How many parts are asked at once, shared by every capability: the provider's limit. */
+  private readonly pace = new Pace();
 
   constructor(private readonly studio: StudioService) {}
 
@@ -309,8 +312,9 @@ export class StudioParityWork {
     step();
     // Calls to systems that don't change are compared exactly, each on its own.
     const calls = t.contracts.filter((c) => ask.has(contractKey(c.id)));
-    await eachLimited(calls, 3, async (c) => {
-      if (this.cancelled.has(run)) return;
+    // As many at once as the provider allows: a throttled call waits and is asked again.
+    const stopped = () => this.cancelled.has(run);
+    await eachPaced(calls, this.pace, stopped, async (c) => {
       const got = await checkContract(
         this.studio,
         projectId,
@@ -320,38 +324,41 @@ export class StudioParityWork {
         undefined,
         fresh,
       );
+      if (!got.ok && isThrottle(got.error)) return true;
       outcomes.set(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
       done += 1;
       step();
+      return false;
     });
-    // Each part of the old code with its rules is compared on its own, two at a time.
+    // Each part of the old code with its rules is compared on its own, as many at once as allowed.
     const parts = chunks.filter((c) => ask.has(chunkKey(c.n)));
-    await eachLimited(parts, 2, async (chunk) => {
-      if (this.cancelled.has(run)) return;
+    await eachPaced(parts, this.pace, stopped, async (chunk) => {
+      let got: CheckOutcome;
       try {
-        outcomes.set(
-          chunkKey(chunk.n),
-          await compareChunk(
-            this.studio,
-            projectId,
-            t,
-            chunk,
-            chunks,
-            () => this.cancelled.has(run),
-            fresh,
-            (more: number) => {
-              total += more;
-              step();
-            },
-            () => {
-              done += 1;
-              step();
-            },
-          ),
+        got = await compareChunk(
+          this.studio,
+          projectId,
+          t,
+          chunk,
+          chunks,
+          stopped,
+          fresh,
+          (more: number) => {
+            total += more;
+            step();
+          },
+          () => {
+            done += 1;
+            step();
+          },
         );
       } catch (error) {
-        outcomes.set(chunkKey(chunk.n), { ok: false, error: String(error) });
+        got = { ok: false, error: String(error) };
       }
+      // Throttled is not failed: the part is asked again once the provider lets it.
+      if (!got.ok && isThrottle(got.error)) return true;
+      outcomes.set(chunkKey(chunk.n), got);
+      return false;
     });
   }
 

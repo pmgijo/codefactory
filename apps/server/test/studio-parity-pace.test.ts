@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { eachPaced, isThrottle, Pace } from "../src/services/studio/parity-pace";
+
+/** The compare asks eight parts at once, slows on a throttle, asks the throttled part again. */
+
+describe("the compare's pace", () => {
+  it("tells a throttle from a failure", () => {
+    expect(isThrottle("ThrottlingException: Too many requests, please wait")).toBe(true);
+    expect(isThrottle("HTTP 429 from the gateway")).toBe(true);
+    expect(isThrottle("Rate limit reached for model")).toBe(true);
+    expect(isThrottle("The agent's answer couldn't be read (no JSON object found)")).toBe(false);
+  });
+
+  it("drops to six, four, then two on throttles, and climbs back after successes", () => {
+    const pace = new Pace();
+    expect(pace.limit).toBe(8);
+    pace.throttled();
+    expect(pace.limit).toBe(6);
+    pace.throttled();
+    expect(pace.limit).toBe(4);
+    pace.throttled();
+    expect(pace.limit).toBe(2);
+    pace.throttled();
+    expect(pace.limit).toBe(2);
+    for (let i = 0; i < 8; i++) pace.ok();
+    expect(pace.limit).toBe(4);
+  });
+
+  it("asks a throttled item again rather than dropping it, never more at once than allowed", async () => {
+    const pace = new Pace();
+    let running = 0;
+    let most = 0;
+    const tries = new Map<number, number>();
+    const done: number[] = [];
+    await eachPaced(
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      pace,
+      () => false,
+      async (n) => {
+        running += 1;
+        most = Math.max(most, running);
+        await Promise.resolve();
+        running -= 1;
+        const t = (tries.get(n) ?? 0) + 1;
+        tries.set(n, t);
+        // Item 3 is throttled twice before it goes through.
+        if (n === 3 && t < 3) return true;
+        done.push(n);
+        return false;
+      },
+      async () => {},
+    );
+    expect(done.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(tries.get(3)).toBe(3);
+    expect(most).toBeLessThanOrEqual(8);
+  });
+});

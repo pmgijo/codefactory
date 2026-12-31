@@ -33,8 +33,8 @@ export async function compareChunk(
     Answer,
     { reuse: true, fresh },
   );
-  tick();
   if (!asked.ok) return { ok: false, error: asked.error };
+  tick();
   const mine = new Set(chunk.rules.map((r) => r.id));
   // A point about the file that makes a call repeats what the exact check says about it.
   const callers = new Set(t.contracts.flatMap((c) => (c.code ? [c.code.path] : [])));
