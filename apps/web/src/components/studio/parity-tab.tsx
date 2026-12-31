@@ -1,5 +1,6 @@
 import {
   inFocus,
+  replacedCall,
   type StudioCapability,
   type StudioView,
   type TraceParity,
@@ -8,7 +9,12 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { CapabilityTracePage } from "./capability-trace";
-import { CompareProblems, CompareProgress, compareProgress } from "./compare-status";
+import {
+  CompareProblems,
+  CompareProgress,
+  compareProgress,
+  RecompareButton,
+} from "./compare-status";
 import { DownstreamSystems } from "./downstream-systems";
 import { OUT_OF_FOCUS } from "./focus-bar";
 import { NewInApp } from "./parity-decisions";
@@ -146,6 +152,9 @@ function ParityMap({
     ORDER.map((k) => [k, focused.filter((r) => r.parity === k).length]),
   ) as Record<TraceParity, number>;
   const comparable = focused.length - counts.unmatched - counts.new;
+  const replaced = view.doc.parity
+    .filter((p) => p.status === "done")
+    .reduce((k, p) => k + p.items.filter((i) => replacedCall(i, view.doc.sameSystems)).length, 0);
   const notApplicable = view.legacy.inventory.reduce(
     (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
     0,
@@ -178,6 +187,15 @@ function ParityMap({
           <li className="flex items-center gap-1.5 text-2xs text-muted-foreground">
             <span className="h-[3px] w-3 rounded-full bg-foreground/45" /> Built
           </li>
+          {replaced > 0 && (
+            <li
+              className="flex items-center gap-1.5 text-2xs text-muted-foreground"
+              title="Old calls to other systems the new app doesn't make: it does the job its own way, so they count as no gap. A system marked as staying the same must still be called."
+            >
+              Old calls replaced by another design{" "}
+              <span className="text-foreground tabular-nums">{replaced}</span>
+            </li>
+          )}
           {notApplicable > 0 && (
             <li
               className="flex items-center gap-1.5 text-2xs text-muted-foreground"
@@ -201,6 +219,9 @@ function ParityMap({
                   ? "Comparing again skips what hasn't changed."
                   : `${comparable} ${comparable === 1 ? "capability has" : "capabilities have"} old features to compare.`}
             </span>
+          )}
+          {compared && checking.length === 0 && (
+            <RecompareButton projectId={projectId} view={view} />
           )}
           {/* With a failed compare, its Retry carries on with the rest. */}
           {!view.doc.parity.some((p) => p.failed.length > 0) && (

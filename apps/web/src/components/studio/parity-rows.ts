@@ -65,6 +65,7 @@ export function parityRows(view: StudioView): Row[] {
       parity: view.doc.parity.find((p) => p.capabilityId === cap.id),
       newInApp: cap.newInApp,
       skipRules: skip,
+      sameSystems: view.doc.sameSystems,
     }),
   });
   const asIs = view.doc.codebase?.asIs ?? [];

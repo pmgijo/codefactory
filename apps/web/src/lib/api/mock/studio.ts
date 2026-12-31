@@ -508,6 +508,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
           p.failed.length ? { ...p, status: "done", failed: [], error: null } : p,
         ),
       })),
+    recompareParity: async (projectId) => change(projectId, (d) => d),
     stopParity: async (projectId) =>
       change(projectId, (d) => ({
         ...d,

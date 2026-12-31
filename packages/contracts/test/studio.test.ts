@@ -3,6 +3,7 @@ import {
   AddStudioSignalRequest,
   EditStudioChangeRequest,
   EventEnvelope,
+  RecompareStudioParityRequest,
   ReworkStudioChangeRequest,
   ServerFeatures,
   StudioChange,
@@ -267,6 +268,8 @@ describe("parity with the legacy app", () => {
       failed: [{ check: "contract:c9", name: "Valuation order", error: "Timed out" }],
     });
     expect(StudioParity.parse(JSON.parse(JSON.stringify(partly)))).toEqual(partly);
+    expect(RecompareStudioParityRequest.parse({}).capabilityId).toBeNull();
+    expect(RecompareStudioParityRequest.parse({ capabilityId: "c1" }).capabilityId).toBe("c1");
     expect(parity.items[0]?.confidence).toBe("medium");
     expect(StudioParity.parse(JSON.parse(JSON.stringify(parity)))).toEqual(parity);
     expect(StudioStory.parse({ id: "s", title: "T" }).kind).toBe("story");

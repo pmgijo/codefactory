@@ -34,6 +34,7 @@ export function writeTraces(projectPath: string, doc: StudioDoc): number {
         evidence: doc.evidence,
         profiles: doc.appProfiles,
         asIs: doc.codebase?.asIs ?? [],
+        sameSystems: doc.sameSystems,
       });
       if (t.features.length === 0) continue;
       let name = traceFileName(c.name);

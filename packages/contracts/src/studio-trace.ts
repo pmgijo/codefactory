@@ -86,6 +86,8 @@ export interface TraceContract {
   /** Fields that send the same as the old app did, of those compared. */
   same: number;
   compared: number;
+  /** The new app doesn't make this call: it does the job another way, so it is no gap. */
+  replaced: boolean;
 }
 
 export interface CapabilityTrace {
@@ -165,6 +167,23 @@ export interface TraceInput {
   evidence: StudioEvidence[];
   profiles: StudioAppProfile[];
   asIs: AsIs;
+  /** Systems the person said stay the same: an old call to one must still be made. */
+  sameSystems?: string[];
+}
+
+/**
+ * An old call to another system that the new app doesn't make: it does the job another way (its
+ * own endpoint, say), so the call is replaced by another design and is no gap. Whether the job is
+ * done is the business rules' question. A call to a system the person said stays the same must
+ * still be made, so there a missing call stays a gap.
+ */
+export function replacedCall(i: StudioParityItem, sameSystems: readonly string[] = []): boolean {
+  return (
+    i.kind === "contract" &&
+    i.contractId !== "" &&
+    i.result === "missing" &&
+    !sameSystems.includes(i.system)
+  );
 }
 
 /**
@@ -176,10 +195,13 @@ export function traceParity(a: {
   parity: StudioParity | undefined;
   newInApp: boolean;
   skipRules?: Set<string>;
+  sameSystems?: string[];
 }): TraceParity {
   if (!a.hasOld) return a.newInApp ? "new" : "unmatched";
   if (a.parity?.status !== "done") return "not-compared";
-  const items = a.parity.items.filter((i) => !(i.ruleId && a.skipRules?.has(i.ruleId)));
+  const items = a.parity.items.filter(
+    (i) => !(i.ruleId && a.skipRules?.has(i.ruleId)) && !replacedCall(i, a.sameSystems),
+  );
   if (items.some((i) => i.result === "missing")) return "missing";
   if (items.some((i) => i.result === "different")) return "different";
   return "matches";
@@ -270,7 +292,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       next: NEXT[i.result],
     });
   }
-  const contracts = contractsOf(live, inventory, items);
+  const contracts = contractsOf(live, inventory, items, input.sameSystems);
   const inFiles = (at: string) => filePaths.has(pathOf(at));
   const unitProfiles = profiles.filter((p) => units.includes(p.module));
   const screens = unitProfiles
@@ -304,6 +326,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       parity: input.parity,
       newInApp: cap.newInApp,
       skipRules: skip,
+      sameSystems: input.sameSystems,
     }),
     newInApp: cap.newInApp,
     notApplicable: own.length - live.length,
@@ -320,6 +343,7 @@ function contractsOf(
   live: { m: StudioLegacyModule; f: StudioLegacyModule["features"][number] }[],
   inventory: StudioLegacyModule[],
   items: StudioParityItem[],
+  sameSystems: string[] = [],
 ): TraceContract[] {
   const seen = new Map<string, StudioContract>();
   for (const { m, f } of live)
@@ -355,6 +379,7 @@ function contractsOf(
       fields,
       same: compared.filter((f) => f.result === "matches").length,
       compared: compared.length,
+      replaced: points.some((p) => replacedCall(p, sameSystems)),
     };
   });
 }

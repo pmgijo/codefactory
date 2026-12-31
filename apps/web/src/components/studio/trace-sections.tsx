@@ -246,9 +246,11 @@ export function TraceSections({ projectId, trace }: { projectId: string; trace: 
                     .join(" · ")}
                 </p>
                 <p className="text-2xs">
-                  {c.compared > 0
-                    ? `${c.same} of ${c.compared} compared fields send the same value`
-                    : "Not compared yet"}
+                  {c.replaced
+                    ? "Replaced by another design: the new app doesn't make this call and does the job its own way, so it counts as no gap. If this system must still be called, mark it as staying the same under Systems it calls."
+                    : c.compared > 0
+                      ? `${c.same} of ${c.compared} compared fields send the same value`
+                      : "Not compared yet"}
                 </p>
               </div>
               <div className="overflow-x-auto scroll-thin">

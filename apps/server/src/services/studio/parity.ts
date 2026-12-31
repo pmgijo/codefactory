@@ -162,9 +162,10 @@ export class StudioParityWork {
    * Compare in the background; 409 while a compare runs. With a capability whose compare failed,
    * only the checks that failed are asked again, first, and then the rest that isn't compared
    * yet. Otherwise what isn't compared yet is compared (everything again once all is). The run
-   * stops at the first capability that fails, and says why.
+   * stops at the first capability that fails, and says why. `recompare` (a capability's id, or
+   * "all") is the person's Recompare: every check of it asked again, saved answers or not.
    */
-  run(projectId: string): StudioView {
+  run(projectId: string, recompare: string | null = null): StudioView {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
     const doc = this.studio.doc(projectId);
@@ -178,14 +179,27 @@ export class StudioParityWork {
       const p = entry(c.id);
       return !p || (p.status !== "done" && p.failed.length === 0);
     });
-    const only =
-      failing.size + left.length > 0 ? new Set([...failing, ...left.map((c) => c.id)]) : null;
+    if (recompare && recompare !== "all" && !caps.some((c) => c.id === recompare))
+      throw conflict("That capability has no old features to compare", "studio_parity_nothing");
+    const only = recompare
+      ? recompare === "all"
+        ? null
+        : new Set([recompare])
+      : failing.size + left.length > 0
+        ? new Set([...failing, ...left.map((c) => c.id)])
+        : null;
     const { todo, at } = this.plan(projectId, only);
     // The failed ones first: the rest waits for them to pass.
-    const ordered = [
-      ...todo.filter((t) => failing.has(t.id)).map((t) => ({ t, mode: "only-failed" as const })),
-      ...todo.filter((t) => !failing.has(t.id)).map((t) => ({ t, mode: "skip-failed" as const })),
-    ];
+    const ordered = recompare
+      ? todo.map((t) => ({ t, mode: "fresh" as const }))
+      : [
+          ...todo
+            .filter((t) => failing.has(t.id))
+            .map((t) => ({ t, mode: "only-failed" as const })),
+          ...todo
+            .filter((t) => !failing.has(t.id))
+            .map((t) => ({ t, mode: "skip-failed" as const })),
+        ];
     const run = `${projectId}:${at}`;
     this.background.set(projectId, at);
     this.studio.runInBackground(projectId, "parity", async () => {
@@ -341,7 +355,7 @@ export class StudioParityWork {
     const ask = checksToRun(prev?.failed ?? [], keys, mode);
     const outcomes = new Map<string, CheckOutcome>();
     try {
-      await this.checkOne(projectId, t, ask, outcomes, run);
+      await this.checkOne(projectId, t, ask, outcomes, run, mode === "fresh");
     } catch (error) {
       for (const k of ask)
         if (!outcomes.has(k)) outcomes.set(k, { ok: false, error: String(error) });
@@ -369,6 +383,7 @@ export class StudioParityWork {
     ask: Set<string>,
     outcomes: Map<string, CheckOutcome>,
     run: string,
+    fresh: boolean,
   ) {
     // The server answers between capabilities: building a prompt reads code on both sides.
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -380,7 +395,15 @@ export class StudioParityWork {
     const calls = t.contracts.filter((c) => ask.has(contractKey(c.id)));
     await eachLimited(calls, 3, async (c) => {
       if (this.cancelled.has(run)) return;
-      const got = await checkContract(this.studio, projectId, t.roots, c, t.units);
+      const got = await checkContract(
+        this.studio,
+        projectId,
+        t.roots,
+        c,
+        t.units,
+        undefined,
+        fresh,
+      );
       outcomes.set(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
       done += 1;
       step();
@@ -393,7 +416,7 @@ export class StudioParityWork {
       SYSTEM,
       await t.prompt(),
       Answer,
-      { reuse: true },
+      { reuse: true, fresh },
     );
     done += 1;
     step();
@@ -413,10 +436,14 @@ export class StudioParityWork {
     step();
     await eachLimited(missing, 3, async (i) => {
       if (this.cancelled.has(run)) return;
-      const s = await searchNewApp(this.studio, projectId, t.roots.current, t.units, {
-        subject: i.subject,
-        says: i.legacySays,
-      });
+      const s = await searchNewApp(
+        this.studio,
+        projectId,
+        t.roots.current,
+        t.units,
+        { subject: i.subject, says: i.legacySays },
+        fresh,
+      );
       done += 1;
       step();
       if (!s) return;

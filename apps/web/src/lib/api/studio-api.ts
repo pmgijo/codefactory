@@ -165,6 +165,8 @@ export interface StudioApi {
   runParity(projectId: string): Promise<StudioView>;
   /** Ask again only the compare checks that couldn't finish; 409 while a compare runs. */
   retryParity(projectId: string): Promise<StudioView>;
+  /** Compare one capability (or all, with null) again, asking even where answers are saved. */
+  recompareParity(projectId: string, capabilityId: string | null): Promise<StudioView>;
   /** Stop the compare running: what finished stays, the rest goes back as it was. */
   stopParity(projectId: string): Promise<StudioView>;
   /** Scan one legacy module; 409 `studio_legacy_scanning` while it runs. */
@@ -279,6 +281,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),
     retryParity: (id) => post(`${base(id)}/legacy/parity/retry`, {}, asView),
     stopParity: (id) => post(`${base(id)}/legacy/parity/stop`, {}, asView),
+    recompareParity: (id, capabilityId) =>
+      post(`${base(id)}/legacy/parity/recompare`, { capabilityId }, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),
     updateLegacyFeature: (id, f, req) =>
       call("PUT", `${base(id)}/legacy/features/${enc(f)}`, req, asView),

@@ -334,6 +334,7 @@ export class StudioHandoffWork {
             evidence: doc.evidence,
             profiles: doc.appProfiles,
             asIs: doc.codebase?.asIs ?? [],
+            sameSystems: doc.sameSystems,
           }),
           targets: (where?.targets ?? []).flatMap((t) => t.files),
         };

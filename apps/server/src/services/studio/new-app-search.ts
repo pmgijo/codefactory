@@ -34,6 +34,8 @@ export async function searchNewApp(
   root: string,
   index: CodeUnit[],
   what: { subject: string; says: string },
+  /** Ask again even where an answer is saved (the person's Recompare). */
+  fresh = false,
 ): Promise<NewAppSearch | null> {
   // The search reads a few files at a time, so the server keeps answering while it runs.
   const found = await searchCodeAsync(root, index, wordsOf(`${what.subject} ${what.says}`, 8));
@@ -55,7 +57,7 @@ export async function searchNewApp(
       ...found.map((s) => `${s.at}\n${s.text}`),
     ].join("\n"),
     Found,
-    { reuse: true },
+    { reuse: true, fresh },
   );
   if (!asked.ok) return null;
   const a = asked.data;

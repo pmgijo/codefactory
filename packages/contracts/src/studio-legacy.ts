@@ -376,3 +376,13 @@ export const StudioParity = z.object({
     .default(null),
 });
 export type StudioParity = z.infer<typeof StudioParity>;
+
+/**
+ * The person's Recompare: one capability (its id), or every one with old features (null), asked
+ * again even where answers are saved. It stops at the first capability that fails, like any
+ * compare.
+ */
+export const RecompareStudioParityRequest = z.object({
+  capabilityId: z.string().min(1).max(200).nullable().default(null),
+});
+export type RecompareStudioParityRequest = z.infer<typeof RecompareStudioParityRequest>;

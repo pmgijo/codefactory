@@ -16,7 +16,8 @@ export const STOPPED = "Stopped before it finished";
 
 export const contractKey = (id: string) => `contract:${id}`;
 
-export type CompareMode = "skip-failed" | "only-failed";
+/** "fresh" is the person's Recompare: every check, asked again even where an answer is saved. */
+export type CompareMode = "skip-failed" | "only-failed" | "fresh";
 
 export interface CheckKey {
   key: string;
@@ -31,6 +32,7 @@ export function checksToRun(
   keys: CheckKey[],
   mode: CompareMode,
 ): Set<string> {
+  if (mode === "fresh") return new Set(keys.map((k) => k.key));
   const bad = new Set(failed.map((f) => f.check));
   if (bad.has(ALL)) return new Set(mode === "only-failed" ? keys.map((k) => k.key) : []);
   return new Set(

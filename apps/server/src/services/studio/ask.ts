@@ -47,6 +47,8 @@ export async function askJson<T>(
      * holds the code itself, so a saved answer stops matching as soon as that code changes.
      */
     reuse?: boolean;
+    /** With reuse: ask again even when an answer is saved, and save the new one in its place. */
+    fresh?: boolean;
     onReuse?: () => void;
   } = {},
 ): Promise<Asked<T>> {
@@ -54,7 +56,8 @@ export async function askJson<T>(
   const by = opts.reuse ? firstModels(job, studio.deps.models?.()) : [];
   const asks = `${by.length > 0 ? `${JSON.stringify(by)}\n` : ""}${job}\n${system}\n${prompt}`;
   const key = opts.reuse ? createHash("sha256").update(asks).digest("hex") : null;
-  const saved = key ? schema.safeParse(studio.deps.store.answer(projectId, key)) : null;
+  const saved =
+    key && !opts.fresh ? schema.safeParse(studio.deps.store.answer(projectId, key)) : null;
   if (saved?.success) {
     opts.onReuse?.();
     return { ok: true, data: saved.data };

@@ -312,6 +312,8 @@ export async function checkContract(
   contract: StudioContract,
   units: CodeUnit[],
   onUsage: (u: StudioUsage) => void = () => {},
+  /** Ask again even where an answer is saved (the person's Recompare). */
+  fresh = false,
 ): Promise<{ ok: true; items: StudioParityItem[] } | { ok: false; error: string }> {
   const files = new Map<string, string>();
   let chars = 0;
@@ -337,6 +339,7 @@ export async function checkContract(
     askJson(studio, projectId, "studio.contract", SYSTEM, prompt(contract, legacy, files), Sent, {
       onUsage,
       reuse: true,
+      fresh,
     });
   let asked = await ask();
   // A converter or an enum in a file of its own: looked up once, then asked again.

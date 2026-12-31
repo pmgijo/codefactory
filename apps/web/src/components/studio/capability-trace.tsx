@@ -12,6 +12,7 @@ import {
 } from "@codefactory/contracts";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { RecompareButton } from "./compare-status";
 import { NewInApp } from "./parity-decisions";
 import { Crumbs, PARITY_LOOK } from "./parity-tab";
 import { ScopeLine } from "./scope-editor";
@@ -60,6 +61,7 @@ export function CapabilityTracePage({
         evidence: view.doc.evidence,
         profiles: view.doc.appProfiles,
         asIs: view.doc.codebase?.asIs ?? [],
+        sameSystems: view.doc.sameSystems,
       }),
     [view, capability, area],
   );
@@ -104,6 +106,9 @@ export function CapabilityTracePage({
           <Side label="Old app" value={trace.oldModules.join(", ") || "Not matched"} />
           <Side label="New app" value={trace.newUnits.join(", ") || "Not found in the code"} />
           <Side label="Compared" value={trace.comparedAt ? time(trace.comparedAt) : "Not yet"} />
+          {trace.comparedAt && (
+            <RecompareButton projectId={projectId} view={view} capabilityId={capability.id} />
+          )}
         </div>
       </header>
       {total > 0 && (

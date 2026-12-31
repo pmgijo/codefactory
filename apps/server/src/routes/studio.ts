@@ -20,6 +20,7 @@ import {
   KeepInFocusRequest,
   MarkEvalRequest,
   MarkStudioNewRequest,
+  RecompareStudioParityRequest,
   RestoreStudioScopesRequest,
   ReworkStudioChangeRequest,
   RunStudioHomeCheckRequest,
@@ -298,6 +299,11 @@ export function projectStudioRoutes(s: AppServices) {
       // Retry is the same run: the failed checks first, then the rest not compared yet.
       .post("/:id/studio/legacy/parity/retry", (c) =>
         c.json<StudioView>(wire(s.studio.parity.run(id(c)))),
+      )
+      .post("/:id/studio/legacy/parity/recompare", jsonBody(RecompareStudioParityRequest), (c) =>
+        c.json<StudioView>(
+          wire(s.studio.parity.run(id(c), c.req.valid("json").capabilityId ?? "all")),
+        ),
       )
       .post("/:id/studio/legacy/parity/stop", (c) =>
         c.json<StudioView>(wire(s.studio.parity.stop(id(c)))),

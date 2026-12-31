@@ -1,5 +1,5 @@
 import type { StudioParity, StudioView } from "@codefactory/contracts";
-import { Loader2, RotateCw, Square } from "lucide-react";
+import { Loader2, RotateCcw, RotateCw, Square } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
@@ -199,5 +199,57 @@ export function CompareProblems({ projectId, view }: { projectId: string; view: 
         Their finished checks are kept, and nothing is asked again until you retry.
       </p>
     </section>
+  );
+}
+
+/**
+ * The person's Recompare: every check asked again, saved answers or not, for one capability or
+ * for all. All asks first, since it uses tokens for each capability; it stops at the first one
+ * that fails, like any compare.
+ */
+export function RecompareButton({
+  projectId,
+  view,
+  capabilityId = null,
+}: {
+  projectId: string;
+  view: StudioView;
+  capabilityId?: string | null;
+}) {
+  const [asking, setAsking] = useState(false);
+  const run = useStudioCommand(projectId, (c, id) => c.studio.recompareParity(id, capabilityId), {
+    success: "Comparing again from scratch. It stops at the first one that fails.",
+  });
+  const busy = view.doc.parity.some((p) => p.status === "checking");
+  const all = view.doc.parity.filter((p) => p.status !== "checking").length;
+  if (!capabilityId && asking)
+    return (
+      <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
+        Ask the agents again for all {n(all)} compared capabilities? It uses tokens for each.
+        <Button
+          size="xs"
+          onClick={() => {
+            setAsking(false);
+            run.mutate();
+          }}
+        >
+          Recompare all
+        </Button>
+        <Button size="xs" variant="ghost" onClick={() => setAsking(false)}>
+          Cancel
+        </Button>
+      </span>
+    );
+  return (
+    <Button
+      size={capabilityId ? "xs" : "sm"}
+      variant="outline"
+      disabled={busy || run.isPending}
+      title="Asks the agents again even where answers are saved: use it after the compare itself changed. Stops at the first one that fails."
+      onClick={() => (capabilityId ? run.mutate() : setAsking(true))}
+      data-testid="studio-parity-recompare"
+    >
+      <RotateCcw /> {capabilityId ? "Recompare this capability" : "Recompare"}
+    </Button>
   );
 }

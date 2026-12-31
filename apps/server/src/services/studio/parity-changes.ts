@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   notApplicableRules,
+  replacedCall,
   type StudioChange,
   type StudioDoc,
   type StudioLegacyModule,
@@ -111,8 +112,9 @@ export function callFixes(doc: StudioDoc, base: Base): StudioChange[] {
     d.capabilities.flatMap((cap) => {
       const check = doc.parity.find((p) => p.capabilityId === cap.id && p.status === "done");
       const calls = new Map<string, StudioParityItem[]>();
+      // An old call the new app does another way is no bug.
       for (const i of check?.items ?? [])
-        if (i.contractId && differs(i))
+        if (i.contractId && differs(i) && !replacedCall(i, doc.sameSystems))
           calls.set(i.contractId, [...(calls.get(i.contractId) ?? []), i]);
       return [...calls.values()]
         .map((items) => callFix(base, d.name, cap.id, items))
