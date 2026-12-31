@@ -31,25 +31,28 @@ const Place = z
   .catch(null)
   .default(null);
 
-const Sent = z.object({
+/** Text an agent may leave out or answer as null; either reads as empty. */
+const orEmpty = (max: number) => z.preprocess((v) => v ?? "", text(max));
+
+export const Sent = z.object({
   /** Whether the code given makes this call at all. */
   found: z.enum(["yes", "no", "unsure"]).catch("unsure"),
-  target: text(500).default(""),
+  target: orEmpty(500),
   sameEndpoint: z.boolean().nullable().catch(null).default(null),
   code: Place,
   fields: upTo(
     z.object({
       name: someText(200),
-      type: text(100).default(""),
-      mapsFrom: text(300).default(""),
+      type: orEmpty(100),
+      mapsFrom: orEmpty(300),
       /** Whether the value comes from the same thing as in the old app; null when unclear. */
       sameValue: z.boolean().nullable().catch(null).default(null),
       /** What makes it another value, when it is. */
-      differs: text(300).default(""),
+      differs: orEmpty(300),
       code: Place,
       values: upTo(
         z.object({
-          own: text(200).default(""),
+          own: orEmpty(200),
           sent: text(200).nullable().catch(null).default(null),
           means: text(200).nullable().catch(null).default(null),
           code: Place,
