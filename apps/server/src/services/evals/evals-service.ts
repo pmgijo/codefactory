@@ -37,7 +37,12 @@ export interface EvalItem {
     unsure?: EvalSample["unsure"];
     /** Where in the code the reviewer found it, as "path:line". */
     at?: string | null;
+    oldAt?: string | null;
+    partly?: boolean;
+    cause?: EvalSample["cause"];
   } | null>;
+  /** What it belongs to, such as its capability, for a table by group. */
+  group?: string;
 }
 
 export interface EvalCheck {
@@ -191,6 +196,10 @@ export class EvalsService {
               : null
             : "no-answer",
           at: got?.at?.slice(0, 500) || null,
+          oldAt: got?.oldAt?.slice(0, 500) || null,
+          group: item.group?.slice(0, 300) || null,
+          partly: got?.partly ?? false,
+          cause: got?.verdict === "wrong" ? (got.cause ?? null) : null,
           mark: marks.get(item.id) ?? null,
         };
         done += 1;

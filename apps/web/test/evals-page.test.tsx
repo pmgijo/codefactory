@@ -70,4 +70,39 @@ describe("the Evals page", () => {
     fireEvent.click(history.querySelectorAll("button")[1] as HTMLElement);
     expect(await screen.findByText(/the first run/)).toBeTruthy();
   });
+
+  it("lays out the compare audit by capability, with why and the gaps it confirmed", async () => {
+    const client = createMockClient();
+    const audit = (id: string, verdict: "right" | "wrong", over: object = {}) => ({
+      id: `audit:${id}`,
+      check: "audit",
+      subject: `Save edits: ${id}`,
+      group: "Save edits",
+      claim: "Missing: the new app doesn't do it",
+      verdict,
+      ...over,
+    });
+    client.studio.evals = async () =>
+      EvalsView.parse({
+        projectId: "p-storefront",
+        runs: [
+          {
+            ...run("r1", "2026-12-31T08:00:00.000Z", ["right"]),
+            checks: [
+              { check: "audit", label: "Compare audit", sampled: 3, right: 1, wrong: 2, unsure: 0 },
+            ],
+            samples: [
+              audit("a", "right", { oldAt: "src/Save.java:10" }),
+              audit("b", "wrong", { partly: true, cause: "narrow-search" }),
+              audit("c", "wrong", { cause: "narrow-search" }),
+            ],
+          },
+        ],
+      });
+    renderWithClient(<EvalsBody projectId="p-storefront" />, client);
+    const panel = await screen.findByTestId("evals-audit");
+    expect(panel.textContent).toContain("Save edits");
+    expect(panel.textContent).toContain("Looked in too few places");
+    expect(panel.textContent).toContain("src/Save.java:10");
+  });
 });

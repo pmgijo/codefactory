@@ -15,6 +15,23 @@ export const EvalVerdict = z.enum(["right", "wrong", "unsure"]);
 export type EvalVerdict = z.infer<typeof EvalVerdict>;
 
 /** One saved result, checked again. */
+/**
+ * Why an agent step got a result wrong: its search looked in too few places, it compared an old
+ * call that was replaced by another design, it cited the wrong old code (a config file, say), its
+ * evidence was weak (a folder or a test), it guessed a number, the point was too vague to check,
+ * or something else.
+ */
+export const EVAL_CAUSES = [
+  "narrow-search",
+  "replaced-call",
+  "wrong-old-reference",
+  "weak-evidence",
+  "guessed-count",
+  "vague",
+  "other",
+] as const;
+export type EvalCause = (typeof EVAL_CAUSES)[number];
+
 export const EvalSample = z.object({
   /** Stable across runs: the check and the result's own id, which makes the gap's id. */
   id: Text(300).min(1),
@@ -34,6 +51,14 @@ export const EvalSample = z.object({
   unsure: z.enum(["no-code", "not-settled", "no-answer"]).nullable().default(null),
   /** Where in the code the reviewer found it, as "path:line", when it found it. */
   at: Text(500).nullable().default(null),
+  /** Where in the old app's code, for a check of both apps. */
+  oldAt: Text(500).nullable().default(null),
+  /** What it belongs to, such as the capability, for a table by group. */
+  group: Text(300).nullable().default(null),
+  /** A wrong one that was partly right: some of it holds. */
+  partly: z.boolean().default(false),
+  /** Why the step got it wrong, in a few known kinds, for the advice. */
+  cause: z.enum(EVAL_CAUSES).nullable().default(null),
   /** The person's mark: it wins over the verdict, and the sample joins the golden set. */
   mark: z.enum(["right", "wrong"]).nullable().default(null),
 });

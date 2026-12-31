@@ -18,7 +18,7 @@ import {
   unitsOf,
   wordsOf,
 } from "./code-index";
-import { missingAdvice, missingCheck } from "./evals-missing";
+import { auditAdvice, auditCheck } from "./evals-audit";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { upTo } from "./lenient";
 import { readText } from "./material";
@@ -315,7 +315,7 @@ export function studioEvalChecks(studio: StudioService, projectId: string): Eval
     },
   };
 
-  return [tags, placing, compare, gaps, missingCheck(studio, projectId)];
+  return [tags, placing, compare, gaps, auditCheck(studio, projectId)];
 }
 
 const Fixes = z.object({ fixes: upTo(z.string(), 8) });
@@ -333,7 +333,7 @@ export async function studioEvalFixes(
     "You review where an app-analysis tool's agent steps went wrong. Answer with one JSON object and nothing else.",
     [
       "Code Factory's Product Studio reads an old app and a new app with agents: it tags old features by product and journey, places them on the new app's capabilities, compares the two apps, and lists gaps. A reviewer checked a sample again and found the results below wrong.",
-      "Find the patterns: what each step tends to get wrong, and what to change in that step so it gets it right. One plain line each, at most 8, the most common first, each naming the step (Tags, Placing, Compare or Gaps; a Missing points result is about Compare). No code, file names or identifiers.",
+      "Find the patterns: what each step tends to get wrong, and what to change in that step so it gets it right. One plain line each, at most 8, the most common first, each naming the step (Tags, Placing, Compare or Gaps; a Compare audit result is about Compare). No code, file names or identifiers.",
       "",
       'Answer as {"fixes": ["..."]}.',
       "",
@@ -341,10 +341,7 @@ export async function studioEvalFixes(
     ].join("\n"),
     Fixes,
   );
-  return [
-    ...missingAdvice(wrong),
-    ...(asked.ok ? asked.data.fixes.map(plain).filter(Boolean) : []),
-  ];
+  return [...auditAdvice(wrong), ...(asked.ok ? asked.data.fixes.map(plain).filter(Boolean) : [])];
 }
 
 function item(id: string, subject: string, claim: string, judge: EvalItem["judge"]): EvalItem {

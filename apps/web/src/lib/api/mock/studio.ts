@@ -15,9 +15,9 @@ import { mockVisionTalk } from "./studio-vision";
 
 const MOCK_EVAL_CHECKS = [
   {
-    id: "missing",
-    label: "Missing points",
-    about: "Whether what the compare called missing is really missing from the new app.",
+    id: "audit",
+    label: "Compare audit",
+    about: "Whether the compare's verdicts hold against both apps' code.",
   },
   {
     id: "tags",

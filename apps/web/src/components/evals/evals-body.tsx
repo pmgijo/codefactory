@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useClient } from "@/lib/api";
 import { evalsKey, useEvals } from "@/lib/evals";
+import { AuditPanel } from "./evals-audit";
 import { GapsPanel, UnsurePanel } from "./evals-gaps";
 import { HistoryPanel } from "./evals-history";
 import { Panel, version, when } from "./evals-parts";
@@ -76,16 +77,16 @@ export function EvalsBody({ projectId }: { projectId: string }) {
           lists the wrong ones. Last run's wrong ones are checked again, so you see which are fixed.
           Nothing in the project changes.
         </p>
-        {view.checks.some((c) => c.id === "missing") && (
+        {view.checks.some((c) => c.id === "audit") && (
           <Button
             size="sm"
             variant="outline"
             disabled={busy}
-            title="Checks only the compare's Missing points and replaced calls, from many capabilities, with a search of the whole new app"
-            onClick={() => run.mutate("missing")}
-            data-testid="evals-run-missing"
+            title="Audits the compare alone: about ten points of each of six capabilities (heavy on screens, rules and calls), checked against both apps' code with searches of every app"
+            onClick={() => run.mutate("audit")}
+            data-testid="evals-run-audit"
           >
-            <SearchCheck /> Check the compare's Missing points
+            <SearchCheck /> Audit the compare
           </Button>
         )}
         <Button size="sm" disabled={busy} onClick={() => run.mutate(null)}>
@@ -126,6 +127,7 @@ export function EvalsBody({ projectId }: { projectId: string }) {
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <div className="min-w-0 space-y-4">
               <StepsTable projectId={projectId} run={now} before={before} history={history} />
+              <AuditPanel run={now} />
               <GapsPanel run={now} gaps={gaps} busy={mark.isPending} onMark={onMark} />
               <UnsurePanel run={now} busy={mark.isPending} onMark={onMark} />
             </div>
