@@ -378,6 +378,8 @@ function MatchingLine({ view }: { view: StudioView }) {
 export function compareProgress(view: StudioView): {
   done: number;
   total: number;
+  /** Compared in earlier runs: kept, and not part of this run's count. */
+  before: number;
   started: string | null;
   last: string | null;
   now: { id: string; name: string; steps: { done: number; total: number } }[];
@@ -385,6 +387,9 @@ export function compareProgress(view: StudioView): {
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   if (checking.length === 0) return null;
   const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
+  const before = view.doc.parity.filter(
+    (p) => p.status === "done" && p.startedAt !== checking[0]?.startedAt,
+  ).length;
   const finished = batch
     .map((p) => p.finishedAt)
     .filter((t): t is string => Boolean(t))
@@ -402,6 +407,7 @@ export function compareProgress(view: StudioView): {
     now,
     done: batch.length - checking.length,
     total: batch.length,
+    before,
     started: checking[0]?.startedAt ?? null,
     last: finished.at(-1) ?? null,
   };
@@ -421,9 +427,11 @@ function CompareProgress({ view }: { view: StudioView }) {
         <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
         <span className="font-medium">Comparing the old app with the new one</span>
         <span className="text-muted-foreground tabular-nums">
-          {p.done.toLocaleString()} of {p.total.toLocaleString()} capabilities compared (
-          {Math.round(share * 100)}%). Agents check each one's business rules in both apps, a few at
-          a time; each can take several minutes. You can leave this page.
+          {p.done.toLocaleString()} of {p.total.toLocaleString()} compared in this run (
+          {Math.round(share * 100)}%)
+          {p.before > 0 ? `, plus ${p.before.toLocaleString()} compared before and kept` : ""}.
+          Agents check each one's business rules in both apps, a few at a time; each can take
+          several minutes. You can leave this page.
         </span>
       </div>
       {p.started && (
