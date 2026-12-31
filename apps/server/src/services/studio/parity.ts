@@ -4,16 +4,15 @@ import { conflict } from "../errors";
 
 export { legacyByCapability, settleItem } from "./parity-answer";
 
-import { askJson, eachLimited } from "./ask";
+import { eachLimited } from "./ask";
 import { type CodeUnit, unitsOf } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
 import { readText } from "./material";
-import { searchNewApp, searchOldApp } from "./new-app-search";
-import { Answer, legacyByCapability, settleItem } from "./parity-answer";
+import { legacyByCapability } from "./parity-answer";
 import { chunkBrief } from "./parity-brief";
+import { compareChunk } from "./parity-chunk-check";
 import { type Chunk, chunksOf } from "./parity-chunks";
-import { withEvidence } from "./parity-evidence";
 import { checkSavedEvidence, findReasons } from "./parity-reasons";
 import {
   type CheckKey,
@@ -42,12 +41,7 @@ import { keepTraces } from "./trace-files";
 /** Capabilities checked at the same time. */
 const PARITY_LANES = 3;
 
-const SYSTEM = [
-  "You are a senior engineer checking that a new application does exactly what the legacy application it replaces did, for one capability.",
-  "Answer with one JSON object and nothing else.",
-].join(" ");
-
-interface Check {
+export interface Check {
   id: string;
   /** The parts of its old code and rules, cut when its turn comes. */
   chunks: () => Chunk[];
@@ -337,14 +331,15 @@ export class StudioParityWork {
       try {
         outcomes.set(
           chunkKey(chunk.n),
-          await this.checkChunk(
+          await compareChunk(
+            this.studio,
             projectId,
             t,
             chunk,
             chunks,
-            run,
+            () => this.cancelled.has(run),
             fresh,
-            (more) => {
+            (more: number) => {
               total += more;
               step();
             },
@@ -358,102 +353,6 @@ export class StudioParityWork {
         outcomes.set(chunkKey(chunk.n), { ok: false, error: String(error) });
       }
     });
-  }
-
-  /** One part of a capability's business rules: its points, and the rules said to be the same. */
-  private async checkChunk(
-    projectId: string,
-    t: Check,
-    chunk: Chunk,
-    chunks: Chunk[],
-    run: string,
-    fresh: boolean,
-    more: (n: number) => void,
-    tick: () => void,
-  ): Promise<CheckOutcome> {
-    const asked = await askJson(
-      this.studio,
-      projectId,
-      "studio.parity",
-      SYSTEM,
-      await t.prompt(chunk, chunks),
-      Answer,
-      { reuse: true, fresh },
-    );
-    tick();
-    if (!asked.ok) return { ok: false, error: asked.error };
-    const mine = new Set(chunk.rules.map((r) => r.id));
-    // A point about the file that makes a call repeats what the exact check says about it.
-    const callers = new Set(t.contracts.flatMap((c) => (c.code ? [c.code.path] : [])));
-    const items = asked.data.items
-      .filter((i) => !(i.legacy && callers.has(i.legacy.path)))
-      .map((i) => ({
-        ...settleItem(t.id, i),
-        // A rule of another part isn't this part's to judge.
-        ruleId: i.ruleId && (mine.has(i.ruleId) || chunks.length === 1) ? i.ruleId : null,
-        chunk: chunk.n,
-      }));
-    // A point read as missing gets one search of the whole new app before it counts as a gap:
-    // it may be done elsewhere than the files this part was given. One read as only in the new
-    // app gets one of the whole old app, which may do it in code the compare wasn't given.
-    const missing = items.filter((i) => i.result === "missing" && i.kind !== "enum");
-    const onlyNew = items.filter((i) => i.result === "only-new");
-    more(missing.length + onlyNew.length);
-    await eachLimited(missing, 3, async (i) => {
-      if (this.cancelled.has(run)) return;
-      const s = await searchNewApp(
-        this.studio,
-        projectId,
-        t.roots.current,
-        t.units,
-        { subject: i.subject, says: i.legacySays },
-        fresh,
-      );
-      tick();
-      if (!s) return;
-      const k = items.indexOf(i);
-      items[k] = s.found
-        ? {
-            ...i,
-            result: s.same ? "matches" : "different",
-            current: s.at ?? i.current,
-            currentSays: s.says || i.currentSays,
-            searched: "found",
-            wide: true,
-          }
-        : { ...i, searched: "not-found", wide: true };
-    });
-    await eachLimited(onlyNew, 3, async (i) => {
-      if (this.cancelled.has(run)) return;
-      const s = await searchOldApp(
-        this.studio,
-        projectId,
-        t.roots.legacy,
-        { subject: i.subject, says: i.currentSays },
-        fresh,
-      );
-      tick();
-      if (!s) return;
-      const k = items.indexOf(i);
-      items[k] = s.found
-        ? {
-            ...i,
-            result: s.same ? "matches" : "different",
-            legacy: s.at ?? i.legacy,
-            legacySays: s.says || i.legacySays,
-            searched: "found",
-            wide: true,
-          }
-        : { ...i, searched: "not-found", wide: true };
-    });
-    // A rule with a point of its own is judged by that point, not by "same".
-    const pointed = new Set(items.flatMap((i) => (i.ruleId ? [i.ruleId] : [])));
-    return {
-      ok: true,
-      // A verdict needs a real file on each side it speaks of; otherwise it is Unsure.
-      items: withEvidence(items, t.roots),
-      same: asked.data.same.filter((r) => mine.has(r) && !pointed.has(r)),
-    };
   }
 
   /**
