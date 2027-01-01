@@ -27,13 +27,21 @@ export function compareProgress(view: StudioView): {
   started: string | null;
   last: string | null;
   now: { id: string; name: string; steps: { done: number; total: number } }[];
+  /** Sorting the old rules before the first capability: batches done of all. */
+  prep: { done: number; total: number } | null;
 } | null {
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   if (checking.length === 0) return null;
   const at = checking[0]?.startedAt;
   const batch = view.doc.parity.filter((p) => p.startedAt === at);
   const ended = batch.filter((p) => p.status !== "checking");
-  const before = view.doc.parity.filter((p) => p.startedAt !== at && compared(p)).length;
+  // Earlier results stay on show: those of other runs, and those of this run's capabilities
+  // still waiting for their turn.
+  const before = view.doc.parity.filter(
+    (p) =>
+      (p.startedAt !== at && compared(p)) ||
+      (p.startedAt === at && p.status === "checking" && p.before === "done"),
+  ).length;
   const finished = ended
     .map((p) => p.finishedAt)
     .filter((t): t is string => Boolean(t))
@@ -47,8 +55,10 @@ export function compareProgress(view: StudioView): {
       ? [{ id: c.capabilityId, name: names.get(c.capabilityId) ?? c.capabilityId, steps: c.steps }]
       : [],
   );
+  const prep = view.doc.parityPrep;
   return {
     now,
+    prep: prep ? { done: prep.done, total: prep.total } : null,
     done: ended.length,
     total: batch.length,
     compared: ended.filter(compared).length,
@@ -60,6 +70,10 @@ export function compareProgress(view: StudioView): {
 }
 
 const n = (k: number) => k.toLocaleString();
+
+/** The line while the compare sorts the old rules, before its first capability. */
+export const prepLine = (prep: { done: number; total: number }) =>
+  `Preparing: sorting rules by what they are about, ${n(prep.done)} of ${n(prep.total)}`;
 
 /** The running compare: how far, what each finished one came to, and a way to stop it. */
 export function CompareProgress({ projectId, view }: { projectId: string; view: StudioView }) {
@@ -96,11 +110,26 @@ export function CompareProgress({ projectId, view }: { projectId: string; view: 
       {p.started && (
         <p className="text-2xs text-muted-foreground">
           Started {time(p.started)}
-          {p.last ? ` · last one finished ${time(p.last)}` : " · waiting for the first to finish"}
+          {p.last
+            ? ` · last one finished ${time(p.last)}`
+            : p.prep
+              ? " · preparing the rules first"
+              : " · waiting for the first to finish"}
           {view.doc.homeCheck?.status === "checking"
             ? " · the agents are also placing old features, so this goes slower until that's done"
             : ""}
         </p>
+      )}
+      {p.prep && (
+        <div className="space-y-1" data-testid="studio-parity-prep">
+          <p className="text-2xs text-muted-foreground tabular-nums">{prepLine(p.prep)}</p>
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${p.prep.total ? (p.prep.done / p.prep.total) * 100 : 0}%` }}
+            />
+          </div>
+        </div>
       )}
       {p.now.length > 0 && (
         <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="studio-parity-now">

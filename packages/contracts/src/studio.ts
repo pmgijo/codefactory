@@ -502,6 +502,21 @@ export type StudioBrainstorm = z.infer<typeof StudioBrainstorm>;
 export const STUDIO_BRAINSTORM_ROUNDS_KEPT = 12;
 
 /** A project's whole Product Studio record (one row, `studio.doc.updated` after each change). */
+/**
+ * The compare getting ready before its first capability: the old rules sorted by what they are
+ * about, a batch of them per agent call. Set when a compare starts, updated as each batch is
+ * answered and saved, and null again once sorting ends, fails or is stopped.
+ */
+export const StudioParityPrep = z.object({
+  step: z.literal("tagging"),
+  /** Batches answered and saved. */
+  done: z.int().nonnegative(),
+  /** Batches to ask in all; 0 when nothing is left to sort. */
+  total: z.int().nonnegative(),
+  startedAt: Timestamp,
+});
+export type StudioParityPrep = z.infer<typeof StudioParityPrep>;
+
 export const StudioDoc = z.object({
   projectId: Id,
   /**
@@ -536,6 +551,8 @@ export const StudioDoc = z.object({
   tagGuessesKept: Timestamp.nullable().default(null),
   /** The agents' home check of old features without a home; null until it first runs. */
   homeCheck: StudioHomeCheck.nullable().default(null),
+  /** What the compare prepares before its first capability; null when nothing is prepared. */
+  parityPrep: StudioParityPrep.nullable().default(null),
   /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */

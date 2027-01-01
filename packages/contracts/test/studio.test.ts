@@ -28,6 +28,9 @@ describe("Product Studio contracts", () => {
       sources: [],
       domains: [],
     });
+    expect(empty.parityPrep).toBeNull();
+    const prep = { step: "tagging" as const, done: 3, total: 386, startedAt: at };
+    expect(StudioDoc.parse({ ...empty, parityPrep: prep }).parityPrep).toEqual(prep);
 
     const doc = StudioDoc.parse({
       projectId: "p1",

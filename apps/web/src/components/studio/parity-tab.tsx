@@ -1,5 +1,6 @@
 import {
   inFocus,
+  parityResults,
   replacedContracts,
   type StudioCapability,
   type StudioView,
@@ -151,7 +152,7 @@ function ParityMap({
 }) {
   const checking = view.doc.parity.filter((p) => p.status === "checking");
   const progress = compareProgress(view);
-  const compared = view.doc.parity.some((p) => p.status === "done");
+  const compared = view.doc.parity.some((p) => parityResults(p));
   const left = compareNotYet(view);
   const focused = rows.filter((r) => r.inFocus);
   const counts = Object.fromEntries(
@@ -159,7 +160,7 @@ function ParityMap({
   ) as Record<TraceParity, number>;
   const comparable = focused.length - counts.unmatched - counts.new;
   const replaced = view.doc.parity
-    .filter((p) => p.status === "done")
+    .flatMap((p) => parityResults(p) ?? [])
     .reduce((k, p) => k + replacedContracts(p.items, view.doc.sameSystems).size, 0);
   const notApplicable = view.legacy.inventory.reduce(
     (n, m) => n + m.features.filter((f) => f.treatment === "retire").length,
@@ -427,9 +428,7 @@ function notCompared(view: StudioView, keep: (id: string) => boolean): number {
         .map((f) => f.capabilityId),
     ),
   );
-  const done = new Set(
-    view.doc.parity.filter((p) => p.status === "done").map((p) => p.capabilityId),
-  );
+  const done = new Set(view.doc.parity.filter((p) => parityResults(p)).map((p) => p.capabilityId));
   return view.doc.domains
     .flatMap((d) => d.capabilities)
     .filter(

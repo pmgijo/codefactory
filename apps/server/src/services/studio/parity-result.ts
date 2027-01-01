@@ -62,6 +62,43 @@ export function checksToRun(
   );
 }
 
+/** Whether a point belongs to the check `key`. */
+const ofCheck = (key: string) => {
+  const n = chunkOf(key);
+  return (i: StudioParityItem) =>
+    n !== null
+      ? !i.contractId && (i.chunk ?? 0) === n
+      : key === MAIN
+        ? !i.contractId
+        : contractKey(i.contractId) === key;
+};
+
+/**
+ * The entry with one finished check's result saved straight away, while the rest of its checks
+ * still run: that check's points replace its earlier ones and its rules count as covered. A
+ * restart then keeps it, and the map shows it as soon as it lands.
+ */
+export function keepCheck(
+  p: StudioParity,
+  check: CheckKey,
+  outcome: Extract<CheckOutcome, { ok: true }>,
+): StudioParity {
+  const mine = ofCheck(check.key);
+  const rules = new Set(check.rules ?? []);
+  return {
+    ...p,
+    items: [...p.items.filter((i) => !mine(i)), ...outcome.items],
+    covered: [...new Set([...p.covered, ...rules])],
+    same: [
+      ...new Set([
+        ...p.same.filter((r) => !rules.has(r)),
+        ...(outcome.same ?? []).filter((r) => rules.has(r)),
+      ]),
+    ],
+    failed: p.failed.filter((f) => f.check !== check.key),
+  };
+}
+
 /** The entry after a try: new points where a check finished, the earlier ones elsewhere. */
 export function settleTry(
   prev: StudioParity,
@@ -69,16 +106,7 @@ export function settleTry(
   outcomes: Map<string, CheckOutcome>,
   finishedAt: string,
 ): StudioParity {
-  const before = (key: string) => {
-    const n = chunkOf(key);
-    return prev.items.filter((i) =>
-      n !== null
-        ? !i.contractId && (i.chunk ?? 0) === n
-        : key === MAIN
-          ? !i.contractId
-          : contractKey(i.contractId) === key,
-    );
-  };
+  const before = (key: string) => prev.items.filter(ofCheck(key));
   const was = new Map(inParts(prev.failed, keys).map((f) => [f.check, f]));
   const all = was.get(ALL);
   const items: StudioParityItem[] = [];

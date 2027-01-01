@@ -25,6 +25,7 @@ import {
   chunkKey,
   contractKey,
   inParts,
+  keepCheck,
   restoreStopped,
   settleTry,
 } from "./parity-result";
@@ -119,11 +120,7 @@ export class StudioParityWork {
     const run = `${projectId}:${at}`;
     this.background.set(projectId, at);
     this.studio.runInBackground(projectId, "parity", async () => {
-      // Each rule not told apart yet gets its kind first, so the rules expected to change are
-      // left out of the compare; a failed tagging leaves them in.
-      await tagRuleKinds(this.studio, projectId, path, new Set(ordered.map((o) => o.t.id))).catch(
-        () => 0,
-      );
+      await this.prepare(projectId, path, new Set(ordered.map((o) => o.t.id)), run);
       await this.checkAll(projectId, ordered, run);
     });
     return this.studio.view(projectId);
@@ -150,8 +147,8 @@ export class StudioParityWork {
   async compare(projectId: string, only: Set<string> | null): Promise<void> {
     const path = this.studio.deps.project(projectId).path;
     unmapNonProduct(path);
-    await tagRuleKinds(this.studio, projectId, path, only ?? undefined).catch(() => 0);
     const { todo, at } = this.plan(projectId, only);
+    await this.prepare(projectId, path, new Set(todo.map((t) => t.id)), `${projectId}:${at}`);
     const failed = await this.checkAll(
       projectId,
       todo.map((t) => ({ t, mode: "skip-failed" as const })),
@@ -160,11 +157,38 @@ export class StudioParityWork {
     if (failed) throw new Error(failed);
   }
 
+  /**
+   * Before the first capability: the old rules of the batch not told apart yet get their kind,
+   * so the rules expected to change are left out. Each batch is saved as it is answered, and how
+   * far it has got shows on the page (`parityPrep`), cleared however it ends. A failed sorting
+   * leaves the rules in the compare.
+   */
+  private async prepare(projectId: string, path: string, ids: Set<string>, run: string) {
+    const startedAt = this.studio.now().toISOString();
+    const show = (p: { done: number; total: number } | null) =>
+      this.studio.update(projectId, (d) => ({
+        ...d,
+        parityPrep: p ? { step: "tagging" as const, ...p, startedAt } : null,
+      }));
+    show({ done: 0, total: 0 });
+    try {
+      // One saved write per answered batch at most; none once the run is stopped.
+      await tagRuleKinds(this.studio, projectId, path, ids, (p) => {
+        if (!this.cancelled.has(run)) show(p.total > 0 ? p : null);
+      });
+    } catch {
+      // The rules stay in the compare, untagged.
+    } finally {
+      show(null);
+    }
+  }
+
   /** Capabilities of the batch `at` still marked as being checked go back to how they were. */
   private putBack(projectId: string, at: string) {
     const now = this.studio.now().toISOString();
     this.studio.update(projectId, (d) => ({
       ...d,
+      parityPrep: null,
       parity: d.parity.map((p) => (p.startedAt === at ? restoreStopped(p, now) : p)),
     }));
   }
@@ -296,7 +320,7 @@ export class StudioParityWork {
     const ask = checksToRun(inParts(prev?.failed ?? [], keys), keys, mode);
     const outcomes = new Map<string, CheckOutcome>();
     try {
-      await this.checkOne(projectId, t, chunks, ask, outcomes, run, mode === "fresh");
+      await this.checkOne(projectId, t, chunks, keys, ask, outcomes, run, mode === "fresh");
     } catch (error) {
       for (const k of ask)
         if (!outcomes.has(k)) outcomes.set(k, { ok: false, error: String(error) });
@@ -322,11 +346,18 @@ export class StudioParityWork {
     projectId: string,
     t: Check,
     chunks: Chunk[],
+    keys: CheckKey[],
     ask: Set<string>,
     outcomes: Map<string, CheckOutcome>,
     run: string,
     fresh: boolean,
   ) {
+    // Each check that finishes is saved straight away, so a restart keeps it and the map shows it.
+    const keep = (key: string, got: CheckOutcome) => {
+      outcomes.set(key, got);
+      const check = keys.find((k) => k.key === key);
+      if (got.ok && check) this.write(projectId, run, t.id, (p) => keepCheck(p, check, got));
+    };
     // Each part counts twice, its compare and its confirm, so the total never moves.
     const total = ask.size + chunks.filter((c) => ask.has(chunkKey(c.n))).length;
     let done = 0;
@@ -348,7 +379,7 @@ export class StudioParityWork {
         fresh,
       );
       if (!got.ok && isThrottle(got.error)) return true;
-      outcomes.set(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
+      keep(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
       done += 1;
       step();
       return false;
@@ -371,7 +402,7 @@ export class StudioParityWork {
       }
       // Throttled is not failed: the part is asked again once the provider lets it.
       if (!got.ok && isThrottle(got.error)) return true;
-      outcomes.set(chunkKey(chunk.n), got);
+      keep(chunkKey(chunk.n), got);
       return false;
     });
   }
@@ -387,9 +418,12 @@ export class StudioParityWork {
       const at = this.studio.now().toISOString();
       this.studio.update(projectId, (d) => ({
         ...d,
+        parityPrep: null,
         parity: d.parity.map((p) => restoreStopped(p, at)),
       }));
-    }
+    } else if (doc.parityPrep && !this.studio.anyRunning(projectId, "parity"))
+      // Left by a restart with no compare running.
+      this.studio.update(projectId, (d) => ({ ...d, parityPrep: null }));
     if (!this.reasonsLooked.has(projectId)) {
       this.reasonsLooked.add(projectId);
       this.studio.runInBackground(projectId, "parity-reasons", async () => {

@@ -517,6 +517,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     stopParity: async (projectId) =>
       change(projectId, (d) => ({
         ...d,
+        parityPrep: null,
         parity: d.parity.map((p) =>
           p.status === "checking" ? { ...p, status: p.before ?? "failed", before: null } : p,
         ),
@@ -524,6 +525,7 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
     runParity: async (projectId) =>
       change(projectId, (d) => ({
         ...d,
+        parityPrep: null,
         parity: (legacy.get(projectId) ?? [])
           .flatMap((m) => m.features)
           .filter((f) => f.capabilityId && f.treatment !== "retire")

@@ -1,4 +1,9 @@
-import { inFocus, notApplicableRules, type StudioView } from "@codefactory/contracts";
+import {
+  inFocus,
+  notApplicableRules,
+  parityResults,
+  type StudioView,
+} from "@codefactory/contracts";
 import { GitBranch, GitCompareArrows, Globe } from "lucide-react";
 import { useProject } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -29,7 +34,7 @@ function parityAt(view: StudioView): string {
   // Only capabilities in the project's focus count.
   const caps = new Map(view.doc.domains.flatMap((d) => d.capabilities.map((c) => [c.id, c])));
   const done = view.doc.parity.filter(
-    (p) => p.status === "done" && inFocus(caps.get(p.capabilityId)?.scope, view.doc.focus),
+    (p) => parityResults(p) && inFocus(caps.get(p.capabilityId)?.scope, view.doc.focus),
   );
   if (done.length === 0) return "Matched, not compared yet";
   // Points about features marked not applicable don't count.

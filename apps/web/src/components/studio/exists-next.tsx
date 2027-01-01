@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { compareProgress } from "./compare-status";
+import { compareProgress, prepLine } from "./compare-status";
 import { compareLeft, readiness } from "./parity-tab";
 import { RetagButton } from "./retag-button";
 import { scopeChecks } from "./scope-checks";
@@ -85,7 +85,9 @@ export function ExistsNext({
     },
     compare: {
       title: comparing
-        ? `Comparing the old app with the new one: ${(progress?.done ?? 0).toLocaleString()} of ${(progress?.total ?? 0).toLocaleString()} in this run${progress?.before ? `, ${progress.before.toLocaleString()} compared before and kept` : ""}`
+        ? progress?.prep
+          ? `Comparing the old app with the new one. ${prepLine(progress.prep)}`
+          : `Comparing the old app with the new one: ${(progress?.done ?? 0).toLocaleString()} of ${(progress?.total ?? 0).toLocaleString()} in this run${progress?.before ? `, ${progress.before.toLocaleString()} compared before and kept` : ""}`
         : "Compare the old app with the new one",
       why: comparing
         ? "Checks each matched capability's business rules in both apps. You can leave this page."

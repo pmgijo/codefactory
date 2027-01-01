@@ -8,6 +8,7 @@ import {
 import { isNonProduct } from "./studio-home-check";
 import {
   expectedToChange,
+  parityResults,
   type StudioCodeRef,
   type StudioContract,
   type StudioLegacyModule,
@@ -260,9 +261,10 @@ export function traceParity(a: {
   sameSystems?: string[];
 }): TraceParity {
   if (!a.hasOld) return a.newInApp ? "new" : "unmatched";
-  if (a.parity?.status !== "done") return "not-compared";
-  const replaced = replacedContracts(a.parity.items, a.sameSystems);
-  const items = a.parity.items.filter(
+  const saved = parityResults(a.parity);
+  if (!saved) return "not-compared";
+  const replaced = replacedContracts(saved.items, a.sameSystems);
+  const items = saved.items.filter(
     (i) => !(i.ruleId && a.skipRules?.has(i.ruleId)) && !replacedCall(i, replaced),
   );
   // A point no real file shows is neither a gap nor a match until it is settled.
@@ -272,10 +274,10 @@ export function traceParity(a: {
   if (items.some((i) => i.unsure)) return "unsure";
   // A rule its part was compared for, but that the compare said nothing of, isn't a match yet.
   const named = new Set([
-    ...a.parity.same,
-    ...a.parity.items.flatMap((i) => (i.ruleId ? [i.ruleId] : [])),
+    ...saved.same,
+    ...saved.items.flatMap((i) => (i.ruleId ? [i.ruleId] : [])),
   ]);
-  if (a.parity.covered.some((r) => !named.has(r) && !a.skipRules?.has(r))) return "unsure";
+  if (saved.covered.some((r) => !named.has(r) && !a.skipRules?.has(r))) return "unsure";
   return "matches";
 }
 
@@ -296,9 +298,8 @@ export function notApplicableRules(inventory: StudioLegacyModule[]): Set<string>
 export function capabilityTrace(input: TraceInput): CapabilityTrace {
   const { capability: cap, area, inventory, evidence, profiles, asIs } = input;
   const skip = notApplicableRules(inventory);
-  const items = (input.parity?.status === "done" ? input.parity.items : []).filter(
-    (i) => !(i.ruleId && skip.has(i.ruleId)),
-  );
+  const saved = parityResults(input.parity);
+  const items = (saved?.items ?? []).filter((i) => !(i.ruleId && skip.has(i.ruleId)));
   const files = newFiles(cap, area, evidence, asIs);
   const filePaths = new Set(files.refs.map(pathOf));
   const units = [
@@ -318,7 +319,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       .map((f) => ({ m, f })),
   );
   const byRule = new Map(items.filter((i) => i.ruleId).map((i) => [i.ruleId, i]));
-  const done = input.parity?.status === "done" ? input.parity : null;
+  const done = saved;
   const same = new Set(done?.same ?? []);
   const covered = new Set(done?.covered ?? []);
   const statusOf = (r: StudioLegacyModule["features"][number]["rules"][number]) => {
@@ -445,7 +446,7 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
     }),
     newInApp: cap.newInApp,
     notApplicable: own.length - live.length,
-    comparedAt: input.parity?.status === "done" ? input.parity.finishedAt : null,
+    comparedAt: saved?.finishedAt ?? null,
     links: {
       confirmed: marks.filter((m) => m === "confirmed").length,
       guess: marks.filter((m) => m === "guess").length,

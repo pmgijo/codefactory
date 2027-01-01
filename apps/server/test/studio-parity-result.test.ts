@@ -1,6 +1,11 @@
 import { StudioParity, type StudioParityItem } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { checksToRun, restoreStopped, settleTry } from "../src/services/studio/parity-result";
+import {
+  checksToRun,
+  keepCheck,
+  restoreStopped,
+  settleTry,
+} from "../src/services/studio/parity-result";
 
 /** A capability's compare settles check by check: what finished is never lost, a failure stops. */
 
@@ -76,5 +81,27 @@ describe("a capability's compare, check by check", () => {
       error: "Stopped before it finished",
       failed: [],
     });
+  });
+
+  it("saves each finished part at once, and a restart keeps it with the earlier results", () => {
+    const old = (id: string, chunk: number) => ({ ...item(id), chunk });
+    const running = entry({
+      status: "checking",
+      before: "done",
+      finishedAt: "2026-12-30T04:00:00.000Z",
+      items: [old("a-old", 0), old("b-old", 1)],
+      covered: ["R1", "R2"],
+      same: ["R1"],
+    });
+    const part = { key: "main:0", name: "The business rules, part 1 of 2", rules: ["R1"] };
+    const kept = keepCheck(running, part, { ok: true, items: [old("a-new", 0)], same: [] });
+    // Part 1's new points replace its old ones; part 2's earlier points stay on show.
+    expect(kept.items.map((i) => i.id)).toEqual(["b-old", "a-new"]);
+    expect(kept.same).toEqual([]);
+    expect(kept.status).toBe("checking");
+    // The server stops: the entry goes back to done, with the part that landed kept.
+    const back = restoreStopped(kept, "2027-01-02T06:00:00.000Z");
+    expect(back.status).toBe("done");
+    expect(back.items.map((i) => i.id)).toEqual(["b-old", "a-new"]);
   });
 });

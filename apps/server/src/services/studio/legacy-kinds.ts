@@ -70,43 +70,71 @@ export function untaggedRules(modules: StudioLegacyModule[]): number {
   return n;
 }
 
+/** How far sorting the rules has got: batches answered and saved, of all to ask. */
+export type KindsProgress = { done: number; total: number };
+
+/**
+ * Write kinds onto the modules as they are on disk now, rule by rule: read, change and write in
+ * one go with no wait between, so two batches (or the person's changes) never write stale copies
+ * over each other. A business kind never replaces a kind already there; ux or technical corrects
+ * one.
+ */
+function writeKinds(projectPath: string, kinds: Map<string, StudioRuleKind>) {
+  if (kinds.size === 0) return;
+  for (const m of readInventory(projectPath)) {
+    let moved = false;
+    const features = m.features.map((f) => ({
+      ...f,
+      rules: f.rules.map((r) => {
+        const kind = kinds.get(`${m.module}|${f.id}|${r.id}`);
+        if (!kind || kind === r.kind || (r.kind && !expectedToChange(kind))) return r;
+        moved = true;
+        return { ...r, kind };
+      }),
+    }));
+    if (moved) writeModule(projectPath, { ...m, features });
+  }
+}
+
 /**
  * Give each live rule with no kind its kind, and store it on the rule. By path first, at no cost:
  * a live rule not already ux or technical whose code is a test, mock, config or service definition,
  * or whose statement is an implementation detail, is technical (this corrects a business kind given
- * to such a rule). The rest go to an agent, `BATCH` rules a call, `LANES` calls at once. Only
- * features on `capabilityIds` when given. Answers how many rules changed.
+ * to such a rule); those are saved before any agent is asked. The rest go to an agent, `BATCH`
+ * rules a call, `LANES` calls at once, and each batch's kinds are saved as soon as it answers, so a
+ * stop keeps them and a run after it asks only what is left. Only features on `capabilityIds`
+ * when given. `onProgress` hears {done: 0, total} before the first call, then each finished batch
+ * ({total: 0} when nothing is asked). Answers how many rules changed.
  */
 export async function tagRuleKinds(
   studio: StudioService,
   projectId: string,
   projectPath: string,
   capabilityIds?: Set<string>,
+  onProgress?: (p: KindsProgress) => void,
 ): Promise<number> {
-  const modules = readInventory(projectPath).map((m) => ({
-    ...m,
-    features: m.features.map((f) => ({ ...f, rules: f.rules.map((r) => ({ ...r })) })),
-  }));
-  const touched = new Set<number>();
+  const modules = readInventory(projectPath);
   let changed = 0;
-  const open: { mi: number; rule: StudioLegacyRule }[] = [];
-  modules.forEach((m, mi) => {
+  const free = new Map<string, StudioRuleKind>();
+  const open: { key: string; rule: StudioLegacyRule }[] = [];
+  for (const m of modules)
     for (const f of m.features) {
       if (f.treatment === "retire" || isNonProduct(m.module, f)) continue;
       if (capabilityIds && !(f.capabilityId && capabilityIds.has(f.capabilityId))) continue;
       for (const r of f.rules) {
         if (r.status === "retired") continue;
+        const key = `${m.module}|${f.id}|${r.id}`;
         const plumbing = isNoisePath(r.code?.path) || isImplementationDetail(r.statement);
-        if (!expectedToChange(r.kind) && plumbing) {
-          r.kind = "technical";
-          touched.add(mi);
-          changed += 1;
-        } else if (!r.kind) open.push({ mi, rule: r });
+        if (!expectedToChange(r.kind) && plumbing) free.set(key, "technical");
+        else if (!r.kind) open.push({ key, rule: r });
       }
     }
-  });
+  writeKinds(projectPath, free);
+  changed += free.size;
   const batches: (typeof open)[] = [];
   for (let i = 0; i < open.length; i += BATCH) batches.push(open.slice(i, i + BATCH));
+  let done = 0;
+  onProgress?.({ done: 0, total: batches.length });
   await eachLimited(batches, LANES, async (batch) => {
     const asked = await askJson(
       studio,
@@ -129,19 +157,19 @@ export async function tagRuleKinds(
       Kinds,
       { reuse: true },
     );
-    if (!asked.ok) return;
-    for (const a of asked.data.items) {
-      const b = batch[a.n];
-      if (!b || !a.kind || b.rule.kind) continue;
-      b.rule.kind = a.kind;
-      touched.add(b.mi);
-      changed += 1;
+    if (asked.ok) {
+      const kinds = new Map<string, StudioRuleKind>();
+      for (const a of asked.data.items) {
+        const b = batch[a.n];
+        if (b && a.kind && !kinds.has(b.key)) kinds.set(b.key, a.kind);
+      }
+      // Saved now, so a stop or a restart keeps this batch.
+      writeKinds(projectPath, kinds);
+      changed += kinds.size;
     }
+    done += 1;
+    onProgress?.({ done, total: batches.length });
   });
-  for (const mi of touched) {
-    const m = modules[mi];
-    if (m) writeModule(projectPath, m);
-  }
   return changed;
 }
 

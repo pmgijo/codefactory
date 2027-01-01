@@ -415,6 +415,16 @@ export const StudioParity = z.object({
 export type StudioParity = z.infer<typeof StudioParity>;
 
 /**
+ * A capability's saved compare results, or null when it has none to show: a finished compare, and
+ * one being compared again, whose earlier results stay on show (and fill in part by part) until
+ * the new run's result replaces them. The heat map, the trace and the counts read only this.
+ */
+export function parityResults(p: StudioParity | null | undefined): StudioParity | null {
+  if (!p) return null;
+  return p.status === "done" || (p.status === "checking" && p.before === "done") ? p : null;
+}
+
+/**
  * The person's Recompare: one capability (its id), or every one with old features (null), asked
  * again even where answers are saved. It stops at the first capability that fails, like any
  * compare.
