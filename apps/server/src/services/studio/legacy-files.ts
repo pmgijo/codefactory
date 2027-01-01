@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { StudioLegacyModule } from "@codefactory/contracts";
+import { isTestModule, StudioLegacyModule } from "@codefactory/contracts";
 import { replaceFileSync } from "../../replace-file";
 import { badRequest } from "../errors";
 import { isTestFile } from "./inventory";
@@ -99,15 +99,14 @@ export function legacyModules(root: string): string[] {
     if (children.length > 0) out.push(...children.map((c) => `${name}/${c}`));
     else out.push(name);
   }
-  return out.slice(0, 500);
+  return out.filter((m) => !isTestModule(m)).slice(0, 500);
 }
 
 /** Documents and data a legacy scan leaves out; its configuration (XML, properties) is read. */
 const NOT_LEGACY = /\.(json|ya?ml|md|txt)$/i;
 
-/** A mock, stub or fake of the old app's own code: no product code, so a scan never reads it. */
-export const MOCK_FILE =
-  /(^|\/)(mock|mocks|stub|stubs|fake|fakes)[-_.][^/]*$|(^|\/)[^/]*[-_.](mock|mocks|stub|fake)\.[a-z]+$|(^|\/)(Mock|Fake|Stub)[A-Z][A-Za-z0-9]*\.[a-z]+$/;
+/** A mock, stub, fake or fixture file: no product code, so a scan never reads it. */
+export const MOCK_FILE = /(^|[/\\._-])(mock|stub|fake|fixture)/i;
 
 /** The old app's code files, relative to its folder: all of them, or one module's. */
 export function legacyCodeFiles(root: string, module = "."): string[] {

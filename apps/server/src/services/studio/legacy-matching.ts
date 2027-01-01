@@ -164,17 +164,27 @@ export async function matchModules(
   progress?.(`Matching old features to new capabilities: 0 of ${n(total)}`);
   const first = await Promise.all(
     inventory.map(async (m) => {
-      // The same features as always go in, so earlier answers are reused; a feature the person
-      // already settled keeps its place, and a match for one they parked is only a suggestion.
-      const matchedNow = await matchFeatures(studio, projectId, m.features, caps);
+      // Only product features go to the matcher: test, config and other non-product code stays
+      // off every capability. The same features as always go in, so earlier answers are reused; a
+      // feature the person already settled keeps its place, and a match for one they parked is
+      // only a suggestion.
+      const product = m.features.flatMap((f, i) => (isNonProduct(m.module, f) ? [] : [i]));
+      const got = await matchFeatures(
+        studio,
+        projectId,
+        product.map((i) => m.features[i] as (typeof m.features)[number]),
+        caps,
+      );
+      const matchedNow = new Map(product.map((i, k) => [i, got[k]]));
       const next = {
         ...m,
-        features: matchedNow.map((f, i) => {
-          const was = m.features[i];
-          // Test code is no product feature: it stays off every capability.
-          if (isNonProduct(m.module, f) && (!was || was.treatment === null))
-            return { ...f, capabilityId: null, suggestedCapabilityId: null };
-          if (!was || was.treatment === null) return f;
+        features: m.features.map((was, i) => {
+          const f = matchedNow.get(i);
+          if (!f)
+            return was.treatment === null
+              ? { ...was, capabilityId: null, suggestedCapabilityId: null }
+              : was;
+          if (was.treatment === null) return f;
           return was.treatment === "carry" && !was.capabilityId
             ? { ...was, suggestedCapabilityId: f.capabilityId ?? null }
             : was;

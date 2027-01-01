@@ -1,9 +1,9 @@
 import {
-  isNonProduct,
   type StudioContract,
   type StudioLegacyFeature,
   type StudioLegacyModule,
   type StudioLegacyRule,
+  StudioRuleKind,
 } from "@codefactory/contracts";
 import { z } from "zod";
 
@@ -36,7 +36,11 @@ export const LegacyAnswer = z.object({
         code: z.array(Ref).max(20).default([]),
         rules: z
           .array(
-            z.object({ statement: z.string().trim().min(1).max(1_000), code: Ref.default(null) }),
+            z.object({
+              statement: z.string().trim().min(1).max(1_000),
+              kind: StudioRuleKind.nullable().catch(null).default(null),
+              code: Ref.default(null),
+            }),
           )
           .max(200)
           .default([]),
@@ -75,13 +79,13 @@ export function legacyPrompt(code: string): string {
     "Below is part of an old application's code. Record what it does, so its new version can be checked against it point by point.",
     "",
     '- "features": what it does for its users. For each: "name", "summary", "code" (where it lives: {"path", "line"}), "rules", "steps" and "calls".',
-    '- "rules": every business rule the code enforces for it (limits, thresholds, validations, calculations, eligibility, defaults, status changes, and what each value of a status or type means), one plain sentence each that a test could check, with "code": {"path", "line"}. Copy numbers and values exactly.',
+    '- "rules": every business rule the code enforces for it (limits, thresholds, validations, calculations, eligibility, defaults, status changes, and what each value of a status or type means), one plain sentence each that a test could check, with "code": {"path", "line"}. Copy numbers and values exactly. Write each as what the business requires, in plain words (for example "decline when the debt ratio is over 6"), not how the code does it. Give each a "kind": "policy" (a decision, limit, eligibility or compliance rule), "calculation", "validation" (a check on what a person enters that the business requires), "ux" (how the old screens look, order or behave) or "technical" (plumbing: formatting, null checks, framework or storage detail). Leave out a rule that is only technical plumbing, and anything read from a test, a mock or fixture, an environment or config file, or a service definition (WSDL, XSD): those say how the old app was tested or wired, not what the business requires.',
     '- "steps": how a person reaches it and goes through it, screen by screen, when the code shows it: menus, links, redirects, what comes next.',
     '- "calls": the names of the contracts it uses.',
     '- "contracts": every call to another system (a service, a queue, a file it exchanges): "name", "system" (the other system\'s name), "target" (method and path, or queue), "code", and "fields", the payload exactly as it leaves this app: "name", "type", "values" (every value it can send, for a fixed set, copied exactly), "mapsFrom" (where the value comes from). Its own database is not another system.',
     "Only what the code shows. Paths are as given after ###, and line numbers come before each |.",
     "",
-    'Answer as {"features": [{"name", "summary", "code": [{"path", "line"}], "rules": [{"statement", "code": {"path", "line"}}], "steps": ["..."], "calls": ["..."]}], "contracts": [{"name", "system", "target", "code": {"path", "line"}, "fields": [{"name", "type", "values": [], "mapsFrom"}]}]}.',
+    'Answer as {"features": [{"name", "summary", "code": [{"path", "line"}], "rules": [{"statement", "kind", "code": {"path", "line"}}], "steps": ["..."], "calls": ["..."]}], "contracts": [{"name", "system", "target", "code": {"path", "line"}, "fields": [{"name", "type", "values": [], "mapsFrom"}]}]}.',
     "",
     "## Code",
     code,
@@ -144,7 +148,7 @@ export function mergeLegacy(
       const prev = oldRules.get(rk);
       rules.push(
         prev
-          ? { ...prev, code: r.code ?? prev.code }
+          ? { ...prev, code: r.code ?? prev.code, kind: prev.kind ?? r.kind }
           : {
               id: `${rPrefix}${pad(nextR++, 3)}`,
               statement: r.statement,
@@ -152,26 +156,20 @@ export function mergeLegacy(
               status: "keep",
               newStatement: null,
               reason: null,
+              kind: r.kind,
             },
       );
     }
     for (const r of was?.rules ?? []) {
       if (r.status !== "keep" && !ruleSeen.has(norm(r.statement))) rules.push(r);
     }
-    // Test code found by a scan is no product feature: it is never put on a capability.
-    const product =
-      was?.treatment === "carry" ||
-      !isNonProduct(meta.module, {
-        name: f.name,
-        code: f.code.filter((c): c is NonNullable<typeof c> => c !== null),
-      });
     const suggested =
-      product && f.capabilityId && meta.capabilityIds.has(f.capabilityId) ? f.capabilityId : null;
+      f.capabilityId && meta.capabilityIds.has(f.capabilityId) ? f.capabilityId : null;
     features.push({
       id: was?.id ?? `${fPrefix}${pad(nextF++, 2)}`,
       name: f.name,
       summary: f.summary,
-      capabilityId: product ? (was?.capabilityId ?? suggested) : null,
+      capabilityId: was?.capabilityId ?? suggested,
       capabilityName: f.capabilityName,
       code: f.code.filter((c): c is NonNullable<typeof c> => c !== null),
       treatment: was?.treatment ?? null,
