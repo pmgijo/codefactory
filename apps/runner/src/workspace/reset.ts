@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import type {
   RunnerCommandOf,
@@ -83,6 +84,14 @@ export async function resetWorkspace(
   if (cmd.whenNeeded && !changed) {
     return { head: before, changed: false, ...(relation ? { relation } : {}) };
   }
+  // A branch another worktree has checked out (the project's own checkout, say) is never taken:
+  // older git (before 2.44) lets `checkout -B` move it anyway, so it is checked here first.
+  if (offBranch && cmd.branch && (await branchElsewhere(cwd, cmd.branch))) {
+    throw new CommandError(
+      "branch_checked_out",
+      `${cmd.branch} is checked out in another worktree`,
+    );
+  }
   // What is there now, uncommitted and untracked files included, kept under the session's
   // checkpoints. A reset that can't take it doesn't run.
   const index = await nextCheckpointIndex(cwd, cmd.sessionId);
@@ -103,8 +112,7 @@ export async function resetWorkspace(
       : undefined;
 
   if (offBranch && cmd.branch) {
-    // Onto the branch asked for, at the commit. Git refuses a branch another worktree has
-    // checked out, and nothing is moved then.
+    // Onto the branch asked for, at the commit (no other worktree has it, checked above).
     await git(cwd, ["checkout", "--force", "-B", cmd.branch, target], LONG);
   } else {
     // The branch stays checked out and moves to the commit; a detached worktree stays detached.
@@ -161,4 +169,19 @@ async function keepCommit(
   // `""` as the old value: created only if it doesn't exist, never moved from under someone.
   await git(cwd, ["update-ref", "-m", "codefactory set aside before a reset", ref, commit, ""]);
   return { ref, commit };
+}
+
+/** Whether a worktree other than `cwd` has `branch` checked out. */
+async function branchElsewhere(cwd: string, branch: string): Promise<boolean> {
+  const out = await gitText(cwd, ["worktree", "list", "--porcelain"]).catch(() => "");
+  const same = (p: string) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const here = same(await realpath(cwd).catch(() => cwd));
+  for (const block of out.split(/\r?\n\r?\n/)) {
+    const lines = block.split(/\r?\n/);
+    if (!lines[0]?.startsWith("worktree ")) continue;
+    if (!lines.includes(`branch refs/heads/${branch}`)) continue;
+    const path = lines[0].slice("worktree ".length);
+    if (same(await realpath(path).catch(() => path)) !== here) return true;
+  }
+  return false;
 }
