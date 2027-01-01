@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { StudioLegacyModule, StudioParityItem } from "@codefactory/contracts";
 import { z } from "zod";
+import { isNonProduct } from "./legacy-kinds";
 import { someText, text, upTo } from "./lenient";
 
 /** What one capability's compare answers, and how each point of it is settled. */
@@ -49,7 +50,10 @@ export const Answer = z.object({
   same: upTo(z.string().trim().max(60), 400).catch([]).default([]),
 });
 
-/** The legacy features mapped to each capability, without what the person retired. */
+/**
+ * The legacy features mapped to each capability, without what the person retired and without
+ * what is no product feature (test modules and test-like features, `legacy-kinds.ts`).
+ */
 export function legacyByCapability(
   inventory: StudioLegacyModule[],
 ): Map<string, { mod: StudioLegacyModule; feature: StudioLegacyModule["features"][number] }[]> {
@@ -60,6 +64,7 @@ export function legacyByCapability(
   for (const mod of inventory)
     for (const feature of mod.features) {
       if (!feature.capabilityId || feature.treatment === "retire") continue;
+      if (isNonProduct(mod, feature)) continue;
       out.set(feature.capabilityId, [...(out.get(feature.capabilityId) ?? []), { mod, feature }]);
     }
   return out;
@@ -105,4 +110,29 @@ export function settleItem(
         )
       : i.currentSays,
   };
+}
+
+/** A rule id reduced to what tells it apart: upper case, single dashes, no leading zeros. */
+const idKey = (id: string) =>
+  id
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/(^|-)0+(?=\d)/g, "$1")
+    .replace(/^-+|-+$/g, "");
+
+/**
+ * The listed rule a model's answer means, or null. Models write ids loosely ("br-loans-1",
+ * "BR LOANS 001", "Rule BR-LOANS-001"): case, spacing, punctuation, leading zeros and words around
+ * the id don't matter, as long as exactly one listed rule fits.
+ */
+export function ruleIdIn(raw: string | null | undefined, ids: Iterable<string>): string | null {
+  if (!raw) return null;
+  const list = [...ids];
+  if (list.includes(raw)) return raw;
+  const key = idKey(raw);
+  if (!key) return null;
+  const exact = list.filter((id) => idKey(id) === key);
+  if (exact.length === 1) return exact[0] ?? null;
+  const inside = list.filter((id) => `-${key}-`.includes(`-${idKey(id)}-`));
+  return inside.length === 1 ? (inside[0] ?? null) : null;
 }

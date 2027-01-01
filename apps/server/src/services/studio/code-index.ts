@@ -3,6 +3,7 @@ import { extname, join, relative, sep } from "node:path";
 import type { StudioAppProfile, StudioCapability, StudioEvidence } from "@codefactory/contracts";
 import { CODE_EXT } from "./legacy-files";
 import { codeLine, readText, walk } from "./material";
+import { isSeedPath } from "./parity-evidence";
 
 /**
  * A capability's code check, without reading the whole repository: pick the units (apps,
@@ -66,10 +67,16 @@ export function searchTerms(cap: StudioCapability, evidence: StudioEvidence[]): 
     .map(([w]) => w);
 }
 
+/** Identifiers split at their humps ("verifyIncome", "MAX_LOAN_TERM"), so each word is searched. */
+const splitHumps = (text: string) =>
+  text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+
 /** The words of a text worth searching for, the most frequent first. */
 export function wordsOf(text: string, max: number): string[] {
   const count = new Map<string, number>();
-  for (const w of text.toLowerCase().match(/[a-z][a-z0-9]{3,}/g) ?? [])
+  for (const w of splitHumps(text)
+    .toLowerCase()
+    .match(/[a-z][a-z0-9]{3,}/g) ?? [])
     if (!STOP.has(w)) count.set(w, (count.get(w) ?? 0) + 1);
   return [...count.entries()]
     .sort((a, b) => b[1] - a[1])
@@ -131,7 +138,8 @@ export async function searchCodeWide(
  * Many searches in one pass over every module: each query (a rule's own words, say) keeps its
  * best `per` hits from different files, and the hits are then taken a query at a time, so each
  * query gets its best one in before any gets a second, up to `maxChars` in all. Reads each file
- * once however many queries there are.
+ * once however many queries there are. A hit on rare words ranks above one on words found in
+ * most files, so a rule's own names beat the words every file uses.
  */
 export async function searchCodeEach(
   root: string,
@@ -151,9 +159,20 @@ export async function searchCodeEach(
   });
   if (!plan) return [];
   const base = realpathSync(root);
-  const best: { at: string; file: string; score: number; text: string }[][] = asked.map(() => []);
-  const keep = (k: number, hit: { at: string; file: string; score: number; text: string }) => {
-    const list = best[k] as (typeof hit)[];
+  type Hit = {
+    at: string;
+    file: string;
+    score: number;
+    terms: string[];
+    path: number;
+    text: string;
+  };
+  const best: Hit[][] = asked.map(() => []);
+  // More are kept while reading than answered: the final order weighs rare words above common ones,
+  // which is only known once every file was read.
+  const room = opts.per * 4;
+  const keep = (k: number, hit: Hit) => {
+    const list = best[k] as Hit[];
     const same = list.findIndex((h) => h.file === hit.file);
     if (same >= 0) {
       if ((list[same]?.score ?? 0) >= hit.score) return;
@@ -161,14 +180,18 @@ export async function searchCodeEach(
     }
     list.push(hit);
     list.sort((a, b) => b.score - a.score);
-    if (list.length > opts.per) list.length = opts.per;
+    if (list.length > room) list.length = room;
   };
+  // In how many files each word shows: a word in every file tells little about where a rule is.
+  const filesWith = new Map<string, number>();
   for (let n = 0; n < plan.files.length; n++) {
     if (n % 20 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
     const file = plan.files[n] as string;
     const path = rel(base, file);
     const lines = readText(file, 60_000).split("\n");
     const lower = lines.map((l) => l.toLowerCase());
+    const whole = lower.join("\n");
+    for (const w of all) if (whole.includes(w)) filesWith.set(w, (filesWith.get(w) ?? 0) + 1);
     asked.forEach((q, k) => {
       const need = Math.min(2, q.length);
       const pathScore = q.reduce((m, w) => m + (path.toLowerCase().includes(w) ? 1 : 0), 0);
@@ -178,13 +201,29 @@ export async function searchCodeEach(
         if (score >= need && score > top.score) top = { i, score };
       });
       if (top.i < 0) return;
+      const terms = q.filter((w) => lower[top.i]?.includes(w));
       const from = Math.max(0, top.i - 12);
       const text = lines
         .slice(from, top.i + 13)
         .map((l, j) => `${from + j + 1}: ${codeLine(l)}`)
         .join("\n");
-      keep(k, { at: `${path}:${top.i + 1}`, file: path, score: top.score * 2 + pathScore, text });
+      keep(k, {
+        at: `${path}:${top.i + 1}`,
+        file: path,
+        score: top.score * 2 + pathScore,
+        terms,
+        path: pathScore,
+        text,
+      });
     });
+  }
+  // Rare words count for more (a weight from 1 for a word in every file up to about 1 + ln(files)).
+  const read = Math.max(1, plan.files.length);
+  const weight = (w: string) => 1 + Math.log(read / Math.max(1, filesWith.get(w) ?? 1));
+  for (const list of best) {
+    for (const h of list) h.score = h.terms.reduce((m, w) => m + weight(w), 0) * 2 + h.path;
+    list.sort((a, b) => b.score - a.score);
+    if (list.length > opts.per) list.length = opts.per;
   }
   const out: CodeSnippet[] = [];
   const seen = new Set<string>();
@@ -232,7 +271,9 @@ function searchPlan(
   for (const module of dirs) {
     let seen = 0;
     walk(join(base, module), 8, (file, entry) => {
-      if (!entry.isFile() || !SEARCHABLE.has(extname(file).toLowerCase())) return true;
+      if (!entry.isFile()) return true;
+      // Seed data the app loads counts as what it does, whatever its format.
+      if (!SEARCHABLE.has(extname(file).toLowerCase()) && !isSeedPath(rel(base, file))) return true;
       if (read.has(file)) return true;
       read.add(file);
       if (++seen > SEARCH_FILES || (wide && files.length >= wide.maxFiles)) return false;

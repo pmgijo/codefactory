@@ -37,13 +37,18 @@ export interface SearchOptions {
   found?: CodeSnippet[];
 }
 
-/** The code a search of every app and module finds for one point, code files only. */
+/**
+ * The code a search of every app and module finds for one point, code files (and seed data) only.
+ * Names the other app may use for it (`parity-terms.ts`) are searched too, after its own words.
+ */
 export async function pointCode(
   root: string,
   index: CodeUnit[],
-  what: { subject: string; says: string },
+  what: { subject: string; says: string; terms?: string[] },
 ): Promise<CodeSnippet[]> {
-  return proofOnly(await searchCodeWide(root, index, wordsOf(`${what.subject} ${what.says}`, 10)));
+  const own = wordsOf(`${what.subject} ${what.says}`, 10);
+  const extra = wordsOf((what.terms ?? []).join(" "), 8).filter((w) => !own.includes(w));
+  return proofOnly(await searchCodeWide(root, index, [...own, ...extra]));
 }
 
 /** Where a found place points, when it is one of the files the search found. */

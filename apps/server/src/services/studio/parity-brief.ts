@@ -62,6 +62,7 @@ export async function chunkBrief(
     'A rule marked "changed on purpose" is compared with its new statement.',
     'Every point needs "legacy" and "current" pointing to a file that does it, as far as each side applies: code, never a folder, a test or a config file such as a .properties or .yml file. Compare the old code that does the work, not the settings it reads. Where no such file shows it, set "confidence" to "low".',
     "Count from the code shown, and state no number (how many rules, fields or steps) you didn't count there.",
+    "Seed data either app loads (statuses, types, reference values, default settings) counts as where it does something, like code. Give each rule id exactly as it is listed.",
     'Account for every listed rule: a point for each one the new app does differently or not at all, and in "same" the ids of the listed rules the new app does with the same outcome, from code you saw. Leave a rule out of both only when the code shown can\'t settle it.',
     "",
     'Answer as {"items": [{"subject", "kind", "result", "legacy", "current", "legacySays", "currentSays", "confidence", "ruleId", "values": []}], "same": ["<rule id>"]}, what matters most first.',

@@ -13,6 +13,7 @@ import { StudioLegacyModule } from "@codefactory/contracts";
 import { replaceFileSync } from "../../replace-file";
 import { badRequest } from "../errors";
 import { isTestFile } from "./inventory";
+import { isTestModule } from "./legacy-kinds";
 import { insideProject, SKIP_DIRS, walk } from "./material";
 
 /**
@@ -91,7 +92,10 @@ const dirs = (abs: string) => {
   }
 };
 
-/** The modules of the legacy folder: its top folders, or the children of apps/, packages/… */
+/**
+ * The modules of the legacy folder: its top folders, or the children of apps/, packages/…; a
+ * module of only tests, mocks or fixtures is no product and isn't scanned.
+ */
 export function legacyModules(root: string): string[] {
   const out: string[] = [];
   for (const name of dirs(root)) {
@@ -99,7 +103,7 @@ export function legacyModules(root: string): string[] {
     if (children.length > 0) out.push(...children.map((c) => `${name}/${c}`));
     else out.push(name);
   }
-  return out.slice(0, 500);
+  return out.filter((m) => !isTestModule(m)).slice(0, 500);
 }
 
 /** Documents and data a legacy scan leaves out; its configuration (XML, properties) is read. */

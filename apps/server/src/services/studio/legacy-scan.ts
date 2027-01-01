@@ -5,6 +5,7 @@ import type {
   StudioLegacyRule,
 } from "@codefactory/contracts";
 import { z } from "zod";
+import { isNonProduct } from "./legacy-kinds";
 
 /**
  * A legacy module's scan: the prompt, the answer's shape, and the merge into the module's
@@ -157,13 +158,20 @@ export function mergeLegacy(
     for (const r of was?.rules ?? []) {
       if (r.status !== "keep" && !ruleSeen.has(norm(r.statement))) rules.push(r);
     }
+    // Test code found by a scan is no product feature: it is never put on a capability.
+    const product =
+      was?.treatment === "carry" ||
+      !isNonProduct(
+        { module: meta.module },
+        { name: f.name, code: f.code.filter((c): c is NonNullable<typeof c> => c !== null) },
+      );
     const suggested =
-      f.capabilityId && meta.capabilityIds.has(f.capabilityId) ? f.capabilityId : null;
+      product && f.capabilityId && meta.capabilityIds.has(f.capabilityId) ? f.capabilityId : null;
     features.push({
       id: was?.id ?? `${fPrefix}${pad(nextF++, 2)}`,
       name: f.name,
       summary: f.summary,
-      capabilityId: was?.capabilityId ?? suggested,
+      capabilityId: product ? (was?.capabilityId ?? suggested) : null,
       capabilityName: f.capabilityName,
       code: f.code.filter((c): c is NonNullable<typeof c> => c !== null),
       treatment: was?.treatment ?? null,

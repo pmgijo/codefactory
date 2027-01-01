@@ -7,7 +7,8 @@ export { legacyByCapability, settleItem } from "./parity-answer";
 import { eachLimited } from "./ask";
 import { type CodeUnit, unitsOf } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
-import { legacyRoot, readInventory } from "./legacy-files";
+import { legacyRoot, readInventory, writeModule } from "./legacy-files";
+import { businessRules, tagRuleKinds, unmapNonProduct } from "./legacy-kinds";
 import { readText } from "./material";
 import { legacyByCapability } from "./parity-answer";
 import { chunkBrief } from "./parity-brief";
@@ -36,7 +37,9 @@ import { keepTraces } from "./trace-files";
  * old app does it) or Only in new, with where each side does it and how sure the agent is.
  * Calls to other systems that stay as they are must send exactly the same (`downstream.ts`); how
  * either app stores its data isn't compared. An answer is saved with the code it was given, so
- * checking again asks only where either side changed. Retired features and rules are left out.
+ * checking again asks only where either side changed. Retired features and rules are left out,
+ * and so is what is no product (test modules and test-like features, taken off their
+ * capabilities first); of each feature, only its business rules are compared (`legacy-kinds.ts`).
  */
 
 /** Capabilities checked at the same time. */
@@ -76,7 +79,7 @@ export class StudioParityWork {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
     const doc = this.studio.doc(projectId);
-    const withOld = legacyByCapability(readInventory(this.studio.deps.project(projectId).path));
+    const withOld = legacyByCapability(this.businessOnly(projectId).inventory);
     const caps = doc.domains
       .flatMap((d) => d.capabilities)
       .filter((c) => withOld.get(c.id)?.length);
@@ -143,6 +146,18 @@ export class StudioParityWork {
     if (failed) throw new Error(failed);
   }
 
+  /**
+   * The inventory as the compare sees it: non-product features taken off their capabilities first
+   * (written back, so the map shows it too), then every rule tagged with its kind.
+   */
+  private businessOnly(projectId: string) {
+    const project = this.studio.deps.project(projectId).path;
+    const changed = unmapNonProduct(readInventory(project));
+    for (const mod of changed) writeModule(project, mod);
+    const inventory = readInventory(project);
+    return { inventory, kinds: tagRuleKinds(inventory) };
+  }
+
   /** Capabilities of the batch `at` still marked as being checked go back to how they were. */
   private putBack(projectId: string, at: string) {
     const now = this.studio.now().toISOString();
@@ -163,7 +178,16 @@ export class StudioParityWork {
     if (!source) throw conflict("Add the old app first", "studio_no_legacy");
     const project = this.studio.deps.project(projectId).path;
     const root = legacyRoot(project, source.path);
-    const byCap = legacyByCapability(readInventory(project));
+    const { inventory, kinds } = this.businessOnly(projectId);
+    const byCap = new Map(
+      [...legacyByCapability(inventory)].map(([id, fs]) => [
+        id,
+        fs.map((f) => ({
+          ...f,
+          feature: { ...f.feature, rules: businessRules(f.feature.rules, kinds) },
+        })),
+      ]),
+    );
     const todo = doc.domains.flatMap((d) =>
       d.capabilities.flatMap((c): Check[] => {
         const features = byCap.get(c.id);

@@ -84,3 +84,10 @@ export async function eachPaced<T>(
     pump();
   });
 }
+
+/**
+ * A gap: a verdict the new stages of a compare look at again, the rule either missing from the
+ * new app or done with another outcome. Matches and only-in-new are not gaps.
+ */
+export const isGap = (result: string): result is "missing" | "different" =>
+  result === "missing" || result === "different";
