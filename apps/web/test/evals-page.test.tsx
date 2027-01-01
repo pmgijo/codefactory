@@ -1,6 +1,6 @@
 import { EvalsView } from "@codefactory/contracts";
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EvalsBody } from "@/components/evals/evals-body";
 import { createMockClient } from "@/lib/api/mock";
 import { renderWithClient } from "./utils";
@@ -104,5 +104,44 @@ describe("the Evals page", () => {
     expect(panel.textContent).toContain("Save edits");
     expect(panel.textContent).toContain("Looked in too few places");
     expect(panel.textContent).toContain("src/Save.java:10");
+  });
+
+  it("opens on the ground truth with no audit yet, and reviews feature-to-capability calls", async () => {
+    const client = createMockClient();
+    const view = EvalsView.parse({
+      projectId: "p-storefront",
+      mapping: {
+        importedAt: "2027-01-01T00:00:00.000Z",
+        items: [
+          { id: "LF-1", feature: "Loan limits", draft: "cap-a", confidence: "high" },
+          { id: "LF-2", feature: "Test fixtures", draft: "none", confidence: "low" },
+          { id: "LF-3", feature: "Fees", draft: "cap-a", review: "wrong", truth: "cap-b" },
+        ],
+      },
+      mappingScore: { total: 1, right: 0, leftOut: 0, invented: 0, misplaced: 1 },
+      mappingOptions: [
+        { capabilityId: "cap-a", name: "Limits", area: "Lending" },
+        { capabilityId: "cap-b", name: "Fees", area: "Lending" },
+      ],
+    });
+    client.studio.evals = async () => view;
+    const confirmed: string[][] = [];
+    client.studio.confirmMapping = async (_p, req) => {
+      confirmed.push(req.itemIds);
+      return view;
+    };
+    renderWithClient(<EvalsBody projectId="p-storefront" />, client);
+    const tabs = await screen.findByTestId("evals-tabs");
+    expect(tabs.querySelector('[aria-selected="true"]')?.textContent).toBe("Ground truth");
+    fireEvent.click(screen.getByTestId("evals-truth-mapping"));
+    const panel = await screen.findByTestId("evals-mapping");
+    expect(panel.textContent).toContain("Matching got 0 of 1 right");
+    expect(panel.textContent).toContain("Lending › Limits");
+    expect(panel.textContent).toContain("No capability");
+    fireEvent.click(screen.getByTestId("mapping-filter-high"));
+    const confirm = screen.getByTestId("mapping-confirm-shown");
+    expect(confirm.textContent).toContain("Confirm the 1 shown");
+    fireEvent.click(confirm);
+    await vi.waitFor(() => expect(confirmed).toEqual([["LF-1"]]));
   });
 });

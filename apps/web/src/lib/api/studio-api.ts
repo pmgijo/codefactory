@@ -10,10 +10,13 @@ import {
   type EditStudioChangeRequest,
   EvalsView,
   HandStudioStoriesResponse,
+  type ImportGoldRequest,
   type MarkEvalRequest,
   type MarkStudioNewRequest,
   type RestoreStudioScopesRequest,
   type ReviewGoldRequest,
+  type ReviewManyMappingRequest,
+  type ReviewMappingRequest,
   type SetStudioFocusRequest,
   type SetStudioScopeRequest,
   type SetStudioScopesRequest,
@@ -209,6 +212,12 @@ export interface StudioApi {
   draftGold(projectId: string, req: DraftGoldRequest): Promise<EvalsView>;
   /** The person's review of one drafted ground truth item. */
   reviewGold(projectId: string, req: ReviewGoldRequest): Promise<EvalsView>;
+  /** Load agent-drafted verdicts as unreviewed ground truth items. */
+  importGold(projectId: string, req: ImportGoldRequest): Promise<EvalsView>;
+  /** The person's review of one feature's drafted capability. */
+  reviewMapping(projectId: string, req: ReviewMappingRequest): Promise<EvalsView>;
+  /** Mark many drafted capabilities right at once. */
+  confirmMapping(projectId: string, req: ReviewManyMappingRequest): Promise<EvalsView>;
 }
 
 const enc = encodeURIComponent;
@@ -310,5 +319,8 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     markEval: (id, req) => post(`${base(id)}/evals/mark`, req, asEvals),
     draftGold: (id, req) => post(`${base(id)}/evals/gold`, req, asEvals),
     reviewGold: (id, req) => post(`${base(id)}/evals/gold/review`, req, asEvals),
+    importGold: (id, req) => post(`${base(id)}/evals/gold/import`, req, asEvals),
+    reviewMapping: (id, req) => post(`${base(id)}/evals/mapping/review`, req, asEvals),
+    confirmMapping: (id, req) => post(`${base(id)}/evals/mapping/confirm`, req, asEvals),
   };
 }
