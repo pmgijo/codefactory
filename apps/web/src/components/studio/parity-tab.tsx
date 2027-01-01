@@ -253,7 +253,8 @@ function ParityMap({
           cn(
             PARITY_LOOK[r.parity].tile,
             !r.inFocus && OUT_OF_FOCUS,
-            checking.some((p) => p.capabilityId === r.cap.id) && "animate-pulse",
+            // Only the capabilities being checked right now pulse, not every one queued in the run.
+            progress?.now.some((n) => n.id === r.cap.id) && "animate-pulse",
           )
         }
         info={(r) => (
