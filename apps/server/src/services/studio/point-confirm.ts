@@ -62,13 +62,15 @@ export async function confirmPoints(
   units: CodeUnit[],
   points: Point[],
   fresh: boolean,
+  /** The capability's own modules, searched first (`searchScope`). */
+  prefer: string[] = [],
 ): Promise<{ answers: (NewAppSearch | null)[]; error: string | null }> {
   const answers: (NewAppSearch | null)[] = points.map(() => null);
   const found: CodeSnippet[][] = [];
   const open: number[] = [];
   for (const [k, p] of points.entries()) {
     const root = p.look === "new" ? roots.current : roots.legacy;
-    const code = await pointCode(root, p.look === "new" ? units : [], p);
+    const code = await pointCode(root, p.look === "new" ? units : [], p, { prefer });
     found[k] = code;
     if (code.length === 0) {
       answers[k] = { found: false, same: false, at: null, says: "" };

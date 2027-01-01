@@ -1,9 +1,10 @@
-import type { StudioParityItem } from "@codefactory/contracts";
+import type { StudioLegacyRule, StudioParityItem } from "@codefactory/contracts";
 import { askJson } from "./ask";
 import type { Check } from "./parity";
 import { Answer, ruleIdIn, settleItem } from "./parity-answer";
 import type { Chunk } from "./parity-chunks";
 import { withEvidence } from "./parity-evidence";
+import { ruleQuery } from "./parity-new-side";
 import { isGap, isThrottle } from "./parity-pace";
 import type { CheckOutcome } from "./parity-result";
 import { openRules, settleRules } from "./parity-settle";
@@ -62,7 +63,7 @@ export async function compareChunk(
   const open = openRules(chunk.rules, items, same);
   let names = new Map<string, string[]>();
   if (open.length && !cancelled()) {
-    const terms = await expandRules(studio, projectId, open, fresh);
+    const terms = await expandRules(studio, projectId, open, fresh, chunk);
     if (terms.error && isThrottle(terms.error)) return { ok: false, error: terms.error };
     names = terms.names;
     const settled = await settleRules(studio, projectId, t, chunk, open, names, fresh);
@@ -73,6 +74,7 @@ export async function compareChunk(
   // A gap (missing or different) gets a search of the whole new app before it counts: it may be
   // done elsewhere than the files this part was given. One read as only in the new app gets one of
   // the whole old app. The points are confirmed in groups of three, one call per group.
+  const ruleOf = new Map(chunk.rules.map((r) => [r.id, r]));
   const checked = items.filter(
     (i) => (isGap(i.result) && i.kind !== "enum") || i.result === "only-new",
   );
@@ -87,11 +89,19 @@ export async function compareChunk(
             look: "new" as const,
             subject: i.subject,
             says: i.legacySays,
-            terms: i.ruleId ? names.get(i.ruleId) : undefined,
+            // A rule's point is searched by its rule's query (names as code, old code's names).
+            terms: ruleOf.get(i.ruleId ?? "")
+              ? ruleQuery(
+                  ruleOf.get(i.ruleId ?? "") as StudioLegacyRule,
+                  chunk,
+                  names.get(i.ruleId ?? ""),
+                )
+              : undefined,
           }
         : { look: "old" as const, subject: i.subject, says: i.currentSays },
     ),
     fresh,
+    t.prefer,
   );
   // Throttled: the part is asked again, its compare and confirmed points from what is saved.
   if (error && isThrottle(error)) return { ok: false, error };

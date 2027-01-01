@@ -5,7 +5,7 @@ import { conflict } from "../errors";
 export { legacyByCapability, settleItem } from "./parity-answer";
 
 import { eachLimited } from "./ask";
-import { type CodeUnit, unitsOf } from "./code-index";
+import type { CodeUnit } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory, writeModule } from "./legacy-files";
 import { businessRules, tagRuleKinds, unmapNonProduct } from "./legacy-kinds";
@@ -14,6 +14,7 @@ import { legacyByCapability } from "./parity-answer";
 import { chunkBrief } from "./parity-brief";
 import { compareChunk } from "./parity-chunk-check";
 import { type Chunk, chunksOf } from "./parity-chunks";
+import { searchScope } from "./parity-new-side";
 import { eachPaced, isThrottle, Pace } from "./parity-pace";
 import { checkSavedEvidence, findReasons } from "./parity-reasons";
 import {
@@ -54,6 +55,8 @@ export interface Check {
   contracts: StudioContract[];
   roots: { current: string; legacy: string };
   units: CodeUnit[];
+  /** The capability's own modules of the new app, searched first (`searchScope`). */
+  prefer: string[];
 }
 
 export class StudioParityWork {
@@ -179,15 +182,7 @@ export class StudioParityWork {
     const project = this.studio.deps.project(projectId).path;
     const root = legacyRoot(project, source.path);
     const inventory = this.businessOnly(projectId);
-    const byCap = new Map(
-      [...legacyByCapability(inventory)].map(([id, fs]) => [
-        id,
-        fs.map((f) => ({
-          ...f,
-          feature: { ...f.feature, rules: businessRules(f.feature.rules) },
-        })),
-      ]),
-    );
+    const byCap = withRules(legacyByCapability(inventory));
     const todo = doc.domains.flatMap((d) =>
       d.capabilities.flatMap((c): Check[] => {
         const features = byCap.get(c.id);
@@ -200,7 +195,7 @@ export class StudioParityWork {
             prompt: (chunk, all) => chunkBrief(doc, project, d.name, c, chunk, all, contracts),
             contracts,
             roots: { current: project, legacy: root },
-            units: unitsOf(doc.appProfiles.filter((p) => p.status === "done")),
+            ...searchScope(doc, c),
           },
         ];
       }),
@@ -401,6 +396,16 @@ export class StudioParityWork {
       });
     }
   }
+}
+
+/** Each capability's features with only the rules the compare weighs (`businessRules`). */
+export function withRules(byCap: ReturnType<typeof legacyByCapability>) {
+  return new Map(
+    [...byCap].map(([id, fs]) => [
+      id,
+      fs.map((f) => ({ ...f, feature: { ...f.feature, rules: businessRules(f.feature.rules) } })),
+    ]),
+  );
 }
 
 /** An old file's whole text, or "" when it isn't in the old app's folder or can't be read. */

@@ -105,6 +105,10 @@ export function legacyModules(root: string): string[] {
 /** Documents and data a legacy scan leaves out; its configuration (XML, properties) is read. */
 const NOT_LEGACY = /\.(json|ya?ml|md|txt)$/i;
 
+/** A mock, stub or fake of the old app's own code: no product code, so a scan never reads it. */
+export const MOCK_FILE =
+  /(^|\/)(mock|mocks|stub|stubs|fake|fakes)[-_.][^/]*$|(^|\/)[^/]*[-_.](mock|mocks|stub|fake)\.[a-z]+$|(^|\/)(Mock|Fake|Stub)[A-Z][A-Za-z0-9]*\.[a-z]+$/;
+
 /** The old app's code files, relative to its folder: all of them, or one module's. */
 export function legacyCodeFiles(root: string, module = "."): string[] {
   const abs = resolve(root, module);
@@ -117,7 +121,8 @@ export function legacyCodeFiles(root: string, module = "."): string[] {
     if (!entry.isFile()) return true;
     const rel = relative(root, file).split(sep).join("/");
     const ext = extname(file).toLowerCase();
-    if (CODE_EXT.has(ext) && !NOT_LEGACY.test(rel) && !isTestFile(rel)) files.push(rel);
+    if (CODE_EXT.has(ext) && !NOT_LEGACY.test(rel) && !isTestFile(rel) && !MOCK_FILE.test(rel))
+      files.push(rel);
     return true;
   });
   return files;

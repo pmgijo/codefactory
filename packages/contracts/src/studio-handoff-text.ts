@@ -146,6 +146,25 @@ const STATUS: Record<string, string> = {
   "expected-change": "Expected to change",
 };
 
+const ORDER: TraceRule["status"][] = [
+  "different",
+  "missing",
+  "unaccounted",
+  "not-compared",
+  "only-new",
+  "no-gap",
+  "matches",
+  "expected-change",
+];
+
+/** A trace's rules with what needs work first (different, missing), then the rest; stable. */
+export function sortRules(rules: TraceRule[]): TraceRule[] {
+  return rules
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => ORDER.indexOf(a.r.status) - ORDER.indexOf(b.r.status) || a.i - b.i)
+    .map((x) => x.r);
+}
+
 const cell = (s: string) => s.replaceAll("|", "\\|").replaceAll("\n", " ") || "-";
 
 /**
@@ -176,7 +195,7 @@ export function traceMarkdown(t: CapabilityTrace): string {
       : [
           "| Parity | Rule | Old app | New app | Link |",
           "| --- | --- | --- | --- | --- |",
-          ...t.rules.map(
+          ...sortRules(t.rules).map(
             (r) =>
               `| ${STATUS[r.status]} | ${cell(`${r.id} ${r.text}`)} | ${cell(r.oldAt)} | ${cell(r.newAt)} | ${MARK[r.mark]} |`,
           ),

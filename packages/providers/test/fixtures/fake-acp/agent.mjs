@@ -26,6 +26,8 @@
 // { "mcpCall": { server, tool, arguments } } as a step starts that stdio MCP server from
 // session/new, calls the tool and sends its text back as a message chunk (logged as
 // `mcp:<tool>`), as an agent with stdio-only MCP support does.
+// FAKE_ACP_NOTICE=<text>: session/new first sends that text as a message chunk, like a notice an
+// agent prints while starting (a connector warning, say).
 // FAKE_ACP_MCP_HTTP=0 leaves `mcpCapabilities.http` out of `initialize`, as Cline 3.0.76 does.
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -196,6 +198,10 @@ function handle(msg) {
     }
     case "session/new":
       mcpServers = msg.params?.mcpServers ?? [];
+      // FAKE_ACP_NOTICE: a message the agent sends while starting, before any prompt.
+      if (process.env.FAKE_ACP_NOTICE) {
+        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: process.env.FAKE_ACP_NOTICE } });
+      }
       return send({ id: msg.id, result: { sessionId: session, modes, configOptions: [modelOption()] } });
     case "session/load":
       if (process.env.FAKE_ACP_LOAD === "fail") {

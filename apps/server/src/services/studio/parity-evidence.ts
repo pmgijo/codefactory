@@ -20,6 +20,9 @@ const SEED =
  */
 export const isSeedPath = (path: string) => SEED.test(path) && !isTestPath(path);
 
+/** Seed data of the new app that stands as evidence, as a compare's searches read it. */
+export const NEW_DATA = SEED;
+
 /** A config file: settings, not the code that does the work. Seed data is not config. */
 export const isConfigPath = (path: string) => CONFIG.test(path) && !isSeedPath(path);
 

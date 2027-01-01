@@ -16,8 +16,9 @@ export { isNonProduct, isTestModule } from "@codefactory/contracts";
  * compared. Each rule is tagged with its kind (`StudioRuleKind`), written onto the rule in the
  * inventory so the trace and the handoff read it too. Business rules (policy, calculation,
  * validation) are compared; rules about the old screens (ux) or the plumbing (technical) are
- * expected to change and are left out. A rule is business unless its wording plainly says
- * otherwise, so no real rule is dropped by a guess.
+ * expected to change and are left out. A rule is business unless its wording or its place plainly
+ * says otherwise, so no real rule is dropped by a guess. Kinds come from patterns, not an agent:
+ * they are the same on every run and cost nothing, and a kind once written stays.
  */
 
 /** Words that make a rule about the business, whatever else it mentions. */
@@ -32,10 +33,30 @@ const SCREEN =
 const TECHNICAL =
   /\b(log(s|ged|ging)?|logger|cach(e|ed|ing)|retr(y|ies|ied)|timeout|thread|connection pool|dependency injection|inject(ed|ion)?|bean|singleton|serializ|deserializ|stack trace|debug|metrics?|telemetry|trace|transaction manager|orm|hibernate|mapper class)\b/i;
 
-/** The kind of one old rule: technical when its code is a test, else by what its statement says. */
+/** Code that isn't the app's own: built, minified, vendored, generated, or a migration's SQL. */
+export const NOISE_PATH =
+  /(^|\/)(dist|build|out|target|vendor|vendors|node_modules|bower_components|generated|gen|third[-_]?party|lib\/ext)\/|\.(min|bundle)\.[a-z]+$|\.map$/i;
+
+/** A rule found in code that isn't the app's own, which says nothing about the product. */
+export const isNoisePath = (path: string) => NOISE_PATH.test(path);
+
+/**
+ * A statement about how the old code is built rather than what it does for people: the classes,
+ * methods, variables, tables or libraries it uses.
+ */
+export const IMPLEMENTATION_DETAIL =
+  /\b(uses? an? (hash ?map|array|list|map|dictionary|singleton|factory|helper|util\w*)|(class|method|function|variable|constructor|interface|enum class|stored procedure|table|column|sql|query|jquery|ajax|dom|callback|promise|annotation|servlet|jsp) (is |are )?(called|named|declared|defined|used|invoked)|is (declared|defined|instantiated|initiali[sz]ed|imported|injected)|calls? (the )?\w+\(\))/i;
+
+export const isImplementationDetail = (statement: string) => IMPLEMENTATION_DETAIL.test(statement);
+
+/**
+ * The kind of one old rule: technical when its code is a test or isn't the app's own, or it only
+ * says how the old code is built; else by what its statement says.
+ */
 export function ruleKind(rule: Pick<StudioLegacyRule, "statement" | "code">): StudioRuleKind {
-  if (rule.code && isTestPath(rule.code.path)) return "technical";
+  if (rule.code && (isTestPath(rule.code.path) || isNoisePath(rule.code.path))) return "technical";
   const s = rule.statement;
+  if (isImplementationDetail(s)) return "technical";
   if (!BUSINESS.test(s)) {
     if (SCREEN.test(s)) return "ux";
     if (TECHNICAL.test(s)) return "technical";

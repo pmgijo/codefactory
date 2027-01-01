@@ -39,6 +39,9 @@ export class AcpUtilityModel implements UtilityModel {
     const { signal, dispose } = oneShotSignal(request);
     const dir = mkdtempSync(path.join(tmpdir(), `codefactory-${this.spec.providerId}-oneshot-`));
     let text = "";
+    // Only the reply to the prompt is the answer: what the agent says while starting (a notice
+    // about a connector, say) comes before the prompt is sent, and is left out.
+    let prompting = false;
     let started: Awaited<ReturnType<typeof startAgent>> | undefined;
     try {
       const env =
@@ -47,7 +50,7 @@ export class AcpUtilityModel implements UtilityModel {
         exe,
         {
           onNotification: (message) => {
-            if (message.method !== "session/update") return;
+            if (message.method !== "session/update" || !prompting) return;
             const update = (message.params as AcpSessionNotification | undefined)?.update;
             if (update?.sessionUpdate !== "agent_message_chunk") return;
             text += blockText((update as { content?: never }).content);
@@ -86,6 +89,7 @@ export class AcpUtilityModel implements UtilityModel {
       const model = explicitModel(request.model);
       if (model) await setModel(rpc, opened.sessionId, opened.setup, model).catch(() => undefined);
       const prompt = request.system ? `${request.system}\n\n${request.prompt}` : request.prompt;
+      prompting = true;
       const result = await untilAborted(
         rpc.request<AcpPromptResult>("session/prompt", {
           sessionId: opened.sessionId,

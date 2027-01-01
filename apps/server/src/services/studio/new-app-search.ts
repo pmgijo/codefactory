@@ -1,8 +1,9 @@
 import type { StudioCodeRef } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
-import { type CodeSnippet, type CodeUnit, searchCodeWide, wordsOf } from "./code-index";
+import { type CodeSnippet, type CodeUnit, searchCodeByQuery, wordsOf } from "./code-index";
 import { isProofPath } from "./parity-evidence";
+import { newAppFile } from "./parity-new-side";
 import type { StudioService } from "./studio-service";
 
 /** Search hits in code only: config files and tests prove no behaviour. */
@@ -37,18 +38,44 @@ export interface SearchOptions {
   found?: CodeSnippet[];
 }
 
+/** The most code one point's search answers. */
+const POINT_CHARS = 30_000;
+
+/** How a point's search looks: the capability's own modules first, then every module (`wide`). */
+export interface PointScope {
+  prefer?: string[];
+  /** Fall back to every module when the own ones hold too little (default true). */
+  wide?: boolean;
+}
+
 /**
- * The code a search of every app and module finds for one point, code files (and seed data) only.
- * Names the other app may use for it (`parity-terms.ts`) are searched too, after its own words.
+ * The code a search finds for one point, code files (and the new app's seed data) only, the
+ * capability's own modules first and every module after (`searchCodeByQuery`). Names the other
+ * app may use for it (`ruleQuery`, `parity-terms.ts`) are searched too, after its own words.
  */
 export async function pointCode(
   root: string,
   index: CodeUnit[],
   what: { subject: string; says: string; terms?: string[] },
+  scope: PointScope = {},
 ): Promise<CodeSnippet[]> {
   const own = wordsOf(`${what.subject} ${what.says}`, 10);
-  const extra = wordsOf((what.terms ?? []).join(" "), 8).filter((w) => !own.includes(w));
-  return proofOnly(await searchCodeWide(root, index, [...own, ...extra]));
+  const extra = (what.terms ?? []).map((t) => t.toLowerCase()).filter((w) => !own.includes(w));
+  const isNew = index.length > 0;
+  const found = proofOnly(
+    await searchCodeByQuery(root, index, [...own, ...extra].slice(0, 18), {
+      prefer: isNew ? scope.prefer : [],
+      wide: scope.wide ?? true,
+      data: isNew,
+      accept: isNew ? newAppFile : undefined,
+      per: 12,
+    }),
+  );
+  let chars = 0;
+  return found.filter((s) => {
+    chars += s.text.length;
+    return chars <= POINT_CHARS;
+  });
 }
 
 /** Where a found place points, when it is one of the files the search found. */
