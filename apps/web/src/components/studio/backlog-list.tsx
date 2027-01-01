@@ -4,7 +4,7 @@ import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStudioAction } from "@/lib/studio";
-import { type StoryRow, type StoryStage, storyRows } from "@/lib/studio-backlog";
+import { type StoryRow, type StoryStage, storyMatches, storyRows } from "@/lib/studio-backlog";
 import { cn } from "@/lib/utils";
 import { DecideButton } from "./decide-buttons";
 import { StageChip, StoryDetail, sourceLabel } from "./story-detail";
@@ -23,11 +23,7 @@ export type ListFilter = (typeof LIST_FILTERS)[number]["key"];
 const matches = (row: StoryRow, filter: ListFilter, query: string) => {
   const f = LIST_FILTERS.find((x) => x.key === filter);
   if (f?.stages && !(f.stages as readonly StoryStage[]).includes(row.stage)) return false;
-  if (!query) return true;
-  const q = query.toLowerCase();
-  return [row.story.title, row.capability.name, row.epic.title, row.domain.name].some((t) =>
-    t.toLowerCase().includes(q),
-  );
+  return storyMatches(row, query);
 };
 
 /**
@@ -54,7 +50,10 @@ export function BacklogList({
       ),
     [view, capabilityId],
   );
-  const [filter, setFilter] = useState<ListFilter>(capabilityId ? "all" : "decide");
+  // What waits for a yes first, when anything does; otherwise everything, so accepted work shows.
+  const [filter, setFilter] = useState<ListFilter>(
+    !capabilityId && rows.some((r) => r.stage === "proposed") ? "decide" : "all",
+  );
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
@@ -73,7 +72,7 @@ export function BacklogList({
     });
   const decidable = selected.filter((r) => r.story.status !== "handed");
   const allShown = shown.length > 0 && shown.every((r) => picked.has(r.story.id));
-  const count = (key: ListFilter) => rows.filter((r) => matches(r, key, "")).length;
+  const count = (key: ListFilter) => rows.filter((r) => matches(r, key, query.trim())).length;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-1 border-b border-border px-5 py-1.5">
@@ -95,12 +94,17 @@ export function BacklogList({
             <span className="text-2xs text-muted-foreground tabular-nums">{count(f.key)}</span>
           </button>
         ))}
+        {query.trim() && (
+          <span className="ml-auto text-2xs text-muted-foreground tabular-nums" role="status">
+            {shown.length} {shown.length === 1 ? "story matches" : "stories match"}
+          </span>
+        )}
         <Input
           aria-label="Search stories"
-          placeholder="Search"
+          placeholder="Search, such as LMI"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="ml-auto h-6 w-48 text-xs"
+          className={cn("h-6 w-48 text-xs", !query.trim() && "ml-auto")}
         />
       </div>
       {selected.length > 0 && (
@@ -234,7 +238,13 @@ export function BacklogList({
           </tbody>
         </table>
         {shown.length === 0 && (
-          <p className="px-5 py-6 text-xs text-muted-foreground">No stories here.</p>
+          <p className="px-5 py-6 text-xs text-muted-foreground">
+            {rows.length === 0
+              ? "No stories yet. Accepting gaps in Decisions adds their stories here; the heatmap also shows what the code already does."
+              : query.trim()
+                ? `No story matches "${query.trim()}" here.`
+                : "No stories here."}
+          </p>
         )}
       </div>
     </div>

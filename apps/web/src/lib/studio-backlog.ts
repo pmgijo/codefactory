@@ -120,3 +120,39 @@ export function capabilitySummary(
         : capability.state;
   return { look, toDecide, inFactory, merged, total };
 }
+
+/** Whether any of the texts holds the query, ignoring case; an empty query matches all. */
+export function textMatches(query: string, ...texts: (string | null | undefined)[]): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return texts.some((t) => t?.toLowerCase().includes(q));
+}
+
+/** Whether a story, with where it sits, matches a backlog search (such as "LMI"). */
+export function storyMatches(row: StoryRow, query: string): boolean {
+  return textMatches(
+    query,
+    row.story.title,
+    row.story.summary,
+    ...row.story.acceptanceCriteria,
+    row.epic.title,
+    row.epic.summary,
+    row.capability.name,
+    row.capability.summary,
+    row.domain.name,
+  );
+}
+
+/** Whether a capability, or any of its epics and stories, matches a backlog search. */
+export function capabilityMatches(c: StudioCapability, query: string): boolean {
+  return textMatches(
+    query,
+    c.name,
+    c.summary,
+    ...c.epics.flatMap((e) => [
+      e.title,
+      e.summary,
+      ...e.stories.flatMap((s) => [s.title, s.summary, ...s.acceptanceCriteria]),
+    ]),
+  );
+}

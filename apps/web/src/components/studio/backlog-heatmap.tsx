@@ -1,7 +1,13 @@
 import type { StudioCapability, StudioDomain, StudioView } from "@codefactory/contracts";
 import { Check, CircleDashed, CircleDot, Flame, History, LayoutGrid } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
-import { capabilitySummary, storyRows } from "@/lib/studio-backlog";
+import { Input } from "@/components/ui/input";
+import {
+  capabilityMatches,
+  capabilitySummary,
+  storyMatches,
+  storyRows,
+} from "@/lib/studio-backlog";
 import { legacyFeatures } from "@/lib/studio-legacy";
 import { cn } from "@/lib/utils";
 import { CapabilityPanel } from "./capability-panel";
@@ -28,6 +34,7 @@ const TILE: Record<"done" | "partial" | "missing", CSSProperties> = {
  */
 export function BacklogHeatmap({ projectId, view }: { projectId: string; view: StudioView }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   // Capabilities ticked for sending to the factory; their accepted stories go.
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -55,6 +62,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
   };
   const passes = (c: StudioCapability) => {
     const { mark, sum } = info(c);
+    if (!capabilityMatches(c, query)) return false;
     if (filter === "all") return true;
     if (filter === "impact") return mark !== "done" && c.gap?.impact === "high";
     if (filter === "decide") return sum.toDecide > 0;
@@ -66,6 +74,13 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
   const missing = all.length - built - partial;
   const pctAll = Math.round(((built + partial / 2) / Math.max(1, all.length)) * 100);
   const capability = all.find((c) => c.id === selected);
+  // What a search finds: the capabilities it keeps on the map, and the stories in them that match.
+  const found = query.trim()
+    ? {
+        caps: all.filter(passes).length,
+        stories: storyRows(view.doc, view.progress).filter((r) => storyMatches(r, query)).length,
+      }
+    : null;
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -88,6 +103,21 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
                 { key: "missing", n: missing, tone: "quiet" },
               ]}
             />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label="Search the backlog"
+              placeholder="Search, such as LMI"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-6 w-56 text-xs"
+            />
+            {found && (
+              <span className="text-2xs text-muted-foreground tabular-nums" role="status">
+                {found.caps} {found.caps === 1 ? "capability" : "capabilities"} and {found.stories}{" "}
+                {found.stories === 1 ? "story match" : "stories match"}
+              </span>
+            )}
           </div>
           <StatChips
             label="Show"
@@ -165,7 +195,7 @@ export function BacklogHeatmap({ projectId, view }: { projectId: string; view: S
         >
           <div className="[column-gap:1.25rem] [columns:220px]">
             {domains
-              .filter((d) => filter === "all" || d.capabilities.some(passes))
+              .filter((d) => (filter === "all" && !query.trim()) || d.capabilities.some(passes))
               .map((d) => (
                 <DomainColumn
                   key={d.id}
