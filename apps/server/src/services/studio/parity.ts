@@ -79,7 +79,7 @@ export class StudioParityWork {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
     const doc = this.studio.doc(projectId);
-    const withOld = legacyByCapability(this.businessOnly(projectId).inventory);
+    const withOld = legacyByCapability(this.businessOnly(projectId));
     const caps = doc.domains
       .flatMap((d) => d.capabilities)
       .filter((c) => withOld.get(c.id)?.length);
@@ -147,15 +147,15 @@ export class StudioParityWork {
   }
 
   /**
-   * The inventory as the compare sees it: non-product features taken off their capabilities first
-   * (written back, so the map shows it too), then every rule tagged with its kind.
+   * The inventory as the compare sees it: non-product features taken off their capabilities first,
+   * then each rule not told apart yet tagged with its kind, both written back, so the map, the
+   * trace and the handoff see them too.
    */
   private businessOnly(projectId: string) {
     const project = this.studio.deps.project(projectId).path;
-    const changed = unmapNonProduct(readInventory(project));
-    for (const mod of changed) writeModule(project, mod);
-    const inventory = readInventory(project);
-    return { inventory, kinds: tagRuleKinds(inventory) };
+    for (const mod of unmapNonProduct(readInventory(project))) writeModule(project, mod);
+    for (const mod of tagRuleKinds(readInventory(project))) writeModule(project, mod);
+    return readInventory(project);
   }
 
   /** Capabilities of the batch `at` still marked as being checked go back to how they were. */
@@ -178,13 +178,13 @@ export class StudioParityWork {
     if (!source) throw conflict("Add the old app first", "studio_no_legacy");
     const project = this.studio.deps.project(projectId).path;
     const root = legacyRoot(project, source.path);
-    const { inventory, kinds } = this.businessOnly(projectId);
+    const inventory = this.businessOnly(projectId);
     const byCap = new Map(
       [...legacyByCapability(inventory)].map(([id, fs]) => [
         id,
         fs.map((f) => ({
           ...f,
-          feature: { ...f.feature, rules: businessRules(f.feature.rules, kinds) },
+          feature: { ...f.feature, rules: businessRules(f.feature.rules) },
         })),
       ]),
     );

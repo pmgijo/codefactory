@@ -3,7 +3,8 @@
  * succeed; on a throttle (a rate limit, a 429, a ThrottlingException) six, then four, then two, with a short
  * wait before the throttled part is asked again; back up one at a time after a few successes. A
  * throttled part is never a failure, so it never stops the run. Shared by every capability of a
- * compare, as the limit is the provider's, not one capability's.
+ * compare, as the limit is the provider's, not one capability's: the calls running are counted
+ * on the pace itself, so runs side by side never ask more at once than the limit together.
  */
 
 export const PACE_MAX = 8;
@@ -22,8 +23,26 @@ export function isThrottle(error: string): boolean {
 
 export class Pace {
   limit: number = PACE_MAX;
+  /** Calls running now, across every run that shares this pace. */
+  active = 0;
   private streak = 0;
   private throttles = 0;
+  /** The runs waiting for room: each is told when a call ends. */
+  private readonly waiting = new Set<() => void>();
+
+  /** A run waits for room. */
+  listen(pump: () => void): void {
+    this.waiting.add(pump);
+  }
+
+  unlisten(pump: () => void): void {
+    this.waiting.delete(pump);
+  }
+
+  /** A call ended or the limit changed: every waiting run may start one. */
+  wake(): void {
+    for (const pump of [...this.waiting]) pump();
+  }
 
   /** A throttled call: fewer at once, and how long to wait before asking it again. */
   throttled(): number {
@@ -45,7 +64,8 @@ export class Pace {
 }
 
 /**
- * Run `work` on each item, as many at once as `pace` allows. `work` answers true when the call
+ * Run `work` on each item, as many at once as `pace` allows, counted across every run that shares
+ * the pace (the capabilities of one compare run side by side). `work` answers true when the call
  * was throttled: the item waits and is asked again. Stops starting new work once `stopped`.
  */
 export async function eachPaced<T>(
@@ -56,17 +76,21 @@ export async function eachPaced<T>(
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<void> {
   const queue = [...items];
-  let active = 0;
+  let mine = 0;
   let waiting = 0;
   await new Promise<void>((resolve) => {
+    let over = false;
     const pump = () => {
-      while (active < pace.limit && queue.length > 0 && !stopped()) {
+      if (over) return;
+      while (pace.active < pace.limit && queue.length > 0 && !stopped()) {
         const item = queue.shift() as T;
-        active += 1;
+        pace.active += 1;
+        mine += 1;
         work(item)
           .catch(() => false)
           .then((throttled) => {
-            active -= 1;
+            pace.active -= 1;
+            mine -= 1;
             if (!throttled) {
               pace.ok();
               return;
@@ -77,10 +101,15 @@ export async function eachPaced<T>(
               if (!stopped()) queue.unshift(item);
             });
           })
-          .finally(pump);
+          .finally(() => pace.wake());
       }
-      if (active === 0 && waiting === 0 && (queue.length === 0 || stopped())) resolve();
+      if (mine === 0 && waiting === 0 && (queue.length === 0 || stopped())) {
+        over = true;
+        pace.unlisten(pump);
+        resolve();
+      }
     };
+    pace.listen(pump);
     pump();
   });
 }

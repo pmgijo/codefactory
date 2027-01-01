@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { StudioParityItem } from "@codefactory/contracts";
 import { afterAll, describe, expect, it } from "vitest";
+import { ruleIdIn } from "../src/services/studio/parity-answer";
 import { isProofPath, UNSURE, unsureOf } from "../src/services/studio/parity-evidence";
 import { removeTree } from "./support/remove-tree";
 
@@ -61,5 +62,18 @@ describe("evidence behind a compare verdict", () => {
     const onlyNew = point({ result: "only-new", legacy: null });
     expect(unsureOf(onlyNew, roots)).toBe(UNSURE.oldNotSearched);
     expect(unsureOf({ ...onlyNew, wide: true }, roots)).toBeNull();
+  });
+
+  it("counts seed data the app loads as evidence, and reads rule ids loosely", () => {
+    expect(isProofPath("db/seeds/loan-statuses.json")).toBe(true);
+    expect(isProofPath("prisma/seed.ts")).toBe(true);
+    expect(isProofPath("src/data/statuses.seed.sql")).toBe(true);
+    expect(isProofPath("test/fixtures/seeds/loans.json")).toBe(false);
+    expect(isProofPath("config/app.json")).toBe(false);
+    const ids = ["BR-LOANS-001", "BR-LOANS-010"];
+    expect(ruleIdIn("br-loans-1", ids)).toBe("BR-LOANS-001");
+    expect(ruleIdIn("Rule BR LOANS 010", ids)).toBe("BR-LOANS-010");
+    expect(ruleIdIn("BR-LOANS-002", ids)).toBeNull();
+    expect(ruleIdIn(null, ids)).toBeNull();
   });
 });

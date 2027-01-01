@@ -54,4 +54,27 @@ describe("the compare's pace", () => {
     expect(tries.get(3)).toBe(3);
     expect(most).toBeLessThanOrEqual(8);
   });
+
+  it("holds the limit across several runs sharing one pace", async () => {
+    const pace = new Pace();
+    let running = 0;
+    let most = 0;
+    const run = (items: number[]) =>
+      eachPaced(
+        items,
+        pace,
+        () => false,
+        async () => {
+          running += 1;
+          most = Math.max(most, running);
+          await new Promise<void>((r) => setImmediate(r));
+          running -= 1;
+          return false;
+        },
+      );
+    const items = Array.from({ length: 10 }, (_, i) => i);
+    await Promise.all([run(items), run(items), run(items)]);
+    expect(most).toBe(8);
+    expect(pace.active).toBe(0);
+  });
 });

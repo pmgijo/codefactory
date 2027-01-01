@@ -10,7 +10,7 @@ import {
 } from "../src/services/studio/legacy-kinds";
 import { legacyByCapability } from "../src/services/studio/parity-answer";
 
-/** Only the product's business rules are compared; test modules and test-like features are not product. */
+/** Only the product's business rules are compared; test modules and test-like features are not product. Kinds are written onto the rules. */
 
 const mod = (module: string, features: unknown[]) =>
   StudioLegacyModule.parse({ module, code: "M", scannedAt: "2027-01-01T00:00:00.000Z", features });
@@ -27,17 +27,19 @@ describe("legacy kinds", () => {
     expect(isTestModule("test-utils")).toBe(true);
     expect(isTestModule("apps/loans")).toBe(false);
     expect(isTestModule("apps/audit")).toBe(false);
-    expect(isNonProduct({ module: "apps/loans" }, { name: "Mock lender data" })).toBe(true);
-    expect(isNonProduct({ module: "apps/loans" }, { name: "Loan limits" })).toBe(false);
+    expect(isNonProduct("apps/loans", { name: "Mock lender data" })).toBe(true);
+    expect(isNonProduct("apps/loans", { name: "Loan limits" })).toBe(false);
   });
 
-  it("keeps business rules and leaves out what is only about a screen, the plumbing or a test", () => {
-    expect(ruleKind(rule("a", "A loan above 500000 must be referred"))).toBe("business");
-    expect(ruleKind(rule("b", "The header is shown in bold blue font"))).toBe("screen");
+  it("tells business rules apart and marks screen, plumbing and test rules as expected to change", () => {
+    expect(ruleKind(rule("a", "A loan above 500000 must be referred"))).toBe("policy");
+    expect(ruleKind(rule("f", "The fee is 2% of the amount, rounded down"))).toBe("calculation");
+    expect(ruleKind(rule("g", "The postcode is required and must be 4 digits"))).toBe("validation");
+    expect(ruleKind(rule("b", "The header is shown in bold blue font"))).toBe("ux");
     expect(ruleKind(rule("c", "Each call is logged through the shared logger"))).toBe("technical");
-    expect(ruleKind(rule("d", "Fails the build", "src/test/LoansTest.java"))).toBe("test");
+    expect(ruleKind(rule("d", "Fails the build", "src/test/LoansTest.java"))).toBe("technical");
     // Nothing plainly says otherwise, so it stays a business rule.
-    expect(ruleKind(rule("e", "Joint applicants share one address"))).toBe("business");
+    expect(ruleKind(rule("e", "Joint applicants share one address"))).toBe("policy");
   });
 
   it("takes non-product features off their capability and out of the compare", () => {
@@ -67,8 +69,11 @@ describe("legacy kinds", () => {
         .get("cap")
         ?.map((f) => f.feature.id),
     ).toEqual(["LF-1"]);
-    const kinds = tagRuleKinds(inventory);
-    const rules = inventory[0]?.features[0]?.rules ?? [];
-    expect(businessRules(rules, kinds).map((r) => r.id)).toEqual(["BR-1"]);
+    // Kinds are written onto the rules (the caller saves them), and a kind already set stays.
+    const tagged = tagRuleKinds(inventory);
+    const rules = tagged[0]?.features[0]?.rules ?? [];
+    expect(rules.map((r) => r.kind)).toEqual(["policy", "ux"]);
+    expect(businessRules(rules).map((r) => r.id)).toEqual(["BR-1"]);
+    expect(tagRuleKinds(tagged)).toEqual([]);
   });
 });

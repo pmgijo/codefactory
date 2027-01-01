@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
-import type { StudioLegacyModule, StudioParityItem } from "@codefactory/contracts";
+import {
+  isNonProduct,
+  type StudioLegacyModule,
+  type StudioParityItem,
+} from "@codefactory/contracts";
 import { z } from "zod";
-import { isNonProduct } from "./legacy-kinds";
 import { someText, text, upTo } from "./lenient";
 
 /** What one capability's compare answers, and how each point of it is settled. */
@@ -52,7 +55,7 @@ export const Answer = z.object({
 
 /**
  * The legacy features mapped to each capability, without what the person retired and without
- * what is no product feature (test modules and test-like features, `legacy-kinds.ts`).
+ * what is no product feature (`isNonProduct` in the contracts).
  */
 export function legacyByCapability(
   inventory: StudioLegacyModule[],
@@ -64,7 +67,7 @@ export function legacyByCapability(
   for (const mod of inventory)
     for (const feature of mod.features) {
       if (!feature.capabilityId || feature.treatment === "retire") continue;
-      if (isNonProduct(mod, feature)) continue;
+      if (isNonProduct(mod.module, feature)) continue;
       out.set(feature.capabilityId, [...(out.get(feature.capabilityId) ?? []), { mod, feature }]);
     }
   return out;

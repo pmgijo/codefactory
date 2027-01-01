@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
-import type { StudioCapability, StudioDoc, StudioLegacyModule } from "@codefactory/contracts";
+import {
+  isNonProduct,
+  type StudioCapability,
+  type StudioDoc,
+  type StudioLegacyModule,
+} from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson, eachLimited } from "./ask";
 import { searchCodeAsync, unitsOf, wordsOf } from "./code-index";
 import { readInventory, writeModule } from "./legacy-files";
-import { isNonProduct } from "./legacy-kinds";
 import { matchFeatures } from "./legacy-match";
 import { upTo } from "./lenient";
 import { seedMap } from "./seed-map";
@@ -71,7 +75,9 @@ async function lookInCode(
   const index = unitsOf(doc.appProfiles);
   const left = modules.flatMap((m, mi) =>
     m.features.flatMap((f, fi) =>
-      f.treatment === null && !(f.capabilityId && known.has(f.capabilityId)) && !isNonProduct(m, f)
+      f.treatment === null &&
+      !(f.capabilityId && known.has(f.capabilityId)) &&
+      !isNonProduct(m.module, f)
         ? [{ mi, fi, f }]
         : [],
     ),
@@ -166,7 +172,7 @@ export async function matchModules(
         features: matchedNow.map((f, i) => {
           const was = m.features[i];
           // Test code is no product feature: it stays off every capability.
-          if (isNonProduct(m, f) && (!was || was.treatment === null))
+          if (isNonProduct(m.module, f) && (!was || was.treatment === null))
             return { ...f, capabilityId: null, suggestedCapabilityId: null };
           if (!was || was.treatment === null) return f;
           return was.treatment === "carry" && !was.capabilityId
