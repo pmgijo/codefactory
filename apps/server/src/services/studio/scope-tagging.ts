@@ -103,17 +103,16 @@ function newItems(doc: StudioDoc): Item[] {
   );
 }
 
-/** A fingerprint of what there is to tag, or null until matching has run. */
-export function scopeBasis(doc: StudioDoc, inventory: StudioLegacyModule[]): string | null {
+/**
+ * A fingerprint of what there is to tag, or null until matching has run: the matching basis and
+ * the new app's capabilities only. A feature retired or placed by the person changes only that
+ * feature, never the whole pass, and what is tagged already is never asked again (`tagAll`).
+ */
+export function scopeBasis(doc: StudioDoc): string | null {
   if (doc.legacyMatch?.status !== "done") return null;
-  const keys = [
-    ...inventory.flatMap((m) =>
-      m.features.filter((f) => f.treatment !== "retire").map((f) => `f:${f.id}`),
-    ),
-    ...doc.domains.flatMap((d) => d.capabilities.map((c) => `c:${c.id}`)),
-  ].sort();
+  const caps = doc.domains.flatMap((d) => d.capabilities.map((c) => `c:${c.id}`)).sort();
   return createHash("sha1")
-    .update(`${doc.legacyMatch.basis}\n${keys.join("\n")}`)
+    .update(`${doc.legacyMatch.basis}\n${caps.join("\n")}`)
     .digest("hex")
     .slice(0, 16);
 }
@@ -154,7 +153,7 @@ export class StudioScopeTagger {
     } catch {
       return;
     }
-    const basis = scopeBasis(doc, inventory);
+    const basis = scopeBasis(doc);
     if (!basis) return;
     if (doc.scopeTagging?.basis === basis && doc.scopeTagging.status !== "tagging") {
       // Tagged already: old features without a business area get one, in a light pass.
@@ -224,32 +223,29 @@ export class StudioScopeTagger {
   }
 
   /**
-   * Tag what isn't confirmed. What the agents tagged before is asked as before, so the saved
-   * answers are reused and those tags stay; what was never tagged, or everything when the person
-   * asks (`latest`), is asked with the latest rules.
+   * Tag what has no tag yet, so a restart or a new pass asks nothing again for what is tagged;
+   * when the person asks (`latest`), everything they haven't confirmed, with the latest rules.
+   * Each batch's tags are saved as soon as it answers, so a restart keeps what was done.
    */
   private async tagAll(projectId: string, latest = false) {
     const root = this.root(projectId);
     const doc = this.studio.doc(projectId);
     const inventory = readInventory(root);
-    const todo = [...oldItems(inventory), ...newItems(doc)].filter((i) => !i.scope?.confirmed);
+    const all = [...oldItems(inventory), ...newItems(doc)];
+    const todo = all.filter((i) => (latest ? !i.scope?.confirmed : !i.scope));
     if (todo.length === 0) return;
-    const before = latest ? [] : todo.filter((i) => i.scope);
-    const fresh = latest ? todo : todo.filter((i) => !i.scope);
-    const batches: { items: Item[]; v2: boolean }[] = [];
-    const slices = (items: Item[], v2: boolean) => {
-      for (let i = 0; i < items.length; i += BATCH)
-        batches.push({ items: items.slice(i, i + BATCH), v2 });
-    };
-    slices(before, false);
-    slices(fresh, true);
-    const tags = new Map<string, StudioScope>();
+    const batches: Item[][] = [];
+    for (let i = 0; i < todo.length; i += BATCH) batches.push(todo.slice(i, i + BATCH));
+    // The names given so far, the ones already saved included, so new tags reuse them.
+    const tags = new Map<string, StudioScope>(
+      all.flatMap((i) => (i.scope && !latest ? [[i.key, i.scope] as const] : [])),
+    );
     const known = () => {
       const c = scopeChoices([...tags.values()]);
       return { products: c.products.map((p) => p.name), journeys: c.journeys.map((j) => j.name) };
     };
     let done = 0;
-    const ask = async ({ items: batch, v2 }: { items: Item[]; v2: boolean }) => {
+    const ask = async (batch: Item[]) => {
       const names = known();
       const asked = await askJson(
         this.studio,
@@ -260,7 +256,7 @@ export class StudioScopeTagger {
           "For each feature below, say which product it serves (such as a home loan, a credit card or a personal loan) and which customer journey (such as origination, top-up, variation or servicing).",
           'Set "shared" to true for what every product uses alike, such as identity checks, the credit bureau, document storage or sign-in; then product and journey may be empty.',
           "Use short names in Title Case. Leave a name empty when the text doesn't tell. Set confidence to low when you are guessing.",
-          ...(v2 ? TAG_RULES : []),
+          ...TAG_RULES,
           names.products.length > 0
             ? `Reuse these names where they fit: products ${names.products.join(", ")}; journeys ${names.journeys.join(", ") || "none yet"}.`
             : "",
@@ -274,19 +270,29 @@ export class StudioScopeTagger {
         Tags,
         { reuse: true },
       );
+      const mine = new Map<string, StudioScope>();
       if (asked.ok)
         for (const t of asked.data.items) {
           const it = batch[t.n - 1];
           if (!it) continue;
-          tags.set(it.key, {
+          const tag: StudioScope = {
             product: t.shared ? "" : t.product,
             journey: t.shared ? "" : t.journey,
             shared: t.shared,
             confidence: t.confidence,
             confirmed: false,
             flag: null,
-          });
+          };
+          tags.set(it.key, tag);
+          mine.set(it.key, tag);
         }
+      // Saved now, so a restart or a new pass keeps this batch. A business area placed earlier
+      // stays: tagging is about product and journey.
+      if (mine.size > 0)
+        this.save(projectId, (key, was) => {
+          const t = mine.get(key);
+          return t && was?.area !== undefined ? { ...t, area: was.area } : t;
+        });
       done += batch.length;
       this.set(projectId, { step: `Tagging what each app does: ${done} of ${todo.length}` });
     };
@@ -294,11 +300,6 @@ export class StudioScopeTagger {
     const [first, ...rest] = batches;
     if (first) await ask(first);
     await eachLimited(rest, 3, ask);
-    // A business area placed earlier stays: tagging is about product and journey.
-    this.save(projectId, (key, was) => {
-      const t = tags.get(key);
-      return t && was?.area !== undefined ? { ...t, area: was.area } : t;
-    });
   }
 
   /** Write tags (or changes to them) to the old app's files and the map. */
