@@ -17,6 +17,28 @@ const Answer = z.object({
 
 type Feature = Pick<StudioLegacyFeature, "name" | "summary"> & { capabilityId: string | null };
 
+/**
+ * The new app's capabilities, grouped by area, each with the names of one or two others of its
+ * area, so the model can tell near neighbours apart.
+ */
+export function capabilityLines(capabilities: { area: string; cap: StudioCapability }[]): string[] {
+  const areas = [...new Set(capabilities.map((c) => c.area))];
+  return areas.flatMap((area) => {
+    const mine = capabilities.filter((c) => c.area === area);
+    return [
+      `### ${area}`,
+      ...mine.map((c, i) => {
+        const near = [mine[i - 1], mine[i + 1]].flatMap((o) => (o ? [o.cap.name] : []));
+        return `[${c.cap.id}] ${area} › ${c.cap.name}: ${c.cap.summary}${near.length ? ` (beside it: ${near.join("; ")})` : ""}`;
+      }),
+    ];
+  });
+}
+
+/** When two capabilities are close, how to choose. */
+export const CLOSE_NEIGHBOURS =
+  'When two capabilities are close, choose the one whose name describes the feature\'s verb and data (for example "validate applications before offer" against "run pre-assessment validation").';
+
 export async function matchFeatures<T extends Feature>(
   studio: StudioService,
   projectId: string,
@@ -36,12 +58,14 @@ export async function matchFeatures<T extends Feature>(
       "studio.legacy.match",
       "You match what an old version of a product did to what its new version has. Answer with one JSON object and nothing else.",
       [
-        "For each feature of the old version, name the capability of the new one that does the same job for people, or null when none does.",
+        "For each feature of the old version, name the capability of the new one that the feature is part of or supports, supporting pieces included: data mapping, lookups, request building, validation helpers, persistence and the configuration of a capability's data. Pick the capability whose stage of the journey the feature runs in.",
+        "Answer null only for developer scripts and test data tools, the client application's own chrome (launching it, checking its version, window state), and features the new app clearly lacks.",
+        CLOSE_NEIGHBOURS,
         "",
         'Answer as {"items": [{"n", "id"}]}, one per feature.',
         "",
         "## Capabilities of the new app",
-        ...capabilities.map((c) => `[${c.cap.id}] ${c.area} › ${c.cap.name}: ${c.cap.summary}`),
+        ...capabilityLines(capabilities),
         "",
         "## Features of the old version",
         ...group.map((i, n) => `${n + 1}. ${out[i]?.name}: ${out[i]?.summary}`),

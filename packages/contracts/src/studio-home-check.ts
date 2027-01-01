@@ -45,12 +45,15 @@ export const isTestModule = (module: string) =>
 /** A module that holds the app's configuration rather than its behaviour. */
 export const CONFIG_MODULE = /(^|[\s/_-])(configs?|configuration)([\s/_-]|$)/i;
 
+/** A module of developer scripts and tools: no part of the product people use. */
+export const TOOL_MODULE = /(^|[\s/_-])(scripts?|tools?|tooling|devtools?|dev-tools?)([\s/_-]|$)/i;
+
 /** A file that is settings, a service definition, an environment, or a mock, stub or sample. */
 export const NOT_PRODUCT_PATH =
   /\.(properties|ya?ml|ini|env|conf|cfg|toml|wsdl|xsd|json)$|environment|(^|[/\\._-])(mock|stub|fake|fixture|sample)s?([/\\._-]|$)/i;
 
 /**
- * A feature that is no feature of the product: from a test, fixture or config module, or all its
+ * A feature that is no feature of the product: from a test, fixture, config or developer tools module, or all its
  * code sits in tests, mocks, configuration or service definitions. Never matched, compared,
  * counted or handed over.
  */
@@ -58,7 +61,7 @@ export function isNonProduct(
   module: string,
   f: Partial<Pick<StudioLegacyFeature, "name" | "code">>,
 ): boolean {
-  if (isTestModule(module) || CONFIG_MODULE.test(module)) return true;
+  if (isTestModule(module) || CONFIG_MODULE.test(module) || TOOL_MODULE.test(module)) return true;
   const paths = (f.code ?? []).map((r) => r.path);
   // A name that says "test" counts only with no code to show otherwise.
   if (paths.length === 0) return isTestCode(f);

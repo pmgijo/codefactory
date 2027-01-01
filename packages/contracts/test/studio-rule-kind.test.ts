@@ -47,3 +47,11 @@ describe("rule kinds and what is no product", () => {
     ).toBe(false);
   });
 });
+
+describe("developer tools modules", () => {
+  it("are no product", () => {
+    expect(isNonProduct("scripts", { name: "Reset demo data" })).toBe(true);
+    expect(isNonProduct("apps/dev-tools", { name: "Print the queue" })).toBe(true);
+    expect(isNonProduct("apps/loans", { name: "Loan limits" })).toBe(false);
+  });
+});

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { StudioCapability } from "@codefactory/contracts";
 import {
   type Project,
   type StudioDoc,
@@ -9,6 +10,7 @@ import {
 } from "@codefactory/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { readInventory, writeModule } from "../src/services/studio/legacy-files";
+import { capabilityLines } from "../src/services/studio/legacy-match";
 import { matchBasis, matchModules } from "../src/services/studio/legacy-matching";
 import type { StudioStore } from "../src/services/studio/store";
 import { StudioService } from "../src/services/studio/studio-service";
@@ -94,5 +96,20 @@ describe("matching the old app to the new one", () => {
     expect(prompts.at(-1)).toContain("apps/offer/broker-fee.ts");
     const f = readInventory(dir)[0]?.features[0];
     expect(f).toMatchObject({ capabilityId: null, suggestedCapabilityId: "cap.fees" });
+  });
+});
+
+describe("the capabilities a feature is matched against", () => {
+  it("are grouped by area, each with its neighbours", () => {
+    const cap = (id: string, name: string) => ({ id, name, summary: "s" }) as StudioCapability;
+    const lines = capabilityLines([
+      { area: "Offer", cap: cap("a", "Validate applications before offer") },
+      { area: "Offer", cap: cap("b", "Build the offer") },
+      { area: "Assess", cap: cap("c", "Run pre-assessment validation") },
+    ]);
+    expect(lines[0]).toBe("### Offer");
+    expect(lines[1]).toContain("(beside it: Build the offer)");
+    expect(lines).toContain("### Assess");
+    expect(lines.at(-1)).not.toContain("beside it");
   });
 });

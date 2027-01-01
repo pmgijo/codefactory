@@ -9,7 +9,7 @@ import { z } from "zod";
 import { askJson, eachLimited } from "./ask";
 import { searchCodeAsync, unitsOf, wordsOf } from "./code-index";
 import { readInventory, writeModule } from "./legacy-files";
-import { matchFeatures } from "./legacy-match";
+import { CLOSE_NEIGHBOURS, capabilityLines, matchFeatures } from "./legacy-match";
 import { upTo } from "./lenient";
 import { seedMap } from "./seed-map";
 import type { StudioService } from "./studio-service";
@@ -104,13 +104,14 @@ async function lookInCode(
       "You find where a feature of an old app lives in its new app. Answer with one JSON object and nothing else.",
       [
         "Each feature below of the old app matched no capability of the new app at first. Under each is the new app's code that a search found for it.",
-        'For each, name the capability of the new app that does the same job ("id"), or null when the code shows the new app doesn\'t do it yet. Set "sure" to true only when the code plainly shows it.',
-        'Match on what the feature does (reads, checks, overwrites, reports, and which data), never on a shared name alone. Set "sure" only when the capability does the feature\'s whole job; one that covers only part of it is a suggestion ("sure" false). Place it at the stage of the journey where it really runs, not a similar-sounding one, such as back-office handling placed on a pre-assessment check.',
+        'For each, name the capability of the new app the feature is part of or supports ("id"), or null when the code shows the new app doesn\'t do it yet. Set "sure" to true only when the code shows it.',
+        'Match on what the feature does (reads, checks, overwrites, reports, and which data), never on a shared name alone. Set "sure" to true when the capability is the place where the feature\'s behaviour belongs, even if it covers only part of the feature. Place it at the stage of the journey where it really runs, not a similar-sounding one, such as back-office handling placed on a pre-assessment check.',
+        CLOSE_NEIGHBOURS,
         "",
         'Answer as {"items": [{"n", "id", "sure"}]}, one per feature.',
         "",
         "## Capabilities of the new app",
-        ...caps.map((c) => `[${c.cap.id}] ${c.area} › ${c.cap.name}: ${c.cap.summary}`),
+        ...capabilityLines(caps),
         "",
         "## Features of the old app",
         ...group.flatMap(({ f }, n) => {
