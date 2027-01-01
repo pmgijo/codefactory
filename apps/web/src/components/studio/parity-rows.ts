@@ -1,5 +1,6 @@
 import {
   inFocus,
+  isNonProduct,
   notApplicableRules,
   type StudioCapability,
   type StudioView,
@@ -48,7 +49,8 @@ export function parityRows(view: StudioView): Row[] {
   const live = new Set(
     view.legacy.inventory.flatMap((m) =>
       m.features
-        .filter((f) => f.capabilityId && f.treatment !== "retire")
+        // What is no product (test and script code) gives a capability no old side.
+        .filter((f) => f.capabilityId && f.treatment !== "retire" && !isNonProduct(m.module, f))
         .map((f) => f.capabilityId),
     ),
   );
