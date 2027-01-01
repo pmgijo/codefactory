@@ -159,12 +159,12 @@ export function CompareProgress({ projectId, view }: { projectId: string; view: 
 
 /**
  * Why the compare stopped: each capability with a failed check, the checks and why, plainly.
- * One button asks only those checks again and then carries on with the rest.
+ * One button asks only those checks again; the rest wait for the next compare.
  */
 export function CompareProblems({ projectId, view }: { projectId: string; view: StudioView }) {
   const [more, setMore] = useState(false);
   const retry = useStudioCommand(projectId, (c, id) => c.studio.retryParity(id), {
-    success: "Asking the failed checks again, then carrying on with the rest.",
+    success: "Asking the failed checks again. The rest wait for the next compare.",
   });
   const busy = view.doc.parity.some((p) => p.status === "checking");
   const list = view.doc.parity

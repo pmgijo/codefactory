@@ -76,10 +76,16 @@ export class StudioParityWork {
    * Compare in the background; 409 while a compare runs. With a capability whose compare failed,
    * only the checks that failed are asked again, first, and then the rest that isn't compared
    * yet. Otherwise what isn't compared yet is compared (everything again once all is). The run
-   * stops at the first capability that fails, and says why. `recompare` (a capability's id, or
+   * stops at the first capability that fails, and says why. `retry` asks only the capabilities
+   * with a failed check (and sorts only their rules). `recompare` (a capability's id, or
    * "all") is the person's Recompare: every check of it asked again, saved answers or not.
    */
-  run(projectId: string, recompare: string | null = null): StudioView {
+  run(
+    projectId: string,
+    recompare: string | null = null,
+    /** The person's Retry: only the capabilities with a failed check, nothing else. */
+    retry = false,
+  ): StudioView {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
     const doc = this.studio.doc(projectId);
@@ -90,6 +96,20 @@ export class StudioParityWork {
     const caps = doc.domains
       .flatMap((d) => d.capabilities)
       .filter((c) => withOld.get(c.id)?.length);
+    // A failure kept for a capability with no old features left to compare (all of them retired,
+    // not applicable, no product or placed elsewhere since) can't be retried: it goes.
+    const live = new Set(caps.map((c) => c.id));
+    if (
+      doc.parity.some(
+        (p) => !live.has(p.capabilityId) && p.failed.length && p.status !== "checking",
+      )
+    )
+      this.studio.update(projectId, (d) => ({
+        ...d,
+        parity: d.parity.filter(
+          (p) => live.has(p.capabilityId) || !p.failed.length || p.status === "checking",
+        ),
+      }));
     const entry = (id: string) => doc.parity.find((p) => p.capabilityId === id);
     const failing = new Set(caps.filter((c) => entry(c.id)?.failed.length).map((c) => c.id));
     const left = caps.filter((c) => {
@@ -102,9 +122,11 @@ export class StudioParityWork {
       ? recompare === "all"
         ? null
         : new Set([recompare])
-      : failing.size + left.length > 0
-        ? new Set([...failing, ...left.map((c) => c.id)])
-        : null;
+      : retry && failing.size > 0
+        ? failing
+        : failing.size + left.length > 0
+          ? new Set([...failing, ...left.map((c) => c.id)])
+          : null;
     const { todo, at } = this.plan(projectId, only);
     // The failed ones first: the rest waits for them to pass.
     const ordered = recompare

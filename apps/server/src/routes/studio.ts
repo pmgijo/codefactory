@@ -303,9 +303,9 @@ export function projectStudioRoutes(s: AppServices) {
       .post("/:id/studio/legacy/parity", (c) =>
         c.json<StudioView>(wire(s.studio.parity.run(id(c)))),
       )
-      // Retry is the same run: the failed checks first, then the rest not compared yet.
+      // Retry asks only the capabilities with a failed check; the rest wait for the next compare.
       .post("/:id/studio/legacy/parity/retry", (c) =>
-        c.json<StudioView>(wire(s.studio.parity.run(id(c)))),
+        c.json<StudioView>(wire(s.studio.parity.run(id(c), null, true))),
       )
       .post("/:id/studio/legacy/parity/recompare", jsonBody(RecompareStudioParityRequest), (c) =>
         c.json<StudioView>(
