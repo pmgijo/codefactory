@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   capabilityLegacy,
   capabilityTrace,
-  coverageLine,
+  featureCoverageText,
   legacyLines,
   MarkStudioNewRequest,
   notApplicableRules,
@@ -319,19 +319,28 @@ describe("a capability's trace", () => {
     // The test-like feature is neither traced nor a gap.
     expect(t.features.map((f) => f.id)).toEqual(["LF-1"]);
     expect(notApplicableRules(inv).has("BR-LOANS-009")).toBe(true);
-    const f = t.features[0];
-    expect(f?.rules).toEqual([
-      { id: "BR-LOANS-001", status: "different" },
-      { id: "BR-LOANS-002", status: "not-compared" },
-      { id: "BR-LOANS-003", status: "expected-change" },
-      { id: "BR-LOANS-004", status: "matches" },
+    expect(t.rules.map((r) => [r.id, r.status])).toEqual([
+      ["BR-LOANS-001", "different"],
+      ["BR-LOANS-002", "not-compared"],
+      ["BR-LOANS-003", "expected-change"],
+      ["BR-LOANS-004", "matches"],
     ]);
+    const f = t.features[0];
+    // The rule expected to change isn't counted.
     expect(f?.coverage).toEqual({ total: 3, done: 1, different: 1, missing: 0, unsettled: 1 });
-    expect(f?.summary).toBe("1 of 3 rules done · 1 different · 0 missing · 1 not settled");
-    expect(f?.doneAt).toEqual(["apps/topup/round.ts:2"]);
+    expect(
+      featureCoverageText(
+        f?.coverage ?? { total: 0, done: 0, different: 0, missing: 0, unsettled: 0 },
+      ),
+    ).toBe("1 of 3 rules done · 1 different · 1 not settled");
+    // Its file comes from a real compare point, never the capability's first file.
+    expect(f?.newAt).toBe("apps/topup/check.ts:4");
     expect(t.rules.find((r) => r.id === "BR-LOANS-003")?.next).toMatch(/Expected to change/);
-    expect(coverageLine({ total: 0, done: 0, different: 0, missing: 0, unsettled: 0 })).toBe(
+    expect(featureCoverageText({ total: 0, done: 0, different: 0, missing: 0, unsettled: 0 })).toBe(
       "No rules recorded",
+    );
+    expect(traceMarkdown(t)).toContain(
+      "apps/topup/check.ts:4 (1 of 3 rules done · 1 different · 1 not settled)",
     );
   });
 });

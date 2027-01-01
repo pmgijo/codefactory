@@ -1,4 +1,10 @@
-import type { CapabilityTrace, TraceMark, TraceRule } from "@codefactory/contracts";
+import {
+  type CapabilityTrace,
+  featureCoverageText,
+  type TraceFeature,
+  type TraceMark,
+  type TraceRule,
+} from "@codefactory/contracts";
 import { Fragment, type ReactNode, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CodeRef, MethodBadge, splitEndpoint } from "./current-state-bits";
@@ -20,7 +26,10 @@ const STATUS: Record<TraceRule["status"], { label: string; dot: string }> = {
   "no-gap": { label: "No gap found", dot: "border border-status-done bg-status-done/30" },
   unaccounted: { label: "Not accounted for", dot: "bg-sky-500" },
   "not-compared": { label: "Not compared", dot: "border border-dashed border-foreground/50" },
-  "expected-change": { label: "Expected to change", dot: "bg-muted-foreground/25" },
+  "expected-change": {
+    label: "Expected to change",
+    dot: "border border-muted-foreground/40 bg-muted",
+  },
 };
 
 const FILTERS: (TraceRule["status"] | "all")[] = [
@@ -96,7 +105,7 @@ export function TraceSections({ projectId, trace }: { projectId: string; trace: 
       <Part
         n={1}
         title="Features"
-        line="Each feature of the old app with its rules, and how many of them the compare found done in the capability that does it in the new app."
+        line="Each feature of the old app, linked to what does it in the new app, with how many of its rules the compare found done."
       >
         <div className={box}>
           <div className={cn(head, ROW)}>
@@ -133,7 +142,14 @@ export function TraceSections({ projectId, trace }: { projectId: string; trace: 
                           Not applicable{f.reason ? `: ${f.reason}` : ""}
                         </span>
                       ) : (
-                        <FeatureRules feature={f} />
+                        <>
+                          <span className="flex items-baseline gap-2">
+                            <span className="truncate">{f.newName}</span>
+                            <Mark mark={f.mark} />
+                          </span>
+                          {f.newAt ? <CodeRef at={f.newAt} /> : null}
+                          <FeatureCoverage c={f.coverage} />
+                        </>
                       )}
                     </span>
                     <NotApplicable
@@ -304,52 +320,20 @@ export function TraceSections({ projectId, trace }: { projectId: string; trace: 
   );
 }
 
-/**
- * What does a feature in the new app: the capability it belongs to, its rules each with the
- * compare's status, the coverage line, and where the compare found its rules done.
- */
-function FeatureRules({ feature: f }: { feature: CapabilityTrace["features"][number] }) {
-  const c = f.coverage;
+/** A feature's rule coverage: red with any missing, amber with any different. */
+function FeatureCoverage({ c }: { c: TraceFeature["coverage"] }) {
   return (
-    <span className="block space-y-1" data-testid="studio-trace-feature-rules">
-      <span className="flex items-baseline gap-2">
-        <span className="truncate">{f.newName || "Not in the new app yet"}</span>
-        <Mark mark={f.mark} />
-      </span>
-      <span
-        className={cn(
-          "block text-2xs",
-          c.missing > 0
-            ? "text-status-failed"
-            : c.different > 0
-              ? "text-amber-600 dark:text-amber-400"
-              : "text-muted-foreground",
-        )}
-      >
-        {f.summary}
-      </span>
-      {f.rules.length > 0 && (
-        <span className="flex flex-wrap gap-1">
-          {f.rules.map((r) => (
-            <span
-              key={r.id}
-              title={STATUS[r.status].label}
-              className="inline-flex items-center gap-1 rounded border border-border px-1 font-mono text-2xs"
-            >
-              <span className={cn("size-1.5 shrink-0 rounded-[2px]", STATUS[r.status].dot)} />
-              {r.id}
-            </span>
-          ))}
-        </span>
+    <span
+      className={cn(
+        "block text-2xs",
+        c.missing > 0
+          ? "text-status-failed"
+          : c.different > 0
+            ? "text-amber-600"
+            : "text-muted-foreground",
       )}
-      {f.doneAt.length > 0 && (
-        <span className="block">
-          <span className="text-2xs text-muted-foreground">Where the compare found it done:</span>
-          {f.doneAt.map((at) => (
-            <CodeRef key={at} at={at} />
-          ))}
-        </span>
-      )}
+    >
+      {featureCoverageText(c)}
     </span>
   );
 }

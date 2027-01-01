@@ -55,15 +55,10 @@ export interface TraceFeature {
   oldAt: string;
   /** The capability it belongs to in the new app, or empty for one marked not applicable. */
   newName: string;
-  /** The first place the compare saw its rules in the new app, or the capability's own file. */
+  /** Where the compare found it done: empty when no compared point of its rules names a file. */
   newAt: string;
-  /** Where the compare found its rules done in the new app (matches), as "path:line". */
-  doneAt: string[];
-  /** Its rules, each with the compare's status: the feature mapped to its set of rules. */
-  rules: { id: string; status: TraceRule["status"] }[];
+  /** Its live rules, as the compare settled them (retired, not-applicable and expected-change aside). */
   coverage: TraceCoverage;
-  /** The coverage in words: "3 of 5 rules done · 1 different · 1 missing · 0 not settled". */
-  summary: string;
   mark: TraceMark;
   /** The person's call, when they made one: "retire" is "Not applicable". */
   treatment: "carry" | "retire" | null;
@@ -170,26 +165,18 @@ const NEXT: Record<TraceRule["status"], string> = {
     "Expected to change in the new app: about the old screens or plumbing, not compared.",
 };
 
-/** A feature's coverage from its rules' statuses, rules expected to change left out. */
-export function coverageOf(statuses: TraceRule["status"][], unsure: boolean[] = []): TraceCoverage {
-  const c: TraceCoverage = { total: 0, done: 0, different: 0, missing: 0, unsettled: 0 };
-  statuses.forEach((s, i) => {
-    if (s === "expected-change") return;
-    c.total += 1;
-    if (unsure[i]) c.unsettled += 1;
-    else if (s === "matches" || s === "no-gap") c.done += 1;
-    else if (s === "different") c.different += 1;
-    else if (s === "missing") c.missing += 1;
-    else c.unsettled += 1;
-  });
-  return c;
+/** A feature's coverage in words: "3 of 5 rules done · 1 different · 1 missing". */
+export function featureCoverageText(c: TraceFeature["coverage"]): string {
+  if (c.total === 0) return "No rules recorded";
+  return [
+    `${c.done} of ${c.total} rules done`,
+    c.different ? `${c.different} different` : "",
+    c.missing ? `${c.missing} missing` : "",
+    c.unsettled ? `${c.unsettled} not settled` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
-
-/** The coverage as one line, as the trace and its file show it. */
-export const coverageLine = (c: TraceCoverage): string =>
-  c.total === 0
-    ? "No rules recorded"
-    : `${c.done} of ${c.total} rules done · ${c.different} different · ${c.missing} missing · ${c.unsettled} not settled`;
 
 const pathOf = (location: string) => location.replace(/:\d+(?::\d+)?$/, "").replace(/^\.\//, "");
 
@@ -330,40 +317,52 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       )
       .map((f) => ({ m, f })),
   );
-  const firstNew = files.refs[0] ?? "";
   const byRule = new Map(items.filter((i) => i.ruleId).map((i) => [i.ruleId, i]));
   const done = input.parity?.status === "done" ? input.parity : null;
   const same = new Set(done?.same ?? []);
   const covered = new Set(done?.covered ?? []);
   const statusOf = (r: StudioLegacyModule["features"][number]["rules"][number]) => {
     const i = byRule.get(r.id);
-    const status: TraceRule["status"] = expectedToChange(r.kind)
-      ? "expected-change"
-      : (i?.result ??
-        (same.has(r.id) ? "no-gap" : covered.has(r.id) ? "unaccounted" : "not-compared"));
+    // A point no real file shows isn't a verdict yet.
+    const status: TraceRule["status"] = i
+      ? i.unsure
+        ? "unaccounted"
+        : i.result
+      : expectedToChange(r.kind)
+        ? "expected-change"
+        : same.has(r.id)
+          ? "no-gap"
+          : covered.has(r.id)
+            ? "unaccounted"
+            : "not-compared";
     return { i, status };
   };
   const features: TraceFeature[] = own.map(({ m, f }) => {
     const sure = f.capabilityId === cap.id;
-    const seen = items.find((i) => i.current && f.rules.some((r) => r.id === i.ruleId));
-    const liveRules = f.treatment === "retire" ? [] : f.rules.filter((r) => r.status !== "retired");
-    const settled = liveRules.map((r) => ({ id: r.id, ...statusOf(r) }));
-    const found = settled.filter((x) => x.status === "matches" && x.i?.current);
-    const coverage = coverageOf(
-      settled.map((x) => x.status),
-      settled.map((x) => Boolean(x.i?.unsure)),
+    // Where the compare found it: the first real point of one of its rules, never a guess.
+    const seen = items.find(
+      (i) => i.current && !i.unsure && f.rules.some((r) => r.id === i.ruleId),
     );
+    const coverage: TraceCoverage = { total: 0, done: 0, different: 0, missing: 0, unsettled: 0 };
+    if (f.treatment !== "retire")
+      for (const r of f.rules) {
+        if (r.status === "retired" || skip.has(r.id) || expectedToChange(r.kind)) continue;
+        const { status } = statusOf(r);
+        coverage.total += 1;
+        if (status === "matches" || status === "no-gap" || status === "only-new")
+          coverage.done += 1;
+        else if (status === "different") coverage.different += 1;
+        else if (status === "missing") coverage.missing += 1;
+        else coverage.unsettled += 1;
+      }
     return {
       id: f.id,
       name: f.name,
       module: m.module,
       oldAt: refText(f.code[0]),
       newName: f.treatment === "retire" ? "" : cap.name,
-      newAt: refText(seen?.current) || firstNew,
-      doneAt: [...new Set(found.map((x) => refText(x.i?.current)))].slice(0, 6),
-      rules: settled.map((x) => ({ id: x.id, status: x.status })),
+      newAt: refText(seen?.current),
       coverage,
-      summary: coverageLine(coverage),
       mark: sure ? (seen?.confidence === "high" ? "confirmed" : "guess") : "guess",
       treatment: f.treatment,
       reason: f.retireReason ?? "",

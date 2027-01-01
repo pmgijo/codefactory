@@ -1,12 +1,14 @@
 import { isNonProduct } from "./studio-home-check";
-import type {
-  StudioCodeRef,
-  StudioContract,
-  StudioLegacyModule,
-  StudioLegacyRule,
+import {
+  expectedToChange,
+  type StudioCodeRef,
+  type StudioContract,
+  type StudioLegacyModule,
+  type StudioLegacyRule,
 } from "./studio-legacy";
 import {
   type CapabilityTrace,
+  featureCoverageText,
   type TraceMark,
   type TraceRule,
   traceFileName,
@@ -28,6 +30,14 @@ export interface EpicLegacy {
   contracts: StudioContract[];
 }
 
+/** A feature's rules into what to verify: retired ones apart, those expected to change left out. */
+export function sortRules(out: EpicLegacy, rules: StudioLegacyRule[]): void {
+  for (const r of rules) {
+    if (r.status === "retired") out.retired.push(r);
+    else if (!expectedToChange(r.kind)) out.rules.push(r);
+  }
+}
+
 /** The legacy features carried over by an epic (linked to it), with their rules and contracts. */
 export function epicLegacy(epicId: string, inventory: StudioLegacyModule[]): EpicLegacy {
   const out: EpicLegacy = { features: [], featureIds: [], rules: [], retired: [], contracts: [] };
@@ -36,7 +46,7 @@ export function epicLegacy(epicId: string, inventory: StudioLegacyModule[]): Epi
       if (f.epicId !== epicId || f.treatment === "retire" || isNonProduct(mod.module, f)) continue;
       out.features.push(`${f.id} ${f.name}`);
       out.featureIds.push(f.id);
-      for (const r of f.rules) (r.status === "retired" ? out.retired : out.rules).push(r);
+      sortRules(out, f.rules);
       for (const id of f.contractIds) {
         const c = mod.contracts.find((x) => x.id === id);
         if (c && !out.contracts.some((x) => x.id === c.id)) out.contracts.push(c);
@@ -119,7 +129,7 @@ export function capabilityLegacy(
         continue;
       out.features.push(`${f.id} ${f.name}`);
       out.featureIds.push(f.id);
-      for (const r of f.rules) (r.status === "retired" ? out.retired : out.rules).push(r);
+      sortRules(out, f.rules);
       for (const id of f.contractIds) {
         const c = mod.contracts.find((x) => x.id === id);
         if (c && !out.contracts.some((x) => x.id === c.id)) out.contracts.push(c);
@@ -146,25 +156,6 @@ const STATUS: Record<string, string> = {
   "expected-change": "Expected to change",
 };
 
-const ORDER: TraceRule["status"][] = [
-  "different",
-  "missing",
-  "unaccounted",
-  "not-compared",
-  "only-new",
-  "no-gap",
-  "matches",
-  "expected-change",
-];
-
-/** A trace's rules with what needs work first (different, missing), then the rest; stable. */
-export function sortRules(rules: TraceRule[]): TraceRule[] {
-  return rules
-    .map((r, i) => ({ r, i }))
-    .sort((a, b) => ORDER.indexOf(a.r.status) - ORDER.indexOf(b.r.status) || a.i - b.i)
-    .map((x) => x.r);
-}
-
 const cell = (s: string) => s.replaceAll("|", "\\|").replaceAll("\n", " ") || "-";
 
 /**
@@ -186,7 +177,7 @@ export function traceMarkdown(t: CapabilityTrace): string {
       ? ["No feature of the old app is matched to this capability."]
       : t.features.map(
           (f) =>
-            `- ${f.id} ${f.name} (${f.oldAt || f.module}) -> ${f.treatment === "retire" ? `not applicable${f.reason ? `: ${f.reason}` : ""}` : `${f.newName || "not in the new app yet"}: ${f.summary} [${MARK[f.mark]}]`}`,
+            `- ${f.id} ${f.name} (${f.oldAt || f.module}) -> ${f.treatment === "retire" ? `not applicable${f.reason ? `: ${f.reason}` : ""}` : `${f.newAt || `part of ${t.name}`} (${featureCoverageText(f.coverage)}) [${MARK[f.mark]}]`}`,
         )),
     "",
     "## Business rules",
@@ -195,7 +186,7 @@ export function traceMarkdown(t: CapabilityTrace): string {
       : [
           "| Parity | Rule | Old app | New app | Link |",
           "| --- | --- | --- | --- | --- |",
-          ...sortRules(t.rules).map(
+          ...t.rules.map(
             (r) =>
               `| ${STATUS[r.status]} | ${cell(`${r.id} ${r.text}`)} | ${cell(r.oldAt)} | ${cell(r.newAt)} | ${MARK[r.mark]} |`,
           ),

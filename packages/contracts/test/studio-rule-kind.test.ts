@@ -21,13 +21,23 @@ describe("rule kinds and what is no product", () => {
     expect(expectedToChange(null)).toBe(false);
   });
 
-  it("tells test, build and script code from the product", () => {
+  it("tells test, config and mock code from the product", () => {
     expect(isTestModule("apps/loans-tests")).toBe(true);
     expect(isTestModule("apps/audit")).toBe(false);
-    expect(isNonProduct("scripts", { name: "Reset the database" })).toBe(true);
+    expect(isNonProduct("app-config", { name: "Feature flags" })).toBe(true);
     expect(isNonProduct("apps/loans", { name: "Mock lender data" })).toBe(true);
+    // A name that says "test" with real code behind it is product.
     expect(
-      isNonProduct("apps/loans", { name: "Data fix", code: [{ path: "tools/fix.sh", line: 1 }] }),
+      isNonProduct("apps/loans", {
+        name: "Serviceability test",
+        code: [{ path: "src/Svc.java", line: 1 }],
+      }),
+    ).toBe(false);
+    expect(
+      isNonProduct("apps/loans", {
+        name: "Lender stub",
+        code: [{ path: "src/mocks/Lender.java", line: 1 }],
+      }),
     ).toBe(true);
     expect(
       isNonProduct("apps/loans", {

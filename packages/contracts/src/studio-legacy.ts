@@ -31,7 +31,7 @@ export type StudioCodeRef = z.infer<typeof StudioCodeRef>;
 export const StudioRuleKind = z.enum(["policy", "calculation", "validation", "ux", "technical"]);
 export type StudioRuleKind = z.infer<typeof StudioRuleKind>;
 
-/** Whether a rule of this kind is expected to change in the new app, so it isn't compared. */
+/** Rules of these kinds are expected to change in a modernisation, so they aren't compared. */
 export const expectedToChange = (kind: StudioRuleKind | null | undefined): boolean =>
   kind === "ux" || kind === "technical";
 
@@ -44,7 +44,10 @@ export const StudioLegacyRule = z.object({
   newStatement: Text(1_000).nullable().default(null),
   /** For a retired rule: why it goes. */
   reason: Text(1_000).nullable().default(null),
-  /** Its kind, once told apart; null (or absent) is compared like a business rule. */
+  /**
+   * Its kind: only business rules (policy, calculation, validation) must carry over. Null (or
+   * absent) is not told apart yet, and is compared like a business rule.
+   */
   kind: StudioRuleKind.nullable().catch(null).optional(),
 });
 export type StudioLegacyRule = z.infer<typeof StudioLegacyRule>;

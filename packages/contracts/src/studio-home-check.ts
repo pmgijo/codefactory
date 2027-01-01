@@ -38,32 +38,31 @@ export function isTestCode(f: Partial<Pick<StudioLegacyFeature, "name" | "code">
   return paths.length > 0 && paths.every((p) => TEST_PATH.test(p));
 }
 
-const TEST_MODULE =
-  /(^|[/_.-])(tests?|specs?|e2e|mocks?|fixtures?|stubs?|fakes?|testing|testutils?|test-?utils?|test-?data|sample-?data)([/_.-]|$)/i;
+/** A module of the old app that holds only tests, fixtures, mocks or samples, by its name. */
+export const isTestModule = (module: string) =>
+  /(^|[\s/_-])(tests?|testing|fixtures?|mocks?|samples?)([\s/_-]|$)/i.test(module);
 
-/** A module of the old app that holds only tests, mocks or fixtures, by its folder's name. */
-export const isTestModule = (module: string) => TEST_MODULE.test(module) || isTestPath(module);
+/** A module that holds the app's configuration rather than its behaviour. */
+export const CONFIG_MODULE = /(^|[\s/_-])(configs?|configuration)([\s/_-]|$)/i;
 
-/** A module that builds, ships or scripts the app rather than being it. */
-export const CONFIG_MODULE =
-  /(^|\/)(build|builds|deploy|deployment|infra|infrastructure|ci|docker|devops|scripts?|devtools|dev-?tools|dev-?scripts)(\/|$)/i;
-
-/** A file that is a developer's script or build and deploy setup, not product code. */
+/** A file that is settings, a service definition, an environment, or a mock, stub or sample. */
 export const NOT_PRODUCT_PATH =
-  /(^|\/)(scripts?|devtools|dev-?tools|dev-?scripts|\.github|\.gitlab|\.circleci|docker|deploy|infra)\/|(^|\/)(Makefile|Dockerfile|Jenkinsfile|gulpfile\.[a-z]+|Gruntfile\.[a-z]+)$|\.(sh|bash|ps1|bat|cmd)$/i;
+  /\.(properties|ya?ml|ini|env|conf|cfg|toml|wsdl|xsd|json)$|environment|(^|[/\\._-])(mock|stub|fake|fixture|sample)s?([/\\._-]|$)/i;
 
 /**
- * Whether an old feature is no product feature: it lives in a test module or in one that builds or
- * scripts the app, is test code, or only developer scripts and build files show it. It is never
- * put on a capability, compared, traced or handed over. One rule for the server and the web.
+ * A feature that is no feature of the product: from a test, fixture or config module, or all its
+ * code sits in tests, mocks, configuration or service definitions. Never matched, compared,
+ * counted or handed over.
  */
 export function isNonProduct(
   module: string,
   f: Partial<Pick<StudioLegacyFeature, "name" | "code">>,
 ): boolean {
-  if (isTestModule(module) || CONFIG_MODULE.test(module) || isTestCode(f)) return true;
+  if (isTestModule(module) || CONFIG_MODULE.test(module)) return true;
   const paths = (f.code ?? []).map((r) => r.path);
-  return paths.length > 0 && paths.every((p) => NOT_PRODUCT_PATH.test(p));
+  // A name that says "test" counts only with no code to show otherwise.
+  if (paths.length === 0) return isTestCode(f);
+  return paths.every((p) => isTestPath(p) || NOT_PRODUCT_PATH.test(p));
 }
 
 /**
