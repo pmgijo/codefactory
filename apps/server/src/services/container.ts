@@ -107,6 +107,7 @@ import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
 import { studioEvalChecks, studioEvalFixes } from "./studio/evals-checks";
 import { studioGold } from "./studio/evals-gold";
+import { studioMapping } from "./studio/evals-mapping";
 import { StudioStore } from "./studio/store";
 import { productStudioOn, StudioService } from "./studio/studio-service";
 import { recordStudioUsage, studioUsageTotals } from "./studio/usage-ledger";
@@ -986,6 +987,7 @@ export function createServices(opts: ServicesOptions): AppServices {
       checks: (projectId) => studioEvalChecks(studio, projectId),
       summarise: (projectId, wrong) => studioEvalFixes(studio, projectId, wrong),
       gold: studioGold(studio),
+      mapping: studioMapping(studio),
       log: opts.log,
     }),
     browser,

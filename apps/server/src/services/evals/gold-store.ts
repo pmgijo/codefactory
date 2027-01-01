@@ -4,8 +4,11 @@ import {
   type DraftGoldRequest,
   type GoldCandidate,
   type GoldItem,
+  GoldItem as GoldItemSchema,
   GoldSet,
   type GoldVerdict,
+  goldItemId,
+  type ImportGoldRequest,
   type ReviewGoldRequest,
   SOURCE_VERSION,
 } from "@codefactory/contracts";
@@ -127,6 +130,50 @@ export class GoldStore {
         change((s) => ({ ...s, status: "failed", step: "", error: String(error).slice(0, 1_000) })),
       )
       .finally(() => this.drafting.delete(projectId));
+  }
+
+  /**
+   * Load drafts an agent made elsewhere as unreviewed items, beside the ones already here: an item
+   * of the same id takes the new draft and keeps the person's review. 409 while a draft runs.
+   */
+  importItems(projectId: string, req: ImportGoldRequest): number {
+    if (this.drafting.has(projectId))
+      throw conflict("A ground truth is being drafted", "gold_drafting");
+    const was = this.read(projectId);
+    const items = new Map((was?.items ?? []).map((i) => [i.id, i]));
+    for (const raw of req.items) {
+      const id = raw.id ?? goldItemId(raw);
+      const before = items.get(id);
+      const fresh = GoldItemSchema.parse({ ...raw, id });
+      items.set(
+        id,
+        before?.review
+          ? {
+              ...fresh,
+              review: before.review,
+              truth: before.truth,
+              truthOldAt: before.truthOldAt,
+              truthNewAt: before.truthNewAt,
+              note: before.note,
+              reviewedAt: before.reviewedAt,
+            }
+          : fresh,
+      );
+    }
+    const all = [...items.values()].slice(0, 500);
+    this.write(projectId, {
+      capabilityIds: [
+        ...new Set([...(was?.capabilityIds ?? []), ...all.map((i) => i.capabilityId)]),
+      ].slice(0, 10),
+      status: "ready",
+      step: "",
+      error: null,
+      draftedAt: this.now().toISOString(),
+      version: SOURCE_VERSION,
+      commit: was?.commit ?? null,
+      items: all,
+    });
+    return req.items.length;
   }
 
   review(projectId: string, req: ReviewGoldRequest): void {

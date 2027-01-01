@@ -12,15 +12,21 @@ import {
   type EvalsView,
   EvalsView as EvalsViewSchema,
   type EvalVerdict,
+  type ImportGoldRequest,
+  type ImportMappingRequest,
   type MarkEvalRequest,
   type ReviewGoldRequest,
+  type ReviewManyMappingRequest,
+  type ReviewMappingRequest,
   SOURCE_VERSION,
   scoreGold,
+  scoreMapping,
   verdictOf,
 } from "@codefactory/contracts";
 import { writeFileAtomicSync } from "../../replace-file";
 import { conflict, notFound } from "../errors";
 import { type GoldPort, GoldStore } from "./gold-store";
+import { type MappingPort, MappingStore } from "./mapping-store";
 
 /**
  * Evals: how often an agent step's saved results are right, checked again against the real code.
@@ -70,6 +76,8 @@ export interface EvalsDeps {
   log?: (line: string) => void;
   /** The ground truth's drafting and the compare's answers to it. */
   gold?: GoldPort;
+  /** The capabilities and matching's places, for the feature-to-capability ground truth. */
+  mapping?: MappingPort;
 }
 
 /** The check name that scores the ground truth alone, with no agent call. */
@@ -83,8 +91,10 @@ export class EvalsService {
   private readonly running = new Set<string>();
   private commit: Promise<string | null> | null = null;
   private readonly gold: GoldStore;
+  private readonly mapping: MappingStore;
 
   constructor(private readonly deps: EvalsDeps) {
+    this.mapping = new MappingStore(deps.dir, () => this.now(), deps.log);
     this.gold = new GoldStore(
       deps.dir,
       deps.gold,
@@ -110,7 +120,49 @@ export class EvalsService {
       running: this.running.has(projectId),
       gold: this.gold.read(projectId),
       goldCandidates: this.deps.gold ? this.gold.candidates(projectId) : [],
+      ...this.mappingView(projectId),
     });
+  }
+
+  /** The mapping ground truth, matching scored against it (plain comparing), and the options. */
+  private mappingView(projectId: string) {
+    const mapping = this.mapping.read(projectId);
+    const port = this.deps.mapping;
+    try {
+      return {
+        mapping,
+        mappingScore:
+          port && mapping?.items.some((i) => i.review)
+            ? scoreMapping(mapping.items, port.matched(projectId))
+            : null,
+        mappingOptions: port?.options(projectId) ?? [],
+      };
+    } catch (error) {
+      this.deps.log?.(`evals: mapping of ${projectId}: ${String(error)}`);
+      return { mapping, mappingScore: null, mappingOptions: [] };
+    }
+  }
+
+  /** Load drafted verdicts as unreviewed ground truth items. */
+  importGold(projectId: string, req: ImportGoldRequest): EvalsView {
+    this.gold.importItems(projectId, req);
+    return this.view(projectId);
+  }
+
+  importMapping(projectId: string, req: ImportMappingRequest): EvalsView {
+    this.mapping.importItems(projectId, req);
+    return this.view(projectId);
+  }
+
+  reviewMapping(projectId: string, req: ReviewMappingRequest): EvalsView {
+    this.mapping.review(projectId, req);
+    return this.view(projectId);
+  }
+
+  /** Mark many drafted places right at once. */
+  confirmMapping(projectId: string, req: ReviewManyMappingRequest): EvalsView {
+    this.mapping.confirmMany(projectId, req);
+    return this.view(projectId);
   }
 
   /** Draft the ground truth for some capabilities, in the background. */

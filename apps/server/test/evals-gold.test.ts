@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GoldItem, type GoldVerdict } from "@codefactory/contracts";
+import { GoldItem, type GoldVerdict, ImportGoldRequest } from "@codefactory/contracts";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { EvalsService, GOLD_CHECK } from "../src/services/evals/evals-service";
 import type { GoldPort } from "../src/services/evals/gold-store";
@@ -97,5 +97,41 @@ describe("ground truth", () => {
         { truth: "different", got: null, n: 1 },
       ]),
     );
+  });
+
+  it("imports agent-drafted verdicts as unreviewed drafts, keeping reviews of the same rules", () => {
+    const evals = new EvalsService({ dir, checks: () => [] });
+    evals.importGold(
+      "p2",
+      ImportGoldRequest.parse({
+        items: [
+          { capabilityId: "cap", ruleId: "r1", subject: "Rule r1", draft: "matches" },
+          { capabilityId: "cap", ruleId: "r2", subject: "Rule r2", draft: "missing" },
+        ],
+      }),
+    );
+    const first = evals.view("p2").gold;
+    expect(first?.status).toBe("ready");
+    expect(first?.items.map((i) => [i.id, i.draft, i.review])).toEqual([
+      ["cap|r1", "matches", null],
+      ["cap|r2", "missing", null],
+    ]);
+    evals.reviewGold("p2", {
+      itemId: "cap|r1",
+      review: "wrong",
+      truth: "different",
+      truthOldAt: null,
+      truthNewAt: null,
+      note: "",
+    });
+    evals.importGold(
+      "p2",
+      ImportGoldRequest.parse({
+        items: [{ capabilityId: "cap", ruleId: "r1", subject: "Rule r1", draft: "replaced" }],
+      }),
+    );
+    const again = evals.view("p2").gold?.items.find((i) => i.id === "cap|r1");
+    expect(again).toMatchObject({ draft: "replaced", review: "wrong", truth: "different" });
+    expect(evals.view("p2").gold?.items).toHaveLength(2);
   });
 });

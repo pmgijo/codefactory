@@ -18,12 +18,16 @@ import {
   type EvalsView,
   HandStudioStoriesRequest,
   type HandStudioStoriesResponse,
+  ImportGoldRequest,
+  ImportMappingRequest,
   KeepInFocusRequest,
   MarkEvalRequest,
   MarkStudioNewRequest,
   RecompareStudioParityRequest,
   RestoreStudioScopesRequest,
   ReviewGoldRequest,
+  ReviewManyMappingRequest,
+  ReviewMappingRequest,
   ReworkStudioChangeRequest,
   RunEvalsRequest,
   RunStudioHomeCheckRequest,
@@ -324,6 +328,19 @@ export function projectStudioRoutes(s: AppServices) {
       )
       .post("/:id/studio/evals/gold/review", jsonBody(ReviewGoldRequest), (c) =>
         c.json<EvalsView>(s.evals.reviewGold(id(c), c.req.valid("json"))),
+      )
+      .post("/:id/studio/evals/gold/import", jsonBody(ImportGoldRequest), (c) =>
+        c.json<EvalsView>(s.evals.importGold(id(c), c.req.valid("json"))),
+      )
+      // The feature-to-capability ground truth: imported drafts, reviewed one or many at a time.
+      .post("/:id/studio/evals/mapping/import", jsonBody(ImportMappingRequest), (c) =>
+        c.json<EvalsView>(s.evals.importMapping(id(c), c.req.valid("json"))),
+      )
+      .post("/:id/studio/evals/mapping/review", jsonBody(ReviewMappingRequest), (c) =>
+        c.json<EvalsView>(s.evals.reviewMapping(id(c), c.req.valid("json"))),
+      )
+      .post("/:id/studio/evals/mapping/confirm", jsonBody(ReviewManyMappingRequest), (c) =>
+        c.json<EvalsView>(s.evals.confirmMapping(id(c), c.req.valid("json"))),
       )
       .post("/:id/studio/legacy/scan", jsonBody(ScanLegacyModuleRequest), (c) =>
         c.json<StudioView>(wire(s.studio.legacy.scan(id(c), c.req.valid("json").module))),
