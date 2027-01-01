@@ -5,13 +5,15 @@ import {
   type StudioCodebase,
   type StudioEvidence,
 } from "./studio-evidence";
-import type {
-  StudioCodeRef,
-  StudioContract,
-  StudioLegacyModule,
-  StudioParity,
-  StudioParityItem,
-  StudioValueTrace,
+import { isNonProduct } from "./studio-home-check";
+import {
+  expectedToChange,
+  type StudioCodeRef,
+  type StudioContract,
+  type StudioLegacyModule,
+  type StudioParity,
+  type StudioParityItem,
+  type StudioValueTrace,
 } from "./studio-legacy";
 
 /**
@@ -35,14 +37,33 @@ export type TraceParity =
   | "unmatched"
   | "new";
 
+/** How far a feature's live rules are settled by the compare (rules expected to change aside). */
+export interface TraceCoverage {
+  total: number;
+  /** Matches, or the compare found no gap. */
+  done: number;
+  different: number;
+  missing: number;
+  /** Not compared, not accounted for, only in the new app, or a verdict no file shows yet. */
+  unsettled: number;
+}
+
 export interface TraceFeature {
   id: string;
   name: string;
   module: string;
   oldAt: string;
-  /** What does it in the new app, or empty when nothing does yet. */
+  /** The capability it belongs to in the new app, or empty for one marked not applicable. */
   newName: string;
+  /** The first place the compare saw its rules in the new app, or the capability's own file. */
   newAt: string;
+  /** Where the compare found its rules done in the new app (matches), as "path:line". */
+  doneAt: string[];
+  /** Its rules, each with the compare's status: the feature mapped to its set of rules. */
+  rules: { id: string; status: TraceRule["status"] }[];
+  coverage: TraceCoverage;
+  /** The coverage in words: "3 of 5 rules done · 1 different · 1 missing · 0 not settled". */
+  summary: string;
   mark: TraceMark;
   /** The person's call, when they made one: "retire" is "Not applicable". */
   treatment: "carry" | "retire" | null;
@@ -55,9 +76,15 @@ export interface TraceRule {
   /**
    * Its compare point's verdict; `no-gap` when its part was compared and the compare said the new
    * app does the same; `unaccounted` when its part was compared but the compare said nothing of
-   * it; `not-compared` when its part hasn't been compared.
+   * it; `not-compared` when its part hasn't been compared; `expected-change` for a rule about the
+   * old screens or plumbing (`expectedToChange`), which isn't compared.
    */
-  status: StudioParityItem["result"] | "no-gap" | "unaccounted" | "not-compared";
+  status:
+    | StudioParityItem["result"]
+    | "no-gap"
+    | "unaccounted"
+    | "not-compared"
+    | "expected-change";
   oldAt: string;
   newAt: string;
   oldSays: string;
@@ -139,7 +166,30 @@ const NEXT: Record<TraceRule["status"], string> = {
   unaccounted:
     "Its part was compared but the compare said nothing of it: check it, or compare the capability again.",
   "not-compared": "Not compared yet: comparing the capability checks it.",
+  "expected-change":
+    "Expected to change in the new app: about the old screens or plumbing, not compared.",
 };
+
+/** A feature's coverage from its rules' statuses, rules expected to change left out. */
+export function coverageOf(statuses: TraceRule["status"][], unsure: boolean[] = []): TraceCoverage {
+  const c: TraceCoverage = { total: 0, done: 0, different: 0, missing: 0, unsettled: 0 };
+  statuses.forEach((s, i) => {
+    if (s === "expected-change") return;
+    c.total += 1;
+    if (unsure[i]) c.unsettled += 1;
+    else if (s === "matches" || s === "no-gap") c.done += 1;
+    else if (s === "different") c.different += 1;
+    else if (s === "missing") c.missing += 1;
+    else c.unsettled += 1;
+  });
+  return c;
+}
+
+/** The coverage as one line, as the trace and its file show it. */
+export const coverageLine = (c: TraceCoverage): string =>
+  c.total === 0
+    ? "No rules recorded"
+    : `${c.done} of ${c.total} rules done · ${c.different} different · ${c.missing} missing · ${c.unsettled} not settled`;
 
 const pathOf = (location: string) => location.replace(/:\d+(?::\d+)?$/, "").replace(/^\.\//, "");
 
@@ -242,11 +292,16 @@ export function traceParity(a: {
   return "matches";
 }
 
-/** Ids of the rules of old features the person marked not applicable. */
+/**
+ * Ids of the rules that never count as gaps: those of old features the person marked not
+ * applicable, and of features that are no product (`isNonProduct`).
+ */
 export function notApplicableRules(inventory: StudioLegacyModule[]): Set<string> {
   return new Set(
     inventory.flatMap((m) =>
-      m.features.filter((f) => f.treatment === "retire").flatMap((f) => f.rules.map((r) => r.id)),
+      m.features
+        .filter((f) => f.treatment === "retire" || isNonProduct(m.module, f))
+        .flatMap((f) => f.rules.map((r) => r.id)),
     ),
   );
 }
@@ -265,17 +320,39 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       ...[...filePaths].map((p) => unitOf(p, profiles)).filter((u): u is string => Boolean(u)),
     ]),
   ];
+  // What is no product (test and script modules, test-like features) is never traced.
   const own = inventory.flatMap((m) =>
     m.features
       .filter(
-        (f) => f.capabilityId === cap.id || (!f.capabilityId && f.suggestedCapabilityId === cap.id),
+        (f) =>
+          (f.capabilityId === cap.id || (!f.capabilityId && f.suggestedCapabilityId === cap.id)) &&
+          !isNonProduct(m.module, f),
       )
       .map((f) => ({ m, f })),
   );
   const firstNew = files.refs[0] ?? "";
+  const byRule = new Map(items.filter((i) => i.ruleId).map((i) => [i.ruleId, i]));
+  const done = input.parity?.status === "done" ? input.parity : null;
+  const same = new Set(done?.same ?? []);
+  const covered = new Set(done?.covered ?? []);
+  const statusOf = (r: StudioLegacyModule["features"][number]["rules"][number]) => {
+    const i = byRule.get(r.id);
+    const status: TraceRule["status"] = expectedToChange(r.kind)
+      ? "expected-change"
+      : (i?.result ??
+        (same.has(r.id) ? "no-gap" : covered.has(r.id) ? "unaccounted" : "not-compared"));
+    return { i, status };
+  };
   const features: TraceFeature[] = own.map(({ m, f }) => {
     const sure = f.capabilityId === cap.id;
     const seen = items.find((i) => i.current && f.rules.some((r) => r.id === i.ruleId));
+    const liveRules = f.treatment === "retire" ? [] : f.rules.filter((r) => r.status !== "retired");
+    const settled = liveRules.map((r) => ({ id: r.id, ...statusOf(r) }));
+    const found = settled.filter((x) => x.status === "matches" && x.i?.current);
+    const coverage = coverageOf(
+      settled.map((x) => x.status),
+      settled.map((x) => Boolean(x.i?.unsure)),
+    );
     return {
       id: f.id,
       name: f.name,
@@ -283,24 +360,21 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
       oldAt: refText(f.code[0]),
       newName: f.treatment === "retire" ? "" : cap.name,
       newAt: refText(seen?.current) || firstNew,
+      doneAt: [...new Set(found.map((x) => refText(x.i?.current)))].slice(0, 6),
+      rules: settled.map((x) => ({ id: x.id, status: x.status })),
+      coverage,
+      summary: coverageLine(coverage),
       mark: sure ? (seen?.confidence === "high" ? "confirmed" : "guess") : "guess",
       treatment: f.treatment,
       reason: f.retireReason ?? "",
     };
   });
   const live = own.filter(({ f }) => f.treatment !== "retire");
-  const byRule = new Map(items.filter((i) => i.ruleId).map((i) => [i.ruleId, i]));
-  const done = input.parity?.status === "done" ? input.parity : null;
-  const same = new Set(done?.same ?? []);
-  const covered = new Set(done?.covered ?? []);
   const rules: TraceRule[] = live.flatMap(({ f }) =>
     f.rules
       .filter((r) => r.status !== "retired")
       .map((r) => {
-        const i = byRule.get(r.id);
-        const status: TraceRule["status"] =
-          i?.result ??
-          (same.has(r.id) ? "no-gap" : covered.has(r.id) ? "unaccounted" : "not-compared");
+        const { i, status } = statusOf(r);
         return {
           id: r.id,
           text: r.status === "changed" && r.newStatement ? r.newStatement : r.statement,

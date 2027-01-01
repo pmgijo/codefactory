@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   capabilityLegacy,
   capabilityTrace,
+  coverageLine,
   legacyLines,
   MarkStudioNewRequest,
+  notApplicableRules,
   StudioCapability,
   StudioLegacyModule,
   StudioParity,
@@ -267,5 +269,69 @@ describe("a capability's trace", () => {
       done: 2,
       total: 5,
     });
+  });
+
+  it("maps each feature to its rules with their coverage, and leaves out what is no product", () => {
+    const inv = [
+      StudioLegacyModule.parse({
+        ...inventory[0],
+        features: [
+          {
+            ...inventory[0]?.features[0],
+            rules: [
+              ...(inventory[0]?.features[0]?.rules ?? []),
+              { id: "BR-LOANS-003", statement: "The button is blue", kind: "ux" },
+              { id: "BR-LOANS-004", statement: "Round down", kind: "calculation" },
+            ],
+          },
+          {
+            id: "LF-2",
+            name: "Test fixtures for loans",
+            capabilityId: "cap.topup",
+            rules: [{ id: "BR-LOANS-009", statement: "Seed five loans" }],
+          },
+        ],
+      }),
+    ];
+    const t = capabilityTrace({
+      capability,
+      area: "Assessment",
+      inventory: inv,
+      parity: StudioParity.parse({
+        ...parity,
+        items: [
+          ...parity.items,
+          {
+            ...parity.items[0],
+            id: "p2",
+            subject: "Round down",
+            result: "matches",
+            ruleId: "BR-LOANS-004",
+            current: { path: "apps/topup/round.ts", line: 2 },
+          },
+          { ...parity.items[0], id: "p9", result: "missing", ruleId: "BR-LOANS-009" },
+        ],
+      }),
+      evidence: [],
+      profiles: [],
+      asIs: [],
+    });
+    // The test-like feature is neither traced nor a gap.
+    expect(t.features.map((f) => f.id)).toEqual(["LF-1"]);
+    expect(notApplicableRules(inv).has("BR-LOANS-009")).toBe(true);
+    const f = t.features[0];
+    expect(f?.rules).toEqual([
+      { id: "BR-LOANS-001", status: "different" },
+      { id: "BR-LOANS-002", status: "not-compared" },
+      { id: "BR-LOANS-003", status: "expected-change" },
+      { id: "BR-LOANS-004", status: "matches" },
+    ]);
+    expect(f?.coverage).toEqual({ total: 3, done: 1, different: 1, missing: 0, unsettled: 1 });
+    expect(f?.summary).toBe("1 of 3 rules done · 1 different · 0 missing · 1 not settled");
+    expect(f?.doneAt).toEqual(["apps/topup/round.ts:2"]);
+    expect(t.rules.find((r) => r.id === "BR-LOANS-003")?.next).toMatch(/Expected to change/);
+    expect(coverageLine({ total: 0, done: 0, different: 0, missing: 0, unsettled: 0 })).toBe(
+      "No rules recorded",
+    );
   });
 });

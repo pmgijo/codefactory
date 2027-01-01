@@ -38,6 +38,34 @@ export function isTestCode(f: Partial<Pick<StudioLegacyFeature, "name" | "code">
   return paths.length > 0 && paths.every((p) => TEST_PATH.test(p));
 }
 
+const TEST_MODULE =
+  /(^|[/_.-])(tests?|specs?|e2e|mocks?|fixtures?|stubs?|fakes?|testing|testutils?|test-?utils?|test-?data|sample-?data)([/_.-]|$)/i;
+
+/** A module of the old app that holds only tests, mocks or fixtures, by its folder's name. */
+export const isTestModule = (module: string) => TEST_MODULE.test(module) || isTestPath(module);
+
+/** A module that builds, ships or scripts the app rather than being it. */
+export const CONFIG_MODULE =
+  /(^|\/)(build|builds|deploy|deployment|infra|infrastructure|ci|docker|devops|scripts?|devtools|dev-?tools|dev-?scripts)(\/|$)/i;
+
+/** A file that is a developer's script or build and deploy setup, not product code. */
+export const NOT_PRODUCT_PATH =
+  /(^|\/)(scripts?|devtools|dev-?tools|dev-?scripts|\.github|\.gitlab|\.circleci|docker|deploy|infra)\/|(^|\/)(Makefile|Dockerfile|Jenkinsfile|gulpfile\.[a-z]+|Gruntfile\.[a-z]+)$|\.(sh|bash|ps1|bat|cmd)$/i;
+
+/**
+ * Whether an old feature is no product feature: it lives in a test module or in one that builds or
+ * scripts the app, is test code, or only developer scripts and build files show it. It is never
+ * put on a capability, compared, traced or handed over. One rule for the server and the web.
+ */
+export function isNonProduct(
+  module: string,
+  f: Partial<Pick<StudioLegacyFeature, "name" | "code">>,
+): boolean {
+  if (isTestModule(module) || CONFIG_MODULE.test(module) || isTestCode(f)) return true;
+  const paths = (f.code ?? []).map((r) => r.path);
+  return paths.length > 0 && paths.every((p) => NOT_PRODUCT_PATH.test(p));
+}
+
 /**
  * Whether an old feature counts for the focus: its tags say so, the check didn't set it aside,
  * and it isn't test code.

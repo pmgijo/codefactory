@@ -23,6 +23,18 @@ export type StudioCodeRef = z.infer<typeof StudioCodeRef>;
  * acceptance criterion, carrying the id, of the stories that carry the feature over. A changed
  * rule keeps the old statement beside the new; a retired one carries the reason.
  */
+/**
+ * What kind of rule an old rule is: business rules (policy, calculation, validation) are compared;
+ * rules about the old screens (ux) or the plumbing (technical) are expected to change in the new
+ * app and aren't compared.
+ */
+export const StudioRuleKind = z.enum(["policy", "calculation", "validation", "ux", "technical"]);
+export type StudioRuleKind = z.infer<typeof StudioRuleKind>;
+
+/** Whether a rule of this kind is expected to change in the new app, so it isn't compared. */
+export const expectedToChange = (kind: StudioRuleKind | null | undefined): boolean =>
+  kind === "ux" || kind === "technical";
+
 export const StudioLegacyRule = z.object({
   id: Text(60).min(1),
   statement: Text(1_000).min(1),
@@ -32,6 +44,8 @@ export const StudioLegacyRule = z.object({
   newStatement: Text(1_000).nullable().default(null),
   /** For a retired rule: why it goes. */
   reason: Text(1_000).nullable().default(null),
+  /** Its kind, once told apart; null (or absent) is compared like a business rule. */
+  kind: StudioRuleKind.nullable().catch(null).optional(),
 });
 export type StudioLegacyRule = z.infer<typeof StudioLegacyRule>;
 

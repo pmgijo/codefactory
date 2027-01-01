@@ -1,3 +1,4 @@
+import { isNonProduct } from "./studio-home-check";
 import type {
   StudioCodeRef,
   StudioContract,
@@ -32,7 +33,7 @@ export function epicLegacy(epicId: string, inventory: StudioLegacyModule[]): Epi
   const out: EpicLegacy = { features: [], featureIds: [], rules: [], retired: [], contracts: [] };
   for (const mod of inventory) {
     for (const f of mod.features) {
-      if (f.epicId !== epicId || f.treatment === "retire") continue;
+      if (f.epicId !== epicId || f.treatment === "retire" || isNonProduct(mod.module, f)) continue;
       out.features.push(`${f.id} ${f.name}`);
       out.featureIds.push(f.id);
       for (const r of f.rules) (r.status === "retired" ? out.retired : out.rules).push(r);
@@ -110,7 +111,12 @@ export function capabilityLegacy(
   const out: EpicLegacy = { features: [], featureIds: [], rules: [], retired: [], contracts: [] };
   for (const mod of inventory) {
     for (const f of mod.features) {
-      if (f.capabilityId !== capabilityId || f.treatment === "retire") continue;
+      if (
+        f.capabilityId !== capabilityId ||
+        f.treatment === "retire" ||
+        isNonProduct(mod.module, f)
+      )
+        continue;
       out.features.push(`${f.id} ${f.name}`);
       out.featureIds.push(f.id);
       for (const r of f.rules) (r.status === "retired" ? out.retired : out.rules).push(r);
@@ -137,6 +143,7 @@ const STATUS: Record<string, string> = {
   "no-gap": "No gap found",
   unaccounted: "Not accounted for",
   "not-compared": "Not compared",
+  "expected-change": "Expected to change",
 };
 
 const cell = (s: string) => s.replaceAll("|", "\\|").replaceAll("\n", " ") || "-";
@@ -160,7 +167,7 @@ export function traceMarkdown(t: CapabilityTrace): string {
       ? ["No feature of the old app is matched to this capability."]
       : t.features.map(
           (f) =>
-            `- ${f.id} ${f.name} (${f.oldAt || f.module}) -> ${f.treatment === "retire" ? `not applicable${f.reason ? `: ${f.reason}` : ""}` : `${f.newAt || "not in the new app yet"} [${MARK[f.mark]}]`}`,
+            `- ${f.id} ${f.name} (${f.oldAt || f.module}) -> ${f.treatment === "retire" ? `not applicable${f.reason ? `: ${f.reason}` : ""}` : `${f.newName || "not in the new app yet"}: ${f.summary} [${MARK[f.mark]}]`}`,
         )),
     "",
     "## Business rules",
@@ -244,6 +251,8 @@ const SAYS: Record<string, string> = {
   different: "the new app does it differently",
   missing: "not found in the new app",
   "only-new": "only the new app does it",
+  "expected-change":
+    "expected to change in the new app (about the old screens or plumbing), not compared",
 };
 
 const more = (n: number, what: string, t: CapabilityTrace) =>
