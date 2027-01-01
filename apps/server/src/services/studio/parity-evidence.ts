@@ -5,30 +5,20 @@ import { isTestPath, type StudioParityItem } from "@codefactory/contracts";
 /**
  * Whether a compare point rests on real evidence. A verdict needs a real file on each side it
  * speaks of: not a folder, not a test, and on the old side not a config file standing in for the
- * code that does the work (seed data the app loads does count). A missing point counts only once the whole new app was searched for
+ * code that does the work (the new app's seed data counts). A missing point counts only once the whole new app was searched for
  * it, and one only in the new app only once the whole old app was. Otherwise the point is Unsure:
  * neither a gap nor a match. Worked out from files on disk, with no agent asked.
  */
 
 const CONFIG = /\.(properties|ya?ml|ini|env|conf|cfg|toml|json)$/i;
-const SEED =
-  /(^|\/)(seeds?|seeders?|seed-?data|reference-?data)(\/|$)|(^|\/)[^/]*[._-]seeds?[._-][^/]*$|(^|\/)seeds?[._-][^/]*$|\.seed\.[a-z]+$/i;
+/** Seed data of the new app (files under a seeds folder): what it holds, it does. New side only. */
+export const NEW_DATA = /(^|\/)seeds?\/.+\.(json|ya?ml)$/i;
 
-/**
- * Seed data the app loads (statuses, types, reference values, default settings): what it holds is
- * behaviour the person sees, so it counts as evidence, whatever its format. Not a test's fixtures.
- */
-export const isSeedPath = (path: string) => SEED.test(path) && !isTestPath(path);
+/** A config file: settings, not the code that does the work. */
+export const isConfigPath = (path: string) => CONFIG.test(path);
 
-/** Seed data of the new app that stands as evidence, as a compare's searches read it. */
-export const NEW_DATA = SEED;
-
-/** A config file: settings, not the code that does the work. Seed data is not config. */
-export const isConfigPath = (path: string) => CONFIG.test(path) && !isSeedPath(path);
-
-/** A path that can stand as proof of behaviour: code or seed data, not config and not a test. */
-export const isProofPath = (path: string) =>
-  isSeedPath(path) || (!isConfigPath(path) && !isTestPath(path));
+/** A path that can stand as proof of behaviour: code, not config and not a test. */
+export const isProofPath = (path: string) => !isConfigPath(path) && !isTestPath(path);
 
 export const UNSURE = {
   config: "The old app's side rests on a config file, not code that does the work.",
@@ -40,11 +30,12 @@ export const UNSURE = {
     "The whole old app wasn't searched for it yet: Compare again searches the old app for it.",
 };
 
-/** A file (not a folder) inside `root`, and not a test. */
-function realFile(root: string, path: string | undefined): boolean {
+/** A file (not a folder) inside `root`, and not a test; with `data`, the new app's seed data too. */
+function realFile(root: string, path: string | undefined, data = false): boolean {
   if (!path || isAbsolute(path)) return false;
   const rel = normalize(path).replace(/^\.\//, "");
-  if (rel.startsWith("..") || !isProofPath(rel)) return false;
+  const seed = data && NEW_DATA.test(rel.split("\\").join("/"));
+  if (rel.startsWith("..") || !(isProofPath(rel) || seed)) return false;
   try {
     const abs = join(root, rel);
     return existsSync(abs) && statSync(abs).isFile();
@@ -61,7 +52,7 @@ export function unsureOf(
   if (i.contractId) return null;
   if (i.result !== "only-new" && i.legacy && isConfigPath(i.legacy.path)) return UNSURE.config;
   const oldOk = realFile(roots.legacy, i.legacy?.path);
-  const newOk = realFile(roots.current, i.current?.path);
+  const newOk = realFile(roots.current, i.current?.path, true);
   switch (i.result) {
     case "matches":
     case "different":

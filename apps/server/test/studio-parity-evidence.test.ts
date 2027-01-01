@@ -18,6 +18,8 @@ for (const f of [
   "old/env.properties",
   "new/src/rules.ts",
   "new/src/rules.test.ts",
+  "new/db/seeds/loan-statuses.json",
+  "old/db/seeds/loan-statuses.json",
 ]) {
   mkdirSync(join(dir, f, ".."), { recursive: true });
   writeFileSync(join(dir, f), "x");
@@ -64,11 +66,12 @@ describe("evidence behind a compare verdict", () => {
     expect(unsureOf({ ...onlyNew, wide: true }, roots)).toBeNull();
   });
 
-  it("counts seed data the app loads as evidence, and reads rule ids loosely", () => {
-    expect(isProofPath("db/seeds/loan-statuses.json")).toBe(true);
+  it("counts seed data as evidence on the new side only, and reads rule ids loosely", () => {
+    const seed = { path: "db/seeds/loan-statuses.json", line: 1 };
+    expect(unsureOf(point({ current: seed }), roots)).toBeNull();
+    expect(unsureOf(point({ legacy: seed }), roots)).toBe(UNSURE.config);
+    expect(isProofPath("db/seeds/loan-statuses.json")).toBe(false);
     expect(isProofPath("prisma/seed.ts")).toBe(true);
-    expect(isProofPath("src/data/statuses.seed.sql")).toBe(true);
-    expect(isProofPath("test/fixtures/seeds/loans.json")).toBe(false);
     expect(isProofPath("config/app.json")).toBe(false);
     const ids = ["BR-LOANS-001", "BR-LOANS-010"];
     expect(ruleIdIn("br-loans-1", ids)).toBe("BR-LOANS-001");

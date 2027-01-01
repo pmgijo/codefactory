@@ -70,7 +70,8 @@ export async function confirmPoints(
   const open: number[] = [];
   for (const [k, p] of points.entries()) {
     const root = p.look === "new" ? roots.current : roots.legacy;
-    const code = await pointCode(root, p.look === "new" ? units : [], p, { prefer });
+    const newApp = p.look === "new";
+    const code = await pointCode(root, newApp ? units : [], p, newApp, newApp ? prefer : []);
     found[k] = code;
     if (code.length === 0) {
       answers[k] = { found: false, same: false, at: null, says: "" };
@@ -143,7 +144,7 @@ async function confirmGroup(
     SYSTEM,
     [
       "For each point below, say whether the other app does the same job, going only by the code shown for that point.",
-      '"found" is true only when the code plainly does it; "same" is true when it does it with the same outcome for the person, conditions included (doing the job without the old app\'s conditions is not the same). It may do it another way, through another service or endpoint, or in seed data it loads: that counts as found. "at" is "path:line" of a file that does it, one of that point\'s places, never a config file or a test, or null. "says" is one plain sentence on what that app does. Say no number you didn\'t count in the code.',
+      '"found" is true only when the code plainly does it; "same" is true when it does it with the same outcome for the person, conditions included (doing the job without the old app\'s conditions is not the same). It may do it another way, through another service or endpoint, or in seed data it loads: that counts as found. "at" is "path:line" of a file that does it, one of that point\'s places: a source file, or for the new app its seed data (for example its catalogue of application questions and their options), never a test or a settings file, or null. "says" is one plain sentence on what that app does. Say no number you didn\'t count in the code.',
       "",
       'Answer as {"items": [{"n", "found", "same", "at", "says"}]}, one per point, n as its number.',
       "",

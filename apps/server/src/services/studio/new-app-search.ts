@@ -1,14 +1,23 @@
 import type { StudioCodeRef } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
-import { type CodeSnippet, type CodeUnit, searchCodeByQuery, wordsOf } from "./code-index";
-import { isProofPath } from "./parity-evidence";
-import { newAppFile } from "./parity-new-side";
+import {
+  type CodeSnippet,
+  type CodeUnit,
+  searchCodeByQuery,
+  searchCodeWide,
+  wordsOf,
+} from "./code-index";
+import { isProofPath, NEW_DATA } from "./parity-evidence";
+import { newAppFile, phraseTerms } from "./parity-new-side";
 import type { StudioService } from "./studio-service";
 
-/** Search hits in code only: config files and tests prove no behaviour. */
-const proofOnly = (found: CodeSnippet[]) =>
-  found.filter((s) => isProofPath(s.at.slice(0, s.at.lastIndexOf(":"))));
+/** Search hits in code only (and, in the new app, its seed data): config and tests prove nothing. */
+const proofOnly = (found: CodeSnippet[], newApp: boolean) =>
+  found.filter((s) => {
+    const path = s.at.slice(0, s.at.lastIndexOf(":"));
+    return isProofPath(path) || (newApp && NEW_DATA.test(path));
+  });
 
 const Found = z.object({
   found: z.boolean().catch(false),
@@ -41,41 +50,50 @@ export interface SearchOptions {
 /** The most code one point's search answers. */
 const POINT_CHARS = 30_000;
 
-/** How a point's search looks: the capability's own modules first, then every module (`wide`). */
-export interface PointScope {
-  prefer?: string[];
-  /** Fall back to every module when the own ones hold too little (default true). */
-  wide?: boolean;
-}
-
 /**
- * The code a search finds for one point, code files (and the new app's seed data) only, the
- * capability's own modules first and every module after (`searchCodeByQuery`). Names the other
- * app may use for it (`ruleQuery`, `parity-terms.ts`) are searched too, after its own words.
+ * The code a search finds for one point: its words, its subject's phrases as code would name them
+ * and the names the other app may use for it (`parity-terms.ts`), code files only. In the new app
+ * its seed data counts too, and a per-query search of every module, the capability's own first,
+ * adds its best hits ahead of the rest. Up to 10 places.
  */
 export async function pointCode(
   root: string,
   index: CodeUnit[],
   what: { subject: string; says: string; terms?: string[] },
-  scope: PointScope = {},
+  newApp = false,
+  prefer: string[] = [],
 ): Promise<CodeSnippet[]> {
-  const own = wordsOf(`${what.subject} ${what.says}`, 10);
-  const extra = (what.terms ?? []).map((t) => t.toLowerCase()).filter((w) => !own.includes(w));
-  const isNew = index.length > 0;
-  const found = proofOnly(
-    await searchCodeByQuery(root, index, [...own, ...extra].slice(0, 18), {
-      prefer: isNew ? scope.prefer : [],
-      wide: scope.wide ?? true,
-      data: isNew,
-      accept: isNew ? newAppFile : undefined,
-      per: 12,
-    }),
+  const terms = [
+    ...new Set([
+      ...wordsOf(`${what.subject} ${what.says}`, 10),
+      ...phraseTerms(what.subject),
+      ...(what.terms ?? []).map((t) => t.toLowerCase()),
+    ]),
+  ];
+  const wide = proofOnly(
+    await searchCodeWide(root, index, terms, undefined, newApp ? NEW_DATA : undefined),
+    newApp,
   );
+  const first = newApp
+    ? ((
+        await searchCodeByQuery(root, index, [terms], {
+          per: 5,
+          accept: newAppFile,
+          prefer,
+          data: NEW_DATA,
+        })
+      )[0] ?? [])
+    : [];
+  const seen = new Set<string>();
   let chars = 0;
-  return found.filter((s) => {
-    chars += s.text.length;
-    return chars <= POINT_CHARS;
-  });
+  return [...first.map((h) => ({ at: h.at, text: h.text })), ...wide]
+    .filter((s) => {
+      if (seen.has(s.at)) return false;
+      seen.add(s.at);
+      chars += s.text.length;
+      return chars <= POINT_CHARS;
+    })
+    .slice(0, 10);
 }
 
 /** Where a found place points, when it is one of the files the search found. */
@@ -101,7 +119,7 @@ export async function searchNewApp(
   const { fresh = false, savedOnly = false } = opts;
   // Every app and module, the best-named first, with enough lines around each hit to read the
   // rule's body; a few files at a time, so the server keeps answering while it runs.
-  const found = opts.found ?? (await pointCode(root, index, what));
+  const found = opts.found ?? (await pointCode(root, index, what, true));
   if (found.length === 0) return { found: false, same: false, at: null, says: "" };
   const asked = await askJson(
     studio,

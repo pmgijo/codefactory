@@ -30,18 +30,16 @@ export class Pace {
   /** The runs waiting for room: each is told when a call ends. */
   private readonly waiting = new Set<() => void>();
 
-  /** A run waits for room. */
-  listen(pump: () => void): void {
-    this.waiting.add(pump);
+  /** A run waits for room: `wake` is called whenever a call ends. Answers how to stop waiting. */
+  onFree(wake: () => void): () => void {
+    this.waiting.add(wake);
+    return () => this.waiting.delete(wake);
   }
 
-  unlisten(pump: () => void): void {
-    this.waiting.delete(pump);
-  }
-
-  /** A call ended or the limit changed: every waiting run may start one. */
-  wake(): void {
-    for (const pump of [...this.waiting]) pump();
+  /** A call ended: one fewer at once, and every waiting run may start one. */
+  release(): void {
+    this.active = Math.max(0, this.active - 1);
+    for (const wake of [...this.waiting]) wake();
   }
 
   /** A throttled call: fewer at once, and how long to wait before asking it again. */
@@ -80,6 +78,7 @@ export async function eachPaced<T>(
   let waiting = 0;
   await new Promise<void>((resolve) => {
     let over = false;
+    let off = () => {};
     const pump = () => {
       if (over) return;
       while (pace.active < pace.limit && queue.length > 0 && !stopped()) {
@@ -89,27 +88,30 @@ export async function eachPaced<T>(
         work(item)
           .catch(() => false)
           .then((throttled) => {
-            pace.active -= 1;
             mine -= 1;
             if (!throttled) {
               pace.ok();
+              pace.release();
               return;
             }
+            // A throttled item counts as waiting until it is queued again.
             waiting += 1;
-            return sleep(pace.throttled()).then(() => {
+            const wait = pace.throttled();
+            pace.release();
+            return sleep(wait).then(() => {
               waiting -= 1;
               if (!stopped()) queue.unshift(item);
+              pump();
             });
-          })
-          .finally(() => pace.wake());
+          });
       }
       if (mine === 0 && waiting === 0 && (queue.length === 0 || stopped())) {
         over = true;
-        pace.unlisten(pump);
+        off();
         resolve();
       }
     };
-    pace.listen(pump);
+    off = pace.onFree(pump);
     pump();
   });
 }

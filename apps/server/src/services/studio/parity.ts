@@ -7,7 +7,7 @@ export { legacyByCapability, settleItem } from "./parity-answer";
 import { eachLimited } from "./ask";
 import type { CodeUnit } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
-import { legacyRoot, readInventory, writeModule } from "./legacy-files";
+import { legacyRoot, readInventory } from "./legacy-files";
 import { businessRules, tagRuleKinds, unmapNonProduct } from "./legacy-kinds";
 import { readText } from "./material";
 import { legacyByCapability } from "./parity-answer";
@@ -82,7 +82,10 @@ export class StudioParityWork {
     if (this.studio.isRunning(projectId, "parity"))
       throw conflict("The parity check is already running", "studio_parity_running");
     const doc = this.studio.doc(projectId);
-    const withOld = legacyByCapability(this.businessOnly(projectId));
+    const path = this.studio.deps.project(projectId).path;
+    // Non-product features come off their capabilities before anything is counted.
+    unmapNonProduct(path);
+    const withOld = legacyByCapability(readInventory(path));
     const caps = doc.domains
       .flatMap((d) => d.capabilities)
       .filter((c) => withOld.get(c.id)?.length);
@@ -116,6 +119,11 @@ export class StudioParityWork {
     const run = `${projectId}:${at}`;
     this.background.set(projectId, at);
     this.studio.runInBackground(projectId, "parity", async () => {
+      // Each rule not told apart yet gets its kind first, so the rules expected to change are
+      // left out of the compare; a failed tagging leaves them in.
+      await tagRuleKinds(this.studio, projectId, path, new Set(ordered.map((o) => o.t.id))).catch(
+        () => 0,
+      );
       await this.checkAll(projectId, ordered, run);
     });
     return this.studio.view(projectId);
@@ -140,6 +148,9 @@ export class StudioParityWork {
    * capability that fails stops the compare, and the caller is told which and why.
    */
   async compare(projectId: string, only: Set<string> | null): Promise<void> {
+    const path = this.studio.deps.project(projectId).path;
+    unmapNonProduct(path);
+    await tagRuleKinds(this.studio, projectId, path, only ?? undefined).catch(() => 0);
     const { todo, at } = this.plan(projectId, only);
     const failed = await this.checkAll(
       projectId,
@@ -147,18 +158,6 @@ export class StudioParityWork {
       `${projectId}:${at}`,
     );
     if (failed) throw new Error(failed);
-  }
-
-  /**
-   * The inventory as the compare sees it: non-product features taken off their capabilities first,
-   * then each rule not told apart yet tagged with its kind, both written back, so the map, the
-   * trace and the handoff see them too.
-   */
-  private businessOnly(projectId: string) {
-    const project = this.studio.deps.project(projectId).path;
-    for (const mod of unmapNonProduct(readInventory(project))) writeModule(project, mod);
-    for (const mod of tagRuleKinds(readInventory(project))) writeModule(project, mod);
-    return readInventory(project);
   }
 
   /** Capabilities of the batch `at` still marked as being checked go back to how they were. */
@@ -181,8 +180,7 @@ export class StudioParityWork {
     if (!source) throw conflict("Add the old app first", "studio_no_legacy");
     const project = this.studio.deps.project(projectId).path;
     const root = legacyRoot(project, source.path);
-    const inventory = this.businessOnly(projectId);
-    const byCap = withRules(legacyByCapability(inventory));
+    const byCap = legacyByCapability(readInventory(project));
     const todo = doc.domains.flatMap((d) =>
       d.capabilities.flatMap((c): Check[] => {
         const features = byCap.get(c.id);
@@ -191,7 +189,11 @@ export class StudioParityWork {
         return [
           {
             id: c.id,
-            chunks: () => chunksOf(features, (path) => readLegacy(root, path)),
+            // Cut when its turn comes, from the inventory as it is then (its rules' kinds tagged).
+            chunks: () => {
+              const now = legacyByCapability(readInventory(project)).get(c.id) ?? features;
+              return partsToCompare(chunksOf(withRules(now), (path) => readLegacy(root, path)));
+            },
             prompt: (chunk, all) => chunkBrief(doc, project, d.name, c, chunk, all, contracts),
             contracts,
             roots: { current: project, legacy: root },
@@ -398,14 +400,25 @@ export class StudioParityWork {
   }
 }
 
-/** Each capability's features with only the rules the compare weighs (`businessRules`). */
-export function withRules(byCap: ReturnType<typeof legacyByCapability>) {
-  return new Map(
-    [...byCap].map(([id, fs]) => [
-      id,
-      fs.map((f) => ({ ...f, feature: { ...f.feature, rules: businessRules(f.feature.rules) } })),
-    ]),
-  );
+type Features = NonNullable<
+  ReturnType<typeof legacyByCapability> extends Map<string, infer F> ? F : never
+>;
+
+/** A capability's features with only the rules the compare weighs (not expected to change). */
+export function withRules(features: Features): Features {
+  return features.map((f) => ({
+    ...f,
+    feature: { ...f.feature, rules: businessRules(f.feature.rules) },
+  }));
+}
+
+/**
+ * Only the parts that hold rules, numbered again, so no call is spent on code with nothing to
+ * check; all of them when the capability has no rules at all.
+ */
+export function partsToCompare(chunks: Chunk[]): Chunk[] {
+  const withRule = chunks.filter((c) => c.rules.length > 0);
+  return withRule.length === 0 ? chunks : withRule.map((c, n) => ({ ...c, n }));
 }
 
 /** An old file's whole text, or "" when it isn't in the old app's folder or can't be read. */

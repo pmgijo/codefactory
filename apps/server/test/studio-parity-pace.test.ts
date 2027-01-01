@@ -77,4 +77,18 @@ describe("the compare's pace", () => {
     expect(most).toBe(8);
     expect(pace.active).toBe(0);
   });
+
+  it("tells each waiting run when a call ends, until it stops waiting", () => {
+    const pace = new Pace();
+    let woken = 0;
+    const off = pace.onFree(() => {
+      woken += 1;
+    });
+    pace.active = 1;
+    pace.release();
+    off();
+    pace.release();
+    expect(woken).toBe(1);
+    expect(pace.active).toBe(0);
+  });
 });

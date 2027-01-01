@@ -1,166 +1,176 @@
 import type { StudioLegacyRule, StudioParityItem } from "@codefactory/contracts";
 import { z } from "zod";
 import { askJson } from "./ask";
-import { searchCodeByQueries } from "./code-index";
-import { someText, text, upTo } from "./lenient";
+import { type QueryHit, searchCodeByQuery } from "./code-index";
+import { text, upTo } from "./lenient";
 import type { Check } from "./parity";
-import { ruleIdIn, settleItem } from "./parity-answer";
+import { Ref, settleItem } from "./parity-answer";
 import type { Chunk } from "./parity-chunks";
+import { NEW_DATA } from "./parity-evidence";
 import { newAppFile, ruleQuery } from "./parity-new-side";
+import { isThrottle } from "./parity-pace";
+import { oldCode } from "./parity-terms";
 import type { StudioService } from "./studio-service";
 
 /**
- * The focused second stage of a part's compare: every rule the first pass left without a verdict
- * (no point of its own and not said to be the same) is asked about again, on its own terms. The
- * new app is searched for each of those rules (`ruleQuery`: its words, its names as code, the old
- * code's names beside it and the names its new version may use, `parity-terms.ts`), the
- * capability's own modules first, and each rule is shown with its own code. Rules are asked about
- * in batches of `BATCH`, one call each.
- * A rule that does the same is added to "same"; one done differently or not at all becomes a point,
- * which the confirming search then checks across the whole app like any other.
+ * The focused second stage of a part's compare: every rule the first pass didn't settle is asked
+ * about again, on its own terms. The new app is searched for each rule (`ruleQuery`: its words,
+ * its phrases as code, the old code's words beside it and the names a modern app may use,
+ * `parity-terms.ts`), the capability's own modules first, and each rule is shown with its own old
+ * code and what was found for it. `BATCH` rules a call, `LANES` calls at once.
  */
 
-/** Code shown per rule, the most of it per rule, and rules asked about in one call. */
+const BATCH = 3;
 const SNIPPETS = 3;
-const RULE_CHARS = 12_000;
-const BATCH = 8;
-
-const Ref = z
-  .object({ path: someText(1_000), line: z.int().positive().nullable().catch(null) })
-  .nullable()
-  .catch(null);
+const LANES = 3;
 
 const Verdicts = z.object({
-  items: upTo(
+  rules: upTo(
     z.object({
-      id: z.string().trim().min(1).max(80),
-      subject: someText(300),
-      result: z.enum(["matches", "different", "missing"]),
+      rule: z.coerce.number().int().positive().catch(0),
+      verdict: z.enum(["same", "different", "missing", "unknown"]).catch("unknown"),
+      legacy: Ref.default(null),
       current: Ref.default(null),
-      currentSays: text(1_000).default(""),
       legacySays: text(1_000).default(""),
+      currentSays: text(1_000).default(""),
       confidence: z.enum(["high", "medium", "low"]).catch("medium"),
     }),
-    200,
+    BATCH * 2,
   ).catch([]),
 });
 
 const SYSTEM =
   "You are a senior engineer settling, rule by rule, whether a new application does what the legacy application it replaces did. Answer with one JSON object and nothing else.";
 
-/** Rules of a part with no verdict yet: no point names them and they aren't listed as the same. */
-export function openRules(
-  rules: StudioLegacyRule[],
-  items: Pick<StudioParityItem, "ruleId">[],
-  same: string[],
-): StudioLegacyRule[] {
-  const settled = new Set([...same, ...items.flatMap((i) => (i.ruleId ? [i.ruleId] : []))]);
-  return rules.filter((r) => r.status !== "retired" && !settled.has(r.id));
+export interface Settled {
+  /** Points for the rules done differently or not at all, and for those done the same. */
+  items: StudioParityItem[];
+  /** The rules still without a verdict. */
+  unknown: string[];
+  /** The provider asked to slow down: the whole part is asked again. */
+  throttled: boolean;
 }
 
-/**
- * A verdict for each open rule: points for the ones done differently or not at all, ids for the
- * ones done the same. Rules the model still can't settle stay open. An error only when the call
- * failed.
- */
+/** A verdict for each rule given, by a search of the new app for it and one call per batch. */
 export async function settleRules(
   studio: StudioService,
   projectId: string,
   t: Pick<Check, "id" | "roots" | "units" | "prefer">,
   chunk: Pick<Chunk, "n" | "parts">,
   rules: StudioLegacyRule[],
-  names: Map<string, string[]>,
+  terms: Map<string, string[]>,
   fresh: boolean,
-): Promise<{ items: StudioParityItem[]; same: string[]; error: string | null }> {
-  if (rules.length === 0) return { items: [], same: [], error: null };
-  // One pass over the files for every open rule, each keeping its own hits.
-  const code = await searchCodeByQueries(
+): Promise<Settled> {
+  if (rules.length === 0) return { items: [], unknown: [], throttled: false };
+  // One pass over the files for every rule, each keeping its own hits.
+  const hits = await searchCodeByQuery(
     t.roots.current,
     t.units,
-    rules.map((r) => ruleQuery(r, chunk, names.get(r.id) ?? [])),
-    { per: SNIPPETS, maxChars: RULE_CHARS, prefer: t.prefer, data: true, accept: newAppFile },
+    rules.map((r) => ruleQuery(chunk, r, terms.get(r.id) ?? [])),
+    { per: SNIPPETS, accept: newAppFile, prefer: t.prefer, data: NEW_DATA },
   );
+  const batches: number[] = [];
+  for (let i = 0; i < rules.length; i += BATCH) batches.push(i);
   const items: StudioParityItem[] = [];
-  const same: string[] = [];
-  for (let i = 0; i < rules.length; i += BATCH) {
-    const got = await settleBatch(
-      studio,
-      projectId,
-      t.id,
-      chunk.n,
-      rules.slice(i, i + BATCH),
-      code.slice(i, i + BATCH),
-      fresh,
+  const unknown: string[] = [];
+  let throttled = false;
+  for (let i = 0; i < batches.length && !throttled; i += LANES) {
+    const got = await Promise.all(
+      batches
+        .slice(i, i + LANES)
+        .map((from) =>
+          settleBatch(
+            studio,
+            projectId,
+            t.id,
+            chunk,
+            rules.slice(from, from + BATCH),
+            hits.slice(from, from + BATCH),
+            fresh,
+          ),
+        ),
     );
-    if (got.error) return { items, same, error: got.error };
-    items.push(...got.items);
-    same.push(...got.same);
+    for (const g of got) {
+      if (g.throttled) throttled = true;
+      items.push(...g.items);
+      unknown.push(...g.unknown);
+    }
   }
-  return { items, same, error: null };
+  return { items, unknown, throttled };
 }
 
-/** One call for a batch of open rules, each shown with the new app's code found for it. */
+/** One call for a batch of rules, each shown with its old code and the new code found for it. */
 async function settleBatch(
   studio: StudioService,
   projectId: string,
   capabilityId: string,
-  n: number,
+  chunk: Pick<Chunk, "n" | "parts">,
   rules: StudioLegacyRule[],
-  code: { at: string; text: string }[][],
+  hits: QueryHit[][],
   fresh: boolean,
-): Promise<{ items: StudioParityItem[]; same: string[]; error: string | null }> {
+): Promise<Settled> {
   const asked = await askJson(
     studio,
     projectId,
     "studio.parity.settle",
     SYSTEM,
     [
-      "A first compare of an old app and its new version left the rules below without a verdict. Settle each one from the new app's code shown under it, found by searching the whole new app for that rule.",
-      '"result": "matches" (the new app does it with the same outcome for the person, conditions included), "different" (it does it with another outcome: say exactly how) or "missing" (nothing shown does it). Seed data the new app loads counts as doing it.',
-      '"current" is {"path", "line"} of the new code that does it (one of the places shown under that rule, never a test), or null when missing. "subject" is a short plain name; "legacySays" and "currentSays" are one plain sentence each. Leave a rule out only when the code shown truly can\'t settle it. Say no number you didn\'t count in the code.',
+      "Each numbered rule below is done by an old application. The new application modernises the experience, so only the same business outcome matters, not the same names, screens or structure.",
+      'For each rule give "verdict": "same" (the new code shown does it with the same outcome), "different" (the new code shown does it with another outcome: say exactly how), "missing" (nothing in the new code shown does it, where the code shown is clearly where it would be) or "unknown".',
+      '"different" needs the new code doing it shown. A check simply not in the code shown may live elsewhere (seed data, another service, the screen), so it is "unknown". Count only what the code shows, and state no number you didn\'t count there.',
+      '"legacy" and "current" are {"path", "line"} of the code that does it on each side, or null (for the new app its seed data counts). "legacySays" and "currentSays" are one plain sentence each. "confidence" is "high", "medium" or "low".',
       "",
-      'Answer as {"items": [{"id", "subject", "result", "current", "currentSays", "legacySays", "confidence"}]}, id as listed.',
+      'Answer as {"rules": [{"rule": <its number>, "verdict", "legacy", "current", "legacySays", "currentSays", "confidence"}]}.',
       "",
       ...rules.flatMap((r, k) => [
-        `## ${r.id}: ${r.newStatement ?? r.statement}${r.code ? ` (old app: ${r.code.path}${r.code.line ? `:${r.code.line}` : ""})` : ""}`,
-        ...((code[k] ?? []).length
-          ? (code[k] ?? []).map((h) => `### ${h.at}\n${h.text}`)
-          : ["(nothing was found for it)"]),
+        `## Rule ${k + 1}`,
+        r.newStatement
+          ? `${r.newStatement} (changed on purpose from: ${r.statement})`
+          : r.statement,
+        "Old app:",
+        oldCode(chunk, r),
+        "New app, found for this rule:",
+        ...((hits[k] ?? []).length
+          ? (hits[k] ?? []).map((h) => `#### ${h.at}\n${h.text}`)
+          : ["(no code found in the new app)"]),
         "",
       ]),
     ].join("\n"),
     Verdicts,
     { reuse: true, fresh },
   );
-  if (!asked.ok) return { items: [], same: [], error: asked.error };
-  const byId = new Map(rules.map((r) => [r.id, r]));
+  if (!asked.ok)
+    return {
+      items: [],
+      unknown: isThrottle(asked.error) ? [] : rules.map((r) => r.id),
+      throttled: isThrottle(asked.error),
+    };
   const items: StudioParityItem[] = [];
-  const same: string[] = [];
   const done = new Set<string>();
-  for (const v of asked.data.items) {
-    const id = ruleIdIn(v.id, byId.keys());
-    const rule = id ? byId.get(id) : undefined;
-    if (!id || !rule || done.has(id)) continue;
-    done.add(id);
-    if (v.result === "matches") {
-      same.push(id);
-      continue;
-    }
+  for (const v of asked.data.rules) {
+    const rule = rules[v.rule - 1];
+    if (!rule || done.has(rule.id) || v.verdict === "unknown") continue;
+    done.add(rule.id);
     items.push({
       ...settleItem(capabilityId, {
-        subject: v.subject,
+        subject: rule.statement.slice(0, 250),
         kind: "rule",
-        result: v.result,
+        result: v.verdict === "same" ? "matches" : v.verdict,
         values: [],
-        legacy: rule.code,
-        current: v.result === "missing" ? null : v.current,
-        legacySays: v.legacySays || rule.statement,
+        legacy: v.legacy ?? rule.code,
+        current: v.verdict === "missing" ? null : v.current,
+        legacySays: v.legacySays || rule.statement.slice(0, 1_000),
         currentSays: v.currentSays,
         confidence: v.confidence,
-        ruleId: id,
+        ruleId: rule.id,
       }),
-      chunk: n,
+      chunk: chunk.n,
     });
   }
-  return { items, same, error: null };
+  // A rule the answer skipped or left unknown stays without a verdict.
+  return {
+    items,
+    unknown: rules.filter((r) => !done.has(r.id)).map((r) => r.id),
+    throttled: false,
+  };
 }

@@ -9,7 +9,7 @@ import { someText, text, upTo } from "./lenient";
 
 /** What one capability's compare answers, and how each point of it is settled. */
 
-const Ref = z
+export const Ref = z
   .object({ path: someText(1_000), line: z.int().positive().nullable().catch(null) })
   .nullable()
   .catch(null);
@@ -51,6 +51,8 @@ export const Answer = z.object({
   ).default([]),
   /** The listed rules the new app does with the same outcome (a compare in parts). */
   same: upTo(z.string().trim().max(60), 400).catch([]).default([]),
+  /** The listed rules the code shown can't settle, for the focused second stage. */
+  unknown: upTo(z.string().trim().max(60), 400).catch([]).default([]),
 });
 
 /**

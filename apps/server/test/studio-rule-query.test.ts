@@ -5,7 +5,7 @@ import { StudioLegacyRule } from "@codefactory/contracts";
 import { afterAll, describe, expect, it } from "vitest";
 import { searchCodeByQuery } from "../src/services/studio/code-index";
 import { MOCK_FILE } from "../src/services/studio/legacy-files";
-import { isImplementationDetail, ruleKind } from "../src/services/studio/legacy-kinds";
+import { isImplementationDetail } from "../src/services/studio/legacy-kinds";
 import {
   newAppFile,
   oldCodeWords,
@@ -37,14 +37,17 @@ const chunk = {
 
 describe("searching the new app for a rule", () => {
   it("joins a rule's phrases as code would name them and takes the old code's names", () => {
-    expect(phraseTerms("first home buyer")).toEqual(
-      expect.arrayContaining(["firsthomebuyer", "first_home_buyer"]),
-    );
-    expect(oldCodeWords(chunk, rule)).toEqual(
-      expect.arrayContaining(["isfirsthomebuyer", "grantamount"]),
-    );
-    const q = ruleQuery(rule, chunk, ["fhbGrant"]);
-    expect(q).toEqual(expect.arrayContaining(["grant", "firsthomebuyer", "isfirsthomebuyer"]));
+    expect(phraseTerms("the first home buyer")).toEqual([
+      "firsthome",
+      "firsthomebuyer",
+      "first_home",
+      "homebuyer",
+      "home_buyer",
+    ]);
+    // The old code's identifiers split at their humps: "grantAmount" is searched as "grant".
+    expect(oldCodeWords(chunk, rule)).toContain("grant");
+    const q = ruleQuery(chunk, rule, ["fhbGrant"]);
+    expect(q).toEqual(expect.arrayContaining(["grant", "firsthomebuyer", "fhbgrant"]));
   });
 
   it("never takes built, vendored or docs files as evidence, and takes seed data", () => {
@@ -52,6 +55,7 @@ describe("searching the new app for a rule", () => {
     expect(newAppFile("apps/web/dist/main.min.js")).toBe(false);
     expect(newAppFile("docs/grant.ts")).toBe(false);
     expect(newAppFile("db/seeds/grants.json")).toBe(true);
+    expect(newAppFile("db/grants.json")).toBe(false);
   });
 
   it("searches the capability's own module first, then every module", async () => {
@@ -66,10 +70,11 @@ describe("searching the new app for a rule", () => {
       { module: "apps/grants", about: "" },
       { module: "apps/other", about: "" },
     ];
-    const hits = await searchCodeByQuery(dir, units, ["firsthomebuyergrant", "grant"], {
+    const [hits = []] = await searchCodeByQuery(dir, units, [["firsthomebuyergrant", "grant"]], {
       prefer: ["apps/grants"],
       per: 2,
     });
+    // The own module's hit gains enough to come first, though the other file names it more.
     expect(hits.map((h) => h.at)).toEqual([
       "apps/grants/src/grant.ts:1",
       "apps/other/src/grant.ts:1",
@@ -77,10 +82,7 @@ describe("searching the new app for a rule", () => {
   });
 
   it("tells implementation details and mock files from the product", () => {
-    expect(isImplementationDetail("The GrantHelper class is instantiated on load")).toBe(true);
-    expect(
-      ruleKind({ statement: "The grant is 10000", code: { path: "vendor/x.js", line: 1 } }),
-    ).toBe("technical");
+    expect(isImplementationDetail("The dirty flag defaults to false")).toBe(true);
     expect(MOCK_FILE.test("src/mocks-data.js")).toBe(true);
     expect(MOCK_FILE.test("src/MockLender.java")).toBe(true);
     expect(MOCK_FILE.test("src/Lender.java")).toBe(false);

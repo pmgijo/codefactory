@@ -6,7 +6,7 @@ import {
 } from "@codefactory/contracts";
 import { type CodeUnit, searchCodeEach, unitsOf, wordsOf } from "./code-index";
 import type { Chunk } from "./parity-chunks";
-import { isProofPath } from "./parity-evidence";
+import { isProofPath, NEW_DATA } from "./parity-evidence";
 import { fileText } from "./verify";
 
 /**
@@ -25,87 +25,73 @@ const OWN_MAX = 36_000;
 const OWN_FILES = 12;
 const PER_RULE = 2;
 /** Lines of the old code each side of a rule read for the names it uses. */
-const OLD_AROUND = 8;
+const OLD_AROUND = 6;
 
-/** Files no search answers: built, minified, vendored, public assets and docs. */
+/** Files no search answers: minified, public, built, vendored, docs, coverage and test results. */
 export const NOISE_RESULT =
-  /(^|\/)(dist|build|out|coverage|vendor|vendors|node_modules|bower_components|public|static|docs?|generated|\.next|target)\/|\.(min|bundle)\.[a-z]+$|\.map$|\.d\.ts$/i;
+  /\.min\.|(^|\/)(public|dist|build|vendor|docs?|docs-site|webviewer|coverage|drizzle)(\/|$)|results\.xml$/i;
 
 /** A file of the new app that may stand as evidence: code or seed data, never noise. */
-export const newAppFile = (path: string) => isProofPath(path) && !NOISE_RESULT.test(path);
+export const newAppFile = (path: string) =>
+  (isProofPath(path) || NEW_DATA.test(path)) && !NOISE_RESULT.test(path);
 
-/** Words of a rule too common to tell it apart. */
+/** Words too common to tell a rule apart, left out of its phrases. */
 export const FILLER = new Set(
-  "shall should must will when then than that this with from into only also each every value values field fields rule rules check checks checked applies apply application app system user users customer record records data".split(
-    " ",
-  ),
-);
-
-const CODE_WORDS = new Set(
-  "public private protected static final return class interface extends implements import package function const let var void null true false new this super else case switch break continue throw throws catch finally string number boolean integer long double float object list array map".split(
+  "the and for with when that this from into are was has not its any all but then than only each every also can may must will via per".split(
     " ",
   ),
 );
 
 /**
- * The phrases of a rule as code would name them: two and three words that stand together, joined
- * (`firsthomebuyer`, matching firstHomeBuyer and FirstHomeBuyer) and with underscores
- * (`first_home_buyer`).
+ * The phrases of a rule as code would name them: each two words that stand together joined
+ * (`firsthome`, matching firstHome and FirstHome), with the third after them, and with an
+ * underscore (`first_home`). Up to ten.
  */
-export function phraseTerms(text: string, max = 6): string[] {
-  const words = (text.toLowerCase().match(/[a-z][a-z0-9]+/g) ?? []).filter(
-    (w) => w.length > 2 && !FILLER.has(w),
-  );
+export function phraseTerms(text: string): string[] {
+  const words = (text.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) ?? [])
+    .filter((w) => !FILLER.has(w))
+    .slice(0, 9);
   const out: string[] = [];
-  for (const n of [3, 2])
-    for (let i = 0; i + n <= words.length; i++) {
-      const part = words.slice(i, i + n);
-      out.push(part.join(""), part.join("_"));
-    }
-  return [...new Set(out)].slice(0, max);
+  for (let i = 0; i + 1 < words.length && out.length < 10; i++) {
+    const [a, b, c] = [words[i], words[i + 1], words[i + 2]];
+    out.push(`${a}${b}`);
+    if (c) out.push(`${a}${b}${c}`);
+    out.push(`${a}_${b}`);
+  }
+  return [...new Set(out)].slice(0, 10);
 }
 
-/** The names the old code uses around a rule (its identifiers, lower case), the longest first. */
-export function oldCodeWords(
-  chunk: Pick<Chunk, "parts">,
-  rule: StudioLegacyRule,
-  max = 6,
-): string[] {
+/** The words the old code uses around a rule (its identifiers split at their humps). */
+export function oldCodeWords(chunk: Pick<Chunk, "parts">, rule: StudioLegacyRule): string[] {
   const at = rule.code;
   const line = at?.line;
   if (!at || !line) return [];
   const part = chunk.parts.find((p) => p.path === at.path && p.from <= line && p.to >= line);
   if (!part) return [];
-  const lines = part.text.split("\n");
   const k = line - part.from;
-  const near = lines.slice(Math.max(0, k - OLD_AROUND), k + OLD_AROUND + 1).join("\n");
-  const ids = (near.match(/[A-Za-z_][A-Za-z0-9_]{4,}/g) ?? [])
-    .filter((w) => /[a-z][A-Z]|_/.test(w) && !CODE_WORDS.has(w.toLowerCase()))
-    .map((w) => w.toLowerCase());
-  return [...new Set(ids)].sort((a, b) => b.length - a.length).slice(0, max);
+  const near = part.text
+    .split("\n")
+    .slice(Math.max(0, k - OLD_AROUND), k + OLD_AROUND + 1)
+    .join("\n")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+  return wordsOf(near, 4);
 }
 
 /**
  * What to search the new app by for one rule: its own words, its phrases as code would name them,
- * the names beside it in the old code, and the extra names an agent gave for it.
+ * the words beside it in the old code, and the extra names an agent gave for it.
  */
 export function ruleQuery(
+  chunk: Pick<Chunk, "parts">,
   rule: StudioLegacyRule,
-  chunk?: Pick<Chunk, "parts">,
-  names: string[] = [],
+  extra: string[] = [],
 ): string[] {
-  const text = rule.newStatement ?? rule.statement;
-  const own = wordsOf(text, 6).filter((w) => !FILLER.has(w));
-  const more = wordsOf(names.join(" "), 6);
   return [
-    ...new Set([
-      ...own,
-      ...phraseTerms(text, 4),
-      ...(chunk ? oldCodeWords(chunk, rule, 4) : []),
-      ...names.map((n) => n.toLowerCase()).filter((n) => /^[a-z0-9_]{5,}$/.test(n)),
-      ...more,
-    ]),
-  ].slice(0, 16);
+    ...wordsOf(rule.newStatement ?? rule.statement, 6),
+    ...phraseTerms(rule.statement),
+    ...oldCodeWords(chunk, rule),
+    ...extra.map((e) => e.toLowerCase()),
+  ];
 }
 
 /** Where a capability's code is, by the code evidence on it and the code read's entry for it. */
@@ -162,7 +148,7 @@ export async function newSide(
     chars += f.text.length;
   }
   const queries = [
-    ...chunk.rules.map((r) => ruleQuery(r, chunk)),
+    ...chunk.rules.map((r) => ruleQuery(chunk, r)),
     ...chunk.features.map((f) => wordsOf(`${f.name} ${f.summary}`, 6)),
   ];
   const { units, prefer } = searchScope(doc, cap);
@@ -170,7 +156,7 @@ export async function newSide(
     per: PER_RULE,
     maxChars: NEW_PER_PART - chars,
     prefer,
-    data: true,
+    data: NEW_DATA,
     accept: (path) => newAppFile(path) && !shown.has(path),
   });
   return [
