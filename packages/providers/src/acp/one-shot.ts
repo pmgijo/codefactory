@@ -69,9 +69,11 @@ export class AcpUtilityModel implements UtilityModel {
         },
       );
       // Stopped while starting: the agent is closed once it is up, so no process is left behind.
+      // This runs before `started` is set below, so it asks whether the call was stopped, never
+      // whether `started` is set yet: that closed every one-shot the moment its agent was up.
       starting.then(
         (s) => {
-          if (!started) void s.rpc.close().catch(() => undefined);
+          if (signal.aborted) void s.rpc.close().catch(() => undefined);
         },
         () => undefined,
       );
