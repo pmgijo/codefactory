@@ -15,8 +15,10 @@ export async function isFree(port) {
   for (const host of ["127.0.0.1", "::1"]) {
     const taken = await new Promise((resolve) => {
       const probe = createServer();
-      // A machine without IPv6 has no `::1` to be taken.
-      probe.once("error", (error) => resolve(error.code !== "EADDRNOTAVAIL"));
+      // A machine without IPv6 (or with it turned off) has no `::1` to be taken.
+      probe.once("error", (error) =>
+        resolve(error.code !== "EADDRNOTAVAIL" && error.code !== "EAFNOSUPPORT"),
+      );
       probe.listen({ port, host, exclusive: true }, () => probe.close(() => resolve(false)));
     });
     if (taken) return false;
