@@ -131,6 +131,13 @@ export function mergeLegacy(
   const contractByName = new Map(contracts.map((c) => [norm(c.name), c.id]));
 
   const oldFeatures = new Map((old?.features ?? []).map((f) => [norm(f.name), f]));
+  // A rule's kind, by its wording, anywhere in the module: a rule that moved to another feature,
+  // or whose feature the read named again differently, keeps the kind it was given.
+  const oldKinds = new Map(
+    (old?.features ?? []).flatMap((f) =>
+      f.rules.flatMap((r) => (r.kind ? [[norm(r.statement), r.kind] as const] : [])),
+    ),
+  );
   const seen = new Set<string>();
   const features: StudioLegacyFeature[] = [];
   for (const f of answer.features) {
@@ -156,7 +163,7 @@ export function mergeLegacy(
               status: "keep",
               newStatement: null,
               reason: null,
-              kind: r.kind,
+              kind: oldKinds.get(rk) ?? r.kind,
             },
       );
     }
