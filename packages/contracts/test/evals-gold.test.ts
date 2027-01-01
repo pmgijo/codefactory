@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { EvalRun, EvalsView, GoldItem, GoldSet, goldTruth, scoreGold } from "../src";
+import {
+  EvalRun,
+  EvalsView,
+  GoldItem,
+  GoldSet,
+  goldItemId,
+  goldTruth,
+  ImportGoldRequest,
+  scoreGold,
+} from "../src";
 
 describe("ground truth contracts", () => {
   it("round-trips a set and a run's score, and reads old runs without one", () => {
@@ -47,5 +56,17 @@ describe("ground truth contracts", () => {
     );
     expect(s).toMatchObject({ total: 2, right: 1 });
     expect(s.misses.map((m) => [m.id, m.truth, m.got])).toEqual([["b", "missing", "matches"]]);
+  });
+
+  it("takes imported drafts, with or without an id, and round-trips them", () => {
+    const req = ImportGoldRequest.parse({
+      items: [
+        { capabilityId: "cap", ruleId: "BR-1", subject: "Rule", draft: "missing" },
+        { id: "cap|x", capabilityId: "cap", subject: "Other", draft: null },
+      ],
+    });
+    expect(ImportGoldRequest.parse(JSON.parse(JSON.stringify(req)))).toEqual(req);
+    expect(req.items.map((i) => i.id ?? goldItemId(i))).toEqual(["cap|BR-1", "cap|x"]);
+    expect(ImportGoldRequest.safeParse({ items: [] }).success).toBe(false);
   });
 });

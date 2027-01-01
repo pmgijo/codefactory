@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common";
 import { GoldCandidate, GoldScore, GoldSet } from "./evals-gold";
+import { MappingOption, MappingScore, MappingSet } from "./evals-mapping";
 
 /**
  * Evals: how often Code Factory's agent steps get it right. A run samples saved results of each
@@ -114,6 +115,10 @@ export const EvalsView = z.object({
   /** The person's ground truth, and the capabilities to pick one from. */
   gold: GoldSet.nullable().default(null),
   goldCandidates: z.array(GoldCandidate).max(2_000).default([]),
+  /** The person's feature-to-capability ground truth, matching's score on it, and the capabilities. */
+  mapping: MappingSet.nullable().default(null),
+  mappingScore: MappingScore.nullable().default(null),
+  mappingOptions: z.array(MappingOption).max(2_000).default([]),
 });
 export type EvalsView = z.infer<typeof EvalsView>;
 

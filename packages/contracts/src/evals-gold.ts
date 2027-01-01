@@ -116,6 +116,35 @@ export const ReviewGoldRequest = z.object({
 });
 export type ReviewGoldRequest = z.infer<typeof ReviewGoldRequest>;
 
+/**
+ * Load verdicts an agent drafted elsewhere (from the person's own notes, say) as unreviewed drafts.
+ * Each keeps any review the person already gave the same rule; an item without an id gets one
+ * from its capability and rule, as a draft made here would.
+ */
+export const ImportGoldRequest = z.object({
+  items: z
+    .array(
+      GoldItem.pick({
+        capabilityId: true,
+        capability: true,
+        feature: true,
+        ruleId: true,
+        subject: true,
+        draft: true,
+        oldAt: true,
+        newAt: true,
+        why: true,
+      }).extend({ id: Text(200).min(1).optional() }),
+    )
+    .min(1)
+    .max(500),
+});
+export type ImportGoldRequest = z.infer<typeof ImportGoldRequest>;
+
+/** The id an imported item gets when it brings none: its capability and its rule (or subject). */
+export const goldItemId = (i: { capabilityId: string; ruleId: string | null; subject: string }) =>
+  `${i.capabilityId}|${i.ruleId ?? i.subject}`.slice(0, 200);
+
 /** The verdict the person stands behind, or null while it isn't reviewed (or is wrong with none). */
 export function goldTruth(i: GoldItem): GoldVerdict | null {
   if (i.review === "right") return i.draft;
