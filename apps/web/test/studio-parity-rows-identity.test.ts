@@ -1,5 +1,6 @@
 import { StudioDoc, type StudioView } from "@codefactory/contracts";
 import { expect, it } from "vitest";
+import { noLongerInRead } from "@/components/studio/no-longer-read";
 import { counted, parityRows } from "@/components/studio/parity-rows";
 import { splitToCheck } from "@/components/studio/split-check";
 
@@ -89,4 +90,29 @@ it("lists unsettled old features on a capability split from others of its name",
       others: ["Serviceability › Assess serviceability"],
     },
   ]);
+});
+
+it("lists a capability from an earlier read that no entry names, and keeps it", () => {
+  const code = { id: "ev1", sourceId: "code", location: "old.ts:1", claim: "old" };
+  const base = view(
+    [{ name: "Loans", capabilities: [entry("Run RIDE credit assessment")] }],
+    [
+      {
+        id: "d1",
+        name: "Loans",
+        capabilities: [
+          { id: "c1", name: "Run RIDE credit assessment", evidence: ["ev1"] },
+          { id: "c2", name: "Old merged job", evidence: ["ev1"] },
+          { id: "c3", name: "Planned only" },
+        ],
+      },
+    ],
+    [],
+  );
+  const v = {
+    ...base,
+    doc: StudioDoc.parse({ ...base.doc, evidence: [{ ...code, at }] }),
+  } as StudioView;
+  expect(noLongerInRead(v.doc)).toEqual([{ id: "c2", label: "Loans › Old merged job" }]);
+  expect(v.doc.domains[0]?.capabilities).toHaveLength(3);
 });

@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type Project,
   type StudioCodebase,
@@ -8,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyDecisions,
   reconcileAsIs,
+  refreshMap,
   sharedNames,
 } from "../src/services/studio/capability-reconcile";
 import { ownRefs } from "../src/services/studio/parity-new-side";
@@ -27,6 +31,8 @@ const entry = (name: string, place: string, over: object = {}) => ({
   unfinished: [],
   reconciled: null,
   alsoIn: [],
+  renamedFrom: null,
+  inherits: null,
   ...over,
 });
 const asIs = (): StudioCodebase["asIs"] => [
@@ -201,5 +207,101 @@ describe("putting the read on the map", () => {
     expect(cap?.evidence).toHaveLength(3);
     const refs = ownRefs({ ...d, domains }, cap as NonNullable<typeof cap>);
     expect(refs.at(-1)).toBe("apps/web/screen.tsx:1");
+  });
+});
+
+/** The map as it was before the split: one merged capability with its work. */
+const merged = () => [
+  {
+    id: "d1",
+    name: "Loan credit assessment",
+    capabilities: [
+      {
+        id: "cap-run",
+        name: "Run credit assessment",
+        epics: [{ id: "e1", title: "Credit checks", stories: [] }],
+      },
+    ],
+  },
+];
+
+function service(start: StudioDoc) {
+  const dir = mkdtempSync(join(tmpdir(), "cf-refresh-"));
+  let saved = start;
+  let writes = 0;
+  const studio = new StudioService({
+    store: new Proxy(
+      {
+        find: () => saved,
+        save: (d: StudioDoc) => {
+          writes += 1;
+          saved = d;
+          return d;
+        },
+        answer: () => undefined,
+      } as Record<string, unknown>,
+      { get: (t, k: string) => t[k] ?? (() => 0) },
+    ) as unknown as StudioStore,
+    project: () =>
+      ({ id: "p1", kind: "local", path: dir, visionPath: "VISION.md" }) as unknown as Project,
+    complete: () => new Promise<string>(() => {}),
+    enabled: () => true,
+  } as never);
+  return { studio, doc: () => saved, writes: () => writes };
+}
+
+describe("refreshing the map after a split", () => {
+  it("lets the renamed entry take over its old capability, and the other become new", () => {
+    const d = StudioDocSchema.parse({
+      ...doc(applyDecisions(asIs(), [different])),
+      domains: merged(),
+    });
+    const caps = seedMap(d).flatMap((x) => x.capabilities);
+    expect(caps.map((c) => [c.id, c.name, c.epics.length])).toEqual([
+      ["cap-run", "Run RIDE credit assessment", 1],
+      [expect.not.stringMatching(/^cap-run$/), "Assess serviceability", 0],
+    ]);
+  });
+
+  it("takes the capability the decision named over the rule", () => {
+    const named = {
+      ...different,
+      entries: different.entries.map((e, i) =>
+        i === 1 ? { ...e, inherits: { mapCapabilityId: "cap-run" } } : e,
+      ),
+    };
+    const d = StudioDocSchema.parse({
+      ...doc(applyDecisions(asIs(), [named])),
+      domains: merged(),
+    });
+    const caps = seedMap(d).flatMap((x) => x.capabilities);
+    expect(caps.find((c) => c.id === "cap-run")?.name).toBe("Assess serviceability");
+  });
+
+  it("keeps a same job in the area its capability already lives in", () => {
+    const joined = asIs().map((a, i) => ({
+      ...a,
+      capabilities: a.capabilities.map((c) =>
+        // More main code in the other area: without the map, it would stay there.
+        i === 1 ? { ...c, at: [...c.at, "apps/serviceability-api/more.ts:1"] } : c,
+      ),
+    }));
+    const kept = applyDecisions(joined, [same], merged());
+    expect(kept.map((a) => a.name)).toEqual(["Loan credit assessment"]);
+  });
+
+  it("writes nothing when nothing changed, and waits while a compare runs", () => {
+    const s = service(
+      StudioDocSchema.parse({ ...doc(applyDecisions(asIs(), [different])), domains: merged() }),
+    );
+    refreshMap(s.studio, "p1");
+    const after = s.doc().domains;
+    expect(after.flatMap((x) => x.capabilities)).toHaveLength(2);
+    const writes = s.writes();
+    refreshMap(s.studio, "p1");
+    expect(s.writes()).toBe(writes);
+    expect(s.doc().domains).toEqual(after);
+    s.studio.runInBackground("p1", "parity", () => new Promise<void>(() => {}));
+    expect(() => refreshMap(s.studio, "p1")).toThrow(/being read, compared/);
   });
 });

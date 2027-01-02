@@ -11,6 +11,7 @@ import { CurrentStateFacts, CurrentStateResults } from "./current-state-results"
 import { ExistsNext } from "./exists-next";
 import { FocusBar } from "./focus-bar";
 import { LiveApp } from "./live-app";
+import { NoLongerRead } from "./no-longer-read";
 import { readiness } from "./parity-tab";
 import { TagsToCheck } from "./scope-checks";
 import { ProjectType, StartQuestion } from "./start-question";
@@ -140,6 +141,7 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           <Progress view={view} />
         ) : (
           <AfterPaint key="code">
+            <NoLongerRead view={view} />
             <CurrentStateResults view={view} />
           </AfterPaint>
         )}

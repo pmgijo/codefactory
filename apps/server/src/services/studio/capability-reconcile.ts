@@ -11,6 +11,7 @@ import { badRequest, conflict } from "../errors";
 import { askJson } from "./ask";
 import { READ_SYSTEM } from "./code-read";
 import { upTo } from "./lenient";
+import { seedMap } from "./seed-map";
 import type { StudioService } from "./studio-service";
 import { overlap } from "./value-gate";
 
@@ -62,7 +63,12 @@ const mainCount = (c: StudioAsIsCapability) =>
  * have, or "different" without a distinct new name for each entry, is refused (400) and nothing
  * changes. One already applied changes nothing.
  */
-export function applyDecisions(asIs: AsIs, decisions: Decision[]): AsIs {
+export function applyDecisions(
+  asIs: AsIs,
+  decisions: Decision[],
+  /** The map as it is: a same job stays in the area its map capability already lives in. */
+  domains: { name: string; capabilities: { name: string }[] }[] = [],
+): AsIs {
   let out = asIs.map((d) => ({ ...d, capabilities: [...d.capabilities] }));
   const find = (area: string, name: string) =>
     out.find((d) => key(d.name) === key(area))?.capabilities.find((c) => key(c.name) === key(name));
@@ -87,7 +93,16 @@ export function applyDecisions(asIs: AsIs, decisions: Decision[]): AsIs {
             : {
                 ...d,
                 capabilities: d.capabilities.map((x) =>
-                  x === c ? { ...x, name: newName, reconciled } : x,
+                  x === c
+                    ? {
+                        ...x,
+                        name: newName,
+                        reconciled,
+                        // Where it came from, so the map can keep its capability for it.
+                        renamedFrom: x.renamedFrom ?? x.name,
+                        inherits: e.inherits ?? x.inherits,
+                      }
+                    : x,
                 ),
               },
         );
@@ -108,8 +123,14 @@ export function applyDecisions(asIs: AsIs, decisions: Decision[]): AsIs {
       (f): f is { e: (typeof found)[number]["e"]; c: StudioAsIsCapability } => Boolean(f.c),
     );
     if (live.length <= 1 && kept) continue;
-    // The one in the area with the most main code stays; the others join it.
-    const stay = [...live].sort((a, b) => mainCount(b.c) - mainCount(a.c))[0];
+    // The one in the area its map capability already lives in stays, or else the one with the
+    // most main code; the others join it.
+    const home = domains.find((d) =>
+      d.capabilities.some((c) => live.some((f) => key(f.c.name) === key(c.name))),
+    );
+    const stay =
+      (home && live.find((f) => key(f.e.area) === key(home.name))) ??
+      [...live].sort((a, b) => mainCount(b.c) - mainCount(a.c))[0];
     if (!stay) continue;
     const others = live.filter((f) => f !== stay);
     const places = new Map<string, StudioAsIsCapability["roles"][number]>();
@@ -205,7 +226,7 @@ export async function reconcileAsIs(
         })),
       };
       try {
-        out = applyDecisions(out, [decision]);
+        out = applyDecisions(out, [decision], studio.doc(projectId).domains);
       } catch {
         // An answer that can't be applied (names not distinct) leaves the group as it was.
       }
@@ -248,9 +269,30 @@ export function reconcileByHand(
     throw conflict("The code is being read or compared", "studio_busy");
   const asIs = studio.doc(projectId).codebase?.asIs;
   if (!asIs) throw badRequest("The code hasn't been read yet", "studio_reconcile_entry");
-  const next = applyDecisions(asIs, req.decisions);
+  const next = applyDecisions(asIs, req.decisions, studio.doc(projectId).domains);
   studio.update(projectId, (d) =>
     d.codebase ? { ...d, codebase: { ...d.codebase, asIs: next } } : d,
   );
+  return studio.view(projectId);
+}
+
+/**
+ * The map put in line with the read as it is (`seedMap`), and nothing else: no read, no
+ * matching, no agent. 409 while the code is read, compared, matched or tagged.
+ */
+export function refreshMap(studio: StudioService, projectId: string): StudioView {
+  if (
+    studio.anyRunning(projectId, "codebase") ||
+    studio.anyRunning(projectId, "area:") ||
+    studio.isRunning(projectId, "parity") ||
+    studio.isRunning(projectId, "match") ||
+    studio.isRunning(projectId, "scope")
+  )
+    throw conflict("The code is being read, compared, matched or tagged", "studio_busy");
+  const doc = studio.doc(projectId);
+  const domains = seedMap(doc);
+  // Nothing changed: nothing is written.
+  if (JSON.stringify(domains) !== JSON.stringify(doc.domains))
+    studio.update(projectId, (d) => ({ ...d, domains: seedMap(d) }));
   return studio.view(projectId);
 }

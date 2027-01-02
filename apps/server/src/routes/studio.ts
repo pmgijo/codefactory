@@ -54,7 +54,7 @@ import {
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
-import { reconcileByHand } from "../services/studio/capability-reconcile";
+import { reconcileByHand, refreshMap } from "../services/studio/capability-reconcile";
 import { wire } from "./studio-wire";
 import { jsonBody } from "./validate";
 
@@ -213,6 +213,8 @@ export function projectStudioRoutes(s: AppServices) {
         c.json<StudioView>(wire(s.studio.synthesis.cancel(id(c), c.req.param("runId")))),
       )
       .post("/:id/studio/codebase", (c) => c.json<StudioView>(wire(s.studio.codebase.index(id(c)))))
+      // The map put in line with the read as it is, with no read, matching or agent.
+      .post("/:id/studio/map/refresh", (c) => c.json<StudioView>(wire(refreshMap(s.studio, id(c)))))
       // Decisions on read capabilities that share a name, given by hand (no button).
       .post("/:id/studio/codebase/reconcile", jsonBody(ReconcileStudioCodebaseRequest), (c) =>
         c.json<StudioView>(wire(reconcileByHand(s.studio, id(c), c.req.valid("json")))),

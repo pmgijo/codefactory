@@ -212,6 +212,13 @@ export const StudioAsIsCapability = z.object({
     .catch(null)
     .default(null),
   alsoIn: z.array(Text(200)).max(20).default([]),
+  /** The name it had before a decision renamed it apart (the first one, if renamed again). */
+  renamedFrom: Text(200).nullable().catch(null).default(null),
+  /**
+   * The map capability it takes over when the map is refreshed, as the decision said: its id,
+   * links, features, epics and stories stay, under this entry's name.
+   */
+  inherits: z.object({ mapCapabilityId: Id }).nullable().catch(null).default(null),
 });
 export type StudioAsIsCapability = z.infer<typeof StudioAsIsCapability>;
 
@@ -232,6 +239,8 @@ export const ReconcileStudioCodebaseRequest = z.object({
               area: Text(200).min(1),
               name: Text(200).min(1),
               newName: Text(200).min(1).optional(),
+              /** For a "different" decision: the map capability this entry takes over. */
+              inherits: z.object({ mapCapabilityId: Id }).optional(),
             }),
           )
           .min(1)

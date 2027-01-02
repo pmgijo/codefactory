@@ -14,13 +14,21 @@ const at = "2027-01-02T00:00:00.000Z";
 describe("capability identity", () => {
   it("reads an older entry as all main, and round-trips roles and a decision", () => {
     const old = StudioAsIsCapability.parse({ name: "Run credit assessment", at: ["a.ts:1"] });
-    expect(old).toMatchObject({ roles: [], reconciled: null, alsoIn: [] });
+    expect(old).toMatchObject({
+      roles: [],
+      reconciled: null,
+      alsoIn: [],
+      renamedFrom: null,
+      inherits: null,
+    });
     const entry = {
       ...old,
       at: ["apps/assessment-api/run.ts:1", "apps/web/screen.tsx:3"],
       roles: ["main", "supporting"] as const,
       reconciled: { group: "run credit assessment", same: true },
       alsoIn: ["Credit assessment and LMI"],
+      renamedFrom: "Run credit assessment",
+      inherits: { mapCapabilityId: "cap-run-credit" },
     };
     const codebase = StudioCodebase.parse({
       status: "done",
@@ -38,7 +46,15 @@ describe("capability identity", () => {
         {
           group: "run credit assessment",
           same: false,
-          entries: [{ area: "A", name: "Run credit assessment", newName: "Assess serviceability" }],
+          entries: [
+            {
+              area: "A",
+              name: "Run credit assessment",
+              newName: "Run RIDE credit assessment",
+              inherits: { mapCapabilityId: "cap-run-credit" },
+            },
+            { area: "B", name: "Run credit assessment", newName: "Assess serviceability" },
+          ],
         },
       ],
     };

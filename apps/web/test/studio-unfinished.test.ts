@@ -13,6 +13,8 @@ describe("unfinishedOf", () => {
       unfinished: ["Delete button does nothing"],
       reconciled: null,
       alsoIn: [],
+      renamedFrom: null,
+      inherits: null,
       domain: "Documents",
     };
     const profiles = [
