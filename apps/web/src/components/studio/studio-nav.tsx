@@ -4,6 +4,7 @@ import { Settings2 } from "lucide-react";
 import { chevron } from "@/components/common/chevron";
 import { cn } from "@/lib/utils";
 import { StepMark } from "./step-mark";
+import { StudioHelp } from "./studio-help";
 import { PHASES, phaseDone, phaseOf } from "./studio-steps";
 
 /** The pages of Product Studio. */
@@ -84,6 +85,7 @@ export function StudioNav({
           );
         })}
       </ol>
+      <StudioHelp page={page} />
       {settings && (
         <Link
           to="/projects/$projectId/studio"
