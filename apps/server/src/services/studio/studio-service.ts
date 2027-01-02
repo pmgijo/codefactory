@@ -28,7 +28,7 @@ import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioHomeChecker } from "./home-check";
 import { settleInterrupted } from "./interrupted";
-import { JobDials, modelFor } from "./job-dials";
+import { currentUnit, JobDials, modelFor } from "./job-dials";
 import { StudioLegacy } from "./legacy";
 import { StudioLegacyMatching } from "./legacy-matching";
 import { adoptMap, syncMap } from "./map-files";
@@ -201,7 +201,7 @@ export class StudioService {
     let reported = false;
     // A call of a job whose dial spreads it goes to the provider with the most room.
     const split = this.dials.splitFor(projectId, job);
-    const provider = split?.take() ?? null;
+    const provider = split?.take(currentUnit()) ?? null;
     const first = firstModels(job, this.deps.models?.());
     const answer = this.deps.complete(job, system, prompt, {
       first: provider ? [modelFor(provider, modelKind(job), first), ...first] : first,

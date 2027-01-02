@@ -30,7 +30,7 @@ import { useOverview } from "@/lib/overview";
 import { useSnapshotData } from "@/lib/queries";
 import { activeSessions, openSessions } from "@/lib/session-filter";
 import { useStudio, useStudioEnabled } from "@/lib/studio";
-import { discoveryActivity, gapActivity, type StudioActivity } from "@/lib/studio-activity";
+import { phaseActivity, type StudioActivity } from "@/lib/studio-activity";
 import { cn } from "@/lib/utils";
 import { areaGroup, childGroup, rowActive, rowBase, treeBranch } from "./nav-row";
 import { ProjectSessions } from "./project-sessions";
@@ -179,9 +179,12 @@ export function ProjectNav({ project }: { project: Project }) {
   const group = section && groupOf(section);
   const view = useStudio(project.id, studio).data;
   const evalsRunning = useEvals(project.id, studio).data?.running ?? false;
+  // The same work as the dots in the row over Studio's pages: the compare on Gap analysis.
+  const phases = phaseActivity(view);
   const activity: Record<string, StudioActivity | null> = {
-    vision: discoveryActivity(view),
-    synthesize: gapActivity(view),
+    vision: phases.understand ?? null,
+    parity: phases.parity ?? null,
+    synthesize: phases.compare ?? null,
   };
   const studioActive = (pages: readonly string[]) =>
     path === `${base}/studio` && pages.includes(search.page ?? "");

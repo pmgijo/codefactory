@@ -116,3 +116,26 @@ describe("pieces side by side as the dial says", () => {
     ).rejects.toThrow("boom");
   });
 });
+
+describe("a capability's calls stay on one provider", () => {
+  it("sticks, balances new capabilities, and spills over only when full or down", () => {
+    let down = false;
+    const split = new ProviderSplit(
+      () => dial([true, 2], [true, 2]),
+      (p) => down && p === "claude",
+    );
+    const a = split.take("a");
+    const b = split.take("b");
+    expect(a).not.toBe(b);
+    expect(split.take("a")).toBe(a);
+    expect(split.providerOf("a")).toBe(a);
+    // Its provider is full: the next call spills to the other.
+    expect(split.take("a")).toBe(b);
+    for (const p of [a, b, a, b]) if (p) split.release(p);
+    // Its provider is down: it moves over for good.
+    down = true;
+    const moved = split.take(a === "claude" ? "a" : "b");
+    expect(moved).toBe("copilot");
+    expect(split.providerOf(a === "claude" ? "a" : "b")).toBe("copilot");
+  });
+});

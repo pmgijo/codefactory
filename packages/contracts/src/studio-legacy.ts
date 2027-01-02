@@ -411,6 +411,8 @@ export const StudioParity = z.object({
     .object({ done: z.number().int().min(0), total: z.number().int().min(0) })
     .nullable()
     .default(null),
+  /** While it is being checked with its calls spread: the provider its calls stay on. */
+  provider: z.string().max(40).nullable().catch(null).default(null),
 });
 export type StudioParity = z.infer<typeof StudioParity>;
 

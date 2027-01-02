@@ -18,6 +18,7 @@ import { askJson, eachLimited } from "./ask";
 import type { AreaRead } from "./codebase";
 import { droppedCalled } from "./dropped-calls";
 import { byPath, hashOfFiles, piecesOf, warmFingerprints } from "./folders";
+import { inUnit } from "./job-dials";
 import { applyFeature, applyFeatures } from "./legacy-batch";
 import {
   legacyCodeFiles,
@@ -229,7 +230,9 @@ export class StudioLegacy {
         todo,
         dialed.lanes,
         async (p) => {
-          changed.push(...(await this.read(projectId, root, p, area)));
+          changed.push(
+            ...(await inUnit(`readOld:${p.module}`, () => this.read(projectId, root, p, area))),
+          );
           done++;
           tell();
         },

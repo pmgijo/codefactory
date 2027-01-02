@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   STUDIO_DIAL_DEFAULTS,
   type StudioDialJob,
@@ -42,6 +43,13 @@ export function modelFor(
   return { provider, model: kind === "checking" ? (CHECKING_MODEL[provider] ?? null) : null };
 }
 
+/** The unit (a capability, a part of the code) the calls made inside `work` belong to. */
+const unitScope = new AsyncLocalStorage<string>();
+export const inUnit = <T>(unit: string, work: () => Promise<T>): Promise<T> =>
+  unitScope.run(unit, work);
+/** The unit of the call being made now, if any. */
+export const currentUnit = (): string | undefined => unitScope.getStore();
+
 export class JobDials {
   private readonly splits = new Map<string, ProviderSplit>();
   private readonly wakes = new Map<string, Set<() => void>>();
@@ -76,6 +84,9 @@ export class JobDials {
     this.wakes.set(key, mine);
     return {
       lanes: () => this.dial(projectId, job).lanes,
+      /** The provider a unit's calls stay on, while the dial spreads them. */
+      providerOf: (unit: string) =>
+        this.dial(projectId, job).providers ? split.providerOf(unit) : null,
       calls: () => split.total(),
       listen: (wake: () => void) => {
         mine.add(wake);

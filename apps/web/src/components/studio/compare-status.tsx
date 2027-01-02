@@ -27,7 +27,12 @@ export function compareProgress(view: StudioView): {
   before: number;
   started: string | null;
   last: string | null;
-  now: { id: string; name: string; steps: { done: number; total: number } }[];
+  now: {
+    id: string;
+    name: string;
+    steps: { done: number; total: number };
+    provider: string | null;
+  }[];
   /** Sorting the old rules before the first capability: batches done of all. */
   prep: { done: number; total: number } | null;
 } | null {
@@ -53,7 +58,14 @@ export function compareProgress(view: StudioView): {
   // The capabilities the agents are on right now, with how far each has got.
   const now = checking.flatMap((c) =>
     c.steps
-      ? [{ id: c.capabilityId, name: names.get(c.capabilityId) ?? c.capabilityId, steps: c.steps }]
+      ? [
+          {
+            id: c.capabilityId,
+            name: names.get(c.capabilityId) ?? c.capabilityId,
+            steps: c.steps,
+            provider: c.provider ?? null,
+          },
+        ]
       : [],
   );
   const prep = view.doc.parityPrep;
@@ -71,6 +83,9 @@ export function compareProgress(view: StudioView): {
 }
 
 const n = (k: number) => k.toLocaleString();
+
+/** The provider a capability's calls stay on, as its row's tag says it. */
+const PROVIDER_TAG: Record<string, string> = { claude: "Claude", copilot: "Copilot" };
 
 /** The line while the compare sorts the old rules, before its first capability. */
 export const prepLine = (prep: { done: number; total: number }) =>
@@ -132,11 +147,24 @@ export function CompareProgress({ projectId, view }: { projectId: string; view: 
         </div>
       )}
       {p.now.length > 0 && (
-        <ul className="space-y-0.5 text-2xs text-muted-foreground" data-testid="studio-parity-now">
+        <ul
+          className="grid gap-x-4 gap-y-0.5 text-2xs text-muted-foreground sm:grid-cols-2 xl:grid-cols-3"
+          data-testid="studio-parity-now"
+        >
           {p.now.map((c) => (
-            <li key={c.id} className="flex gap-1.5 tabular-nums">
-              <span className="min-w-0 truncate text-foreground">{c.name}</span>
-              <span className="shrink-0">
+            <li key={c.id} className="flex min-w-0 items-center gap-1.5 tabular-nums">
+              <span className="min-w-0 truncate text-foreground" title={c.name}>
+                {c.name}
+              </span>
+              {c.provider && (
+                <span
+                  className="shrink-0 rounded border border-border px-1 text-[10px] leading-4"
+                  data-testid="studio-parity-provider"
+                >
+                  {PROVIDER_TAG[c.provider] ?? c.provider}
+                </span>
+              )}
+              <span className="ml-auto shrink-0">
                 {c.steps.done === 0
                   ? "starting its checks"
                   : c.steps.total > 1

@@ -18,6 +18,7 @@ import { codeClaims, dropInBacklog } from "./coverage";
 import { deadEnds } from "./dead-ends";
 import { type DebateLog, debate } from "./debate";
 import { inFocusChanges } from "./focus-filter";
+import { inUnit } from "./job-dials";
 import { readInventory } from "./legacy-files";
 import { eachDialed } from "./parity-pace";
 import { parityWork } from "./parity-work";
@@ -293,59 +294,60 @@ export class StudioSynthesis extends StudioRunRecord {
       await eachDialed(
         todo,
         dialed.lanes,
-        async (id) => {
-          if (!this.stillRunning(projectId, runId)) return;
-          const current = this.checkpoint(projectId, runId);
-          if (!current) return;
-          const found = findCap(current.proposed, id);
-          if (!found) return;
-          this.step(
-            projectId,
-            runId,
-            `The panel is breaking down ${found.d.name} › ${found.c.name}`,
-          );
-          const withMap = { ...this.studio.doc(projectId), domains: current.proposed };
-          const result = await breakDown(
-            this.studio,
-            projectId,
-            runId,
-            log,
-            withMap,
-            found.d.name,
-            found.c,
-            vision,
-            plannedApart(current, id),
-          );
-          if (!result) {
-            failed++;
-            return;
-          }
-          done++;
-          // Each finished breakdown is kept at once, so a stop never loses it.
-          this.edit(projectId, runId, (s) =>
-            s.checkpoint
-              ? {
-                  ...s,
-                  progress: { done, total },
-                  checkpoint: {
-                    ...s.checkpoint,
-                    proposed: replaceCap(s.checkpoint.proposed, result.cap),
-                    done: [...s.checkpoint.done, id],
-                    turns: { ...s.checkpoint.turns, [id]: result.turns },
-                    disputes: [
-                      ...s.checkpoint.disputes,
-                      ...result.disputes.map((x) => ({
-                        ...x,
-                        about: found.c.name,
-                        capabilityId: id,
-                        turns: result.turns,
-                      })),
-                    ],
-                  },
-                }
-              : s,
-          );
-        },
+        (id) =>
+          inUnit(`plan:${id}`, async () => {
+            if (!this.stillRunning(projectId, runId)) return;
+            const current = this.checkpoint(projectId, runId);
+            if (!current) return;
+            const found = findCap(current.proposed, id);
+            if (!found) return;
+            this.step(
+              projectId,
+              runId,
+              `The panel is breaking down ${found.d.name} › ${found.c.name}`,
+            );
+            const withMap = { ...this.studio.doc(projectId), domains: current.proposed };
+            const result = await breakDown(
+              this.studio,
+              projectId,
+              runId,
+              log,
+              withMap,
+              found.d.name,
+              found.c,
+              vision,
+              plannedApart(current, id),
+            );
+            if (!result) {
+              failed++;
+              return;
+            }
+            done++;
+            // Each finished breakdown is kept at once, so a stop never loses it.
+            this.edit(projectId, runId, (s) =>
+              s.checkpoint
+                ? {
+                    ...s,
+                    progress: { done, total },
+                    checkpoint: {
+                      ...s.checkpoint,
+                      proposed: replaceCap(s.checkpoint.proposed, result.cap),
+                      done: [...s.checkpoint.done, id],
+                      turns: { ...s.checkpoint.turns, [id]: result.turns },
+                      disputes: [
+                        ...s.checkpoint.disputes,
+                        ...result.disputes.map((x) => ({
+                          ...x,
+                          about: found.c.name,
+                          capabilityId: id,
+                          turns: result.turns,
+                        })),
+                      ],
+                    },
+                  }
+                : s,
+            );
+          }),
         dialed.listen,
       );
     } finally {

@@ -1,6 +1,7 @@
 import { StudioDoc, type StudioView } from "@codefactory/contracts";
 import { screen } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { CompareProgress } from "@/components/studio/compare-status";
 import { JobDial } from "@/components/studio/job-dial";
 import { createMockClient } from "@/lib/api/mock";
 import { phaseActivity } from "@/lib/studio-activity";
@@ -41,4 +42,24 @@ it("puts the running compare's dot on Gap analysis, not Discovery", () => {
   const a = phaseActivity(running);
   expect(a.parity?.state).toBe("working");
   expect(a.understand).toBeNull();
+});
+
+it("tags each capability being compared with the provider it is on", () => {
+  const running = view({
+    domains: [{ id: "d", name: "Loans", capabilities: [{ id: "c1", name: "Run credit" }] }],
+    parity: [
+      {
+        capabilityId: "c1",
+        status: "checking",
+        startedAt: at,
+        finishedAt: null,
+        steps: { done: 2, total: 9 },
+        provider: "copilot",
+        failed: [],
+        items: [],
+      },
+    ],
+  });
+  renderWithClient(<CompareProgress projectId="p1" view={running} />, createMockClient());
+  expect(screen.getByTestId("studio-parity-provider").textContent).toBe("Copilot");
 });

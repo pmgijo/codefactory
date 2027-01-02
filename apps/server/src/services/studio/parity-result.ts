@@ -144,6 +144,7 @@ export function settleTry(
     status: failed.length > 0 ? "failed" : "done",
     finishedAt,
     steps: null,
+    provider: null,
     before: null,
     // Parts can name the same point; it is shown once.
     items: items.filter((i, k) => items.findIndex((j) => j.id === i.id) === k),
@@ -165,6 +166,7 @@ export function restoreStopped(p: StudioParity, at: string): StudioParity {
     ...p,
     status: p.before ?? "failed",
     steps: null,
+    provider: null,
     before: null,
     finishedAt: p.finishedAt ?? at,
     error: p.error ?? (p.before === "done" ? null : STOPPED),

@@ -16,6 +16,7 @@ import { keepDecisions, reconcileAsIs } from "./capability-reconcile";
 import { readUnit } from "./code-read";
 import { evidenceOf, mergeAreas, rollUp } from "./code-rollup";
 import { byPath, filesUnder, inFolders, readable } from "./folders";
+import { inUnit } from "./job-dials";
 import { CODE_EXT } from "./legacy-files";
 import { readText, walk } from "./material";
 import { eachDialed } from "./parity-pace";
@@ -252,46 +253,52 @@ export class StudioCodebaseWork {
       await eachDialed(
         todo,
         dialed.lanes,
-        async (p) => {
-          this.setProfile(projectId, p.module, { status: "profiling", error: null, at: this.at() });
-          let usage: StudioUsage | null = null;
-          const asked = await readUnit(
-            this.studio,
-            projectId,
-            root,
-            p.module,
-            p,
-            (u) => {
-              usage = usage ? addStudioUsage(usage, u) : u;
-              this.addUsage(projectId, u);
-            },
-            (n, of) => {
-              batches.set(p.module, { done: n, of });
-              tell();
-            },
-          );
-          batches.delete(p.module);
-          changed.push(...asked.changed);
-          this.setProfile(
-            projectId,
-            p.module,
-            asked.ok
-              ? {
-                  status: "done",
-                  // A part some of which couldn't be read is tried again the next time.
-                  hash: asked.data.support || asked.data.filesRead >= readCount(p) ? p.hash : null,
-                  ...asked.data,
-                  folders: p.folders,
-                  files: p.files.length,
-                  usage,
-                  error: null,
-                  at: this.at(),
-                }
-              : { status: "failed", usage, error: asked.error, at: this.at() },
-          );
-          done++;
-          tell();
-        },
+        (p) =>
+          inUnit(`readNew:${p.module}`, async () => {
+            this.setProfile(projectId, p.module, {
+              status: "profiling",
+              error: null,
+              at: this.at(),
+            });
+            let usage: StudioUsage | null = null;
+            const asked = await readUnit(
+              this.studio,
+              projectId,
+              root,
+              p.module,
+              p,
+              (u) => {
+                usage = usage ? addStudioUsage(usage, u) : u;
+                this.addUsage(projectId, u);
+              },
+              (n, of) => {
+                batches.set(p.module, { done: n, of });
+                tell();
+              },
+            );
+            batches.delete(p.module);
+            changed.push(...asked.changed);
+            this.setProfile(
+              projectId,
+              p.module,
+              asked.ok
+                ? {
+                    status: "done",
+                    // A part some of which couldn't be read is tried again the next time.
+                    hash:
+                      asked.data.support || asked.data.filesRead >= readCount(p) ? p.hash : null,
+                    ...asked.data,
+                    folders: p.folders,
+                    files: p.files.length,
+                    usage,
+                    error: null,
+                    at: this.at(),
+                  }
+                : { status: "failed", usage, error: asked.error, at: this.at() },
+            );
+            done++;
+            tell();
+          }),
         dialed.listen,
       );
     } finally {

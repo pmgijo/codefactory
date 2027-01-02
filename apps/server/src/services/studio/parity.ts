@@ -1,6 +1,7 @@
 import { resolve, sep } from "node:path";
 import type { StudioContract, StudioDoc, StudioParity, StudioView } from "@codefactory/contracts";
 import { conflict } from "../errors";
+import { inUnit } from "./job-dials";
 
 export { legacyByCapability, settleItem } from "./parity-answer";
 
@@ -276,6 +277,7 @@ export class StudioParityWork {
             same: was?.same ?? [],
             before: was?.status === "checking" ? was.before : (was?.status ?? null),
             steps: null,
+            provider: null,
           };
         }),
         ...d.parity.filter((p) => !todo.some((t) => t.id === p.capabilityId)),
@@ -304,7 +306,8 @@ export class StudioParityWork {
       dialed.lanes,
       async ({ t, mode }) => {
         if (this.cancelled.has(run)) return;
-        const why = await this.check(projectId, t, mode, run);
+        // Its calls stay on one provider, so that provider's prompt cache stays warm.
+        const why = await inUnit(`compare:${t.id}`, () => this.check(projectId, t, mode, run));
         if (why) failed.push(why);
       },
       dialed.listen,
@@ -405,7 +408,12 @@ export class StudioParityWork {
     const total = ask.size + chunks.filter((c) => ask.has(chunkKey(c.n))).length;
     let done = 0;
     const ticks = new Map<number, number>();
-    const step = () => this.write(projectId, run, t.id, (p) => ({ ...p, steps: { done, total } }));
+    const step = () =>
+      this.write(projectId, run, t.id, (p) => ({
+        ...p,
+        steps: { done, total },
+        provider: this.dialed?.providerOf(`compare:${t.id}`) ?? null,
+      }));
     step();
     // Calls to systems that don't change are compared exactly, each on its own.
     const calls = t.contracts.filter((c) => ask.has(contractKey(c.id)));
