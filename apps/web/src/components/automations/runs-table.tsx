@@ -42,7 +42,7 @@ function RunRow({
       className={cn(
         "grid items-center gap-3 border-b border-border px-3.5 py-2 text-[13px] last:border-0",
         showAutomation
-          ? "grid-cols-[100px_minmax(0,1fr)_90px_80px_92px]"
+          ? "grid-cols-[80px_minmax(0,1fr)_auto] @2xl:grid-cols-[100px_minmax(0,1fr)_90px_80px_92px] @max-2xl:[&>[data-wide]]:hidden"
           : "grid-cols-[80px_minmax(0,1fr)_auto] [&>[data-wide]]:hidden",
       )}
       data-testid="run-row"
@@ -71,12 +71,12 @@ function RunRow({
             (run.progress?.text ?? (run.purpose === name ? run.workKey : run.purpose))
           )}
         </span>
-        {!showAutomation && (
-          <span className="block text-3xs text-muted-foreground/80">
-            {TRIGGERED_BY[run.triggeredBy]} · {ago(run.startedAt)}
-            {took && ` · ${took}`}
-          </span>
-        )}
+        <span
+          className={cn("block text-3xs text-muted-foreground/80", showAutomation && "@2xl:hidden")}
+        >
+          {TRIGGERED_BY[run.triggeredBy]} · {ago(run.startedAt)}
+          {took && ` · ${took}`}
+        </span>
       </span>
       <span data-wide className="text-2xs text-muted-foreground">
         {TRIGGERED_BY[run.triggeredBy]}
@@ -132,7 +132,7 @@ export function RunsTable({
     <div className="space-y-3">
       <div
         className={cn(
-          "flex w-fit items-center gap-1 rounded-lg border border-border bg-card/50 p-0.5 text-xs",
+          "flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card/50 p-0.5 text-xs",
           automationId && "hidden",
         )}
       >
@@ -158,7 +158,10 @@ export function RunsTable({
           </EmptyState>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card" data-testid="runs">
+        <div
+          className="@container overflow-hidden rounded-xl border border-border bg-card"
+          data-testid="runs"
+        >
           {list.map((run) => (
             <RunRow
               key={run.id}

@@ -153,6 +153,7 @@ export interface FactoryServiceDeps {
   sonarDetails?: FactoryContext["sonarDetails"];
   /** One findings tool's open findings, for intake from Snyk, SonarQube or Wiz. Absent: none. */
   security?: FactoryContext["security"];
+  studio?: FactoryContext["studio"];
   store: EventStore;
   projects: ProjectService;
   repo: SessionRepo;
@@ -256,6 +257,7 @@ export class FactoryService {
       jira: deps.jira,
       sonarDetails: deps.sonarDetails,
       security: deps.security,
+      studio: deps.studio,
       guard: new GateGuard({
         runner: deps.runner,
         // Read afresh: the guard runs between ticks, and a CI check it waits on moves on.

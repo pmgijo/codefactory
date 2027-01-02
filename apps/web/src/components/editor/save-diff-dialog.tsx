@@ -20,6 +20,8 @@ export function SaveDiffDialog({
   after,
   onConfirm,
   saving,
+  notice,
+  confirmLabel = "Save to file",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -28,6 +30,9 @@ export function SaveDiffDialog({
   after: string;
   onConfirm: () => void;
   saving?: boolean;
+  /** What saving also does, said before the person confirms. */
+  notice?: string;
+  confirmLabel?: string;
 }) {
   const theme = useResolvedTheme();
   const name = path.split(/[\\/]/).at(-1) ?? path;
@@ -51,6 +56,7 @@ export function SaveDiffDialog({
             }}
           />
         </div>
+        {notice && <p className="text-xs">{notice}</p>}
         <DialogFooter className="items-center sm:justify-between">
           <span className="flex items-center gap-1.5 text-2xs text-muted-foreground">
             <ShieldCheck className="size-3.5 text-status-done" /> A backup is saved before the file
@@ -61,7 +67,7 @@ export function SaveDiffDialog({
               Keep editing
             </Button>
             <Button onClick={onConfirm} disabled={saving}>
-              {saving ? "Saving…" : "Save to file"}
+              {saving ? "Saving…" : confirmLabel}
             </Button>
           </div>
         </DialogFooter>

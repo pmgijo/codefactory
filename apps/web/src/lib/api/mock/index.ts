@@ -23,6 +23,7 @@ import { mockInboxBulkApi } from "./inbox-bulk";
 import { mockJiraApi } from "./jira";
 import { type Script, scriptedTurn, uid } from "./live";
 import { mockOrchestration } from "./orchestration";
+import { mockOverview } from "./overview";
 import { mockProjectApi } from "./projects";
 import { MockQueue } from "./queue";
 import { mockRequirementsApi } from "./requirements";
@@ -32,6 +33,7 @@ import { mockSecurityApi } from "./security";
 import { mockSessionClarify } from "./session-clarify";
 import { mockSonarApi } from "./sonar";
 import { mockStorageApi } from "./storage";
+import { mockStudioApi } from "./studio";
 import { mockTeamsApi } from "./teams";
 import { workbenchApi } from "./workbench-api";
 import { MockWorld } from "./world";
@@ -107,6 +109,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
   const client: CodeFactoryClient = {
     kind: "mock",
     getSnapshot: () => delay(world.snapshot, 150),
+    getOverview: () => delay(mockOverview(world.snapshot.projects), 100),
     // The mock's sessions are short: it always answers with the whole session.
     getSessionSnapshot: (id) => delay(world.sessionSnapshot(id), 120),
     searchTranscripts: (req) => delay(mockSearch(world, req), 150),
@@ -184,8 +187,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     },
     async decideSpec(sessionId, decision) {
       const spec = world.snapshot.sessions.find((x) => x.id === sessionId)?.spec;
-      if (!spec || spec.state !== "proposed")
-        throw new Error("There is no spec waiting for a decision");
+      if (spec?.state !== "proposed") throw new Error("There is no spec waiting for a decision");
       const at = new Date().toISOString();
       const next =
         decision.decision === "approve"
@@ -501,6 +503,7 @@ export function createMockClient(opts: MockClientOptions = {}): CodeFactoryClien
     context,
     groundTruth: mockGroundTruthApi(context),
     requirements: mockRequirementsApi(world, createSession),
+    studio: mockStudioApi((projectId) => client.factory.vision(projectId)),
     jira: mockJiraApi(world),
     teams: mockTeamsApi(world),
     sonar: mockSonarApi(world),

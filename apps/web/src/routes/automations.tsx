@@ -75,14 +75,15 @@ export function AutomationsPage({ projectId, tab }: { projectId: string; tab: Au
           </button>
         ))}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
+      {/* Sized by the space it has, not the window: the Assistant may be docked beside it. */}
+      <div className="@container min-h-0 flex-1 overflow-y-auto scroll-thin">
         <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
           {tab === "templates" ? (
             <TemplatesGallery projectId={projectId} />
           ) : tab === "runs" ? (
             <RunsTable projectId={projectId} />
           ) : (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 @4xl:grid-cols-[minmax(0,1fr)_300px]">
               <AutomationsPanel projectId={projectId} />
               <aside>
                 <SectionLabel className="mb-2">Next</SectionLabel>

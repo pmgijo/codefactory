@@ -16,9 +16,8 @@ import { LiveEffects } from "./live-effects";
 import { MobileNavDrawer } from "./mobile-nav";
 import { ResizeHandle } from "./resize-handle";
 import { ShortcutsDialog, useGlobalShortcuts } from "./shortcuts";
-import { ProjectsPanel } from "./sidebar/sidebar";
+import { AppSidebar } from "./sidebar/app-sidebar";
 import { SessionStrip } from "./top-bar/session-strip";
-import { TopBar } from "./top-bar/top-bar";
 import { UpdateBanner } from "./update-banner";
 
 /** The session shown in the centre, if the current route is a thread. */
@@ -44,10 +43,11 @@ function useFirstRunRedirect() {
 }
 
 /**
- * Top bar and session strip over the centre and the right panel (and, when pinned, the project
- * tree on the left), with resizable dividers and an optional terminal drawer (§13). On phones and portrait tablets there is no bar: pages
- * carry a menu button that opens the navigation drawer, and the right panel is a full-screen
- * sheet; touch tablets in landscape keep the bar and get an overlay panel.
+ * The sidebar on the left (§13: project switcher, search, Home, Inbox, the project's pages, the
+ * open sessions and the app's actions), then the centre and the right panel, with resizable
+ * dividers and an optional terminal drawer. On phones and portrait tablets there is no sidebar:
+ * pages carry a menu button that opens the navigation drawer, and the right panel is a
+ * full-screen sheet; touch tablets in landscape keep the sidebar and get an overlay panel.
  */
 export function AppShell() {
   const layout = useLayoutStore();
@@ -61,15 +61,11 @@ export function AppShell() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      {!viewport.drawerNav && (
-        <>
-          <TopBar />
-          <SessionStrip />
-        </>
-      )}
       <div className="flex min-h-0 flex-1">
-        {layout.projectsPinned && !viewport.drawerNav && <ProjectsPanel width={272} />}
+        {!viewport.drawerNav && <AppSidebar />}
         <main className="relative flex min-w-0 flex-1 flex-col">
+          {/* Home, the open project and each open session as tabs, as before the sidebar. */}
+          {!viewport.drawerNav && <SessionStrip />}
           <UpdateBanner />
           <div className="flex min-h-0 flex-1 flex-col">
             <Outlet />

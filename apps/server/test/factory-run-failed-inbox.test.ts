@@ -6,7 +6,7 @@ import {
   type RunnerEventMessage,
   type Session,
 } from "@codefactory/contracts";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ingestRunnerEvent } from "../src/events/ingest";
 import { derivedEvents } from "../src/events/projection-db";
 import { RunnerCommandError } from "../src/runner/client";
@@ -28,7 +28,10 @@ import { MemoryProjection } from "./support/memory-projection";
 // items never settled (not even once the PR merged), and every failed Retry added another one.
 
 let env: FactoryEnv;
-afterEach(() => env?.close());
+afterEach(() => {
+  vi.useRealTimers();
+  env?.close();
+});
 const { item, tick, enable, backlogItem, openPr, review } = factorySteps(() => env);
 
 const TOO_OLD = "Gemini CLI 0.36.0 is older than 0.68.0, the oldest CodeFactory supports.";
@@ -389,8 +392,10 @@ describe("Retry of a failed run (#275)", () => {
     expect(env.inbox.get(failed.id)).toMatchObject({ status: "open", attempts: 1 });
   });
 
-  it("that fails again updates the same item in place", async () => {
+  it("that fails again updates the same item in place, once a failure", async () => {
     env = createFactoryEnv();
+    // Every failure lands in the same millisecond, so their times can't tell them apart.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
     const s = await userSession();
     // The first start: the provider refused to open it.
     refusedOpen(s.id);

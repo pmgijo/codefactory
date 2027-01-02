@@ -19,6 +19,8 @@ export const CHIEF = { min: 340, max: 800, default: 480 } as const;
 export const HOME_CHIEF_SHARE = { min: 0.25, max: 0.75, default: 0.5 } as const;
 /** Brainstorm's share of the row beside a requirements brief. */
 export const BRAINSTORM_SHARE = { min: 0.3, max: 0.7, default: 0.5 } as const;
+/** Product Studio's right side panel (a source's form, a capability). */
+export const STUDIO_PANEL = { min: 320, max: 900, default: 400 } as const;
 export const DRAWER = { min: 140, max: 600, default: 260 } as const;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -49,6 +51,8 @@ interface LayoutState {
   homeChiefShare: number;
   /** Brainstorm's share of the requirements review area. */
   brainstormShare: number;
+  /** Width of Product Studio's right side panel, set by dragging its splitter. */
+  studioPanelWidth: number;
   /** Projects expanded in the sidebar's tree (the top bar's switcher keeps its own). */
   expandedProjects: Record<string, boolean>;
   /**
@@ -67,6 +71,7 @@ interface LayoutState {
   setChiefWidth: (w: number) => void;
   setHomeChiefShare: (share: number) => void;
   setBrainstormShare: (share: number) => void;
+  setStudioPanelWidth: (w: number) => void;
   toggleProject: (id: string, open?: boolean) => void;
   setProjectsPinned: (pinned: boolean) => void;
 }
@@ -87,6 +92,7 @@ export const useLayoutStore = create<LayoutState>()(
       chiefWidth: CHIEF.default,
       homeChiefShare: HOME_CHIEF_SHARE.default,
       brainstormShare: BRAINSTORM_SHARE.default,
+      studioPanelWidth: STUDIO_PANEL.default,
       expandedProjects: { "p-storefront": true, "p-billing": true },
       projectsPinned: false,
       setRightWidth: (w) => set({ rightWidth: clamp(w, RIGHT.min, RIGHT.max) }),
@@ -112,6 +118,8 @@ export const useLayoutStore = create<LayoutState>()(
         set({ homeChiefShare: clamp(share, HOME_CHIEF_SHARE.min, HOME_CHIEF_SHARE.max) }),
       setBrainstormShare: (share) =>
         set({ brainstormShare: clamp(share, BRAINSTORM_SHARE.min, BRAINSTORM_SHARE.max) }),
+      setStudioPanelWidth: (w) =>
+        set({ studioPanelWidth: clamp(w, STUDIO_PANEL.min, STUDIO_PANEL.max) }),
       toggleProject: (id, open) =>
         set((s) => ({
           expandedProjects: { ...s.expandedProjects, [id]: open ?? !s.expandedProjects[id] },

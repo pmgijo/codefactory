@@ -60,6 +60,16 @@ const noArtifacts: ArtifactLookup = { artifactForPath: () => undefined };
  */
 export class WsHub {
   private readonly clients = new Set<Client>();
+
+  /** Open UI connections, and the bytes waiting to go out to them: for the memory log. */
+  socketStats(): { clients: number; buffered: number } {
+    let buffered = 0;
+    for (const c of this.clients) {
+      const raw = c.ws.raw as { bufferedAmount?: unknown } | undefined;
+      if (typeof raw?.bufferedAmount === "number") buffered += raw.bufferedAmount;
+    }
+    return { clients: this.clients.size, buffered };
+  }
   private readonly unsubscribe: () => void;
   private readonly flushMs: number;
   private readonly artifacts: ArtifactLookup;
@@ -261,9 +271,37 @@ export class WsHub {
 
   /** Events as sent to a client: deltas merged, attachment paths mapped. */
   private present(events: RawEventEnvelope[]): RawEventEnvelope[] {
-    return coalesceEvents(events).map((e) => clientEvent(e, this.artifacts));
+    return slimStudio(coalesceEvents(events)).map((e) => clientEvent(e, this.artifacts));
   }
 }
+
+/**
+ * A Product Studio record is large (a long compare saves it every few seconds), and a client only
+ * needs to know which project's view to read again. So each batch keeps the newest record change
+ * per project, with the record cut to its project and times: sending whole records to every
+ * client held megabytes in the sockets' buffers and ran the server out of memory.
+ */
+export function slimStudio(events: RawEventEnvelope[]): RawEventEnvelope[] {
+  const newest = new Map<string, number>();
+  events.forEach((e, i) => {
+    if (e.type === "studio.doc.updated") newest.set(studioProject(e), i);
+  });
+  return events.flatMap((e, i) => {
+    if (e.type !== "studio.doc.updated") return [e];
+    const projectId = studioProject(e);
+    if (newest.get(projectId) !== i) return [];
+    const doc = (e.payload as { doc: { createdAt: string; updatedAt: string } }).doc;
+    return [
+      {
+        ...e,
+        payload: { doc: { projectId, createdAt: doc.createdAt, updatedAt: doc.updatedAt } },
+      } as RawEventEnvelope,
+    ];
+  });
+}
+
+const studioProject = (e: RawEventEnvelope): string =>
+  (e.payload as { doc: { projectId: string } }).doc.projectId;
 
 function send(ws: WSContext, msg: UiServerMessage): void {
   if (ws.readyState === 1) ws.send(JSON.stringify(msg));

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockClient } from "@/lib/api/mock";
 import { startRealtime } from "@/lib/realtime";
 import { InboxPage } from "@/routes/inbox";
-import { renderWithClient } from "./utils";
+import { openInboxRow, renderWithClient } from "./utils";
 
 /**
  * #275: Retry on a failed run re-ran the same dead provider and said "Couldn't update the item";
@@ -19,21 +19,12 @@ vi.mock("sonner", () => ({ toast }));
 
 afterEach(() => vi.clearAllMocks());
 
-/** The rendered inbox entry of an item. */
-async function entry(id: string): Promise<HTMLElement> {
-  return waitFor(() => {
-    const el = document.getElementById(`inbox-item-${id}`);
-    if (!el) throw new Error(`no entry ${id}`);
-    return el;
-  });
-}
-
 describe("failed runs in the inbox (#275)", () => {
   it("turns Retry off with the reason and the fix while the session's provider can't run", async () => {
     const client = createMockClient();
     const retry = vi.spyOn(client, "retryInbox");
     renderWithClient(<InboxPage />, client, { withRouter: true });
-    const codex = await entry("ib-failed");
+    const codex = await openInboxRow("ib-failed");
     // Once the setup checks are in, Retry knows it would only fail again.
     await waitFor(() =>
       expect(within(codex).getByRole("button", { name: /Retry/ })).toHaveProperty("disabled", true),
@@ -48,7 +39,7 @@ describe("failed runs in the inbox (#275)", () => {
     expect(retry).not.toHaveBeenCalled();
 
     // A run whose provider can run keeps Retry, and shows how often it failed.
-    const claude = await entry("ib-failed-a11y");
+    const claude = await openInboxRow("ib-failed-a11y");
     expect(within(claude).getByRole("button", { name: /Retry/ })).toHaveProperty("disabled", false);
     expect(within(claude).queryByTestId("retry-blocked")).toBeNull();
     expect(within(claude).getByText("Failed 2 times")).toBeTruthy();
@@ -60,7 +51,7 @@ describe("failed runs in the inbox (#275)", () => {
       new Error("Could not open the session: The agent process crashed"),
     );
     renderWithClient(<InboxPage />, client, { withRouter: true });
-    const claude = await entry("ib-failed-a11y");
+    const claude = await openInboxRow("ib-failed-a11y");
     fireEvent.click(within(claude).getByRole("button", { name: /Retry/ }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Retry failed", {
@@ -75,9 +66,10 @@ describe("failed runs in the inbox (#275)", () => {
     const { queryClient } = renderWithClient(<InboxPage />, client, { withRouter: true });
     const stop = startRealtime(client, queryClient);
     try {
-      await screen.findByText("Failed runs · 2");
-      fireEvent.click(screen.getByRole("button", { name: "Dismiss all" }));
-      await waitFor(() => expect(screen.queryByText(/Failed runs/)).toBeNull());
+      fireEvent.click(await screen.findByRole("button", { name: "Dismiss 2 failed runs" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Dismiss 2 failed runs" })).toBeNull(),
+      );
       // With Undo, as the header's bulk dismiss (#407).
       expect(toast.success).toHaveBeenCalledWith(
         "Dismissed 2 failed runs",

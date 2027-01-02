@@ -1,4 +1,4 @@
-import type { InboxItem } from "@codefactory/contracts";
+import { type InboxItem, inboxAttempts } from "@codefactory/contracts";
 import { runFailedAgain } from "../events/reducer/items";
 import { badRequest, conflict, errorMessage, ServiceError } from "./errors";
 import type { ProviderRunnable } from "./factory/availability";
@@ -46,9 +46,10 @@ export async function retryRunFailed(deps: InboxRetryDeps, id: string): Promise<
     );
   } catch (error) {
     const message = errorMessage(error);
-    // A provider that refused to open the session reported it already: its crash updated the item.
+    // A provider that refused to open the session reported it already: its crash counted it. The
+    // count tells, not the time: both can happen in the same millisecond.
     const current = deps.inbox.find(id);
-    if (current?.status === "open" && current.updatedAt === item.updatedAt) {
+    if (current?.status === "open" && inboxAttempts(current) === inboxAttempts(item)) {
       deps.inbox.put(runFailedAgain(current, message, new Date().toISOString()));
     }
     throw new ServiceError(

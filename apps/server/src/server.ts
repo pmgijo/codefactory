@@ -44,11 +44,12 @@ import { type AppServices, createServices, type ServicesOptions } from "./servic
 import { ServiceError } from "./services/errors";
 import { type Exec, runTool } from "./services/exec";
 import { FILE_RESET_NOTICES, reportFileReset } from "./services/file-reset-notice";
+import { startMemoryLog } from "./services/memory-log";
 import { SearchBackfill } from "./services/search/backfill";
 import { createSecretStore, MemorySecretStore, type SecretStore } from "./services/secrets";
 import { sessionWorkdir } from "./services/sessions/workdir";
 import type { Locate } from "./services/setup/tool-lookup";
-import type { UtilityService } from "./services/utility";
+import { oneShotsInFlight, type UtilityService } from "./services/utility";
 import { SettingsStore } from "./settings-store";
 
 export interface StartServerOptions {
@@ -473,7 +474,11 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
     idleRestart = new RunnerIdleRestart({
       enabled: () => settings.get().providerProcesses.restartWhenIdle,
       runner,
-      busy: () => services.sessionRepo.list({ status: [...ACTIVE_SESSION_STATUSES] }).length > 0,
+      // Studio's agents (one-shot calls) count too: an idle restart would cut a compare off.
+      busy: () =>
+        services.sessionRepo.list({ status: [...ACTIVE_SESSION_STATUSES] }).length > 0 ||
+        oneShotsInFlight() > 0 ||
+        services.studio.busy(),
       log,
     });
     idleRestart.start();
@@ -494,8 +499,15 @@ export async function startServer(opts: StartServerOptions): Promise<RunningServ
   // Idle sandboxes left from before go; with "Keep sandboxes ready" on, the pool fills again.
   void sandboxPool.start(async () => (await docker.prepare()).image);
 
+  // Every few minutes, a line on memory and what holds it, so a long compare's trend shows.
+  const stopMemoryLog = startMemoryLog(log, () => ({
+    ...hub.socketStats(),
+    comparing: services.studio.parity.comparing,
+  }));
+
   async function close(closeOpts: { stopRunner?: boolean } = {}): Promise<void> {
     closing ??= (async () => {
+      stopMemoryLog();
       idleRestart?.stop();
       services.lifecycle.stop();
       services.orchestration.stop();

@@ -19,6 +19,7 @@ import { itemHeld, settleHolds } from "./hold";
 import { classifyPending, intakeFailedChecks, intakeIssues } from "./intake";
 import { intakeJiraTasks } from "./intake-jira";
 import { intakeFindings, intakeFrom } from "./intake-security";
+import { intakeStudioStories } from "./intake-studio";
 import { settleInterviewInbox } from "./interview";
 import { enforceItemBudgets } from "./item-budget";
 import { settleLateStarts } from "./late-start";
@@ -199,6 +200,7 @@ export async function runTick(
   if (!drained) {
     const from = intakeFrom(project);
     if (from.github) loop = await intakeIssues(ctx, project, loop);
+    if (from.studio) await intakeStudioStories(ctx, project);
     if (from.jira) loop = await intakeJiraTasks(ctx, project, loop);
     if (from.findings) loop = await intakeFindings(ctx, project, loop, from.findings);
     await classifyPending(ctx, project);

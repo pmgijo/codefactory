@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Keyboard, Moon, Settings, SlidersHorizontal, Sun } from "lucide-react";
+import { FlaskConical, Keyboard, Moon, Settings, SlidersHorizontal, Sun } from "lucide-react";
 import { StatusDot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isMockMode } from "@/lib/api";
 import { runnerStatusText } from "@/lib/runner-status";
+import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { useConnectionStore } from "@/stores/connection";
 import { resolveTheme, useThemeStore } from "@/stores/theme";
@@ -45,6 +46,7 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
   const toggleTheme = useThemeStore((s) => s.toggle);
   const openShortcuts = useUiStore((s) => s.setShortcutsOpen);
   const dark = resolveTheme(preference) === "dark";
+  const studio = useStudioEnabled();
 
   const { tone, label, detail } = runnerStatusText(socket, runner);
 
@@ -92,6 +94,24 @@ export function SidebarFooter({ compact = false }: { compact?: boolean }) {
         </TooltipTrigger>
         <TooltipContent>Agent configuration</TooltipContent>
       </Tooltip>
+      {studio && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
+              aria-label="Evals"
+              asChild
+            >
+              <Link to="/evals">
+                <FlaskConical />
+              </Link>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Evals: how often the agents' results are right</TooltipContent>
+        </Tooltip>
+      )}
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

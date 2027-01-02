@@ -29,22 +29,26 @@ const GROUPS: { id: InboxItemKind; title: string; filter: Exclude<InboxFilter, "
 
 const priorityRank = { high: 0, normal: 1, low: 2 };
 
+/** The tab an item is under: what waits on the person first, whatever its kind. */
+function tabOf(item: InboxItem, group: Exclude<InboxFilter, "all">): Exclude<InboxFilter, "all"> {
+  if (inboxWaitsOnYou(item)) return "asks";
+  return group === "asks" ? "reviews" : group;
+}
+
 /** Open items grouped by kind (asks first), sorted by priority then newest. Empty groups dropped. */
 export function groupInbox(items: InboxItem[], filter: InboxFilter = "all"): InboxGroup[] {
   const open = items.filter((i) => i.status === "open");
-  return GROUPS.filter((g) => filter === "all" || g.filter === filter)
-    .map((g) => ({
-      id: g.id,
-      title: g.title,
-      items: open
-        .filter((i) => i.kind === g.id)
-        .sort(
-          (a, b) =>
-            priorityRank[a.priority] - priorityRank[b.priority] ||
-            Date.parse(b.createdAt) - Date.parse(a.createdAt),
-        ),
-    }))
-    .filter((g) => g.items.length > 0);
+  return GROUPS.map((g) => ({
+    id: g.id,
+    title: g.title,
+    items: open
+      .filter((i) => i.kind === g.id && (filter === "all" || tabOf(i, g.filter) === filter))
+      .sort(
+        (a, b) =>
+          priorityRank[a.priority] - priorityRank[b.priority] ||
+          Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      ),
+  })).filter((g) => g.items.length > 0);
 }
 
 /**

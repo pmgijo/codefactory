@@ -50,7 +50,7 @@ export function PmPage({ projectId }: { projectId: string }) {
               The Assistant sees everything running in {project.name}, triages issues and starts
               agent sessions. It works read-only; agents make the changes.
             </p>
-            <SuggestionGrid draftKey={draftKey} items={suggestions} />
+            <SuggestionGrid draftKey={draftKey} items={suggestions} className="max-w-none" />
           </div>
         )}
       />

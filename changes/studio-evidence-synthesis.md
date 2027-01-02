@@ -1,0 +1,5 @@
+---
+section: added
+---
+
+- **Product Studio: evidence and synthesis.** Adding a source now reads it into evidence, claims with where they came from, instead of reworking the map; an unchanged source isn't read again. **Synthesize** has a panel of specialists debate the map over all the evidence and the code, then break each gap into epics and stories with acceptance criteria. After the first run every change waits on the **Review** page with its evidence and the debate behind it, and the Synthesize page shows what the specialists agreed on each topic and what each of them said. **Break down** runs one capability. Concerns the lead doesn't take go back to the specialists who raised them for a second round, and what's still disputed waits for your decision. Each call gets one more try, a run can be cancelled and resumed from its last finished step, and the page shows what each step is doing and for how long. Every Studio agent call's tokens and cost show on its run, in Studio settings and as a Product Studio line on the Usage page.

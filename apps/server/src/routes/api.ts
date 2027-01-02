@@ -11,6 +11,7 @@ import { rowToAutomation } from "../db/rows";
 import { automations } from "../db/schema";
 import type { AppServices } from "../services/container";
 import { badRequest } from "../services/errors";
+import { buildOverview } from "../services/overview";
 import { archivedSessionCounts, snapshotSessions } from "../services/sessions/archived";
 import { sessionSnapshot } from "../services/sessions/snapshot";
 import { agentConfigRoutes, sessionAgentConfigRoutes } from "./agent-config";
@@ -35,6 +36,7 @@ import { sessionFileRoutes } from "./session-files";
 import { sessionRoutes } from "./sessions";
 import { projectSonarRoutes, sonarRoutes } from "./sonar";
 import { storageRoutes } from "./storage";
+import { projectStudioRoutes } from "./studio";
 import { artifactRoutes, fileRoutes, providerRoutes, secretRoutes, setupRoutes } from "./system";
 import { teamsRoutes } from "./teams";
 import { updateRoutes } from "./updates";
@@ -103,6 +105,16 @@ export function createApi(ctx: ApiContext) {
         return c.json(body);
       })
       .get("/snapshot", (c) => c.json(buildSnapshot(ctx)))
+      // Where every project stands, for Home.
+      .get("/overview", (c) =>
+        c.json(
+          buildOverview({
+            db: s.db,
+            projectIds: s.projects.list().map((p) => p.id),
+            analysis: (id) => s.studio.overview(id),
+          }),
+        ),
+      )
       // A session's transcript: whole, or its latest root turns a page at a time (`?turns=`).
       .get("/sessions/:id/snapshot", queryOf(SessionSnapshotQuery), (c) =>
         c.json(sessionSnapshot(s, c.req.param("id"), c.req.valid("query"))),
@@ -113,6 +125,7 @@ export function createApi(ctx: ApiContext) {
       .route("/projects", projectFactoryRoutes(s))
       .route("/projects", projectContextRoutes(s))
       .route("/projects", projectRequirementsRoutes(s))
+      .route("/projects", projectStudioRoutes(s))
       .route("/projects", projectGroundTruthRoutes(s))
       .route("/factory", factoryRoutes(s))
       .route("/prs", prRoutes(s))
@@ -204,5 +217,6 @@ function buildSnapshot(ctx: ApiContext): Snapshot {
     scheduled: s.orchestration.automation.listScheduledRuns(null, 20),
     roleSessions: s.orchestration.roles.refs(),
     ...ctx.runnerStatus(),
+    features: { productStudio: s.studio.enabled() },
   };
 }

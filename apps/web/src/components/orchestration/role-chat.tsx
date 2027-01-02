@@ -17,6 +17,7 @@ import { useClient } from "@/lib/api";
 import type { OrchestrationRole } from "@/lib/api/feature-apis";
 import { useProject, useSnapshotData } from "@/lib/queries";
 import { getDraft, useComposerStore } from "@/stores/composer";
+import { FULL_WIDTH_CHAT } from "./chat-width";
 import { ReadOnlyBadge, RoleBadge } from "./role-badge";
 
 /** Composer draft key while the role session does not exist yet. */
@@ -125,8 +126,11 @@ export function RoleChat({
   const project = useProject(projectId);
   if (session) return <ThreadView sessionId={session.id} empty={empty(session.id)} />;
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="role-chat-start">
-      <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+    <div
+      className={`flex min-h-0 flex-1 flex-col ${FULL_WIDTH_CHAT}`}
+      data-testid="role-chat-start"
+    >
+      <header className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
         <MobileNavButton />
         <RoleBadge role={role} />
         <h1 className="truncate text-[14px] font-medium">

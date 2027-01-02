@@ -91,7 +91,7 @@ export function buildReport(
     const r = s.first;
     return {
       sessionId: s.sessionId,
-      title: info?.title ?? s.sessionId,
+      title: info?.title ?? (r.source === "studio" ? "Product Studio" : s.sessionId),
       projectId: r.projectId,
       projectName: r.projectId ? names.project(r.projectId) : null,
       provider: r.provider,
@@ -111,8 +111,10 @@ export function buildReport(
   let manual = 0;
   let automation = 0;
   let factory = 0;
+  let studio = 0;
   for (const r of inRange) {
     if (r.source === "factory") factory += r.costUsd;
+    else if (r.source === "studio") studio += r.costUsd;
     else if (r.source === "automation") automation += r.costUsd;
     else manual += r.costUsd;
     if (r.automationId) {
@@ -145,6 +147,7 @@ export function buildReport(
       manualCostUsd: round(manual),
       automationCostUsd: round(automation),
       factoryCostUsd: round(factory),
+      studioCostUsd: round(studio),
       byAutomation: [...byAutomation.entries()]
         .map(([automationId, a]) => ({
           automationId,

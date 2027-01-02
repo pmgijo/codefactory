@@ -1,0 +1,5 @@
+---
+section: changed
+---
+
+- **Product Studio: findings, hand-off and re-runs.** What sources say is now called findings; dismiss one to leave it out of Synthesize, and restore it from Dismissed. The vision opens as a document with an outline and numbered goals, and Edit shows the markdown beside a live preview you can resize. Every Backlog view has **Send to factory** with how many accepted stories are ready, and heatmap boxes can be ticked to send just those; **Send to factory** puts each accepted story straight into the factory's queue (no GitHub issue), highest impact first, typed as a feature or a bug, with its criteria, the quality bar, any legacy rules and its place in its epic; the factory opens the pull request as usual, the Backlog follows the story to the merge, and stories that fail to send can be retried. It works on local projects too, and no longer raises anything in Jira. Running Synthesize again asks first when changes are waiting, replaces them, and merges duplicate changes.

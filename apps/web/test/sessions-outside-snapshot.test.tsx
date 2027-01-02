@@ -10,7 +10,7 @@ import { sessionRecordKey } from "@/lib/queries";
 import { FactoryViewPage } from "@/routes/factory-view";
 import { InboxPage } from "@/routes/inbox";
 import { status, w } from "./scene-fixtures";
-import { renderWithClient } from "./utils";
+import { openInboxRow, renderWithClient } from "./utils";
 
 /**
  * #372: the snapshot carries only the recently archived sessions (#350), so a session archived
@@ -48,15 +48,6 @@ async function withoutInSnapshot(client: CodeFactoryClient, ids: string[]) {
   });
 }
 
-/** The rendered inbox entry of an item. */
-async function entry(id: string): Promise<HTMLElement> {
-  return waitFor(() => {
-    const el = document.getElementById(`inbox-item-${id}`);
-    if (!el) throw new Error(`no entry ${id}`);
-    return el;
-  });
-}
-
 describe("Run failed actions for a session outside the snapshot", () => {
   it("turns Retry off while its provider can't run, and offers the hand-off", async () => {
     // `ib-failed` is a failed run of `s-deps`, a Copilot session; Copilot isn't signed in.
@@ -64,7 +55,7 @@ describe("Run failed actions for a session outside the snapshot", () => {
     await withoutInSnapshot(client, ["s-deps"]);
     const retry = vi.spyOn(client, "retryInbox");
     renderWithClient(<InboxPage />, client, { withRouter: true });
-    const codex = await entry("ib-failed");
+    const codex = await openInboxRow("ib-failed");
     await waitFor(() =>
       expect(within(codex).getByRole("button", { name: /Retry/ })).toHaveProperty("disabled", true),
     );
@@ -85,7 +76,7 @@ describe("Run failed actions for a session outside the snapshot", () => {
       new ApiRequestError(409, "provider_unavailable", "Claude Code hit its usage limit"),
     );
     const { queryClient } = renderWithClient(<InboxPage />, client, { withRouter: true });
-    const claude = await entry("ib-failed-a11y");
+    const claude = await openInboxRow("ib-failed-a11y");
     // The view looks the session up by id, so the toast can offer the hand-off.
     await waitFor(() => expect(queryClient.getQueryData(sessionRecordKey("s-a11y"))).toBeTruthy());
     fireEvent.click(within(claude).getByRole("button", { name: /Retry/ }));

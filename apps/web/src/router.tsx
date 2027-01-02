@@ -70,11 +70,13 @@ const NewSessionPage = lazyRouteComponent(() => import("@/routes/new-session"), 
 const PmPage = lazyRouteComponent(() => import("@/routes/pm"), "PmPage");
 const ProjectPage = lazyRouteComponent(() => import("@/routes/project"), "ProjectPage");
 const ReportsPage = lazyRouteComponent(() => import("@/routes/reports"), "ReportsPage");
+const EvalsPage = lazyRouteComponent(() => import("@/routes/evals"), "EvalsPage");
 const SearchPage = lazyRouteComponent(() => import("@/routes/search"), "SearchPage");
 const SessionPage = lazyRouteComponent(() => import("@/routes/session"), "SessionPage");
 const SettingsPage = lazyRouteComponent(() => import("@/routes/settings"), "SettingsPage");
 const SetupPage = lazyRouteComponent(() => import("@/routes/setup"), "SetupPage");
 const VisionPage = lazyRouteComponent(() => import("@/routes/vision"), "VisionPage");
+const StudioPage = lazyRouteComponent(() => import("@/routes/studio"), "StudioPage");
 
 /**
  * A route component that renders the lazy `page` with the route's params. Passing on the page's
@@ -169,7 +171,7 @@ const projectRoute = createRoute({
   path: "/projects/$projectId",
   validateSearch: (
     s: Record<string, unknown>,
-  ): { newSession?: boolean; tab?: ProjectTab; archived?: boolean } => ({
+  ): { newSession?: boolean; tab?: Exclude<ProjectTab, "overview">; archived?: boolean } => ({
     ...(s.newSession ? { newSession: true } : {}),
     // The autonomy mode moved from its own Mode tab into Settings.
     ...(s.tab === "activity" ||
@@ -181,12 +183,10 @@ const projectRoute = createRoute({
     s.tab === "security" ||
     s.tab === "settings"
       ? { tab: s.tab }
-      : // Overview became Activity; the autonomy mode moved from its own Mode tab into Settings.
-        s.tab === "overview"
-        ? { tab: "activity" as const }
-        : s.tab === "mode"
-          ? { tab: "settings" as const }
-          : {}),
+      : s.tab === "mode"
+        ? { tab: "settings" as const }
+        : // No tab (or an old `overview` one) is the Overview.
+          {}),
     // The sessions list shows archived sessions (from the sidebar's "N archived" row).
     ...(s.archived ? { archived: true } : {}),
   }),
@@ -203,7 +203,7 @@ const projectRoute = createRoute({
       <ProjectPage
         key={projectId}
         projectId={projectId}
-        tab={tab ?? "sessions"}
+        tab={tab ?? (archived ? "sessions" : "overview")}
         sessionView={archived ? "archived" : "active"}
       />
     );
@@ -338,6 +338,63 @@ const contextRoute = createRoute({
   }),
 });
 
+const STUDIO_PAGES = [
+  "current",
+  "vision",
+  "sources",
+  "evidence",
+  "parity",
+  "synthesize",
+  "scans",
+  "review",
+  "backlog",
+  "settings",
+] as const;
+
+/** A project's Product Studio: `?page=` opens one of its pages, `?mode=` the backlog's map or list. */
+const studioRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/projects/$projectId/studio",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
+    page?: (typeof STUDIO_PAGES)[number];
+    mode?: "nodes" | "heatmap" | "map" | "list";
+    change?: string;
+    cap?: string;
+  } => {
+    const page = STUDIO_PAGES.find((p) => p === s.page);
+    const mode =
+      s.mode === "list" || s.mode === "map" || s.mode === "nodes" || s.mode === "heatmap"
+        ? s.mode
+        : undefined;
+    // `change` opens Decisions at that gap or question.
+    const change = typeof s.change === "string" ? s.change : undefined;
+    // `cap` opens the backlog at one capability's work, from a box on Plan's map.
+    const cap = typeof s.cap === "string" ? s.cap : undefined;
+    return {
+      ...(page ? { page } : {}),
+      ...(mode ? { mode } : {}),
+      ...(change ? { change } : {}),
+      ...(cap ? { cap } : {}),
+    };
+  },
+  component: withPage(StudioPage, function Studio() {
+    const { projectId } = studioRoute.useParams();
+    const { page, mode, change, cap } = studioRoute.useSearch();
+    return (
+      <StudioPage
+        key={projectId}
+        projectId={projectId}
+        page={page}
+        mode={mode}
+        change={change}
+        cap={cap}
+      />
+    );
+  }),
+});
+
 /** A project's requirements briefs (§12.9). */
 const requirementsRoute = createRoute({
   getParentRoute: () => shell,
@@ -443,11 +500,23 @@ const reportsRoute = createRoute({
   }),
 });
 
+const evalsRoute = createRoute({
+  getParentRoute: () => shell,
+  path: "/evals",
+  validateSearch: (s: Record<string, unknown>): { project?: string } =>
+    typeof s.project === "string" ? { project: s.project } : {},
+  component: withPage(EvalsPage, function Evals() {
+    const { project } = evalsRoute.useSearch();
+    return <EvalsPage projectId={project} />;
+  }),
+});
+
 const routeTree = rootRoute.addChildren([
   shell.addChildren([
     createRoute({ getParentRoute: () => shell, path: "/", component: HomePage }),
     inboxRoute,
     reportsRoute,
+    evalsRoute,
     searchRoute,
     sessionRoute,
     projectRoute,
@@ -456,6 +525,20 @@ const routeTree = rootRoute.addChildren([
     automationsRoute,
     newAutomationRoute,
     automationRoute,
+    // The factory is a tab of the project; this older address, also remembered as a project's last
+    // page, leads there.
+    createRoute({
+      getParentRoute: () => shell,
+      path: "/projects/$projectId/factory",
+      beforeLoad: ({ params }) => {
+        throw redirect({
+          to: "/projects/$projectId",
+          params: { projectId: (params as { projectId: string }).projectId },
+          search: { tab: "factory" },
+          replace: true,
+        });
+      },
+    }),
     factoryItemRoute,
     factoryInterviewRoute,
     visionRoute,
@@ -466,6 +549,7 @@ const routeTree = rootRoute.addChildren([
     contextImportRoute,
     requirementsRoute,
     briefRoute,
+    studioRoute,
     createRoute({
       getParentRoute: () => shell,
       path: "/settings",

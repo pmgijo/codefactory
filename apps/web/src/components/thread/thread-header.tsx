@@ -132,7 +132,7 @@ export function ThreadHeader({ session, running }: { session: Session; running: 
         : (session.title ?? session.purpose);
 
   return (
-    <header className="@container flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+    <header className="@container flex h-11 shrink-0 items-center gap-2.5 border-b border-border px-4">
       <MobileNavButton />
       {session.role === "agent" ? (
         <StatusDot status={session.status} />

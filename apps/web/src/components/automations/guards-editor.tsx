@@ -36,7 +36,7 @@ export function GuardsEditor({
           options={POLICIES.map((p) => ({ id: p, label: OVERLAP_LABEL[p] }))}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 @lg:grid-cols-2">
         <Field
           label="Concurrent runs"
           htmlFor={`${id}-conc`}

@@ -34,6 +34,30 @@ for (const name of [
 }
 
 /**
+ * URL rewrites given to git through the environment (`url.<base>.insteadOf` in `GIT_CONFIG_KEY_<n>`,
+ * as some sandboxes and CI proxies set) change the remotes the suites set and read back, so
+ * workers start without them; the rest of that configuration is kept, renumbered.
+ */
+{
+  const count = Number(process.env.GIT_CONFIG_COUNT ?? 0);
+  const kept: [string, string][] = [];
+  for (let i = 0; i < count; i++) {
+    const key = process.env[`GIT_CONFIG_KEY_${i}`] ?? "";
+    const value = process.env[`GIT_CONFIG_VALUE_${i}`] ?? "";
+    delete process.env[`GIT_CONFIG_KEY_${i}`];
+    delete process.env[`GIT_CONFIG_VALUE_${i}`];
+    if (!/^url\..*\.insteadof$/i.test(key)) kept.push([key, value]);
+  }
+  if (count > 0) {
+    kept.forEach(([key, value], i) => {
+      process.env[`GIT_CONFIG_KEY_${i}`] = key;
+      process.env[`GIT_CONFIG_VALUE_${i}`] = value;
+    });
+    process.env.GIT_CONFIG_COUNT = String(kept.length);
+  }
+}
+
+/**
  * Suites that drive real processes with timing-sensitive waits: Chromium, terminals, Fake
  * turns in worktrees, dev-server discovery and detached runner processes. They compete for
  * CPU and process start-up (PowerShell, netstat, tsx) and their waits time out on a loaded

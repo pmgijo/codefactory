@@ -22,6 +22,8 @@ export function intakeSourceBlocked(project: Project, source: FactoryIntakeSourc
   switch (source) {
     case "github":
       return project.kind === "github" ? null : "Needs a GitHub repository";
+    case "studio":
+      return project.kind === "github" ? null : "Needs a GitHub repository";
     case "jira":
       return project.jira ? null : "Link a Jira space in Settings first";
     case "sonar":
@@ -42,8 +44,8 @@ const SEVERITY_LABEL: Record<SecuritySeverity, string> = {
 };
 
 /**
- * The one source the Automated Workflow takes new work from (§10.1 Intake): GitHub issues, Jira
- * tasks, or Snyk, SonarQube or Wiz findings, never a mix. `value` null: none picked yet, and the
+ * The one source the Automated Workflow takes new work from (§10.1 Intake): GitHub issues,
+ * Product Studio's accepted stories, Jira tasks, or Snyk, SonarQube or Wiz findings, never a mix. `value` null: none picked yet, and the
  * project keeps the earlier intake (GitHub issues, and Jira tasks when Jira is linked).
  */
 export function FactoryIntakePicker({
@@ -90,9 +92,12 @@ export function FactoryIntakePicker({
               ? `Each work item is one batch of open ${FACTORY_INTAKE_SOURCE_NAMES[value.source]} findings, sized for one pull request, from ${FACTORY_INTAKE_SOURCE_NAMES[value.source]} only. ${value.source === "wiz" ? "A person merges the result." : "With auto-merge on, the fix merges once every check passes."}`
               : value.source === "jira"
                 ? "Tasks assigned to you in Jira and labelled codefactory. A person merges the result."
-                : "Issues opened after the workflow is switched on, or labelled codefactory-factory."
+                : value.source === "studio"
+                  ? "Every story you accept in Product Studio is built without pressing Send, highest impact first, a few at a time within your budget."
+                  : "Issues opened after the workflow is switched on, or labelled codefactory-factory."
             : "Until you choose, it takes GitHub issues, and Jira tasks when Jira is linked."}{" "}
-          Only this source is read; switching lets work in flight finish.
+          Only this source is read; switching lets work in flight finish. Stories you send from
+          Product Studio yourself are always built.
         </p>
         {blocked && <p className="text-3xs text-status-failed">{blocked}</p>}
       </div>

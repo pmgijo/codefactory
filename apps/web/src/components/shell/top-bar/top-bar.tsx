@@ -28,15 +28,15 @@ export function TopBar() {
   return (
     <header
       data-testid="top-bar"
-      className="flex h-12 shrink-0 items-center gap-1 border-b border-sidebar-border bg-sidebar px-3 text-sidebar-foreground"
+      className="flex h-11 shrink-0 items-center gap-1 border-b border-sidebar-border bg-sidebar px-2.5 text-sidebar-foreground"
     >
       <Link
         to="/"
         aria-label="CodeFactory home"
         className="mr-1 flex shrink-0 items-center gap-2 rounded-md p-1 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
-        <Logo className="size-7" />
-        <span className="hidden text-[15px] font-semibold tracking-tight whitespace-nowrap sm:inline">
+        <Logo className="size-6" />
+        <span className="hidden text-[14px] font-semibold tracking-tight whitespace-nowrap sm:inline">
           CodeFactory
         </span>
       </Link>
@@ -45,7 +45,7 @@ export function TopBar() {
         type="button"
         onClick={() => openPalette(true)}
         aria-label="Search or run"
-        className="mx-auto flex h-8 w-full max-w-md min-w-0 items-center gap-2 rounded-md border border-sidebar-border bg-background/40 px-2.5 text-[13px] text-muted-foreground shadow-xs transition-colors hover:border-input hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none pointer-coarse:h-10"
+        className="mx-auto flex h-7 w-full max-w-md min-w-0 items-center gap-2 rounded-md border border-sidebar-border bg-background/40 px-2.5 text-[13px] text-muted-foreground transition-colors hover:border-input hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none pointer-coarse:h-10"
       >
         <Search className="size-3.5 shrink-0" />
         <span className="truncate">Search, jump to a session or run…</span>

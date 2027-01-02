@@ -30,7 +30,7 @@ describe("inbox focus from a toast", () => {
     renderWithClient(<InboxPage focusItemId="ib-audit" />, createMockClient(), {
       withRouter: true,
     });
-    await screen.findByText("Security audit (Billing API) flagged 2 medium findings");
+    // The row is open too, so its title shows twice.
     await waitFor(() => expect(scrolledTo()).toContain("inbox-item-ib-audit"));
     expect(document.getElementById("inbox-item-ib-audit")?.dataset.focused).toBe("true");
   });

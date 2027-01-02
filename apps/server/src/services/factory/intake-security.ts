@@ -37,13 +37,15 @@ import { type FindingsLeftOut, findingsLeftOut, newFindingResults } from "./find
  */
 export function intakeFrom(project: Project): {
   github: boolean;
+  studio: boolean;
   jira: boolean;
   findings: FactoryIntake | null;
 } {
   const picked = project.autonomyMode === "software_factory" ? project.factoryIntake : undefined;
-  if (!picked) return { github: true, jira: true, findings: null };
+  if (!picked) return { github: true, studio: false, jira: true, findings: null };
   return {
     github: picked.source === "github",
+    studio: picked.source === "studio",
     jira: picked.source === "jira",
     findings: findingsSourceOf(picked.source) ? picked : null,
   };

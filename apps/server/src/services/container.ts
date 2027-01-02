@@ -1,5 +1,6 @@
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { INTERNAL_BUILD, messageFrom, type Session } from "@codefactory/contracts";
 import { createImageEngineRegistry, type ImageEngineRegistry } from "@codefactory/providers";
 import type { Db } from "../db/client";
@@ -29,6 +30,8 @@ import { browserPageReader } from "./context/import/page-reader";
 import { ContextImportStore } from "./context/import/store";
 import { ContextStatsStore } from "./context/stats";
 import { DiskService } from "./disk/disk-service";
+import { ServiceError } from "./errors";
+import { EvalsService } from "./evals/evals-service";
 import { type Exec, runTool } from "./exec";
 import { type FactoryOptions, FactoryService } from "./factory/factory-service";
 import { type FactoryGithub, GithubFactoryPort } from "./factory/github-port";
@@ -54,6 +57,7 @@ import {
 import type { AutomationPort, GithubPort } from "./orchestration/ports";
 import { PrGatesService } from "./pr-gates/service";
 import { PrGateStore } from "./pr-gates/store";
+import { redactUrls } from "./projects/detect";
 import { projectDefaultProvider } from "./projects/project-config";
 import { ProjectService } from "./projects/project-service";
 import { ProjectRedetector } from "./projects/redetector";
@@ -101,6 +105,12 @@ import { SetupService } from "./setup/setup-service";
 import { execLocate, type Locate } from "./setup/tool-lookup";
 import { SonarService, type SonarServiceDeps } from "./sonar/service";
 import { StorageService, type StorageServiceDeps } from "./storage/storage-service";
+import { studioEvalChecks, studioEvalFixes } from "./studio/evals-checks";
+import { studioGold } from "./studio/evals-gold";
+import { studioMapping } from "./studio/evals-mapping";
+import { StudioStore } from "./studio/store";
+import { productStudioOn, StudioService } from "./studio/studio-service";
+import { recordStudioUsage, studioUsageTotals } from "./studio/usage-ledger";
 import { TeamsService, type TeamsServiceDeps } from "./teams/service";
 import { notesSources, updateRegistry } from "./updates/registry";
 import { type SelfUpdateHost, UpdateService, type Updates } from "./updates/service";
@@ -264,6 +274,10 @@ export interface AppServices {
   briefAnalyst: BriefAnalystTools;
   /** A brief's work breakdown, its issues on GitHub or in Jira, and progress. */
   briefWork: BriefWork;
+  /** Product Studio (off unless `CODEFACTORY_PRODUCT_STUDIO=1`): vision, sources, scans, backlog. */
+  studio: StudioService;
+  /** Evals of the agent steps' saved results (Product Studio's checks for now). */
+  evals: EvalsService;
   groundTruth: GroundTruthService;
   groundTruthSurveys: GroundTruthSurveys;
   /** Session archive and worktree cleanup (§9). */
@@ -323,6 +337,9 @@ export function createServices(opts: ServicesOptions): AppServices {
           providers: () => opts.runner.providers(),
         }),
       isDown: (providerId) => providerHealth.isDown(providerId),
+      onLimited: (providerId, message) => {
+        if (providerHealth.enabled()) providerHealth.markDown(providerId, "limit", message);
+      },
     });
   const gatewayFor = (providerId: string) =>
     resolveGateway(providerId, {
@@ -697,6 +714,13 @@ export function createServices(opts: ServicesOptions): AppServices {
       read: (projectId, source, opts) => security.source(projectId, source, opts),
       claims: (projectId) => security.claims(projectId),
     },
+    // Made below; read only when the loop runs.
+    studio: {
+      // Switched off, Studio's backlog is never read.
+      takeAccepted: async (projectId, most) => {
+        if (studio.enabled()) await studio.handoffWork.takeAccepted(projectId, most);
+      },
+    },
     store: opts.store,
     projects,
     repo: sessionRepo,
@@ -817,6 +841,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     settings: () => opts.settings.get().teams,
     serverUrl: () => opts.teams?.serverUrl?.() ?? "http://localhost",
     fetch: opts.teams?.fetch,
+    // SharePoint files are read for Product Studio's sources, so the sign-in asks only then.
+    files: () => productStudioOn(),
   });
   const briefs = new BriefService({
     store: briefStore,
@@ -831,6 +857,8 @@ export function createServices(opts: ServicesOptions): AppServices {
     readers: {
       teams: (joinUrl) => teams.readMeeting(joinUrl),
       teamsChat: (chatId, lastDays) => teams.readChat(chatId, lastDays),
+      confluence: (url) => jira.readConfluencePage(url),
+      sharepoint: (url) => teams.readSharePoint(url),
     },
     now: briefNow,
     log: opts.log,
@@ -855,6 +883,68 @@ export function createServices(opts: ServicesOptions): AppServices {
       tasks: (projectId) => jira.tasks(projectId),
     },
     now: briefNow,
+    log: opts.log,
+  });
+  const studio = new StudioService({
+    store: new StudioStore(opts.db, opts.store, opts.paths.studioWork),
+    project: (projectId) => projects.get(projectId),
+    complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
+    isDown: (providerId) => providerHealth.isDown(providerId),
+    models: () => opts.settings.get().studioModels,
+    recordUsage: (projectId, job, u) => recordStudioUsage(opts.db, projectId, job, u, new Date()),
+    usageTotals: (projectId) => studioUsageTotals(opts.db, projectId, new Date()),
+    readers: {
+      teams: (joinUrl) => teams.readMeeting(joinUrl),
+      teamsChat: (chatId, lastDays) => teams.readChat(chatId, lastDays),
+      confluence: (url) => jira.readConfluencePage(url),
+      sharepoint: (url) => teams.readSharePoint(url),
+    },
+    sourceFiles: new BriefFiles(opts.paths.studioSources),
+    legacyClones: opts.paths.studioLegacy,
+    clone: async (url, dest) => {
+      mkdirSync(dirname(dest), { recursive: true });
+      const result = await exec("git", ["clone", "--depth", "1", "--", url, dest], {
+        timeoutMs: 15 * 60_000,
+        cwd: dirname(dest),
+      });
+      if (result.notFound) throw new ServiceError(503, "git_missing", "git is not installed");
+      if (result.code !== 0) {
+        const detail = redactUrls(result.stderr.trim().split("\n").slice(-2).join("\n"));
+        throw new ServiceError(502, "clone_failed", detail || "git clone failed");
+      }
+    },
+    factory: {
+      // A handed story goes straight into the factory's queue, already typed.
+      createItem: (projectId, draft) =>
+        factory.data.createItem({
+          projectId,
+          workKey: draft.workKey,
+          title: draft.title,
+          summary: draft.summary,
+          source: "studio",
+          stage: "backlog",
+          acceptanceCriteria: draft.acceptanceCriteria,
+          score: draft.score,
+          type: draft.type,
+          classification: {
+            type: draft.type,
+            confidence: "high",
+            rationale: "Accepted in Product Studio and handed over as this type.",
+            by: "user",
+            at: new Date().toISOString(),
+          },
+          trust: "trusted",
+          note: "Handed over from Product Studio",
+        }),
+      factoryItems: (projectId) => factory.data.items(projectId),
+      jira: {
+        linked: (projectId) => {
+          const link = projects.get(projectId).jira;
+          return link ? `${link.projectKey} on ${link.site}` : null;
+        },
+        createIssue: (projectId, issue) => jira.createIssue(projectId, issue),
+      },
+    },
     log: opts.log,
   });
   const services: AppServices = {
@@ -895,6 +985,15 @@ export function createServices(opts: ServicesOptions): AppServices {
     briefs,
     briefAnalyst,
     briefWork,
+    studio,
+    evals: new EvalsService({
+      dir: opts.paths.evals,
+      checks: (projectId) => studioEvalChecks(studio, projectId),
+      summarise: (projectId, wrong) => studioEvalFixes(studio, projectId, wrong),
+      gold: studioGold(studio),
+      mapping: studioMapping(studio),
+      log: opts.log,
+    }),
     browser,
     updates: createUpdates(opts),
     images: new ImageService({

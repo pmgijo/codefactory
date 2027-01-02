@@ -62,7 +62,7 @@ function ProjectCard({
       data-activity={state}
       className={cn(
         // Cards in a row are as tall as the tallest one, whatever their trees hold.
-        "flex h-full flex-col rounded-xl border bg-card px-4 py-3 transition-colors",
+        "flex h-full flex-col rounded-lg border bg-card px-3 py-1.5 transition-colors",
         state === "waiting" && "border-status-waiting/40 bg-status-waiting/[0.03]",
         state === "running" && "border-status-running/40 bg-status-running/[0.03]",
         state === "idle" && "border-border hover:border-primary/30",
@@ -75,13 +75,13 @@ function ProjectCard({
       >
         <span className="flex items-center gap-2">
           <ProjectTile project={project} className="size-5 text-2xs" />
-          <span className="min-w-0 truncate text-[13.5px] font-medium">{project.name}</span>
+          <span className="min-w-0 truncate text-xs font-medium">{project.name}</span>
           {state !== "idle" && <ActivityBadge state={state} />}
           <span className="ml-auto shrink-0 rounded-full border border-border px-2 py-px text-3xs text-muted-foreground">
             {MODE_LABEL[project.autonomyMode]}
           </span>
         </span>
-        <span className="mt-2 flex items-center gap-2 text-2xs text-muted-foreground">
+        <span className="mt-0.5 flex items-center gap-2 text-2xs text-muted-foreground">
           <span className={waiting > 0 ? "text-status-waiting" : undefined}>
             {facts.length > 0 ? facts.join(" · ") : "Nothing running"}
           </span>
@@ -101,7 +101,7 @@ export function HomeProjects() {
   const tree = projects.length > 0 && projects.length <= TREE_MAX_PROJECTS;
   return (
     <section aria-label="Projects" data-testid="home-projects">
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-1.5 flex items-center gap-2">
         <SectionLabel>Projects</SectionLabel>
         <Button
           size="xs"
@@ -113,7 +113,7 @@ export function HomeProjects() {
         </Button>
       </div>
       {/* Two cards to a row; with few projects each also lists its Assistant and workers. */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         {projects.map((p) => (
           <ProjectCard key={p.id} project={p} sessions={sessions} tree={tree} />
         ))}

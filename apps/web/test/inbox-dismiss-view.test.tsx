@@ -42,9 +42,9 @@ describe("dismiss the inbox view (#407)", () => {
     expect(await screen.findByRole("button", { name: "Dismiss 2" })).toBeTruthy();
     await tab(/^Reviews/);
     expect(await screen.findByRole("button", { name: "Dismiss 4" })).toBeTruthy();
-    // Everything under "Needs an answer" waits on the user: nothing to dismiss in bulk.
-    await tab(/^Needs an answer/);
-    await screen.findByText(/^Approvals/);
+    // Everything under "Needs you" waits on the user: nothing to dismiss in bulk.
+    await tab(/^Needs you/);
+    await screen.findByText("Needs you · 6");
     expect(dismissButton()).toBeNull();
   });
 
@@ -55,7 +55,7 @@ describe("dismiss the inbox view (#407)", () => {
     const { queryClient } = renderWithClient(<InboxPage />, client, { withRouter: true });
     const stop = startRealtime(client, queryClient);
     try {
-      await screen.findByText("Conflicts · 1");
+      await screen.findByText("Needs you · 6");
       fireEvent.click(await screen.findByRole("button", { name: "Dismiss 6" }));
 
       const dialog = await screen.findByRole("alertdialog");
@@ -80,15 +80,9 @@ describe("dismiss the inbox view (#407)", () => {
       await waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1));
       expect([...(dismiss.mock.calls[0]?.[0] ?? [])].sort()).toEqual([...NOTICES].sort());
 
-      // The notices' groups are gone (they show under "Recently resolved"); what waits on the
-      // user is still listed.
-      await waitFor(() => expect(screen.queryByText(/^Pull requests ready/)).toBeNull());
-      for (const group of [/^Failed runs/, /^Spot-checks/, /^Automation results/, /^Messages/]) {
-        expect(screen.queryByText(group)).toBeNull();
-      }
-      expect(screen.getByText("Approvals · 1")).toBeTruthy();
-      expect(screen.getByText("Triage decisions · 1")).toBeTruthy();
-      expect(screen.getByText("Conflicts · 1")).toBeTruthy();
+      // The notices are gone (they show under "Recently resolved"); what waits stays.
+      await waitFor(() => expect(screen.queryByText(/^Notices/)).toBeNull());
+      expect(screen.getByText("Needs you · 6")).toBeTruthy();
       expect(dismissButton()).toBeNull();
 
       await waitFor(() => expect(toast.success).toHaveBeenCalled());
@@ -103,8 +97,7 @@ describe("dismiss the inbox view (#407)", () => {
       opts.action.onClick();
       await waitFor(() => expect(restore).toHaveBeenCalledTimes(1));
       expect([...(restore.mock.calls[0]?.[0] ?? [])].sort()).toEqual([...NOTICES].sort());
-      expect(await screen.findByText("Pull requests ready · 1")).toBeTruthy();
-      expect(await screen.findByText("Failed runs · 2")).toBeTruthy();
+      expect(await screen.findByText("Notices · 6")).toBeTruthy();
       expect(await screen.findByRole("button", { name: "Dismiss 6" })).toBeTruthy();
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Restored 6 notices"));
       const snapshot = await client.getSnapshot();

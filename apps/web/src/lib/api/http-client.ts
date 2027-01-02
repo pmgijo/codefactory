@@ -18,6 +18,7 @@ import {
   HideProviderHistoryResponse,
   InboxItem,
   LoginCommandResponse,
+  OverviewResponse,
   Project,
   ProjectChecksResponse,
   ProjectModelsResponse,
@@ -77,6 +78,7 @@ import { httpRequirementsApi } from "./requirements-api";
 import { httpSecurityApi } from "./security-api";
 import { httpSonarApi } from "./sonar-api";
 import { httpStorageApi } from "./storage-api";
+import { httpStudioApi } from "./studio-api";
 import { httpTeamsApi } from "./teams-api";
 import { openTerminalSocket } from "./terminal-channel";
 import type { MentionCandidate } from "./types";
@@ -120,6 +122,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
   return {
     kind: "http",
     getSnapshot: () => get("/snapshot", (v) => Snapshot.parse(v)),
+    getOverview: () => get("/overview", (v) => OverviewResponse.parse(v)),
     getSessionSnapshot: (id, query = {}) => {
       const params = new URLSearchParams();
       if (query.turns !== undefined) params.set("turns", String(query.turns));
@@ -250,6 +253,7 @@ export function createHttpClient(origin: string, opts: HttpClientOptions = {}): 
     context: httpContextApi(http),
     groundTruth: httpGroundTruthApi(http),
     requirements: httpRequirementsApi(http),
+    studio: httpStudioApi(http),
     jira: httpJiraApi(http),
     teams: httpTeamsApi(http),
     sonar: httpSonarApi(http),

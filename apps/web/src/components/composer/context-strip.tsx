@@ -93,7 +93,7 @@ export function ContextStrip({ projectId }: { projectId: string }) {
   if (!library || library.docs.length === 0) return null;
   return (
     <div
-      className="mx-auto flex w-full max-w-[46rem] flex-wrap items-center gap-1.5 px-3 pb-1.5 text-2xs text-muted-foreground sm:px-6"
+      className="mx-auto flex w-full max-w-[var(--chat-width,46rem)] flex-wrap items-center gap-1.5 px-3 pb-1.5 text-2xs text-muted-foreground sm:px-[var(--chat-gutter,1.5rem)]"
       data-testid="context-strip"
     >
       <span className="inline-flex items-center gap-1">

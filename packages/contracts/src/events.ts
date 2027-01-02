@@ -30,6 +30,7 @@ import { REQUIREMENTS_EVENT_PAYLOADS } from "./requirements";
 import { PtyId } from "./runner/commands";
 import { RunnerDeletedPayload, RunnerRecordRef, RunnerRegisteredPayload } from "./runners";
 import { Settings } from "./settings";
+import { STUDIO_EVENT_PAYLOADS } from "./studio";
 import { Checkpoint, QueuedMessage, SetupStep } from "./workbench";
 
 /**
@@ -198,6 +199,8 @@ export const EventEnvelope = z.discriminatedUnion("type", [
   // A read of a project's Jira tasks that changed something: the new or changed tasks and the
   // keys that left the list.
   globalEvent("jira.tasks.synced", JIRA_EVENT_PAYLOADS["jira.tasks.synced"]),
+  // A project's Product Studio record: the whole record after every change.
+  globalEvent("studio.doc.updated", STUDIO_EVENT_PAYLOADS["studio.doc.updated"]),
 ]);
 export type EventEnvelope = z.infer<typeof EventEnvelope>;
 export type EventType = EventEnvelope["type"];

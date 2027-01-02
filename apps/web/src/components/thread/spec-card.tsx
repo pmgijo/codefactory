@@ -47,7 +47,10 @@ export function SpecCard({
   // nothing left to approve, so the card goes rather than wait forever.
   if (pending && workOver(session)) return null;
   return (
-    <div className="mx-auto w-full max-w-[46rem] px-3 pb-2 sm:px-6" data-testid="spec-card">
+    <div
+      className="mx-auto w-full max-w-[var(--chat-width,46rem)] px-3 pb-2 sm:px-6"
+      data-testid="spec-card"
+    >
       {spec.state === "proposed" ? (
         // A revised version starts afresh: the card never approves text from an earlier one.
         <ProposedSpec

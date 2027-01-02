@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { CheckCheck } from "lucide-react";
 import { SectionLabel } from "@/components/common/bits";
+import { InboxRow } from "@/components/inbox/inbox-row";
 import { groupInbox } from "@/lib/inbox";
 import { useSnapshot } from "@/lib/queries";
-import { NeedsYouRow } from "./needs-you-row";
 
 /** How many items Home answers in place before pointing to the Inbox. */
 const SHOWN = 3;
@@ -19,7 +19,7 @@ export function NeedsYou() {
   const items = groupInbox(data.inbox).flatMap((g) => g.items);
   return (
     <section aria-label="Needs you" data-testid="home-needs-you">
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-1.5 flex items-center gap-2">
         <SectionLabel>Needs you</SectionLabel>
         {items.length > 0 && (
           <span className="rounded-full bg-status-waiting px-1.5 text-3xs font-semibold text-black/80 tabular-nums">
@@ -31,20 +31,20 @@ export function NeedsYou() {
         </Link>
       </div>
       {items.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-xl border border-dashed border-border px-4 py-5 text-[13px] text-muted-foreground">
+        <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
           <CheckCheck className="size-4" /> You're all caught up. Questions, approvals and pull
           requests ready for review show up here.
         </p>
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {items.slice(0, SHOWN).map((item) => (
-            <NeedsYouRow key={item.id} item={item} />
+            <InboxRow key={item.id} item={item} />
           ))}
           {items.length > SHOWN && (
             <li>
               <Link
                 to="/inbox"
-                className="block px-4 py-2.5 text-center text-xs text-muted-foreground hover:text-foreground"
+                className="block px-3 py-1.5 text-center text-2xs text-muted-foreground hover:text-foreground"
                 data-testid="home-needs-you-more"
               >
                 {items.length - SHOWN} more in the Inbox

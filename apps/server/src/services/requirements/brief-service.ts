@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   type AddBriefSourceRequest,
@@ -21,6 +21,7 @@ import {
   type StartSessionResponse,
   type UpdateRequirementRequest,
 } from "@codefactory/contracts";
+import { replaceFileSync } from "../../replace-file";
 import { badRequest, conflict, notFound, ServiceError } from "../errors";
 import { resolveInside } from "../files/path-guard";
 import type { SessionRepo } from "../sessions/repo";
@@ -395,7 +396,7 @@ export class BriefService {
     resolveInside(project.path, path);
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, requirementsDocument(brief, draft, at), "utf8");
-    renameSync(tmp, file);
+    replaceFileSync(tmp, file);
     return this.save({ ...brief, approval: { at: at.toISOString(), path, round: draft.round } });
   }
 }

@@ -208,6 +208,15 @@ function mockRead(
         origin: "teams",
         text: "## Chat\n\n[2026-12-06 09:12] Ana Lee: Apple Pay first, then Google Pay.",
       };
+    case "confluence":
+    case "sharepoint":
+      return {
+        kind: "document",
+        title: req.title ?? (req.from === "confluence" ? "Confluence page" : "SharePoint file"),
+        url: req.url,
+        origin: req.from,
+        text: `Text of ${req.url}`,
+      };
   }
 }
 

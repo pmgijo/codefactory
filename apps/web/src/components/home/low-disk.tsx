@@ -22,7 +22,7 @@ export function LowDisk() {
   const { data } = useDiskStatus();
   const [hidden, setHidden] = useState(snoozed);
   const [open, setOpen] = useState(false);
-  if (!data || !data.low || data.candidates.length === 0 || (hidden && !open)) return null;
+  if (!data?.low || data.candidates.length === 0 || (hidden && !open)) return null;
   const n = data.candidates.length;
   const held = data.candidatesBytes > 0 ? `, holding ${formatBytes(data.candidatesBytes)}` : "";
   return (

@@ -119,6 +119,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
  * the whole runner inside, reached through an exec link. The orchestrator, PMs and sessions
  * without a project stay on the home runner.
  */
+/** How often sandboxes left unlinked because Docker wasn't running look for it again. */
+const DOCKER_WAIT_MS = 60_000;
+
 export class SandboxService {
   /** Corporate proxy and certificates, when this server offers them. */
   get trust(): SandboxTrustService | undefined {
@@ -137,6 +140,9 @@ export class SandboxService {
 
   /** Settles once the sandboxes from before a server restart are linked again (`reattach`). */
   reattached: Promise<void> = Promise.resolve();
+  /** While Docker can't be reached: the next look for it (`reattach`), once a minute. */
+  private dockerWait: ReturnType<typeof setTimeout> | undefined;
+  private dockerWaitLogged = false;
 
   constructor(private readonly deps: SandboxServiceDeps) {}
 
@@ -402,6 +408,7 @@ export class SandboxService {
     const records = listRunnerRecords(this.deps.db).filter(
       (r) => r.backend === "docker" && r.state !== "deleted" && r.sandboxRef,
     );
+    let waiting = 0;
     for (const record of records) {
       if (this.deps.hub.client(record.id)) continue;
       if (!docker) {
@@ -418,8 +425,13 @@ export class SandboxService {
         }
         if (state === "exited") await docker.start(ref);
       } catch (error) {
-        // Docker isn't reachable now: link anyway, the client retries until it is.
-        this.deps.log?.(`sandboxes: checking ${ref.container}: ${errorMessage(error)}`);
+        // Docker isn't reachable now (not running): don't link, which would retry every few
+        // seconds; look again quietly once a minute and link when it is.
+        if (!this.dockerWaitLogged) {
+          this.deps.log?.(`sandboxes: Docker isn't reachable (${errorMessage(error)})`);
+        }
+        waiting++;
+        continue;
       }
       const client = this.addRunner(docker, record.id, ref, record);
       client
@@ -427,6 +439,19 @@ export class SandboxService {
         .catch((error: unknown) =>
           this.deps.log?.(`sandboxes: ${record.id}: ${errorMessage(error)}`),
         );
+    }
+    if (waiting > 0) {
+      if (!this.dockerWaitLogged) {
+        this.deps.log?.(
+          `sandboxes: ${waiting} container session(s) will reconnect once Docker is running`,
+        );
+      }
+      this.dockerWaitLogged = true;
+      clearTimeout(this.dockerWait);
+      this.dockerWait = setTimeout(() => void this.reattach(), DOCKER_WAIT_MS);
+      this.dockerWait.unref?.();
+    } else {
+      this.dockerWaitLogged = false;
     }
   }
 

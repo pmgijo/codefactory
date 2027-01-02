@@ -71,6 +71,20 @@ describe("Settings.models", () => {
   });
 });
 
+describe("Settings.studioModels", () => {
+  it("is Auto in settings files from before it existed, and keeps a choice", () => {
+    const auto = { provider: "auto", model: null };
+    expect(Settings.parse({}).studioModels).toEqual({ judgement: auto, checking: auto });
+    const chosen = Settings.parse({
+      studioModels: { judgement: { provider: "claude", model: "opus" } },
+    });
+    expect(Settings.parse(JSON.parse(JSON.stringify(chosen))).studioModels).toEqual({
+      judgement: { provider: "claude", model: "opus" },
+      checking: auto,
+    });
+  });
+});
+
 describe("Settings.voice.readAloud.content", () => {
   it("defaults to a TL;DR, so settings files from before it existed still load", () => {
     const old = Settings.parse({

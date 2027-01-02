@@ -101,6 +101,11 @@ export interface FactoryContext {
     /** Every finding a fix holds in the project (`FindingClaims`), the factory's own included. */
     claims?(projectId: string): SecurityFindingClaim[];
   };
+  /** Product Studio's backlog, for intake from it (`intake-studio.ts`). Absent: none. */
+  studio?: {
+    /** Send up to `most` accepted stories to the factory, highest impact first. */
+    takeAccepted(projectId: string, most: number): Promise<void>;
+  };
   /** The `pr` gate runs in flight, in memory (`pr-gate-runs.ts`). */
   gateRuns: PrGateRuns;
   /** Who gets the next free agent slot (`slots.ts`), in memory. */

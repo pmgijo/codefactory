@@ -62,7 +62,10 @@ export function teamsConfigured(settings: TeamsSettings): boolean {
 }
 
 /** The delegated permissions CodeFactory asks for: reading only, the person's own data. */
-export function teamsScopes(settings: Pick<TeamsSettings, "transcripts">): string[] {
+export function teamsScopes(
+  settings: Pick<TeamsSettings, "transcripts">,
+  opts: { files?: boolean } = {},
+): string[] {
   return [
     "offline_access",
     "User.Read",
@@ -70,6 +73,8 @@ export function teamsScopes(settings: Pick<TeamsSettings, "transcripts">): strin
     "OnlineMeetings.Read",
     "Chat.Read",
     ...(settings.transcripts ? ["OnlineMeetingTranscript.Read.All"] : []),
+    // SharePoint and OneDrive files, asked only while Product Studio (which reads them) is on.
+    ...(opts.files ? ["Files.Read.All"] : []),
   ];
 }
 

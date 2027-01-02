@@ -1,11 +1,10 @@
-import type { GithubCheck, GithubPrDetails } from "@codefactory/contracts";
+import type { GithubCheck } from "@codefactory/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ExternalLink, MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
 import { SonarCheckDetails, useIsFailedSonarCheck } from "@/components/sonar/sonar-check-details";
 import { Markdown } from "@/components/thread/markdown";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { ago } from "@/lib/format";

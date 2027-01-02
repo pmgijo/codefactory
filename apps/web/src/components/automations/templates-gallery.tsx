@@ -8,7 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
 import { automationKeys, useAutomations, useAutomationTemplates } from "@/lib/automations";
 import { useProject } from "@/lib/queries";
-import { cn } from "@/lib/utils";
 import { triggerIcon } from "./automation-row";
 import { ACTION_LABEL, describeTrigger, OVERLAP_LABEL } from "./meta";
 
@@ -140,10 +139,10 @@ export function TemplatesGallery({ projectId }: { projectId: string }) {
   const isGithub = project?.kind === "github";
 
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary/[0.04] px-4 py-3">
         <Sparkles className="size-4 text-primary" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-60">
           <p className="text-[13px] font-medium">Starter set</p>
           <p className="text-2xs text-muted-foreground">
             The templates marked Starter that fit this project, switched on together. You can turn
@@ -154,10 +153,7 @@ export function TemplatesGallery({ projectId }: { projectId: string }) {
           Enable starter set
         </Button>
       </div>
-      <div
-        className={cn("grid gap-3 sm:grid-cols-2 xl:grid-cols-3")}
-        data-testid="templates-gallery"
-      >
+      <div className="grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3" data-testid="templates-gallery">
         {templates.isLoading &&
           Array.from({ length: 6 }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: placeholders are positional.

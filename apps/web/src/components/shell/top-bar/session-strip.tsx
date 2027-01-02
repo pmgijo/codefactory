@@ -72,7 +72,7 @@ export function SessionStrip() {
     <nav
       aria-label="Open sessions"
       data-testid="session-strip"
-      className="relative flex h-[38px] shrink-0 items-end gap-0.5 bg-sidebar px-3 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-primary"
+      className="relative flex h-9 shrink-0 items-end gap-0.5 border-sidebar-border bg-sidebar px-2.5 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-sidebar-border"
     >
       <HomeTab />
       <ProjectTab />

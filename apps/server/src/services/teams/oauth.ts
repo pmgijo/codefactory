@@ -53,6 +53,8 @@ export class TeamsOAuth {
     private readonly secrets: SecretStore,
     private readonly fetch: FetchLike,
     private readonly now: () => number = Date.now,
+    /** Whether to ask for SharePoint and OneDrive files too (Product Studio's sources). */
+    private readonly files: () => boolean = () => false,
   ) {}
 
   private endpoint(tenantId: string, path: "authorize" | "token"): string {
@@ -76,7 +78,7 @@ export class TeamsOAuth {
       response_type: "code",
       redirect_uri: redirectUri,
       response_mode: "query",
-      scope: teamsScopes(settings).join(" "),
+      scope: teamsScopes(settings, { files: this.files() }).join(" "),
       state,
       code_challenge: base64url(createHash("sha256").update(verifier).digest()),
       code_challenge_method: "S256",
@@ -114,7 +116,7 @@ export class TeamsOAuth {
       code,
       redirect_uri: p.redirectUri,
       code_verifier: p.verifier,
-      scope: teamsScopes(p.settings).join(" "),
+      scope: teamsScopes(p.settings, { files: this.files() }).join(" "),
     });
     await this.store(saved);
   }
@@ -199,7 +201,7 @@ export class TeamsOAuth {
     this.refreshing ??= this.token(saved.tenantId, saved.clientId, {
       grant_type: "refresh_token",
       refresh_token: saved.refreshToken,
-      scope: saved.scope || teamsScopes(settings).join(" "),
+      scope: saved.scope || teamsScopes(settings, { files: this.files() }).join(" "),
     })
       .then(async (next) => {
         // Microsoft may not send a new refresh token; keep the old one then.

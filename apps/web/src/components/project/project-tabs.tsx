@@ -1,155 +1,247 @@
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef } from "react";
+import { useStudioEnabled } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-
-/** The pages of a project, in the order of its tab bar. */
-export type ProjectSection =
-  /** The Assistant's own page: no tab is open, and the chat is the page. */
-  | "assistant"
-  /** GitHub issues. */
-  | "issues"
-  | "requirements"
-  | "factory"
-  | "sessions"
-  | "github"
-  | "jira"
-  | "security"
-  | "automations"
-  | "context"
-  | "vision"
-  | "settings";
+import { groupOf, type ProjectSection, workHome } from "./sections";
 
 const TAB_CLASS =
-  "-mb-px flex h-10 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground pointer-coarse:h-11";
+  "-mb-px flex h-9 flex-auto shrink-0 items-center justify-center gap-1.5 border-b-2 px-3 border-transparent text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground pointer-coarse:h-11";
 const ACTIVE = "border-primary font-medium text-foreground";
+// Work's and Setup's tabs: the open one is filled like Product Studio's open step. They are pages,
+// not steps, so none is ever ticked or green.
+const PAGE_CLASS =
+  "flex h-7 flex-auto shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-xs whitespace-nowrap text-muted-foreground transition-colors pointer-coarse:h-9";
+const PAGE_ACTIVE = "bg-primary/35 font-semibold text-foreground";
 
-function Count({ children }: { children: ReactNode }) {
+export interface Tab {
+  label: string;
+  link: LinkProps;
+  on: boolean;
+  count?: string | number;
+}
+
+/** The tabs of Work or Setup; none for a page outside them. */
+export function groupTabs(
+  projectId: string,
+  section: ProjectSection,
+  counts: { sessions: number; automations: number; context: number },
+  /** Product Studio is switched on: its pages take the place of Requirements and Vision. */
+  studio: boolean,
+): Tab[] {
+  const params = { projectId };
+  const group = groupOf(section);
+  const page = (
+    label: string,
+    tab: "issues" | "jira" | "sessions" | "factory" | "github" | "security",
+  ): Tab => ({
+    label,
+    link: { to: "/projects/$projectId", params, search: { tab } },
+    on: section === tab,
+  });
+  if (group === "work") {
+    // The same tabs for every project: one with nothing connected says how to set it up.
+    // What's being built first, then where the work comes from, then what runs by itself.
+    return [
+      { ...page("Sessions", "sessions"), count: counts.sessions || undefined },
+      page("Factory", "factory"),
+      page("Pull requests", "github"),
+      page("GitHub issues", "issues"),
+      page("Jira", "jira"),
+      ...(studio
+        ? []
+        : [
+            {
+              label: "Requirements",
+              link: { to: "/projects/$projectId/requirements", params },
+              on: section === "requirements",
+            } satisfies Tab,
+          ]),
+      page("Security", "security"),
+      {
+        label: "Automations",
+        link: { to: "/projects/$projectId/automations", params },
+        on: section === "automations",
+        count: counts.automations ? `${counts.automations} on` : undefined,
+      },
+    ];
+  }
+  if (group === "setup") {
+    return [
+      {
+        label: "Context",
+        link: { to: "/projects/$projectId/context", params },
+        on: section === "context",
+        count: counts.context ? `${counts.context} to review` : undefined,
+      },
+      ...(studio
+        ? []
+        : [
+            {
+              label: "Vision",
+              link: { to: "/projects/$projectId/vision", params },
+              on: section === "vision",
+            } satisfies Tab,
+          ]),
+      {
+        label: "Settings",
+        link: { to: "/projects/$projectId", params, search: { tab: "settings" } },
+        on: section === "settings",
+      },
+    ];
+  }
+  return [];
+}
+
+/** The project's own entries, for phones, where the left panel is behind a menu button. */
+function mainTabs(
+  projectId: string,
+  section: ProjectSection,
+  factory: boolean,
+  studio: boolean,
+): Tab[] {
+  const params = { projectId };
+  const group = groupOf(section);
+  return [
+    {
+      label: "Overview",
+      link: { to: "/projects/$projectId", params, search: {} },
+      on: section === "overview",
+    },
+    ...(studio
+      ? [
+          {
+            label: "Product Studio",
+            link: { to: "/projects/$projectId/studio", params },
+            on: section === "studio",
+          } satisfies Tab,
+        ]
+      : []),
+    {
+      label: "Work",
+      link: { to: "/projects/$projectId", params, search: { tab: workHome(factory) } },
+      on: group === "work",
+    },
+    {
+      label: "Setup",
+      link: { to: "/projects/$projectId/context", params },
+      on: group === "setup",
+    },
+  ];
+}
+
+function TabRow({
+  label,
+  tabs,
+  testId,
+  filled = false,
+}: {
+  label: string;
+  tabs: Tab[];
+  testId: string;
+  /** The open tab is filled instead of underlined. */
+  filled?: boolean;
+}) {
+  // On a phone the row scrolls, so the open tab is brought into sight.
+  const nav = useRef<HTMLElement>(null);
+  const on = tabs.find((t) => t.on)?.label;
+  useEffect(() => {
+    const row = nav.current;
+    const tab = on ? row?.querySelector<HTMLElement>("[aria-current=page]") : null;
+    if (row && tab) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+  }, [on]);
   return (
-    <span className="text-3xs font-normal text-muted-foreground tabular-nums">{children}</span>
+    <div
+      className="flex min-h-9 shrink-0 items-center gap-4 border-b border-border px-4 sm:px-6"
+      data-testid={testId}
+    >
+      <nav
+        ref={nav}
+        className={cn(
+          "relative flex min-w-0 flex-1 overflow-x-auto scroll-thin",
+          filled ? "items-center gap-1 py-1.5" : "items-end",
+        )}
+        aria-label={label}
+      >
+        {tabs.map((t) => (
+          <Link
+            key={t.label}
+            {...t.link}
+            className={
+              filled
+                ? cn(PAGE_CLASS, t.on ? PAGE_ACTIVE : "hover:bg-accent hover:text-foreground")
+                : cn(TAB_CLASS, t.on && ACTIVE)
+            }
+            aria-current={t.on ? "page" : undefined}
+          >
+            {t.label}{" "}
+            {t.count !== undefined && (
+              <span className="text-3xs font-normal text-muted-foreground tabular-nums">
+                {t.count}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 
 /**
- * The project's tab bar (§13). GitHub issues, Jira, Factory, Sessions, Pull requests, Security
- * and Settings are one page of the project with a `tab` in its address; Requirements, Automations, Context and Vision are pages of
- * their own.
- * Counts are the things worth a look: running sessions, automations that are on, documents
- * waiting for review. `actions` sit at the right end, for the open page's own buttons.
+ * The tabs over a project's page (§13): those of Work (GitHub issues, Jira, Sessions,
+ * Factory, Pull requests, Security, Automations) or Setup (Context, Settings), whichever the page is in. On phones a row
+ * with the project's own entries comes first, since the left panel is behind a menu button there.
+ * `actions` are the open page's own buttons, in a row under the tabs, so the tabs keep the whole
+ * width.
  */
 export function ProjectTabs({
   projectId,
   section,
   counts,
   factory,
-  github = false,
-  jira = false,
-  security,
+  navHidden = false,
+  lead,
   actions,
 }: {
   projectId: string;
   section: ProjectSection;
   counts: { sessions: number; automations: number; context: number };
-  /** Factory modes get a Factory tab: the pipeline, its controls and the factory's spend. */
+  /** A factory mode: Work opens on the factory. */
   factory: boolean;
-  /** A GitHub project: a GitHub issues tab. */
-  github?: boolean;
-  /** The project is linked to a Jira space: a Jira tab lists its tasks. */
-  jira?: boolean;
-  /** The project is linked to Snyk, Wiz or Sonar: a Security tab lists their open issues. */
-  security?: boolean;
+  /** The app's sidebar lists the project's entries (wider screens). */
+  navHidden?: boolean;
+  /** Shown right above the tabs of Work or Setup. */
+  lead?: ReactNode;
   actions?: ReactNode;
 }) {
-  // The open tab is marked for assistive technology too, not just by its underline.
-  const mark = (s: ProjectSection) => ({
-    className: cn(TAB_CLASS, section === s && ACTIVE),
-    "aria-current": section === s ? ("page" as const) : undefined,
-  });
-  const params = { projectId };
+  const studio = useStudioEnabled();
+  const tabs = groupTabs(projectId, section, counts, studio);
   return (
-    <div
-      className="flex min-h-10 shrink-0 items-center gap-4 border-b border-border px-4 sm:px-6"
-      data-testid="project-tabs"
-      data-factory={factory || undefined}
-    >
-      <nav
-        className="flex min-w-0 items-end gap-4 overflow-x-auto scroll-thin"
-        aria-label="Project"
-      >
-        {/* Sessions is the landing page. */}
-        <Link to="/projects/$projectId" params={params} search={{}} {...mark("sessions")}>
-          Sessions {counts.sessions > 0 && <Count>{counts.sessions}</Count>}
-        </Link>
-        {/* Also shown when nothing is linked, to say how to link something. */}
-        {(github || !jira) && (
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            search={{ tab: "issues" }}
-            {...mark("issues")}
-          >
-            GitHub issues
-          </Link>
-        )}
-        {jira && (
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            search={{ tab: "jira" }}
-            {...mark("jira")}
-          >
-            Jira
-          </Link>
-        )}
-        <Link to="/projects/$projectId/requirements" params={params} {...mark("requirements")}>
-          Requirements
-        </Link>
-        {factory && (
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            search={{ tab: "factory" }}
-            {...mark("factory")}
-          >
-            Factory
-          </Link>
-        )}
-        <Link
-          to="/projects/$projectId"
-          params={params}
-          search={{ tab: "github" }}
-          {...mark("github")}
+    <>
+      {!navHidden && (
+        <TabRow
+          label="Project"
+          tabs={mainTabs(projectId, section, factory, studio)}
+          testId="project-tabs"
+        />
+      )}
+      {lead}
+      {/* The sidebar lists these pages on wider screens; phones get them as tabs. */}
+      {tabs.length > 0 && !navHidden && (
+        <TabRow
+          label={groupOf(section) === "work" ? "Work" : "Setup"}
+          tabs={tabs}
+          testId="group-tabs"
+          filled
+        />
+      )}
+      {actions && (
+        <div
+          className="flex min-h-9 shrink-0 flex-wrap items-center justify-end gap-1.5 border-b border-border px-4 py-1 sm:px-6"
+          data-testid="project-actions"
         >
-          Pull requests
-        </Link>
-        {security && (
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            search={{ tab: "security" }}
-            {...mark("security")}
-          >
-            Security
-          </Link>
-        )}
-        <Link to="/projects/$projectId/automations" params={params} {...mark("automations")}>
-          Automations {counts.automations > 0 && <Count>{counts.automations} on</Count>}
-        </Link>
-        <Link to="/projects/$projectId/context" params={params} {...mark("context")}>
-          Context {counts.context > 0 && <Count>{counts.context} to review</Count>}
-        </Link>
-        <Link to="/projects/$projectId/vision" params={params} {...mark("vision")}>
-          Vision
-        </Link>
-        <Link
-          to="/projects/$projectId"
-          params={params}
-          search={{ tab: "settings" }}
-          {...mark("settings")}
-        >
-          Settings
-        </Link>
-      </nav>
-      {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5 py-1">{actions}</div>}
-    </div>
+          {actions}
+        </div>
+      )}
+    </>
   );
 }

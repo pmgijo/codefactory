@@ -44,7 +44,48 @@ export interface UtilityService {
    * A one-shot answer from the utility model for a server-side job, such as the software
    * factory's "Identify type" step; null when no model answered.
    */
-  complete(job: string, system: string, prompt: string): Promise<string | null>;
+  complete(
+    job: string,
+    system: string,
+    prompt: string,
+    opts?: CompleteOptions,
+  ): Promise<string | null>;
+}
+
+/** Tokens and cost of one utility-model call, with who answered it. */
+export interface CompleteUsage {
+  provider: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number | null;
+}
+
+/** A provider, and its model (null: the provider's small default). */
+export interface ModelChoice {
+  provider: string;
+  model: string | null;
+}
+
+export interface CompleteOptions {
+  /** Asked first, in order, those that can run; the utility model answers when none does. */
+  first?: ModelChoice[];
+  timeoutMs?: number;
+  /** Told the answering call's tokens and cost, when the provider reports them. */
+  onUsage?: (usage: CompleteUsage) => void;
+  /** Told why each provider gave no answer (none can run it, it failed, it answered nothing). */
+  onFailure?: (reason: string) => void;
+  /** Only these providers may answer (the others are never asked). */
+  only?: string[];
+}
+
+/** Whether an error says a provider is out of budget or at a usage limit, not briefly throttled. */
+export function isBudgetError(error: string): boolean {
+  return /budget|quota|usage limit|spend(ing)? limit|insufficient[_ ]quota|\b402\b|out of credits?|billing/i.test(
+    error,
+  );
 }
 
 /** A `UtilityService` that never calls a model (tests, no providers). */
@@ -96,21 +137,36 @@ export interface OneShotPort {
       timeoutMs?: number;
       /** The company model gateway (§7.6), when one is on. */
       gateway?: GatewayConfig;
+      /** Told the call's tokens and cost, when the provider reports them. */
+      onUsage?: (usage: CompleteUsage) => void;
     },
   ): Promise<string>;
   /** Providers that can run one-shots, in preference order. */
   available(): string[];
 }
 
+let inFlight = 0;
+
+/** One-shot calls waiting on the runner now: a runner restart would cut them off. */
+export function oneShotsInFlight(): number {
+  return inFlight;
+}
+
 export function runnerOneShot(runner: RunnerPort): OneShotPort {
   return {
-    oneShot: async (providerId, req) =>
-      (
-        await runner.request(
+    oneShot: async (providerId, { onUsage, ...req }) => {
+      inFlight += 1;
+      try {
+        const out = await runner.request(
           { name: "provider.oneShot", providerId, ...req },
           (req.timeoutMs ?? 60_000) + 5_000,
-        )
-      ).text,
+        );
+        if (out.usage) onUsage?.({ provider: providerId, model: out.model, ...out.usage });
+        return out.text;
+      } finally {
+        inFlight -= 1;
+      }
+    },
     available: () => runner.providers().map((p) => p.id),
   };
 }
@@ -159,6 +215,8 @@ export class ProviderUtilityService implements UtilityService {
       warn?: (message: string) => void;
       /** Whether provider failover keeps new work off a provider now (`ProviderHealth.isDown`). */
       isDown?: (providerId: string) => boolean;
+      /** A provider answered with a usage limit or budget error. */
+      onLimited?: (providerId: string, message: string) => void;
     },
   ) {}
 
@@ -230,8 +288,13 @@ export class ProviderUtilityService implements UtilityService {
     return out ? out.slice(0, 4_000) : null;
   }
 
-  complete(job: string, system: string, prompt: string): Promise<string | null> {
-    return this.run(job, system, prompt);
+  complete(
+    job: string,
+    system: string,
+    prompt: string,
+    opts: CompleteOptions = {},
+  ): Promise<string | null> {
+    return this.run(job, system, prompt, opts);
   }
 
   /** One-shot on the configured provider, falling back to the next; null on failure. */
@@ -239,7 +302,7 @@ export class ProviderUtilityService implements UtilityService {
     job: string,
     system: string,
     prompt: string,
-    opts: { timeoutMs?: number } = {},
+    opts: CompleteOptions = {},
   ): Promise<string | null> {
     const { utilityModel } = this.deps.settings();
     const available = this.deps.oneShot.available();
@@ -248,10 +311,16 @@ export class ProviderUtilityService implements UtilityService {
     const candidates = [chosen, ...PREFERENCE].filter(
       (id, i, all): id is string => !!id && available.includes(id) && all.indexOf(id) === i,
     );
-    const order = [
-      ...candidates.filter((id) => !isDown(id)),
-      ...candidates.filter((id) => isDown(id)),
-    ];
+    const order: ModelChoice[] = [
+      ...(opts.first ?? []).filter((c) => available.includes(c.provider) && !isDown(c.provider)),
+      ...[...candidates.filter((id) => !isDown(id)), ...candidates.filter((id) => isDown(id))].map(
+        (id) => ({ provider: id, model: id === chosen ? utilityModel.model : null }),
+      ),
+    ]
+      .filter((c) => !opts.only || opts.only.includes(c.provider))
+      .filter(
+        (c, i, all) => all.findIndex((o) => o.provider === c.provider && o.model === c.model) === i,
+      );
     if (order.length === 0) {
       if (!this.reportedNoProvider) {
         this.warn(
@@ -259,26 +328,31 @@ export class ProviderUtilityService implements UtilityService {
         );
       }
       this.reportedNoProvider = true;
+      opts.onFailure?.(`no agent can run it here (available: ${available.join(", ") || "none"})`);
       return null;
     }
     this.reportedNoProvider = false;
-    for (const providerId of order) {
+    for (const { provider: providerId, model } of order) {
       try {
-        const model = providerId === chosen ? (utilityModel.model ?? undefined) : undefined;
         const gateway = await this.deps.gateway?.(providerId).catch(() => undefined);
         const text = await this.deps.oneShot.oneShot(providerId, {
           prompt,
           system,
-          model,
+          model: model ?? undefined,
           timeoutMs: opts.timeoutMs ?? TIMEOUT_MS,
           ...(gateway ? { gateway } : {}),
+          ...(opts.onUsage ? { onUsage: opts.onUsage } : {}),
         });
         if (text.trim()) return text.trim();
         this.warn(`utility: ${job} on ${providerId} returned nothing`);
+        opts.onFailure?.(`${providerId} answered nothing`);
       } catch (error) {
-        this.warn(
-          `utility: ${job} on ${providerId} failed: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        const why = error instanceof Error ? error.message : String(error);
+        this.warn(`utility: ${job} on ${providerId} failed: ${why}`);
+        opts.onFailure?.(`${providerId}: ${why}`);
+        // Out of budget: the failover heartbeat keeps new calls off it until its probe says it is
+        // back, so the next call goes straight to the other provider.
+        if (isBudgetError(why)) this.deps.onLimited?.(providerId, why);
       }
     }
     return null;

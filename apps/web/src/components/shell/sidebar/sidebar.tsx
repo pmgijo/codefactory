@@ -1,4 +1,5 @@
 import type { Session } from "@codefactory/contracts";
+import { Link } from "@tanstack/react-router";
 import { ChartColumnBig, House, Inbox, PanelLeftClose, Search, X } from "lucide-react";
 import { Hotkey } from "@/components/common/bits";
 import { StatusDot } from "@/components/common/status-dot";
@@ -107,9 +108,16 @@ export function Sidebar({ width, onClose }: { width: number | string; onClose?: 
       style={{ width }}
       className="flex h-full shrink-0 flex-col bg-sidebar text-sidebar-foreground"
     >
-      <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
-        <Logo className="size-7" />
-        <span className="text-[15px] font-semibold tracking-tight">CodeFactory</span>
+      <div className="flex h-11 shrink-0 items-center gap-2 pr-2 pl-4">
+        <Link
+          to="/"
+          onClick={onClose}
+          aria-label="CodeFactory home"
+          className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Logo className="size-7" />
+          <span className="text-[15px] font-semibold tracking-tight">CodeFactory</span>
+        </Link>
         {onClose && (
           <Button
             variant="ghost"

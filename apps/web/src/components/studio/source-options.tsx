@@ -1,0 +1,173 @@
+import {
+  BookOpen,
+  FolderOpen,
+  Globe,
+  type LucideIcon,
+  Plus,
+  Share2,
+  StickyNote,
+  Upload,
+  Users,
+} from "lucide-react";
+import { useState } from "react";
+import type { SourceMode } from "@/components/requirements/add-source-dialog";
+import { isSignedSource, SignInTag } from "@/components/requirements/sign-in-status";
+import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+/** A way to add a source: read by Requirements' readers, or a project path, or the old app. */
+export type SourceOptionKey = SourceMode | "project" | "legacy";
+
+export interface SourceOption {
+  key: SourceOptionKey;
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  /** `add` needs nothing set up; `connected` reads through a sign-in or a repository. */
+  group: "add" | "connected";
+}
+
+export const SOURCE_OPTIONS: SourceOption[] = [
+  {
+    key: "text",
+    label: "Paste text",
+    hint: "A transcript, chat, email or notes",
+    icon: StickyNote,
+    group: "add",
+  },
+  {
+    key: "file",
+    label: "Upload a file",
+    hint: "Word, captions, HTML or text",
+    icon: Upload,
+    group: "add",
+  },
+  {
+    key: "link",
+    label: "Public link",
+    hint: "A page on the public internet",
+    icon: Globe,
+    group: "add",
+  },
+  {
+    key: "project",
+    label: "Project file or folder",
+    hint: "Policies, SOPs and docs in the repo",
+    icon: FolderOpen,
+    group: "add",
+  },
+  {
+    key: "teams",
+    label: "Teams",
+    hint: "A meeting or chat, through your Microsoft sign-in",
+    icon: Users,
+    group: "connected",
+  },
+  {
+    key: "confluence",
+    label: "Confluence",
+    hint: "A page, through your Atlassian sign-in",
+    icon: BookOpen,
+    group: "connected",
+  },
+  {
+    key: "sharepoint",
+    label: "SharePoint",
+    hint: "A file or folder, through your Microsoft sign-in",
+    icon: Share2,
+    group: "connected",
+  },
+];
+
+export const sourceOption = (key: SourceOptionKey) =>
+  SOURCE_OPTIONS.find((o) => o.key === key) ?? (SOURCE_OPTIONS[0] as SourceOption);
+
+/** One "Add source" button: a small searchable menu of the ways to add one. */
+export function AddSourceMenu({ onPick }: { onPick: (key: SourceOptionKey) => void }) {
+  const [open, setOpen] = useState(false);
+  const pick = (key: SourceOptionKey) => {
+    setOpen(false);
+    onPick(key);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline">
+          <Plus /> Add source
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0" data-testid="studio-add-menu">
+        <Command>
+          <CommandInput placeholder="Add a source…" />
+          <CommandList>
+            <CommandEmpty>No such source.</CommandEmpty>
+            {(["add", "connected"] as const).map((group) => (
+              <CommandGroup key={group} heading={group === "add" ? "Add" : "Connected"}>
+                {SOURCE_OPTIONS.filter((o) => o.group === group).map((o) => (
+                  <CommandItem
+                    key={o.key}
+                    value={`${o.label} ${o.hint}`}
+                    onSelect={() => pick(o.key)}
+                  >
+                    <o.icon />
+                    <span className="flex-1">{o.label}</span>
+                    {isSignedSource(o.key) ? (
+                      <SignInTag kind={o.key} />
+                    ) : (
+                      <span className="truncate text-2xs text-muted-foreground">{o.hint}</span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** With no sources yet: every way to add one, as cards. */
+export function SourceCards({ onPick }: { onPick: (key: SourceOptionKey) => void }) {
+  return (
+    <div className="space-y-5 px-5 py-4" data-testid="studio-source-cards">
+      <h3 className="text-sm font-semibold">Add your first source</h3>
+      {(["add", "connected"] as const).map((group) => (
+        <section key={group} className="space-y-2">
+          <h4 className="text-xs text-muted-foreground">
+            {group === "add" ? "From this computer or the web" : "Through a sign-in"}
+          </h4>
+          <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(230px,1fr))]">
+            {SOURCE_OPTIONS.filter((o) => o.group === group).map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => onPick(o.key)}
+                className="flex items-start gap-3 rounded-lg border border-border bg-card p-3.5 text-left transition-colors outline-none hover:border-button-edge hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent">
+                  <o.icon className="size-4 text-foreground/80" />
+                </span>
+                <span className="min-w-0 flex-1 space-y-0.5">
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
+                    {o.label}
+                    {isSignedSource(o.key) && <SignInTag kind={o.key} className="ml-auto" />}
+                  </span>
+                  <span className="block text-2xs text-muted-foreground">{o.hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

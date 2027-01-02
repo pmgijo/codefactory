@@ -264,13 +264,17 @@ export function QueuedMessages({ session, running }: { session: Session; running
   ) : null;
   // Alone, the notice sits in the tray's column, in line with the composer below it.
   if (messages.length === 0) {
-    return hold ? <div className="mx-auto w-full max-w-[46rem] px-6 pb-2">{hold}</div> : null;
+    return hold ? (
+      <div className="mx-auto w-full max-w-[var(--chat-width,46rem)] px-[var(--chat-gutter,1.5rem)] pb-2">
+        {hold}
+      </div>
+    ) : null;
   }
   return (
     <section
       aria-label="Queued messages"
       data-testid="queued-messages"
-      className="mx-auto w-full max-w-[46rem] px-6 pb-2"
+      className="mx-auto w-full max-w-[var(--chat-width,46rem)] px-[var(--chat-gutter,1.5rem)] pb-2"
     >
       {hold}
       <div className="overflow-hidden rounded-xl border border-border bg-card/70 shadow-xs animate-rise">

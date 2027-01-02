@@ -23,7 +23,7 @@ export function PermissionsField({
     <div className="space-y-2">
       <fieldset
         aria-label="Permissions"
-        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-2 @md:grid-cols-2 @3xl:grid-cols-4"
         data-testid="permissions-field"
       >
         {AUTONOMY_LEVELS.map((level) => {

@@ -153,7 +153,7 @@ export function AutomationsPanel({
         </div>
       ) : (
         <div
-          className="overflow-hidden rounded-xl border border-border bg-card"
+          className="@container overflow-hidden rounded-xl border border-border bg-card"
           data-testid="automations-list"
         >
           {sorted.map((item) => (

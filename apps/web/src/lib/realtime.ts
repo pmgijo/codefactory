@@ -14,9 +14,11 @@ import { invalidateAutomations } from "./automations";
 import { invalidateContextImports } from "./context";
 import { invalidateFactory } from "./factory";
 import { invalidateGroundTruth } from "./ground-truth";
+import { invalidateOverview } from "./overview";
 import { snapshotKey } from "./queries";
 import { invalidateRequirements } from "./requirements";
 import { applyDomainEvent } from "./snapshot-reducer";
+import { invalidateStudio } from "./studio";
 import { updatesKey } from "./updates";
 
 /** Backoff for loading the first snapshot while the server can't be reached. */
@@ -88,6 +90,8 @@ export function startRealtime(client: CodeFactoryClient, queryClient: QueryClien
       invalidateContextImports(queryClient, env);
       invalidateGroundTruth(queryClient, env);
       invalidateRequirements(queryClient, env);
+      invalidateStudio(queryClient, env);
+      invalidateOverview(queryClient, env);
     }
     if (env.seq > conn().seq) conn().setSeq(env.seq);
     for (const l of listeners) l(env);

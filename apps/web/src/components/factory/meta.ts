@@ -142,6 +142,7 @@ export const SOURCE_LABEL: Record<FactoryItemSource, string> = {
   wiz: "Wiz findings",
   failed_check: "Failed check on main",
   revert: "Revert",
+  studio: "Product Studio",
 };
 
 export const TYPE_LABEL: Record<WorkType, string> = {

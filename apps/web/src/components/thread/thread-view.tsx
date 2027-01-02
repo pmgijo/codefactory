@@ -4,6 +4,7 @@ import { Sparkles } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "@/components/common/bits";
 import { SessionComposer } from "@/components/composer/composer";
+import { FULL_WIDTH_CHAT } from "@/components/orchestration/chat-width";
 import { ArchivedRoleNotice, isArchivedRole } from "@/components/orchestration/start-fresh";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClient } from "@/lib/api";
@@ -17,6 +18,7 @@ import {
 import { checksRunning } from "@/lib/transcript/checks";
 import { activeTurn } from "@/lib/transcript/reducer";
 import { latestFollowups } from "@/lib/transcript/timeline";
+import { cn } from "@/lib/utils";
 import { useComposerStore } from "@/stores/composer";
 import { useNewSessionStore } from "@/stores/new-session";
 import { ContinuedInBanner } from "./failover-handoff";
@@ -45,7 +47,7 @@ function FollowupChips({
     mutationFn: (prompt: string) => client.sendMessage(sessionId, { text: prompt }, "send"),
   });
   return (
-    <div className="mx-auto flex w-full max-w-[46rem] flex-wrap items-center gap-1.5 px-6 pb-2">
+    <div className="mx-auto flex w-full max-w-[var(--chat-width,46rem)] flex-wrap items-center gap-1.5 px-6 pb-2">
       <Sparkles className="mr-0.5 size-3.5 text-primary/70" />
       {suggestions.map((s) => (
         <button
@@ -70,7 +72,7 @@ function FollowupChips({
 
 function TranscriptSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[46rem] space-y-5 px-6 pt-8">
+    <div className="mx-auto w-full max-w-[var(--chat-width,46rem)] space-y-5 px-6 pt-8">
       <Skeleton className="ml-auto h-10 w-2/3 rounded-2xl" />
       <Skeleton className="h-4 w-1/2" />
       <Skeleton className="h-4 w-5/6" />
@@ -117,7 +119,7 @@ export function ThreadView({
     if (firstMessage) {
       return (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="h-12 shrink-0 border-b border-border" />
+          <div className="h-11 shrink-0 border-b border-border" />
           <FirstMessage input={firstMessage} status="starting" />
         </div>
       );
@@ -125,7 +127,7 @@ export function ThreadView({
     if (loading) {
       return (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="h-12 shrink-0 border-b border-border" />
+          <div className="h-11 shrink-0 border-b border-border" />
           <TranscriptSkeleton />
         </div>
       );
@@ -137,8 +139,9 @@ export function ThreadView({
     );
   }
 
+  const roleChat = session.role === "orchestrator" || session.role === "pm";
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={cn("flex min-h-0 flex-1 flex-col", roleChat && FULL_WIDTH_CHAT)}>
       <ThreadHeader session={session} running={running} />
       <SessionRailStrip session={session} />
       <McpNotice session={session} />

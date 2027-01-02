@@ -26,6 +26,7 @@ import {
 import { AtlassianMcp, type JiraMcp, JiraSignInNeeded } from "./mcp";
 import { JiraOAuth } from "./oauth";
 import {
+  confluencePage,
   parseAccount,
   parseSearch,
   parseSites,
@@ -248,6 +249,47 @@ export class JiraService {
     if (!link) throw badRequest("This project isn't linked to Jira", "jira_not_linked");
     await this.sync(projectId, link);
     return this.tasksResponse(projectId);
+  }
+
+  /**
+   * A Confluence page by its link, through the same Atlassian sign-in and MCP server as Jira
+   * (`getConfluencePage`), as a source: its title and its text.
+   */
+  async readConfluencePage(link: string): Promise<{ title: string; text: string }> {
+    let url: URL;
+    try {
+      url = new URL(link);
+    } catch {
+      throw badRequest("That isn't a Confluence link", "confluence_link");
+    }
+    const pageId =
+      /\/pages\/(\d+)/.exec(url.pathname)?.[1] ?? url.searchParams.get("pageId") ?? null;
+    if (url.protocol !== "https:" || !pageId) {
+      throw badRequest(
+        "Use a Confluence page's link, with /pages/<number>/ in it",
+        "confluence_link",
+      );
+    }
+    if (!(await this.oauth.signedIn())) {
+      throw badRequest("Sign in to Atlassian first (Settings, Jira)", "confluence_signin");
+    }
+    const sites = this.sites ?? (await this.loadSites());
+    const site = siteFor(sites, url.host);
+    if (!site) {
+      throw badRequest(
+        `The signed-in Atlassian account can't reach ${url.host}`,
+        "confluence_site",
+      );
+    }
+    const payload = await this.mcp.call("getConfluencePage", {
+      cloudId: site.cloudId,
+      pageId,
+      contentFormat: "markdown",
+    });
+    const page = confluencePage(payload);
+    if (!page.text)
+      throw badRequest("That Confluence page has no text to read", "confluence_empty");
+    return page;
   }
 
   /** The linked site's access for a project, or a clear refusal. */

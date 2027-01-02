@@ -4,7 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type ProxyOptions } from "vite";
 
-const serverUrl = process.env.CODEFACTORY_SERVER_URL ?? "http://127.0.0.1:4318";
+const serverUrl =
+  process.env.CODEFACTORY_SERVER_URL ?? `http://127.0.0.1:${process.env.CODEFACTORY_PORT ?? 4318}`;
 const devHome =
   process.env.CODEFACTORY_HOME ?? resolve(import.meta.dirname, "../../.codefactory-dev");
 
@@ -28,7 +29,7 @@ export default defineConfig({
     alias: { "@": resolve(import.meta.dirname, "src") },
   },
   server: {
-    port: 5173,
+    port: Number(process.env.CODEFACTORY_WEB_PORT ?? 5173),
     strictPort: true,
     proxy: {
       "/api": { target: serverUrl, changeOrigin: true, configure: withToken },
