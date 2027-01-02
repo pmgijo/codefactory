@@ -110,3 +110,39 @@ describe("a part that stays throttled", () => {
     expect(gaveUpWhy("429 Too Many Requests")).toContain("for 3 minutes");
   });
 });
+
+describe("capabilities compared side by side", () => {
+  it("each get calls, though the first started with every call", async () => {
+    const pace = new Pace(() => 8);
+    const running = new Map<number, number>();
+    const gates: (() => void)[] = [];
+    const runs = [1, 2, 3, 4, 5, 6].map((cap) =>
+      eachPaced(
+        Array.from({ length: 20 }, (_, i) => i),
+        pace,
+        () => false,
+        () =>
+          new Promise<boolean>((r) => {
+            running.set(cap, (running.get(cap) ?? 0) + 1);
+            gates.push(() => {
+              running.set(cap, (running.get(cap) ?? 0) - 1);
+              r(false);
+            });
+          }),
+      ),
+    );
+    // The first six calls to end hand their room to the capabilities with none.
+    for (let i = 0; i < 6; i++) {
+      gates.shift()?.();
+      await new Promise((r) => setImmediate(r));
+    }
+    const started = [1, 2, 3, 4, 5, 6].filter((c) => (running.get(c) ?? 0) > 0);
+    expect(started).toEqual([1, 2, 3, 4, 5, 6]);
+    expect([...running.values()].reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(8);
+    while (gates.length) {
+      gates.shift()?.();
+      await new Promise((r) => setImmediate(r));
+    }
+    await Promise.all(runs);
+  });
+});

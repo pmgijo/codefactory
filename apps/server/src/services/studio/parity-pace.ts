@@ -54,17 +54,38 @@ export class Pace {
   private throttles = 0;
   /** The runs waiting for room: each is told when a call ends. */
   private readonly waiting = new Set<() => void>();
+  /** How many calls each waiting run holds now. */
+  private readonly loads = new Map<() => void, () => number>();
+
+  /**
+   * Each run's fair share of the calls at once: the capabilities compared side by side split
+   * them, at least one each, so every one of them makes progress rather than the first two
+   * taking every call while the rest wait at "starting its checks".
+   */
+  share(): number {
+    return Math.max(1, Math.ceil(this.limit / Math.max(1, this.waiting.size)));
+  }
 
   /** A run waits for room: `wake` is called whenever a call ends. Answers how to stop waiting. */
-  onFree(wake: () => void): () => void {
+  onFree(wake: () => void, load: () => number = () => 0): () => void {
     this.waiting.add(wake);
-    return () => this.waiting.delete(wake);
+    this.loads.set(wake, load);
+    return () => {
+      this.waiting.delete(wake);
+      this.loads.delete(wake);
+    };
+  }
+
+  /** Every waiting run, those holding the fewest calls first. */
+  private wakeAll(): void {
+    const load = (w: () => void) => this.loads.get(w)?.() ?? 0;
+    for (const wake of [...this.waiting].sort((a, b) => load(a) - load(b))) wake();
   }
 
   /** A call ended: one fewer at once, and every waiting run may start one. */
   release(): void {
     this.active = Math.max(0, this.active - 1);
-    for (const wake of [...this.waiting]) wake();
+    this.wakeAll();
   }
 
   /** A throttled call: fewer at once, and how long to wait before asking it again. */
@@ -92,7 +113,7 @@ export class Pace {
   retune(): void {
     const most = this.most();
     this.limit = this.throttles === 0 ? most : Math.min(this.limit, most);
-    for (const wake of [...this.waiting]) wake();
+    this.wakeAll();
   }
 }
 
@@ -116,7 +137,7 @@ export async function eachPaced<T>(
     let off = () => {};
     const pump = () => {
       if (over) return;
-      while (pace.active < pace.limit && queue.length > 0 && !stopped()) {
+      while (pace.active < pace.limit && mine < pace.share() && queue.length > 0 && !stopped()) {
         const item = queue.shift() as T;
         pace.active += 1;
         mine += 1;
@@ -146,7 +167,7 @@ export async function eachPaced<T>(
         resolve();
       }
     };
-    off = pace.onFree(pump);
+    off = pace.onFree(pump, () => mine);
     pump();
   });
 }
