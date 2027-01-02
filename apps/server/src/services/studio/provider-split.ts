@@ -92,6 +92,16 @@ export class ProviderSplit {
     return best;
   }
 
+  /** Give `unit` its provider now, if it has none, so it shows before its first call. */
+  assign(unit: string): string | null {
+    const own = this.units.get(unit);
+    const caps = this.caps();
+    if (own && caps.has(own)) return own;
+    const given = this.give(caps);
+    if (given) this.units.set(unit, given);
+    return given;
+  }
+
   /** The provider `unit` was given, if it was given one. */
   providerOf(unit: string): string | null {
     return this.units.get(unit) ?? null;

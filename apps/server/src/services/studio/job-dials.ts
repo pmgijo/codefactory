@@ -87,6 +87,8 @@ export class JobDials {
       /** The provider a unit's calls stay on, while the dial spreads them. */
       providerOf: (unit: string) =>
         this.dial(projectId, job).providers ? split.providerOf(unit) : null,
+      /** Give a unit its provider as it starts, while the dial spreads the calls. */
+      assign: (unit: string) => (this.dial(projectId, job).providers ? split.assign(unit) : null),
       calls: () => split.total(),
       listen: (wake: () => void) => {
         mine.add(wake);

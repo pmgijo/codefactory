@@ -1,3 +1,5 @@
+import { AsyncResource } from "node:async_hooks";
+
 /**
  * How many parts of a compare are asked at once, as the model's provider allows: the dial's number
  * while calls succeed; on a throttle (a rate limit, a 429, a ThrottlingException) three quarters of
@@ -132,6 +134,9 @@ export async function eachPaced<T>(
   const queue = [...items];
   let mine = 0;
   let waiting = 0;
+  // Work started later runs in this run's own context, not in that of the run whose finished call
+  // woke it, so each call still knows which capability it belongs to (`inUnit`).
+  const start = AsyncResource.bind((item: T) => work(item));
   await new Promise<void>((resolve) => {
     let over = false;
     let off = () => {};
@@ -141,7 +146,7 @@ export async function eachPaced<T>(
         const item = queue.shift() as T;
         pace.active += 1;
         mine += 1;
-        work(item)
+        start(item)
           .catch(() => false)
           .then((throttled) => {
             mine -= 1;

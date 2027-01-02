@@ -306,7 +306,9 @@ export class StudioParityWork {
       dialed.lanes,
       async ({ t, mode }) => {
         if (this.cancelled.has(run)) return;
-        // Its calls stay on one provider, so that provider's prompt cache stays warm.
+        // Its calls stay on one provider, so that provider's prompt cache stays warm; it is given
+        // that provider now, so its row shows it before its first call.
+        dialed.assign(`compare:${t.id}`);
         const why = await inUnit(`compare:${t.id}`, () => this.check(projectId, t, mode, run));
         if (why) failed.push(why);
       },
@@ -408,12 +410,18 @@ export class StudioParityWork {
     const total = ask.size + chunks.filter((c) => ask.has(chunkKey(c.n))).length;
     let done = 0;
     const ticks = new Map<number, number>();
-    const step = () =>
+    // How far it has got, saved at most every few seconds: each save writes the whole record.
+    let saidAt = 0;
+    const step = () => {
+      const now = Date.now();
+      if (done > 0 && done < total && now - saidAt < STEP_EVERY_MS) return;
+      saidAt = now;
       this.write(projectId, run, t.id, (p) => ({
         ...p,
         steps: { done, total },
         provider: this.dialed?.providerOf(`compare:${t.id}`) ?? null,
       }));
+    };
     step();
     // Calls to systems that don't change are compared exactly, each on its own.
     const calls = t.contracts.filter((c) => ask.has(contractKey(c.id)));
@@ -506,6 +514,9 @@ export class StudioParityWork {
     }
   }
 }
+
+/** How often a capability's progress is saved while it is compared. */
+const STEP_EVERY_MS = 5_000;
 
 type Features = NonNullable<
   ReturnType<typeof legacyByCapability> extends Map<string, infer F> ? F : never

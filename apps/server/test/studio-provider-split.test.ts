@@ -1,7 +1,7 @@
 import type { StudioJobProviders } from "@codefactory/contracts";
 import { describe, expect, it } from "vitest";
-import { dialOfJob, modelFor } from "../src/services/studio/job-dials";
-import { eachDialed } from "../src/services/studio/parity-pace";
+import { currentUnit, dialOfJob, inUnit, modelFor } from "../src/services/studio/job-dials";
+import { eachDialed, eachPaced, Pace } from "../src/services/studio/parity-pace";
 import { ProviderSplit } from "../src/services/studio/provider-split";
 import { isBudgetError } from "../src/services/utility";
 
@@ -137,5 +137,44 @@ describe("a capability's calls stay on one provider", () => {
     const moved = split.take(a === "claude" ? "a" : "b");
     expect(moved).toBe("copilot");
     expect(split.providerOf(a === "claude" ? "a" : "b")).toBe("copilot");
+  });
+});
+
+describe("a capability's provider shows from its start", () => {
+  it("is given as it starts, and its calls then go there", () => {
+    const split = new ProviderSplit(() => dial([true, 4], [true, 4]));
+    const given = split.assign("compare:c1");
+    expect(given).not.toBeNull();
+    expect(split.providerOf("compare:c1")).toBe(given);
+    expect(split.take("compare:c1")).toBe(given);
+  });
+});
+
+describe("calls woken by another capability", () => {
+  it("still belong to their own capability", async () => {
+    const pace = new Pace(() => 1);
+    const seen: [string, string | undefined][] = [];
+    const gates: (() => void)[] = [];
+    const runOf = (unit: string) =>
+      inUnit(unit, () =>
+        eachPaced(
+          [1, 2],
+          pace,
+          () => false,
+          async () => {
+            seen.push([unit, currentUnit()]);
+            await new Promise<void>((r) => gates.push(r));
+            return false;
+          },
+        ),
+      );
+    const runs = [runOf("a"), runOf("b")];
+    while (seen.length < 4) {
+      gates.shift()?.();
+      await new Promise((r) => setImmediate(r));
+    }
+    while (gates.length) gates.shift()?.();
+    await Promise.all(runs);
+    expect(seen.every(([unit, now]) => unit === now)).toBe(true);
   });
 });
