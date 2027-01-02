@@ -28,10 +28,11 @@ import { StudioGapTitles } from "./gap-titles";
 import { type StudioFactoryPort, StudioHandoffWork } from "./handoff";
 import { StudioHomeChecker } from "./home-check";
 import { settleInterrupted } from "./interrupted";
+import { JobDials, modelFor } from "./job-dials";
 import { StudioLegacy } from "./legacy";
 import { StudioLegacyMatching } from "./legacy-matching";
 import { adoptMap, syncMap } from "./map-files";
-import { firstModels } from "./models";
+import { firstModels, modelKind } from "./models";
 import { StudioParityWork } from "./parity";
 import { StudioReviewWork } from "./review";
 import { StudioReworkWork } from "./review-rework";
@@ -60,6 +61,8 @@ export type StudioComplete = (
     onFailure?: (reason: string) => void;
     /** Told the answering call's tokens and cost, when the provider reports them. */
     onUsage?: (usage: CompleteUsage) => void;
+    /** Only these providers may answer. */
+    only?: string[];
   },
 ) => Promise<string | null>;
 
@@ -75,6 +78,8 @@ export interface StudioDeps {
   store: StudioStore;
   /** The utility model, for drafting the vision and for scans. */
   complete: StudioComplete;
+  /** Whether provider failover keeps new calls off a provider now (`ProviderHealth.isDown`). */
+  isDown?: (providerId: string) => boolean;
   /** The models chosen for Studio's steps; without them the utility model runs every step. */
   models?: () => Settings["studioModels"];
   /** GitHub and the factory, for the hand-off; without it hand-off is unavailable. */
@@ -108,6 +113,8 @@ export function productStudioOn(env: NodeJS.ProcessEnv = process.env): boolean {
  */
 export class StudioService {
   readonly now: () => Date;
+  /** Each long job's dial: pieces side by side, and the providers its calls are spread over. */
+  readonly dials: JobDials = new JobDials(this);
   /** Background jobs running in this process, by `projectId:job`. */
   private readonly running = new Set<string>();
   /** One area or app at a time: what the areas are, and the work on each. */
@@ -192,8 +199,13 @@ export class StudioService {
     opts: StudioCompleteOptions = {},
   ): Promise<string | null> {
     let reported = false;
+    // A call of a job whose dial spreads it goes to the provider with the most room.
+    const split = this.dials.splitFor(projectId, job);
+    const provider = split?.take() ?? null;
+    const first = firstModels(job, this.deps.models?.());
     const answer = this.deps.complete(job, system, prompt, {
-      first: firstModels(job, this.deps.models?.()),
+      first: provider ? [modelFor(provider, modelKind(job), first), ...first] : first,
+      ...(split ? { only: split.allowed() } : {}),
       timeoutMs: opts.timeoutMs,
       onFailure: opts.onFailure,
       onUsage: (u) => {
@@ -211,6 +223,7 @@ export class StudioService {
         });
       },
     });
+    if (split && provider) void answer.finally(() => split.release(provider)).catch(() => {});
     // A provider that reports no usage still made a call: count it, with no tokens or cost.
     return answer.then((text) => {
       if (text !== null && !reported) {

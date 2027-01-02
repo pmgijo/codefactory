@@ -514,6 +514,8 @@ export function mockStudioApi(visionOf: (projectId: string) => Promise<VisionRes
         ),
       })),
     recompareParity: async (projectId) => change(projectId, (d) => d),
+    setJobDial: async (projectId, job, req) =>
+      change(projectId, (d) => ({ ...d, dials: { ...d.dials, [job]: req } })),
     stopParity: async (projectId) =>
       change(projectId, (d) => ({
         ...d,

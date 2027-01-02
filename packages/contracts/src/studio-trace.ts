@@ -419,9 +419,16 @@ export function capabilityTrace(input: TraceInput): CapabilityTrace {
     ])
     .slice(0, 30);
   const data = unitProfiles.flatMap((p) => p.entities.filter((e) => inFiles(e.at))).slice(0, 30);
+  // Rules the compare never reads (tests, mocks, settings and other rules expected to change, and
+  // those of features that are no product) aren't counted as links to check.
+  const never = new Set(
+    live.flatMap(({ f }) =>
+      f.rules.filter((r) => skip.has(r.id) || expectedToChange(r.kind)).map((r) => r.id),
+    ),
+  );
   const marks = [
     ...features.map((f) => f.mark),
-    ...rules.map((r) => r.mark),
+    ...rules.filter((r) => !never.has(r.id)).map((r) => r.mark),
     ...contracts.flatMap((c) => c.fields.map((f) => f.mark)),
   ];
   return {

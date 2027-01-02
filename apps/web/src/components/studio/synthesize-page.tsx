@@ -13,6 +13,7 @@ import { DebateView } from "./debate-view";
 import { EvidencePanel } from "./evidence-panel";
 import { GapBanner } from "./gap-banner";
 import { bigOldApp, GapNext } from "./gap-next";
+import { JobDial } from "./job-dial";
 import { PlanMap, type PlanMapMode } from "./plan-map";
 import { time } from "./source-rows";
 import { StudioGuide } from "./studio-guide";
@@ -85,6 +86,7 @@ export function SynthesizePage({
         <div className="min-w-0 flex-1 overflow-y-auto scroll-thin">
           <div className="space-y-4 px-5 py-4">
             <GapNext projectId={projectId} view={view} />
+            <JobDial projectId={projectId} view={view} job="plan" />
             {areasFirst && <AreasPanel projectId={projectId} view={view} />}
             <SynthBoard
               projectId={projectId}

@@ -343,4 +343,30 @@ describe("a capability's trace", () => {
       "apps/topup/check.ts:4 (1 of 3 rules done · 1 different · 1 not settled)",
     );
   });
+
+  it("doesn't count rules the compare never reads as links to check", () => {
+    const withTech = inventory.map((m) =>
+      StudioLegacyModule.parse({
+        ...m,
+        features: m.features.map((f) => ({
+          ...f,
+          rules: [
+            ...f.rules,
+            { id: "BR-LOANS-T1", statement: "The mock returns 200", kind: "technical" },
+          ],
+        })),
+      }),
+    );
+    const t = capabilityTrace({
+      capability,
+      area: "Assessment",
+      inventory: withTech,
+      parity,
+      evidence: [],
+      profiles: [],
+      asIs: [],
+    });
+    expect(t.rules.some((r) => r.id === "BR-LOANS-T1")).toBe(true);
+    expect(t.links).toEqual({ confirmed: 2, guess: 0, total: 4 });
+  });
 });

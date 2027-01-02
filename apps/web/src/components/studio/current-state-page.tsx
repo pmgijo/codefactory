@@ -10,6 +10,7 @@ import { isLarge } from "./area-rows";
 import { CurrentStateFacts, CurrentStateResults } from "./current-state-results";
 import { ExistsNext } from "./exists-next";
 import { FocusBar } from "./focus-bar";
+import { JobDial } from "./job-dial";
 import { LiveApp } from "./live-app";
 import { NoLongerRead } from "./no-longer-read";
 import { readiness } from "./parity-tab";
@@ -115,6 +116,17 @@ export function CurrentStatePage({ projectId, view }: { projectId: string; view:
           checking={tags}
           onCheck={() => setTags(!tags)}
         />
+      )}
+      {/* Each code read's own widget, on the tab of the app it reads. */}
+      {!ask && !tags && tab === "code" && cb && (
+        <div className="px-5 pt-3">
+          <JobDial projectId={projectId} view={view} job="readNew" />
+        </div>
+      )}
+      {!ask && !tags && tab === "older" && older && (
+        <div className="px-5 pt-3">
+          <JobDial projectId={projectId} view={view} job="readOld" />
+        </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {ask ? (

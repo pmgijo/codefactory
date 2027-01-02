@@ -37,12 +37,14 @@ import {
   SayInVisionTalkRequest,
   ScanLegacyModuleRequest,
   SetStudioFocusRequest,
+  SetStudioJobDialRequest,
   SetStudioScopeRequest,
   SetStudioScopesRequest,
   SetStudioStartRequest,
   SetStudioSystemRequest,
   SetStudioSystemsRequest,
   StudioBrainstormRequest,
+  StudioDialJob,
   type StudioLegacyInventory,
   StudioSourcePurpose,
   type StudioView,
@@ -54,6 +56,7 @@ import {
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
+import { badRequest } from "../services/errors";
 import { reconcileByHand, refreshMap } from "../services/studio/capability-reconcile";
 import { wire } from "./studio-wire";
 import { jsonBody } from "./validate";
@@ -323,6 +326,14 @@ export function projectStudioRoutes(s: AppServices) {
       .post("/:id/studio/legacy/parity/stop", (c) =>
         c.json<StudioView>(wire(s.studio.parity.stop(id(c)))),
       )
+      // A long job's widget: pieces side by side and the providers its calls are spread over; a
+      // running job follows it at once.
+      .put("/:id/studio/dials/:job", jsonBody(SetStudioJobDialRequest), (c) => {
+        const job = StudioDialJob.safeParse(c.req.param("job"));
+        if (!job.success) throw badRequest("Unknown job", "studio_dial_job");
+        s.studio.dials.set(id(c), job.data, c.req.valid("json"));
+        return c.json<StudioView>(wire(s.studio.view(id(c))));
+      })
       // Evals: how often the agent steps' saved results are right, checked against the code.
       .get("/:id/studio/evals", (c) => c.json<EvalsView>(s.evals.view(id(c))))
       .post("/:id/studio/evals", jsonBody(RunEvalsRequest), (c) =>

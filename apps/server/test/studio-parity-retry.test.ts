@@ -7,7 +7,7 @@ import {
   StudioDoc as StudioDocSchema,
   StudioLegacyModule,
 } from "@codefactory/contracts";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { writeModule } from "../src/services/studio/legacy-files";
 import type { StudioStore } from "../src/services/studio/store";
 import { StudioService } from "../src/services/studio/studio-service";
@@ -107,5 +107,35 @@ describe("retrying a compare", () => {
       "cap.new": "checking",
       "cap.done": "done",
     });
+  });
+
+  it("carries on by itself after a restart left a compare of what was left", async () => {
+    const { studio, doc } = setup();
+    const left = {
+      ...doc(),
+      parity: doc().parity.map((p) =>
+        p.capabilityId === "cap.failed" ? { ...p, status: "checking" as const, before: null } : p,
+      ),
+    };
+    const run = vi.spyOn(studio.parity, "run").mockImplementation(() => studio.view("p1"));
+    studio.parity.settleStopped("p1", left);
+    await new Promise((r) => setImmediate(r));
+    expect(run).toHaveBeenCalledWith("p1");
+  });
+
+  it("doesn't start again a recompare of what was already compared", async () => {
+    const { studio, doc } = setup();
+    const left = {
+      ...doc(),
+      parity: doc().parity.map((p) =>
+        p.capabilityId === "cap.done"
+          ? { ...p, status: "checking" as const, before: "done" as const }
+          : p,
+      ),
+    };
+    const run = vi.spyOn(studio.parity, "run").mockImplementation(() => studio.view("p1"));
+    studio.parity.settleStopped("p1", left);
+    await new Promise((r) => setImmediate(r));
+    expect(run).not.toHaveBeenCalled();
   });
 });

@@ -12,13 +12,13 @@ import {
 } from "@codefactory/contracts";
 import { conflict } from "../errors";
 import { fileOf } from "./area-scope";
-import { eachLimited } from "./ask";
 import { keepDecisions, reconcileAsIs } from "./capability-reconcile";
 import { readUnit } from "./code-read";
 import { evidenceOf, mergeAreas, rollUp } from "./code-rollup";
 import { byPath, filesUnder, inFolders, readable } from "./folders";
 import { CODE_EXT } from "./legacy-files";
 import { readText, walk } from "./material";
+import { eachDialed } from "./parity-pace";
 import { type Part, partsToRead, productFiles } from "./reading-parts";
 import { plainError } from "./repair";
 import type { StudioService } from "./studio-service";
@@ -33,7 +33,6 @@ import { detectUnits } from "./units";
  * an area reads only its own code. A repository with no real code yet skips it.
  */
 
-const LANES = 3;
 /** Below this, the repository is a shell (a starter or an empty project): there's nothing to map. */
 const REAL_CODE_FILES = 15;
 const REAL_CODE_LINES = 600;
@@ -247,46 +246,57 @@ export class StudioCodebaseWork {
       );
     };
     tell();
-    await eachLimited(todo, LANES, async (p) => {
-      this.setProfile(projectId, p.module, { status: "profiling", error: null, at: this.at() });
-      let usage: StudioUsage | null = null;
-      const asked = await readUnit(
-        this.studio,
-        projectId,
-        root,
-        p.module,
-        p,
-        (u) => {
-          usage = usage ? addStudioUsage(usage, u) : u;
-          this.addUsage(projectId, u);
-        },
-        (n, of) => {
-          batches.set(p.module, { done: n, of });
+    // As many parts at once as the widget on Current apps says for the new app's code read.
+    const dialed = this.studio.dials.start(projectId, "readNew");
+    try {
+      await eachDialed(
+        todo,
+        dialed.lanes,
+        async (p) => {
+          this.setProfile(projectId, p.module, { status: "profiling", error: null, at: this.at() });
+          let usage: StudioUsage | null = null;
+          const asked = await readUnit(
+            this.studio,
+            projectId,
+            root,
+            p.module,
+            p,
+            (u) => {
+              usage = usage ? addStudioUsage(usage, u) : u;
+              this.addUsage(projectId, u);
+            },
+            (n, of) => {
+              batches.set(p.module, { done: n, of });
+              tell();
+            },
+          );
+          batches.delete(p.module);
+          changed.push(...asked.changed);
+          this.setProfile(
+            projectId,
+            p.module,
+            asked.ok
+              ? {
+                  status: "done",
+                  // A part some of which couldn't be read is tried again the next time.
+                  hash: asked.data.support || asked.data.filesRead >= readCount(p) ? p.hash : null,
+                  ...asked.data,
+                  folders: p.folders,
+                  files: p.files.length,
+                  usage,
+                  error: null,
+                  at: this.at(),
+                }
+              : { status: "failed", usage, error: asked.error, at: this.at() },
+          );
+          done++;
           tell();
         },
+        dialed.listen,
       );
-      batches.delete(p.module);
-      changed.push(...asked.changed);
-      this.setProfile(
-        projectId,
-        p.module,
-        asked.ok
-          ? {
-              status: "done",
-              // A part some of which couldn't be read is tried again the next time.
-              hash: asked.data.support || asked.data.filesRead >= readCount(p) ? p.hash : null,
-              ...asked.data,
-              folders: p.folders,
-              files: p.files.length,
-              usage,
-              error: null,
-              at: this.at(),
-            }
-          : { status: "failed", usage, error: asked.error, at: this.at() },
-      );
-      done++;
-      tell();
-    });
+    } finally {
+      dialed.end();
+    }
     return {
       todo: todo.length,
       files: parts.reduce((n, p) => n + p.files.length, 0),

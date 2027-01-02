@@ -337,6 +337,9 @@ export function createServices(opts: ServicesOptions): AppServices {
           providers: () => opts.runner.providers(),
         }),
       isDown: (providerId) => providerHealth.isDown(providerId),
+      onLimited: (providerId, message) => {
+        if (providerHealth.enabled()) providerHealth.markDown(providerId, "limit", message);
+      },
     });
   const gatewayFor = (providerId: string) =>
     resolveGateway(providerId, {
@@ -886,6 +889,7 @@ export function createServices(opts: ServicesOptions): AppServices {
     store: new StudioStore(opts.db, opts.store, opts.paths.studioWork),
     project: (projectId) => projects.get(projectId),
     complete: (job, system, prompt, o) => utility.complete(job, system, prompt, o),
+    isDown: (providerId) => providerHealth.isDown(providerId),
     models: () => opts.settings.get().studioModels,
     recordUsage: (projectId, job, u) => recordStudioUsage(opts.db, projectId, job, u, new Date()),
     usageTotals: (projectId) => studioUsageTotals(opts.db, projectId, new Date()),

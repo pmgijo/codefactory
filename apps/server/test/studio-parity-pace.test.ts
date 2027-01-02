@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { eachPaced, isThrottle, Pace } from "../src/services/studio/parity-pace";
+import {
+  askAgain,
+  eachPaced,
+  gaveUpWhy,
+  isThrottle,
+  Pace,
+  THROTTLE_GIVE_UP_MS,
+} from "../src/services/studio/parity-pace";
 
 /** The compare asks eight parts at once, slows on a throttle, asks the throttled part again. */
 
@@ -90,5 +97,16 @@ describe("the compare's pace", () => {
     pace.release();
     expect(woken).toBe(1);
     expect(pace.active).toBe(0);
+  });
+});
+
+describe("a part that stays throttled", () => {
+  it("is asked again for 3 minutes from its first throttle, then fails", () => {
+    const first = new Map<string, number>();
+    expect(askAgain(first, "part-1", 1_000)).toBe(true);
+    expect(askAgain(first, "part-1", 1_000 + THROTTLE_GIVE_UP_MS - 1)).toBe(true);
+    expect(askAgain(first, "part-2", 1_000 + THROTTLE_GIVE_UP_MS)).toBe(true);
+    expect(askAgain(first, "part-1", 1_000 + THROTTLE_GIVE_UP_MS)).toBe(false);
+    expect(gaveUpWhy("429 Too Many Requests")).toContain("for 3 minutes");
   });
 });

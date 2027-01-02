@@ -517,6 +517,56 @@ export const StudioParityPrep = z.object({
 });
 export type StudioParityPrep = z.infer<typeof StudioParityPrep>;
 
+/**
+ * How much of a long Studio job runs at once, set on its widget: `lanes` pieces side by side
+ * (capabilities for the compare, parts of the code for a code read, capabilities broken down for
+ * Plan), and, when `providers` is set, which agent providers its calls are spread over, each up to
+ * its own number at once. Without `providers` the calls go where the settings send them, as
+ * before. A provider at a usage limit or budget hands its share to the other until the failover
+ * checks find it back. Models always come from the settings.
+ */
+export const STUDIO_JOB_LANES = { min: 1, max: 10 } as const;
+export const STUDIO_JOB_CALLS = { min: 1, max: 10 } as const;
+/** The providers a job can spread its calls over, as the runner names them. */
+export const STUDIO_JOB_PROVIDERS = ["claude", "copilot"] as const;
+const ProviderDial = z.object({
+  on: z.boolean(),
+  calls: z.number().int().min(STUDIO_JOB_CALLS.min).max(STUDIO_JOB_CALLS.max),
+});
+export const StudioJobProviders = z.object({ claude: ProviderDial, copilot: ProviderDial });
+export type StudioJobProviders = z.infer<typeof StudioJobProviders>;
+export const StudioJobDial = z.object({
+  lanes: z.number().int().min(STUDIO_JOB_LANES.min).max(STUDIO_JOB_LANES.max),
+  providers: StudioJobProviders.nullable(),
+});
+export type StudioJobDial = z.infer<typeof StudioJobDial>;
+/** The jobs with a widget: the compare, the two code reads, and Plan's breakdown. */
+export const STUDIO_DIAL_JOBS = ["compare", "readNew", "readOld", "plan"] as const;
+export const StudioDialJob = z.enum(STUDIO_DIAL_JOBS);
+export type StudioDialJob = z.infer<typeof StudioDialJob>;
+/** Each job's dial as it was before the widget, except the compare, spread over both. */
+export const STUDIO_DIAL_DEFAULTS: Record<StudioDialJob, StudioJobDial> = {
+  compare: {
+    lanes: 6,
+    providers: { claude: { on: true, calls: 6 }, copilot: { on: true, calls: 6 } },
+  },
+  readNew: { lanes: 3, providers: null },
+  readOld: { lanes: 3, providers: null },
+  plan: { lanes: 3, providers: null },
+};
+const dialOf = (job: StudioDialJob) =>
+  StudioJobDial.catch(STUDIO_DIAL_DEFAULTS[job]).default(STUDIO_DIAL_DEFAULTS[job]);
+export const StudioDials = z.object({
+  compare: dialOf("compare"),
+  readNew: dialOf("readNew"),
+  readOld: dialOf("readOld"),
+  plan: dialOf("plan"),
+});
+export type StudioDials = z.infer<typeof StudioDials>;
+/** Body of `PUT /api/projects/:id/studio/dials/:job`. */
+export const SetStudioJobDialRequest = StudioJobDial;
+export type SetStudioJobDialRequest = StudioJobDial;
+
 export const StudioDoc = z.object({
   projectId: Id,
   /**
@@ -553,6 +603,8 @@ export const StudioDoc = z.object({
   homeCheck: StudioHomeCheck.nullable().default(null),
   /** What the compare prepares before its first capability; null when nothing is prepared. */
   parityPrep: StudioParityPrep.nullable().default(null),
+  /** How much of each long job runs at once, and over which providers: each job's widget. */
+  dials: StudioDials.catch(StudioDials.parse({})).default(StudioDials.parse({})),
   /** The parity check of each capability against the old app, one per capability. */
   parity: z.array(StudioParity).max(5_000).default([]),
   /** Systems the old app calls that change too, so calls to them needn't stay the same. */

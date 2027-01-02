@@ -3,6 +3,7 @@ import { Loader2, RotateCcw, RotateCw, Square } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useStudioCommand } from "@/lib/studio";
+import { JobDial } from "./job-dial";
 import { time } from "./source-rows";
 
 /**
@@ -92,9 +93,7 @@ export function CompareProgress({ projectId, view }: { projectId: string; view: 
         <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
         <span className="font-medium">Comparing the old app with the new one</span>
         <span className="min-w-0 flex-1 text-muted-foreground tabular-nums">
-          {p.failed > 0
-            ? `One couldn't finish, so the run is stopping: the ${n(p.total - p.done)} already being checked finish and are kept, and nothing new starts.`
-            : `${n(p.compared)} of ${n(p.total)} compared in this run (${Math.round(share * 100)}%)${p.before > 0 ? `, plus ${n(p.before)} compared before and kept` : ""}. It stops at the first one that fails and says why. You can leave this page.`}
+          {`${n(p.compared)} of ${n(p.total)} compared in this run (${Math.round(share * 100)}%)${p.before > 0 ? `, plus ${n(p.before)} compared before and kept` : ""}${p.failed > 0 ? `, ${n(p.failed)} couldn't finish and wait for Retry` : ""}. You can leave this page.`}
         </span>
         <Button
           size="xs"
@@ -107,6 +106,7 @@ export function CompareProgress({ projectId, view }: { projectId: string; view: 
           <Square /> Stop
         </Button>
       </div>
+      <JobDial projectId={projectId} view={view} job="compare" compact />
       {p.started && (
         <p className="text-2xs text-muted-foreground">
           Started {time(p.started)}
@@ -247,7 +247,7 @@ export function RecompareButton({
 }) {
   const [asking, setAsking] = useState(false);
   const run = useStudioCommand(projectId, (c, id) => c.studio.recompareParity(id, capabilityId), {
-    success: "Comparing again from scratch. It stops at the first one that fails.",
+    success: "Comparing again from scratch.",
   });
   const busy = view.doc.parity.some((p) => p.status === "checking");
   const all = view.doc.parity.filter((p) => p.status !== "checking").length;

@@ -31,11 +31,11 @@ import {
 import { joinAnswers } from "./legacy-match";
 import { matchModules } from "./legacy-matching";
 import { LEGACY_SYSTEM, LegacyAnswer, legacyPrompt, mergeLegacy } from "./legacy-scan";
+import { eachDialed } from "./parity-pace";
 import { type Part, partsToRead } from "./reading-parts";
 import type { StudioService } from "./studio-service";
 
 /** Modules mapped at the same time, and pieces of one. */
-const LEGACY_LANES = 3;
 /** How often a module says how far it is. */
 const PROGRESS_MS = 4_000;
 const PIECE_LANES = 2;
@@ -137,9 +137,17 @@ export class StudioLegacy {
         const todo = this.parts(projectId, root, null).filter((p) => !p.fresh);
         this.check(projectId, { status: "done", step: null, changed: todo.length });
         this.mark(projectId, todo);
-        await eachLimited(todo, LEGACY_LANES, async (p) => {
-          await this.read(projectId, root, p, null);
-        });
+        const dialed = this.studio.dials.start(projectId, "readOld");
+        try {
+          await eachDialed(
+            todo,
+            dialed.lanes,
+            (p) => this.read(projectId, root, p, null).then(() => {}),
+            dialed.listen,
+          );
+        } finally {
+          dialed.end();
+        }
       } catch (error) {
         this.check(projectId, {
           status: "done",
@@ -215,11 +223,21 @@ export class StudioLegacy {
     const tell = () =>
       say(`Reading the old app's code: ${done} of ${todo.length} parts that changed or are new`);
     if (todo.length > 0) tell();
-    await eachLimited(todo, LEGACY_LANES, async (p) => {
-      changed.push(...(await this.read(projectId, root, p, area)));
-      done++;
-      tell();
-    });
+    const dialed = this.studio.dials.start(projectId, "readOld");
+    try {
+      await eachDialed(
+        todo,
+        dialed.lanes,
+        async (p) => {
+          changed.push(...(await this.read(projectId, root, p, area)));
+          done++;
+          tell();
+        },
+        dialed.listen,
+      );
+    } finally {
+      dialed.end();
+    }
     // An area reads both apps before it compares them, so it matches here, once both are read.
     if (area)
       await matchModules(

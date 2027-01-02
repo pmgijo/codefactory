@@ -285,3 +285,24 @@ describe("parity with the legacy app", () => {
     ).toEqual([]);
   });
 });
+
+describe("each long job's dial", () => {
+  it("keeps today's numbers, spreads only the compare, and round-trips a setting", () => {
+    const at = "2027-01-02T00:00:00.000Z";
+    const doc = StudioDoc.parse({ projectId: "p", createdAt: at, updatedAt: at });
+    expect(doc.dials.compare).toEqual({
+      lanes: 6,
+      providers: { claude: { on: true, calls: 6 }, copilot: { on: true, calls: 6 } },
+    });
+    expect(doc.dials.readNew).toEqual({ lanes: 3, providers: null });
+    expect(doc.dials.plan).toEqual({ lanes: 3, providers: null });
+    const plan = {
+      lanes: 10,
+      providers: { claude: { on: false, calls: 1 }, copilot: { on: true, calls: 10 } },
+    };
+    const set = StudioDoc.parse({ ...doc, dials: { ...doc.dials, plan } });
+    expect(StudioDoc.parse(JSON.parse(JSON.stringify(set))).dials.plan).toEqual(plan);
+    const bad = StudioDoc.parse({ ...doc, dials: { ...doc.dials, readOld: { lanes: 99 } } });
+    expect(bad.dials.readOld).toEqual({ lanes: 3, providers: null });
+  });
+});

@@ -77,6 +77,15 @@ export interface CompleteOptions {
   onUsage?: (usage: CompleteUsage) => void;
   /** Told why each provider gave no answer (none can run it, it failed, it answered nothing). */
   onFailure?: (reason: string) => void;
+  /** Only these providers may answer (the others are never asked). */
+  only?: string[];
+}
+
+/** Whether an error says a provider is out of budget or at a usage limit, not briefly throttled. */
+export function isBudgetError(error: string): boolean {
+  return /budget|quota|usage limit|spend(ing)? limit|insufficient[_ ]quota|\b402\b|out of credits?|billing/i.test(
+    error,
+  );
 }
 
 /** A `UtilityService` that never calls a model (tests, no providers). */
@@ -206,6 +215,8 @@ export class ProviderUtilityService implements UtilityService {
       warn?: (message: string) => void;
       /** Whether provider failover keeps new work off a provider now (`ProviderHealth.isDown`). */
       isDown?: (providerId: string) => boolean;
+      /** A provider answered with a usage limit or budget error. */
+      onLimited?: (providerId: string, message: string) => void;
     },
   ) {}
 
@@ -305,9 +316,11 @@ export class ProviderUtilityService implements UtilityService {
       ...[...candidates.filter((id) => !isDown(id)), ...candidates.filter((id) => isDown(id))].map(
         (id) => ({ provider: id, model: id === chosen ? utilityModel.model : null }),
       ),
-    ].filter(
-      (c, i, all) => all.findIndex((o) => o.provider === c.provider && o.model === c.model) === i,
-    );
+    ]
+      .filter((c) => !opts.only || opts.only.includes(c.provider))
+      .filter(
+        (c, i, all) => all.findIndex((o) => o.provider === c.provider && o.model === c.model) === i,
+      );
     if (order.length === 0) {
       if (!this.reportedNoProvider) {
         this.warn(
@@ -337,6 +350,9 @@ export class ProviderUtilityService implements UtilityService {
         const why = error instanceof Error ? error.message : String(error);
         this.warn(`utility: ${job} on ${providerId} failed: ${why}`);
         opts.onFailure?.(`${providerId}: ${why}`);
+        // Out of budget: the failover heartbeat keeps new calls off it until its probe says it is
+        // back, so the next call goes straight to the other provider.
+        if (isBudgetError(why)) this.deps.onLimited?.(providerId, why);
       }
     }
     return null;

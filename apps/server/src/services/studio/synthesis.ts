@@ -12,7 +12,6 @@ import {
 } from "@codefactory/contracts";
 import { conflict, notFound } from "../errors";
 import { areaInventory, scopeDoc } from "./area-scope";
-import { eachLimited } from "./ask";
 import { blankChange, mergesOf, proposeMap } from "./changes";
 import { codeStatus } from "./codebase";
 import { codeClaims, dropInBacklog } from "./coverage";
@@ -20,6 +19,7 @@ import { deadEnds } from "./dead-ends";
 import { type DebateLog, debate } from "./debate";
 import { inFocusChanges } from "./focus-filter";
 import { readInventory } from "./legacy-files";
+import { eachDialed } from "./parity-pace";
 import { parityWork } from "./parity-work";
 import { openStories, withoutPlanned } from "./planned-already";
 import { type BrokenRequest, brokenRequests } from "./requests";
@@ -54,7 +54,6 @@ import { visionForScan } from "./vision";
 /** How many of the latest runs keep their whole debate and checkpoint. */
 const RUNS_WITH_DETAIL = 5;
 /** Capabilities broken down at the same time. */
-const BREAKDOWN_LANES = 3;
 
 /**
  * A synthesis: the one step that changes the map. It reads new and changed sources into evidence,
@@ -288,55 +287,70 @@ export class StudioSynthesis extends StudioRunRecord {
     let failed = 0;
     const total = plan.targets.length;
     this.patch(projectId, runId, { progress: { done, total } });
-    await eachLimited(todo, BREAKDOWN_LANES, async (id) => {
-      if (!this.stillRunning(projectId, runId)) return;
-      const current = this.checkpoint(projectId, runId);
-      if (!current) return;
-      const found = findCap(current.proposed, id);
-      if (!found) return;
-      this.step(projectId, runId, `The panel is breaking down ${found.d.name} › ${found.c.name}`);
-      const withMap = { ...this.studio.doc(projectId), domains: current.proposed };
-      const result = await breakDown(
-        this.studio,
-        projectId,
-        runId,
-        log,
-        withMap,
-        found.d.name,
-        found.c,
-        vision,
-        plannedApart(current, id),
+    // As many capabilities broken down at once as Plan's widget says.
+    const dialed = this.studio.dials.start(projectId, "plan");
+    try {
+      await eachDialed(
+        todo,
+        dialed.lanes,
+        async (id) => {
+          if (!this.stillRunning(projectId, runId)) return;
+          const current = this.checkpoint(projectId, runId);
+          if (!current) return;
+          const found = findCap(current.proposed, id);
+          if (!found) return;
+          this.step(
+            projectId,
+            runId,
+            `The panel is breaking down ${found.d.name} › ${found.c.name}`,
+          );
+          const withMap = { ...this.studio.doc(projectId), domains: current.proposed };
+          const result = await breakDown(
+            this.studio,
+            projectId,
+            runId,
+            log,
+            withMap,
+            found.d.name,
+            found.c,
+            vision,
+            plannedApart(current, id),
+          );
+          if (!result) {
+            failed++;
+            return;
+          }
+          done++;
+          // Each finished breakdown is kept at once, so a stop never loses it.
+          this.edit(projectId, runId, (s) =>
+            s.checkpoint
+              ? {
+                  ...s,
+                  progress: { done, total },
+                  checkpoint: {
+                    ...s.checkpoint,
+                    proposed: replaceCap(s.checkpoint.proposed, result.cap),
+                    done: [...s.checkpoint.done, id],
+                    turns: { ...s.checkpoint.turns, [id]: result.turns },
+                    disputes: [
+                      ...s.checkpoint.disputes,
+                      ...result.disputes.map((x) => ({
+                        ...x,
+                        about: found.c.name,
+                        capabilityId: id,
+                        turns: result.turns,
+                      })),
+                    ],
+                  },
+                }
+              : s,
+          );
+        },
+        dialed.listen,
       );
-      if (!result) {
-        failed++;
-        return;
-      }
-      done++;
-      // Each finished breakdown is kept at once, so a stop never loses it.
-      this.edit(projectId, runId, (s) =>
-        s.checkpoint
-          ? {
-              ...s,
-              progress: { done, total },
-              checkpoint: {
-                ...s.checkpoint,
-                proposed: replaceCap(s.checkpoint.proposed, result.cap),
-                done: [...s.checkpoint.done, id],
-                turns: { ...s.checkpoint.turns, [id]: result.turns },
-                disputes: [
-                  ...s.checkpoint.disputes,
-                  ...result.disputes.map((x) => ({
-                    ...x,
-                    about: found.c.name,
-                    capabilityId: id,
-                    turns: result.turns,
-                  })),
-                ],
-              },
-            }
-          : s,
-      );
-    });
+    } finally {
+      dialed.end();
+    }
     const final = this.checkpoint(projectId, runId);
     if (!final) return;
     const mapTurns = final.turns.map ?? [];

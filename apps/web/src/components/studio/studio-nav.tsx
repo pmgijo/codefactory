@@ -2,6 +2,7 @@ import type { StudioView } from "@codefactory/contracts";
 import { Link } from "@tanstack/react-router";
 import { Settings2 } from "lucide-react";
 import { chevron } from "@/components/common/chevron";
+import { phaseActivity, type StudioActivity } from "@/lib/studio-activity";
 import { cn } from "@/lib/utils";
 import { StepMark } from "./step-mark";
 import { StudioHelp } from "./studio-help";
@@ -43,6 +44,8 @@ export function StudioNav({
   settings: boolean;
 }) {
   const done = view ? phaseDone(view) : null;
+  // The same work as the sidebar's dots, on the step it belongs to.
+  const activity = phaseActivity(view);
   const at = phaseOf(page);
   const next = done ? PHASES.find((p) => !done[p.key])?.key : undefined;
   return (
@@ -79,6 +82,7 @@ export function StudioNav({
                   <StepMark n={i + 1} state={busy ? "now" : ticked ? "done" : "todo"} />
                 </span>
                 <span className="truncate">{p.label}</span>
+                <WorkingDot activity={activity[p.key] ?? null} />
                 {ticked && <span className="sr-only">, done</span>}
               </Link>
             </li>
@@ -102,5 +106,27 @@ export function StudioNav({
         </Link>
       )}
     </nav>
+  );
+}
+
+/** A quiet dot on a step whose work runs now (or stopped on an error), its words on hover. */
+function WorkingDot({ activity }: { activity: StudioActivity | null }) {
+  if (!activity) return null;
+  const failed = activity.state === "failed";
+  return (
+    <span
+      role="img"
+      aria-label={activity.text}
+      title={activity.text}
+      data-testid="studio-step-activity"
+      className="relative flex size-2 shrink-0 items-center justify-center"
+    >
+      {!failed && (
+        <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50 motion-reduce:animate-none" />
+      )}
+      <span
+        className={cn("relative size-1.5 rounded-full", failed ? "bg-status-failed" : "bg-primary")}
+      />
+    </span>
   );
 }

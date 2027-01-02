@@ -22,6 +22,8 @@ import {
   type SetStudioScopesRequest,
   type SetStudioSystemsRequest,
   type StudioBrainstormRequest,
+  type StudioDialJob,
+  type StudioJobDial,
   StudioLegacyInventory,
   type StudioSourcePurpose,
   type StudioStart,
@@ -174,6 +176,8 @@ export interface StudioApi {
   recompareParity(projectId: string, capabilityId: string | null): Promise<StudioView>;
   /** Stop the compare running: what finished stays, the rest goes back as it was. */
   stopParity(projectId: string): Promise<StudioView>;
+  /** A long job's widget: pieces side by side and the providers its calls are spread over. */
+  setJobDial(projectId: string, job: StudioDialJob, req: StudioJobDial): Promise<StudioView>;
   /** Scan one legacy module; 409 `studio_legacy_scanning` while it runs. */
   scanLegacy(projectId: string, module: string): Promise<StudioView>;
   updateLegacyFeature(
@@ -297,6 +301,7 @@ export function httpStudioApi(http: Fetcher): StudioApi {
     runParity: (id) => post(`${base(id)}/legacy/parity`, {}, asView),
     retryParity: (id) => post(`${base(id)}/legacy/parity/retry`, {}, asView),
     stopParity: (id) => post(`${base(id)}/legacy/parity/stop`, {}, asView),
+    setJobDial: (id, job, req) => call("PUT", `${base(id)}/dials/${enc(job)}`, req, asView),
     recompareParity: (id, capabilityId) =>
       post(`${base(id)}/legacy/parity/recompare`, { capabilityId }, asView),
     scanLegacy: (id, module) => post(`${base(id)}/legacy/scan`, { module }, asView),

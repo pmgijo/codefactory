@@ -77,3 +77,29 @@ export function gapActivity(view: StudioView | undefined): StudioActivity | null
     return { state: "failed", text: `Synthesize stopped: ${last.error ?? "try again"}` };
   return null;
 }
+
+/** The compare's activity alone: what Gap analysis shows while it runs. */
+export function compareActivity(view: StudioView | undefined): StudioActivity | null {
+  if (!view) return null;
+  const checking = view.doc.parity.filter((p) => p.status === "checking");
+  if (checking.length === 0) return null;
+  const batch = view.doc.parity.filter((p) => p.startedAt === checking[0]?.startedAt);
+  return {
+    state: "working",
+    text: `Comparing the two apps: ${of(batch.length - checking.length, batch.length, "capabilities")}`,
+  };
+}
+
+/**
+ * The same activity as the sidebar's dots, per step of the row over Studio's pages: the compare
+ * on Gap analysis, the rest of Discovery's reading on Discovery, a synthesis on Plan.
+ */
+export function phaseActivity(view: StudioView | undefined): Record<string, StudioActivity | null> {
+  if (!view) return {};
+  const withoutCompare = { ...view, doc: { ...view.doc, parity: [] } } as StudioView;
+  return {
+    understand: discoveryActivity(withoutCompare),
+    parity: compareActivity(view),
+    compare: gapActivity(view),
+  };
+}

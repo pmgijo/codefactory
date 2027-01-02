@@ -4,7 +4,6 @@ import { conflict } from "../errors";
 
 export { legacyByCapability, settleItem } from "./parity-answer";
 
-import { eachLimited } from "./ask";
 import type { CodeUnit } from "./code-index";
 import { checkContract, contractsOf } from "./downstream";
 import { legacyRoot, readInventory } from "./legacy-files";
@@ -15,7 +14,15 @@ import { chunkBrief } from "./parity-brief";
 import { compareChunk } from "./parity-chunk-check";
 import { type Chunk, chunksOf } from "./parity-chunks";
 import { searchScope } from "./parity-new-side";
-import { eachPaced, isThrottle, Pace } from "./parity-pace";
+import {
+  askAgain,
+  eachDialed,
+  eachPaced,
+  gaveUpWhy,
+  isThrottle,
+  PACE_MAX,
+  Pace,
+} from "./parity-pace";
 import { checkSavedEvidence, findReasons } from "./parity-reasons";
 import {
   type CheckKey,
@@ -45,7 +52,6 @@ import { keepTraces } from "./trace-files";
  */
 
 /** Capabilities checked at the same time. */
-const PARITY_LANES = 3;
 
 export interface Check {
   id: string;
@@ -68,7 +74,10 @@ export class StudioParityWork {
   /** Projects whose missing failure reasons were looked up in the history already. */
   private readonly reasonsLooked = new Set<string>();
   /** How many parts are asked at once, shared by every capability: the provider's limit. */
-  private readonly pace = new Pace();
+  /** The running compare's dial (lanes, calls and providers), while it runs. */
+  private dialed: ReturnType<StudioService["dials"]["start"]> | undefined;
+  /** Calls at once across the compare: the spread providers' numbers together, else the default. */
+  private readonly pace = new Pace(() => this.dialed?.calls() || PACE_MAX);
 
   constructor(private readonly studio: StudioService) {}
 
@@ -163,8 +172,8 @@ export class StudioParityWork {
   }
 
   /**
-   * Compare some capabilities (or all) and wait for it; checks that failed are left be. A
-   * capability that fails stops the compare, and the caller is told which and why.
+   * Compare some capabilities (or all) and wait for it; checks that failed are left be. Every
+   * capability is tried; when any couldn't finish, the caller is told which and why.
    */
   async compare(projectId: string, only: Set<string> | null): Promise<void> {
     const path = this.studio.deps.project(projectId).path;
@@ -276,27 +285,39 @@ export class StudioParityWork {
   }
 
   /**
-   * Compare the capabilities in order, a few at a time. The first that fails stops the run: no
-   * more are started, the ones already being checked finish and are saved, and the ones never
-   * started go back to how they were. Answers why it stopped, or null when all passed.
+   * Compare the capabilities in order, a few at a time. One that fails doesn't stop the run: its
+   * failed checks are kept on it for Retry and the rest go on, so a night's run isn't lost to one
+   * dropped connection. Answers what couldn't finish, or null when all passed.
    */
   private async checkAll(
     projectId: string,
     todo: { t: Check; mode: CompareMode }[],
     run: string,
   ): Promise<string | null> {
-    let stopped: string | null = null;
-    await eachLimited(todo, PARITY_LANES, async ({ t, mode }) => {
-      if (stopped || this.cancelled.has(run)) return;
-      const why = await this.check(projectId, t, mode, run);
-      if (why && !stopped) stopped = why;
-    });
+    const failed: string[] = [];
+    const dialed = this.studio.dials.start(projectId, "compare");
+    this.dialed = dialed;
+    dialed.listen(() => this.pace.retune());
+    this.pace.retune();
+    await eachDialed(
+      todo,
+      dialed.lanes,
+      async ({ t, mode }) => {
+        if (this.cancelled.has(run)) return;
+        const why = await this.check(projectId, t, mode, run);
+        if (why) failed.push(why);
+      },
+      dialed.listen,
+    );
+    dialed.end();
+    if (this.dialed === dialed) this.dialed = undefined;
     const cancelled = this.cancelled.delete(run);
-    if (!cancelled) {
-      if (stopped) this.putBack(projectId, run.slice(projectId.length + 1));
-      keepTraces(this.studio, projectId);
-    }
-    return stopped;
+    if (!cancelled) keepTraces(this.studio, projectId);
+    const first = failed[0];
+    if (!first) return null;
+    return failed.length === 1
+      ? first
+      : `${first} ${failed.length - 1} more couldn't finish either; retry them on the Gap analysis page.`;
   }
 
   /** Change the entry of `id` in this run, unless the run was stopped. */
@@ -361,7 +382,7 @@ export class StudioParityWork {
         .doc(projectId)
         .domains.flatMap((d) => d.capabilities)
         .find((c) => c.id === t.id)?.name ?? t.id;
-    return `The compare stopped: "${name}" couldn't finish (${first.name}: ${first.error}). Retry it on the Gap analysis page.`;
+    return `"${name}" couldn't finish (${first.name}: ${first.error}). Retry it on the Gap analysis page.`;
   }
 
   private async checkOne(
@@ -390,6 +411,13 @@ export class StudioParityWork {
     const calls = t.contracts.filter((c) => ask.has(contractKey(c.id)));
     // As many at once as the provider allows: a throttled call waits and is asked again.
     const stopped = () => this.cancelled.has(run);
+    // When each part was first throttled: after 3 minutes of every provider refusing it, it fails.
+    const throttledSince = new Map<string, number>();
+    const waitMore = (key: string, error: string) => {
+      if (askAgain(throttledSince, key, this.studio.now().getTime())) return true;
+      keep(key, { ok: false, error: gaveUpWhy(error) });
+      return false;
+    };
     await eachPaced(calls, this.pace, stopped, async (c) => {
       const got = await checkContract(
         this.studio,
@@ -400,8 +428,9 @@ export class StudioParityWork {
         undefined,
         fresh,
       );
-      if (!got.ok && isThrottle(got.error)) return true;
-      keep(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
+      if (!got.ok && isThrottle(got.error) && waitMore(contractKey(c.id), got.error)) return true;
+      if (got.ok || !isThrottle(got.error))
+        keep(contractKey(c.id), got.ok ? { ok: true, items: got.items } : got);
       done += 1;
       step();
       return false;
@@ -423,7 +452,7 @@ export class StudioParityWork {
         got = { ok: false, error: String(error) };
       }
       // Throttled is not failed: the part is asked again once the provider lets it.
-      if (!got.ok && isThrottle(got.error)) return true;
+      if (!got.ok && isThrottle(got.error)) return waitMore(chunkKey(chunk.n), got.error);
       keep(chunkKey(chunk.n), got);
       return false;
     });
@@ -431,7 +460,8 @@ export class StudioParityWork {
 
   /**
    * Compares left "checking" by a restart, with nothing running them, go back to how they were
-   * before the run; then any failure kept without its reason gets it from the history.
+   * before the run, and a compare of what was left starts again by itself; then any failure kept
+   * without its reason gets it from the history.
    */
   settleStopped(projectId: string, doc: StudioDoc): void {
     if (doc.parity.some((p) => p.status === "checking")) {
@@ -443,6 +473,19 @@ export class StudioParityWork {
         parityPrep: null,
         parity: d.parity.map((p) => restoreStopped(p, at)),
       }));
+      // Stopped by a restart, not by a person (Stop leaves nothing "checking"): a compare of what
+      // was left carries on by itself, its finished checks coming back from saved answers. A
+      // recompare of capabilities already compared is not started again.
+      if (doc.parity.some((p) => p.status === "checking" && p.before !== "done"))
+        setImmediate(() => {
+          try {
+            this.run(projectId);
+          } catch (error) {
+            this.studio.deps.log?.(
+              `studio: resuming the compare for ${projectId}: ${String(error)}`,
+            );
+          }
+        });
     } else if (doc.parityPrep && !this.studio.anyRunning(projectId, "parity"))
       // Left by a restart with no compare running.
       this.studio.update(projectId, (d) => ({ ...d, parityPrep: null }));
