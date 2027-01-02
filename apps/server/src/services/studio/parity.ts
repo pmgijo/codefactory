@@ -80,6 +80,9 @@ export class StudioParityWork {
   /** Calls at once across the compare: the spread providers' numbers together, else the default. */
   private readonly pace = new Pace(() => this.dialed?.calls() || PACE_MAX);
 
+  /** Capabilities being compared right now, across projects: for the server's memory log. */
+  comparing = 0;
+
   constructor(private readonly studio: StudioService) {}
 
   /**
@@ -309,8 +312,13 @@ export class StudioParityWork {
         // Its calls stay on one provider, so that provider's prompt cache stays warm; it is given
         // that provider now, so its row shows it before its first call.
         dialed.assign(`compare:${t.id}`);
-        const why = await inUnit(`compare:${t.id}`, () => this.check(projectId, t, mode, run));
-        if (why) failed.push(why);
+        this.comparing += 1;
+        try {
+          const why = await inUnit(`compare:${t.id}`, () => this.check(projectId, t, mode, run));
+          if (why) failed.push(why);
+        } finally {
+          this.comparing -= 1;
+        }
       },
       dialed.listen,
     );

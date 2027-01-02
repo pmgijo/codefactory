@@ -60,6 +60,16 @@ const noArtifacts: ArtifactLookup = { artifactForPath: () => undefined };
  */
 export class WsHub {
   private readonly clients = new Set<Client>();
+
+  /** Open UI connections, and the bytes waiting to go out to them: for the memory log. */
+  socketStats(): { clients: number; buffered: number } {
+    let buffered = 0;
+    for (const c of this.clients) {
+      const raw = c.ws.raw as { bufferedAmount?: unknown } | undefined;
+      if (typeof raw?.bufferedAmount === "number") buffered += raw.bufferedAmount;
+    }
+    return { clients: this.clients.size, buffered };
+  }
   private readonly unsubscribe: () => void;
   private readonly flushMs: number;
   private readonly artifacts: ArtifactLookup;
