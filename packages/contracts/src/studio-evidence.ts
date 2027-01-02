@@ -183,6 +183,122 @@ export type StudioAppProfile = z.infer<typeof StudioAppProfile>;
  * its own agent (`StudioAppProfile`), then rolled up into an as-is map of what is already built,
  * across units. Refresh redoes only units whose files changed, and new ones.
  */
+/**
+ * What a code place of a capability is to it: "main" is the code that does the job (an API, a
+ * service, an agent), "supporting" is what only shows or feeds it (screens, stubs, fixtures,
+ * config, generated clients). The compare takes the main code as the capability's own.
+ */
+export const StudioCodeRole = z.enum(["main", "supporting"]);
+export type StudioCodeRole = z.infer<typeof StudioCodeRole>;
+
+/**
+ * One capability the code read found in an area. `at` are its code places and `roles` says what
+ * each is, by position (a read saved before roles, or a place without one, is main). When the
+ * same name came up in several areas, `reconciled` keeps the decision on whether they do the same
+ * job (one capability with code in several places) or different ones (renamed apart), so a
+ * re-read keeps it; `alsoIn` names the other areas of a same one.
+ */
+export const StudioAsIsCapability = z.object({
+  name: Text(200).min(1),
+  summary: Text(1_000).default(""),
+  units: z.array(Text(200)).max(20).default([]),
+  at: z.array(Text(300)).max(10).default([]),
+  roles: z.array(StudioCodeRole.catch("main")).max(10).default([]),
+  /** What of it is started but doesn't work yet. */
+  unfinished: z.array(Text(500)).max(10).default([]),
+  reconciled: z
+    .object({ group: Text(200).min(1), same: z.boolean() })
+    .nullable()
+    .catch(null)
+    .default(null),
+  alsoIn: z.array(Text(200)).max(20).default([]),
+});
+export type StudioAsIsCapability = z.infer<typeof StudioAsIsCapability>;
+
+/**
+ * Decisions on read capabilities that share a name, applied by hand to a read that already exists
+ * (`POST /studio/codebase/reconcile`). Each group is "same" (one job: one entry stays, the other
+ * areas are kept as `alsoIn`) or different (each entry gets its own `newName`, all distinct).
+ */
+export const ReconcileStudioCodebaseRequest = z.object({
+  decisions: z
+    .array(
+      z.object({
+        group: Text(200).min(1),
+        same: z.boolean(),
+        entries: z
+          .array(
+            z.object({
+              area: Text(200).min(1),
+              name: Text(200).min(1),
+              newName: Text(200).min(1).optional(),
+            }),
+          )
+          .min(1)
+          .max(20),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+export type ReconcileStudioCodebaseRequest = z.infer<typeof ReconcileStudioCodebaseRequest>;
+
+/** What a capability's code place is: its role by position, main when none was given. */
+export const codeRoleAt = (c: Pick<StudioAsIsCapability, "roles">, i: number): StudioCodeRole =>
+  c.roles[i] ?? "main";
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * The code read's entry for a map capability: the one whose area and name both match. Another
+ * area's entry of that name counts only when it is the same job (reconciled as same, or naming
+ * this area among its others), never merely a name shared by a different job.
+ */
+export function asIsEntryOf(
+  asIs: { name: string; capabilities: StudioAsIsCapability[] }[],
+  area: string,
+  name: string,
+): StudioAsIsCapability | undefined {
+  const here = asIs
+    .find((d) => sameName(d.name, area))
+    ?.capabilities.find((c) => sameName(c.name, name));
+  if (here) return here;
+  return asIs
+    .flatMap((d) => d.capabilities)
+    .find(
+      (c) =>
+        sameName(c.name, name) &&
+        (c.reconciled?.same === true || c.alsoIn.some((a) => sameName(a, area))),
+    );
+}
+
+const pathOfPlace = (at: string) => at.replace(/:\d+(?:-\d+)?$/, "").replace(/^\.\//, "");
+
+/**
+ * A capability's code places split by role, the main ones first: each of `refs` (code evidence
+ * locations) is supporting when the entry marks that file supporting, main otherwise.
+ */
+export function splitByRole(
+  refs: string[],
+  entry: Pick<StudioAsIsCapability, "at" | "roles"> | undefined,
+): { main: string[]; supporting: string[] } {
+  const places = entry ? entry.at.map((at, i) => ({ at, role: codeRoleAt(entry, i) })) : [];
+  const support = new Set(
+    places.filter((p) => p.role === "supporting").map((p) => pathOfPlace(p.at)),
+  );
+  const all = [...new Set([...refs, ...places.map((p) => p.at)])];
+  const isSupport = (r: string) => support.has(pathOfPlace(r));
+  return { main: all.filter((r) => !isSupport(r)), supporting: all.filter(isSupport) };
+}
+
+/** A capability's code places, the main ones first, each with its role. */
+export function placesByRole(
+  c: Pick<StudioAsIsCapability, "at" | "roles">,
+): { at: string; role: StudioCodeRole }[] {
+  const all = c.at.map((at, i) => ({ at, role: codeRoleAt(c, i) }));
+  return [...all.filter((p) => p.role === "main"), ...all.filter((p) => p.role !== "main")];
+}
+
 export const StudioCodebase = z.object({
   status: z.enum(["indexing", "done", "failed"]),
   /** Whether all of the code was read, or only what the areas looked at so far needed. */
@@ -204,19 +320,7 @@ export const StudioCodebase = z.object({
     .array(
       z.object({
         name: Text(200).min(1),
-        capabilities: z
-          .array(
-            z.object({
-              name: Text(200).min(1),
-              summary: Text(1_000).default(""),
-              units: z.array(Text(200)).max(20).default([]),
-              at: z.array(Text(300)).max(10).default([]),
-              /** What of it is started but doesn't work yet. */
-              unfinished: z.array(Text(500)).max(10).default([]),
-            }),
-          )
-          .max(400)
-          .default([]),
+        capabilities: z.array(StudioAsIsCapability).max(400).default([]),
       }),
     )
     .max(400)

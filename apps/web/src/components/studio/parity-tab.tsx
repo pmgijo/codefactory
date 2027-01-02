@@ -19,10 +19,11 @@ import {
 import { DownstreamSystems } from "./downstream-systems";
 import { OUT_OF_FOCUS } from "./focus-bar";
 import { NewInApp } from "./parity-decisions";
-import { parityAreas, parityRows, type Row } from "./parity-rows";
+import { counted, parityAreas, parityRows, type Row } from "./parity-rows";
 import { CompareButton } from "./parity-steps";
 import { Waiting } from "./parity-waiting";
 import { time } from "./source-rows";
+import { SplitCheck } from "./split-check";
 import { Treemap } from "./treemap";
 import { Unmatched } from "./unmatched";
 
@@ -154,7 +155,7 @@ function ParityMap({
   const progress = compareProgress(view);
   const compared = view.doc.parity.some((p) => parityResults(p));
   const left = compareNotYet(view);
-  const focused = rows.filter((r) => r.inFocus);
+  const focused = counted(rows).filter((r) => r.inFocus);
   const counts = Object.fromEntries(
     ORDER.map((k) => [k, focused.filter((r) => r.parity === k).length]),
   ) as Record<TraceParity, number>;
@@ -167,11 +168,11 @@ function ParityMap({
     0,
   );
   const groups = parityAreas(rows).map((d) => {
-    const share = builtShare(d.rows.map((r) => r.cap));
+    const share = builtShare(counted(d.rows).map((r) => r.cap));
     return {
       key: d.id,
       label: d.name,
-      meta: `${d.rows.length} · ${Math.round(share * 100)}% built`,
+      meta: `${counted(d.rows).length} · ${Math.round(share * 100)}% built`,
       bar: share,
       items: d.rows,
     };
@@ -182,6 +183,7 @@ function ParityMap({
       <CompareProgress projectId={projectId} view={view} />
       <CompareProblems projectId={projectId} view={view} />
       <Unmatched projectId={projectId} view={view} />
+      <SplitCheck view={view} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ul className="flex flex-wrap items-center gap-x-3.5 gap-y-1" aria-label="Legend">
           {ORDER.filter((k) => counts[k] > 0 || k !== "not-compared").map((k) => (
@@ -248,11 +250,11 @@ function ParityMap({
         groups={groups}
         value={() => 1}
         tileKey={(r) => r.key}
-        tileLabel={(r) => r.cap.name}
+        tileLabel={(r) => (r.also ? `${r.cap.name} (also in ${r.also})` : r.cap.name)}
         tileClass={(r) =>
           cn(
             PARITY_LOOK[r.parity].tile,
-            !r.inFocus && OUT_OF_FOCUS,
+            (!r.inFocus || r.also) && OUT_OF_FOCUS,
             // Only the capabilities being checked right now pulse, not every one queued in the run.
             progress?.now.some((n) => n.id === r.cap.id) && "animate-pulse",
           )
@@ -309,7 +311,7 @@ function AreaList({
   onBack: () => void;
   onOpen: (id: string) => void;
 }) {
-  const built = builtShare(rows.map((r) => r.cap));
+  const built = builtShare(counted(rows).map((r) => r.cap));
   const cols = "grid grid-cols-[minmax(0,1fr)_5rem_8.5rem_minmax(0,13rem)] items-center gap-x-4";
   return (
     <div className="space-y-3 px-5 py-4" data-testid="studio-parity-area">
@@ -317,9 +319,9 @@ function AreaList({
       <div>
         <h3 className="text-sm font-semibold">{name}</h3>
         <p className="text-2xs text-muted-foreground">
-          {rows.length} {rows.length === 1 ? "capability" : "capabilities"} ·{" "}
+          {counted(rows).length} {counted(rows).length === 1 ? "capability" : "capabilities"} ·{" "}
           {Math.round(built * 100)}% built ·{" "}
-          {ORDER.map((k) => [k, rows.filter((r) => r.parity === k).length] as const)
+          {ORDER.map((k) => [k, counted(rows).filter((r) => r.parity === k).length] as const)
             .filter(([, n]) => n > 0)
             .map(([k, n]) => `${n} ${PARITY_LOOK[k].label.toLowerCase()}`)
             .join(" · ")}

@@ -9,7 +9,10 @@ describe("unfinishedOf", () => {
       summary: "",
       units: ["apps/web"],
       at: ["apps/web/src/docs.tsx:10"],
+      roles: [],
       unfinished: ["Delete button does nothing"],
+      reconciled: null,
+      alsoIn: [],
       domain: "Documents",
     };
     const profiles = [

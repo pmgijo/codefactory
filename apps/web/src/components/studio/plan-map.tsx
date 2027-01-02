@@ -2,7 +2,7 @@ import type { StudioCapability, StudioView } from "@codefactory/contracts";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { OUT_OF_FOCUS } from "./focus-bar";
-import { parityAreas, parityRows, type Row } from "./parity-rows";
+import { counted, parityAreas, parityRows, type Row } from "./parity-rows";
 import { PARITY_LOOK } from "./parity-tab";
 import { pendingChanges } from "./synth-bits";
 import { Treemap } from "./treemap";
@@ -60,19 +60,20 @@ export function PlanMap({
   }, [view.doc.changes]);
   if (rows.length === 0) return null;
   const gaps = (r: Row) => open.get(r.cap.id) ?? 0;
-  const focused = rows.filter((r) => r.inFocus);
+  const focused = counted(rows).filter((r) => r.inFocus);
   const counts = {
     none: focused.filter((r) => levelOf(gaps(r)) === "none").length,
     few: focused.filter((r) => levelOf(gaps(r)) === "few").length,
     many: focused.filter((r) => levelOf(gaps(r)) === "many").length,
   };
   const groups = parityAreas(rows).map((d) => {
-    const left = d.rows.filter((r) => r.inFocus && gaps(r) > 0).length;
+    const mine = counted(d.rows);
+    const left = mine.filter((r) => r.inFocus && gaps(r) > 0).length;
     return {
       key: d.id,
       label: d.name,
-      meta: mode === "gaps" ? `${d.rows.length} · ${left} with open gaps` : `${d.rows.length}`,
-      bar: d.rows.length ? 1 - left / d.rows.length : 0,
+      meta: mode === "gaps" ? `${mine.length} · ${left} with open gaps` : `${mine.length}`,
+      bar: mine.length ? 1 - left / mine.length : 0,
       items: d.rows,
     };
   });

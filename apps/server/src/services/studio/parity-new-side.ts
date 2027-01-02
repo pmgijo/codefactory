@@ -1,8 +1,10 @@
 import {
+  asIsEntryOf,
   STUDIO_CODE_SOURCE,
   type StudioCapability,
   type StudioDoc,
   type StudioLegacyRule,
+  splitByRole,
 } from "@codefactory/contracts";
 import { type CodeUnit, searchCodeEach, unitsOf, wordsOf } from "./code-index";
 import type { Chunk } from "./parity-chunks";
@@ -94,20 +96,30 @@ export function ruleQuery(
   ];
 }
 
-/** Where a capability's code is, by the code evidence on it and the code read's entry for it. */
-export function ownRefs(doc: StudioDoc, cap: StudioCapability): string[] {
+/**
+ * Where a capability's code is, by the code evidence on it and the code read's entry for it,
+ * split by role: the code that does the job, and what only shows or feeds it (screens, stubs).
+ */
+export function ownPlaces(
+  doc: StudioDoc,
+  cap: StudioCapability,
+): { main: string[]; supporting: string[] } {
   const ids = new Set(cap.evidence);
-  return [
-    ...doc.evidence
-      .filter(
-        (e) =>
-          (ids.has(e.id) || e.capabilityId === cap.id) &&
-          e.sourceId === STUDIO_CODE_SOURCE &&
-          e.location,
-      )
-      .map((e) => e.location),
-    ...ownAt(doc, cap),
-  ];
+  const refs = doc.evidence
+    .filter(
+      (e) =>
+        (ids.has(e.id) || e.capabilityId === cap.id) &&
+        e.sourceId === STUDIO_CODE_SOURCE &&
+        e.location,
+    )
+    .map((e) => e.location);
+  return splitByRole(refs, ownEntry(doc, cap));
+}
+
+/** Where a capability's code is, the code that does the job first. */
+export function ownRefs(doc: StudioDoc, cap: StudioCapability): string[] {
+  const { main, supporting } = ownPlaces(doc, cap);
+  return [...main, ...supporting];
 }
 
 /**
@@ -120,7 +132,10 @@ export function searchScope(
 ): { units: CodeUnit[]; prefer: string[] } {
   const units = unitsOf(doc.appProfiles.filter((p) => p.status === "done"));
   if (!cap) return { units, prefer: [] };
-  const paths = ownRefs(doc, cap).map((r) => r.replace(/:\d+(?:-\d+)?$/, "").replace(/^\.\//, ""));
+  // Only the code that does the job marks the capability's own modules.
+  const paths = ownPlaces(doc, cap).main.map((r) =>
+    r.replace(/:\d+(?:-\d+)?$/, "").replace(/^\.\//, ""),
+  );
   const prefer = units
     .flatMap((u) => (u.folders?.length ? u.folders : [u.module]))
     .map((f) => f.replace(/\/?\*$/, ""))
@@ -135,18 +150,25 @@ export async function newSide(
   chunk: Chunk,
 ): Promise<string> {
   const shown = new Set<string>();
-  const own: string[] = [];
+  const { main, supporting } = ownPlaces(doc, cap);
   let chars = 0;
-  for (const ref of ownRefs(doc, cap)) {
-    if (shown.size >= OWN_FILES) break;
-    const path = ref.replace(/:\d+(?:-\d+)?$/, "").replace(/^\.\//, "");
-    if (shown.has(path) || !newAppFile(path)) continue;
-    const f = fileText(project, ref);
-    if (!f || chars + f.text.length > OWN_MAX) continue;
-    shown.add(f.path);
-    own.push(`### ${f.path}\n${f.text}`);
-    chars += f.text.length;
-  }
+  const take = (refs: string[]) => {
+    const out: string[] = [];
+    for (const ref of refs) {
+      if (shown.size >= OWN_FILES) break;
+      const path = ref.replace(/:\d+(?:-\d+)?$/, "").replace(/^\.\//, "");
+      if (shown.has(path) || !newAppFile(path)) continue;
+      const f = fileText(project, ref);
+      if (!f || chars + f.text.length > OWN_MAX) continue;
+      shown.add(f.path);
+      out.push(`### ${f.path}\n${f.text}`);
+      chars += f.text.length;
+    }
+    return out;
+  };
+  // The code that does the job first, so screens and stubs never crowd it out.
+  const own = take(main);
+  const helping = take(supporting);
   const queries = [
     ...chunk.rules.map((r) => ruleQuery(chunk, r)),
     ...chunk.features.map((f) => wordsOf(`${f.name} ${f.summary}`, 6)),
@@ -161,6 +183,7 @@ export async function newSide(
   });
   return [
     own.length ? `### Its own files\n\n${own.join("\n\n")}` : "",
+    helping.length ? `### Supporting code (screens, stubs)\n\n${helping.join("\n\n")}` : "",
     found.length
       ? `### Found for this part's rules in every app\n\n${found.map((h) => `#### ${h.at}\n${h.text}`).join("\n\n")}`
       : "",
@@ -169,13 +192,8 @@ export async function newSide(
     .join("\n\n");
 }
 
-/** What the code read placed on the capability: the files of its area's entry. */
-function ownAt(doc: StudioDoc, cap: StudioCapability): string[] {
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The code read's entry for the capability: its area's, or the same job's in another area. */
+function ownEntry(doc: StudioDoc, cap: StudioCapability) {
   const area = doc.domains.find((d) => d.capabilities.some((c) => c.id === cap.id))?.name ?? "";
-  const asIs = doc.codebase?.asIs ?? [];
-  const built =
-    asIs.find((d) => same(d.name, area))?.capabilities.find((c) => same(c.name, cap.name)) ??
-    asIs.flatMap((d) => d.capabilities).find((c) => same(c.name, cap.name));
-  return built?.at ?? [];
+  return asIsEntryOf(doc.codebase?.asIs ?? [], area, cap.name);
 }

@@ -24,6 +24,7 @@ import {
   MarkEvalRequest,
   MarkStudioNewRequest,
   RecompareStudioParityRequest,
+  ReconcileStudioCodebaseRequest,
   RestoreStudioScopesRequest,
   ReviewGoldRequest,
   ReviewManyMappingRequest,
@@ -53,6 +54,7 @@ import {
 } from "@codefactory/contracts";
 import { Hono } from "hono";
 import type { AppServices } from "../services/container";
+import { reconcileByHand } from "../services/studio/capability-reconcile";
 import { wire } from "./studio-wire";
 import { jsonBody } from "./validate";
 
@@ -211,6 +213,10 @@ export function projectStudioRoutes(s: AppServices) {
         c.json<StudioView>(wire(s.studio.synthesis.cancel(id(c), c.req.param("runId")))),
       )
       .post("/:id/studio/codebase", (c) => c.json<StudioView>(wire(s.studio.codebase.index(id(c)))))
+      // Decisions on read capabilities that share a name, given by hand (no button).
+      .post("/:id/studio/codebase/reconcile", jsonBody(ReconcileStudioCodebaseRequest), (c) =>
+        c.json<StudioView>(wire(reconcileByHand(s.studio, id(c), c.req.valid("json")))),
+      )
       .post("/:id/studio/clear", jsonBody(ClearStudioRequest), (c) =>
         c.json<StudioView>(wire(s.studio.clear(id(c), c.req.valid("json").what))),
       )

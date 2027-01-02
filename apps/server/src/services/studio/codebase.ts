@@ -13,6 +13,7 @@ import {
 import { conflict } from "../errors";
 import { fileOf } from "./area-scope";
 import { eachLimited } from "./ask";
+import { keepDecisions, reconcileAsIs } from "./capability-reconcile";
 import { readUnit } from "./code-read";
 import { evidenceOf, mergeAreas, rollUp } from "./code-rollup";
 import { byPath, filesUnder, inFolders, readable } from "./folders";
@@ -324,11 +325,21 @@ export class StudioCodebaseWork {
       if (area) throw new Error("What the area does couldn't be put together. Try again.");
       return;
     }
-    if (!area) return this.patch(projectId, { asIs: rolled });
-    const was = (doc.codebase?.asIs ?? [])
-      .map((d) => ({ ...d, capabilities: d.capabilities.filter((c) => !holds(area, c)) }))
-      .filter((d) => d.capabilities.length > 0);
-    this.patch(projectId, { asIs: mergeAreas([...was, ...rolled]) });
+    const before = doc.codebase?.asIs ?? [];
+    const was = area
+      ? before
+          .map((d) => ({ ...d, capabilities: d.capabilities.filter((c) => !holds(area, c)) }))
+          .filter((d) => d.capabilities.length > 0)
+      : [];
+    // Decisions made before are kept; names shared across areas not decided yet are asked.
+    const asIs = await reconcileAsIs(
+      this.studio,
+      projectId,
+      keepDecisions(before, area ? mergeAreas([...was, ...rolled]) : rolled),
+      (u) => this.addUsage(projectId, u),
+      (step) => this.patch(projectId, { step }),
+    );
+    this.patch(projectId, { asIs });
   }
 
   /** The code's findings written again from what was read, and the step closed. */

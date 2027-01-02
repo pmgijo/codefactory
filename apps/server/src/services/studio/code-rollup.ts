@@ -3,7 +3,9 @@ import {
   STUDIO_CODE_SOURCE,
   type StudioAppProfile,
   type StudioArea,
+  StudioAsIsCapability,
   type StudioCodebase,
+  StudioCodeRole,
   type StudioEvidence,
   type StudioUsage,
 } from "@codefactory/contracts";
@@ -35,6 +37,8 @@ const RollUp = z.object({
           summary: text(1_000).default(""),
           units: upTo(someText(200), 20).default([]),
           at: upTo(someText(300), 5).default([]),
+          /** What each place in "at" is to it, by position. */
+          roles: upTo(StudioCodeRole.catch("main"), 5).default([]),
           unfinished: upTo(someText(500), 10).default([]),
         }),
         80,
@@ -54,15 +58,16 @@ function rollUpPrompt(
     area?.kind === "area"
       ? `Below is what the code of one area of a product does: "${area.name}"${area.summary ? ` (${area.summary})` : ""}. List the capabilities people have in it, under that one area.`
       : "Below is what the parts of a codebase do. Turn it into a map of what the product does today: business areas, each with the capabilities people have.",
-    "- A capability is something a person using the product can do or get, in the product's own words, such as \"Export a report\". The same thing found in several parts (a screen, its admin page, its endpoint) is one capability, and so are small variations of one thing. Plumbing isn't one.",
-    '- For each: "summary" (one sentence), "units" (the parts that do it, as named in the headings), "at" (up to 5 path:line places from the lists).',
+    "- A capability is a job: something a person using the product can do or get, in the product's own words, such as \"Export a report\". The same job found in several parts (a screen, its admin page, its endpoint) is one capability, and so are small variations of one thing. Plumbing isn't one.",
+    '- Name each capability by the job its code does here. When two different jobs share a noun (such as "assessment"), name each by its verb and object, such as "Run RIDE credit assessment" and "Assess serviceability".',
+    '- For each: "summary" (one sentence), "units" (the parts that do it, as named in the headings), "at" (up to 5 path:line places from the lists), and "roles": for each place in "at", in order, "main" when that code does the job (an API, a service, an agent) or "supporting" when it only shows or feeds it (screens, stubs, fixtures, config, generated clients).',
     '- "unfinished": what of it doesn\'t work yet, from the unfinished lists, one short sentence each. Put each unfinished thing under the one capability it belongs to.',
     names.length
-      ? "- The map already has the names below. Use the same name for the same thing; give a new name only to something new."
+      ? "- The map already has the names below. Reuse a name only when this code does that same job, not merely something related; otherwise give a new name that says what this code does."
       : "",
     "Only what the parts below show.",
     "",
-    'Answer as {"domains": [{"name", "capabilities": [{"name", "summary", "units": [], "at": [], "unfinished": []}]}]}.',
+    'Answer as {"domains": [{"name", "capabilities": [{"name", "summary", "units": [], "at": [], "roles": [], "unfinished": []}]}]}.',
     "",
     names.length ? `## Names on the map\n${names.map((n) => `- ${n}`).join("\n")}\n` : "",
     ...profiles.map((p) =>
@@ -111,7 +116,10 @@ export async function rollUp(
     );
     if (!asked.ok) return null;
     found.push(
-      ...asked.data.domains.map((d) => (area?.kind === "area" ? { ...d, name: area.name } : d)),
+      ...asked.data.domains.map((d) => ({
+        name: area?.kind === "area" ? area.name : d.name,
+        capabilities: d.capabilities.map((c) => StudioAsIsCapability.parse(c)),
+      })),
     );
     known.push(...asked.data.domains.flatMap((d) => d.capabilities.map((c) => c.name)));
   }
@@ -156,6 +164,20 @@ function groups(profiles: StudioAppProfile[]): StudioAppProfile[][] {
 
 const key = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
+/** Two entries' code places joined, each keeping its role; up to 10. */
+function joinPlaces(
+  a: Pick<StudioAsIsCapability, "at" | "roles">,
+  b: Pick<StudioAsIsCapability, "at" | "roles">,
+): Pick<StudioAsIsCapability, "at" | "roles"> {
+  const places = new Map<string, StudioCodeRole>();
+  for (const c of [a, b])
+    c.at.forEach((at, i) => {
+      if (!places.has(at)) places.set(at, c.roles[i] ?? "main");
+    });
+  const kept = [...places].slice(0, 10);
+  return { at: kept.map(([at]) => at), roles: kept.map(([, r]) => r) };
+}
+
 /** Areas of one name joined, and in each the capabilities of one name. */
 export function mergeAreas(areas: AsIs): AsIs {
   const out = new Map<string, AsIs[number]>();
@@ -170,8 +192,10 @@ export function mergeAreas(areas: AsIs): AsIs {
           ? {
               ...same,
               units: [...new Set([...same.units, ...c.units])].slice(0, 20),
-              at: [...new Set([...same.at, ...c.at])].slice(0, 10),
+              ...joinPlaces(same, c),
               unfinished: [...new Set([...same.unfinished, ...c.unfinished])].slice(0, 10),
+              reconciled: same.reconciled ?? c.reconciled,
+              alsoIn: [...new Set([...same.alsoIn, ...c.alsoIn])].slice(0, 20),
             }
           : c,
       );

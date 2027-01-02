@@ -1,9 +1,11 @@
 import type { StudioCapability, StudioCapabilityState } from "./studio";
 import {
+  asIsEntryOf,
   STUDIO_CODE_SOURCE,
   type StudioAppProfile,
   type StudioCodebase,
   type StudioEvidence,
+  splitByRole,
 } from "./studio-evidence";
 import { isNonProduct } from "./studio-home-check";
 import {
@@ -187,11 +189,10 @@ function newFiles(cap: StudioCapability, area: string, evidence: StudioEvidence[
   const refs = evidence
     .filter((e) => ids.has(e.id) && e.sourceId === STUDIO_CODE_SOURCE && e.location)
     .map((e) => e.location);
-  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const built =
-    asIs.find((d) => same(d.name, area))?.capabilities.find((c) => same(c.name, cap.name)) ??
-    asIs.flatMap((d) => d.capabilities).find((c) => same(c.name, cap.name));
-  return { refs: [...new Set([...refs, ...(built?.at ?? [])])], units: built?.units ?? [] };
+  const built = asIsEntryOf(asIs, area, cap.name);
+  // The code that does the job first; screens and stubs after it.
+  const { main, supporting } = splitByRole(refs, built);
+  return { refs: [...main, ...supporting], supporting, units: built?.units ?? [] };
 }
 
 type AsIs = StudioCodebase["asIs"];

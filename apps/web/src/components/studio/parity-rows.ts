@@ -26,7 +26,15 @@ export type Row = {
   parity: TraceParity;
   /** Inside the project's focus (or shared); outside it, it is faint and counts as no gap. */
   inFocus: boolean;
+  /**
+   * The same job read in another area too: this row is its faint copy here, and `also` names the
+   * area where it is drawn for real (with the most main code). Never counted twice.
+   */
+  also?: string;
 };
+
+/** The rows that count: each capability once, not its faint copies in other areas. */
+export const counted = (rows: Row[]) => rows.filter((r) => !r.also);
 
 const name = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 const words = (s: string) =>
@@ -55,7 +63,16 @@ export function parityRows(view: StudioView): Row[] {
     ),
   );
   const mapCaps = view.doc.domains.flatMap((d) => d.capabilities.map((cap) => ({ d, cap })));
-  const byName = new Map(mapCaps.map((x) => [name(x.cap.name), x]));
+  // A read entry joins the map capability of its own area, or the same job's elsewhere (the
+  // rule that puts the read on the map); a different job that shares a name is its own.
+  const joined = (area: string, c: { name: string; reconciled: { same: boolean } | null }) => {
+    const own = mapCaps.filter((x) => name(x.d.name) === name(area));
+    return (
+      own.find((x) => name(x.cap.name) === name(c.name)) ??
+      own.find((x) => overlap(x.cap.name, c.name) >= 0.75) ??
+      (c.reconciled?.same ? mapCaps.find((x) => name(x.cap.name) === name(c.name)) : undefined)
+    );
+  };
   const row = (key: string, cap: StudioCapability, area: string, areaId: string): Row => ({
     key,
     cap,
@@ -77,20 +94,19 @@ export function parityRows(view: StudioView): Row[] {
   const out: Row[] = [];
   for (const a of asIs)
     for (const c of a.capabilities) {
-      const on =
-        byName.get(name(c.name)) ?? mapCaps.find((x) => overlap(x.cap.name, c.name) >= 0.75);
+      const on = joined(a.name, c);
       const key = `${a.name}:${c.name}`;
       const areaId = `read:${a.name}`;
       if (on) {
         used.add(on.cap.id);
-        out.push(
-          row(
-            key,
-            { ...on.cap, name: c.name, summary: c.summary || on.cap.summary },
-            a.name,
-            areaId,
-          ),
-        );
+        const cap = { ...on.cap, name: c.name, summary: c.summary || on.cap.summary };
+        out.push(row(key, cap, a.name, areaId));
+        // Its faint copies where the same job was also read.
+        for (const other of c.alsoIn)
+          out.push({
+            ...row(`${other}:${c.name}:also`, cap, other, `read:${other}`),
+            also: a.name,
+          });
       } else {
         // Read since the last matching: not on the map yet, so no old feature points to it.
         out.push(

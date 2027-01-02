@@ -1,0 +1,5 @@
+---
+section: changed
+---
+
+- **A capability of the new app is a job, not a name.** The code read names each capability by the job its code does and marks each code place as main (the code that does the job) or supporting (screens, stubs, fixtures, config, generated clients). After the read, capabilities of different areas that share a name are told apart ("Telling apart capabilities that share a name: N of M"): the same job becomes one capability with code in several places, and different jobs are renamed to say what each does; the decision is kept through re-reads. Each capability keeps its own code evidence, the compare reads its main code first (supporting code after it, labelled), and the Gap analysis map draws a capability shared by areas once, faint in its other areas and counted once. Old features on a capability that was told apart stay where they are and are listed under "Check these". Decisions can also be applied by hand to a read that already exists with `POST /api/projects/:id/studio/codebase/reconcile`.
